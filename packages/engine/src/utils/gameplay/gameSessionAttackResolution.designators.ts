@@ -25,11 +25,10 @@ import {
   isTagDesignatorWeapon,
   podAttachLocation,
 } from './designatorMarkers';
-import { calculateFiringArc } from './firingArc';
+import { calculateFiringArc, firingArcToString } from './firingArc';
 import { createAttackResolvedEvent } from './gameEvents';
 import { createEventBase } from './gameEvents/base';
 import { resolveBattleMechHitLocation } from './gameSessionAttackResolution.hitLocation';
-import { firingArcToString } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { loadedSemiGuided } from './indirectFireSemiGuided';
 import { semiGuidedTagResolutionToHit } from './toHit/semiGuidedTagModifiers';

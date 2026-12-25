@@ -18,7 +18,11 @@ import type {
 } from './gameSessionHeat.types';
 
 import { selectHeatExplosionBin } from './ammoTracking/explosions';
-import { crewRoster, techOfficerHeatModifier } from './crewSeats';
+import {
+  crewRoster,
+  techOfficerHeatModifier,
+  skillsInBattle,
+} from './crewSeats';
 import {
   PILOT_DEATH_WOUND_THRESHOLD,
   resolvePilotConsciousnessCheck,
@@ -105,7 +109,7 @@ function appendReactorShutdownPsr(
       reason: psr.reason,
       additionalModifier: psr.additionalModifier,
       triggerSource: psr.triggerSource,
-      basePilotingSkill: context.unit.piloting,
+      basePilotingSkill: skillsInBattle(session, context.unitId).piloting,
       reasonCode: psr.reasonCode,
     }),
   );
@@ -284,6 +288,7 @@ function appendPilotHeatDamageIfNeeded(
     edgeTrigger: consciousnessCheck.edgeTrigger,
     edgeSuperseded: consciousnessCheck.edgeSuperseded,
     knockedOutRoles: consciousnessCheck.knockedOutRoles,
+    pilotExtraHits: consciousnessCheck.pilotExtraHits,
     edgeReroll: consciousnessCheck.edgeReroll,
   };
 

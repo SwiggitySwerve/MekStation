@@ -3,6 +3,10 @@ import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 
+import {
+  contractPlanet,
+  planetWords,
+} from '../campaign/contracts/contractPlanet';
 import { homeFactionCodes } from '../campaign/homeFaction';
 import { starMap } from './starMap';
 import { DEFAULT_STARMAP_TRAVEL_RULES } from './starmapTravelRules';
@@ -23,6 +27,8 @@ export interface IStarmapSystemLens {
   readonly nearestDeadlineDate?: string;
   readonly marketQuality: StarmapMarketQuality;
   readonly riskLevel: StarmapRiskLevel;
+  /** Gravity and air of its main planet, as battles there have them. */
+  readonly planet: string;
 }
 
 /** What one system means to the company. Needs the star map (loadStarMap). */
@@ -59,6 +65,9 @@ export function buildStarmapSystemLens(
       .sort()[0],
     marketQuality: marketQualityFor(system),
     riskLevel: riskLevelFor(campaign, system, contracts.length),
+    planet: planetWords(
+      contractPlanet({ systemId }, campaign.currentDate).conditions,
+    ),
   };
 }
 

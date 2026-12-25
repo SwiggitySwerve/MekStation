@@ -15,11 +15,13 @@ import {
   canReturnToDuty,
   isRosterPilotDeployable,
   isRosterPilotSalaryEligible,
+  statusForWounds,
 } from '@/lib/campaign/personnel/statusRules';
 import {
   EXPERIENCE_RANK,
   experienceRank,
 } from '@/lib/campaign/personnel/supportSkills';
+import { hasSPA } from '@/lib/spa';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import {
@@ -81,31 +83,41 @@ const clampFatigue = (value: number) =>
   Math.min(FATIGUE_CAP, Math.max(0, value));
 
 /**
- * What Glass Jaw and Toughness make of a battle's fatigue
- * (`Person.java:2849-2881`). That method also reads Fit and Unfit, which this
- * app does not record.
+ * What Glass Jaw, Toughness, Unfit and Fit make of a battle's fatigue
+ * (`Person.java:2849-2881`). The first two are on the roster, the others on
+ * the pilot record.
  */
-function fatigueMultiplier({ traits }: ICampaignRosterEntry): number {
-  const sum = 1 + (traits?.glassJaw ? 1 : 0) - (traits?.toughness ? 1 : 0);
-  return sum === 0 ? 0.5 : sum;
+function fatigueMultiplier(
+  { traits }: ICampaignRosterEntry,
+  abilities: readonly string[],
+): number {
+  const sum =
+    1 +
+    (traits?.glassJaw ? 1 : 0) -
+    (traits?.toughness ? 1 : 0) +
+    (hasSPA(abilities, 'flaw_unfit') ? 1 : 0) -
+    (hasSPA(abilities, 'atow_fit') ? 1 : 0);
+  if (sum === 0) return 0.5;
+  return sum < 0 ? 0.25 : sum;
 }
 
 /**
  * Someone's fatigue after a battle they fought: `rate` for each wound taken in
  * it, unscaled (`InjurySPAUtility.java:102-106`, on by default through
  * `useInjuryFatigue`), and, for a survivor, `rate` scaled by their traits and
- * at least 1 (`ResolveScenarioTracker.java:2275-2277`, `Person.java:2804-2814`).
+ * `abilities` (the ids on their pilot record) and at least 1 (`ResolveScenarioTracker.java:2275-2277`, `Person.java:2804-2814`).
  */
 export function fatigueAfterBattle(
   entry: ICampaignRosterEntry,
   rate: number,
   newWounds: number,
   killed: boolean,
+  abilities: readonly string[],
 ): number {
   const hurt = clampFatigue((entry.fatigue ?? 0) + rate * newWounds);
   if (killed || rate <= 0) return hurt;
   return clampFatigue(
-    hurt + Math.max(1, Math.floor(rate * fatigueMultiplier(entry))),
+    hurt + Math.max(1, Math.floor(rate * fatigueMultiplier(entry, abilities))),
   );
 }
 
@@ -347,7 +359,7 @@ export function fatigueMonday<T extends FatiguePerson>(
     next = { ...next, recoveringFromFatigue: false };
     if (leaveThreshold > 0 && next.status === CampaignPilotStatus.OnLeave) {
       news.push(`${next.pilotName} has returned from leave.`);
-      next = { ...next, status: CampaignPilotStatus.Active };
+      next = { ...next, status: statusForWounds(next) };
     }
   }
   return { entry: next, news };

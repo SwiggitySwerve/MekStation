@@ -12,7 +12,6 @@ import {
   getWaterCoolingBonus,
   getTerrainHeatEffect,
   getGridTerrainHeatEffect,
-  calculateHeatDissipation,
 } from '../heat';
 
 describe('getWaterCoolingBonus', () => {
@@ -37,20 +36,20 @@ describe('getWaterCoolingBonus', () => {
 describe('getTerrainHeatEffect', () => {
   it('should return 0 for clear terrain', () => {
     const terrain: ITerrainFeature[] = [{ type: TerrainType.Clear, level: 0 }];
-    expect(getTerrainHeatEffect(terrain, 10)).toBe(0);
+    expect(getTerrainHeatEffect(terrain)).toBe(0);
   });
 
-  it('should handle multiple terrain features', () => {
+  it('leaves the cooling of water to the heat phase', () => {
     const terrain: ITerrainFeature[] = [
       { type: TerrainType.Water, level: 1 },
       { type: TerrainType.Clear, level: 0 },
     ];
-    expect(getTerrainHeatEffect(terrain, 10)).toBe(-2);
+    expect(getTerrainHeatEffect(terrain)).toBe(0);
   });
 
   it('should return 5 for fire terrain', () => {
     const terrain: ITerrainFeature[] = [{ type: TerrainType.Fire, level: 1 }];
-    expect(getTerrainHeatEffect(terrain, 10)).toBe(5);
+    expect(getTerrainHeatEffect(terrain)).toBe(5);
   });
 });
 
@@ -62,31 +61,6 @@ describe('getGridTerrainHeatEffect', () => {
       TerrainType.Fire,
     );
 
-    expect(getGridTerrainHeatEffect(grid, { q: 0, r: 0 }, 10)).toBe(5);
-  });
-
-  it('parses tagged water depth as cooling', () => {
-    const grid = setTerrain(
-      createHexGrid({ radius: 1 }),
-      { q: 0, r: 0 },
-      'water:2',
-    );
-
-    expect(getGridTerrainHeatEffect(grid, { q: 0, r: 0 }, 10)).toBe(-6);
-  });
-});
-
-describe('calculateHeatDissipation', () => {
-  it('should ignore non-water terrain for dissipation bonus', () => {
-    const terrain: ITerrainFeature[] = [
-      { type: TerrainType.Fire, level: 1 },
-      { type: TerrainType.Clear, level: 0 },
-    ];
-    expect(calculateHeatDissipation(10, terrain)).toBe(10);
-  });
-
-  it('should handle zero base heat sinks', () => {
-    const terrain: ITerrainFeature[] = [{ type: TerrainType.Water, level: 1 }];
-    expect(calculateHeatDissipation(0, terrain)).toBe(2);
+    expect(getGridTerrainHeatEffect(grid, { q: 0, r: 0 })).toBe(5);
   });
 });

@@ -1,14 +1,23 @@
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
-import { openingHidesMinefields } from '@/lib/battle-session/hiddenMinefields';
+import {
+  NO_SIDE,
+  openingHidesMinefields,
+} from '@/lib/battle-session/hiddenMinefields';
 import {
   createSealedChoiceReveal,
   declarationActorId,
   isSealedChoiceRevealPoint,
   isSecretOrder,
 } from '@/lib/battle-session/sealedChoices';
-import { type IGameEvent, type IGameState } from '@/types/gameplay';
+import {
+  type GameSide,
+  type IGameEvent,
+  type IGameState,
+} from '@/types/gameplay';
+import { battleSides } from '@/utils/gameplay/battleSides';
 import { applyEvent, deriveState } from '@/utils/gameplay/gameState';
+import { battleUnit } from '@/utils/gameplay/gameState/reinforcementState';
 import { isGhostTargetChoice } from '@/utils/gameplay/ghostTargetState';
 export {
   isMatchWireSealedDeclaration,
@@ -19,7 +28,7 @@ import {
   canFogAudienceSeeUnit,
   type IFogOfWarConfig,
 } from '@/lib/multiplayer/server/fogOfWar';
-import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
+import { sidesOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 
 import type { IAuthorizedViewer } from '../authorization/AuthorizedViewer';
 import type { IViewerAudienceRuntimeContext } from './ViewerAudienceProjector';
@@ -69,6 +78,16 @@ export function createMatchWireSealedChoiceAudienceContext(
   };
   return {
     hidesMinefields: openingHidesMinefields(events),
+    mineReader(viewer) {
+      const held = isSpectatorPlayer(seats, viewer.principalId)
+        ? []
+        : sidesOfPlayer(state.sideAssignments, viewer.principalId);
+      return {
+        audience:
+          held.length > 0 ? (held as readonly GameSide[]) : NO_SIDE.audience,
+        sides: battleSides(state.units),
+      };
+    },
     isSealedChoiceRevealed(event: unknown, viewer?: IAuthorizedViewer) {
       if (viewer === undefined) {
         // No audience: only a public reveal, which fog never makes.
@@ -88,12 +107,12 @@ export function createMatchWireSealedChoiceAudienceContext(
       // spectators are branded player or gm.
       const watching = isSpectatorPlayer(seats, viewer.principalId);
       if (viewer.role === 'gm' && !watching) return true;
-      const side = watching
-        ? undefined
-        : sideOfPlayer(state.sideAssignments, viewer.principalId);
+      const sides: readonly string[] = watching
+        ? []
+        : sidesOfPlayer(state.sideAssignments, viewer.principalId);
       // An order that is never revealed still reaches a game master who
       // plays no side.
-      if (!side) {
+      if (sides.length === 0) {
         const order = event as IGameEvent;
         return (
           leadsMatch(viewer) &&
@@ -101,7 +120,9 @@ export function createMatchWireSealedChoiceAudienceContext(
         );
       }
       const actorId = declarationActorId(event);
-      return actorId !== null && state.units[actorId]?.side === side;
+      const side =
+        actorId === null ? undefined : battleUnit(state, actorId)?.side;
+      return side !== undefined && sides.includes(side);
     },
   };
 }

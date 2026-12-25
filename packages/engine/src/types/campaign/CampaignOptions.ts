@@ -53,6 +53,8 @@ export interface ICampaignOptions
   readonly tougherHealing?: boolean;
   /** Everyone has a Toughness score (`personnel/toughness.ts`). */
   readonly useToughness?: boolean;
+  /** Doctors buy and use Edge (`medical/doctorAbilities.ts`); absent means off. */
+  readonly useSupportEdge?: boolean;
   readonly maxPatientsPerDoctor: number;
   readonly doctorsUseAdministration: boolean;
   /** On contract, doctors need MASH theatres for their patients; absent means off. */
@@ -65,6 +67,8 @@ export interface ICampaignOptions
   readonly rentedKitchenPrice?: number;
   /** Monthly price of a rented squad of guards; absent or 0 means none for rent. */
   readonly rentedGuardPrice?: number;
+  /** Weekly price of a maintenance bay for a unit; absent or 0 means none for rent. */
+  readonly rentedRepairBayPrice?: number;
   readonly xpPerMission: number;
   readonly xpPerKill: number;
   readonly xpCostMultiplier: number;
@@ -119,7 +123,23 @@ export interface ICampaignOptions
   readonly maxLoanPercent: number;
   readonly defaultLoanRate: number;
   readonly taxFrequency: 'monthly' | 'quarterly' | 'annually';
-  readonly useFoodAndHousing: boolean;
+  readonly payForFood?: boolean;
+  readonly payForHousing?: boolean;
+  /**
+   * One switch for both bills: only in campaigns from before it was split.
+   * Read it through `options/foodAndHousing.ts`.
+   */
+  readonly useFoodAndHousing?: boolean;
+  /** How long a financial year is; an older save has 'calendar'. */
+  readonly financialYear?:
+    | 'semiannual'
+    | 'annual'
+    | 'biennial'
+    | 'quinquennial'
+    | 'decennial'
+    | 'forever'
+    | 'calendar';
+  readonly exportFinancialYear?: boolean;
   /**
    * One Clan and one mixed technology number for units and parts alike, and
    * one used price: only in campaigns from before those were split. Read them
@@ -199,6 +219,8 @@ export interface ICampaignOptions
   readonly partSearchWaitDays?: number;
   readonly compatibleAmmunition?: boolean;
   readonly noExtinctParts?: boolean;
+  /** Who first built a part counts for the years it can be had. */
+  readonly factionIntroductionYears?: boolean;
   readonly variableTechLevel?: boolean;
   readonly partSearchJumps?: number;
   readonly noClanTradeWithOthers?: boolean;

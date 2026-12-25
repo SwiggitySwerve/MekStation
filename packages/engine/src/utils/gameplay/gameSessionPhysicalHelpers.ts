@@ -21,7 +21,6 @@ export interface IPhysicalAttackContext extends Pick<
   | 'pilotingSkill'
   | 'hasTSM'
   | 'hasIndustrialTSM'
-  | 'isUnderwater'
   | 'attackerWaterDepth'
   | 'arm'
   | 'twoHandedZweihander'

@@ -10,6 +10,7 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
+import { GamePhase } from '@/types/gameplay';
 import { entryAt, itemAt } from '@/utils/indexed';
 
 import { buildDefaultComponentDamageState } from './componentDamage';
@@ -17,6 +18,7 @@ import { type D6Roller, type DiceRoller } from './diceTypes';
 import { createPSRResolvedEvent, createUnitStuckEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
 import { isGyroDestroyedForType } from './gyroRules';
+import { duringItsMove } from './movement/quadVee';
 import { failedBogDownGrantsJumpUnstick } from './movement/stuckState';
 import { canFall } from './movement/terrainPsrTriggers';
 import {
@@ -124,6 +126,7 @@ export function resolvePSRNow(
     turn,
     phase,
     grid,
+    duringItsMove,
   );
   if (!context) return session;
   const { hex, due = (pending) => pending.slice(-1) } = options;
@@ -145,8 +148,9 @@ function createPsrUnitResolutionContext(
   turn: number,
   phase: IGameSession['currentState']['phase'],
   grid: IHexGrid | undefined,
+  seen: (unit: IUnitGameState) => IUnitGameState = (unit) => unit,
 ): IPsrUnitResolutionContext | undefined {
-  const unitState = entryAt(session.currentState.units, unitId);
+  const unitState = seen(entryAt(session.currentState.units, unitId));
   if (unitState.destroyed || unitState.hasEjected) return undefined;
 
   const pendingPSRs = unitState.pendingPSRs ?? [];
@@ -156,7 +160,15 @@ function createPsrUnitResolutionContext(
   if (!unit) return undefined;
   // Only a standing Mek rolls: a prone one has already fallen
   // (MegaMek 48fcb2f64 TWGameManager.java:18360).
-  if (!canFall({ ...unitState, unitType: unitState.unitType ?? unit.unitType }))
+  // A QuadVee that changes mode can fall until the phase ends (QuadVee.java:401-405).
+  const convertingNow =
+    phase === GamePhase.Movement && unitState.convertedThisTurn === true;
+  if (
+    !canFall(
+      { ...unitState, unitType: unitState.unitType ?? unit.unitType },
+      convertingNow ? { convertingNow } : undefined,
+    )
+  )
     return undefined;
 
   return {
@@ -199,6 +211,10 @@ function resolvePendingPsrForUnit(
   return resolveBatchedPsr(session, context);
 }
 
+/** The skill of who drives now. */
+const pilotingOf = ({ unit, unitState }: IPsrUnitResolutionContext): number =>
+  unitState.piloting ?? unit.piloting;
+
 function resolveDestroyedGyroPsr(
   session: IGameSession,
   context: IPsrUnitResolutionContext,
@@ -208,7 +224,7 @@ function resolveDestroyedGyroPsr(
 
   currentSession = appendUnitFall(currentSession, {
     unitId: context.unitId,
-    pilotingTarget: context.unit.piloting + DESTROYED_GYRO_FALL_MODIFIER,
+    pilotingTarget: pilotingOf(context) + DESTROYED_GYRO_FALL_MODIFIER,
     d6Roller: context.d6Roller,
     grid: context.grid,
     drop: context.pendingPSRs[0]?.fallDrop,
@@ -245,7 +261,7 @@ function resolveBatchedPsr(
   context: IPsrUnitResolutionContext,
 ): IGameSession {
   const batchResult = resolveAllPSRs({
-    pilotingSkill: context.unit.piloting,
+    pilotingSkill: pilotingOf(context),
     pendingPSRs: context.pendingPSRs,
     componentDamage: context.componentDamage,
     pilotWounds: context.unitState.pilotWounds,
@@ -325,7 +341,7 @@ function appendBatchedPsrAftermath(
   return appendUnitFall(failedSession, {
     unitId: context.unitId,
     pilotingTarget:
-      context.unit.piloting + (failed ? psrModifierTotal(failed) : 0),
+      pilotingOf(context) + (failed ? psrModifierTotal(failed) : 0),
     d6Roller: context.d6Roller,
     grid: context.grid,
     drop: failed?.psr.fallDrop,

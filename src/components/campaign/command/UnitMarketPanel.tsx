@@ -6,6 +6,7 @@
 import Link from 'next/link';
 import React from 'react';
 
+import type { IUnitSaleQuote } from '@/lib/finances/unitSaleValue';
 import type {
   IUnitDelivery,
   IUnitMarketOffer,
@@ -14,6 +15,7 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { Button, buttonClasses, EmptyState } from '@/components/ui';
 import { unitOfferPrice } from '@/lib/campaign/markets/unitMarket';
 import { UnitMarketType } from '@/types/campaign/markets/marketTypes';
@@ -36,14 +38,8 @@ const quality = (grade: string, reversed?: boolean): string =>
   getQualityDisplayName(grade as PartQuality, reversed);
 
 /** A unit the player asked the price of. */
-export interface IUnitSaleOffer {
+export interface IUnitSaleOffer extends IUnitSaleQuote {
   readonly unitId: string;
-  readonly price: number;
-  readonly newPrice: number;
-  readonly quality: string;
-  readonly damaged: boolean;
-  readonly quirks: readonly string[];
-  readonly unpriced: readonly string[];
 }
 
 export interface UnitMarketPanelProps {
@@ -195,6 +191,130 @@ export function UnitDeliveryList({
   );
 }
 
+/** The company's units, each with its price once asked and then the sale. */
+export function UnitSaleList({
+  units,
+  sale,
+  busy,
+  blockedReason,
+  refusalOf,
+  hostSells = false,
+  qualityNamesReversed,
+  onAskPrice,
+  onSell,
+  onKeep,
+}: Pick<
+  UnitMarketPanelProps,
+  | 'sale'
+  | 'busy'
+  | 'blockedReason'
+  | 'qualityNamesReversed'
+  | 'onAskPrice'
+  | 'onSell'
+  | 'onKeep'
+> & {
+  readonly units: readonly Pick<
+    IRosterUnitProjection,
+    'unitId' | 'unitName' | 'chassisVariant'
+  >[];
+  /** Why this unit cannot be sold, if it cannot. */
+  readonly refusalOf: (unitId: string) => string | undefined;
+  /** In a shared campaign: a guest sees the units without the buttons. */
+  readonly hostSells?: boolean;
+}): React.ReactElement {
+  const held = busy || !!blockedReason;
+  return (
+    <ul className="space-y-2">
+      {units.map((unit) => {
+        const refusal = refusalOf(unit.unitId);
+        const quote = sale?.unitId === unit.unitId ? sale : null;
+        const offId = `sell-unit-why-${unit.unitId}`;
+        const sellWhy = refusal
+          ? offId
+          : blockedReason
+            ? 'market-blocked-reason'
+            : undefined;
+        const buttons = refusal ? (
+          <>
+            <span id={offId} className="text-text-theme-secondary text-xs">
+              {refusal}
+            </span>
+            <Button
+              variant="secondary"
+              disabled
+              aria-describedby={sellWhy}
+              data-testid={`price-unit-${unit.unitId}`}
+            >
+              Sell
+            </Button>
+          </>
+        ) : quote ? (
+          <>
+            <Button variant="ghost" disabled={busy} onClick={onKeep}>
+              Keep
+            </Button>
+            <Button
+              variant="danger"
+              disabled={held}
+              aria-describedby={sellWhy}
+              onClick={() => onSell(quote)}
+              data-testid={`sell-unit-${unit.unitId}`}
+            >
+              Sell For {formatCBills(quote.price)}
+            </Button>
+          </>
+        ) : (
+          <Button
+            variant="secondary"
+            disabled={held}
+            title={blockedReason}
+            aria-describedby={sellWhy}
+            onClick={() => onAskPrice(unit.unitId)}
+            data-testid={`price-unit-${unit.unitId}`}
+          >
+            Get Price
+          </Button>
+        );
+        return (
+          <CampaignRow
+            key={unit.unitId}
+            title={unit.unitName}
+            data-testid={`owned-unit-${unit.unitId}`}
+            facts={
+              unit.chassisVariant !== unit.unitName && (
+                <span>{unit.chassisVariant}</span>
+              )
+            }
+            actions={hostSells ? <HostOnly>{buttons}</HostOnly> : buttons}
+          >
+            {quote ? (
+              <div data-testid={`unit-price-${unit.unitId}`}>
+                <p className={line}>
+                  {formatCBills(quote.newPrice)} new | Quality:{' '}
+                  {quality(quote.quality, qualityNamesReversed)}
+                </p>
+                {quote.quirks.length > 0 ? (
+                  <p className={line}>Quirks: {quote.quirks.join(', ')}.</p>
+                ) : null}
+                {quote.damaged ? (
+                  <p className="mt-1 text-xs text-amber-400">
+                    Damaged. Repair it first to get the full used price.
+                  </p>
+                ) : null}
+                {quote.unpriced.length > 0 ? (
+                  <p className="mt-1 text-xs text-amber-400">
+                    Nothing is paid for: {quote.unpriced.join(', ')}.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </CampaignRow>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function UnitMarketPanel({
   offers,
   priceOf = unitOfferPrice,
@@ -222,19 +342,26 @@ export function UnitMarketPanel({
           <EmptyState
             title="Nothing For Sale"
             message={
-              marketOpen
-                ? 'New offers arrive on the first day of each month.'
-                : 'The unit market is off. Turn it on in Options.'
+              marketOpen ? (
+                'New offers arrive on the first day of each month.'
+              ) : (
+                <>
+                  The unit market is off.
+                  <HostOnly> Turn it on in Options.</HostOnly>
+                </>
+              )
             }
             action={
               campaignHref && (
-                <Link
-                  prefetch={false}
-                  href={marketOpen ? campaignHref : `${campaignHref}/options`}
-                  className={buttonClasses('secondary')}
-                >
-                  {marketOpen ? 'Go to the Dashboard' : 'Open Options'}
-                </Link>
+                <HostOnly>
+                  <Link
+                    prefetch={false}
+                    href={marketOpen ? campaignHref : `${campaignHref}/options`}
+                    className={buttonClasses('secondary')}
+                  >
+                    {marketOpen ? 'Go to the Dashboard' : 'Open Options'}
+                  </Link>
+                </HostOnly>
               )
             }
             data-testid="command-empty"
@@ -263,103 +390,18 @@ export function UnitMarketPanel({
             data-testid="command-empty"
           />
         ) : (
-          <ul className="space-y-2">
-            {units.map((unit) => {
-              const quote = sale?.unitId === unit.unitId ? sale : null;
-              const offId = `sell-unit-why-${unit.unitId}`;
-              const sellWhy = sellOffReason
-                ? offId
-                : blockedReason
-                  ? 'market-blocked-reason'
-                  : undefined;
-              return (
-                <CampaignRow
-                  key={unit.unitId}
-                  title={unit.unitName}
-                  data-testid={`owned-unit-${unit.unitId}`}
-                  facts={
-                    unit.chassisVariant !== unit.unitName && (
-                      <span>{unit.chassisVariant}</span>
-                    )
-                  }
-                  actions={
-                    sellOffReason ? (
-                      <>
-                        <span
-                          id={offId}
-                          className="text-text-theme-secondary text-xs"
-                        >
-                          {sellOffReason}
-                        </span>
-                        <Button
-                          variant="secondary"
-                          disabled
-                          aria-describedby={sellWhy}
-                          data-testid={`price-unit-${unit.unitId}`}
-                        >
-                          Sell
-                        </Button>
-                      </>
-                    ) : quote ? (
-                      <>
-                        <Button
-                          variant="ghost"
-                          disabled={busy}
-                          onClick={onKeep}
-                        >
-                          Keep
-                        </Button>
-                        <Button
-                          variant="danger"
-                          disabled={held}
-                          aria-describedby={sellWhy}
-                          onClick={() => onSell(quote)}
-                          data-testid={`sell-unit-${unit.unitId}`}
-                        >
-                          Sell For {formatCBills(quote.price)}
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        variant="secondary"
-                        disabled={held}
-                        title={blockedReason}
-                        aria-describedby={sellWhy}
-                        onClick={() => onAskPrice(unit.unitId)}
-                        data-testid={`price-unit-${unit.unitId}`}
-                      >
-                        Get Price
-                      </Button>
-                    )
-                  }
-                >
-                  {quote ? (
-                    <div data-testid={`unit-price-${unit.unitId}`}>
-                      <p className={line}>
-                        {formatCBills(quote.newPrice)} new | Quality:{' '}
-                        {quality(quote.quality, qualityNamesReversed)}
-                      </p>
-                      {quote.quirks.length > 0 ? (
-                        <p className={line}>
-                          Quirks: {quote.quirks.join(', ')}.
-                        </p>
-                      ) : null}
-                      {quote.damaged ? (
-                        <p className="mt-1 text-xs text-amber-400">
-                          Damaged. Repair it first to get the full used price.
-                        </p>
-                      ) : null}
-                      {quote.unpriced.length > 0 ? (
-                        <p className="mt-1 text-xs text-amber-400">
-                          Nothing is paid for: {quote.unpriced.join(', ')}.
-                        </p>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </CampaignRow>
-              );
-            })}
-          </ul>
+          <UnitSaleList
+            units={units}
+            sale={sale}
+            busy={busy}
+            blockedReason={blockedReason}
+            refusalOf={() => sellOffReason}
+            hostSells
+            qualityNamesReversed={qualityNamesReversed}
+            onAskPrice={onAskPrice}
+            onSell={onSell}
+            onKeep={onKeep}
+          />
         )}
       </CampaignPanel>
     </div>

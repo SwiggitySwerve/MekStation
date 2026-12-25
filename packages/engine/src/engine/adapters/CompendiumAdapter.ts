@@ -41,8 +41,10 @@ import {
   formatUnitReference,
   parseUnitReference,
 } from '@/types/unit/UnitIndex';
+import { withAddedGunRounds } from '@/utils/construction/infantry/addedGunRounds';
 import { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
 import { mekCrewType } from '@/utils/gameplay/crewFatigue';
+import { sharePending } from '@/utils/loadTogether';
 
 import type {
   CustomUnitDefinitionReader,
@@ -51,6 +53,7 @@ import type {
 } from '../types';
 
 import { tryAdaptAerospaceUnit } from './CompendiumAdapter.aerospace';
+import { airDoom } from './CompendiumAdapter.air';
 import {
   applyInitialDamageToArmor,
   extractArmor,
@@ -81,7 +84,6 @@ import {
   isRepresentedUnitType,
   mekChassisIdentityFromUnitData,
 } from './CompendiumAdapter.unitIdentity';
-import { vacuumDoom } from './CompendiumAdapter.vacuum';
 import {
   adaptVehicleConstruction,
   isVehicleDefinition,
@@ -143,12 +145,11 @@ function adaptedUnitOptionalState(
  * simulated battles alike.
  */
 export function adaptUnitFromData(
-  fullUnit: IFullUnit,
+  source: IFullUnit,
   options: IAdaptUnitOptions = {},
 ): IAdaptedUnit {
-  const adapted = adaptConstruction(fullUnit, options);
-  const doom = vacuumDoom(fullUnit);
-  return doom ? { ...adapted, vacuumDoom: doom } : adapted;
+  const fullUnit = withAddedGunRounds(source);
+  return { ...adaptConstruction(fullUnit, options), ...airDoom(fullUnit) };
 }
 
 function adaptConstruction(
@@ -348,7 +349,10 @@ function adaptSmallUnit(
   const ammoState = {
     ...hydrateAmmoStateFromFullUnit(fullUnit),
     ...('battleArmorInit' in facts ? squadAmmoState(fullUnit, weapons) : {}),
-    ...oneShotAmmoState(weapons),
+    ...oneShotAmmoState(
+      weapons,
+      'battleArmorInit' in facts ? facts.battleArmorInit.squadSize : undefined,
+    ),
   };
   return {
     ...facts,
@@ -453,9 +457,10 @@ export function adaptCustomCombatDesign(
   };
 }
 
-function defaultReadCustom(id: string): Promise<unknown> {
-  return customUnitApiService.getById(id);
-}
+/** Units of one design loaded together read the saved design once. */
+const defaultReadCustom = sharePending((id: string) =>
+  customUnitApiService.getById(id),
+);
 
 /**
  * Single custom-boundary conversion into the catalog adapter view.

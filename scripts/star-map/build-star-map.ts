@@ -1,3 +1,7 @@
+import type {
+  PlanetPressure,
+  PlanetTaint,
+} from '../../packages/engine/src/types/starmap/StarSystem';
 /** Turns MegaMek's system and faction files into the star map's one file. */
 import type {
   IStarMapFile,
@@ -7,6 +11,7 @@ import type {
   StarMapWorldRow,
 } from '../../packages/play/src/lib/starmap/starMapFile';
 
+import { extremeTemperature } from '../../packages/engine/src/types/gameplay/EnvironmentalConditions';
 import { HiringHallLevel } from '../../packages/engine/src/types/starmap/StarSystem';
 
 /** Many fields are either a value or a value with the book it comes from. */
@@ -26,6 +31,9 @@ interface ISourcePlanet {
   readonly name?: Sourced<string>;
   readonly sysPos?: Sourced<number>;
   readonly gravity?: Sourced<number>;
+  readonly pressure?: Sourced<string>;
+  readonly atmosphere?: Sourced<string>;
+  readonly temperature?: Sourced<number>;
   readonly event?: readonly ISourceEvent[];
 }
 
@@ -334,6 +342,54 @@ function hallOn(
 
 type HallName = keyof typeof HiringHallLevel;
 
+const PRESSURES: Readonly<Record<string, PlanetPressure | 'standard'>> = {
+  VACUUM: 'vacuum',
+  TRACE: 'trace',
+  // An older name of thin air (MegaMek 48fcb2f64 Atmosphere.java:132).
+  LOW: 'thin',
+  THIN: 'thin',
+  STANDARD: 'standard',
+  HIGH: 'high',
+  VERY_HIGH: 'very_high',
+};
+// No air at all is not a taint (AtmosphericTaint.java:180-186).
+const BREATHABLE = ['BREATHABLE', 'NONE'];
+
+/** What MekHQ takes where no temperature is recorded (Planet.java:82). */
+const UNRECORDED_TEMPERATURE = -100;
+
+/**
+ * The air of a system's main planet, for the end of its row: nothing where it
+ * is standard and breathable or not recorded (Planet.java:641-678) and neither
+ * extremely hot nor cold. The source dates none of it. A system without a main
+ * planet has no air to read (AtBDynamicScenarioFactory.java:2134).
+ */
+function airOf(
+  planet: ISourcePlanet | undefined,
+): readonly [NonNullable<StarMapWorldRow[11]>] | readonly [] {
+  if (!planet) return [];
+  if (
+    planet.event?.some(
+      (event) =>
+        'pressure' in event || 'atmosphere' in event || 'temperature' in event,
+    )
+  )
+    throw new Error('The air of a planet changes by date');
+  const pressure = PRESSURES[valueOf(planet.pressure) ?? 'STANDARD'];
+  if (!pressure)
+    throw new Error(`Unknown pressure ${valueOf(planet.pressure)}`);
+  const air = valueOf(planet.atmosphere) ?? 'BREATHABLE';
+  const breathable = BREATHABLE.includes(air);
+  if (!breathable && !/^(TAINTED|TOXIC)_(CAUSTIC|POISON|FLAME)$/.test(air))
+    throw new Error(`Unknown air ${air}`);
+  const taint = air.toLowerCase() as PlanetTaint;
+  const celsius = valueOf(planet.temperature) ?? UNRECORDED_TEMPERATURE;
+  if (extremeTemperature(celsius) !== 'normal')
+    return [[pressure, breathable ? 0 : taint, celsius]];
+  if (!breathable) return [[pressure, taint]];
+  return pressure === 'standard' ? [] : [[pressure]];
+}
+
 /** The best hall of any of the system's planets (PlanetarySystem.java:605-613). */
 function hallChanges(
   system: ISourceSystem,
@@ -554,6 +610,7 @@ export function buildStarMap(source: {
       timeline(populationChanges(events)),
       starOf(system),
       stationChanges(system),
+      ...airOf(primary),
     ];
   });
   worlds.push(

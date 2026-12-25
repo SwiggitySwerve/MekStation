@@ -1,73 +1,21 @@
 /**
  * Infantry's demolition charges (TO:AUE p. 152, MegaMek 48fcb2f64a1b,
- * LayExplosivesAttackAction.java). Troopers in a building's hex work on a
- * charge for up to six turns and do nothing else meanwhile. Once it is set,
+ * LayExplosivesAttackAction.java). Troopers in the hex of a building or bridge
+ * work on a charge for up to six turns and do nothing else meanwhile. Once it is set,
  * their side can set it off at the end of any later turn.
  */
-import type {
-  IDemolitionCharge,
-  IGameSession,
-  IHexGrid,
-  IUnitGameState,
-} from '@/types/gameplay';
+import type { IGameSession, IHexGrid } from '@/types/gameplay';
 
 import { GameEventType, GamePhase } from '@/types/gameplay';
 
-import type { IOrderLog } from './orderLog';
+import type { D6Roller } from './diceTypes';
 
-import { swarmHostId } from './battlearmor/swarm';
-import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
-import { computeBuildingDamageTerrainChange } from './damageableCover';
-import {
-  carriesCharges,
-  chargeDamage,
-  DEMOLITION_CHARGE_ID,
-  DEMOLITION_TURNS,
-  type DemolitionOrder,
-} from './demolitionState';
+import { structureIn } from './demolitionOrders';
+import { DEMOLITION_CHARGE_ID, DEMOLITION_TURNS } from './demolitionState';
+import { damageStructure } from './fuelTankBlast';
 import { createEventBase } from './gameEvents/base';
-import { createTerrainChangedEvent } from './gameEvents/status';
 import { appendEvent } from './gameSessionEvents';
 import { hexEquals } from './hexMath';
-import { isTargetableBuilding } from './hexTarget';
-import { effectiveSessionGrid } from './sessionTerrain';
-
-function buildingStands(
-  log: Pick<IGameSession, 'events' | 'currentState'>,
-  hex: IDemolitionCharge['hex'],
-): boolean {
-  return airborneTerrainFeaturesFromSession(log, hex).some(
-    isTargetableBuilding,
-  );
-}
-
-/** Whether the unit may be given the order in its weapon phase turn. */
-export function mayOrderDemolition(
-  log: IOrderLog,
-  unit: IUnitGameState,
-  order: DemolitionOrder,
-): boolean {
-  if (log.currentState.phase !== GamePhase.WeaponAttack) return false;
-  switch (order) {
-    case 'lay-charges':
-      return (
-        !unit.layingCharges &&
-        carriesCharges(unit) &&
-        swarmHostId(unit) === undefined &&
-        buildingStands(log, unit.position)
-      );
-    case 'set-charges':
-      // Also when the building fell meanwhile, so the troopers are free again.
-      return chargeDamage(unit) > 0;
-    case 'detonate-charges':
-      return (log.currentState.demolitionCharges ?? []).some(
-        (charge) =>
-          charge.side === unit.side &&
-          !charge.setOffBy &&
-          buildingStands(log, charge.hex),
-      );
-  }
-}
 
 /**
  * End of the turn (TWGameManager.java:16451-16595): a charge worked on for six
@@ -75,7 +23,10 @@ export function mayOrderDemolition(
  */
 export function resolveDemolition(
   session: IGameSession,
-  grid: IHexGrid | undefined,
+  dice: {
+    readonly d6Roller: D6Roller;
+    readonly grid: IHexGrid | undefined;
+  },
 ): IGameSession {
   let next = session;
   const { turn } = session.currentState;
@@ -101,22 +52,14 @@ export function resolveDemolition(
   }
   for (const charge of next.currentState.demolitionCharges ?? []) {
     if (!charge.setOffBy) continue;
-    const board = effectiveSessionGrid(next, grid);
-    const change =
-      board &&
-      computeBuildingDamageTerrainChange({
-        grid: board,
-        coord: charge.hex,
-        damage: charge.damage,
-        attackerId: charge.setOffBy,
-      });
-    if (!change) continue;
+    const targetKind = structureIn(next, charge.hex);
+    if (!dice.grid || !targetKind) continue;
     next = appendEvent(next, {
       ...base(GameEventType.HexAttackResolved, charge.setOffBy),
       payload: {
         attackerId: charge.setOffBy,
         hex: charge.hex,
-        targetKind: 'building',
+        targetKind,
         weaponId: DEMOLITION_CHARGE_ID,
         weaponName: 'Demolition Charge',
         roll: 0,
@@ -127,15 +70,14 @@ export function resolveDemolition(
         shotsFired: 0,
       },
     });
-    next = appendEvent(
+    next = damageStructure(
       next,
-      createTerrainChangedEvent(
-        next.id,
-        next.events.length,
-        turn,
-        GamePhase.End,
-        change,
-      ),
+      {
+        hex: charge.hex,
+        damage: charge.damage,
+        attackerId: charge.setOffBy,
+      },
+      dice,
     );
   }
   return next;

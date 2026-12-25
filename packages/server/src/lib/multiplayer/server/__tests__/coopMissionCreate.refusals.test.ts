@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
+import { battleConditions } from '@/constants/scenario/battleConditions';
+import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 import * as selector from '@/lib/campaign/encounter/battleOpponents';
 import {
   readCampaign,
@@ -89,16 +91,22 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     expect(getMatchHostRegistry().size()).toBe(0);
   });
 
-  it('refuses hidden information, which a mission cannot keep', async () => {
+  it('refuses hidden information in a campaign without a seed of its own', async () => {
     const before = fixture.census();
+    getSQLiteService()
+      .getDatabase()
+      .prepare(
+        "UPDATE campaigns SET payload=json_remove(payload,'$.body.rngSeed') WHERE id=?",
+      )
+      .run(fixture.entry.campaignId);
     const { config } = fixture.request;
     const response = await post(
       { ...fixture.request, config: { ...config, fogOfWar: true } },
       fixture.host,
     );
     expect(response).toMatchObject({
-      status: 400,
-      body: { code: 'COOP_MISSION_FOG_UNSUPPORTED' },
+      status: 409,
+      body: { code: 'COOP_MISSION_FOG_WITHOUT_SEED' },
     });
     expect(fixture.census()).toEqual(before);
   });
@@ -203,6 +211,34 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     });
     expect(fixture.census()).toEqual(before);
     expect(getMatchHostRegistry().size()).toBe(0);
+  });
+
+  it('refuses a tank in toxic air and says why', async () => {
+    await fixture.close();
+    fixture = await openRouteFixture({
+      firstUnitRef: 'vehicles:manticore-heavy-tank',
+    });
+    const inAir = (air: Parameters<typeof battleConditions>[0]) =>
+      post(
+        {
+          ...fixture.request,
+          config: {
+            ...fixture.request.config,
+            environmentalConditions: battleConditions(air),
+          },
+        },
+        fixture.host,
+      );
+    const response = await inAir({ taint: 'toxic' });
+    expect(response.status).toBe(409);
+    expect(response.body).toMatchObject({
+      code: 'COOP_MISSION_UNIT_NOT_READY',
+      error: expect.stringMatching(
+        /cannot fight in toxic air: it has no environmental sealing\.$/,
+      ),
+    });
+    expect(getMatchHostRegistry().size()).toBe(0);
+    expect((await inAir({ atmosphere: 'thin' })).status).toBe(201);
   });
 
   it('refuses a deploying unit with a broken cockpit and says why', async () => {
@@ -315,6 +351,22 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     },
   );
 
+  it('refuses a battle with more units than one match holds', async () => {
+    jest.spyOn(selector, 'selectBattleOpponents').mockReturnValue(
+      Array.from({ length: COOP_MISSION_UNIT_LIMIT }, () => ({
+        unitRef: 'atlas-as7-d',
+        bv: 1,
+      })),
+    );
+    const before = fixture.census();
+    const response = await post(fixture.request, fixture.host);
+    expect(response.status).toBe(400);
+    expect(JSON.stringify(response.body)).toContain(
+      'COOP_MISSION_ROSTER_LIMIT',
+    );
+    expect(fixture.census()).toEqual(before);
+  });
+
   it('refuses an unresolved server-selected canonical reference before the first match write', async () => {
     // Given: real catalog adaptation, only the policy output is fault-injected.
     jest.spyOn(selector, 'selectBattleOpponents').mockReturnValue([
@@ -329,13 +381,13 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     expect(fixture.census()).toEqual(before);
   });
 
-  it.each(['collision', 'unknown-player-ref', '12+12', '13+13'] as const)(
+  it.each(['collision', 'unknown-player-ref', '6+6', '8+8'] as const)(
     'uses real accepted claims for the %s roster boundary',
     async (kind) => {
       // Given: both force contributions stay within the schema eight-unit limit.
       const campaignId = `p2b-boundary-${randomUUID()}`;
       const state = await seedCoopCampaign(campaignId, {
-        counts: kind === '12+12' ? [6, 6] : kind === '13+13' ? [7, 6] : [1, 1],
+        counts: kind === '6+6' ? [6, 6] : kind === '8+8' ? [8, 8] : [1, 1],
         ...(kind === 'collision'
           ? {
               firstUnitId: expectedOpponents(campaignId, 'mission-1')[0]
@@ -363,17 +415,20 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
       // When
       const response = await post(request, fixture.host);
       // Then
-      if (kind === '12+12') {
+      if (kind === '6+6' || kind === '8+8') {
+        const sent = kind === '6+6' ? 12 : 16;
         expect(response.status).toBe(201);
         const roster = MissionReplySchema.parse(response.body).meta
           .unitBootstrap;
         expect(roster.filter((unit) => unit.side === 'player')).toHaveLength(
-          12,
+          sent,
         );
-        expect(roster.filter((unit) => unit.side === 'opponent')).toHaveLength(
-          12,
+        const enemies = roster.length - sent;
+        expect(enemies).toBeGreaterThan(12);
+        expect(enemies).toBeLessThanOrEqual(sent * 1.5);
+        expect(new Set(roster.map((unit) => unit.unitId)).size).toBe(
+          roster.length,
         );
-        expect(new Set(roster.map((unit) => unit.unitId)).size).toBe(24);
       } else {
         // Only the unknown unit is refused by name, as a design that is gone.
         expect(response.status).toBe(kind === 'unknown-player-ref' ? 409 : 400);
@@ -572,7 +627,8 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
       campaignId: fixture.entry.campaignId,
       sessionId: fixture.entry.matchId,
       participantId: fixture.host.playerId,
-      revokedAt: FIXTURE_AT,
+      // A removal from before the seat was given would leave it.
+      revokedAt: new Date().toISOString(),
     });
     const before = fixture.census();
     // When

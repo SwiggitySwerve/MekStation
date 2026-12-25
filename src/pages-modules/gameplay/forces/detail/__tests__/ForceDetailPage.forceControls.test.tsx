@@ -57,17 +57,8 @@ jest.mock('@/stores/usePilotStore', () => ({
 }));
 jest.mock('@/services/units/UnitSearchService', () => ({
   unitSearchService: {
-    initialize: jest.fn().mockResolvedValue(undefined),
-    getAllUnits: () =>
-      ['atlas-as7-d', 'mad-cat-prime'].map((id) => ({
-        id,
-        name: id,
-        chassis: id,
-        variant: id,
-        tonnage: 75,
-        techBase: 'Inner Sphere',
-        weightClass: 'Heavy',
-      })),
+    getLabels: async (refs: string[]) =>
+      new Map(refs.map((ref) => [ref, { name: ref, tonnage: 75 }])),
   },
 }));
 
@@ -113,8 +104,10 @@ it('drops the edits of a cancelled Edit dialog', async () => {
 
 it('says a force could not be loaded, not that it is missing', async () => {
   const { getForce } = forceState;
+  let loaded = false;
   Object.assign(forceState, {
-    getForce: () => undefined,
+    // The store keeps one function for good.
+    getForce: () => (loaded ? force : undefined),
     error: 'Failed to load forces',
   });
   try {
@@ -123,7 +116,8 @@ it('says a force could not be loaded, not that it is missing', async () => {
     expect(screen.queryByText('Force Not Found')).toBeNull();
 
     // The next load succeeds: the page shows the force without a reload.
-    Object.assign(forceState, { getForce, error: null });
+    loaded = true;
+    Object.assign(forceState, { error: null });
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Alpha Lance' }),

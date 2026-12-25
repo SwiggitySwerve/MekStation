@@ -11,6 +11,7 @@ import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 import type { CampaignType } from '@/types/campaign/CampaignType';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
+import type { IGameUnit } from '@/types/gameplay';
 import type { IPilotSkills } from '@/types/pilot';
 
 import { resolveCampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
@@ -29,25 +30,29 @@ import {
   type ICampaignUnitRecord,
 } from '@/lib/campaign/battle/battleCondition';
 import { storedBombs } from '@/lib/campaign/battle/bombStores';
-import { opponentCanFight } from '@/lib/campaign/battle/opponentCanFight';
+import { learnMechCrews } from '@/lib/campaign/battle/learnMechCrews';
+import {
+  deployedAirRefusal,
+  opponentCanFight,
+} from '@/lib/campaign/battle/opponentCanFight';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
-import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
+import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 import {
   missionBattleTerms,
   selectBattleOpponents,
 } from '@/lib/campaign/encounter/battleOpponents';
-import { battleCrewFatigue } from '@/lib/campaign/fatigue/fatigue';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { battleToughness } from '@/lib/campaign/personnel/toughness';
 import {
   crewAtLaunch,
-  vehicleCrewSkills,
+  launchCrewSkills,
 } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   selectUnitReadiness,
   projectReadinessAuthority,
 } from '@/lib/campaign/readiness/selectUnitReadiness';
+import { resolveCampaignSeed } from '@/lib/campaign/utils/campaignRng';
 import { pinCoopCustomRevisions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
@@ -88,8 +93,10 @@ export type CoopUnitRecord = ICampaignUnitRecord & {
   readonly pilotAbilities?: PilotAbilityProjection;
   /** Only in a campaign with fatigue on (`battleCrewFatigue`). */
   readonly fatiguePoints?: number;
-  /** A vehicle's crew besides its driver (`crewAtLaunch`). */
+  /** The crew besides the driver (`crewAtLaunch`). */
   readonly crewIds?: readonly string[];
+  /** Only for a 'Mech with somebody named besides its pilot. */
+  readonly crewSkills?: IGameUnit['crewSkills'];
   /** Only for a score other than 0 (`battleToughness`). */
   readonly pilotToughness?: number;
 };
@@ -360,6 +367,15 @@ export function admitCoopMission(
         'COOP_MISSION_UNIT_NOT_READY',
         blocker.message,
       );
+    const barred =
+      unit.unitRef &&
+      deployedAirRefusal(unit.unitRef, body.config?.environmentalConditions);
+    if (barred)
+      throw new CoopMissionRefusal(
+        409,
+        'COOP_MISSION_UNIT_NOT_READY',
+        `${unit.unitName} ${barred}.`,
+      );
     const pilot = storedRoster?.pilots.find(
       (entry) => entry.pilotId === unit.pilotId,
     );
@@ -379,22 +395,23 @@ export function admitCoopMission(
       people,
       undefined,
     );
-    // A crewed vehicle fights with its crew's skills.
-    const crewSkills = vehicleCrewSkills(
+    // A crewed unit fights with its crew's skills.
+    const { unitMaxStates } = campaign.record.body;
+    learnMechCrews(mission.campaignId, [unit], unitMaxStates);
+    const limits = unitMaxStates?.[unitId];
+    const crewSkills = launchCrewSkills(
       unit,
+      limits,
       people,
       (member) =>
         getPilotRepository().getById(member.pilotId)?.skills ??
         member.statblockData,
     );
-    const crewIds = crewAtLaunch(
-      unit,
-      campaign.record.body.unitMaxStates?.[unitId],
-      people,
-    );
+    const crewIds = crewAtLaunch(unit, limits, people);
     unitRecords.set(unitId, {
       ...(crewFatigue && { fatiguePoints: crewFatigue.points }),
       ...(crewIds && { crewIds }),
+      ...(crewSkills?.crewSkills && { crewSkills: crewSkills.crewSkills }),
       ...battleToughness(campaign.record.body, pilot?.pilotId),
       name: unit.unitName,
       state: campaign.record.body.unitCombatStates[unitId],
@@ -402,7 +419,9 @@ export function admitCoopMission(
       bombs: storedBombs(campaign.record.body),
       pilotId: pilot?.pilotId,
       isCommander: pilot?.isCommander,
-      skills: crewSkills ?? (pilot && pilotSkills(pilot)),
+      skills: crewSkills
+        ? { gunnery: crewSkills.gunnery, piloting: crewSkills.piloting }
+        : pilot && pilotSkills(pilot),
       pilotAbilities:
         pilot && pilotAbilities(pilot, body.config?.optionalRules),
     });
@@ -466,6 +485,16 @@ export function admitCoopMission(
       );
     }
   }, 0);
+  const drawnFrom = battle
+    ? mission.campaignId
+    : [
+        mission.campaignId,
+        mission.missionId,
+        ...(battlesFought > 0 ? [battlesFought] : []),
+      ].join(':');
+  const { rngSeed } = campaign.record.body;
+  if (body.config?.fogOfWar && rngSeed === undefined)
+    throw new CoopMissionRefusal(409, 'COOP_MISSION_FOG_WITHOUT_SEED');
   const opponents = selectBattleOpponents({
     battle:
       battle ??
@@ -476,16 +505,12 @@ export function admitCoopMission(
       ),
     playerBV,
     playerUnits: owners.size,
-    canFight: opponentCanFight(
-      body.config?.environmentalConditions?.atmosphere,
-    ),
-    seed: battle
-      ? mission.campaignId
-      : [
-          mission.campaignId,
-          mission.missionId,
-          ...(battlesFought > 0 ? [battlesFought] : []),
-        ].join(':'),
+    canFight: opponentCanFight(body.config?.environmentalConditions),
+    // Whoever has the campaign can repeat an open mission's draw. A hidden one
+    // also takes the seed of the campaign's dice, which no guest is sent.
+    seed: body.config?.fogOfWar
+      ? `${drawnFrom}:${resolveCampaignSeed({ id: mission.campaignId, rngSeed })}`
+      : drawnFrom,
   }).map(
     (unit, index): IMatchUnitBootstrapEntry => ({
       unitId: `coop-opponent:${createHash('sha256')

@@ -87,6 +87,7 @@ import {
 } from '@/lib/multiplayer/server/reconnection/campaignGmHostProbe';
 import {
   migrateHostIfNeeded,
+  returnToFirstHost,
   type IHostMigrationResult,
 } from '@/lib/multiplayer/server/reconnection/HostMigration';
 import { IntentRateLimiter } from '@/lib/multiplayer/server/reconnection/IntentRateLimiter';
@@ -127,6 +128,7 @@ import { readServerCustomCombatDefinition } from '@/services/units/serverCustomC
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import {
+  type IErrorCode,
   type IIntent,
   type IEventMessage,
   type IMatchPaused,
@@ -168,6 +170,7 @@ import { matchViewerHead } from './matchViewerHead';
 import {
   bindBootstrapMatchId,
   buildHostSession,
+  type IHandedOverBattle,
   type IMatchHostBootstrap,
 } from './ServerMatchHostBootstrap';
 import { ServerMatchHostCapture } from './ServerMatchHostCapture';
@@ -1064,12 +1067,15 @@ export class ServerMatchHost {
   });
 
   /**
-   * The reconnect time of `playerId` ran out. A teammate takes over inside
-   * the match queue; false when their side has nobody left and concedes.
+   * The reconnect time of `playerId` ran out. Teammates take over inside the
+   * match queue. Returns the sides with nobody left, which concede.
    */
-  private takeOverUnits = (playerId: string): boolean => {
-    if (!this.unitControl.noteLost(playerId, this.pendingPeers.isPending))
-      return false;
+  private takeOverUnits = (playerId: string): readonly GameSide[] | null => {
+    const lost = this.unitControl.noteLost(
+      playerId,
+      this.pendingPeers.isPending,
+    );
+    if (lost === null || lost.length > 0) return lost;
     void this.queueCommand(async () => {
       await this.settleUnitControl();
       // A rewind may have left nothing to hand over: then play on. While the
@@ -1080,7 +1086,7 @@ export class ServerMatchHost {
     }).catch((error) => {
       logger.error('[ServerMatchHost] unit takeover failed', error);
     });
-    return true;
+    return lost;
   };
 
   /** Commit a server-made end of the game like any other order. */
@@ -1105,14 +1111,14 @@ export class ServerMatchHost {
 
   /**
    * The reconnect time of a player ran out and nobody stands in: with two or
-   * more other sides left, theirs leaves and the battle goes on.
+   * more other sides left, theirs leave and the battle goes on.
    */
-  private leaveFreeForAll = (playerId: string): boolean => {
-    if (!this.unitControl.sideLeaving(playerId)) return false;
+  private leaveFreeForAll = (sides: readonly GameSide[]): boolean => {
+    if (!this.unitControl.fightsOnWithout(sides)) return false;
     void this.queueCommand(async () => {
       // Orders queued before this one may have thinned the field.
-      const side = this.unitControl.sideOf(playerId);
-      if (side) await this.unitControl.concede(side);
+      for (const side of sides) await this.unitControl.concede(side);
+      await this.settleUnitControl();
       if (!this.maybeResume() && this.isPaused && !this.closed)
         this.broadcastPauseState();
       await this.driveOpponent();
@@ -1265,6 +1271,33 @@ export class ServerMatchHost {
     );
   }
 
+  /**
+   * The first host has the role again when they are back in time. Too late,
+   * their page is told who hosts now.
+   */
+  private async settleReturnedHost(
+    socket: IMatchSocket,
+    playerId: string,
+  ): Promise<void> {
+    const hostPlayerId = await returnToFirstHost(
+      {
+        matchId: this.matchId,
+        store: this.store,
+        connectedSince: () => this.lifecycle.snapshotConnectedSince(),
+        broadcast: (message) => this.broadcast(message),
+      },
+      playerId,
+    );
+    if (hostPlayerId !== null)
+      this.safeSend(socket, {
+        kind: 'HostMigrated',
+        matchId: this.matchId,
+        ts: nowIso(),
+        previousHostPlayerId: playerId,
+        hostPlayerId,
+      });
+  }
+
   /** Resolve the pause when the last pending peer reconnects. */
   private maybeResume(): boolean {
     return maybeResume({
@@ -1339,6 +1372,33 @@ export class ServerMatchHost {
   notePong = (socket: IMatchSocket, data: unknown): void => {
     this.broadcaster.notePong(socket, data);
   };
+
+  /**
+   * The client sent a `Heartbeat`. If it answers ours and the connection
+   * still lacks events, its page has handled all it was handed and no receipt
+   * has started its catch-up. With nothing left to confirm, the last receipt
+   * came while the queue still looked full: the answer starts the catch-up
+   * instead. Otherwise, if that stays so, the receipts are lost, and it
+   * resumes on a new connection.
+   */
+  noteHeartbeat = (socket: IMatchSocket, ts: string): void => {
+    if (!this.broadcaster.claimAnswer(socket, ts)) return;
+    const playerId = this.lifecycle
+      .attachedSockets()
+      .find((attached) => attached.socket === socket)?.playerId;
+    if (playerId === undefined) return;
+    const confirmed = this.confirmedThrough(playerId);
+    if ((this.broadcaster.deliveredCursor(socket) ?? -1) <= confirmed)
+      void this.catchUpLackingTabs(playerId);
+    else if (this.broadcaster.isMute(socket, confirmed))
+      this.lifecycle.detach(socket);
+  };
+
+  /** The last delivery number this player confirmed, or -1. */
+  private confirmedThrough = (playerId: string): number =>
+    this.deliveryCursors.issued(playerId) -
+    1 -
+    this.deliveryCursors.unacked(playerId);
 
   /**
    * Stream the event history >= `fromSeq` to one socket. Delegates to
@@ -1601,6 +1661,7 @@ export class ServerMatchHost {
             await this.store.getMatchMeta(this.matchId),
             playerId,
           );
+        if (!catchUp) await this.settleReturnedHost(socket, playerId);
         // Fault exit: a seated participant's join retries a faulted
         // opponent once. A spectator's join leaves the fault latched.
         const retry =
@@ -1706,6 +1767,21 @@ export class ServerMatchHost {
     });
   }
 
+  private playOnQueued = false;
+
+  /** Queues the next step of a battle only computers fight, once. */
+  private playOn = (): void => {
+    if (this.playOnQueued) return;
+    this.playOnQueued = true;
+    void this.queueCommand(async () => {
+      this.playOnQueued = false;
+      await this.driveOpponent();
+      this.compareWithRecord();
+    }).catch((error) => {
+      logger.error('[ServerMatchHost] computers could not play on', error);
+    });
+  };
+
   private driveOpponent = (): Promise<readonly IServerMessage[]> => {
     const epoch = this.opponentEpoch;
     return driveCoopOpponent({
@@ -1718,6 +1794,8 @@ export class ServerMatchHost {
       connected: (playerId) =>
         this.lifecycle.snapshotConnectedSince().has(playerId),
       crewConnected: () => this.unitControl.crewConnected(),
+      onlyComputersFight: () => this.unitControl.onlyComputersFight(),
+      playOn: this.playOn,
       halt: () => {
         this.opponentFaulted = true;
         this.broadcastPauseState();
@@ -1884,22 +1962,61 @@ export class ServerMatchHost {
       `[ServerMatchHost ${this.matchId}] opening events not stored; host closed`,
       error,
     );
-    this.closed = true;
-    clearTimeout(this.unsentRetry);
-    // Same teardown as closeMatch minus the store write: a socket that
-    // dropped mid-save must not leave a grace timer behind.
-    this.releaseCampaignPause?.();
-    this.pendingPeers.clearAll();
-    this.dropAllSockets();
+    this.stopServing();
   };
 
-  private dropAllSockets(): void {
+  /** For how long nobody has been connected; 0 while there is work to send. */
+  emptyFor = (): number =>
+    this.unsentRetry === undefined ? this.lifecycle.emptyFor() : 0;
+
+  /** Whether anybody is connected. */
+  hasConnections = (): boolean => this.lifecycle.count() > 0;
+
+  /** Somebody asked for this host, so it is not let go just now. */
+  noteWanted = (): void => this.lifecycle.noteWanted();
+
+  /**
+   * The teardown of `closeMatch` without its write: the stored row and events
+   * stay, and the next host is rebuilt from them.
+   */
+  stopServing = (refusal?: { code: IErrorCode; reason: string }): void => {
+    if (this.closed) return;
+    this.closed = true;
+    clearTimeout(this.unsentRetry);
+    // A socket that dropped must not leave a grace timer behind.
+    this.releaseCampaignPause?.();
+    this.pendingPeers.clearAll();
+    this.dropAllSockets(refusal);
+  };
+
+  /**
+   * Gives the battle to the server, which fights it itself: takes no more
+   * orders, sends everybody away with the reason, and answers what the battle
+   * is fought on once the order under way has finished.
+   */
+  handOver = async (refusal: {
+    code: IErrorCode;
+    reason: string;
+  }): Promise<IHandedOverBattle> => {
+    this.stopServing(refusal);
+    await this.whenIdle();
+    return {
+      session: this.session.getSession(),
+      playerUnits: this.journalPlayerUnits,
+      opponentUnits: this.journalOpponentUnits,
+      servedBranchId: this.servedBranchId() ?? undefined,
+    };
+  };
+
+  private dropAllSockets(
+    refusal: { code?: IErrorCode; reason: string } = { reason: 'Match closed' },
+  ): void {
     for (const socket of this.lifecycle.snapshot()) {
       this.safeSend(socket, {
         kind: 'Close',
         matchId: this.matchId,
         ts: nowIso(),
-        reason: 'Match closed',
+        ...refusal,
       });
       this.detachSocket(socket);
     }
@@ -1977,10 +2094,11 @@ export class ServerMatchHost {
 
   /** Test/observability: snapshot pending peers (slot+player). */
   getPendingPeersForTests = (): ReadonlyArray<PendingPeerSnapshot> =>
-    this.pendingPeers.getAllPending().map((p) => ({
-      playerId: p.playerId,
-      slotId: p.slotId,
-    }));
+    this.pendingPeers
+      .getAllPending()
+      .flatMap(({ playerId, slotIds }) =>
+        slotIds.map((slotId) => ({ playerId, slotId })),
+      );
 
   /**
    * Assemble the `IServerMatchHostInternals` port the context builders
@@ -2206,14 +2324,21 @@ export class ServerMatchHost {
         );
       }
     }
-    // Resume the same way a reconnect does, once little is unconfirmed and
-    // the connection has room. It starts after what this connection was
-    // handed, not after the receipt: the rest is still on its way, or the
-    // receipt is another tab's. A client that lost something on the way asks
-    // for it itself. A receipt for the last event a connection was handed
-    // resumes it however much is unconfirmed: no other receipt will follow.
+    await this.catchUpLackingTabs(playerId);
+  };
+
+  /**
+   * Resume this player's connections that lack events the same way a reconnect
+   * does, once little is unconfirmed and the connection has room. It starts
+   * after what the connection was handed, not after the last receipt: the rest
+   * is still on its way, or the receipt is another tab's. A client that lost
+   * something on the way asks for it itself. A connection whose last event is
+   * confirmed resumes however much is not: no other receipt will follow.
+   */
+  private async catchUpLackingTabs(playerId: string): Promise<void> {
     const fewUnconfirmed =
       this.deliveryCursors.unacked(playerId) < MAX_VIEWER_UNACKED;
+    const confirmed = this.confirmedThrough(playerId);
     const isolated = this.deliveryCursors.isIsolated(playerId);
     // Claimed together: a catch-up can publish the opponent's reply, which
     // must not overtake what this player's other tabs still lack.
@@ -2223,8 +2348,8 @@ export class ServerMatchHost {
         (attached) =>
           attached.playerId === playerId &&
           (fewUnconfirmed ||
-            this.broadcaster.deliveredCursor(attached.socket) ===
-              deliverySequence) &&
+            (this.broadcaster.deliveredCursor(attached.socket) ?? -1) <=
+              confirmed) &&
           this.broadcaster.claimCatchUp(attached.socket, isolated),
       );
     for (const { socket } of lacking) {
@@ -2250,7 +2375,7 @@ export class ServerMatchHost {
         this.tearDownRefusedJoin(socket);
       }
     }
-  };
+  }
 
   /**
    * A replay to one tab can number events that another tab of this player was

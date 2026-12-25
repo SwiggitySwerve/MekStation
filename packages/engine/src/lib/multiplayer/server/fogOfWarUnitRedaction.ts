@@ -17,11 +17,14 @@ type VehicleInit = NonNullable<IGameUnit['vehicleInit']>;
 const UNIT_FIELDS = {
   id: 'public',
   name: 'public',
+  // Display only: no recording holds it, and `name` tells it anyway.
+  designName: 'public',
   side: 'public',
   unitRef: 'public',
   pilotRef: 'public',
   gunnery: 'public',
   piloting: 'public',
+  crewSkills: 'public',
   arrivesOnTurn: 'public',
   // The usual start hexes are known to all, and so is the ground.
   startHex: 'public',

@@ -8,7 +8,11 @@ import type { IC3EquipmentMountState } from '@/utils/gameplay/c3Network';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import type { EngineType } from '../construction/EngineType';
-import type { MechCrewType } from '../pilot/MechCrewType';
+import type {
+  ICrewSeatSkills,
+  MechCrewType,
+  PerCrewSeat,
+} from '../pilot/MechCrewType';
 import type { SPAUnitType } from '../pilot/SPADesignation';
 import type { AerospaceArc } from '../unit/AerospaceArcTypes';
 import type { GroundMotionType } from '../unit/BaseUnitInterfaces';
@@ -187,6 +191,11 @@ export interface IGameUnit {
   readonly id: string;
   /** Unit name */
   readonly name: string;
+  /**
+   * The design alone, where `name` also tells the pilot. Set for display only
+   * and never recorded. Owner: `components/gameplay/unitDesignNames.ts`.
+   */
+  readonly designName?: string;
   /** Which side this unit belongs to */
   readonly side: GameSide;
   /** Unit reference (ID from unit database) */
@@ -205,6 +214,11 @@ export interface IGameUnit {
   /** Pilot skills */
   readonly gunnery: number;
   readonly piloting: number;
+  /**
+   * Each seat's own skills, for a 'Mech with a `crewType`. Absent when the
+   * whole crew has the two above, as in every battle recorded before this.
+   */
+  readonly crewSkills?: PerCrewSeat<ICrewSeatSkills>;
   /** Canonical Special Piloting Ability ids carried by this unit's pilot. */
   readonly pilotSpas?: readonly string[];
   /**

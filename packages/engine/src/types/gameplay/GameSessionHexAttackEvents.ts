@@ -1,17 +1,24 @@
+import type { IFlak } from '@/utils/gameplay/artillery/flak';
+
 import type { IWeaponAttackData } from './GameSessionAttackEvents';
 import type { IHexCoordinate } from './HexGridInterfaces';
 
 /**
  * What of a hex is shot at: its woods, its ice, its building, or woods or a
  * building to set it alight.
- * Artillery lands on the hex and all in it.
+ * Artillery lands on the hex and all in it, and so does the bomb of a flying
+ * battle armor squad, on its own hex.
  */
 export type HexTargetKind =
   | 'woods'
   | 'ice'
   | 'building'
   | 'ignite'
-  | 'artillery';
+  | 'artillery'
+  | 'micro-bomb';
+
+/** What a demolition charge goes off in, other than a building. */
+export type StructureKind = 'bridge' | 'fuel-tank';
 
 /** How an aircraft drops bombs on a hex: out of a dive or in level flight. */
 export type BombingKind = 'dive-bomb' | 'altitude-bomb';
@@ -50,7 +57,7 @@ export interface IArtilleryFiredPayload {
 export interface IHexAttackResolvedPayload {
   readonly attackerId: string;
   readonly hex: IHexCoordinate;
-  readonly targetKind: HexTargetKind | BombingKind;
+  readonly targetKind: HexTargetKind | StructureKind | BombingKind;
   readonly weaponId: string;
   readonly weaponName: string;
   readonly roll: number;
@@ -68,6 +75,8 @@ export interface IHexAttackResolvedPayload {
   readonly firedTurn?: number;
   /** A homing round, with the unit marked by TAG that it followed, if any. */
   readonly homing?: { readonly targetId?: string };
+  /** The shell bursts in the air: at whom and how high. */
+  readonly flak?: IFlak;
   /** A friend watched the indirect shell land, so the next one is corrected. */
   readonly spotter?: {
     readonly forwardObserver?: true;

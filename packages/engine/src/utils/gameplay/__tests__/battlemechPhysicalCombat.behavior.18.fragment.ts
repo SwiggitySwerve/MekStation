@@ -241,8 +241,8 @@ describe('BattleMech physical combat behavior validation lane', () => {
     });
   });
 
-  it('threads underwater state through session physical resolution', () => {
-    const context = physicalContext({ isUnderwater: true });
+  it('threads water depth through session physical resolution', () => {
+    const context = physicalContext({ attackerWaterDepth: 1 });
     const declared = declareAdjacentPhysicalAttack('kick', context);
 
     const resolved = resolveAllPhysicalAttacks(

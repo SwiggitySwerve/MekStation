@@ -159,6 +159,13 @@ const MESSAGES: Readonly<Record<TacticalLifecycleState, string>> = {
   live: 'Tactical match is up to date.',
 };
 
+/** Shown wherever a page waits for a match the server could not load. */
+export const MATCH_LOAD_FAILED_TEXTS = {
+  retrying: 'The server could not load this match. Trying again...',
+  damaged:
+    'The record of this match is damaged, so the server cannot open it. If it is repaired, the match opens here.',
+} as const;
+
 /** Derives one stable posture with strict severity precedence. */
 export function deriveTacticalLifecyclePosture(
   input: ITacticalLifecycleInput,
@@ -175,7 +182,10 @@ export function deriveTacticalLifecyclePosture(
         ? // The notice outlives its phase, so it names the phase it means
           // with the turn strip's own name rather than implying the current one.
           `${TURN_STAGE_NAMES[input.finalizedPhase]} declarations have been finalized.`
-        : MESSAGES[state],
+        : input.client.loadFailed &&
+            (state === 'reconnecting' || state === 'behind')
+          ? MATCH_LOAD_FAILED_TEXTS[input.client.loadFailed]
+          : MESSAGES[state],
     recoveryAction: branch?.recoveryAction ?? null,
     conflictHead: branch?.conflictHead ?? null,
   };

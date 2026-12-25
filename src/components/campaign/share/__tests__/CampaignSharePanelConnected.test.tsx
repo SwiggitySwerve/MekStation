@@ -25,6 +25,7 @@ import React from 'react';
 import type { CampaignAuthority } from '@/types/campaign/SerializedCampaign';
 
 import { CoopSessionControls } from '@/components/campaign/coop';
+import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
 import { CampaignSharePanelConnected } from '../CampaignSharePanelConnected';
@@ -61,6 +62,7 @@ describe('CampaignSharePanelConnected grants request', () => {
   });
 
   afterEach(() => {
+    window.sessionStorage.clear();
     useCampaignPersistenceStore.getState().reset();
     jest.resetAllMocks();
   });
@@ -104,6 +106,65 @@ describe('CampaignSharePanelConnected grants request', () => {
     expect(grantsCallUrls(fetchMock)[0]).toBe(
       `/api/campaigns/${CAMPAIGN_ID}/grants`,
     );
+  });
+
+  it('asks before it revokes a guest who is in the session', async () => {
+    seedAuthority({ role: 'source' });
+    storeCoopCampaignToken({
+      matchId: 'match-1',
+      playerId: 'pid_host',
+      wireToken: 'wire',
+      displayName: 'Host',
+    });
+    const held = (grantId: string, participantId: string) => ({
+      grantId,
+      campaignId: CAMPAIGN_ID,
+      participantId,
+      scopes: ['campaign'],
+      revokedAt: null,
+    });
+    const member = { displayName: null, connected: true };
+    fetchMock.mockImplementation(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        url.endsWith('/participants')
+          ? {
+              campaignId: CAMPAIGN_ID,
+              participants: [
+                { ...member, participantId: 'pid_host', isGameMaster: true },
+                { ...member, participantId: 'pid_guest', isGameMaster: false },
+              ],
+            }
+          : [held('grant-guest', 'pid_guest'), held('grant-host', 'pid_host')],
+    }));
+    const revoked = () =>
+      grantsCallUrls(fetchMock).filter((url) => url.includes('grantId='));
+
+    render(
+      <CampaignSharePanelConnected
+        campaignId={CAMPAIGN_ID}
+        coopMode="host"
+        matchId="match-1"
+      />,
+    );
+    const button = await screen.findByTestId('share-grant-revoke-grant-guest');
+    await waitFor(() => {
+      fireEvent.click(button);
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+    expect(revoked()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Player' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // The host's own grant is no player's: nobody leaves, nothing is asked.
+    fireEvent.click(screen.getByTestId('share-grant-revoke-grant-host'));
+    await waitFor(() =>
+      expect(revoked()).toEqual([
+        `/api/campaigns/${CAMPAIGN_ID}/grants?grantId=grant-guest`,
+        `/api/campaigns/${CAMPAIGN_ID}/grants?grantId=grant-host`,
+      ]),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('a single-player source panel still fetches its grants', async () => {

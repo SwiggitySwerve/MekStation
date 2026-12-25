@@ -14,6 +14,7 @@ import {
 
 import { startingArmorForCaseII } from '../ammoTracking/caseProtection';
 import { DEFAULT_COMPONENT_DAMAGE } from '../componentDamage';
+import { openingHits, skillsAtWork } from '../crewSeats';
 import { buildCombatStateForUnit } from './combatStateInitialization';
 import { constructionFacts } from './constructionFields';
 import { DEFAULT_BATTLE_MORALE } from './unitExitState';
@@ -87,9 +88,11 @@ export function createInitialUnitState(
     // Copy pilot skills from
     // the binding IGameUnit so the AI snapshot (toAIUnitState) reads the
     // real gunnery/piloting instead of DEFAULT_GUNNERY/DEFAULT_PILOTING.
-    // These fields never mutate mid-match.
+    // They change only when a seat of a crew does.
     gunnery: unit.gunnery,
     piloting: unit.piloting,
+    ...(unit.crewSkills && { crewSkills: unit.crewSkills }),
+    ...skillsAtWork(unit),
     pilotSpas: unit.pilotSpas,
     hasDroneOS: unit.hasDroneOS ?? false,
     activeMASC: unit.activeMASC ?? false,
@@ -140,7 +143,7 @@ export function createInitialUnitState(
     destroyedLocations: [],
     destroyedEquipment: [],
     ammo: {},
-    pilotWounds: condition?.pilotWounds ?? 0,
+    ...openingHits(unit),
     pilotToughness: unit.pilotToughness,
     pilotConscious: true,
     destroyed: false,

@@ -11,7 +11,10 @@
  * campaign owners.
  */
 import type { ICampaign, ICampaignOptions } from '@/types/campaign/Campaign';
-import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
+import type {
+  SerializedCampaignRosterEntry,
+  SerializedCampaignRosterState,
+} from '@/types/campaign/SerializedCampaign';
 import type { IPilot, IPilotSkills } from '@/types/pilot/PilotInterfaces';
 
 import { SKILL_CATALOG } from '@/constants/campaign/skillCatalog';
@@ -27,7 +30,7 @@ import {
   isRosterPilotDeployable,
   isRosterPilotRecovering,
   recoveryDaysOn,
-  RETURNED_TO_DUTY,
+  recovered,
 } from '@/lib/campaign/personnel/statusRules';
 import { formatCBills } from '@/types/campaign/Money';
 import { plural } from '@/utils/formatting/plural';
@@ -36,6 +39,7 @@ import { entryAt } from '@/utils/indexed';
 import type { ISoloRecoveryWork } from './soloRecoveryWork';
 
 import { addCampaignDays } from '../campaignCalendar';
+import { workingDoctors } from '../medical/doctorCapacity';
 import { healInjuries } from '../medical/healing';
 import { deserializeRosterEntry } from '../persistence/rosterEntry';
 import { campaignSkillUpgradeCost } from '../progression/combatSkillUpgrade';
@@ -73,7 +77,7 @@ function returnedToDuty(
   entry: SerializedCampaignRosterEntry,
 ): SerializedCampaignRosterEntry {
   const injuries = entry.injuries?.filter(({ permanent }) => permanent);
-  return { ...entry, ...RETURNED_TO_DUTY, ...(injuries ? { injuries } : {}) };
+  return { ...entry, ...recovered(entry), ...(injuries ? { injuries } : {}) };
 }
 
 /**
@@ -82,8 +86,8 @@ function returnedToDuty(
  * Advanced Medical all of them at once, the counter then being the longest
  * one's. No doctor treats anyone here and nothing is rolled: an untreated
  * injury simply rests, it neither stalls nor becomes permanent. Under
- * Alternate Medical no injury heals without a roll, so this changes nothing;
- * a Solo campaign cannot choose it. Some older
+ * Alternate Medical no injury heals without a roll, so this changes nothing
+ * and the day's checks do the healing (`runSoloDayChecks`). Some older
  * saves already restored Active after the last day of recovery but retained
  * the wound count.
  */
@@ -96,8 +100,9 @@ export function recoverPilotOverTime(
     throw new RangeError(`Elapsed days must be a whole number, got ${days}`);
   if (
     days === 0 ||
-    medicalSystem === MedicalSystem.ALTERNATE ||
-    (!isRosterPilotRecovering(entry) && !hasLeftoverWounds(entry)) ||
+    (!hasLeftoverWounds(entry) &&
+      (medicalSystem === MedicalSystem.ALTERNATE ||
+        !isRosterPilotRecovering(entry))) ||
     recoveryBlocker(entry)
   )
     return entry;
@@ -167,9 +172,29 @@ export function restDaysNeeded(
       healing,
       campaign.options.medicalSystem,
     );
-    if (rested.status === RETURNED_TO_DUTY.status) return index + 1;
+    if (canReturnToDuty(rested.injuries, rested.recoveryTime)) return index + 1;
   }
   return Math.max(1, entry.recoveryTime);
+}
+
+/**
+ * The lengths of rest worth offering for this pilot: none when a day changes
+ * nothing, else a day, and until a recovering pilot is back on duty. Alternate Medical promises no such day: a week holds the one
+ * check of somebody without a doctor, and with one the last check comes after
+ * `recoveryTime` days at the earliest.
+ */
+export function restsToOffer(
+  entry: SerializedCampaignRosterEntry,
+  campaign: RestCampaign,
+  { pilots }: Pick<SerializedCampaignRosterState, 'pilots'>,
+): number[] {
+  if (recoverPilotOverTime(entry, 1) === entry) return [];
+  if (!isRosterPilotRecovering(entry)) return [1];
+  if (campaign.options.medicalSystem !== MedicalSystem.ALTERNATE)
+    return [1, restDaysNeeded(entry, campaign)];
+  return workingDoctors(pilots.map(deserializeRosterEntry)).length
+    ? [1, 7, Math.max(1, entry.recoveryTime)]
+    : [1, 7];
 }
 
 /**
@@ -189,7 +214,7 @@ function careOrder(
   };
   const blocker =
     campaign.options.medicalSystem === MedicalSystem.ALTERNATE
-      ? 'The Solo desk cannot roll Alternate Medical checks.'
+      ? 'Under Alternate Medical every injury heals by its own checks, so the clinic cannot promise a day. Rest, and hire a doctor for a check every day.'
       : recoveryBlocker(entry);
   if (blocker)
     return { ...base, days: 0, cost: 0, details: [], blocked: blocker };

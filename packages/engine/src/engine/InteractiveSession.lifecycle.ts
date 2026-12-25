@@ -26,7 +26,6 @@ import {
   declareCustomResult,
   type VictoryWinner,
 } from '@/utils/gameplay/objectives/customVictory';
-import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
 
@@ -78,7 +77,6 @@ export function advanceInteractiveSession(
         physicalContextByInteractiveSessionUnit(context),
       grid: () => context.grid,
       weaponRosters: context.weaponsByUnit,
-      waterDepthAt: (position) => waterDepthAtPosition(context.grid, position),
       environmentHeatEffectAt: (position) =>
         getGridTerrainHeatEffect(context.grid, position),
       isGameOver: () => isInteractiveSessionGameOver(context),

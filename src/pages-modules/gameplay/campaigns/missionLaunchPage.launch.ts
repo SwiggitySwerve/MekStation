@@ -19,6 +19,7 @@ import {
   type CoopCampaign,
 } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
+import { requestCoopSettlement } from '@/lib/campaign/coop/requestCoopSettlement';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
 import {
@@ -30,6 +31,7 @@ import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonica
 import { selectedRosterUnitsForLaunch } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { syncCampaignPilotRecords } from '@/stores/campaign/campaignPilotRecords';
+import { withRoomAdvice } from '@/stores/campaign/campaignStorageFull';
 import {
   recordCoopMissionOutcome,
   recordFinishedCoopMissions,
@@ -65,6 +67,8 @@ export interface ILaunchMissionInput {
   readonly matchId: string | null;
   /** Co-op: the ground the host chose; absent, the weather's. */
   readonly ground?: MissionGround | null;
+  /** Co-op: what the battle hides, a value of the Hidden Information options. */
+  readonly hidden?: string;
   /** Every player who brings a force, when all players have picked. */
   readonly contributions?: readonly ICoopForceContribution[];
   readonly localChoice: CoopParticipationChoice;
@@ -73,6 +77,10 @@ export interface ILaunchMissionInput {
   readonly store: CampaignPageStore;
   readonly setLaunchError: (error: string | null) => void;
   readonly setIsLaunching: (isLaunching: boolean) => void;
+  /** Co-op: the server fights the launched battle, and nobody plays it. */
+  readonly settle?: boolean;
+  /** Co-op: the battle is on the server and the host is on their way to it. */
+  readonly onLaunched?: () => void;
 }
 
 export interface ICoopLaunchMissionInput extends ILaunchMissionInput {
@@ -155,7 +163,7 @@ function surfacePageLaunchFailure(
     );
     return;
   }
-  setLaunchError(failure.message);
+  setLaunchError(withRoomAdvice(failure.message));
 }
 
 /** A battle reads skills from the pilot records, so recruits must be there. */
@@ -268,17 +276,29 @@ async function launchCoopMissionFromPage(
         throw error;
       }
     },
-    navigate: (receipt) =>
-      router.push(
-        // The host is the game master: from command HQ they watch the battle.
-        coopDestination(campaign.id, missionKey, true, receipt),
-      ),
+    navigate: async (receipt) => {
+      if (!input.settle)
+        return router.push(
+          // The host is the game master: from command HQ they watch the battle.
+          coopDestination(campaign.id, missionKey, true, receipt),
+        );
+      if (!receipt.missionMatchId)
+        throw new Error('Mission launch returned no match id.');
+      await requestCoopSettlement(matchId, receipt.missionMatchId);
+      // The mission's card shows how far the server is.
+      return router.push(
+        `/gameplay/campaigns/${encodeURIComponent(campaign.id)}/missions`,
+      );
+    },
   });
   if (outcome.kind === 'failed') {
     if (outcome.error instanceof CoopMissionLaunchRefusal) {
       setLaunchError(coopMissionFailureText(outcome.error.message));
     } else surfacePageLaunchFailure(outcome.error, setLaunchError);
-  } else if (outcome.kind === 'complete') setLaunchError(null);
+  } else if (outcome.kind === 'complete') {
+    setLaunchError(null);
+    input.onLaunched?.();
+  }
 }
 
 async function launchSinglePlayerMissionFromPage({

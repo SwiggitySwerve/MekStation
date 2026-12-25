@@ -6,6 +6,7 @@ import {
 } from '@/types/gameplay';
 import { resolveBattleMechAmmoExplosionPilotDamage } from '@/utils/gameplay/ammoTracking';
 import { clearAttackLinks } from '@/utils/gameplay/attackLinks';
+import { seatFields } from '@/utils/gameplay/crewSeats';
 import { applyPilotDamage } from '@/utils/gameplay/damage';
 
 import { buildDamageState } from '../SimulationRunnerState';
@@ -65,9 +66,8 @@ export function applyAmmoExplosionPilotDamage(
         ...target,
         pilotWounds: pilotDamage.state.pilotWounds,
         pilotConscious: pilotDamage.state.pilotConscious,
-        ...(pilotDamage.state.crewSeats && {
-          crewSeats: pilotDamage.state.crewSeats,
-        }),
+        ...(pilotDamage.state.crewSeats &&
+          seatFields(target, pilotDamage.state.crewSeats)),
         edgePointsRemaining:
           pilotDamage.state.edgePointsRemaining ?? target.edgePointsRemaining,
         destroyed: pilotDamage.state.destroyed,
@@ -92,6 +92,7 @@ export function applyAmmoExplosionPilotDamage(
           pilotDamage.result.consciousnessCheckRequired,
         consciousnessCheckPassed: pilotDamage.result.conscious,
         knockedOutRoles: pilotDamage.result.knockedOutRoles,
+        pilotExtraHits: pilotDamage.result.pilotExtraHits,
         edgeReroll: pilotDamage.result.edgeReroll,
         edgeSuperseded: pilotDamage.result.edgeSuperseded,
         edgeTrigger: pilotDamage.result.edgeTrigger,

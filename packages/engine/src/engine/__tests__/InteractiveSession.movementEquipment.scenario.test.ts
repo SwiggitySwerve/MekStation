@@ -303,8 +303,8 @@ describe('Partial wing heat capacity (Mek.java:1995-2008,2375-2385)', () => {
     );
     const [declared] = battle.advance(-9, MovementType.Jump);
     expect(declared).toMatchObject({ payload: { heatGenerated: 8 } });
-    battle.heatTo(30);
-    // 20 sunk and 2 by the wing, not 3.
+    // With the jump's 8 that is 30: 20 sunk and 2 by the wing, not 3.
+    battle.heatTo(22);
     expect(battle.heatAfterHeatPhase()).toBe(8);
   });
 });

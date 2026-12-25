@@ -4,7 +4,9 @@
  */
 import { z } from 'zod';
 
+import type { IUnitSaleQuote } from '@/lib/finances/unitSaleValue';
 import type { IEncounter } from '@/types/encounter';
+import type { IEnvironmentalConditions } from '@/types/gameplay';
 import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
 
 import { GRAVITY_RANGE } from '@/constants/scenario/battleConditions';
@@ -17,10 +19,12 @@ import {
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 import { encounterMissionSchema } from '@/utils/gameplay/objectives/missionCondition';
 
+import type { IBattleLossOffer } from './BattleLossOffer';
 import type { ICampaignOptions } from './CampaignOptions';
 import type { CampaignPersonnelRole } from './enums/CampaignPersonnelRole';
 import type { IUnitDelivery, IUnitMarketOffer } from './markets/marketTypes';
 import type { IPersonnelMarketOffer } from './markets/marketTypes';
+import type { ICapturedPeopleView, IPrisonersView } from './Prisoner';
 import type { IRepairTicket } from './RepairTicket';
 import type { ISalvageReport } from './Salvage';
 import type {
@@ -81,6 +85,11 @@ export interface ISoloOffer {
   readonly employer: string;
   readonly target: string;
   readonly system: string;
+  /** Gravity, air and temperature a new battle there takes; absent once it is prepared. */
+  readonly planet?: Pick<
+    IEnvironmentalConditions,
+    'gravity' | 'atmosphere' | 'taint' | 'taintKind' | 'temperature'
+  >;
   readonly victory: number;
   readonly draw: number;
   readonly defeat: number;
@@ -122,6 +131,8 @@ export interface ISoloRosterUnit extends IUnitReadiness {
   readonly crewRole?: CampaignPersonnelRole;
   /** A vehicle's full crew; absent for other units and while not known. */
   readonly crewSize?: number;
+  /** Whom a 'Mech's cockpit seats; null for one pilot. */
+  readonly mechCrew?: IUnitMaxState['mechCrew'];
 }
 export interface ISoloOperationDesk {
   readonly campaignId: string;
@@ -146,6 +157,8 @@ export interface ISoloOperationDesk {
   readonly repairs: readonly IRepairTicket[];
   /** Only between deployments, when the owner can change them. */
   readonly options?: ISoloOptions;
+  /** With `options`: whether Alternate Medical can be chosen here. */
+  readonly alternateMedical?: boolean;
   /** Only available between deployments on a source that supports recovery. */
   readonly recovery?: readonly ISoloRecoveryQuote[];
   readonly recoveryUnavailable?: string;
@@ -163,6 +176,17 @@ export interface ISoloOperationDesk {
       'payForUnits' | 'instantUnitMarketDelivery' | 'qualityNamesReversed'
     >;
   };
+  /** What each unit sells for or why not; only between deployments. */
+  readonly sales?: readonly ({ readonly unitId: string } & (
+    | { readonly quote: IUnitSaleQuote }
+    | { readonly refusal: string }
+  ))[];
+  /** Wrecks the employer offers money for; only between deployments. */
+  readonly wrecks?: readonly IBattleLossOffer[];
+  /** Our people in enemy hands; only between deployments, when there are any. */
+  readonly captured?: ICapturedPeopleView;
+  /** The company's prisoners; only between deployments, when there are any. */
+  readonly prisoners?: IPrisonersView;
   readonly transactions: readonly SerializedTransaction[];
   readonly salvage: Readonly<Record<string, ISalvageReport>>;
   readonly receipts: readonly SoloSettlementReceipt[];

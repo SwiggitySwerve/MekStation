@@ -131,8 +131,10 @@ describe('life support quirks', () => {
       ),
     );
     reach(battle, GamePhase.Heat);
+    // The walk to its place adds 1 more in the Heat phase.
     const heat =
-      finalHeat +
+      finalHeat -
+      1 +
       (state().heatSinks ?? 10) * (state().heatSinkType === 'double' ? 2 : 1);
     recordEvent(battle.session, (game, sequence) =>
       createHeatGeneratedEvent(

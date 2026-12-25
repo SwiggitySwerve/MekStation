@@ -1,6 +1,8 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { loanInstalment } from '@/types/campaign/CampaignLoan';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
+import { Money } from '@/types/campaign/Money';
 import { plural } from '@/utils/formatting/plural';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
@@ -13,6 +15,7 @@ import {
   type IDayEvent,
 } from '../dayPipeline';
 import { payRent } from '../facilities/rentals';
+import { payBays } from '../facilities/repairBays';
 import { asEventDataRecord } from '../utils/processorHelpers';
 
 export function createDailyCostsProcessor(
@@ -24,14 +27,17 @@ export function createDailyCostsProcessor(
     displayName: 'Daily Costs',
 
     process(before: ICampaign, date: Date): IDayProcessorResult {
-      const { campaign, news } = payRent(before, date);
-      const rent: IDayEvent[] = news.map(({ text, amount }) => ({
-        type: 'transaction',
-        description: text,
-        severity:
-          amount === undefined ? ('warning' as const) : ('info' as const),
-        data: { transactionType: TransactionType.Rent, amount },
-      }));
+      const facilities = payRent(before, date);
+      const { campaign, news } = payBays(facilities.campaign, date);
+      const rent: IDayEvent[] = [...facilities.news, ...news].map(
+        ({ text, amount }) => ({
+          type: 'transaction',
+          description: text,
+          severity:
+            amount === undefined ? ('warning' as const) : ('info' as const),
+          data: { transactionType: TransactionType.Rent, amount },
+        }),
+      );
       const result = processDailyCosts(
         campaign,
         stores.roster.getState().pilots,
@@ -54,6 +60,15 @@ export function createDailyCostsProcessor(
           description: `Daily costs: ${result.costs.total.format()} (${result.costs.personnelCount} personnel, ${plural(result.costs.unitCount, 'unit')})`,
           severity: result.finances.balance.isNegative() ? 'warning' : 'info',
           data: asEventDataRecord(result.costs),
+        });
+      }
+
+      for (const loan of result.missedLoans) {
+        events.push({
+          type: 'loan_missed',
+          description: `Loan payment missed: ${new Money(loanInstalment(loan)).format()} for the loan of ${new Money(loan.principal).format()}`,
+          severity: 'warning',
+          data: { loanId: loan.id, amount: loanInstalment(loan) },
         });
       }
 

@@ -1007,7 +1007,7 @@ it('keeps tracked paved-road bonus movement legal between preview and commit val
     position: { q: 5, r: 0 },
   });
   const grid = makeGrid();
-  for (const q of [1, 2, 3]) {
+  for (const q of [0, 1, 2, 3]) {
     grid.hexes.set(
       `${q},0`,
       makeHex(
@@ -1089,7 +1089,7 @@ it('keeps TacOps infantry pavement bonus aligned between preview and commit', ()
     position: { q: 5, r: 0 },
   });
   const grid = makeGrid();
-  for (const q of [1, 2, 3]) {
+  for (const q of [0, 1, 2, 3]) {
     grid.hexes.set(
       `${q},0`,
       makeHex(

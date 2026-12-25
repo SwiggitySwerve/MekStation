@@ -292,45 +292,6 @@ describe('InteractiveSession.applyPhysicalAttack', () => {
     expect(payload.toHitNumber).not.toBe(Infinity);
   });
 
-  it('hydrates physical context underwater state from the encounter grid', () => {
-    const grid = createMinimalGrid(MAP_RADIUS);
-    grid.hexes.set('-2,5', {
-      coord: { q: -2, r: 5 },
-      occupantId: 'unit-player',
-      terrain: 'water:1',
-      elevation: 0,
-    });
-    grid.hexes.set('-2,4', {
-      coord: { q: -2, r: 4 },
-      occupantId: 'unit-opponent',
-      terrain: TerrainType.Clear,
-      elevation: 0,
-    });
-    const session = new InteractiveSession(
-      MAP_RADIUS,
-      30,
-      new SeededRandom(42),
-      grid,
-      [makeAdaptedUnit('unit-player', GameSide.Player)],
-      [makeAdaptedUnit('unit-opponent', GameSide.Opponent)],
-      makeGameUnits(),
-    );
-
-    const context = physicalContextByUnit(
-      session.getSession(),
-      new Map([['unit-player', 100]]),
-      new Map([['unit-player', 4]]),
-      grid,
-    );
-
-    expect(context.get('unit-player')).toMatchObject({
-      attackerTonnage: 100,
-      pilotingSkill: 4,
-      isUnderwater: true,
-    });
-    expect(context.get('unit-opponent')?.isUnderwater).toBe(false);
-  });
-
   it('rejects public action mutations once the session is completed', () => {
     const session = makeSession();
     session.concede(GameSide.Player);

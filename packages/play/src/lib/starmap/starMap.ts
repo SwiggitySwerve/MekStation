@@ -225,8 +225,12 @@ function createStarMap(file: IStarMapFile): IStarMap {
       if (!row) return {};
       const rating = valueOn(row[7], dayOf(date));
       const letters = rating === undefined ? undefined : file.ratings[rating];
+      const [pressure = 'standard', taint, temperature] = row[11] ?? [];
       return {
         ...(row[5] ? { gravity: row[5] } : {}),
+        ...(pressure === 'standard' ? {} : { pressure }),
+        ...(taint && { taint }),
+        ...(temperature !== undefined && { temperature }),
         ...(letters
           ? {
               ratings: {

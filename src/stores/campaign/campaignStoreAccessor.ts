@@ -5,6 +5,8 @@ import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWr
 import type { PilotWriteCampaign } from '@/lib/campaign/personnel/campaignPilotRecords';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
+
 import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState';
 import type { ForcesStore } from './useForcesStore';
 import type { MissionsStore } from './useMissionsStore';
@@ -26,6 +28,9 @@ interface CampaignStoreForRosterState {
   /** The unsaved-edit marker (`campaignPendingWrite`); optional for test doubles. */
   pendingWrite?: IPendingWrite | null;
   setPendingWrite?: (marker: IPendingWrite | null) => void;
+  /** The battle results it holds; optional for test doubles. */
+  pendingBattleOutcomes?: ICampaign['pendingBattleOutcomes'];
+  processedBattleIds?: ICampaign['processedBattleIds'];
   updateCampaign: (updates: Partial<ICampaign>) => void;
   switchCampaign: (
     campaign: ICampaign,
@@ -81,7 +86,10 @@ export function isInstallingServerCampaign(
   return serverInstall.campaign === null || serverInstall.campaign === next;
 }
 
-/** Runs one store installation whose changes are the server's, not edits. */
+/**
+ * Runs one store installation whose changes are the server's, not edits. The
+ * server has them, so a full browser storage does not stop it.
+ */
 function duringServerInstall(
   store: object,
   campaign: ICampaign | null,
@@ -90,18 +98,21 @@ function duringServerInstall(
   const previous = serverInstall;
   serverInstall = { store, campaign };
   try {
-    install();
+    writeIfRoom(install);
   } finally {
     serverInstall = previous;
   }
 }
 
 /** Install an authoritative row without making the dirty bridge treat it as an edit. */
-export function installServerCampaign(campaign: ICampaign): void {
+export function installServerCampaign(
+  campaign: ICampaign,
+  source: 'server' | 'server-only' = 'server',
+): void {
   const store = getCampaignStoreForRoster();
   if (!store) return;
   duringServerInstall(store, null, () =>
-    store.getState().switchCampaign(campaign, 'server'),
+    store.getState().switchCampaign(campaign, source),
   );
 }
 

@@ -114,7 +114,7 @@ export function admitCanonicalExactReference(input: {
     switch (catalog.status) {
       case 'loading':
         // oxfmt-ignore
-        return deny(unitId, 'catalog_loading', 'Canonical catalog is still loading; retry launch when it is ready.', 'Retry catalog');
+        return deny(unitId, 'catalog_loading', 'Unit data is still loading.', 'Retry catalog');
       case 'unavailable':
         // oxfmt-ignore
         return deny(unitId, 'catalog_unavailable', 'Canonical catalog is unavailable; retry launch after it reloads.', 'Retry catalog');
@@ -194,6 +194,19 @@ export interface CampaignLaunchExpectedIdentity {
   readonly revision?: number;
 }
 
+/** The saved designs admitted to combat, or undefined when they cannot be read. */
+export async function fetchCustomCombatRefs(
+  fetchImpl: typeof fetch = fetch,
+): Promise<ReadonlySet<string> | undefined> {
+  try {
+    const custom = await fetchImpl('/api/units/custom/combat-catalog');
+    if (!custom.ok) return undefined;
+    return parseCustomCombatRefsPayload(await custom.json());
+  } catch {
+    return undefined;
+  }
+}
+
 export async function fetchCanonicalCatalogSnapshot(
   fetchImpl: typeof fetch = fetch,
 ): Promise<CanonicalCombatCatalogSnapshot> {
@@ -203,18 +216,10 @@ export async function fetchCanonicalCatalogSnapshot(
       ? snapshotFromUnitsApiPayload(await response.json())
       : UNAVAILABLE_CANONICAL_CATALOG;
     if (catalog.status !== 'ready') return catalog;
-    try {
-      const custom = await fetchImpl('/api/units/custom/combat-catalog');
-      if (!custom.ok) return catalog;
-      const customCombatRefs = parseCustomCombatRefsPayload(
-        await custom.json(),
-      );
-      return customCombatRefs === undefined
-        ? catalog
-        : { ...catalog, customCombatRefs };
-    } catch {
-      return catalog;
-    }
+    const customCombatRefs = await fetchCustomCombatRefs(fetchImpl);
+    return customCombatRefs === undefined
+      ? catalog
+      : { ...catalog, customCombatRefs };
   } catch {
     return UNAVAILABLE_CANONICAL_CATALOG;
   }

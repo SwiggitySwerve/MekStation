@@ -263,7 +263,23 @@ function isSquadCrippled({
   return troopers.filter(({ alive }) => alive).length < squadSize * 0.5;
 }
 
+/**
+ * The answer for each unit state already judged. A battle asks about the same
+ * state many times over; a unit state is never changed in place, so a changed
+ * unit is a new object and is judged again.
+ */
+const judged = new WeakMap<IUnitGameState, boolean>();
+
 export function isUnitCrippled(unit: IUnitGameState): boolean {
+  let crippled = judged.get(unit);
+  if (crippled === undefined) {
+    crippled = judgeCrippled(unit);
+    judged.set(unit, crippled);
+  }
+  return crippled;
+}
+
+function judgeCrippled(unit: IUnitGameState): boolean {
   const combat = unit.combatState;
   switch (combat?.kind) {
     case 'vehicle':
@@ -283,4 +299,19 @@ export function isUnitCrippled(unit: IUnitGameState): boolean {
     default:
       return isMechCrippled(unit);
   }
+}
+
+/**
+ * What a new turn notes of a unit that ended the last one crippled. The
+ * computer reads it to judge who fired while crippled (`engine/aiHonor.ts`).
+ */
+export function crippledLastTurn(
+  unit: IUnitGameState,
+  lastTurn: number,
+): Pick<IUnitGameState, 'crippledInTurn'> {
+  return unit.crippledInTurn === undefined &&
+    !unit.destroyed &&
+    isUnitCrippled(unit)
+    ? { crippledInTurn: lastTurn }
+    : {};
 }

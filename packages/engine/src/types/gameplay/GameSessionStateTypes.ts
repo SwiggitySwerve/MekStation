@@ -23,7 +23,12 @@ import type { IInfantryCombatState } from '@/utils/gameplay/infantry/state';
 import type { IProtoMechCombatState } from '@/utils/gameplay/protomech/state';
 import type { VariableRangeMode } from '@/utils/gameplay/quirkModifiers/types';
 
-import type { CrewSeatStatus, MechCrewType } from '../pilot/MechCrewType';
+import type {
+  CrewSeatStatus,
+  ICrewSeatSkills,
+  MechCrewType,
+  PerCrewSeat,
+} from '../pilot/MechCrewType';
 import type { SPAUnitType } from '../pilot/SPADesignation';
 import type { IBattleArmorCombatState } from './BattleArmorCombatInterfaces';
 import type { CombatLocation } from './CombatLocationTypes';
@@ -477,9 +482,8 @@ export interface IUnitGameState {
    * session-creation time. Optional for
    * backward compat with synthetic unit fixtures (`createMinimalUnitState`)
    * that do not seed pilot data — `toAIUnitState` falls back to
-   * `DEFAULT_GUNNERY` when absent. Pilot skills do not change mid-match,
-   * so this lives on the immutable per-unit state rather than being
-   * looked up against the pilot vault every AI tick.
+   * `DEFAULT_GUNNERY` when absent. It changes in a battle only when another
+   * of the crew takes the guns (`crewSkills`).
    */
   readonly gunnery?: number;
   /**
@@ -677,8 +681,10 @@ export interface IUnitGameState {
   readonly destroyedEquipment: readonly string[];
   /** Ammo remaining per weapon */
   readonly ammo: Record<string, number>;
-  /** Pilot wounds */
+  /** Hits of the pilot, or of everybody in a crew (`crewSeats.ts`). */
   readonly pilotWounds: number;
+  /** Hits a pilot with a named crew brought in, on top of `pilotWounds`. */
+  readonly pilotExtraHits?: number;
   /**
    * Source-backed RPG Toughness numeric crew value for consciousness checks.
    * Undefined preserves default behavior when the RPG Toughness option was not
@@ -688,7 +694,13 @@ export interface IUnitGameState {
   /** Is pilot conscious? Of a crew: is anyone? */
   readonly pilotConscious: boolean;
   /** Each seat of `crewType`, once one is not active (`crewSeats.ts`). */
-  readonly crewSeats?: readonly CrewSeatStatus[];
+  readonly crewSeats?: PerCrewSeat<CrewSeatStatus>;
+  /** From `IGameUnit`; `gunnery` and `piloting` are those of who does it now. */
+  readonly crewSkills?: PerCrewSeat<ICrewSeatSkills>;
+  /** The seat driving a command console with `crewSkills`, or that swapped. */
+  readonly seatAtControls?: number;
+  /** A command console's crew swaps when the turn ends, or has just done so. */
+  readonly crewSwap?: 'ordered' | 'done';
   /** Is unit destroyed? */
   readonly destroyed: boolean;
   /** Canonical destruction cause once destroyed. */
@@ -942,6 +954,8 @@ export interface IUnitGameState {
    * latch); the player cannot cancel a declared withdrawal.
    */
   readonly isWithdrawing?: boolean;
+  /** The turn the unit ended crippled for the first time. */
+  readonly crippledInTurn?: number;
   /**
    * The player who commands this unit of a shared battle after the last
    * `UnitControlChanged` event. Absent until a first change; its owner
@@ -1074,6 +1088,8 @@ export interface IGameState {
   readonly meleeDamageOnce?: true;
   /** From the opening; see `IGameCreatedPayload.minesMetOnTheWay`. */
   readonly minesMetOnTheWay?: true;
+  /** From the opening; see `IGameCreatedPayload.movementHeatWaits`. */
+  readonly movementHeatWaits?: true;
   /** Derived only from the recorded live turn release. Absent for older battles. */
   readonly sequencedTurns?: true;
   /** Immutable projection of the opening choices, never an editable encounter option. */
@@ -1120,11 +1136,19 @@ export interface IGameState {
     readonly crippledAtStart: readonly string[];
   };
   /**
-   * Units still on their way, as they will arrive, and the turn they are due.
+   * Units still on their way, as they will arrive, the turn they are due and
+   * the hex their side chose for them.
    * Absent when none is. Owner: `utils/gameplay/reinforcements.ts`.
    */
   readonly reinforcements?: Readonly<
-    Record<string, { readonly turn: number; readonly unit: IUnitGameState }>
+    Record<
+      string,
+      {
+        readonly turn: number;
+        readonly unit: IUnitGameState;
+        readonly hex?: IHexCoordinate;
+      }
+    >
   >;
   /** Victory points so far, in a battle for control points. */
   readonly victoryPoints?: Readonly<Record<MissionSide, number>>;

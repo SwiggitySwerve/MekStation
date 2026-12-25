@@ -37,7 +37,7 @@ import {
 } from '@/lib/multiplayer/turnOwnership';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { hasEjectionSystem } from '@/utils/gameplay/ejection';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 
@@ -97,6 +97,8 @@ export interface INetworkedActionBarProps {
   >;
   /** The custom objective's claim control, shown with Concede. */
   readonly resultClaim?: React.ReactNode;
+  /** The side this bar orders, by name, for a player who holds several. */
+  readonly sideName?: string | undefined;
   /**
    * Server recoveryAction from a branch refusal, rendered verbatim.
    * Absent or empty means the bar names no recovery of its own.
@@ -149,6 +151,7 @@ export function NetworkedActionBar({
   commandGate,
   crew,
   resultClaim,
+  sideName,
   recoveryAction = null,
   menuHost,
   onSendIntent,
@@ -210,6 +213,7 @@ export function NetworkedActionBar({
               : undefined
         }
         authorityKey={session.id + ':' + localSide}
+        sideName={sideName}
         onConcede={() =>
           onSendIntent(concedeIntent(authorPeerId, { side: localSide }))
         }

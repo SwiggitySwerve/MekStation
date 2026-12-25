@@ -7,6 +7,7 @@ import { z } from 'zod';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IAmmoSlotState, IGameUnit } from '@/types/gameplay';
+import type { AirTaint } from '@/types/gameplay/EnvironmentalConditions';
 import type { ISmallUnitWeaponFacts } from '@/types/gameplay/SmallUnitWeaponTypes';
 import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
 
@@ -29,10 +30,20 @@ import { parseInfantryMount } from '@/utils/construction/infantry/infantryMounts
 import { findInfantryWeapon } from '@/utils/construction/infantry/infantryWeaponResolver';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import { specializationBitFor } from '@/utils/construction/infantry/libraryMappingHelpers';
-import { infantryTemperatureProtection } from '@/utils/construction/infantry/nativeArmorKits';
+import {
+  infantryTemperatureProtection,
+  kitAir,
+  type TemperatureProtection,
+} from '@/utils/construction/infantry/nativeArmorKits';
 import { isPrimaryWeaponDamageCapped } from '@/utils/construction/infantry/primaryWeaponDamage';
+import { BOMBS } from '@/utils/gameplay/aerospace/bombs';
 import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
 import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
+import { isMicroBombRack } from '@/utils/gameplay/battlearmor/microBombs';
+import {
+  isPopUpMineLauncher,
+  POP_UP_MINE_DAMAGE,
+} from '@/utils/gameplay/battlearmor/popUpMines';
 import { closeCombatFacts } from '@/utils/gameplay/infantry/closeCombat';
 import { infantryDamagePerTrooper } from '@/utils/gameplay/infantry/platoonFire';
 import { infantryFireTraits } from '@/utils/gameplay/infantry/rangedFlags';
@@ -248,6 +259,65 @@ const infantrySource = z.object({
     .optional(),
 });
 
+function readPlatoon(fullUnit: IFullUnit | IUnitContract) {
+  const definition = UnitContract.parse(fullUnit);
+  const config = mapInfantryDefinition(definition);
+  return {
+    definition,
+    state: {
+      ...createDefaultInfantryState({ ...config, id: definition.id }),
+      ...config,
+    },
+  };
+}
+
+/**
+ * The worst air a platoon lives in: it needs the kit and XCT training
+ * (ConvInfantry.java:378-414).
+ */
+export function platoonSurvivesAir(fullUnit: IFullUnit): AirTaint | undefined {
+  const { definition, state } = readPlatoon(fullUnit);
+  const { specializations = 0 } = infantrySource.parse(definition);
+  const trained =
+    (specializations & specializationBitFor(InfantrySpecialization.XCT)) !== 0;
+  return trained
+    ? kitAir(resolveEffectiveInfantryFacts(state).armorKit)
+    : undefined;
+}
+
+/** The extreme temperatures a platoon can fight in; undefined for neither. */
+export function platoonTemperatures(
+  fullUnit: IFullUnit,
+): TemperatureProtection | undefined {
+  const { definition, state } = readPlatoon(fullUnit);
+  const { armorKit, effectiveArmorFlags } =
+    resolveEffectiveInfantryFacts(state);
+  const { motionType } = infantrySource.parse(definition);
+  return infantryTemperatureProtection(
+    armorKit,
+    effectiveArmorFlags.includes('spacesuit'),
+    !state.beastMount && MECHANIZED_MOTION.has(motionType.toUpperCase()),
+  );
+}
+
+/** What decides whether a platoon lives where there is no air. */
+export function platoonWithoutAir(fullUnit: IFullUnit): {
+  readonly sealedSuits: boolean;
+  /** On rotors or wings. */
+  readonly flies: boolean;
+} {
+  const { definition, state } = readPlatoon(fullUnit);
+  const { motionType } = infantrySource.parse(definition);
+  const mount = state.beastMount && parseInfantryMount(state.beastMount);
+  return {
+    sealedSuits:
+      resolveEffectiveInfantryFacts(state).effectiveArmorFlags.includes(
+        'spacesuit',
+      ),
+    flies: /vtol/i.test((mount && mount.movementMode) || motionType),
+  };
+}
+
 /**
  * A platoon's construction record, its one small arms line and its field guns.
  *
@@ -259,13 +329,8 @@ const infantrySource = z.object({
 export function adaptInfantryConstruction(
   fullUnit: IFullUnit | IUnitContract,
 ): ISmallUnitConstruction & { readonly infantryInit: IInfantry } {
-  const definition = UnitContract.parse(fullUnit);
+  const { definition, state } = readPlatoon(fullUnit);
   const source = infantrySource.parse(definition);
-  const config = mapInfantryDefinition(definition);
-  const state = {
-    ...createDefaultInfantryState({ ...config, id: definition.id }),
-    ...config,
-  };
   const troopers = state.squadSize * state.numberOfSquads;
   const bv = calculateUnitBV(definition);
   const era = getEraForYear(source.year);
@@ -351,12 +416,6 @@ export function adaptInfantryConstruction(
       });
   }
 
-  const temperatureProtection = infantryTemperatureProtection(
-    effective.armorKit,
-    effective.effectiveArmorFlags.includes('spacesuit'),
-    !mount && MECHANIZED_MOTION.has(source.motionType.toUpperCase()),
-  );
-
   const build = {
     motion: source.motionType,
     encumberingArmor: state.armorFlags?.includes('encumberingarmor') === true,
@@ -402,7 +461,6 @@ export function adaptInfantryConstruction(
     ...(effective.effectiveArmorFlags.includes('spacesuit') && {
       sealedSuits: true,
     }),
-    ...(temperatureProtection && { temperatureProtection }),
     ...(source.equipment?.some(({ id }) => id === 'demolition-charge') && {
       demolitionCharges: true as const,
     }),
@@ -558,9 +616,23 @@ export function adaptBattleArmorConstruction(
     }
     const data = getWeaponData(item.id);
     if (data) {
+      // The catalog knows no figure for the damage of a mine or a bomb.
+      const ownHexDamage = isPopUpMineLauncher(item.id)
+        ? POP_UP_MINE_DAMAGE
+        : isMicroBombRack(item.id)
+          ? BOMBS.he.damage
+          : undefined;
       equipment.push({
         id: item.id,
         ...location,
+        ...(ownHexDamage !== undefined && {
+          line: {
+            damage: ownHexDamage,
+            shortRange: 0,
+            mediumRange: 0,
+            longRange: 0,
+          },
+        }),
         fire: {
           carriedBy,
           ...(missileFacts(data.name) ?? {

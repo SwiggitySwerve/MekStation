@@ -15,6 +15,7 @@
 
 import type { IWeapon } from '@/simulation/ai/types';
 import type { VehicleArmorLocation } from '@/types/gameplay';
+import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 import type {
   IGameConfig,
@@ -24,10 +25,7 @@ import type {
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  assertPlatoonCanFight,
-  assertSurvivesVacuum,
-} from '@/types/unit/CombatUnitFamily';
+import { assertSurvivesAir } from '@/types/unit/CombatUnitFamily';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { getWeaponBV } from '@/utils/construction/battleValueWeapons';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
@@ -60,7 +58,8 @@ export interface IInteractiveSessionUnitMaps {
 /**
  * Build the per-unit lookup maps from the adapted units (weapons +
  * movement capability + tonnage) and the game units (gunnery +
- * piloting). Movement capability and represented tonnage come from their
+ * piloting). A crew's skills can change in the battle, so readers take the
+ * unit's state first. Movement capability and represented tonnage come from their
  * one owner, `projectAdaptedUnits`, which the solo battle board also reads.
  * Current adapted units carry catalog tonnage when available;
  * missing/legacy fixtures still fall back to the 65t stand-in.
@@ -106,8 +105,7 @@ export function gameUnitsWithAdaptedCombatSeeds(
   gameUnits: readonly IGameUnit[],
   playerUnits: readonly IAdaptedUnit[],
   opponentUnits: readonly IAdaptedUnit[],
-  temperature?: string,
-  atmosphere?: string,
+  conditions?: Partial<IEnvironmentalConditions>,
 ): readonly IGameUnit[] {
   const adaptedByUnit = new Map(
     [...playerUnits, ...opponentUnits].map((unit) => [unit.id, unit]),
@@ -117,12 +115,7 @@ export function gameUnitsWithAdaptedCombatSeeds(
     const adapted = adaptedByUnit.get(unit.id);
     if (!adapted) return unit;
 
-    assertSurvivesVacuum(unit.name, adapted.vacuumDoom, atmosphere);
-    if (adapted.infantryInit) {
-      const { temperatureProtection } =
-        unit.infantryInit ?? adapted.infantryInit;
-      assertPlatoonCanFight(unit.name, temperature, temperatureProtection);
-    }
+    assertSurvivesAir(unit.name, adapted, conditions);
     const patch = adaptedCombatSeedPatch(unit, adapted);
     return patch ? { ...unit, ...patch } : unit;
   });

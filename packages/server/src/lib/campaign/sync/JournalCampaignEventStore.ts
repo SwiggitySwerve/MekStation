@@ -601,8 +601,9 @@ export class JournalCampaignEventStore implements ICampaignEventStore {
   getEvents = async (
     campaignId: string,
     fromSeq = 0,
+    limit?: number,
   ): Promise<readonly ICampaignEvent[]> =>
-    readCampaignJournalEvents(this.journal, campaignId, fromSeq);
+    readCampaignJournalEvents(this.journal, campaignId, fromSeq, limit);
 
   /**
    * The highest committed sequence, or -1 for an empty stream. Reads only

@@ -80,7 +80,7 @@ function buildBaseToHit(
   );
   const baseAttackerToHitState = buildWeaponAttackAttackerToHitState(
     participants.attackerUnit,
-    participants.attacker.gunnery,
+    participants.attackerUnit.gunnery ?? participants.attacker.gunnery,
     primaryWeapon
       ? {
           id: primaryWeapon.weaponId,
@@ -99,7 +99,11 @@ function buildBaseToHit(
           context.session.currentState,
           context.attackerId,
           context.targetId,
-          fireTargetsThisTurn(context.session, context.attackerId),
+          fireTargetsThisTurn(
+            context.session,
+            context.attackerId,
+            context.volleyTargetIds,
+          ),
         ),
     {
       volley: context.weapons,

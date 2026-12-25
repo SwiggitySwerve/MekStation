@@ -157,6 +157,9 @@ describe('home door routes', () => {
     // A guest of a battle reads no campaign design, alone or together.
     ['GET', '/api/campaigns/c1/assigned-design?unitId=u1'],
     ['POST', '/api/campaigns/c1/assigned-design'],
+    // Neither export of saved designs, single or in a group.
+    ['GET', '/api/units/custom/u1/export'],
+    ['POST', '/api/units/custom/export'],
     ['GET', '/offline.html'],
     ['GET', '/__playwright_e2e_ready__'],
     ['POST', '/api/multiplayer/auth/token'],
@@ -190,6 +193,7 @@ describe('home door routes of a co-op campaign', () => {
     ['GET', '/api/units?includeBV=true'],
     ['GET', '/api/encounters'],
     ['GET', `${own}/assigned-design?unitId=u1&unitRef=atlas-as7-d`],
+    ['GET', '/api/multiplayer/matches/session-1/participants'],
   ])('allows %s %s', (method, target) =>
     expect(route(method, target)).toBe('app'),
   );
@@ -230,7 +234,13 @@ describe('home door routes of a co-op campaign', () => {
     ['GET', '/api/forces'],
     ['GET', '/api/pilots'],
     ['GET', '/api/units/custom'],
+    // Neither export of saved designs, single or in a group.
+    ['GET', '/api/units/custom/u1/export'],
+    ['POST', '/api/units/custom/export'],
     ['GET', '/api/multiplayer/matches/session-1'],
+    ['GET', '/api/multiplayer/matches/session-2/participants'],
+    ['POST', '/api/multiplayer/matches/session-1/participants'],
+    ['GET', '/api/multiplayer/matches/session-1/participants?x=1'],
     ['GET', '/api/multiplayer/matches'],
     ['GET', '/api/multiplayer/invites/ABC234'],
     ['GET', '/api/multiplayer/invites/ZZZ999?campaignIdentity=1'],

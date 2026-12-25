@@ -5,6 +5,7 @@ import type {
   IGameSession,
   IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type {
   Facing,
   IHexCoordinate,
@@ -50,6 +51,7 @@ import {
 } from '@/utils/gameplay/movement/validation';
 import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 
+import { sparedBy } from './aiHonor';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitBeTargeted } from './GameEngine.phaseGuards';
 
@@ -64,6 +66,23 @@ export interface IAIMovementTurn {
   readonly gunneryByUnit: ReadonlyMap<string, number>;
   readonly movementByUnit?: ReadonlyMap<string, IMovementCapability>;
 }
+
+const NO_WEAPONS: readonly IWeapon[] = [];
+
+/**
+ * The last view made of each enemy, and what it was made from. A battle asks
+ * for the same one many times over; a unit state is never changed in place, so
+ * a changed unit is a new object and gets a new view.
+ */
+const lastViews = new WeakMap<
+  IUnitGameState,
+  {
+    readonly weapons: readonly IWeapon[];
+    readonly gunnery: number;
+    readonly roster: IGameSession['units'];
+    readonly view: IAIUnitState;
+  }
+>();
 
 /**
  * The enemies of `side` still on the field that it can see. Under fog of war
@@ -87,14 +106,21 @@ export function visibleOpponents(
         canUnitBeTargeted(unit) && unitSide !== undefined && unitSide !== side
       );
     })
-    .map((unit) =>
-      toAIUnitState(
-        unit,
-        weaponsByUnit.get(unit.id) ?? [],
-        gunneryByUnit.get(unit.id) ?? 4,
-        { opening },
-      ),
-    );
+    .map((unit) => {
+      const weapons = weaponsByUnit.get(unit.id) ?? NO_WEAPONS;
+      const gunnery = unit.gunnery ?? gunneryByUnit.get(unit.id) ?? 4;
+      const last = lastViews.get(unit);
+      if (
+        last?.weapons === weapons &&
+        last.gunnery === gunnery &&
+        last.roster === session.units
+      ) {
+        return last.view;
+      }
+      const view = toAIUnitState(unit, weapons, gunnery, { opening });
+      lastViews.set(unit, { weapons, gunnery, roster: session.units, view });
+      return view;
+    });
 }
 
 export function chooseAIMovement(
@@ -124,11 +150,12 @@ export function chooseAIMovement(
     ...toAIUnitState(
       unit,
       weaponsByUnit.get(unitId) ?? [],
-      gunneryByUnit.get(unitId) ?? 4,
+      unit.gunnery ?? gunneryByUnit.get(unitId) ?? 4,
       { hasJustStood: hasPendingStandaloneStandUp(session, unitId) },
     ),
     ...(missionGoal ? { missionGoal } : {}),
   };
+  const spared = sparedBy(session, side);
   // A hidden unit must not show itself by the hexes it blocks either. The
   // move is still checked against the real board before it is committed.
   const grid =
@@ -153,13 +180,13 @@ export function chooseAIMovement(
       weaponsByUnit,
       gunneryByUnit,
       known,
-    ),
+    ).filter((enemy) => !spared.has(enemy.unitId)),
     session.config,
   );
 }
 
 interface IAIMovementProposal {
-  readonly session: IGameSession;
+  readonly session: ICombatLog;
   readonly grid: IHexGrid;
   readonly unitId: string;
   readonly unit: IUnitGameState;

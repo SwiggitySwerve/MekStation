@@ -21,6 +21,7 @@ describe('SoloAssignmentPanel accessibility', () => {
         busy={false}
         onAssign={jest.fn()}
         onUnassign={jest.fn()}
+        onReseat={jest.fn()}
       />,
     );
     expect(await axe(open.container)).toHaveNoViolations();
@@ -34,6 +35,7 @@ describe('SoloAssignmentPanel accessibility', () => {
         busy={false}
         onAssign={jest.fn()}
         onUnassign={jest.fn()}
+        onReseat={jest.fn()}
       />,
     );
     expect(await axe(locked.container)).toHaveNoViolations();

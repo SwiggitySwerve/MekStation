@@ -61,11 +61,12 @@ jest.mock('next/link', () => ({
 }));
 
 const mockReload = jest.fn();
+let mockRoom = 'ROOM01';
 
 const mockPush = jest.fn(async () => true);
 jest.mock('next/router', () => ({
   useRouter: () => ({
-    query: { roomCode: 'ROOM01' },
+    query: { roomCode: mockRoom },
     reload: mockReload,
     push: mockPush,
   }),
@@ -460,7 +461,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     ).toBe(mockCapabilities);
     const last = mockCapabilityInputs[mockCapabilityInputs.length - 1];
     expect(last.session).toBe(mockSession.mirrorSession);
-    expect(last.viewer).toBe(GameSide.Player);
+    expect(last.viewer).toEqual([GameSide.Player]);
     expect(last.assigned).toEqual({ kind: 'none' });
   });
 
@@ -480,7 +481,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
 
     await screen.findByTestId('networked-game-surface');
     const last = mockCapabilityInputs[mockCapabilityInputs.length - 1];
-    expect(last.viewer).toBeNull();
+    expect(last.viewer).toEqual([]);
   });
 
   it('shows a terminal Reload action instead of Joining for an unsupported reader', async () => {
@@ -527,6 +528,47 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     for (const link of links) {
       expect(link).not.toHaveAttribute('href', '/gameplay');
     }
+  });
+
+  it('keeps the finished battle when the server sends the seats again', async () => {
+    mockSession = baseSession('active');
+    const { rerender } = render(<LobbyPage />);
+    await unlockVault();
+    await screen.findByTestId('networked-game-surface');
+
+    // A watcher who leaves after the end makes the server send this.
+    mockSession = {
+      ...mockSession,
+      lobbyState: { ...lobbyState('active'), status: 'completed' },
+    };
+    rerender(<LobbyPage />);
+
+    expect(screen.getByTestId('networked-game-surface')).toBeInTheDocument();
+  });
+
+  it('shows the finished battle to a player who reloads after the end', async () => {
+    window.sessionStorage.setItem(
+      'mekstation.multiplayer.token.ROOM01',
+      JSON.stringify({ matchId: 'match-1' }),
+    );
+    const answer = global.fetch;
+    // The invite is gone since the launch.
+    global.fetch = jest.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      answer(
+        String(input).includes('/api/multiplayer/invites/') ? '/gone' : input,
+        init,
+      ),
+    ) as unknown as typeof fetch;
+    mockSession = {
+      ...baseSession('active'),
+      lobbyState: { ...lobbyState('active'), status: 'completed' },
+    };
+    render(<LobbyPage />);
+    await unlockVault();
+
+    expect(
+      await screen.findByTestId('networked-game-surface'),
+    ).toBeInTheDocument();
   });
 
   it("carries the client's rebuild signal all the way to the match controls", async () => {
@@ -620,6 +662,61 @@ describe('Multiplayer lobby page — surface swap on status', () => {
       expect(screen.queryByTestId('match-closed-panel')).toBeNull();
     },
   );
+
+  const TRYING = 'The server could not load this match. Trying again...';
+  const DAMAGED =
+    'The record of this match is damaged, so the server cannot open it. If it is repaired, the match opens here.';
+  it.each([
+    ['joining', 'retrying', TRYING],
+    ['lobby', 'retrying', TRYING],
+    ['active', 'retrying', TRYING],
+    ['joining', 'damaged', DAMAGED],
+    ['active', 'damaged', DAMAGED],
+  ] as const)(
+    'says at once that the server could not load the match (%s, %s), with a way out',
+    async (stage, loadFailed, text) => {
+      const base = baseSession(stage === 'active' ? 'active' : 'lobby');
+      mockSession = {
+        ...base,
+        status: 'connecting',
+        lobbyState: stage === 'joining' ? null : base.lobbyState,
+        mirrorSession: null,
+        clientLifecycle: {
+          blockedBySequenceCollision: false,
+          pendingIntentCount: 0,
+          ready: false,
+          reconnectScheduled: true,
+          recoveringFromGap: false,
+          loadFailed,
+        },
+      };
+      render(<LobbyPage />);
+      await unlockVault();
+      expect(await screen.findByText(text)).toBeVisible();
+      expect(
+        screen.getAllByRole('link', { name: 'Back to Multiplayer' })[0],
+      ).toHaveAttribute('href', '/multiplayer');
+    },
+  );
+
+  it('opens a running battle by its id, which no invite names any more', async () => {
+    mockRoom = '3f0c1b52-6f7e-4a53-9d0e-0a4b6b1f7c11';
+    mockSession = baseSession('active');
+    try {
+      render(<LobbyPage />);
+      expect(screen.queryByText(mockRoom)).toBeNull();
+      await unlockVault();
+      expect(
+        await screen.findByTestId('lobby-match-header'),
+      ).toBeInTheDocument();
+      expect(screen.queryByLabelText(/^Room code/)).toBeNull();
+      expect(jest.mocked(global.fetch).mock.calls.flat().join()).not.toContain(
+        '/invites/',
+      );
+    } finally {
+      mockRoom = 'ROOM01';
+    }
+  });
 
   it('says so when the lobby is no longer on the server', async () => {
     mockSession = {

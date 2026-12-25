@@ -1,7 +1,7 @@
 /**
- * Explosive suicide implants of platoons and squads (MegaMek 48fcb2f64). The
- * detonation is ordered in the weapon phase (`unitOrders.ts`) and goes off
- * before that phase's fire (TWPhaseEndManager.java:193-199). Implanted
+ * Explosive suicide implants of platoons, squads and crews (MegaMek 48fcb2f64;
+ * `crewImplants.ts` has what a crew's do to its own unit). The detonation is
+ * ordered in the weapon phase (`unitOrders.ts`) and goes off before that phase's fire (TWPhaseEndManager.java:193-199). Implanted
  * platoons also take enemies with each hit that kills troopers.
  */
 import {
@@ -20,12 +20,13 @@ import {
 import { entryAt } from '@/utils/indexed';
 
 import type { D6Roller } from './diceTypes';
+import type { IOrderLog } from './orderLog';
 
-import { computeBuildingDamageTerrainChange } from './damageableCover';
+import { appendCrewKilledByImplants, detonateCrew } from './crewImplants';
+import { structureIn } from './demolitionOrders';
+import { damageStructure } from './fuelTankBlast';
 import { createDamageAppliedEvent } from './gameEvents';
 import { createEventBase } from './gameEvents/base';
-import { createTerrainChangedEvent } from './gameEvents/status';
-import { appendUnitDestroyedEvent } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionEvents';
 import {
   appendPhysicalLocationDamage,
@@ -33,17 +34,32 @@ import {
 } from './gameSessionPhysicalLocationDamage';
 import { coordToKey } from './hexMath';
 import { determineHitLocation } from './hitLocation';
-import { carriesSuicideImplants, isDetonationOrder } from './infantry/identity';
+import {
+  carriesSuicideImplants,
+  isDetonationOrder,
+  isSmallUnit,
+} from './infantry/identity';
 import {
   livingTrooperLocations,
   livingTroopers,
+  mostDetonating,
   trooperIndexOf,
 } from './infantry/smallUnitLocations';
 import {
   hasNativeHitTable,
   resolveNativeMeleeHitEvents,
 } from './nativeAttackHitEvents';
-import { effectiveSessionGrid } from './sessionTerrain';
+
+/** What setting off a unit's suicide implants reaches. */
+export interface IDetonation {
+  readonly kind: NonNullable<IUnitGameState['combatState']>['kind'] | 'mek';
+  /** The most that may go; 1 for a crew. */
+  readonly troopers: number;
+  /** The other units the blast reaches, friend or foe. */
+  readonly unitIds: readonly string[];
+  /** What stands there and is damaged. */
+  readonly structure: ReturnType<typeof structureIn>;
+}
 
 interface IImplantDice {
   readonly d6Roller: D6Roller;
@@ -51,11 +67,12 @@ interface IImplantDice {
 }
 
 /** SuicideImplantsAttackAction.java:65,99-101. */
-const implantDamage = (troopers: number): number => Math.round(troopers * 0.57);
+export const implantDamage = (troopers: number): number =>
+  Math.round(troopers * 0.57);
 
 /** Every other unit in the hex of `sourceId`, friend or foe. */
 function sharingHex(
-  log: ICombatLog,
+  log: Pick<ICombatLog, 'currentState'>,
   sourceId: string,
   at = entryAt(log.currentState.units, sourceId).position,
 ): IUnitGameState[] {
@@ -170,21 +187,31 @@ function removeTroopers<Log extends ICombatLog>(
       payload: killed,
     });
   }
-  if (survivors > 0) return next;
-  return appendUnitDestroyedEvent(next, {
-    turn,
-    phase,
-    unitId,
-    cause: 'damage',
-  });
+  // Nobody lives through their own implant, the leader included.
+  return survivors > 0 ? next : appendCrewKilledByImplants(next, unitId);
+}
+
+/** What `resolveDetonations` would do for the unit, for the player to read. */
+export function detonationForecast(
+  log: IOrderLog,
+  unitId: string,
+): IDetonation {
+  const unit = entryAt(log.currentState.units, unitId);
+  const kind = unit.combatState?.kind ?? 'mek';
+  const blast = kind === 'platoon';
+  return {
+    kind,
+    troopers: mostDetonating(unit),
+    unitIds: blast ? sharingHex(log, unitId).map(({ id }) => id) : [],
+    structure: blast ? structureIn(log, unit.position) : undefined,
+  };
 }
 
 /**
- * Set off this turn's ordered detonations, of every trooper the unit had when
- * the phase's resolution began or of half of them. A platoon does 0.57 damage a
- * trooper to every unit in its hex and half their number to a building there; a
- * squad only kills its own (SuicideImplantsAttackAction.java:54-58,146-148).
- * MegaMek lets a player set off any number; here it is all or half.
+ * Set off this turn's ordered detonations, of as many troopers as the order
+ * says. A platoon does 0.57 damage a trooper to every unit in its hex and half
+ * their number to a building or bridge there; a squad only kills its own
+ * (SuicideImplantsAttackAction.java:54-58,146-148), and a crew itself.
  */
 export function resolveDetonations<Log extends ICombatLog>(
   log: Log,
@@ -194,7 +221,7 @@ export function resolveDetonations<Log extends ICombatLog>(
   const ordered = log.events.flatMap((event) => {
     if (event.type !== GameEventType.UnitOrderGiven || event.turn !== turn)
       return [];
-    const { unitId, order } = event.payload as IUnitOrderGivenPayload;
+    const { unitId, order, troopers } = event.payload as IUnitOrderGivenPayload;
     if (!isDetonationOrder(order) || event.phase !== GamePhase.WeaponAttack)
       return [];
     const alive = livingTroopers(
@@ -203,7 +230,11 @@ export function resolveDetonations<Log extends ICombatLog>(
     return [
       {
         unitId,
-        troopers: order === 'detonate' ? alive : Math.floor(alive / 2),
+        // Recorded before the order took a number.
+        troopers:
+          order === 'detonate-half'
+            ? Math.floor(alive / 2)
+            : Math.min(troopers ?? alive, alive),
       },
     ];
   });
@@ -212,30 +243,25 @@ export function resolveDetonations<Log extends ICombatLog>(
   for (const { unitId, troopers } of ordered) {
     const unit = entryAt(next.currentState.units, unitId);
     if (unit.destroyed) continue;
+    if (!isSmallUnit(unit)) {
+      next = detonateCrew(next, unit, dice.d6Roller);
+      continue;
+    }
     const damage = implantDamage(troopers);
     if (unit.combatState?.kind === 'platoon' && damage > 0) {
       for (const { id } of sharingHex(next, unitId))
         next = strike(next, unitId, id, damage, dice);
-      const board = effectiveSessionGrid(next, dice.grid);
-      const building =
-        board &&
-        computeBuildingDamageTerrainChange({
-          grid: board,
-          coord: unit.position,
+      next = damageStructure(
+        next,
+        {
+          hex: unit.position,
           damage: Math.floor(troopers / 2),
           attackerId: unitId,
-        });
-      if (building)
-        next = appendEvent(
-          next,
-          createTerrainChangedEvent(
-            next.id,
-            next.events.length,
-            turn,
-            next.currentState.phase,
-            building,
-          ),
-        );
+        },
+        { d6Roller: dice.d6Roller, grid: dice.grid },
+      );
+      // A fuel tank may have killed them all.
+      if (entryAt(next.currentState.units, unitId).destroyed) continue;
     }
     next = removeTroopers(next, unitId, troopers);
   }

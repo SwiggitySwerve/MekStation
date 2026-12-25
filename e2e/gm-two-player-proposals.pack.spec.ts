@@ -390,8 +390,9 @@ async function joinGuestByRoomCode(
     'Co-op session: Guest',
     { timeout: 30_000 },
   );
-  await expect(page.getByTestId('guest-mirror-sync-status')).toContainText(
-    'synced',
+  await expect(page.getByTestId('campaign-sync-state')).toHaveAttribute(
+    'data-sync-state',
+    'live',
     { timeout: 30_000 },
   );
 }

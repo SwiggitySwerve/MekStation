@@ -11,6 +11,7 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { extractWeapons } from '@/engine/adapters/CompendiumAdapter.weapons';
+import { mountAmmoWeaponType } from '@/utils/gameplay/ammoTracking/state';
 import {
   clusterRackSize,
   isMissileClusterWeapon,
@@ -41,6 +42,30 @@ describe('torpedo launcher names', () => {
     ['5-civil-war/standard/Daishi U.json', 'SRT 6 (Clan)'],
   ])('%s carries its %s', (file, name) => {
     expect(torpedoesOf(file)).toContain(name);
+  });
+
+  // An Inner Sphere vehicle lists them so; the records have no range on land.
+  it.each([
+    ['lrt-20-registry', { name: 'LRT 20', shortRange: 7, longRange: 21 }],
+    ['issrt2os', { shortRange: 3, longRange: 9, isOneShot: true }],
+    ['issrt4ios-registry', { name: 'SRT 4', longRange: 9, isOneShot: true }],
+    ['lrt-5-i-os-registry', { name: 'LRT 5', longRange: 21, isOneShot: true }],
+  ])('the %s of a vehicle is a torpedo launcher', (id, facts) => {
+    const [weapon] = extractWeapons([{ id, location: 'FRONT' }], 'unit', {});
+    expect(weapon).toMatchObject({ isTorpedo: true, ...facts });
+    expect(weapon.name).toMatch(/^[LS]RT \d/);
+    expect(mountAmmoWeaponType(weapon.id)?.ammoWeaponType).toBe(
+      weapon.ammoWeaponType,
+    );
+  });
+
+  it('gives every one-shot launcher of a vehicle its single salvo', () => {
+    const [weapon] = extractWeapons(
+      [{ id: 'issrm4os', location: 'FRONT' }],
+      'unit',
+      {},
+    );
+    expect(weapon).toMatchObject({ longRange: 9, isOneShot: true });
   });
 
   it.each(['CLLRT10', 'ISSRT6', 'lrt-15', 'clan-srt-4'])(

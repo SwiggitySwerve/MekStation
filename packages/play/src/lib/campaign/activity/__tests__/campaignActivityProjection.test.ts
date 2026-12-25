@@ -233,6 +233,58 @@ describe('projectCampaignActivityForViewer', () => {
     ]);
   });
 
+  it('names the contract a battle was launched for', () => {
+    const recorded = (sequence: number, battleId: string) =>
+      event(sequence, 'BattleResultRecorded', {
+        battleId,
+        result: 'victory',
+        contractPay: 0,
+        pilots: [],
+      });
+    const launched = (scope: ICampaignEvent['scope']) => [
+      event(0, 'ContractAccepted', {
+        contract: {
+          contractId: 'c-1',
+          name: 'Periphery Raid',
+          employerFactionId: 'lyran',
+        },
+      }),
+      event(
+        1,
+        'CampaignMissionLaunched',
+        {
+          missionId: 'c-1',
+          missionMatchId: 'battle-1',
+          acceptedHead: {
+            branchId: 'main',
+            revision: 1,
+            effectiveGeneration: 0,
+          },
+          deployingPlayerIds: [],
+        },
+        scope,
+      ),
+      recorded(2, 'battle-1'),
+      recorded(3, 'battle-2'),
+      recorded(4, 'battle-1'),
+    ];
+    const battles = (scope: ICampaignEvent['scope']) =>
+      projectCampaignActivityForViewer(
+        CAMPAIGN_ID,
+        launched(scope),
+        playerViewer('player-1'),
+      )
+        .map(({ message }) => message)
+        .filter((message) => message.startsWith('Battle'));
+    expect(battles('campaign')).toEqual([
+      'Battle recorded for "Periphery Raid": victory, 0 pilots earned experience',
+      'Battle recorded: victory, 0 pilots earned experience',
+      'Battle corrected and recorded again for "Periphery Raid": victory, 0 pilots earned experience',
+    ]);
+    // A launch kept from this viewer gives no name either.
+    expect(battles('gm').join()).not.toContain('Periphery Raid');
+  });
+
   it('keeps one player-scoped fact out of the other player feed', () => {
     const events = [
       event(

@@ -24,7 +24,9 @@ import {
   GameStatus,
   GamePhase,
   GameEventType,
+  type IAttackDeclaredPayload,
   type IAttackResolvedPayload,
+  type IGameEvent,
   type IPSRTriggeredPayload,
   type IGameEndedPayload,
   type IMovementDeclaredPayload,
@@ -549,8 +551,23 @@ describe('GameEngine', () => {
           replayFidelityVersion: 3,
           wholeTorsoLoss: true,
           minesMetOnTheWay: true,
+          movementHeatWaits: true,
           config: { ...historical.config, houseRules: STANDALONE_HOUSE_RULES },
         });
+        // A new battle adds the heat of a move in the Heat phase, so a shot
+        // names less heat. Neither battle gets hot enough for a penalty.
+        const withoutHeatNamed = (payload: IGameEvent['payload']) =>
+          'modifiers' in payload && Array.isArray(payload.modifiers)
+            ? {
+                ...payload,
+                modifiers: (payload as IAttackDeclaredPayload).modifiers.map(
+                  (modifier) =>
+                    modifier.source === 'heat'
+                      ? { ...modifier, description: '' }
+                      : modifier,
+                ),
+              }
+            : payload;
         const facts = (log: typeof session.events) =>
           log
             .slice(1)
@@ -560,7 +577,7 @@ describe('GameEngine', () => {
               turn,
               phase,
               actorId,
-              payload,
+              payload: withoutHeatNamed(payload),
             }));
         expect(facts(current.events)).toEqual(facts(session.events));
         expect(current.currentState.units).toEqual(session.currentState.units);
@@ -610,8 +627,8 @@ describe('GameEngine', () => {
               turn,
               payload: { unitId },
             });
-            // Standing up alone costs two.
-            expect(move.mpUsed).toBeGreaterThanOrEqual(2);
+            // Standing up alone costs two, or the last one a 'Mech has.
+            expect(move.mpUsed).toBeGreaterThan(0);
           } else {
             // A failed roll is a fall before any hex is entered.
             expect(move.hexesMoved).toBe(0);
@@ -642,8 +659,8 @@ describe('GameEngine', () => {
         }
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? '31031938892397cd1d1b8ffd3c299659f46ba248b6fe882e7987589a1a846353'
-            : '13ae5d6b591540689462dcd4b9a2c89d8a32b7b5b4d6a2892c114fc3978d49ab',
+            ? 'a355c1a05b8bcaa70c5f61acf7f4dc404481b3c39629a2134a4b596e51d0c6e5'
+            : '1ca37d742fad762bf13fd2f97d6fc9996614b1f7b21e5bda47d5d29170fc3b7d',
         );
         const actual = {
           seed,
@@ -686,25 +703,28 @@ describe('GameEngine', () => {
         // Seed 108 again: in turn 3 a 'Mech falls as it tries to stand, and the
         // computer moves it on with the MP it has left
         // (MovePathHandler.java:1868-1900, :3037-3063).
+        // Both again: initiative decides which side acts first. In that order
+        // the engine hit matters to seed 108 in turn 10, and in turn 11 of seed
+        // 42 a 'Mech runs on once it stood up.
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
-              declarations: 54,
+              declarations: 46,
               events:
-                '2d29bb1ae74fc181e3aca10608e7f6f8e7b50eeab2ad0fe170907f7e3aea4d37',
+                '8768af1420f8256b7c66974ea9bf6a87bffd0a60088f91c7469fb99fec2a4fc3',
               outcome: { winner: 'draw', reason: 'turn_limit', turns: 20 },
               units:
-                '3587a5ff1f8a0da768f6e08d081778d8479a69dabc1e794fbea1b828cc56bfc6',
+                'ab5a36b7ef3e1e224c89d3d6ed536b5de0dc3dceea8bfe0187c43ec8976f3d97',
             },
             '108': {
               seed: 108,
-              declarations: 29,
+              declarations: 56,
               events:
-                '807bd19a6b75f0e920ac7638fb00a7e2478964fe10f8f1cae1bfca59adffe3ad',
-              outcome: { winner: 'opponent', reason: 'destruction', turns: 10 },
+                '98b58afb93d1f8d7aa498276d0dea5120e1bc81d9349317ea8d969c2867a9605',
+              outcome: { winner: 'player', reason: 'destruction', turns: 16 },
               units:
-                'de4f8e6884bd9d3902e3fb6778da4df1cf8edd30d10bb8e387c6b851c78fddd2',
+                'db0e9bebfeb50c5f53e9b79cbb7f2ac5f40209b73912e402061df8e2f91cf762',
             },
           }[seed],
         );

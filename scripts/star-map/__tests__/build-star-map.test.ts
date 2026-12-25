@@ -153,8 +153,8 @@ it('writes the star and when a recharge station stands', () => {
       event: [{ date: '2400-01-01', nadirCharge: false }],
     },
   );
-  expect(map.worlds[0].slice(9)).toEqual([42, [0, 1, 30000101, 0]]);
-  expect(map.worlds[1].slice(9)).toEqual([64, []]);
+  expect(map.worlds[0].slice(9, 11)).toEqual([42, [0, 1, 30000101, 0]]);
+  expect(map.worlds[1].slice(9, 11)).toEqual([64, []]);
   expect(() => build({ ...system('C'), spectralType: 'DA4' })).toThrow(
     'Unknown star',
   );
@@ -191,6 +191,72 @@ it('copies places, gravity, faction names by year and the notice', () => {
   expect(map.notice).toEqual(['the notice']);
   expect(map.source).toContain('/abc/');
   expect(map.jumpPoints).toEqual([['P 1', 1, 2, 69]]);
+});
+
+describe('the air of the main planet', () => {
+  const MILD = { temperature: -30 };
+  const airOf = (planet: object, event?: object) => {
+    const world = system('A');
+    return build({
+      ...world,
+      planet: [
+        {
+          ...world.planet![0],
+          ...planet,
+          ...(event && { event: [{ date: '3000-01-01', ...event }] }),
+        },
+      ],
+    }).worlds[0][11];
+  };
+
+  it.each([
+    // As cold as MekHQ takes a planet without a temperature (Planet.java:82).
+    ['is deadly cold when nobody recorded it', {}, ['standard', 0, -100]],
+    [
+      'is left out when standard and breathable',
+      {
+        pressure: { source: 'x', value: 'STANDARD' },
+        atmosphere: 'BREATHABLE',
+        temperature: { source: 'x', value: 50 },
+      },
+      undefined,
+    ],
+    ['holds the pressure', { ...MILD, pressure: 'VERY_HIGH' }, ['very_high']],
+    [
+      'reads the older name of thin air',
+      { ...MILD, pressure: 'LOW' },
+      ['thin'],
+    ],
+    ['holds extreme heat', { temperature: 51 }, ['standard', 0, 51]],
+    [
+      'holds extreme cold beside poison',
+      { atmosphere: 'TAINTED_POISON', temperature: -31 },
+      ['standard', 'tainted_poison', -31],
+    ],
+    [
+      'counts no air as no poison',
+      { ...MILD, pressure: 'VACUUM', atmosphere: 'NONE' },
+      ['vacuum'],
+    ],
+    [
+      'holds the poison beside standard pressure',
+      { ...MILD, atmosphere: { source: 'x', value: 'TOXIC_POISON' } },
+      ['standard', 'toxic_poison'],
+    ],
+  ])('%s', (_, planet, air) => expect(airOf(planet)).toEqual(air));
+
+  it('is left out where the main planet is not listed', () => {
+    const world = system('A');
+    const planet = [{ ...world.planet![0], sysPos: 99 }];
+    expect(build({ ...world, planet }).worlds[0][11]).toBeUndefined();
+  });
+
+  it('refuses a word it does not know, and air that changes by date', () => {
+    expect(() => airOf({ pressure: 'SOUP' })).toThrow('Unknown pressure SOUP');
+    expect(() => airOf({ atmosphere: 'SOUP' })).toThrow('Unknown air SOUP');
+    expect(() => airOf({}, { pressure: 'THIN' })).toThrow('changes by date');
+    expect(() => airOf({}, { temperature: 60 })).toThrow('changes by date');
+  });
 });
 
 it('refuses an unknown faction and two systems with one id', () => {

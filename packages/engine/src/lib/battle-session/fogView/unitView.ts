@@ -166,9 +166,12 @@ const STATE_FIELDS = {
   ammo: 'exact',
   ammoState: 'exact',
   pilotWounds: 'exact',
+  pilotExtraHits: 'exact',
   pilotToughness: 'exact',
   pilotConscious: 'exact',
   crewSeats: 'exact',
+  crewSkills: 'exact',
+  seatAtControls: 'exact',
   damageThisPhase: 'exact',
   componentDamage: 'exact',
   canUnstickByJumping: 'exact',
@@ -223,6 +226,7 @@ const STATE_FIELDS = {
   pendingAction: 'never',
   pendingStealthArmorOn: 'never',
   pendingBlueShieldOn: 'never',
+  crewSwap: 'never',
   pendingECMMode: 'never',
   ghostTargetOrders: 'never',
   pendingGhostTargetSwitches: 'never',
@@ -239,6 +243,7 @@ const STATE_FIELDS = {
   spotTargetId: 'never',
   isRetreating: 'never',
   isWithdrawing: 'never',
+  crippledInTurn: 'never',
   retreatTargetEdge: 'never',
 } as const satisfies Record<keyof IUnitGameState, Shown>;
 

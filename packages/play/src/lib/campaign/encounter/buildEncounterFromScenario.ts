@@ -29,6 +29,7 @@ import type { IEnvironmentalConditions } from '@/types/gameplay';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
 import {
+  ATMOSPHERE_OPTIONS,
   battleConditions,
   type BattleWeather,
   WEATHER_OPTIONS,
@@ -39,6 +40,7 @@ import {
   TerrainPreset,
   VictoryConditionType,
 } from '@/types/encounter';
+import { extremeTemperature } from '@/types/gameplay/EnvironmentalConditions';
 import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
 /**
@@ -175,23 +177,31 @@ const WEATHER: Readonly<
 };
 
 /**
- * The scenario's light, weather, wind, gravity and thin air, as the battle uses
- * them. Its temperatures are never extreme enough to matter, and its other
- * atmospheres do nothing in battle.
+ * The scenario's light, weather, wind, gravity, air and temperature, as the
+ * battle uses them. Offers made earlier drew temperatures that are never
+ * extreme, and their 'dense', 'toxic' and 'tainted' pressures do nothing.
  */
-function battleConditionsOf({
+export function battleConditionsOf({
   light,
   weather = 'clear',
   wind,
   gravity = 1,
   atmosphere,
+  taint,
+  taintKind,
+  temperature,
 }: IScenarioConditions): IEnvironmentalConditions {
   return battleConditions({
     ...(light && { light }),
     ...(wind && { wind }),
     ...WEATHER_OPTIONS.find(({ value }) => value === WEATHER[weather])?.sets,
     gravity: Math.round(gravity * 100) / 100,
-    ...(atmosphere === 'thin' && { atmosphere }),
+    atmosphere:
+      ATMOSPHERE_OPTIONS.find(({ value }) => value === atmosphere)?.value ??
+      'standard',
+    ...(taint && { taint }),
+    ...(taintKind && { taintKind }),
+    temperature: extremeTemperature(temperature),
   });
 }
 
@@ -303,18 +313,30 @@ export function formatScenarioType(scenarioType: string): string {
     .join(' ');
 }
 
+/**
+ * The map radius of a mission: the middle board size, and for more than nine
+ * player units as large as gives each unit about nine hexes, the enemy at its
+ * largest included.
+ */
+export function missionMapRadius(playerUnits: number): number {
+  return Math.max(8, Math.ceil(Math.sqrt(7.5 * playerUnits) - 0.5));
+}
+
 /** The map and the goal of a contract battle. */
-export function battleSetup({
-  scenarioType,
-  isAttacker,
-  conditions,
-}: Pick<IContractBattle, 'scenarioType' | 'isAttacker' | 'conditions'>): Pick<
-  IEncounter,
-  'mapConfig' | 'victoryConditions'
-> {
+export function battleSetup(
+  {
+    scenarioType,
+    isAttacker,
+    conditions,
+  }: Pick<IContractBattle, 'scenarioType' | 'isAttacker' | 'conditions'>,
+  /** Units the players send, where the map is really built. */
+  playerUnits = 0,
+): Pick<IEncounter, 'mapConfig' | 'victoryConditions'> {
   return {
-    // Four to six units a side play on the middle board size.
-    mapConfig: { ...deriveMapConfiguration(conditions, 0), radius: 8 },
+    mapConfig: {
+      ...deriveMapConfiguration(conditions, 0),
+      radius: missionMapRadius(playerUnits),
+    },
     victoryConditions: deriveVictoryConditions(scenarioType, isAttacker),
   };
 }

@@ -18,24 +18,11 @@ import type {
   IBattleArmor,
   IBattleArmorMountedEquipment,
 } from '@/types/unit/PersonnelInterfaces';
-import type { BattleArmorState } from '@/unit-editor/battleArmorState';
-import type { InfantryState } from '@/unit-editor/infantryState';
 
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
-import { standardArmorTechLevel } from '@/types/formats/ArmorTechSide';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  resolveBattleArmorArmorSelection,
-  resolveBattleArmorSourceArmorTech,
-} from '@/utils/construction/battlearmor/armorSelection';
 import { unmountedManipulators } from '@/utils/construction/battlearmor/manipulators';
 import { battleArmorEquipmentBlock } from '@/utils/construction/battlearmor/sourceEquipment';
-import { findCatalogInfantryWeapon } from '@/utils/construction/infantry/catalogInfantryWeapon';
-import {
-  resolveEffectiveInfantryMotion,
-  resolveEffectiveSpecializationMask,
-} from '@/utils/construction/infantry/infantryMotionFacts';
-import { findInfantryWeapon } from '@/utils/construction/infantry/infantryWeaponResolver';
 import { getInfantryKitDivisor } from '@/utils/construction/infantry/nativeArmorKits';
 import {
   ammunitionIdOfMegaMekName,
@@ -43,6 +30,8 @@ import {
 } from '@/utils/construction/megaMekNames';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { itemAt } from '@/utils/indexed';
+
+import { asWritten } from './unitDesignExportAsWritten';
 
 /** How many differences one caveat lists before counting the rest. */
 const MAX_LISTED = 6;
@@ -315,59 +304,6 @@ function shownValue(value: unknown): string | undefined {
   if (typeof value === 'number' || typeof value === 'boolean')
     return String(value);
   return undefined;
-}
-
-/**
- * A platoon with its weapons by catalog name, as the editor has labels of its
- * own, and with the facts a new one leaves to its other settings.
- */
-function asWrittenPlatoon(platoon: InfantryState): Record<string, unknown> {
-  const motion = resolveEffectiveInfantryMotion(platoon);
-  const motive = motion.ok ? motion.motiveType : '';
-  const named = (name?: string, id?: string) => {
-    const weapon = findInfantryWeapon({ id, name });
-    return (
-      findCatalogInfantryWeapon(weapon?.editor?.catalogId ?? weapon?.id)
-        ?.name ?? name
-    );
-  };
-  return {
-    ...platoon,
-    primaryWeapon: named(platoon.primaryWeapon, platoon.primaryWeaponId),
-    primaryWeaponId: undefined,
-    secondaryWeapon:
-      platoon.secondaryWeapon &&
-      named(platoon.secondaryWeapon, platoon.secondaryWeaponId),
-    secondaryWeaponId: undefined,
-    motiveDeclaration: platoon.motiveDeclaration ?? motive,
-    specializationMask:
-      platoon.specializationMask ??
-      resolveEffectiveSpecializationMask(
-        platoon.specialization,
-        0,
-        motive,
-        false,
-      ),
-    customArmorDamageDivisor: platoon.customArmorDamageDivisor ?? 1,
-    umuMP: platoon.umuMP ?? 0,
-  };
-}
-
-/** The settings as the file has to name them, where a draft does not. */
-function asWritten(state: object): Record<string, unknown> {
-  const type = 'unitType' in state ? state.unitType : undefined;
-  if (type === UnitType.INFANTRY)
-    return asWrittenPlatoon(state as InfantryState);
-  if (type !== UnitType.BATTLE_ARMOR) return { ...state };
-  const suit = state as BattleArmorState;
-  const { armorTypeCode, armorEdited } = resolveBattleArmorArmorSelection(suit);
-  return {
-    ...suit,
-    armorType: armorTypeCode,
-    sourceArmorTech:
-      resolveBattleArmorSourceArmorTech(suit, armorEdited) ??
-      standardArmorTechLevel(suit.chassisTechBase ?? suit.techBase),
-  };
 }
 
 export function settingCaveats(saved: object, readBack: object): string[] {

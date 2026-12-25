@@ -65,6 +65,8 @@ export interface IMatchSide {
  */
 export interface ISpectatableMatch {
   readonly matchId: string;
+  /** Whoever asked hosts it or has a seat in it, so they can return to it. */
+  readonly own: boolean;
   /**
    * Who plays, side by side. Anybody signed in may watch and then sees the
    * names, so the list may tell two running matches apart by them.
@@ -174,19 +176,36 @@ export async function getJoinableLobbies(
 }
 
 /**
- * Query the match store for every spectatable (`active`) match. Returns
- * the compact `ISpectatableMatch` projection, newest first. A match in
- * `status: 'lobby'` or `'completed'` is never returned — only a live
- * match can be observed.
+ * Query the match store for the running (`active`) matches `playerId` may
+ * return to or watch. Returns the compact `ISpectatableMatch` projection,
+ * newest first. A battle waits for its players without end, so one that nobody
+ * is connected to is listed for its own players only.
  */
 export async function getSpectatableMatches(
   store: IMatchStore,
+  {
+    playerId,
+    isAttended,
+  }: {
+    readonly playerId: string;
+    /** Whether anybody is connected to the match. */
+    readonly isAttended: (matchId: string) => boolean;
+  },
 ): Promise<readonly ISpectatableMatch[]> {
+  const isOwn = ({ hostPlayerId, seats = [] }: IMatchMeta): boolean =>
+    hostPlayerId === playerId ||
+    seats.some(
+      (seat) => isPlayingSeat(seat) && seat.occupant?.playerId === playerId,
+    );
   const activeMatches = await store.listMatches({ status: 'active' });
   return activeMatches
-    .filter((meta) => Boolean(meta.layout))
+    .filter(
+      (meta) =>
+        Boolean(meta.layout) && (isOwn(meta) || isAttended(meta.matchId)),
+    )
     .map((meta) => ({
       matchId: meta.matchId,
+      own: isOwn(meta),
       sides: sidesOf(meta),
       layout: meta.layout as TeamLayout,
       hostDisplayName: hostDisplayName(meta),

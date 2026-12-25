@@ -12,12 +12,18 @@ import type {
 import { executeSoloCampaignCommand } from '@/lib/campaign/authority/campaignCommandPipeline';
 import {
   assignSoloPilot,
+  reseatSoloCrew,
   unassignSoloPilot,
 } from '@/lib/campaign/authority/soloAssignment';
+import { decideSoloHeldPeople } from '@/lib/campaign/authority/soloHeldPeople';
 import { hireSoloRecruit } from '@/lib/campaign/authority/soloHiring';
 import { setSoloOptions } from '@/lib/campaign/authority/soloOptions';
 import { recoverSoloCampaign } from '@/lib/campaign/authority/soloRecovery';
 import { buySoloUnit } from '@/lib/campaign/authority/soloUnitPurchase';
+import {
+  chooseSoloWreck,
+  sellSoloUnit,
+} from '@/lib/campaign/authority/soloUnitSale';
 import { enrollSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import { publishSoloReplay } from '@/lib/campaign/battle/publishSoloReplay';
 import { soloBattleView } from '@/lib/campaign/battle/soloBattleView';
@@ -63,11 +69,23 @@ export async function executeSoloRequest(
     case 'UnassignPilot':
       unassignSoloPilot(access, command);
       break;
+    case 'ReseatCrew':
+      reseatSoloCrew(access, command);
+      break;
     case 'Hire':
       hireSoloRecruit(access, command);
       break;
+    case 'DecideHeldPeople':
+      decideSoloHeldPeople(access, command);
+      break;
     case 'Buy':
       buySoloUnit(access, command);
+      break;
+    case 'Sell':
+      sellSoloUnit(access, command);
+      break;
+    case 'ChooseWreck':
+      chooseSoloWreck(access, command);
       break;
     case 'SetOptions':
       setSoloOptions(access, command);

@@ -5,7 +5,9 @@
 import type {
   IGameEvent,
   IGameState,
+  IHex,
   IMinefieldChangedPayload,
+  IMovementInterruptedPayload,
   IRepresentedMinefieldState,
 } from '@/types/gameplay';
 
@@ -17,10 +19,13 @@ import {
   Facing,
   GameEventType,
   GamePhase,
+  GameSide,
   LockState,
   MovementType,
 } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { deriveState } from '@/utils/gameplay/gameState';
+import { declaredMovementHeatForUnit } from '@/utils/gameplay/movement/declaredHeat';
 
 import { catalogBattle } from './catalogBattle';
 import { reach } from './catalogQuirks.test-helpers';
@@ -63,29 +68,37 @@ function mined(unit: string, ahead: number, rules: readonly string[] = []) {
 }
 
 describe('an active probe and a hidden minefield', () => {
-  it('finds the field on 10, for good', () => {
+  it('finds the field on 10, for its own side', () => {
     const { key, search } = mined(RAVEN, 4);
     const { events, currentState, hits } = search([5, 5]);
 
     expect(hits).toHaveLength(1);
-    expect(currentState.minefields?.[key]).toMatchObject({
-      hidden: false,
-      revealed: true,
-      density: 10,
+    expect(currentState.minefields?.[key]).toEqual({
+      ...FIELD,
+      detectedBySides: [GameSide.Player],
     });
     expect(deriveState('battle', events).minefields).toEqual(
       currentState.minefields,
     );
   });
 
-  it('gives a player the field with the event that finds it', () => {
+  it('gives the field to the finder with the event, and not to the enemy', () => {
     const { key, search } = mined(RAVEN, 4);
-    const known = playerMinefieldEvents(search([5, 5]).events);
+    const { events } = search([5, 5]);
+    const known = (audience: GameSide) =>
+      playerMinefieldEvents(events, {
+        audience,
+        sides: [GameSide.Player, GameSide.Opponent],
+      });
+    const fieldIn = (log: readonly IGameEvent[]) =>
+      deriveState('battle', log).minefields?.[key];
 
-    expect(deriveState('battle', known).minefields?.[key]?.revealed).toBe(true);
-    expect(
-      deriveState('battle', known.slice(0, 2)).minefields?.[key],
-    ).toBeUndefined();
+    const finder = known(GameSide.Player);
+    expect(fieldIn(finder)?.detectedBySides).toEqual([GameSide.Player]);
+    expect(fieldIn(finder.slice(0, 2))).toBeUndefined();
+    const enemy = known(GameSide.Opponent);
+    expect(fieldIn(enemy)).toBeUndefined();
+    expect(enemy).toHaveLength(events.length - 1);
   });
 
   it('misses it on 9', () => {
@@ -148,7 +161,9 @@ describe('a field found on the way', () => {
     const { battle, to, key, events, currentState } = walk([5, 5]);
 
     expect(found(events)).toHaveLength(1);
-    expect(currentState.minefields?.[key]?.revealed).toBe(true);
+    expect(currentState.minefields?.[key]?.detectedBySides).toEqual([
+      GameSide.Player,
+    ]);
     expect(currentState.units.attacker).toMatchObject({
       position: to,
       lockState: LockState.Planning,
@@ -173,6 +188,42 @@ describe('a field found on the way', () => {
     expect(
       battle.session.getSession().currentState.units.attacker,
     ).toMatchObject({ hexesMovedThisTurn: 5, lockState: LockState.Locked });
+  });
+
+  it('stays the run a skid made of a sprint', () => {
+    const { battle, at } = mined(RAVEN, -3, [
+      'probes_see_through_woods',
+      'tacops_sprint',
+    ]);
+    const hexes = battle.session.getGrid().hexes as Map<string, IHex>;
+    for (const [key, hex] of hexes)
+      hexes.set(key, { ...hex, terrain: TerrainType.Pavement });
+    const from = battle.session.getSession().events.length;
+    const { heat } = battle.session.getSession().currentState.units.attacker;
+    // Finds the field from the first hex, then fails the roll where it turns.
+    battle.load([5, 5, 1, 1]);
+    battle.session.applyMovement(
+      'attacker',
+      { q: at.q + 1, r: at.r - 7 },
+      Facing.Northeast,
+      MovementType.Sprint,
+    );
+
+    const { events, currentState } = battle.session.getSession();
+    expect(
+      events
+        .slice(from)
+        .filter(({ type }) => type === GameEventType.MovementInterrupted)
+        .map(({ payload }) => (payload as IMovementInterruptedPayload).cause),
+    ).toEqual(['fall', 'skid', 'probe']);
+    expect(currentState.units.attacker).toMatchObject({
+      movementThisTurn: MovementType.Run,
+      sprintedThisTurn: false,
+      skiddedThisTurn: true,
+      heat,
+      lockState: LockState.Planning,
+    });
+    expect(declaredMovementHeatForUnit(events.slice(from), 'attacker')).toBe(2);
   });
 
   it('gives no further move when it finds nothing, and no second search', () => {
@@ -213,5 +264,22 @@ describe('a probe in the simulator', () => {
   it('finds hidden mines too, but not in electromagnetic interference', () => {
     expect(simulate({})).toBe(1);
     expect(simulate({ electromagneticInterference: true })).toBe(0);
+  });
+
+  it('looks again for a field only the other side has found', () => {
+    const foundBy = (side: GameSide) => {
+      const { currentState } = mined(RAVEN, 4).battle.session.getSession();
+      const fields = Object.entries(currentState.minefields ?? {});
+      return simulate({
+        minefields: Object.fromEntries(
+          fields.map(([key, field]) => [
+            key,
+            { ...field, detectedBySides: [side] },
+          ]),
+        ),
+      });
+    };
+    expect(foundBy(GameSide.Player)).toBe(0);
+    expect(foundBy(GameSide.Opponent)).toBe(1);
   });
 });

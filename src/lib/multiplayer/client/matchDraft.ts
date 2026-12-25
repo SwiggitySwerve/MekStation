@@ -15,8 +15,13 @@ import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 
 const STORAGE_KEY = 'mekstation.multiplayer.matchDraft';
 
+/** Who plays a seat: a friend who joins, someone here, or the computer. */
+const SEAT_PLAYERS = ['invite', 'here', 'computer'] as const;
+export type SeatPlayer = (typeof SEAT_PLAYERS)[number];
+
 const seatSchema = z
   .object({
+    playedBy: z.enum(SEAT_PLAYERS),
     unitRef: z.string(),
     pilotName: z.string(),
     gunnery: z.number(),
@@ -93,6 +98,15 @@ function read(): IMatchDraft {
   return current;
 }
 
+/** Who plays the seat; unless chosen, the host the first and friends the rest. */
+export function seatPlayer(
+  { layout, seats }: Pick<IMatchDraft, 'layout' | 'seats'>,
+  slotId: string,
+): SeatPlayer {
+  const first = defaultSeats(layout)[0]?.slotId === slotId;
+  return seats[slotId]?.playedBy ?? (first ? 'here' : 'invite');
+}
+
 /** A seat the layout does not have gives its saved pilot back. */
 function freePilots({ layout, seats }: IMatchDraft): IMatchDraft['seats'] {
   const present = new Set(defaultSeats(layout).map((seat) => seat.slotId));
@@ -114,6 +128,29 @@ export function updateMatchDraft(patch: Partial<IMatchDraft>): void {
     // Without storage the draft lasts until the next reload.
   }
   listeners.forEach((listener) => listener());
+}
+
+/**
+ * Sets up one person against three computers. The units and the other settings
+ * stay, but information is open: hidden, everybody chooses in the lobby, which
+ * is made for guests.
+ */
+export function draftFreeForAll(): void {
+  const layout = 'ffa-4';
+  const { seats } = read();
+  updateMatchDraft({
+    layout,
+    hiddenInformation: undefined,
+    seats: {
+      ...seats,
+      ...Object.fromEntries(
+        defaultSeats(layout).map(({ slotId }, index) => [
+          slotId,
+          { ...seats[slotId], playedBy: index === 0 ? 'here' : 'computer' },
+        ]),
+      ),
+    },
+  });
 }
 
 function subscribe(listener: () => void): () => void {

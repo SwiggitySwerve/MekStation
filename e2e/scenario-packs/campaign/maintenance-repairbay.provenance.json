@@ -1,7 +1,7 @@
 {
   "genesisSource": "fast-forward:maintenance-repairbay",
-  "mintedAt": "2026-12-25T14:47:21.679Z",
-  "baseCommit": "19b1ae4a19ca567ac4d5af9acdf66d6cef183984",
+  "mintedAt": "2026-12-25T16:30:39.088Z",
+  "baseCommit": "b80a4a44f1f2041a162929107742592771d116b3",
   "invariantSummary": {
     "battles": [
       {
@@ -292,6 +292,77 @@
         ]
       },
       {
+        "scenarioId": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-6",
+        "contractId": "fast-forward-fixture-contract",
+        "winner": "opponent",
+        "endReason": "destruction",
+        "unitDeltas": [
+          {
+            "unitId": "opponent-1-dervish-dv-6m",
+            "side": "opponent",
+            "destroyed": false,
+            "finalStatus": "intact",
+            "armorRemaining": {
+              "head": 6,
+              "center_torso": 20,
+              "left_torso": 10,
+              "right_torso": 0
+            },
+            "internalsRemaining": {
+              "head": 3,
+              "center_torso": 10,
+              "left_torso": 5,
+              "right_torso": 3,
+              "right_torso_rear": 3
+            }
+          },
+          {
+            "unitId": "opponent-2-harvester-ant-kic-3m-b-agromech-mod",
+            "side": "opponent",
+            "destroyed": false,
+            "finalStatus": "intact",
+            "armorRemaining": {
+              "head": 9,
+              "center_torso": 10,
+              "left_torso": 2,
+              "right_torso": 10,
+              "left_torso_rear": 2,
+              "center_torso_rear": 5
+            },
+            "internalsRemaining": {
+              "head": 3,
+              "center_torso": 10,
+              "left_torso": 5,
+              "right_torso": 5,
+              "center_torso_rear": 10,
+              "left_torso_rear": 5
+            }
+          },
+          {
+            "unitId": "player-1-marauder-mad-3r",
+            "side": "player",
+            "destroyed": true,
+            "finalStatus": "destroyed",
+            "armorRemaining": {
+              "head": 4,
+              "center_torso": 6,
+              "left_torso": 4,
+              "right_torso": 11,
+              "center_torso_rear": 0
+            },
+            "internalsRemaining": {
+              "head": 3,
+              "center_torso": 13,
+              "left_torso": 16,
+              "right_torso": 16,
+              "center_torso_rear": 13,
+              "left_torso_rear": 16,
+              "right_torso_rear": 16
+            }
+          }
+        ]
+      },
+      {
         "scenarioId": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-7",
         "contractId": "fast-forward-fixture-contract",
         "winner": "player",
@@ -396,10 +467,10 @@
       },
       {
         "unitId": "ff-roster-unit-6",
-        "xp": 3,
-        "campaignXpEarned": 3,
+        "xp": 4,
+        "campaignXpEarned": 4,
         "campaignKills": 0,
-        "campaignMissions": 0
+        "campaignMissions": 1
       },
       {
         "unitId": "ff-roster-unit-7",

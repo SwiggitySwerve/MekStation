@@ -22,6 +22,7 @@ import {
   VictoryConditionType,
 } from '@/types/encounter';
 import { ForcePosition, ForceType } from '@/types/force';
+import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
 
 import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { materializeSoloDeployment } from '../materializeSoloDeployment';
@@ -70,6 +71,7 @@ function setupCampaign(
   extraUnits = 0,
   unitCombatStates = {},
   commandedUnit?: string,
+  extraRef = repeatRef,
 ) {
   const base = buildPopulatedCampaign();
   const template = [...base.forces.values()][0];
@@ -99,7 +101,7 @@ function setupCampaign(
       sourceVersion: 3,
     },
     { unitId: 'unit-reserve', unitRef: repeatRef },
-    ...extras.map((unitId) => ({ unitId, unitRef: repeatRef })),
+    ...extras.map((unitId) => ({ unitId, unitRef: extraRef })),
   ].map((unit) => ({
     unitSource: 'canonical' as const,
     ...unit,
@@ -410,7 +412,7 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
       ).toThrow('roll back');
       return refs;
     };
-    const fights = opponentCanFight('vacuum')!;
+    const fights = opponentCanFight({ atmosphere: 'vacuum' })!;
     // The enemy of the mission changes with the year.
     const drawn = ['3026', '3032', '3038', '3044', '3050', '3056'].map(
       (year) => {
@@ -424,6 +426,26 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     expect(drawn.flatMap(({ inAir }) => inAir).every(fights)).toBe(false);
     expect(drawn.every(({ inVacuum }) => inVacuum.length > 0)).toBe(true);
     expect(drawn.flatMap(({ inVacuum }) => inVacuum).every(fights)).toBe(true);
+  });
+
+  it('refuses a unit of the player that would die in the air there', () => {
+    const tank = 'vehicles:manticore-heavy-tank';
+    const { access } = setupCampaign(mode, 1, {}, undefined, tank);
+    const rosterUnitIds = extraUnitIds(1);
+    const deploy = (taint: 'tainted' | 'toxic') =>
+      inCaller(() =>
+        materializeSoloDeployment(access, {
+          ...request,
+          rosterUnitIds,
+          conditions: { ...battleConditions({}), taint },
+        }),
+      );
+    // This class carries the sentence to the player.
+    expect(() => deploy('toxic')).toThrow(UnsupportedBattleUnitError);
+    expect(() => deploy('toxic')).toThrow(
+      /cannot fight in toxic air: it has no environmental sealing\.$/,
+    );
+    expect(deploy('tainted').rosterUnitIds).toEqual(rosterUnitIds);
   });
 
   it('fields a requested representative opponent at the same size', () => {
@@ -535,7 +557,7 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     expect(counts()).toEqual(before);
   });
 
-  it('deploys a full battalion against a drawn enemy of at most a company', () => {
+  it('deploys a full battalion against a drawn enemy of its size', () => {
     const { access } = setupCampaign(mode, 33);
     const rosterUnitIds = [...lance, ...extraUnitIds(33)];
     const selection = inCaller(() =>
@@ -553,8 +575,9 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
         .filter((slot) => slot.unitId)
         .map((slot) => slot.rosterUnitId),
     ).toEqual(rosterUnitIds);
-    expect(opponent.forceType).toBe(ForceType.Company);
-    expect(opponent.assignments.filter((slot) => slot.unitId)).toHaveLength(12);
+    expect(opponent.forceType).toBe(ForceType.Battalion);
+    // Never more than the largest formation holds.
+    expect(opponent.assignments.filter((slot) => slot.unitId)).toHaveLength(36);
   });
 
   it('refuses more units than the largest formation holds and says how to fix it, without writing anything', () => {

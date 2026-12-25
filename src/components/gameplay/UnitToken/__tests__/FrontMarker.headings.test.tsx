@@ -112,6 +112,24 @@ describe('front marker', () => {
         show(token(unitType, 0, extra));
         expect(screen.queryByTestId('torso-marker')).toBeNull();
       });
+
+      it('dots the turn being chosen, beside the declared one', () => {
+        show(token(unitType, 0, { secondaryFacing: 1, plannedTorso: 5 }));
+        const dotted = screen.getByTestId('planned-torso-marker');
+        const declared = screen.getByTestId('torso-marker');
+        expect(bearing(dotted)).toBe(300);
+        expect(bearing(declared)).toBe(60);
+        expect(dotted.getAttribute('stroke-dasharray')).toBeTruthy();
+        expect(declared.getAttribute('stroke-dasharray')).toBeNull();
+        expect(screen.getByTestId('unit-token-u')).toHaveAccessibleName(
+          /torso about to turn to 5/,
+        );
+      });
+
+      it('dots nothing on a wreck', () => {
+        show(token(unitType, 0, { plannedTorso: 5, isDestroyed: true }));
+        expect(screen.queryByTestId('planned-torso-marker')).toBeNull();
+      });
     },
   );
 

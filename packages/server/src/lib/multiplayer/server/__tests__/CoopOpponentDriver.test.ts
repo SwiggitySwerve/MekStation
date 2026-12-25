@@ -25,6 +25,7 @@ import {
   getUnitRepository,
   resetUnitRepository,
 } from '@/services/units/UnitRepository';
+import * as stayDown from '@/simulation/ai/AIStayDown';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { FOG_FRAME_TYPE } from '@/types/gameplay/FogView';
@@ -92,6 +93,13 @@ jest.mock('@/lib/p2p/matchLogStorage', () => {
 
 // SWC exports are non-configurable getters. Copy the real exports so spies
 // can observe/inject at the driver boundary without replacing its behavior.
+jest.mock('@/simulation/ai/AIStayDown', () => ({
+  __esModule: true,
+  ...jest.requireActual<typeof import('@/simulation/ai/AIStayDown')>(
+    '@/simulation/ai/AIStayDown',
+  ),
+}));
+
 jest.mock('../CoopOpponentDriver', () => ({
   __esModule: true,
   ...jest.requireActual<typeof import('../CoopOpponentDriver')>(
@@ -603,7 +611,7 @@ async function coldReopen() {
   return next;
 }
 
-beforeEach(async () => {
+async function openMatchStores() {
   dir = await mkdtemp(path.join(tmpdir(), 'pai-driver-'));
   resetSQLiteService();
   resetUnitRepository();
@@ -614,9 +622,9 @@ beforeEach(async () => {
     capabilityDb: () => getSQLiteService().getDatabase(),
   });
   _setDefaultMatchStoreForTests(store);
-});
+}
 
-afterEach(async () => {
+async function closeMatchStores() {
   await host?.closeMatch();
   host = undefined;
   store.close();
@@ -628,19 +636,46 @@ afterEach(async () => {
   _resetJournalMirrorFailuresForTests();
   jest.restoreAllMocks();
   await rm(dir, { recursive: true, force: true });
-});
+}
 
-describe.each([
+/** A match of its own for every case: nearly every case writes to it. */
+function ownMatchPerCase() {
+  beforeEach(openMatchStores);
+  afterEach(closeMatchStores);
+}
+
+const RELEASES = [
   ['legacy', false],
   ['v4', true],
-] as const)('turn sequence %s', (_release, v4) => {
-  beforeEach(() => {
-    sequenced = v4;
-  });
-  afterEach(() => {
-    sequenced = true;
-  });
+] as const;
+
+/**
+ * Which activations the driver is admitted to. Every case swaps in its own
+ * session and stops the commit, so it writes nothing: the cases of one release
+ * and authority read the same opened match.
+ */
+describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
   describe.each([false, true])('CoopOpponentDriver authority=%s', (enabled) => {
+    let input: Parameters<typeof coopOpponentDriver.driveCoopOpponent>[0];
+    beforeAll(async () => {
+      sequenced = v4;
+      await openMatchStores();
+      await fixture(enabled);
+      const driver = jest
+        .spyOn(coopOpponentDriver, 'driveCoopOpponent')
+        .mockResolvedValue([]);
+      await intent({ kind: 'AdvancePhase' }, 'start-movement');
+      input = driver.mock.calls.at(-1)![0];
+      driver.mockRestore();
+    });
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+    afterAll(async () => {
+      await closeMatchStores();
+      sequenced = true;
+    });
+
     it.each(
       [
         GamePhase.Movement,
@@ -658,13 +693,9 @@ describe.each([
     )(
       'only starts an opponent command: phase=$phase firstMover=$firstMover player=$playerStatus',
       async ({ phase, firstMover, playerStatus }) => {
-        await fixture(enabled);
-        const run = coopOpponentDriver.driveCoopOpponent;
-        const driver = jest
-          .spyOn(coopOpponentDriver, 'driveCoopOpponent')
-          .mockResolvedValue([]);
-        await intent({ kind: 'AdvancePhase' }, 'start-movement');
-        const input = driver.mock.calls.at(-1)![0];
+        // The driver must be free to act, or a case that expects no command
+        // would pass without reaching the side check.
+        expect(input.current()).toBe(true);
         const ctx = input.context();
         const original = ctx.session.getSession();
         const { units } = original.currentState;
@@ -707,7 +738,7 @@ describe.each([
           .spyOn(journalAuthority, 'commitJournalAuthorityCommand')
           .mockResolvedValue({ messages: [], recovery: null });
 
-        expect(await run(input)).toEqual([]);
+        expect(await coopOpponentDriver.driveCoopOpponent(input)).toEqual([]);
 
         expect(commit).toHaveBeenCalledTimes(
           firstMover === GameSide.Opponent ? 1 : 0,
@@ -721,7 +752,18 @@ describe.each([
         }
       },
     );
+  });
+});
 
+describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
+  ownMatchPerCase();
+  beforeEach(() => {
+    sequenced = v4;
+  });
+  afterEach(() => {
+    sequenced = true;
+  });
+  describe.each([false, true])('CoopOpponentDriver authority=%s', (enabled) => {
     it('does not move the second opponent after a completed player ejects while a teammate is pending', async () => {
       await fixture(enabled, 'mission', 1, { secondOpponent: true });
       await intent({ kind: 'AdvancePhase' }, 'start-movement');
@@ -1456,6 +1498,8 @@ describe.each([
           cryptoDice: true,
         });
         const source = scriptHostDice(faces);
+        // These tests are about the dice of getting up, so it wants to.
+        jest.spyOn(stayDown, 'staysDown').mockReturnValue(false);
         // Faces 0-3 give the opponent initiative. Legacy: the players, as
         // losers, move first. Release 4: the real driver defers to them.
         await intent({ kind: 'AdvancePhase' }, 'start-movement');
@@ -2262,6 +2306,8 @@ describe.each([
 describe.each([false, true])(
   'release 4 co-op opponent turn order authority=%s',
   (enabled) => {
+    ownMatchPerCase();
+
     const ofType = (events: readonly IGameEvent[], type: GameEventType) =>
       events.filter((event) => event.type === type);
 
@@ -2481,6 +2527,8 @@ describe.each([false, true])(
 // Real host, real DurableMatchStore, real SQLiteService journal tables.
 // Battles begun before the journal keep a host without one.
 describe('journal authority mode off', () => {
+  ownMatchPerCase();
+
   function journalRowCounts() {
     const db = getSQLiteService().getDatabase();
     const count = (table: string) =>

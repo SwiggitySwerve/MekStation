@@ -184,6 +184,17 @@ describe('the commander', () => {
     act(() => setOptions({ useFatigue: false }));
     fireEvent.click(screen.getByRole('button', { name: 'Recall from Leave' }));
     expect(person('ari').status).toBe(CampaignPilotStatus.Active);
+    // Somebody a battle wounded before their leave comes back to the sick bay.
+    roster().applyPilotPatches(
+      new Map([
+        [
+          'bo',
+          { status: CampaignPilotStatus.OnLeave, wounds: 1, recoveryTime: 7 },
+        ],
+      ]),
+    );
+    expect(setLeave('bo', false)).toEqual({ applied: true });
+    expect(person('bo').status).toBe(CampaignPilotStatus.Wounded);
     expect(
       screen.queryByRole('button', { name: 'Send on Leave' }),
     ).not.toBeInTheDocument();

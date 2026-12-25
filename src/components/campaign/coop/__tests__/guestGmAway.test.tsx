@@ -31,9 +31,12 @@ function renderGuest(
       routeId={routeId}
       dashboardMount={routeId === 'dashboard'}
       guestMirrorSummary={guestMirrorSummaryOf({
-        mirrorCampaign: createEmptyCampaignState('campaign-1'),
-        mirrorLastSequence: 1,
+        mirrorCampaign: {
+          ...createEmptyCampaignState('campaign-1'),
+          balance: 1_000_000,
+        },
         hasToken: true,
+        accessEnded: false,
         ...facts,
       })}
     />,

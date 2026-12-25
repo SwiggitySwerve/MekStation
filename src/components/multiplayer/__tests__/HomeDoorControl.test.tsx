@@ -79,11 +79,14 @@ it('asks which network when there are several, then shows the code', async () =>
   );
 });
 
-it('during the battle draws only while the door is open', async () => {
-  const { container } = render(control({ status: 'active' }));
-  await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-  expect(container).toBeEmptyDOMElement();
-});
+it.each(['active', 'completed'] as const)(
+  'in a battle that is %s draws only while the door is open',
+  async (status) => {
+    const { container } = render(control({ status }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(container).toBeEmptyDOMElement();
+  },
+);
 
 it('during the battle keeps to one row with the code and Turn Off', async () => {
   current = openState;
@@ -108,6 +111,23 @@ it('offers this game while the connection is open for another one', async () => 
   expect(screen.queryByText('ABCD EFGH')).not.toBeInTheDocument();
   fireEvent.click(start);
   expect(await screen.findByText('ABCD EFGH')).toBeInTheDocument();
+});
+
+// A host who came back by the match itself has no room code to compare.
+it('during the battle can turn off a connection open for another room', async () => {
+  current = {
+    ...openState,
+    status: { ...openState.status, roomCode: 'XYZ789' },
+  };
+  render(control({ status: 'active' }));
+  expect(
+    await screen.findByText('Your home network connection is open.'),
+  ).toBeVisible();
+  expect(screen.queryByText('ABCD EFGH')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Turn Off' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('button')).not.toBeInTheDocument(),
+  );
 });
 
 it('during the battle says why the door closed itself', async () => {

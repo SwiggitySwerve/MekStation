@@ -42,6 +42,7 @@ import { KeptLogContext } from '@/components/gameplay/effects/pastEvents';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { PhaseBanner } from '@/components/gameplay/PhaseBanner';
 import { ServerBattle } from '@/components/gameplay/serverBattle/ServerBattle';
+import { freeForAllName } from '@/components/gameplay/sideLook';
 import { deriveLabelNames } from '@/components/gameplay/tabletop/labelNames';
 import {
   turnInstruction,
@@ -132,6 +133,12 @@ import {
 import { MenuOutlet } from './NetworkedMenuOutlet';
 import { networkedResultControls } from './NetworkedResultControls';
 import {
+  PassScreen,
+  SharedTurn,
+  useSharedScreen,
+  type ISharedScreen,
+} from './sharedScreen';
+import {
   quietBattleStatus,
   TacticalLifecycleStateBanner,
 } from './TacticalLifecycleStateBanner';
@@ -181,7 +188,11 @@ export interface INetworkedGameSurfaceProps {
   /** Hand an awaited player's seat to the computer; only the host sees it. */
   readonly onMarkSeatAi?: (slotId: string) => void;
   /** Tell the other side about a unit; only a host without a side sees it. */
-  readonly onRevealUnit?: (unitId: string, detail: FogDetail) => void;
+  readonly onRevealUnit?: (
+    unitId: string,
+    detail: FogDetail,
+    toSide: GameSide,
+  ) => void;
   /**
    * Asks the authority what a rewind to a chosen revision would touch
    * (umbrella 19.3). The lobby page binds `previewGmCombatRewind`, which
@@ -251,15 +262,31 @@ export function NetworkedGameSurface(
   props: INetworkedGameSurfaceProps,
 ): React.ReactElement {
   const rewind = useGmRewindFlow({ ...props, events: props.mirrorEvents });
+  const shared = useSharedScreen({
+    session: props.mirrorSession,
+    events: props.mirrorEvents,
+    seats: props.seats,
+    playerId: props.playerId,
+    spectator: props.spectator ?? false,
+  });
   return (
     <KeptLogContext.Provider value={useRef(null)}>
-      <NetworkedBattle {...props} rewind={rewind} />
+      <NetworkedBattle
+        {...props}
+        {...(shared && {
+          mirrorSession: shared.view.session,
+          mirrorEvents: shared.view.events,
+        })}
+        shared={shared}
+        rewind={rewind}
+      />
       {rewind.dialog}
     </KeptLogContext.Provider>
   );
 }
 
 function NetworkedBattle({
+  shared,
   rewind,
   playerAdapted,
   mirrorSession: receivedSession,
@@ -287,6 +314,8 @@ function NetworkedBattle({
   unitOwners,
   movementCapabilities,
 }: INetworkedGameSurfaceProps & {
+  /** Set for a player with several sides: whose board this is now. */
+  readonly shared: ISharedScreen | null;
   readonly rewind: IGmRewindFlow;
 }): React.ReactElement {
   // Map-selection state owned here so the action bar stays a controlled
@@ -323,8 +352,10 @@ function NetworkedBattle({
     () =>
       spectator
         ? null
-        : (verifiedLocalSide ?? localSideFromSeats(seats, playerId)),
-    [spectator, verifiedLocalSide, seats, playerId],
+        : (shared?.side ??
+          verifiedLocalSide ??
+          localSideFromSeats(seats, playerId)),
+    [spectator, shared?.side, verifiedLocalSide, seats, playerId],
   );
   const ownership = useMemo(
     () => deriveTurnOwnership(mirrorSession, localSide),
@@ -541,7 +572,10 @@ function NetworkedBattle({
       <>
         {watchTitle}
         {roomHeader}
-        <MatchLoadingState onReconnect={onReconnect} />
+        <MatchLoadingState
+          loadFailed={clientLifecycle.loadFailed}
+          onReconnect={onReconnect}
+        />
       </>
     );
   }
@@ -639,6 +673,7 @@ function NetworkedBattle({
     session: mirrorSession,
     playerId,
     side: spectator ? null : localSide,
+    heldSides: shared?.heldSides,
     seats,
     mission: !!unitOwners,
     enabled: !paused && !crew.offline,
@@ -683,6 +718,7 @@ function NetworkedBattle({
           commandGate={crew.gate}
           crew={crew}
           resultClaim={results.claim}
+          sideName={shared ? freeForAllName(shared.side) : undefined}
           recoveryAction={tacticalLifecycle.recoveryAction ?? null}
           onSendIntent={onSendGameIntent}
         />
@@ -727,13 +763,22 @@ function NetworkedBattle({
       <NetworkedCommandResultFeed results={commandResults} />
     </>
   );
+  const gate = networkedOrderAvailability(crew.gate, paused);
+  const revealPanel = seesAll &&
+    onRevealUnit &&
+    receivedSession &&
+    !completed && (
+      <GameMasterReveal
+        session={receivedSession}
+        sideNames={unitOwners ? MISSION_SIDE_NAMES : sideNamesOf(seats)}
+        disabled={!gate.available}
+        onReveal={onRevealUnit}
+      />
+    );
   if (playerSession && (localSide || sharedWatcher)) {
     const boardSide = localSide ?? GameSide.Player;
-    const gate = networkedOrderAvailability(crew.gate, paused);
     const peer = mirrorSession.sideOwners?.[boardSide] ?? boardSide;
     const quiet = quietBattleStatus(tacticalLifecycle);
-    const reveals =
-      seesAll && onRevealUnit && !completed ? receivedSession : null;
     return (
       <section
         data-testid="networked-game-surface"
@@ -742,8 +787,9 @@ function NetworkedBattle({
       >
         <div
           data-testid="networked-map-viewport"
-          inert={Boolean(pauseNotice)}
-          className="h-full"
+          inert={Boolean(pauseNotice ?? shared?.onTakeOver)}
+          // Nothing of the board may lie above the cover.
+          className={shared?.onTakeOver ? 'isolate h-full' : 'h-full'}
         >
           <ServerBattle
             session={playerSession}
@@ -755,7 +801,7 @@ function NetworkedBattle({
               )
             }
             detailsAction={
-              reveals && (
+              revealPanel && (
                 <>
                   Reveal Units<small>Game Master</small>
                 </>
@@ -785,21 +831,15 @@ function NetworkedBattle({
                   </p>
                 )}
                 {!completed && !spectator && orders(undefined, true)}
-                {reveals && (
-                  <GameMasterReveal
-                    session={reveals}
-                    sideNames={sideNamesOf(seats)}
-                    disabled={!gate.available}
-                    onReveal={(unitId, detail) =>
-                      onRevealUnit?.(unitId, detail)
-                    }
-                  />
-                )}
+                {revealPanel}
                 {details}
               </aside>
             }
             notice={
               <>
+                {shared?.turnOf && !completed && (
+                  <SharedTurn side={shared.turnOf} />
+                )}
                 <div className={quiet ? 'sr-only' : undefined}>
                   <TacticalLifecycleStateBanner
                     posture={tacticalLifecycle}
@@ -832,6 +872,9 @@ function NetworkedBattle({
             }
           />
         </div>
+        {shared?.onTakeOver && (
+          <PassScreen side={shared.side} onTakeOver={shared.onTakeOver} />
+        )}
         {pauseOverlay}
       </section>
     );
@@ -967,6 +1010,7 @@ function NetworkedBattle({
           className="flex min-w-0 flex-col gap-3 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto"
         >
           {review}
+          {revealPanel}
           {details}
         </aside>
       </section>
@@ -976,7 +1020,13 @@ function NetworkedBattle({
 
 const NO_EVENTS: readonly IGameEvent[] = [];
 
-/** What the lobby calls the two sides, for example Alpha and Bravo. */
+/** A mission has no lobby: the players are side by side against the computer. */
+const MISSION_SIDE_NAMES = {
+  [GameSide.Player]: 'Your Company',
+  [GameSide.Opponent]: 'The Enemy',
+};
+
+/** What the lobby calls the sides, for example Alpha and Bravo. */
 function sideNamesOf(
   seats: readonly IMatchSeat[],
 ): Readonly<Partial<Record<GameSide, string>>> {

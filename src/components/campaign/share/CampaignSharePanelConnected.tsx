@@ -28,6 +28,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
 import type { CoopSessionMode } from '@/types/campaign/CoopSession';
 
+import { useCoopParticipants } from '@/components/campaign/coop/useCoopParticipants';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
@@ -121,6 +122,13 @@ export function CampaignSharePanelConnected(
   // on a fact about ITSELF. Only the local role separates the two.
   const mayListGrants = isSource && coopMode !== 'guest';
 
+  const { list } = useCoopParticipants(
+    isSource && coopMode === 'host' ? (matchId ?? undefined) : undefined,
+  );
+  const playersInSession = list?.participants
+    .filter((member) => !member.isGameMaster)
+    .map((member) => member.participantId);
+
   const load = useCallback(async (): Promise<void> => {
     if (!mayListGrants) {
       setGrants([]);
@@ -134,16 +142,19 @@ export function CampaignSharePanelConnected(
   }, [load]);
 
   const onRevoke = useCallback(
-    (grantId: string): void => {
-      void (async () => {
-        await fetch(
+    async (grantId: string): Promise<boolean> => {
+      try {
+        const response = await fetch(
           `/api/campaigns/${encodeURIComponent(campaignId)}/grants?grantId=${encodeURIComponent(grantId)}`,
           { method: 'DELETE', headers: shareAuthHeaders(matchId) },
         );
         // Re-read rather than mutating locally: the server owns whether
         // the revoke actually landed.
         await load();
-      })();
+        return response.ok;
+      } catch {
+        return false;
+      }
     },
     [campaignId, load, matchId],
   );
@@ -154,6 +165,7 @@ export function CampaignSharePanelConnected(
       grants={grants}
       legacyUnadopted={legacyUnadopted}
       onRevoke={onRevoke}
+      playersInSession={playersInSession}
     >
       {children}
     </CampaignSharePanel>

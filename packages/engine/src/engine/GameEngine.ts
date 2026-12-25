@@ -62,7 +62,6 @@ import {
 } from '@/utils/gameplay/sessionTerrain';
 import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
 import { burnUnitsInFire } from '@/utils/gameplay/unitsInFire';
-import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
 import type { IGameEngineConfig, IAdaptedUnit } from './types';
 
@@ -213,8 +212,7 @@ export class GameEngine {
         gameUnits,
         playerUnits,
         opponentUnits,
-        gameConfig.environmentalConditions?.temperature,
-        gameConfig.environmentalConditions?.atmosphere,
+        gameConfig.environmentalConditions,
       ),
       {
         id,
@@ -320,10 +318,6 @@ export class GameEngine {
       session = advancePhase(session);
       // The heat phase combines water depth with posture and working sinks.
       session = resolveHeatPhase(session, diceRoller, {
-        getWaterDepth: (unitId, position) => {
-          const unit = session.currentState.units[unitId];
-          return waterDepthAtPosition(grid, unit?.position ?? position);
-        },
         getEnvironmentHeatEffect: (_unitId, position) =>
           getGridTerrainHeatEffect(grid, position),
         board: grid,

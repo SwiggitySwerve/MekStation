@@ -43,7 +43,7 @@ import {
   type IGameSession,
   type IRetreatTriggeredPayload,
 } from '@/types/gameplay';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
@@ -102,7 +102,7 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     session.units,
   );
   const context = { ...maps, side, getSession: () => session, grid, botPlayer };
-  const gunnery = maps.gunneryByUnit.get(unitId);
+  const gunnery = unit.gunnery ?? maps.gunneryByUnit.get(unitId);
   if (gunnery === undefined) throw new Error('Missing campaign pilot');
   // A crippled unit is told to withdraw first; its turn goes on after that.
   const [order] = withRetreats(session, botPlayer, [unitId]).events.slice(

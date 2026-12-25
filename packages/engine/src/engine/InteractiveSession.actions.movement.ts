@@ -14,7 +14,7 @@ import {
   type IHexGrid,
   type IMovementCapability,
 } from '@/types/gameplay/HexGridInterfaces';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { applyAirMekLandingControlPSR } from '@/utils/gameplay/airMekLandingPsr';
 import {
   appendShakeOffSwarm,

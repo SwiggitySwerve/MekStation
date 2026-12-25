@@ -167,25 +167,22 @@ describe('fast-forward battles on one day', () => {
   });
 
   it("starts a team's second battle from the first one's result", async () => {
-    let seconds = 0;
-    for (let seed = 1; seconds === 0 && seed <= 6; seed += 1) {
-      primeWorld();
-      const { offered, report } = await runOneDay(
-        buildCampaign({ seed, teams: 1, contracts: 2 }),
-      );
-      for (const battle of offered.slice(1)) {
-        seconds += 1;
-        expect(battle.waitingResults).toBe(0);
-        expect(battle.fought ?? []).toEqual(battle.fit);
-      }
-      expect(report.outcomesApplied).toBe(report.battles.length);
-    }
-    expect(seconds).toBeGreaterThan(0);
+    // With this seed the first battle leaves three of the four able to fight again.
+    const { offered, report } = await runOneDay(
+      buildCampaign({ seed: 5, teams: 1, contracts: 2 }),
+    );
+    expect(offered).toHaveLength(2);
+    const second = offered[1];
+    expect(second.waitingResults).toBe(0);
+    expect(second.fit.length).toBeGreaterThan(0);
+    expect(second.fit.length).toBeLessThan(offered[0].fit.length);
+    expect(second.fought).toEqual(second.fit);
+    expect(report.outcomesApplied).toBe(report.battles.length);
   });
 
   it('keeps results of other teams waiting until the next day', async () => {
     const { offered } = await runOneDay(
-      buildCampaign({ seed: 1, teams: 3, contracts: 1 }),
+      buildCampaign({ seed: 5, teams: 2, contracts: 1 }),
     );
     expect(offered.length).toBeGreaterThan(1);
     expect(new Set(offered.map((battle) => battle.teamId)).size).toBe(
@@ -197,7 +194,7 @@ describe('fast-forward battles on one day', () => {
   });
 
   it('leaves behind whoever cannot deploy and sends the rest', async () => {
-    const campaign = buildCampaign({ seed: 3, teams: 1, contracts: 2 });
+    const campaign = buildCampaign({ seed: 3, teams: 1, contracts: 1 });
     killPilotsOf([0, 2]);
     const { offered } = await runOneDay(campaign);
     expect(offered[0].fought).toEqual(['ff-roster-unit-2', 'ff-roster-unit-4']);

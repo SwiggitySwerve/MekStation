@@ -37,6 +37,7 @@ import {
 import { createMovementDeclaredEvent } from '../gameEvents';
 import { appendEvent } from '../gameSessionCore';
 
+const ROAD = JSON.stringify([{ type: TerrainType.Road, level: 1 }]);
 const CAPABILITY: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
 
 function grid(): IHexGrid {
@@ -174,6 +175,38 @@ describe('extreme gravity', () => {
     ]);
   });
 
+  // The road bonus spares it (TWGameManager.java:18303-18312).
+  it.each([
+    ['on the road all the way', 0, 0],
+    ['from open ground onto the road', 1, 1],
+  ])('damages a vehicle that drove %s or not', (_way, roadFrom, checks) => {
+    const session = ran(0.5, 7, vehicleOf(GroundMotionType.TRACKED));
+    const { position, facing } = session.currentState.units.m1;
+    const path = [0, 1, 2, 3].map((step) => ({
+      q: position.q,
+      r: position.r - step,
+    }));
+    const map = grid();
+    for (const hex of path.slice(roadFrom)) {
+      const key = `${hex.q},${hex.r}`;
+      map.hexes.set(key, { ...map.hexes.get(key)!, terrain: ROAD });
+    }
+    const declared = {
+      ...session.events[session.events.length - 1].payload,
+      path,
+    } as Parameters<typeof forecastMovementChecks>[1]['declared'];
+
+    expect(
+      forecastMovementChecks(session, {
+        grid: map,
+        declared,
+        fromFacing: facing,
+        mover: session.currentState.units.m1,
+        capability: { ...CAPABILITY, movementMode: 'tracked' },
+      })?.filter(({ reasonCode }) => reasonCode === 'extreme_gravity') ?? [],
+    ).toHaveLength(checks);
+  });
+
   // Terrain.java:342-387 by motion type; Tank.java:1494-1499 for thin snow.
   it.each([
     [GroundMotionType.TRACKED, TerrainType.Clear, 5],
@@ -235,6 +268,37 @@ describe('extreme gravity', () => {
         capability: CAPABILITY,
       }),
     ).toMatchObject([{ reasonCode: 'extreme_gravity', targetNumber: 6 }]);
+  });
+
+  it('adds 1 for thin snow under the wheels of a QuadVee only', () => {
+    // QuadVee.java:500-505.
+    const session = ran(0.5, 9, { isQuad: true, conversionMode: 'wheeled' });
+    const { payload } = session.events[session.events.length - 1];
+    const needed = (conversionMode: 'mek' | 'wheeled', level: number) =>
+      forecastMovementChecks(session, {
+        grid: endingIn(
+          session,
+          JSON.stringify([{ type: TerrainType.Snow, level }]),
+        ),
+        declared: payload as Parameters<
+          typeof forecastMovementChecks
+        >[1]['declared'],
+        fromFacing: session.currentState.units.m1.facing,
+        mover: {
+          ...session.currentState.units.m1,
+          conversionMode,
+          criticalSlotManifest: {
+            left_leg: [
+              { slotIndex: 5, componentName: 'Wheel', destroyed: false },
+            ],
+          } as never,
+        },
+        capability: CAPABILITY,
+      })?.[0]?.targetNumber;
+
+    expect([needed('wheeled', 1), needed('wheeled', 0)]).toEqual([6, 5]);
+    // On its legs: the bonus of four legs, and nothing for the snow.
+    expect([needed('mek', 1), needed('mek', 0)]).toEqual([3, 3]);
   });
 
   it('previews the roll', () => {

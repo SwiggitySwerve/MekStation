@@ -3,6 +3,7 @@ import React from 'react';
 import { Input, Select } from '@/components/ui/Input';
 import { useInfantryStore } from '@/stores/useInfantryStore';
 import { calculatePlatoonStrength } from '@/unit-editor/infantryState';
+import { maxFieldGunRounds } from '@/utils/construction/infantry/fieldGuns';
 
 import { ClearButton, EditorCard, FieldGrid } from '../shared/EditorParts';
 import {
@@ -61,6 +62,7 @@ export function InfantryFieldGunsSection({
                   type="number"
                   value={gun.ammoRounds}
                   min={0}
+                  max={maxFieldGunRounds(gun.weaponId)}
                   disabled={readOnly}
                   onChange={(event) => handleFieldGunAmmo(index, event)}
                 />

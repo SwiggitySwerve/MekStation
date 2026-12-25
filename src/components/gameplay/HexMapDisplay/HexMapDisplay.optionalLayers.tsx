@@ -106,7 +106,10 @@ export function OptionalLayers({
         <SensorRingsLayer orderedTokens={orderedTokens} />
       )}
       <MapFireLayer hexTerrain={hexTerrain} />
-      <MapMinesLayer minefields={minefields} />
+      <MapMinesLayer
+        minefields={minefields}
+        side={spectator ? undefined : friendlySide}
+      />
       <MapPinsLayer />
     </>
   );

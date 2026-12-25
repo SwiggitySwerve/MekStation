@@ -49,6 +49,7 @@ import { unappliedDeltaEffects } from '../unappliedDeltaEffects';
 import { applyContractClosure } from './contractClosure';
 import { applyOutcomeDeltas } from './postBattleProcessor.deltas';
 import { applyContractDelta, playerWon } from './postBattleProcessor.helpers';
+import { withDriversRolled } from './vehicleCrewFate';
 
 export interface IPostBattleCampaignExtensions {
   readonly pendingBattleOutcomes?: readonly ICombatOutcome[];
@@ -78,7 +79,7 @@ export interface IPlanBattleOutcomeInput {
   readonly outcome: ICombatOutcome;
   /** The campaign's roster entries, which the pilot patches are computed from. */
   readonly roster: readonly ICampaignRosterEntry[];
-  /** The campaign's units, which name a vehicle's crew. */
+  /** The campaign's units, which name each crew. */
   readonly units?: readonly IRosterUnitProjection[];
   /** The vault pilots; a roster pilot without one earns no career record. */
   readonly pilots: readonly IPilot[];
@@ -135,13 +136,14 @@ const NO_EFFECTS: IBattleOutcomeEffects = {
 
 export function planBattleOutcome({
   campaign,
-  outcome,
+  outcome: fought,
   roster,
   units,
   pilots,
   nowIso,
   writesVault,
 }: IPlanBattleOutcomeInput): IBattleOutcomePlan {
+  const outcome = withDriversRolled(campaign, fought);
   if (isBattleOutcomeApplied(campaign, outcome.matchId)) {
     return {
       campaign,
@@ -196,13 +198,20 @@ export function planBattleOutcome({
   if (errors.length > 0) {
     throw new Error(errors.join('; '));
   }
-  const captured = captureOwnPeople(
+  const found = captureOwnPeople(
     campaign,
     outcome,
     // As the battle left them: a strained old injury can have killed someone.
     roster.map((entry) => ({ ...entry, ...battlePatches.get(entry.pilotId) })),
     crewDeltas,
   );
+  // Whoever was gone before this battle was applied is not there to be taken.
+  const wasThere = ({ pilotId }: { readonly pilotId: string }) =>
+    battlePatches.has(pilotId);
+  const captured = {
+    held: found.held.filter(wasThere),
+    lost: found.lost.filter(wasThere),
+  };
   const pilotPatches = new Map(battlePatches);
   for (const { pilotId } of captured.held) {
     pilotPatches.set(pilotId, {

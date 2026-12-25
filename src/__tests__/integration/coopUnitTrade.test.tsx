@@ -32,6 +32,7 @@ import {
   replayed,
   useTempCampaignDatabase,
 } from '@/__tests__/api/campaigns/campaignJournalEffectsFixture';
+import { previewCorrection } from '@/components/campaign/gm/__tests__/gmLedger.test-support';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
 import { moveTerm } from '@/lib/campaign/contracts/contractTerms';
@@ -41,7 +42,10 @@ import {
   registerCampaignSyncTransport,
   type ICampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
-import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import {
+  rememberHostedCoopMatch,
+  storeCoopCampaignToken,
+} from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { _resetCoopRuntimeSessions } from '@/lib/campaign/coop/coopRuntimeSession';
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { COOP_GUEST_TRADE_REFUSAL } from '@/lib/campaign/markets/offerLifecycle';
@@ -54,6 +58,7 @@ import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchSt
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import ContractMarketPage from '@/pages/gameplay/campaigns/[id]/contract-market';
+import GmLedgerPage from '@/pages/gameplay/campaigns/[id]/gm-ledger';
 import HiringPage from '@/pages/gameplay/campaigns/[id]/hiring';
 import UnitMarketPage from '@/pages/gameplay/campaigns/[id]/unit-market';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
@@ -82,6 +87,7 @@ import {
   UnitMarketType,
 } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
+import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 
 // A month start draws contract offers, which need the map.
 beforeAll(loadStarMap);
@@ -216,6 +222,7 @@ async function hostSession(start = '3025-01-01'): Promise<ISession> {
     wireToken: host.wire,
     displayName: 'Host',
   });
+  rememberHostedCoopMatch(MATCH, host.playerId);
   const entry = await getCampaignHostRegistry().register(MATCH, {
     campaignId: id,
     hostPlayerId: host.playerId,
@@ -465,6 +472,56 @@ describe('co-op unit trade', () => {
     expect(live().finances.balance.amount).toBe(START - PRICE);
   });
 
+  it('does not correct a unit that is in a battle being fought', async () => {
+    await hostSession();
+    await buyUnit('umo-1');
+    void campaignStore()
+      .getState()
+      .updateCampaign({
+        unitCombatStates: {
+          [BOUGHT]: {
+            ...createInitialCombatState({
+              unitId: BOUGHT,
+              armorPerLocation: { center_torso: 4 },
+              structurePerLocation: { center_torso: 6 },
+              ammoPerBin: {},
+            }),
+            combatReady: false,
+          },
+        },
+      });
+    await save();
+    const before = row();
+    const isReady = () =>
+      row().body.unitCombatStates?.[BOUGHT]?.combatReady ?? null;
+    const matches = jest
+      .spyOn(getDefaultMatchStore(), 'listMatches')
+      .mockResolvedValue([
+        {
+          coopMission: { sessionId: MATCH },
+          unitBootstrap: [{ unitId: BOUGHT, side: 'player' }],
+        },
+      ] as never);
+    render(<GmLedgerPage />);
+    previewCorrection('unit-condition');
+    fireEvent.click(await screen.findByTestId('gm-ledger-approve-btn'));
+
+    expect(
+      await screen.findByText(/This unit is in a battle being fought/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Approved and applied/)).toBeNull();
+    expect(row()).toEqual(before);
+    expect(live().unitCombatStates[BOUGHT].combatReady).toBe(false);
+    expect(live().gmInterventionEvents ?? []).toEqual([]);
+
+    // The battle is over: the same correction stands.
+    matches.mockResolvedValue([]);
+    previewCorrection('unit-condition');
+    fireEvent.click(screen.getByTestId('gm-ledger-approve-btn'));
+    await waitFor(() => expect(isReady()).toBe(true));
+    expect(await screen.findByText(/Approved and applied/)).toBeInTheDocument();
+  });
+
   it('saves a contract offer the host declines, for the guests too', async () => {
     const [offer] = SAMPLE_OFFERS;
     await hostSession();
@@ -657,7 +714,10 @@ describe('co-op unit trade', () => {
 
     expect(screen.queryByTestId('buy-unit-umo-1')).not.toBeInTheDocument();
     expect(screen.getByTestId(`owned-unit-${BOUGHT}`)).toBeInTheDocument();
-    expect(screen.getByTestId(`price-unit-${BOUGHT}`)).toBeDisabled();
+    // Selling is the host's: a guest is not offered the button.
+    expect(
+      screen.queryByTestId(`price-unit-${BOUGHT}`),
+    ).not.toBeInTheDocument();
     expect(live().finances.balance.amount).toBe(START - PRICE);
   });
 });
