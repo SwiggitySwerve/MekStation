@@ -86,14 +86,13 @@ export function isSpectatorPlayer(
   return findSpectatorSeat(seats, playerId) !== null;
 }
 
-/** The seat in which the first host can still get the role back. */
+/** A seat in which the first host can still get the role back. */
 export function isClaimedSeat(
   seat: IMatchSeat,
   { firstHost }: Pick<IMatchMeta, 'firstHost'>,
 ): boolean {
   return (
-    firstHost?.claim !== undefined &&
-    seat.slotId === firstHost.claim.slotId &&
+    firstHost?.claim?.slotIds.includes(seat.slotId) === true &&
     seat.occupant?.playerId === firstHost.playerId
   );
 }
@@ -118,7 +117,7 @@ export function isClaimedSeat(
  *     refuses to double as a viewer registration, so its seat is never a
  *     spectator seat to begin with.
  * A first host who can still get the role back (`meta.firstHost.claim`) keeps
- * the seat they lost it in, because they get it back only there.
+ * the seats they lost it in, because they get it back only there.
  * `multiplayerMatchHostSeat.test.ts` pins both facts.
  */
 export function isAutoReleasableSpectatorSeat(

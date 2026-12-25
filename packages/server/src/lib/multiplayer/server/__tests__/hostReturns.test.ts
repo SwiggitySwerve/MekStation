@@ -15,6 +15,7 @@ import {
   refusals,
   type ICrewOptions,
 } from './coopUnitControl.test-helpers';
+import { openSeated } from './seatedMatch.test-helpers';
 
 let battle: CrewBattle;
 
@@ -23,6 +24,7 @@ async function open(options: ICrewOptions): Promise<void> {
 }
 
 afterEach(async () => {
+  jest.useRealTimers();
   jest.restoreAllMocks();
   await battle.dispose();
 });
@@ -210,6 +212,114 @@ describe('the first host of a hosted match', () => {
     await battle.restartByBootSweep();
     await battle.join('gm');
     expect(await hostNow()).toBe('gm');
+  });
+});
+
+describe('a first host with several seats', () => {
+  const twoSides = async () => {
+    battle = await openSeated('ffa-3', ['host', 'guest', 'host']);
+    await battle.drop('host');
+    expect(await hostNow()).toBe('guest');
+  };
+  const seatsOf = async (playerId: string) =>
+    (await meta()).seats!.flatMap(({ occupant, slotId }) =>
+      occupant?.playerId === playerId ? [slotId] : [],
+    );
+
+  it('gets the role back by returning in time to both', async () => {
+    await twoSides();
+    await standAt(-1);
+    await battle.join('host');
+    expect(await hostNow()).toBe('host');
+    expect(await seatsOf('host')).toEqual(['alpha-1', 'charlie-1']);
+    expect(battle.host.isPausedForReconnect()).toBe(false);
+    expect(told('guest').at(-1)).toEqual([
+      'guest',
+      'host',
+      'first-host-returned',
+    ]);
+  });
+
+  it('does not get it back when too late for both', async () => {
+    await twoSides();
+    await standAt(1);
+    await battle.join('host');
+    expect(await hostNow()).toBe('guest');
+    expect(await seatsOf('host')).toEqual(['alpha-1', 'charlie-1']);
+    expect(told('host')).toEqual([['host', 'guest', undefined]]);
+  });
+
+  /** The guest stands in for one seat; the computer gets the other. */
+  const keepsOnly = async (
+    kept: string,
+    given: string,
+    ...match: Parameters<typeof openSeated>
+  ) => {
+    battle = await openSeated(...match);
+    if (match[1].includes('ally')) await battle.drop('ally');
+    await battle.drop('host');
+    const standIn = { kind: 'TakeOver', slotId: kept } as const;
+    expect(refusals(await battle.order('guest', standIn))).toEqual([]);
+    const giveAway = { kind: 'MarkSeatAi', slotId: given } as const;
+    expect(refusals(await battle.order(await hostNow(), giveAway))).toEqual([]);
+    expect(await seatsOf('host')).toEqual([kept]);
+  };
+
+  it.each<[string, string, ...Parameters<typeof openSeated>]>([
+    ['alpha-1', 'bravo-1', '2v2', ['host', 'guest', 'host', 'ally']],
+    ['bravo-1', 'alpha-1', '2v2', ['host', 'ally', 'host', 'guest']],
+  ])(
+    'gets it back in %s when the computer has %s',
+    async (kept, given, ...match) => {
+      await keepsOnly(kept, given, ...match);
+      await standAt(-1);
+      await battle.join('host');
+      expect(await hostNow()).toBe('host');
+    },
+  );
+
+  // With hidden information one person may hold seats of one side only, and
+  // whoever stands in there does so for all of them.
+  it('leads a match with hidden information again and sees no more', async () => {
+    battle = await openSeated('2v2', ['host', 'host', 'guest', 'rival'], {
+      fogOfWar: true,
+    });
+    await battle.drop('host');
+    expect(await hostNow()).toBe('guest');
+    await standAt(-1);
+    await battle.join('host');
+    expect(await hostNow()).toBe('host');
+    const viewer = { principalId: 'host', role: 'player' } as const;
+    expect(fogAccess(await meta(), viewer)).toBe('player');
+  });
+
+  it('does not get it back when too late for the one seat left', async () => {
+    await keepsOnly('bravo-1', 'alpha-1', '2v2', [
+      'host',
+      'ally',
+      'host',
+      'guest',
+    ]);
+    await standAt(1);
+    await battle.join('host');
+    expect(await hostNow()).toBe('guest');
+    expect(told('host')).toEqual([['host', 'guest', undefined]]);
+  });
+
+  it('gets nothing back by watching once the computer has both', async () => {
+    await twoSides();
+    const giveAway = { kind: 'MarkSeatAi', slotId: 'alpha-1' } as const;
+    expect(refusals(await battle.order('guest', giveAway))).toEqual([]);
+    expect(await seatsOf('host')).toEqual([]);
+    await battle.store.updateMatchMeta(CREW_MATCH, {
+      seats: addSpectatorSeat((await meta()).seats!, {
+        playerId: 'host',
+        displayName: 'host',
+      }),
+    });
+    await battle.join('host');
+    expect(await hostNow()).toBe('guest');
+    expect(told('host')).toEqual([]);
   });
 });
 

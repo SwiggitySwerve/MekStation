@@ -26,9 +26,9 @@
  * `RECONNECT_GRACE_MS` of losing it (`returnToFirstHost`); a reload is
  * enough to lose it. After that it stays where it is. Only the first host
  * has this right, never one who took over in between, so the role cannot
- * bounce between players. They must still hold the seat they lost it in:
- * a player whose seat went to the computer and who comes back to watch would
- * otherwise see both sides of a match with hidden information. What the
+ * bounce between players. They must still hold a seat they lost it in:
+ * a player whose seats all went to the computer and who comes back to watch
+ * would otherwise see both sides of a match with hidden information. What the
  * stand-in did meanwhile stays valid.
  * Exception: when the dropped host holds the durable
  * campaign GM seat (`campaign_session_participant.seat = 'gm'`),
@@ -136,9 +136,9 @@ export async function migrateHostIfNeeded(
     return { migrated: false };
   }
 
-  const lostSeat = (meta.seats ?? []).find(
-    ({ occupant }) => occupant?.playerId === droppedPlayerId,
-  );
+  const slotIds = (meta.seats ?? [])
+    .filter(({ occupant }) => occupant?.playerId === droppedPlayerId)
+    .map(({ slotId }) => slotId);
   try {
     await ctx.store.updateMatchMeta(ctx.matchId, {
       hostPlayerId: successor,
@@ -146,9 +146,9 @@ export async function migrateHostIfNeeded(
       ...((meta.firstHost?.playerId ?? droppedPlayerId) === droppedPlayerId && {
         firstHost: {
           playerId: droppedPlayerId,
-          ...(lostSeat && {
+          ...(slotIds.length > 0 && {
             claim: {
-              slotId: lostSeat.slotId,
+              slotIds,
               returnBy: new Date(Date.now() + RECONNECT_GRACE_MS).toISOString(),
             },
           }),
@@ -178,7 +178,7 @@ export async function migrateHostIfNeeded(
 
 /**
  * Settles the claim of a first host who has joined a running match again. In
- * the seat they lost and in time they are the host once more. Either way the
+ * a seat they lost and in time they are the host once more. Either way the
  * claim is used up. Answers with the current host when they came too late or
  * the change was not stored, else null.
  */

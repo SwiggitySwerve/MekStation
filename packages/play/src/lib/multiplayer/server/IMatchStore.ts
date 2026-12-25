@@ -215,14 +215,17 @@ export interface IMatchMeta {
   readonly coopSessionEndedAt?: string;
   /**
    * Who hosted this match before the role first moved to somebody else.
-   * `claim` is there while they can still get it back: by returning to the
-   * seat they lost it in, `returnBy` (ISO) at the latest. Written by host
-   * migration; absent while the role never moved and on rows from before it
-   * existed.
+   * `claim` is there while they can still get it back: by returning to a
+   * seat they held when they lost it, `returnBy` (ISO) at the latest.
+   * Written by host migration; absent while the role never moved and on rows
+   * from before it existed.
    */
   readonly firstHost?: {
     readonly playerId: string;
-    readonly claim?: { readonly slotId: string; readonly returnBy: string };
+    readonly claim?: {
+      readonly slotIds: readonly string[];
+      readonly returnBy: string;
+    };
   };
   /**
    * Compare-and-swap token for metadata writes. Every `updateMatchMeta`,
