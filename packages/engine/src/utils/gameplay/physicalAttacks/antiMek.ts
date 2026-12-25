@@ -8,6 +8,7 @@ import type { IUnitGameState } from '@/types/gameplay';
 import { hasRepresentedActiveEI } from '@/lib/spa/neuralInterface';
 import { MovementType } from '@/types/gameplay';
 import { parseInfantryMount } from '@/utils/construction/infantry/infantryMounts';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 
 import type {
   IPhysicalAttackInput,
@@ -66,7 +67,7 @@ export function antiMekFacts(
   return {
     burdened:
       squad.hasBodyLauncher === true &&
-      Object.values(attacker.ammoState ?? {}).some(
+      Object.values(usableAmmo(attacker) ?? {}).some(
         ({ remainingRounds }) => remainingRounds > 0,
       ),
     jumpedOnBooster:

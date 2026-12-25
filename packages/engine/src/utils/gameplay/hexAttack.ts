@@ -23,6 +23,7 @@ import {
   MovementType,
   RangeBracket,
 } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 
 import { flightAttackModifier } from './aerospace/flightAttack';
 import { isStrafing } from './aerospace/strafing';
@@ -127,6 +128,7 @@ import { directMortarModifiers } from './indirectFire';
 import { resolveRepresentedIndirectFire } from './indirectFireResolution';
 import { calculateOccupiedLOS } from './lineOfSight.occupied';
 import { mmlAmmunition } from './mmlRounds';
+import { physicalAttackDeclarationsForTurn } from './physicalAttacks/actionCount';
 import { getWeaponRangeBracket, weaponRangeProfile } from './range';
 import { terrainFeaturesFromString } from './terrainEncoding';
 import {
@@ -252,7 +254,7 @@ export function drawHexShotAmmo(
     readonly mode?: WeaponFireMode;
   } = {},
 ): ReturnType<typeof consumeShotAmmo> | undefined {
-  const ammoState = unit.ammoState ?? {};
+  const ammoState = usableAmmo(unit) ?? {};
   return firesWithoutAmmo(ammoState, weaponName, weaponId) ||
     platoonAmmunition(unit, { id: weaponId, name: weaponName }) === 'personal'
     ? undefined
@@ -298,6 +300,7 @@ export function cannotFireReason(
     unit.hasRetreated ||
     unit.hasEjected ||
     unit.shutdown ||
+    unit.cameOffHost ||
     !unit.pilotConscious
   )
     return 'This unit cannot fire';
@@ -578,8 +581,16 @@ export function previewHexAttack(
     flyer?.id ?? coordToKey(hex),
     session.currentState.units,
   );
+  // A turn has one melee: an early attack or a dodge is this turn's.
+  const meleeSpent =
+    unit.isDodging === true ||
+    physicalAttackDeclarationsForTurn(
+      session.events,
+      session.currentState.turn,
+      attackerId,
+    ).length > 0;
   const strikes =
-    targetKind === 'building'
+    targetKind === 'building' && !meleeSpent
       ? buildingStrikes({
           session,
           grid,

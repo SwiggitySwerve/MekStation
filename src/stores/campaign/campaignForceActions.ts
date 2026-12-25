@@ -22,7 +22,7 @@ import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 
 /** The roster as it stands, with the skills the vault holds. */
-function commandRoster(): ICommandRoster {
+export function commandRoster(): ICommandRoster {
   const { units, pilots } = useCampaignRosterStore.getState();
   const vault = buildPilotLookup(usePilotStore.getState().pilots);
   return { units, pilots, vaultPilot: (id) => vault.get(id) ?? null };

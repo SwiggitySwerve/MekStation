@@ -43,6 +43,7 @@ import {
   emitCriticalEvents,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import { isDumpingAmmo } from './gameState/ammoDump';
 import { rerollWithEdge } from './spaModifiers/edgeTriggers';
 import { airTooThin } from './thinAir';
 
@@ -140,9 +141,7 @@ function afterDamage(
     roll,
     ...(reroll ? { edgeSupersededRoll: first } : {}),
   };
-  const dumping =
-    (vehicle || torso) &&
-    Object.values(unit.ammoState ?? {}).some((bin) => bin.dump === 'dumping');
+  const dumping = (vehicle || torso) && isDumpingAmmo(unit);
   if (roll >= target || dumping)
     return breach(session, hit.unitId, base, rolled);
   return reroll

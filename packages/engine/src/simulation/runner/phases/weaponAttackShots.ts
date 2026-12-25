@@ -16,6 +16,7 @@ import {
   type RangeBracket,
 } from '@/types/gameplay';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import {
   ammoFeedFault,
   explodeOnTwo,
@@ -387,7 +388,7 @@ function resolveShotOnBoard(
 
   // A fault in the feed takes the shot, whatever the roll had to beat.
   const bin = findAvailableAmmoBin(
-    attackerBefore.ammoState ?? {},
+    usableAmmo(attackerBefore) ?? {},
     ammoWeaponType,
     baseWeapon.id,
   );

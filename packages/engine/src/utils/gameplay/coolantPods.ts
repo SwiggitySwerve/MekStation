@@ -12,6 +12,8 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
+
 import { atmRound, isCoolantPodBin, isInfernoBin } from './ammoTracking/state';
 import { tracksHeat } from './damage/plasmaCannon';
 
@@ -30,7 +32,6 @@ const SAFE_HEAT = 13;
 const SAFE_HEAT_WITH_INFERNOS = 9;
 
 type Bins = Pick<IUnitGameState, 'ammoState'>;
-type PodCarrier = Bins & Pick<IUnitGameState, 'destroyedLocations'>;
 
 /** The order's `weaponId` that sets the unit's coolant pods to a mode. */
 export function coolantPodOrderId(mode: CoolantPodMode): string {
@@ -45,20 +46,14 @@ export function coolantPodOrder(
 }
 
 /** The full pods; one is lost with its location. */
-function usablePods({
-  ammoState,
-  destroyedLocations,
-}: PodCarrier): readonly IAmmoSlotState[] {
-  return Object.values(ammoState ?? {}).filter(
-    (bin) =>
-      isCoolantPodBin(bin) &&
-      bin.remainingRounds > 0 &&
-      !destroyedLocations.includes(bin.location),
+function usablePods(unit: Bins): readonly IAmmoSlotState[] {
+  return Object.values(usableAmmo(unit) ?? {}).filter(
+    (bin) => isCoolantPodBin(bin) && bin.remainingRounds > 0,
   );
 }
 
 /** The unit after the order: `dump` is for its next pod only, the rest for all. */
-export function withCoolantPodMode<T extends PodCarrier>(
+export function withCoolantPodMode<T extends Bins>(
   unit: T,
   mode: CoolantPodMode,
 ): T {
@@ -79,8 +74,8 @@ export function withCoolantPodMode<T extends PodCarrier>(
 }
 
 /** Whether heat would set infernos of the unit off (Entity.java:11122-11147). */
-function carriesInfernos({ ammoState }: Bins): boolean {
-  return Object.values(ammoState ?? {}).some(
+function carriesInfernos(unit: Bins): boolean {
+  return Object.values(usableAmmo(unit) ?? {}).some(
     (bin) =>
       bin.remainingRounds > 0 && (isInfernoBin(bin) || atmRound(bin) === 'iiw'),
   );
@@ -91,7 +86,7 @@ function carriesInfernos({ ammoState }: Bins): boolean {
  * `heatLeft` is the heat above what the unit sinks without it.
  */
 export function coolantPodUse(
-  unit: PodCarrier & Pick<IUnitGameState, 'combatState' | 'unitType'>,
+  unit: Pick<IUnitGameState, 'ammoState' | 'combatState' | 'unitType'>,
   heatLeft: number,
   workingSinks: number,
 ): { readonly pod: IAmmoSlotState; readonly cooling: number } | undefined {

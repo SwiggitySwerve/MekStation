@@ -6,6 +6,7 @@ import type { MechConfiguration } from '@/types/construction/MechConfigurationSy
 import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topology';
 
 import {
+  type KeptCell,
   compactEquipmentSlots,
   fillUnhittableSlots,
   sortEquipmentBySize,
@@ -18,7 +19,6 @@ import { wouldAssignmentsChange } from './CriticalSlotsTab.auto';
 type AssignmentBatch = ReturnType<typeof fillUnhittableSlots>['assignments'];
 type AssignmentResult = { readonly assignments: AssignmentBatch };
 type BulkUpdateEquipmentLocations = (assignments: AssignmentBatch) => void;
-type ClearEquipmentLocation = (equipmentId: string) => void;
 type AutoRunningRef = MutableRefObject<boolean>;
 
 interface AutoModeSettingsView {
@@ -37,6 +37,8 @@ interface AssignmentActionArgs {
   readonly cockpitType?: string;
   readonly configuration?: MechConfiguration;
   readonly isOmni?: boolean;
+  /** Source cells the editor only reads; nothing is placed on them. */
+  readonly keptCells?: readonly KeptCell[];
   readonly bulkUpdateEquipmentLocations: BulkUpdateEquipmentLocations;
 }
 
@@ -60,19 +62,6 @@ function applyAssignments(
   }
 }
 
-export function resetEquipmentLocations(
-  readOnly: boolean,
-  equipment: EquipmentList,
-  clearEquipmentLocation: ClearEquipmentLocation,
-): void {
-  if (readOnly) return;
-  for (const eq of equipment) {
-    if (eq.location !== undefined) {
-      clearEquipmentLocation(eq.instanceId);
-    }
-  }
-}
-
 export function runFillAction(args: AssignmentActionArgs): void {
   if (args.readOnly) return;
   applyAssignments(
@@ -84,6 +73,7 @@ export function runFillAction(args: AssignmentActionArgs): void {
       args.configuration,
       args.armActuators,
       args.cockpitType,
+      args.keptCells,
     ),
     args.bulkUpdateEquipmentLocations,
   );
@@ -101,6 +91,7 @@ export function runCompactAction(args: AssignmentActionArgs): void {
       args.isOmni,
       args.armActuators,
       args.cockpitType,
+      args.keptCells,
     ),
     args.bulkUpdateEquipmentLocations,
   );
@@ -118,6 +109,7 @@ export function runSortAction(args: AssignmentActionArgs): void {
       args.isOmni,
       args.armActuators,
       args.cockpitType,
+      args.keptCells,
     ),
     args.bulkUpdateEquipmentLocations,
   );
@@ -132,6 +124,7 @@ export function scheduleAutoFillUnhittables({
   armActuators,
   cockpitType,
   configuration,
+  keptCells,
   bulkUpdateEquipmentLocations,
   autoModeSettings,
   isAutoRunning,
@@ -152,6 +145,7 @@ export function scheduleAutoFillUnhittables({
         configuration,
         armActuators,
         cockpitType,
+        keptCells,
       ),
       bulkUpdateEquipmentLocations,
     );
@@ -174,6 +168,7 @@ function chooseAutoOrganizeResult({
   cockpitType,
   configuration,
   isOmni,
+  keptCells,
 }: Omit<
   AutoOrganizeArgs,
   'readOnly' | 'bulkUpdateEquipmentLocations' | 'isAutoRunning'
@@ -188,6 +183,7 @@ function chooseAutoOrganizeResult({
       isOmni,
       armActuators,
       cockpitType,
+      keptCells,
     );
   }
   if (autoModeSettings.autoCompact) {
@@ -200,6 +196,7 @@ function chooseAutoOrganizeResult({
       isOmni,
       armActuators,
       cockpitType,
+      keptCells,
     );
   }
   return undefined;
@@ -230,6 +227,7 @@ export function scheduleAutoOrganizeEquipment({
   cockpitType,
   configuration,
   isOmni,
+  keptCells,
   bulkUpdateEquipmentLocations,
   autoModeSettings,
   isAutoRunning,
@@ -253,6 +251,7 @@ export function scheduleAutoOrganizeEquipment({
         cockpitType,
         configuration,
         isOmni,
+        keptCells,
       }),
       equipment,
       bulkUpdateEquipmentLocations,

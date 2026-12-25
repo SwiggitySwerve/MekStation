@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ICoopSession } from '@/types/campaign/CoopSession';
+import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { campaignEventFromMessage } from '@/lib/campaign/coop/campaignSyncTransport';
 import {
   coopBattlesSchema,
   type CoopBattle,
@@ -10,11 +12,28 @@ import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthToken
 import { readGuestCampaignAgain } from '@/stores/campaign/coopCampaignProjection';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { getCoopMatchId } from '@/types/campaign/CoopSession';
+import { oneAtATime } from '@/utils/oneAtATime';
 
 /** How often the list is read again while a battle is on it. */
 const REFRESH_MS = 10_000;
 /** The same while the server settles one. */
 const SETTLING_REFRESH_MS = 2_000;
+/** After a launch, the time the host's page gets to link the battle. */
+const LINK_MS = 2_000;
+
+/**
+ * Whether a frame of the campaign's connection can change the list: a battle
+ * was launched or counted, or the connection starts over from a baseline and
+ * may have missed either.
+ */
+export function promptsBattlesRead(message: IServerMessage): boolean {
+  const event = campaignEventFromMessage(message);
+  return (
+    event?.type === 'CampaignMissionLaunched' ||
+    event?.type === 'BattleResultRecorded' ||
+    (event?.type === 'CampaignSnapshotPublished' && event.sequence < 0)
+  );
+}
 
 /**
  * The session's launched battles that the campaign does not count yet. When
@@ -32,39 +51,56 @@ export function useCoopBattles(
   const matchId = getCoopMatchId(session);
   const [battles, setBattles] = useState<readonly CoopBattle[]>([]);
   const seen = useRef<readonly CoopBattle[] | null>(null);
+  const shownMatch = useRef<string | undefined>(undefined);
 
-  // A failed read keeps the last list; the next one tries again.
-  const refresh = useCallback(async (): Promise<void> => {
-    const token = matchId ? readCoopCampaignToken(matchId) : null;
-    if (!campaignId || !matchId || !token) return;
-    try {
-      const response = await fetch(
-        `/api/multiplayer/matches/${encodeURIComponent(matchId)}/battles`,
-        { headers: { Authorization: `Bearer ${token.wireToken}` } },
-      );
-      if (!response.ok) return;
-      const parsed = coopBattlesSchema.safeParse(await response.json());
-      if (!parsed.success) return;
-      const next = parsed.data.battles;
-      const counted =
-        !seen.current ||
-        seen.current.some(
-          (battle) => !next.some(({ matchId: id }) => id === battle.matchId),
-        );
-      seen.current = next;
-      setBattles(next);
-      const { dirty } = useCampaignPersistenceStore.getState();
-      if (counted && !dirty) await readGuestCampaignAgain(campaignId);
-    } catch {
-      return;
-    }
-  }, [campaignId, matchId]);
+  // A failed read keeps the last list; the next one tries again. The answer
+  // for a session the page has left, or for a closed page, is dropped.
+  const refresh = useMemo(
+    () =>
+      oneAtATime(
+        async (signal): Promise<void> => {
+          const token = matchId ? readCoopCampaignToken(matchId) : null;
+          if (!campaignId || !matchId || !token) return;
+          try {
+            const response = await fetch(
+              `/api/multiplayer/matches/${encodeURIComponent(matchId)}/battles`,
+              {
+                headers: { Authorization: `Bearer ${token.wireToken}` },
+                signal,
+              },
+            );
+            if (!response.ok) return;
+            const parsed = coopBattlesSchema.safeParse(await response.json());
+            if (!parsed.success || shownMatch.current !== matchId) return;
+            const next = parsed.data.battles;
+            const counted =
+              !seen.current ||
+              seen.current.some(
+                (battle) =>
+                  !next.some(({ matchId: id }) => id === battle.matchId),
+              );
+            seen.current = next;
+            setBattles(next);
+            const { dirty } = useCampaignPersistenceStore.getState();
+            if (counted && !dirty) await readGuestCampaignAgain(campaignId);
+          } catch {
+            return;
+          }
+        },
+        () => shownMatch.current === matchId,
+      ),
+    [campaignId, matchId],
+  );
 
   useEffect(() => {
+    shownMatch.current = matchId;
     seen.current = null;
     setBattles([]);
     void refresh();
-  }, [refresh]);
+    return () => {
+      shownMatch.current = undefined;
+    };
+  }, [matchId, refresh]);
 
   const open = battles.some(({ state }) => state !== 'no-result');
   const settling = battles.some(
@@ -78,6 +114,15 @@ export function useCoopBattles(
     );
     return () => clearInterval(timer);
   }, [open, refresh, settling]);
+
+  const unlinked = battles.some(
+    ({ state, encounterId }) => state === 'fighting' && !encounterId,
+  );
+  useEffect(() => {
+    if (!unlinked) return undefined;
+    const timer = setTimeout(() => void refresh(), LINK_MS);
+    return () => clearTimeout(timer);
+  }, [refresh, unlinked]);
 
   return { battles, refresh };
 }

@@ -78,6 +78,7 @@ export const flightStateSchema = z
     pulledUp: z.literal(true).optional(),
     strafing: z.object({ terrain: count }).strict().optional(),
     bombed: z.enum(['dive-bomb', 'altitude-bomb']).optional(),
+    bayOpened: z.literal(true).optional(),
   })
   .strict();
 
@@ -92,8 +93,10 @@ export const aerospaceCombatStateSchema = z
     fuelRemaining: amount,
     fuelRate: z.union([z.literal(1), z.literal(0.5)]).optional(),
     bombCapacity: count.optional(),
+    bayCapacity: count.optional(),
     bombStock: z.object(bombLoadShape(count)).strict().optional(),
     bombs: z.object(bombLoadShape(count)).strict().optional(),
+    bayBombs: z.object(bombLoadShape(count)).strict().optional(),
     controlRollsFailed: count,
     outOfControl: z.boolean().optional(),
     thrustPenalty: count,

@@ -258,6 +258,19 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     expect(engine.getSession().events).toHaveLength(events);
   });
 
+  it('corrects no battle with hidden information, which its game master plays', () => {
+    const engine = liveBattle();
+    const held = engine.getSession();
+    jest.spyOn(engine, 'getSession').mockReturnValue({
+      ...held,
+      config: { ...held.config, fogOfWar: true },
+    });
+    expect(mount(engine).preview('gm.set-heat-ammo')).toMatchObject({
+      status: 'blocked',
+      reason: 'A battle with hidden information takes no corrections.',
+    });
+  });
+
   it('sets the rounds of one ammunition bin', () => {
     const { engine, preview, approve } = mount();
     const bin = engine.getState().units.a.ammoState![BIN];
@@ -484,7 +497,7 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
   it('restores what a critical hit destroyed', () => {
     expect(mount().preview('gm.restore-equipment')).toMatchObject({
       status: 'blocked',
-      reason: expect.stringMatching(/^No equipment of this battle/),
+      reason: expect.stringMatching(/^No critical hit of this battle/),
     });
     const battle = liveBattle();
     const hitSequence = recordPayload(
@@ -504,7 +517,7 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     // Nothing is chosen for the game master.
     expect(preview('gm.restore-equipment')).toMatchObject({
       status: 'blocked',
-      reason: 'Choose equipment that a critical hit destroyed.',
+      reason: 'Choose the critical hit to take back.',
     });
     const value = preview(
       'gm.restore-equipment',

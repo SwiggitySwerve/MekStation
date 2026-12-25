@@ -30,6 +30,7 @@ import {
   type IDayEvent,
   type IDayProcessor,
 } from '@/lib/campaign/dayPipeline';
+import { withPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
 import {
   registerBuiltinProcessors,
   _resetBuiltinRegistration,
@@ -106,6 +107,8 @@ interface IFakeServer {
   onDaySave?: () => 'lose reply' | { readonly refuse: string } | void;
   /** Every request, in order, as `METHOD url`. */
   readonly requests: string[];
+  /** A pilot PUT is stored at once and answered after this. */
+  pilotAnswer?: Promise<void>;
   /** The server's pilot rows. */
   readonly pilots: Map<string, IPilot>;
 }
@@ -134,7 +137,12 @@ function stubServer(server: IFakeServer): void {
         const current = server.pilots.get(pilotMatch[1]);
         if (!current) return jsonResponse(404, { success: false });
         const updates = JSON.parse(init?.body ?? '{}') as Partial<IPilot>;
-        server.pilots.set(pilotMatch[1], { ...current, ...updates });
+        server.pilots.set(pilotMatch[1], {
+          ...current,
+          ...updates,
+          ...withPilotRecords(current, updates),
+        });
+        await server.pilotAnswer;
         return jsonResponse(200, { success: true });
       }
       if (method === 'PUT') {
@@ -930,7 +938,7 @@ describe('a co-op day whose answer is lost', () => {
 
     expect(
       server.pilots.get(VAULT_ID)?.awards?.map(({ awardId }) => awardId),
-    ).toEqual(['since', 'award-1']);
+    ).toEqual(['award-1', 'since']);
     expect(pilotPuts(server)).toHaveLength(1);
   });
 
@@ -997,6 +1005,57 @@ describe('a co-op day whose answer is lost', () => {
     expect(timesEarned()).toEqual([1]);
     expect(server.pilots.get(VAULT_ID)?.awards).toHaveLength(1);
   });
+
+  it.each([
+    ['before', false],
+    ['while', true],
+  ])(
+    'keeps its awards when the pilot was saved for another reason %s the changed campaign was read',
+    async (_when, isOut) => {
+      const { store, server, host, id } = await buildWorld([outcome('m-1')]);
+      server.onDaySave = () => {
+        server.getMode = 'fail';
+        return 'lose reply';
+      };
+      expect(await store.getState().advanceDay()).toBeNull();
+      await settle();
+      server.getMode = 'ok';
+      server.onDaySave = undefined;
+
+      const since = {
+        awardId: 'since',
+        earnedAt: '',
+        context: {},
+        timesEarned: 1,
+      };
+      usePilotStore.setState(({ pilots }) => ({
+        pilots: pilots.map((pilot) => ({ ...pilot, awards: [since] })),
+      }));
+      let answer = (): void => undefined;
+      if (isOut)
+        server.pilotAnswer = new Promise((resolve) => {
+          answer = resolve;
+        });
+      const saved = usePilotStore.getState().savePilotAwards(VAULT_ID);
+      if (!isOut) await saved;
+      host.commitGuestChange({ updatedAt: '3025-06-01T00:00:00.000Z' });
+      await refresh(id);
+      await settle();
+      answer();
+      await saved;
+      await settle();
+
+      const held = [
+        usePilotStore.getState().pilots[0],
+        server.pilots.get(VAULT_ID),
+      ].map((pilot) => pilot?.awards?.map(({ awardId }) => awardId).sort());
+      expect(held).toEqual([
+        ['award-1', 'since'],
+        ['award-1', 'since'],
+      ]);
+      expect(timesEarned()).toEqual([1, 1]);
+    },
+  );
 
   it('keeps its battles when the next Advance runs on top of another change', async () => {
     const { store, server, host, startDate } = await buildWorld([

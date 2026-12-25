@@ -209,6 +209,70 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
   ],
   [
     GameEventType.GmCorrectionApplied,
+    { family: 'heat', unitId: 'a' },
+    'Heat corrected (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    { family: 'damage', unitId: 'a' },
+    'Damage corrected (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    { family: 'damage', unitId: 'a', location: 'nose', armor: 5, structure: 4 },
+    'Nose: armor 5, structural integrity 4 (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'damage',
+      unitId: 'a',
+      location: 'platoon',
+      armor: 0,
+      structure: 12,
+    },
+    'Troopers: 12 (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'damage',
+      unitId: 'a',
+      location: 'trooper_2',
+      armor: 3,
+      structure: 1,
+    },
+    'Trooper 2: armor 3 (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'damage',
+      unitId: 'a',
+      location: 'trooper_2',
+      armor: 0,
+      structure: 0,
+    },
+    'Trooper 2 killed (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'damage',
+      unitId: 'a',
+      location: 'Main Gun',
+      armor: 0,
+      structure: 0,
+    },
+    'Main Gun destroyed (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    { family: 'ammo', unitId: 'a' },
+    'Ammo corrected (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
     { family: 'equipment', unitId: 'a' },
     'Critical hit taken back (GM)',
   ],

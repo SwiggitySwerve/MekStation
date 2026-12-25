@@ -1,6 +1,8 @@
 /** What the pilot store asks of the server, and how its answers go into the list. */
 import type { IPilot } from '@/types/pilot';
 
+import { withPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
+
 /** A request in flight whose answer holds pilots as the server had them. */
 export interface IPilotRead {
   /** A load of the whole list. */
@@ -15,18 +17,18 @@ export interface IPilotRead {
   readonly changed: Set<string>;
 }
 
-/** `pilot`, with the vault's awards when the read may have missed them. */
+/**
+ * `pilot`, with the vault's awards and battle records besides their own when the
+ * read may have missed them. The server can hold some the vault lacks: those of
+ * a day whose save got no answer.
+ */
 export function withVaultAwards(
   pilot: IPilot,
   { awardsChanging }: IPilotRead,
   held: IPilot | undefined,
 ): IPilot {
   if (!held || held === pilot || !awardsChanging.has(pilot.id)) return pilot;
-  return {
-    ...pilot,
-    awards: held.awards ?? pilot.awards,
-    battleRecords: held.battleRecords ?? pilot.battleRecords,
-  };
+  return withPilotRecords(pilot, held);
 }
 
 /** As SQLite compares text: by code point. */
@@ -45,12 +47,17 @@ export const inListOrder = (pilots: readonly IPilot[]): IPilot[] =>
   );
 
 export interface IPilotChange {
-  /** Unknown until the server answers for a new pilot. */
-  readonly id?: string;
+  readonly id: string;
   readonly path: string;
   readonly init: RequestInit;
   /** The change deletes the pilot. */
   readonly removes?: boolean;
+  /**
+   * Whether the change was stored, asked when its answer was lost: from the
+   * pilot as the server has them now (null when it has none) and as they were
+   * shown when the change was sent.
+   */
+  readonly stored: (now: IPilot | null, before: IPilot | undefined) => boolean;
 }
 
 export const jsonRequest = (method: string, body: unknown): RequestInit => ({

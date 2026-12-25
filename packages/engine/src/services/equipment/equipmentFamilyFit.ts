@@ -180,14 +180,12 @@ const ITEM_EXCLUSIONS = byId([
     ams clan-ams clan-laser-ams laser-ams
     `,
   ],
-  // MegaMek allows these. The 'Mech editor cannot yet spread one item over
-  // several locations or set the size of a load, so it would mount them at a
-  // wrong weight or slot count.
+  // MegaMek allows these. The 'Mech editor cannot yet set the size of a load,
+  // so it would mount them at a wrong weight or slot count.
   [
     MECHS,
     `
-    blue-shield-particle-field-damper cargo-container-10-tons dumper-front
-    dumper-left dumper-rear dumper-right ladder liquid-storage
+    dumper-front dumper-left dumper-rear dumper-right ladder liquid-storage
     `,
   ],
   // Nor can the battle armor editor set the size of a storage. The interface
@@ -213,6 +211,13 @@ const ITEM_EXCLUSIONS = byId([
     [...GROUND, ...AERO, UnitType.BATTLE_ARMOR],
     `
     improved-medium-laser improved-small-laser
+    `,
+  ],
+  // A second record of `claw` (MiscType.java:3982-4010), called Clan only.
+  [
+    MECHS,
+    `
+    claws
     `,
   ],
   // Nor do these families have the weight rule of these items.

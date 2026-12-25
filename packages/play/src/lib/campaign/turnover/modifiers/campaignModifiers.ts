@@ -11,7 +11,10 @@ import {
 } from '@/lib/campaign/personnel/supportSkills';
 import { capturingForce } from '@/lib/campaign/prisoners/fate';
 import { CampaignType } from '@/types/campaign/CampaignType';
-import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
+import {
+  hasContractStarted,
+  isContractInert,
+} from '@/types/campaign/ContractLifecycleRules';
 import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
 import { MissionStatus } from '@/types/campaign/enums';
 import {
@@ -98,12 +101,16 @@ const GUARD_DUTY: ReadonlySet<unknown> = new Set([
 ]);
 
 /** Nobody walks away easily in the middle of a contract in enemy country. */
-export function getHostileTerritoryModifier({ missions }: ICampaign): number {
+export function getHostileTerritoryModifier({
+  missions,
+  currentDate,
+}: ICampaign): number {
   return Array.from(missions.values()).some(
     (mission) =>
       mission.status === MissionStatus.ACTIVE &&
       isContract(mission) &&
       !isContractInert(mission) &&
+      hasContractStarted(mission, currentDate) &&
       !GUARD_DUTY.has(mission.atbContractType),
   )
     ? -2

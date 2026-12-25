@@ -8,8 +8,10 @@ import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/sele
 import type { Facing, MovementHeatProfile } from '@/types/gameplay';
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { MovementType } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
 
 import { CommitMoveButton } from './CommitMoveButton';
@@ -157,7 +159,12 @@ export function PhysicalAttackPlanningSection({
       <PhysicalAttackPanel onIntentChange={onIntentChange} />
       {weapons.length > 0 && (
         <Disclosure
-          title={'Weapons locked \u2014 Physical Attack phase'}
+          title={
+            <span className="flex items-center gap-2">
+              <AppIcon name="lock" size="inline" />
+              Weapons<span className="sr-only"> (Locked)</span>
+            </span>
+          }
           className="border-border-theme-subtle border-t"
         >
           <div aria-disabled="true" inert data-testid="weapon-list-locked">
@@ -178,7 +185,8 @@ function useAmmoMap(
   weapons: readonly IWeapon[],
   selected: ISelectedUnitProjection,
 ): Record<string, number> {
-  const { ammo, ammoState } = selected.state;
+  const { ammo } = selected.state;
+  const ammoState = usableAmmo(selected.state);
   return useMemo(
     () =>
       ammoState === undefined ? ammo : ammoFromWeapons(weapons, ammoState),

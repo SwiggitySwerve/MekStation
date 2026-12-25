@@ -8,6 +8,7 @@ import {
   SuperHeavyVehicleLocation,
   VehicleLocation,
 } from '@/types/construction/UnitLocation';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 /**
  * Whether a unit is crippled. The Cripple victory condition and Forced
  * Withdrawal both read this one rule.
@@ -133,7 +134,7 @@ function weaponStatus(
   }));
   return roster.map((weapon) => {
     const facts = entryAt(firepower, weapon.id);
-    const bins = unit.ammoState ?? {};
+    const bins = usableAmmo(unit) ?? {};
     // No bin at all is a gap in the unit's data (some mortars, fluid guns and
     // infantry missiles), not spent ammunition.
     const spent =

@@ -4,12 +4,14 @@ import {
   TokenUnitType,
 } from '@/types/gameplay';
 
-import type { UnitAccumulator } from './useHexMapStateFromEvents.tokens';
-
 import {
   applyDamageAppliedToPips,
   applyLocationDestroyedToPips,
 } from './useHexMapStateFromEvents.pips';
+import {
+  correctTroopers,
+  type UnitAccumulator,
+} from './useHexMapStateFromEvents.tokens';
 
 /**
  * Sets the pip of a corrected location, which may improve it. The token holds
@@ -89,5 +91,8 @@ export function applyGmCorrectionToToken(
     if (payload.family === 'attack')
       // The list is absent where hidden information cut it.
       for (const change of payload.changes ?? []) setCorrectedPip(acc, change);
+  } else if (payload.family === 'damage' && payload.location !== undefined) {
+    // Of the other kinds, a token shows only how many troopers are left.
+    correctTroopers(acc, payload.location, payload.structure);
   }
 }

@@ -1,4 +1,4 @@
-export type { SlotAssignment } from './types';
+export type { KeptCell, SlotAssignment } from './types';
 
 export {
   getFixedSlotIndices,

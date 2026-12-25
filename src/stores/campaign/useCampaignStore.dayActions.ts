@@ -1,10 +1,13 @@
-import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IGmTimeCascadeProjectedEffect } from '@/types/interventions';
 
 import { toast } from '@/components/shared/Toast';
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import { DayReport } from '@/lib/campaign/dayReportTypes';
-import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
+import {
+  daysAwaitPilotVault,
+  loadPilotVaultForDays,
+} from '@/lib/campaign/processors/pilotVaultReadiness';
+import { outcomesAwaitingSalvage } from '@/lib/campaign/processors/salvageProcessor';
 import { loadWreckDesigns } from '@/lib/campaign/salvage/wreckDesigns';
 import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import {
@@ -39,15 +42,6 @@ import { inHostClockTurn } from './hostClockTurn';
 import { isPromiseLike } from './maybePromise';
 import { finishOwedDays } from './owedDayCommit';
 import { daysNeedStarMap, withStarMap } from './withStarMap';
-
-type LoadPilotVault = (
-  campaign: ICampaign,
-  outcomes: readonly ICombatOutcome[],
-) => Promise<void> | null;
-
-/** loadPilotVaultFor over the app's own stores. */
-const loadPilotVault: LoadPilotVault = (campaign, outcomes) =>
-  loadPilotVaultFor(campaign, outcomes, campaignDayStores);
 
 /**
  * Run `run` as the only clock-moving action (day advance, multi-day advance,
@@ -98,9 +92,9 @@ function advanceDayAction(
   set: CampaignSet,
   get: CampaignGet,
 ): CampaignStore['advanceDay'] {
-  return () =>
+  return (withoutPilotRecords) =>
     runExclusive<DayReport | null>(set, get, null, () =>
-      advanceOneDay(set, get),
+      advanceOneDay(set, get, ONE_DAY, withoutPilotRecords),
     );
 }
 
@@ -109,20 +103,22 @@ function advanceDayAction(
  * lock already held by the caller. A guest
  * mirror refuses: it cannot save, and the host's clock is the only one, so
  * running the pipeline there would only diverge the mirror from the host.
- * When a queued battle needs the pilot vault and it never loaded, the vault
- * loads first (`loadVault`, loadPilotVaultFor by default); if that fails the
- * battle stays queued. The designs its wrecks are named and priced by load at
- * the same time. A co-op campaign's save moves the shared clock
- * (advanceCoopDay); a host whose socket is not up then warns that guests may
- * need to refetch.
+ * When the company has pilots and the pilot vault never loaded, the vault
+ * loads first; if that fails nothing changes, because the pilots would miss
+ * these days' training, ageing and awards for good. `withoutPilotRecords` is
+ * the player's choice to go on all the same: it loads nothing, and a queued
+ * battle stays queued. The designs the wrecks are named and priced by load at
+ * the same time (outcomesAwaitingSalvage). A co-op campaign's save moves the
+ * shared clock (advanceCoopDay); a host whose socket is not up then warns that
+ * guests may need to refetch.
  * Days that need the star map (daysNeedStarMap) load it first. A campaign
  * opened while the map or the vault loads is left alone.
  */
 function advanceOneDay(
   set: CampaignSet,
   get: CampaignGet,
-  loadVault: LoadPilotVault = loadPilotVault,
-  advance: ICampaignAdvance = ONE_DAY,
+  advance: ICampaignAdvance,
+  withoutPilotRecords = false,
 ): MaybePromise<DayReport | null> {
   const { campaign } = get();
   if (!campaign) {
@@ -146,18 +142,22 @@ function advanceOneDay(
   ) {
     return withStarMap(null, () =>
       get().campaign?.id === campaign.id
-        ? advanceOneDay(set, get, loadVault, advance)
+        ? advanceOneDay(set, get, advance, withoutPilotRecords)
         : null,
     );
   }
   const queued = get().pendingBattleOutcomes;
-  const loads = [loadVault(campaign, queued), loadWreckDesigns(queued)].filter(
-    (load) => load !== null,
-  );
+  const loads = [
+    withoutPilotRecords
+      ? null
+      : loadPilotVaultForDays(campaign, campaignDayStores),
+    loadWreckDesigns(outcomesAwaitingSalvage(campaign, queued)),
+  ].filter((load) => load !== null);
   if (loads.length > 0) {
     return Promise.all(loads).then(() => {
       const loaded = get().campaign;
-      return loaded?.id === campaign.id
+      return loaded?.id === campaign.id &&
+        (withoutPilotRecords || !daysAwaitPilotVault(loaded, campaignDayStores))
         ? advanceHostOrLocalDay(set, get, loaded, advance)
         : null;
     });
@@ -188,43 +188,25 @@ function advanceHostOrLocalDay(
 }
 
 /**
- * loadPilotVaultFor for one multi-day run: after the run's first load, every
- * later day skips it. A load that failed would fail again, and each attempt
- * at an API that never answers waits out its abort (PILOT_REQUEST_TIMEOUT_MS)
- * with the clock lock held. The battle stays queued: applyOutcome refuses it
- * while the vault is unloaded. A later advance or retry loads again.
- */
-function loadVaultOncePerRun(): LoadPilotVault {
-  let tried = false;
-  return (campaign, outcomes) => {
-    if (tried) return null;
-    const load = loadPilotVault(campaign, outcomes);
-    tried = load !== null;
-    return load;
-  };
-}
-
-/**
  * Advance `count` days holding the clock lock for the whole run, so nothing
  * moves the clock between two of its days. They are computed and saved in one
  * step, or in a few where a day must be saved before the next (startDayRun).
  * Each step is an advanceOneDay, not the public action, which would find the
- * lock taken. The run loads the pilot vault at most once (loadVaultOncePerRun).
+ * lock taken. A vault that does not load ends the run, so it is tried once.
  */
 function advanceDaysAction(
   set: CampaignSet,
   get: CampaignGet,
 ): CampaignStore['advanceDays'] {
-  return (count: number) =>
+  return (count, withoutPilotRecords) =>
     runExclusive<DayReport[] | null>(set, get, null, () => {
       if (!get().campaign) {
         return null;
       }
-      const loadVault = loadVaultOncePerRun();
       const run = startDayRun(get);
       const left = (): number => count - run.reports.length;
       const step = (): MaybePromise<DayReport | null> =>
-        advanceOneDay(set, get, loadVault, daysOfRun(run, left()));
+        advanceOneDay(set, get, daysOfRun(run, left()), withoutPilotRecords);
       // A step that did not save - refused, unconfirmed, or committed by the
       // co-op host but not saved here - ends the run: going on would advance
       // the host again with no processor run here.
@@ -258,7 +240,10 @@ function travelToSystemAction(
   set: CampaignSet,
   get: CampaignGet,
 ): CampaignStore['travelToSystem'] {
-  const depart = (systemId: string): MaybePromise<boolean> => {
+  const depart = (
+    systemId: string,
+    withoutPilotRecords?: boolean,
+  ): MaybePromise<boolean> => {
     const preview = get().previewTravelToSystem(systemId);
     if (preview?.status !== 'ready') {
       logTravelInvalidAction(get().campaign, systemId, preview);
@@ -274,14 +259,14 @@ function travelToSystemAction(
     const report = advanceOneDay(
       set,
       get,
-      loadPilotVault,
       journeyAdvance(get, systemId, preview),
+      withoutPilotRecords,
     );
     return isPromiseLike(report) ? report.then(settle) : settle(report);
   };
-  return (systemId: string) =>
+  return (systemId, withoutPilotRecords) =>
     runExclusive<boolean>(set, get, false, () =>
-      withStarMap(false, () => depart(systemId)),
+      withStarMap(false, () => depart(systemId, withoutPilotRecords)),
     );
 }
 
@@ -303,16 +288,20 @@ function jumpTimeAction(
       () => {
         const { campaign } = get();
         if (!campaign) return 'No campaign is open.';
-        const settle = (): string | null =>
-          get().campaign?.timeCascadeEvents?.some(
-            ({ interventionId }) => interventionId === effect.interventionId,
+        const settle = (): string | null => {
+          if (
+            get().campaign?.timeCascadeEvents?.some(
+              ({ interventionId }) => interventionId === effect.interventionId,
+            )
           )
-            ? null
+            return null;
+          return daysAwaitPilotVault(campaign, campaignDayStores)
+            ? 'The pilots could not be loaded, so nothing changed.'
             : 'The time jump was not applied. Check the campaign date, then generate it again.';
+        };
         const report = advanceOneDay(
           set,
           get,
-          loadPilotVault,
           timeJumpAdvance(get, campaign, effect),
         );
         return isPromiseLike(report) ? report.then(settle) : settle();

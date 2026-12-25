@@ -10,6 +10,7 @@ import {
   consumeShotAmmo,
   firesWithoutAmmo,
 } from '@/utils/gameplay/ammoTracking';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { platoonAmmunition } from '@/utils/gameplay/ammoTracking/weapons';
 import { roundsPerShot } from '@/utils/gameplay/clusterWeapons';
 import { phaseDamageField, type resolveDamage } from '@/utils/gameplay/damage';
@@ -117,7 +118,7 @@ export function consumeWeaponAmmo(options: {
   if (options.ammoSpent) return currentState;
 
   const attackerForAmmo = entryAt(currentState.units, attackerId);
-  const ammoStateBefore = attackerForAmmo.ammoState;
+  const ammoStateBefore = usableAmmo(attackerForAmmo);
   const personal = platoonAmmunition(attackerForAmmo, weapon);
   if (personal === 'personal') return currentState;
   if (
@@ -141,7 +142,10 @@ export function consumeWeaponAmmo(options: {
           ...currentState.units,
           [attackerId]: {
             ...entryAt(currentState.units, attackerId),
-            ammoState: updatedAmmoState,
+            ammoState: {
+              ...entryAt(currentState.units, attackerId).ammoState,
+              [event.binId]: entryAt(updatedAmmoState, event.binId),
+            },
           },
         },
       };

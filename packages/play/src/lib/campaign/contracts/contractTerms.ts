@@ -278,26 +278,52 @@ const MOST_TERMS_LOWERED = 2;
 const MOST_STEPS_LOWERED = 4;
 const STEPS_FOR_A_RAISE = 2;
 const MOST_RAISES = 2;
+/** Twice the contract's scale (ContractNegotiationDialog.java:233); ours is 1. */
+const MOST_FREE_RAISES = 2;
 
-/** What the company gave up and took, against the offer. */
+/**
+ * The raises a reputation pays for on each contract. They are not used up: the
+ * next contract has as many. A save without the option bargains without them.
+ */
+export const freeRaises = (
+  { reputationInBargaining }: Partial<ICampaignOptions>,
+  reputation: number,
+): number =>
+  reputationInBargaining
+    ? Math.min(Math.max(0, reputation), MOST_FREE_RAISES)
+    : 0;
+
+/**
+ * What the company gave up and took, against the offer. Reputation pays before
+ * the steps do, for one raise on a term (NegotiatorProfile.java:86).
+ */
 export function stepsInHand(
   { offered }: IContractTerms,
   to: IContractTermSteps,
+  free = 0,
 ): {
   readonly termsLowered: number;
   readonly givenUp: number;
+  /** Raises paid with steps. */
   readonly raises: number;
+  /** Terms with a raise that reputation pays for. */
+  readonly freeOn: readonly ContractTerm[];
   /** Steps given up and not yet spent on a raise. */
   readonly inHand: number;
 } {
   const moves = CONTRACT_TERMS.map((term) => to[term] - offered[term]);
   const lowered = moves.filter((move) => move < 0);
   const givenUp = -lowered.reduce((sum, move) => sum + move, 0);
-  const raises = moves.reduce((sum, move) => sum + Math.max(0, move), 0);
+  const freeOn = CONTRACT_TERMS.filter(
+    (term) => to[term] > offered[term],
+  ).slice(0, free);
+  const raises =
+    moves.reduce((sum, move) => sum + Math.max(0, move), 0) - freeOn.length;
   return {
     termsLowered: lowered.length,
     givenUp,
     raises,
+    freeOn,
     inHand: givenUp - raises * STEPS_FOR_A_RAISE,
   };
 }
@@ -306,6 +332,7 @@ export function stepsInHand(
 export function bargainRefusal(
   terms: IContractTerms,
   to: IContractTermSteps,
+  free = 0,
 ): string | undefined {
   if (
     CONTRACT_TERMS.some(
@@ -316,15 +343,19 @@ export function bargainRefusal(
     return 'These terms cannot be read.';
   if (terms.locked?.some((term) => to[term] !== terms.offered[term]))
     return LOCKED_REFUSAL;
-  const { termsLowered, givenUp, raises, inHand } = stepsInHand(terms, to);
+  const { termsLowered, givenUp, raises, inHand } = stepsInHand(
+    terms,
+    to,
+    free,
+  );
   if (termsLowered > MOST_TERMS_LOWERED)
     return `You can give ground on ${MOST_TERMS_LOWERED} terms at most.`;
   if (givenUp > MOST_STEPS_LOWERED)
     return `You can give up ${MOST_STEPS_LOWERED} steps at most.`;
   if (raises > MOST_RAISES)
-    return `The employer agrees to ${MOST_RAISES} raises at most.`;
+    return `The employer agrees to ${MOST_RAISES} raises at most${free > 0 ? ' beyond those your reputation pays for' : ''}.`;
   if (inHand < 0)
-    return `Every raise costs ${STEPS_FOR_A_RAISE} steps given up on another term.`;
+    return `Every raise${free > 0 ? ' your reputation does not pay for' : ''} costs ${STEPS_FOR_A_RAISE} steps given up on another term.`;
   return undefined;
 }
 
@@ -334,6 +365,7 @@ export function moveTerm(
   from: IContractTermSteps,
   term: ContractTerm,
   direction: 1 | -1,
+  free = 0,
 ): IContractTermSteps | string {
   if (isTermLocked(terms, term)) return LOCKED_REFUSAL;
   const offered = terms.offered[term];
@@ -357,7 +389,10 @@ export function moveTerm(
     step = now + 1;
   }
   const to = { ...from, [term]: step };
-  return bargainRefusal(terms, to) ?? to;
+  // Taking back a raise is always allowed: reputation may have paid for it on
+  // an earlier day and no longer do so.
+  if (direction === -1 && now > offered) return to;
+  return bargainRefusal(terms, to, free) ?? to;
 }
 
 /** Steps up from `now` until the term is worth more: 1 for most. */

@@ -138,6 +138,7 @@ function toAIStates(
   return Object.entries(session.currentState.units).map(([id, unit]) =>
     toAIUnitState(unit, weapons.get(id) ?? [], gunnery.get(id) ?? 4, {
       opening,
+      mission: session.currentState.mission,
     }),
   );
 }

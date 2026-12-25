@@ -6,6 +6,8 @@
 import type { IUnitGameState, IWeaponAttack } from '@/types/gameplay';
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
+
 import { isSelfSuppliedArm } from '../infantry/ranged';
 import { isTAG } from '../specialWeaponMechanics/defensiveSystems';
 import { isMissileWeapon } from '../specialWeaponMechanics/missileMechanics';
@@ -93,7 +95,7 @@ export function platoonAmmunition(
   | 'personal'
   | undefined {
   if (!isSelfSuppliedArm(unit, weapon)) return undefined;
-  const bins = binsFeedingWeapon(unit.ammoState ?? {}, weapon);
+  const bins = binsFeedingWeapon(usableAmmo(unit) ?? {}, weapon);
   const [first] = bins;
   if (!first) return 'personal';
   return {

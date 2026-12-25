@@ -145,7 +145,7 @@ export function weaponAsFiredAt(
     // A weapon already loaded keeps the damage worked out for its target.
     return weapon.longRange === atm.longRange
       ? weapon
-      : { ...weapon, ...atm, extremeRange: undefined };
+      : { ...weapon, extremeRange: undefined, ...atm };
   if (firingModes?.kind !== 'ammo-mode') return weapon;
   const mode = selectAmmoMode(firingModes.modes, {
     distance,

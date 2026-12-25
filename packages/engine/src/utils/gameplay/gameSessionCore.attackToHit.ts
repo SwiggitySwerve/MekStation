@@ -5,6 +5,7 @@ import {
   type IToHitModifier,
   type IWeaponAttack,
 } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { itemAt } from '@/utils/indexed';
 
 import type {
@@ -57,7 +58,7 @@ function buildSemiGuidedTagContext(
   return {
     isSemiGuided:
       isSemiGuidedLRM(primaryWeapon.ammoType ?? '') ||
-      loadedSemiGuided(participants.attackerUnit.ammoState, {
+      loadedSemiGuided(usableAmmo(participants.attackerUnit), {
         id: primaryWeapon.weaponId,
         name: primaryWeapon.weaponName,
       }),
@@ -79,6 +80,7 @@ function buildBaseToHit(
   const flightModifier = flightAttackModifier(
     participants.attackerUnit,
     participants.targetUnit,
+    primaryWeapon?.weaponName,
   );
   const baseAttackerToHitState = buildWeaponAttackAttackerToHitState(
     participants.attackerUnit,

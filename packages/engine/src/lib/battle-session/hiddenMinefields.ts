@@ -6,6 +6,12 @@
  * event that says so carries the field, which the reducer takes whether or not
  * the reader ever heard of it. The server keeps the full log; these functions
  * make the copies it hands to players.
+ *
+ * That a side found something is no secret, only which field: others may see a
+ * number missing in the log, and that the finder moves on. MegaMek's report
+ * tells whoever sees the finder even the hex (ServerHelper.java:292-296,
+ * TWGameManager.java:26151-26219), and everybody hears of its extra turn
+ * (MovePathHandler.java:1894-1898).
  */
 import type {
   IGameCreatedPayload,

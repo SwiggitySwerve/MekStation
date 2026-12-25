@@ -46,6 +46,13 @@ it('says beside the buttons why a battle cannot start yet', () => {
   ).not.toBeInTheDocument();
 });
 
+it('puts Launch Battle first and Copy Encounter last', () => {
+  render(header(true));
+  expect(
+    screen.getAllByRole('button').map((button) => button.textContent),
+  ).toEqual(['Launch Battle', 'Quick Resolve', 'Copy Encounter']);
+});
+
 it.each([
   [
     'hosted mission still being fought',

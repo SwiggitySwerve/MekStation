@@ -1,5 +1,7 @@
 import type { IUnitGameState } from '@/types/gameplay';
 
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
+
 import type { CriticalSlotManifest } from './criticalHitResolution/types';
 
 import { buildDefaultCriticalSlotManifest } from './criticalHitResolution/manifest';
@@ -54,7 +56,7 @@ export function explosionDamageNow(
 ): number {
   const size = Number(/(\d+)\D*$/.exec(name)?.[1] ?? 0);
   if (isHyperVelocityAutocannon(name)) {
-    return Object.values(unit.ammoState ?? {}).some(
+    return Object.values(usableAmmo(unit) ?? {}).some(
       ({ remainingRounds, weaponType }) =>
         remainingRounds > 0 && isHyperVelocityAutocannon(weaponType),
     )

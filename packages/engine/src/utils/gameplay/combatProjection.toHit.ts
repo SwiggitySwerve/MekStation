@@ -13,6 +13,7 @@ import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts'
 
 import { DEFAULT_GUNNERY } from '@/constants/PilotConstants';
 import { RangeBracket } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { itemAt } from '@/utils/indexed';
 
 import type { IIndirectFireProjection } from './combatProjection.indirectFire';
@@ -154,10 +155,10 @@ export function buildAttackContextModifiers({
         followsTag:
           targetUnit.tagDesignated === true &&
           weapon !== undefined &&
-          loadedSemiGuided(attackerUnit.ammoState, weapon),
+          loadedSemiGuided(usableAmmo(attackerUnit), weapon),
       },
     ),
-    flightAttackModifier(attackerUnit, targetUnit),
+    flightAttackModifier(attackerUnit, targetUnit, weapon?.name),
     ...buildEnvironmentalAttackModifiers({
       environmentalConditions,
       weapon,
@@ -237,7 +238,10 @@ function buildProjectionSemiGuidedTagContext(
   if (!primaryWeapon) return undefined;
 
   return {
-    isSemiGuided: loadedSemiGuided(input.attackerUnit.ammoState, primaryWeapon),
+    isSemiGuided: loadedSemiGuided(
+      usableAmmo(input.attackerUnit),
+      primaryWeapon,
+    ),
     targetTagDesignated: targetUnit.tagDesignated,
     isIndirectFire: indirectFire?.available === true,
     indirectFirePenalty: indirectFire?.toHitPenalty ?? 0,

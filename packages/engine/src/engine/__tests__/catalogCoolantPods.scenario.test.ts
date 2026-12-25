@@ -22,6 +22,7 @@ import {
   createDamageAppliedEvent,
   createHeatGeneratedEvent,
 } from '@/utils/gameplay/gameEvents';
+import { appendPhysicalCriticalChecks } from '@/utils/gameplay/gameSessionPhysicalCriticals';
 
 import {
   catalogBattle,
@@ -246,8 +247,25 @@ describe('a coolant pod', () => {
   });
 
   it('explodes for 10 when hit, and never from heat', () => {
-    const [pod] = pods(standing(PENETRATOR));
-    expect(pod).toMatchObject({ isExplosive: true, damagePerRound: 10 });
+    const battle = standing(PENETRATOR);
+    const [pod] = pods(battle);
+    const game = battle.session.getSession();
+    // 4 + 4 is one critical hit; 1 and 4 pick the pod, fourth in its torso.
+    const dice = [4, 4, 1, 4];
+    const hit = appendPhysicalCriticalChecks(game, {
+      unitId: 'attacker',
+      sourceUnitId: 'target',
+      locations: ['left_torso'],
+      d6Roller: () => dice.shift() ?? 1,
+    });
+    expect(
+      hit.events
+        .slice(game.events.length)
+        .find(({ type }) => type === GameEventType.AmmoExplosion)?.payload,
+    ).toMatchObject({ location: 'left_torso', damage: 10 });
+    expect(
+      hit.currentState.units.attacker.ammoState?.[pod.binId].remainingRounds,
+    ).toBe(0);
     expect(selectHeatExplosionBin([pod], () => 10)).toBeUndefined();
   });
 });

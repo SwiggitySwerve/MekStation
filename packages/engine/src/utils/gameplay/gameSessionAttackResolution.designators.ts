@@ -6,6 +6,7 @@ import type {
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 /**
  * TAG and Narc in a session's attack resolution. MegaMek fires TAG in the
  * offboard phase, before the weapon phase (ComputeToHitIsImpossible.java:
@@ -59,7 +60,7 @@ export function markedToHitNumber(
     weapon.modifiers ?? payload.modifiers,
     {
       isSemiGuided: loadedSemiGuided(
-        entryAt(units, payload.attackerId).ammoState,
+        usableAmmo(entryAt(units, payload.attackerId)),
         {
           id: weaponId,
           name: weapon.weaponName,

@@ -1,7 +1,8 @@
 /**
  * When the computer shoots at a building instead of a unit: infantry inside
  * loses more to the share of the attack that reaches it than the volley the
- * computer would fire otherwise does (`buildingOccupants.RULES.md`).
+ * computer would fire otherwise does (`buildingOccupants.RULES.md`). Next door
+ * a 'Mech also strikes it, for the same reason.
  */
 import type { IAttackEvent } from '@/simulation/ai/AIPlayerEvents';
 import type { IAIPlayer } from '@/simulation/ai/IAIPlayer';
@@ -27,6 +28,7 @@ import { withArmsFlipped } from '@/utils/gameplay/armFlip';
 import { averageHarmInside } from '@/utils/gameplay/buildingCollapse';
 import { averageBurnInside } from '@/utils/gameplay/buildingInfernos';
 import { standingBuildingOf } from '@/utils/gameplay/buildingShelter';
+import { averageBlows } from '@/utils/gameplay/buildingStrike';
 import { clusterRackSize } from '@/utils/gameplay/clusterWeapons';
 import { expectedClusterHitsForSize } from '@/utils/gameplay/damage/expectedDamage';
 import { damageAtRange } from '@/utils/gameplay/damage/rangeDamage';
@@ -39,7 +41,7 @@ import {
   type IHexFireLog,
   previewHexAttack,
 } from '@/utils/gameplay/hexAttack';
-import { coordToKey } from '@/utils/gameplay/hexMath';
+import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import { hexTargetAllShotsHit } from '@/utils/gameplay/hexTarget';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { effectiveSessionGrid } from '@/utils/gameplay/sessionTerrain';
@@ -158,14 +160,84 @@ function ofBestGroup(
   });
 }
 
-/** The guns `aimed` would fire at the building, and what they cost inside. */
+/**
+ * The punch, kick or hand weapon that costs those inside the most, with the
+ * limbs that do not fire. MegaMek's computer strikes a building next door for
+ * the enemy in it (PhysicalCalculator.java:319-322, 48fcb2f64) and takes the
+ * attack that does the most. Here an enemy next door in the open comes first.
+ */
+function strikeAt(
+  { enemies, weapons }: IShelterFireChoice,
+  log: IHexFireLog,
+  attackerId: string,
+  board: IHexGrid,
+  hex: IHexCoordinate,
+  inside: readonly IUnitGameState[],
+  chosenWeaponIds: readonly string[],
+): { readonly weaponIds: readonly string[]; readonly worth: number } {
+  const { units } = log.currentState;
+  const from = units[attackerId]?.position;
+  const nextDoor = (at: IHexCoordinate | undefined) =>
+    !!from && !!at && hexDistance(at, from) <= 1;
+  const inTheOpen = enemies.some(({ unitId }) => {
+    const at = units[unitId]?.position;
+    return (
+      at !== undefined &&
+      nextDoor(at) &&
+      !standingBuildingOf(board.hexes.get(coordToKey(at))?.terrain)
+    );
+  });
+  // Asked as the order will be, so what is chosen here is not refused there.
+  const strikes =
+    inTheOpen || !nextDoor(hex)
+      ? []
+      : previewHexAttack({
+          session: log,
+          grid: board,
+          attackerId,
+          hex,
+          targetKind: 'building',
+          unitWeapons: weapons,
+          chosenWeaponIds,
+        }).strikes;
+  let best = { weaponIds: [] as readonly string[], worth: 0 };
+  for (const strike of strikes) {
+    if (strike.reasons.length > 0) continue;
+    const worth = averageBlows(strikes, strike).reduce(
+      (sum, { damage, id, name }) =>
+        inside.reduce(
+          (harm, target) =>
+            harm +
+            averageHarmInside(
+              log,
+              {
+                hex,
+                attackerId,
+                damage,
+                weaponId: id,
+                weaponName: name,
+                board,
+              },
+              target,
+            ),
+          sum,
+        ),
+      0,
+    );
+    if (worth > best.worth) best = { weaponIds: [strike.id], worth };
+  }
+  return best;
+}
+
+/** What `aimed` would do to the building, and what it costs those inside. */
 function fireAt(
-  { botPlayer, session, unit, weapons }: IShelterFireChoice,
+  choice: IShelterFireChoice,
   board: IHexGrid,
   hex: IHexCoordinate,
   inside: readonly IUnitGameState[],
   aimed: IAIUnitState,
 ): { readonly weaponIds: readonly string[]; readonly worth: number } {
+  const { botPlayer, session, unit, weapons } = choice;
   const shooter = withTurnsOf(unit, aimed);
   const { currentState } = session;
   const log: IHexFireLog = {
@@ -188,6 +260,8 @@ function fireAt(
     preview.range,
     board.hexes.get(coordToKey(hex)),
   );
+  /** What each weapon takes off the building on average. */
+  const wear = new Map<string, number>();
   const worthwhile = preview.weapons.flatMap(
     ({ weaponId, weaponName, shot }) => {
       const weapon = weapons.find(({ id }) => id === weaponId);
@@ -219,6 +293,7 @@ function fireAt(
         shot.toHitNumber ?? 0,
         hasGunneryAptitude(unit.abilities),
       );
+      wear.set(weaponId, blow.damage * odds);
       return harm * odds > 0
         ? [{ ...weapon, damage: harm * odds, heat: shot.heat }]
         : [];
@@ -226,9 +301,20 @@ function fireAt(
   );
   const fired =
     botPlayer.withinHeat?.(aimed, ofBestGroup(aimed, worthwhile)) ?? [];
+  const guns = fired.map(({ id }) => id);
+  // A building its own guns bring down is gone before the melee phase.
+  const factor = standingBuildingOf(
+    board.hexes.get(coordToKey(hex))?.terrain,
+  )?.constructionFactor;
+  const falls =
+    factor !== undefined &&
+    guns.reduce((sum, id) => sum + (wear.get(id) ?? 0), 0) >= factor;
+  const strike = falls
+    ? { weaponIds: [], worth: 0 }
+    : strikeAt(choice, log, unit.id, board, hex, inside, guns);
   return {
-    weaponIds: fired.map(({ id }) => id),
-    worth: fired.reduce((sum, { damage }) => sum + damage, 0),
+    weaponIds: [...guns, ...strike.weaponIds],
+    worth: fired.reduce((sum, { damage }) => sum + damage, strike.worth),
   };
 }
 

@@ -82,6 +82,7 @@ const flownSchema = z
     exit: z.enum(['return', 'for-good']).optional(),
     entered: z.literal(true).optional(),
     bombs: z.object(bombLoadShape(finiteInt)).strict().optional(),
+    bayBombs: z.object(bombLoadShape(finiteInt)).strict().optional(),
   })
   .strict();
 
@@ -364,6 +365,13 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       unitId: z.string(),
       order: z.enum(UNIT_ORDERS),
       troopers: z.number().int().positive().optional(),
+      charge: z
+        .object({
+          hex: hexCoordinateSchema,
+          damage: z.number().int().positive(),
+        })
+        .strict()
+        .optional(),
     })
     .strict(),
   [GameEventType.C3NetworkChosen]: z
