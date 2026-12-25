@@ -198,7 +198,8 @@ export interface IAMSInterceptionPayload {
   readonly attackerId: string;
   readonly incomingWeaponId: string;
   readonly amsWeaponId: string;
-  readonly resolution: 'cluster-table' | 'single-missile';
+  /** With `attack-value` the projectiles are points of damage. */
+  readonly resolution: 'cluster-table' | 'single-missile' | 'attack-value';
   readonly incomingProjectiles: number;
   readonly projectilesIntercepted: number;
   readonly projectilesRemaining: number;

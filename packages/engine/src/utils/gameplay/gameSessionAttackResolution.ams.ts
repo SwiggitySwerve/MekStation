@@ -325,6 +325,8 @@ export function resolveSelectedAMSCluster(input: {
   readonly weaponId: string;
   readonly weaponName: string;
   readonly damage: number;
+  /** The damage is an attack value of the air, not that of a rack. */
+  readonly attackValue?: boolean;
   /** Hexes to the target, for an Extended LRM's minimum range. */
   readonly range?: number;
   readonly attackerId: string;
@@ -389,6 +391,16 @@ export function resolveSelectedAMSCluster(input: {
       resolution: 'single-missile',
       incomingProjectiles: 1,
       projectilesRemaining: roll <= 3 ? 0 : 1,
+      roll: [roll],
+    };
+  } else if (input.attackValue) {
+    // A point of damage for each pip (MissileWeaponHandler.java:923-931).
+    const roll = d6RollerFromDice(input.diceRoller)();
+    rackSize = Math.max(1, input.damage);
+    shot = {
+      resolution: 'attack-value',
+      incomingProjectiles: input.damage,
+      projectilesRemaining: Math.max(0, input.damage - roll),
       roll: [roll],
     };
   } else {

@@ -38,6 +38,7 @@ function weaponAttackData(
     ...(sandblaster
       ? { shortRange: weapon.shortRange, mediumRange: weapon.mediumRange }
       : {}),
+    ...(weapon.attackValues ? { attackValues: weapon.attackValues } : {}),
     ...(weapon.guidance ? { guidance: weapon.guidance } : {}),
     ...(weapon.mode && weapon.mode !== 'Direct' ? { mode: weapon.mode } : {}),
     ...(weapon.aimedLocation ? { aimedLocation: weapon.aimedLocation } : {}),

@@ -15,6 +15,7 @@ import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
 
 export {
   resolveClusterModeHit,
+  resolveAirHit,
   resolveSpecialProjectileHit,
 } from './weaponAttackFiringModeProjectiles';
 export type { IResolvedShotWeapon } from './weaponAttackFiringModeProjectiles';

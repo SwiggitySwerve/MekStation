@@ -39,7 +39,11 @@ export function weaponStatusToPlanningWeapon(status: IWeaponStatus): IWeapon {
     mediumRange: status.ranges.medium,
     longRange: status.ranges.long,
     ...(status.inFlight
-      ? { extremeRange: status.ranges.extreme, inFlight: true }
+      ? {
+          extremeRange: status.ranges.extreme,
+          inFlight: true,
+          attackValues: status.attackValues,
+        }
       : {}),
     damage: parseWeaponDamage(status),
     heat: status.heat,

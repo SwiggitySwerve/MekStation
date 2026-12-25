@@ -53,6 +53,8 @@ export function weaponStatusFromEngineWeapon(
     damage: weapon.damage,
     ranges: weaponRangeProfile(weapon),
     ...(weapon.airReach ? { airReach: weapon.airReach } : {}),
+    ...(weapon.attackValues ? { attackValues: weapon.attackValues } : {}),
+    ...(weapon.inFlight ? { inFlight: true } : {}),
   };
 }
 

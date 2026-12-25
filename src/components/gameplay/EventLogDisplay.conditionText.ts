@@ -548,7 +548,9 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     (p) =>
       p.incomingProjectiles === undefined
         ? `Shot down ${plural(p.projectilesIntercepted, 'missile')}`
-        : `Shot down ${p.projectilesIntercepted} of ${plural(p.incomingProjectiles, 'missile')}`,
+        : p.resolution === 'attack-value'
+          ? `Took ${p.projectilesIntercepted} of ${plural(p.incomingProjectiles, 'point')} of damage off the missiles`
+          : `Shot down ${p.projectilesIntercepted} of ${plural(p.incomingProjectiles, 'missile')}`,
     'defenderId',
   ),
   [GameEventType.DesignatorMarkerApplied]:

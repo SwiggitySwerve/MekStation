@@ -42,7 +42,7 @@ export interface IReactiveAMSRunnerOptions {
 }
 
 export interface IResolvedAMSInterception {
-  readonly resolution: 'cluster-table' | 'single-missile';
+  readonly resolution: 'cluster-table' | 'single-missile' | 'attack-value';
   readonly amsWeaponId: string;
   readonly ammoWeaponType: string;
   readonly incomingProjectiles: number;
@@ -248,6 +248,46 @@ export function resolveSingleMissileAMSInterception(
     ammoConsumed: isEnergyWeapon(amsWeapon.name) ? 0 : 1,
     roll: [roll],
   };
+}
+
+/** A point of the attack value for each pip (MissileWeaponHandler.java:923-931). */
+function resolveAttackValueAMSInterception(
+  damage: number,
+  options: IReactiveAMSRunnerOptions & { readonly d6Roller: () => number },
+): IResolvedAMSInterception | undefined {
+  const amsWeapon = findOperationalAMS(options);
+  if (amsWeapon === undefined) return undefined;
+  const roll = options.d6Roller();
+  const projectilesRemaining = Math.max(0, damage - roll);
+  return {
+    resolution: 'attack-value',
+    amsWeaponId: amsWeapon.id,
+    ammoWeaponType: resolvedAMSAmmoWeaponType(amsWeapon, options),
+    incomingProjectiles: damage,
+    projectilesIntercepted: damage - projectilesRemaining,
+    projectilesRemaining,
+    ammoConsumed: isEnergyWeapon(amsWeapon.name) ? 0 : 1,
+    roll: [roll],
+  };
+}
+
+/** What an anti-missile system leaves of `damage`, an attack value of the air. */
+export function resolveAttackValueAMS(
+  weapon: IWeapon,
+  damage: number,
+  options: IReactiveAMSRunnerOptions & { readonly d6Roller: () => number },
+): {
+  readonly damage: number;
+  readonly amsInterception?: IResolvedAMSInterception;
+} {
+  if (!isAMSInterceptable(weapon.id, weapon.name)) return { damage };
+  const single = isSingleMissileWeapon(weapon.id, weapon.name);
+  const amsInterception = single
+    ? resolveSingleMissileAMSInterception(options)
+    : resolveAttackValueAMSInterception(damage, options);
+  if (!amsInterception) return { damage };
+  const left = amsInterception.projectilesRemaining;
+  return { damage: single ? damage * left : left, amsInterception };
 }
 
 export function resolveSingleMissileAMSWeaponHit(

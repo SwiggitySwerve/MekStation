@@ -1,4 +1,8 @@
 import {
+  attackValueGroups,
+  type airAttackValue,
+} from '@/utils/gameplay/aerospace/airDamage';
+import {
   clusterRackSize,
   damageForProjectiles,
   isMissileClusterWeapon,
@@ -10,12 +14,14 @@ import {
   weaponClusterModifier,
 } from '@/utils/gameplay/clusterWeapons';
 import { autocannonDamageGroups } from '@/utils/gameplay/clusterWeapons/autocannonFire';
+import { resolveLowProfileGlancingHit } from '@/utils/gameplay/quirkModifiers';
 import { itemAt } from '@/utils/indexed';
 
 import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
 
 import {
   resolveAMSInterception,
+  resolveAttackValueAMS,
   resolveSingleMissileAMSWeaponHit,
   type IReactiveAMSRunnerOptions,
   type IResolvedAMSInterception,
@@ -194,6 +200,40 @@ function resolveStreakModeHit(options: {
       clusterContext?.optionalRules,
     ),
     ...(amsInterception !== undefined ? { amsInterception } : {}),
+  };
+}
+
+/**
+ * A hit for the attack value of a gun in the air, which a Low Profile target
+ * halves before an anti-missile system takes points off it.
+ */
+export function resolveAirHit(options: {
+  readonly shotWeapon: IWeapon;
+  readonly inAir: NonNullable<ReturnType<typeof airAttackValue>>;
+  readonly d6Roller: () => number;
+  readonly clusterContext: IMissileClusterModifierContext;
+  readonly attackRoll: number;
+  readonly toHitNumber: number;
+}): IResolvedShotWeapon {
+  const { clusterContext, d6Roller, inAir, shotWeapon } = options;
+  const glancing = resolveLowProfileGlancingHit({
+    targetQuirks: clusterContext.targetState?.unitQuirks,
+    attackRoll: options.attackRoll,
+    toHitNumber: options.toHitNumber,
+    damage: inAir.value,
+    projectileResolved: false,
+  });
+  const { amsInterception, damage } = resolveAttackValueAMS(
+    shotWeapon,
+    glancing.damage,
+    { ...amsContextFromCluster(clusterContext), d6Roller },
+  );
+  const groups = attackValueGroups(damage, inAir.group);
+  return {
+    weapon: { ...shotWeapon, damage },
+    projectileCount: groups.length,
+    damageGroups: groups.length > 0 ? groups : [0],
+    ...(amsInterception ? { amsInterception } : {}),
   };
 }
 

@@ -4,6 +4,7 @@
 
 import type { WeaponCategory } from '../equipment/weapons/interfaces';
 import type { AimedLocation, CombatLocation } from './CombatLocationTypes';
+import type { AttackValues } from './CombatWeaponTypes';
 import type { IToHitModifier } from './GameSessionAttackEvents';
 import type { FiringArc, RangeBracket } from './HexGridInterfaces';
 import type { WeaponFireMode } from './IndirectFireInterfaces';
@@ -100,6 +101,8 @@ export interface IWeaponAttack {
   readonly extremeRange?: number;
   /** The ranges are those of an aircraft in flight. */
   readonly inFlight?: boolean;
+  /** What the gun deals in each of them. */
+  readonly attackValues?: AttackValues;
   /** Is this a cluster weapon? */
   readonly isCluster: boolean;
   /** Cluster size (if cluster weapon) */
