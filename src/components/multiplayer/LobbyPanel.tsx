@@ -344,8 +344,8 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
       {isHost && match?.hiddenInformation && (
         <p className="text-text-theme-secondary text-sm">
           {hasSeat
-            ? 'To run the battle as game master, leave your seat. You then see everything and can reveal units to either side.'
-            : 'You have no seat, so you run the battle as game master: you see everything and can reveal units to either side.'}
+            ? 'To run the battle as game master, leave your seat. You then see everything and can reveal units to any side.'
+            : 'You have no seat, so you run the battle as game master: you see everything and can reveal units to any side.'}
         </p>
       )}
       {unitPicks.dialog}
