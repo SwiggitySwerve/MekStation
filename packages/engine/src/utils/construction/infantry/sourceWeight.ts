@@ -32,6 +32,7 @@ import {
   INFANTRY_BEAST_SIZE_SPECS,
   parseInfantryMount,
 } from './infantryMounts';
+import { isAntiMekGearName } from './infantrySourceMounts';
 
 /** Parsed BLK document fields needed to derive infantry construction mass. */
 export type InfantryBlkWeightSource = Pick<
@@ -82,12 +83,6 @@ const BLK_MOUNT_TRAILING_SUFFIXES = [
   '(RR)',
   '(R)',
 ] as const;
-
-// AntiMekGear.java:48-49, EquipmentTypeLookup.java:245 at 48fcb2f64.
-const ANTI_MEK_GEAR_NAMES: ReadonlySet<string> = new Set([
-  'antimekgear',
-  'anti-mek gear',
-]);
 
 const unavailable = (
   reason: string,
@@ -287,7 +282,7 @@ export function computeInfantrySourceConstruction(
       unresolved.push(rawLine);
       continue;
     }
-    if (ANTI_MEK_GEAR_NAMES.has(cleanName.toLowerCase())) {
+    if (isAntiMekGearName(cleanName)) {
       hasAntiMekGear = true;
       continue;
     }
