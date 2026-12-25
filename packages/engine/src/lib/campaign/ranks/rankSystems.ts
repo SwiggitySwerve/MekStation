@@ -5,10 +5,6 @@ import {
   createRanks,
 } from '@/types/campaign/ranks/rankTypes';
 
-// ---------------------------------------------------------------------------
-// Helper
-// ---------------------------------------------------------------------------
-
 function createRankSystem(
   code: string,
   name: string,
@@ -26,10 +22,6 @@ function createRankSystem(
   });
 }
 
-// ---------------------------------------------------------------------------
-// Rank builder helpers (reduce repetition)
-// ---------------------------------------------------------------------------
-
 function rank(
   names: Partial<Record<Profession, string>>,
   officer: boolean,
@@ -42,10 +34,6 @@ function rank(
 function mekRank(name: string, officer: boolean, payMultiplier: number): IRank {
   return rank({ [Profession.MEKWARRIOR]: name }, officer, payMultiplier);
 }
-
-// ---------------------------------------------------------------------------
-// 1. MERCENARY
-// ---------------------------------------------------------------------------
 
 export const RANK_SYSTEM_MERCENARY: IRankSystem = createRankSystem(
   'MERC',
@@ -141,10 +129,6 @@ export const RANK_SYSTEM_MERCENARY: IRankSystem = createRankSystem(
   },
 );
 
-// ---------------------------------------------------------------------------
-// 2. SLDF
-// ---------------------------------------------------------------------------
-
 export const RANK_SYSTEM_SLDF: IRankSystem = createRankSystem(
   'SLDF',
   'Star League Defense Force',
@@ -171,10 +155,6 @@ export const RANK_SYSTEM_SLDF: IRankSystem = createRankSystem(
   },
 );
 
-// ---------------------------------------------------------------------------
-// 3. CLAN
-// ---------------------------------------------------------------------------
-
 export const RANK_SYSTEM_CLAN: IRankSystem = createRankSystem(
   'CLAN',
   'Clan Warrior Caste',
@@ -195,10 +175,6 @@ export const RANK_SYSTEM_CLAN: IRankSystem = createRankSystem(
   },
 );
 
-// ---------------------------------------------------------------------------
-// 4. COMSTAR
-// ---------------------------------------------------------------------------
-
 export const RANK_SYSTEM_COMSTAR: IRankSystem = createRankSystem(
   'COMSTAR',
   'ComStar',
@@ -214,10 +190,6 @@ export const RANK_SYSTEM_COMSTAR: IRankSystem = createRankSystem(
     40: mekRank('Primus', true, 2.5),
   },
 );
-
-// ---------------------------------------------------------------------------
-// 5. GENERIC HOUSE
-// ---------------------------------------------------------------------------
 
 export const RANK_SYSTEM_GENERIC_HOUSE: IRankSystem = createRankSystem(
   'HOUSE',
@@ -243,10 +215,6 @@ export const RANK_SYSTEM_GENERIC_HOUSE: IRankSystem = createRankSystem(
     50: mekRank("Archon's Champion", true, 3.0),
   },
 );
-
-// ---------------------------------------------------------------------------
-// Lookup helpers
-// ---------------------------------------------------------------------------
 
 export const BUILT_IN_RANK_SYSTEMS: Record<string, IRankSystem> = Object.freeze(
   {

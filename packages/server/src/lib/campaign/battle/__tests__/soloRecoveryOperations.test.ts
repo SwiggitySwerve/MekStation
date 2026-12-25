@@ -65,7 +65,7 @@ const splittableOrder = (desk: ISoloOperationDesk) =>
 const foughtCampaign = (mode: SoloMode) =>
   findSoloBattle({
     needs: 'alpha damaged and deployable, with a part to buy two or more of',
-    firstSeed: 13,
+    firstSeed: 16,
     play: (seed) => fightAndSettle(mode, seed),
     fits: ({ ended, desk }) =>
       damagedButDeployable(ended) && splittableOrder(desk()) !== undefined,

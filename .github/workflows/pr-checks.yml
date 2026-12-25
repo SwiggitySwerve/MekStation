@@ -67,7 +67,8 @@ jobs:
   detect-changes:
     name: Detect Changes
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    # Seconds, plus the kept results on a push that repeats a run.
+    timeout-minutes: 4
     permissions:
       contents: read
       actions: read
@@ -121,6 +122,68 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
         run: node scripts/ci/tested-tree.mjs repeat
+
+      # This push then runs no tests, so its Jest results come from that run:
+      # pull requests start from the results main saved last. Losing them costs
+      # time, not a check, so these steps may fail.
+      - name: Fetch that run's Jest reports
+        if: steps.repeat.outputs.repeat == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          run-id: ${{ steps.repeat.outputs.run }}
+          github-token: ${{ github.token }}
+          pattern: jest-results-*
+          path: jest-results
+          merge-multiple: true
+
+      - name: Keep the engine results
+        if: steps.repeat.outputs.repeat == 'true'
+        continue-on-error: true
+        uses: ./.github/actions/keep-jest-results
+        with:
+          name: engine-1
+          path: .jest-result-cache
+
+      - name: Keep the server results
+        if: steps.repeat.outputs.repeat == 'true'
+        continue-on-error: true
+        uses: ./.github/actions/keep-jest-results
+        with:
+          name: server-1
+          path: .jest-result-cache
+
+      - name: Keep the first web results
+        if: steps.repeat.outputs.repeat == 'true'
+        continue-on-error: true
+        uses: ./.github/actions/keep-jest-results
+        with:
+          name: web-1
+          path: .jest-result-cache
+
+      - name: Keep the second web results
+        if: steps.repeat.outputs.repeat == 'true'
+        continue-on-error: true
+        uses: ./.github/actions/keep-jest-results
+        with:
+          name: web-2
+          path: .jest-result-cache
+
+      - name: Keep the play results
+        if: steps.repeat.outputs.repeat == 'true'
+        continue-on-error: true
+        uses: ./.github/actions/keep-jest-results
+        with:
+          name: play-1
+          path: .jest-result-cache
+
+      - name: Keep the corpus results
+        if: steps.repeat.outputs.repeat == 'true'
+        continue-on-error: true
+        uses: ./.github/actions/keep-jest-results
+        with:
+          name: corpus
+          path: .jest-result-cache-corpus
 
   # ---------------------------------------------------------------
   # static-checks runs every short check on one runner, four at a time.
@@ -546,7 +609,7 @@ jobs:
           node scripts/jest/cached-tests.js --project unit
           --shard ${{ matrix.shard }}/${{ env.SHARDS }} --verify-hits 3
           ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--uncached' || '' }}
-          --report jest-results-unit.json
+          --report jest-results-${{ env.TEST_PACKAGE }}-${{ matrix.shard }}.json
           -- --ci --cacheDirectory=.jest-cache --maxWorkers=4
         env:
           JEST_EXCLUDE_PERF_SENSITIVE: 'true'
@@ -685,7 +748,7 @@ jobs:
         run: >-
           node scripts/jest/cached-tests.js --project unit --verify-hits 3
           ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--uncached' || '' }}
-          --report jest-results-unit.json
+          --report jest-results-play-1.json
           -- --ci --cacheDirectory=.jest-cache --maxWorkers=4
         env:
           TEST_PACKAGE: play

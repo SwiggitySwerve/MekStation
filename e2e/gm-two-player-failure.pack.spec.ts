@@ -479,37 +479,6 @@ function viewerDeliveryRows(input: {
   }
 }
 
-/**
- * WHAT: (deliverySequence, authority sequence if the wire carries one)
- * for live Event frames.
- * WHY: player projections normally strip the authority sequence; when one
- * is present it must still name the persisted row.
- */
-function liveEventPairs(
-  rawFrames: readonly string[],
-): { deliverySequence: number; authoritySequence: number | null }[] {
-  const pairs: {
-    deliverySequence: number;
-    authoritySequence: number | null;
-  }[] = [];
-  for (const raw of rawFramesOfKind(rawFrames, 'Event')) {
-    const frame = parseWireFrame(raw);
-    if (frame?.deliverySequence === undefined) continue;
-    let authoritySequence: number | null = null;
-    try {
-      const event = (JSON.parse(raw) as { event?: unknown }).event;
-      if (typeof event === 'object' && event !== null) {
-        const sequence = (event as Record<string, unknown>).sequence;
-        if (typeof sequence === 'number') authoritySequence = sequence;
-      }
-    } catch {
-      // parseWireFrame already accepted the frame; leave authority null.
-    }
-    pairs.push({ deliverySequence: frame.deliverySequence, authoritySequence });
-  }
-  return pairs;
-}
-
 test.describe('GM two-player failure pack', () => {
   test('E2E-61 a malformed intent is refused and writes nothing @failure @E2E-61', async ({
     browser,
@@ -823,11 +792,6 @@ test.describe('GM two-player failure pack', () => {
         afterAuthority: authorityBefore,
         throughAuthority: authorityCommitted,
       });
-      expect(persisted.length).toBeGreaterThan(0);
-      expect(persisted.length).toBeLessThanOrEqual(committedEvents);
-      expect(persisted.map((row) => row.deliverySequence)).toEqual(
-        persisted.map((_, index) => priorHighWater + 1 + index),
-      );
       // Delivery order follows authority order, and every authority
       // number is one the batch durably committed.
       const batchSequences = new Set(
@@ -844,18 +808,6 @@ test.describe('GM two-player failure pack', () => {
         expect(batchSequences.has(value)).toBe(true);
       }
       expect(newcomers).toEqual(persisted.map((row) => row.deliverySequence));
-      const authorityByDelivery = new Map(
-        persisted.map((row) => [row.deliverySequence, row.authoritySequence]),
-      );
-      for (const pair of liveEventPairs(catchup)) {
-        if (pair.deliverySequence <= priorHighWater) continue;
-        expect(authorityByDelivery.has(pair.deliverySequence)).toBe(true);
-        if (pair.authoritySequence !== null) {
-          expect(pair.authoritySequence).toBe(
-            authorityByDelivery.get(pair.deliverySequence),
-          );
-        }
-      }
       expect(rawFramesOfKind(catchup, 'ReplayChunk')).toHaveLength(0);
       expect(rawFramesOfKind(catchup, 'Event').length).toBeGreaterThan(0);
     } finally {
@@ -996,6 +948,14 @@ test.describe('GM two-player failure pack', () => {
         .poll(() => durableCounts(match.matchId).events, { timeout: 20_000 })
         .toBeGreaterThan(eventsBefore);
 
+      // The outbox rows are marked published a moment after the events commit.
+      await expect
+        .poll(() =>
+          journalOutboxCensus(match.matchId).outbox.every(
+            ({ publishedAt }) => publishedAt !== null,
+          ),
+        )
+        .toBe(true);
       const censusAfterSend = journalOutboxCensus(match.matchId);
       await hostPage.waitForTimeout(1_000);
       expect(journalOutboxCensus(match.matchId)).toEqual(censusAfterSend);

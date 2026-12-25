@@ -48,6 +48,7 @@ const ROWS: readonly (readonly [keyof ICounted, string])[] = [
   ['forces', 'Forces'],
   ['encounters', 'Encounters'],
   ['matches', 'Matches'],
+  ['replays', 'Replays'],
   ['windowRecords', 'Window Storage Records'],
 ];
 
@@ -187,6 +188,11 @@ export function ImportData({
             export file first, then every MekStation window closes and
             MekStation restarts.
           </p>
+          {state.incoming.replays === 0 && state.current.replays > 0 && (
+            <Notice tone="info">
+              The file holds no replays, so the ones on this computer stay.
+            </Notice>
+          )}
           {state.soloCampaigns > 0 && (
             <Notice tone="info">
               Solo campaigns you can play on this computer after the import:{' '}

@@ -1,28 +1,4 @@
-import type { IGameState, IToHitModifier } from '@/types/gameplay';
-
-import { iNarcHomingModifier } from '@/utils/gameplay/designatorMarkers';
-
-import type { IWeapon } from '../../ai/types';
-
 export { isFlightPathAffectedByINarcECM } from '@/utils/gameplay/missileGuidance';
-
-export function iNarcHomingToHitModifier(options: {
-  attackerTeamId?: string;
-  targetINarcedBy: readonly string[];
-  targetEcmProtected?: boolean;
-  weapon: IWeapon;
-  ammoState?: IGameState['units'][string]['ammoState'];
-}): IToHitModifier | null {
-  return iNarcHomingModifier({
-    attackerTeamId: options.attackerTeamId,
-    homingTeams: options.targetINarcedBy,
-    targetEcmProtected: options.targetEcmProtected,
-    weapon: options.weapon,
-    ammoState: options.ammoState,
-  });
-}
-
-export { iNarcHaywireModifier as iNarcHaywireToHitModifier } from '@/utils/gameplay/designatorMarkers';
 
 // Preserve the runner API while all live callers use the same C3 network.
 export {

@@ -12,12 +12,14 @@
 //  4. the push leaves main's saved Jest results usable. Pull requests start
 //     from the results main saved last, so after a change of the lockfile or the
 //     Jest config main runs once instead of every open pull request.
-// Then PR Checks turns its test jobs off for the push. Any doubt, a missing
+// Then PR Checks turns its test jobs off for the push and saves that run's Jest
+// results as main's (keep-jest-results.mjs). Any doubt, a missing
 // answer or an API error means the push is checked in full. The daily run and
 // manual runs never ask.
 //
 // Usage: node scripts/ci/tested-tree.mjs name    prints `name=...` (GITHUB_OUTPUT)
 //        node scripts/ci/tested-tree.mjs repeat  prints `repeat=true|false`
+//                                                 and, when true, `run=<run id>`
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -39,7 +41,7 @@ const passed = (run, event) =>
   run.status === 'completed' &&
   run.conclusion === 'success';
 
-/** `{ repeat, reason }`; `api(path)` returns the parsed GitHub answer. */
+/** `{ repeat, reason, run }`; `api(path)` returns the parsed GitHub answer. */
 export async function repeatsTestedRun(
   { event, ref, before, tree, parent, repo, changed },
   api,
@@ -70,7 +72,7 @@ export async function repeatsTestedRun(
     );
     if (!earlier.some((run) => run.head_sha === parent && passed(run, 'push')))
       return checkAll('PR Checks did not pass on the commit before it');
-    return { repeat: true, reason: tested.html_url };
+    return { repeat: true, reason: tested.html_url, run: tested.id };
   } catch (error) {
     return checkAll(`could not tell: ${error.message}`);
   }
@@ -122,6 +124,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         : `Checking everything: ${answer.reason}`,
     );
     output = `repeat=${answer.repeat}`;
+    if (answer.repeat) output += `\nrun=${answer.run}`;
   }
   console.log(output);
   if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, `${output}\n`);
