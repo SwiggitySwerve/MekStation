@@ -34,6 +34,10 @@ import {
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { isTrooperLocation } from '@/utils/gameplay/infantry/smallUnitLocations';
 
+// =============================================================================
+// Projection Inputs
+// =============================================================================
+
 /**
  * Campaign extension fields the inventory projection reads. All
  * optional — a campaign with no battles fought has none of them, and
@@ -48,6 +52,10 @@ export interface IInventoryProjectionSources {
 
 /** Campaign narrowed to the projection's read surface. */
 export type ICampaignForInventory = ICampaign & IInventoryProjectionSources;
+
+// =============================================================================
+// Repair Bay Projection
+// =============================================================================
 
 /** Terminal tickets stay in history only while their source can still be replayed. */
 export function projectRepairBay(
@@ -69,6 +77,10 @@ export function projectRepairBay(
     status: ticket.status,
   }));
 }
+
+// =============================================================================
+// Salvage Bay Projection
+// =============================================================================
 
 /**
  * Map an `ISalvageCandidate` disposition onto the frozen two-value bay
@@ -102,6 +114,10 @@ function projectSalvageBay(
   }));
 }
 
+// =============================================================================
+// Medical Bay Projection
+// =============================================================================
+
 /**
  * Map a roster entry's `CampaignPilotStatus` onto the frozen injury
  * level. `Active` pilots are not injured and never enter the bay.
@@ -111,6 +127,9 @@ function mapInjuryLevel(
 ): IMedicalBayItem['injuryLevel'] {
   switch (status) {
     case CampaignPilotStatus.Wounded:
+      // A wounded pilot's severity scales with wound count at the
+      // caller; the base mapping treats Wounded as `light`/`serious`
+      // via the wound count refinement in `projectMedicalBay`.
       return 'light';
     case CampaignPilotStatus.Critical:
       return 'critical';
@@ -174,6 +193,10 @@ function projectMedicalBay(
   return items;
 }
 
+// =============================================================================
+// Summary
+// =============================================================================
+
 /** Repair rows and every caller's totals share the same projection owner. */
 export function summarizeRepairBay(
   repairBay: readonly IRepairBayItem[],
@@ -204,6 +227,10 @@ function buildSummary(
     pilotsInMedical: medicalBay.length,
   };
 }
+
+// =============================================================================
+// Projection Entry Point
+// =============================================================================
 
 /**
  * Project an `ICampaignInventory` from a campaign's post-battle state.
