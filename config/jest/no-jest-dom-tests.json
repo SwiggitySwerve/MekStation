@@ -2827,6 +2827,7 @@
   "packages/server/src/lib/multiplayer/server/__tests__/sealedDetonation.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/sealedPicks.privacy.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/secretDemolition.test.ts",
+  "packages/server/src/lib/multiplayer/server/__tests__/secretGhostTargets.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/serializedIntentExecutor.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/serverMatchLifecycle.modelCheck.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/shadowOutcomeSuppression.test.ts",

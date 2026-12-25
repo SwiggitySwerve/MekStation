@@ -1,70 +1,13 @@
 import { useId, type ReactElement } from 'react';
 
-import {
-  getArmorStatusColor,
-  getTorsoFrontStatusColor,
-  getTorsoRearStatusColor,
-  lightenColor,
-} from '@/utils/armor/armorColors';
+import { lightenColor } from '@/utils/armor/armorColors';
 
 import type { LocationContentProps } from './LocationTypes';
 
+import { getArmorFaceStatus } from './armorFaceStatus';
 import { ProgressRing } from './LocationRenderer';
 
 type ArmorPosition = LocationContentProps['pos'];
-
-function getFillPercent(value: number, maximum: number): number {
-  return maximum > 0 ? Math.min(100, Math.max(0, (value / maximum) * 100)) : 0;
-}
-
-function getSplitArmorPercents({
-  current,
-  maximum,
-  rear = 0,
-  showRear,
-}: {
-  current: number;
-  maximum: number;
-  rear?: number;
-  showRear: boolean;
-}): { frontPercent: number; rearPercent: number } {
-  const expectedFrontMax = showRear ? Math.round(maximum * 0.75) : maximum;
-  const expectedRearMax = showRear ? Math.round(maximum * 0.25) : 1;
-
-  return {
-    frontPercent: getFillPercent(current, expectedFrontMax),
-    rearPercent: getFillPercent(rear, expectedRearMax),
-  };
-}
-
-function getNeonLocationColors({
-  current,
-  maximum,
-  rear,
-  showRear,
-}: {
-  current: number;
-  maximum: number;
-  rear: number;
-  showRear: boolean;
-}): {
-  frontColor: string;
-  rearColor: string;
-  glowColor: string;
-  fillOpacity: number;
-} {
-  const frontColor = showRear
-    ? getTorsoFrontStatusColor(current, maximum)
-    : getArmorStatusColor(current, maximum);
-  const rearColor = getTorsoRearStatusColor(rear, maximum);
-
-  return {
-    frontColor,
-    rearColor,
-    glowColor: frontColor,
-    fillOpacity: 0.35,
-  };
-}
 
 function getNeonSections(
   pos: ArmorPosition,
@@ -323,19 +266,8 @@ export function NeonLocationContent({
 }: LocationContentProps): ReactElement {
   const { current, maximum, rear = 0 } = data;
   const centerX = pos.x + pos.width / 2;
-  const { frontPercent, rearPercent } = getSplitArmorPercents({
-    current,
-    maximum,
-    rear,
-    showRear,
-  });
-  const { frontColor, rearColor, glowColor, fillOpacity } =
-    getNeonLocationColors({
-      current,
-      maximum,
-      rear,
-      showRear,
-    });
+  const { frontPercent, rearPercent, frontColor, rearColor } =
+    getArmorFaceStatus({ current, maximum, rear, showRear });
   const sections = getNeonSections(pos, showRear);
 
   return (
@@ -345,8 +277,8 @@ export function NeonLocationContent({
         current={showRear ? current + rear : current}
         maximum={maximum}
         marker={label + '-total'}
-        glowColor={glowColor}
-        fillOpacity={fillOpacity}
+        glowColor={frontColor}
+        fillOpacity={0.35}
         isSelected={isSelected}
         isHovered={isHovered}
       />
@@ -370,7 +302,7 @@ export function NeonLocationContent({
           label={label}
           current={current}
           centerX={centerX}
-          glowColor={glowColor}
+          glowColor={frontColor}
           frontPercent={frontPercent}
           isHovered={isHovered}
           sections={sections}

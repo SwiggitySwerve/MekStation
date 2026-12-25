@@ -51,7 +51,6 @@ export interface PhysicalAttackPreviewProps {
   showZweihanderToggle?: boolean;
   zweihanderTwoHanded?: boolean;
   onZweihanderTwoHandedChange?: (enabled: boolean) => void;
-  id?: string;
 }
 
 const HIT_TABLE_LABELS: Record<PhysicalHitTable, string> = {
@@ -129,7 +128,6 @@ export function PhysicalAttackPreview({
   showZweihanderToggle = false,
   zweihanderTwoHanded = false,
   onZweihanderTwoHandedChange,
-  id = PHYSICAL_ATTACK_PREVIEW_ID,
 }: PhysicalAttackPreviewProps): React.ReactElement {
   const blows = blowsOfOrder(attackInput, limb).map((blow) => ({
     blow,
@@ -149,7 +147,7 @@ export function PhysicalAttackPreview({
 
   return (
     <section
-      id={id}
+      id={PHYSICAL_ATTACK_PREVIEW_ID}
       className="bg-surface-raised border-border-theme-subtle flex flex-col gap-2 rounded border p-2"
       aria-label="Physical attack preview"
       data-testid="physical-attack-preview"

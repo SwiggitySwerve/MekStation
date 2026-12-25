@@ -17,6 +17,9 @@ const SERVER_RUNTIME_BUNDLES = Object.freeze({
   multiplayerRuntime: Object.freeze({
     entry: 'packages/server/src/lib/server/customServerRuntime.ts',
     output: 'multiplayer-runtime.cjs',
+    // A file of its own: Node keeps an inline map this large in memory from
+    // the start, and reads a separate one only to print a stack trace.
+    map: 'multiplayer-runtime.cjs.map',
   }),
 });
 

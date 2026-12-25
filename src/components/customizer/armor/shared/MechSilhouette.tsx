@@ -17,12 +17,4 @@ export { TRIPOD_SILHOUETTE } from './MechSilhouette.tripod';
 
 export { FIGHTER_SILHOUETTE } from './MechSilhouette.fighter';
 
-export {
-  LOCATION_LABELS,
-  QUAD_LOCATION_LABELS,
-  FIGHTER_LOCATION_LABELS,
-  TRIPOD_LOCATION_LABELS,
-  getLocationLabel,
-} from './MechSilhouette.labels';
-
 export { getLocationCenter, hasTorsoRear } from './MechSilhouette.utils';

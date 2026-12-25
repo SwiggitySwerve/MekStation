@@ -206,15 +206,59 @@ export function getVariantStyle(
   }
 }
 
-/**
- * Status color mappings for legend
- */
-const LEGEND_COLORS = {
-  healthy: ARMOR_STATUS.HEALTHY.color,
-  moderate: ARMOR_STATUS.MODERATE.color,
-  low: ARMOR_STATUS.LOW.color,
-  critical: ARMOR_STATUS.CRITICAL.color,
-};
+/** The four armor health swatches: colour and the share of the maximum. */
+const LEGEND_SWATCHES = [
+  { ...ARMOR_STATUS.HEALTHY, before: '', after: '%+' },
+  { ...ARMOR_STATUS.MODERATE, before: '', after: '%+' },
+  { ...ARMOR_STATUS.LOW, before: '', after: '%+' },
+  {
+    color: ARMOR_STATUS.CRITICAL.color,
+    min: ARMOR_STATUS.LOW.min,
+    before: '<',
+    after: '%',
+  },
+];
+
+/** The armor health swatches in the look of one diagram style. */
+export function ArmorLegendSwatches({
+  dotClass,
+  dotStyle,
+  textClass,
+  joined = false,
+}: {
+  dotClass: string;
+  dotStyle?: (color: string) => React.CSSProperties;
+  textClass: string;
+  /**
+   * Draw number and sign as one text. The browser spaces the two forms a
+   * fraction of a pixel apart, and each legend keeps the form it has.
+   */
+  joined?: boolean;
+}): React.ReactElement {
+  return (
+    <>
+      {LEGEND_SWATCHES.map(({ color, min, before, after }) => (
+        <div key={color} className="flex items-center gap-1.5">
+          <div
+            className={dotClass}
+            style={{ backgroundColor: color, ...dotStyle?.(color) }}
+          />
+          <span className={textClass}>
+            {joined ? (
+              `${before}${Math.round(min * 100)}${after}`
+            ) : (
+              <>
+                {before}
+                {Math.round(min * 100)}
+                {after}
+              </>
+            )}
+          </span>
+        </div>
+      ))}
+    </>
+  );
+}
 
 /**
  * Render legend items with variant styling
@@ -234,26 +278,12 @@ export function VariantLegend({
 
   return (
     <div className="mt-4 flex items-center justify-center gap-3 text-xs">
-      {Object.entries(LEGEND_COLORS).map(([status, color]) => (
-        <div key={status} className="flex items-center gap-1.5">
-          <div
-            className={style.legendDotClass}
-            style={{
-              backgroundColor: color,
-              ...(style.legendDotStyle?.(color) || {}),
-            }}
-          />
-          <span className={style.legendTextClass}>
-            {status === 'healthy'
-              ? `${Math.round(ARMOR_STATUS.HEALTHY.min * 100)}%+`
-              : status === 'moderate'
-                ? `${Math.round(ARMOR_STATUS.MODERATE.min * 100)}%+`
-                : status === 'low'
-                  ? `${Math.round(ARMOR_STATUS.LOW.min * 100)}%+`
-                  : `<${Math.round(ARMOR_STATUS.LOW.min * 100)}%`}
-          </span>
-        </div>
-      ))}
+      <ArmorLegendSwatches
+        dotClass={style.legendDotClass}
+        dotStyle={style.legendDotStyle}
+        textClass={style.legendTextClass}
+        joined
+      />
       {showUnallocated && isNeonOrTactical && (
         <>
           <div className="bg-surface-raised h-3 w-px" />

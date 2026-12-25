@@ -100,7 +100,7 @@ win:
   signExecutable: false
 
 nsis:
-  # Copies matches out of the old install folder before an update removes it.
+  # Copies matches and replays out of the old install folder before an update removes it.
   include: installer/preserve-matches.nsh
   oneClick: false
   perMachine: false
