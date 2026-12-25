@@ -40,6 +40,7 @@ import {
   TerrainPreset,
   VictoryConditionType,
 } from '@/types/encounter';
+import { extremeTemperature } from '@/types/gameplay/EnvironmentalConditions';
 import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
 /**
@@ -176,9 +177,9 @@ const WEATHER: Readonly<
 };
 
 /**
- * The scenario's light, weather, wind, gravity and air, as the battle uses
- * them. Its temperatures are never extreme enough to matter. The old 'dense',
- * 'toxic' and 'tainted' pressures of offers made earlier do nothing in battle.
+ * The scenario's light, weather, wind, gravity, air and temperature, as the
+ * battle uses them. Offers made earlier drew temperatures that are never
+ * extreme, and their 'dense', 'toxic' and 'tainted' pressures do nothing.
  */
 export function battleConditionsOf({
   light,
@@ -187,6 +188,7 @@ export function battleConditionsOf({
   gravity = 1,
   atmosphere,
   taint,
+  temperature,
 }: IScenarioConditions): IEnvironmentalConditions {
   return battleConditions({
     ...(light && { light }),
@@ -197,6 +199,7 @@ export function battleConditionsOf({
       ATMOSPHERE_OPTIONS.find(({ value }) => value === atmosphere)?.value ??
       'standard',
     ...(taint && { taint }),
+    temperature: extremeTemperature(temperature),
   });
 }
 
