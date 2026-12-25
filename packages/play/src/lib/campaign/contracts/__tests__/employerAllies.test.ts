@@ -76,15 +76,37 @@ it.each([
   }
 });
 
-it('sends none without agreed terms, nor where a unit could not breathe', () => {
+it('sends none without agreed terms', () => {
   expect(draw(contract('Integrated', null))).toEqual([]);
-  for (const atmosphere of ['vacuum', 'trace'] as const)
-    expect(
-      draw(contract('Integrated'), undefined, {
-        atmosphere,
-      } as IScenarioConditions),
-    ).toEqual([]);
 });
+
+it.each([CombatRole.FRONTLINE, CombatRole.PATROL])(
+  'sends a %s force only what survives on an airless world',
+  (role) => {
+    const year = 3131;
+    const needAir = new Set(
+      factionForceEntries('TD', year).flatMap((entry) =>
+        entry.needsAir ? [entry.sourceUnitId] : [],
+      ),
+    );
+    // One draw from each half percent of the table.
+    const dying = (atmosphere: IScenarioConditions['atmosphere']) =>
+      Array.from({ length: 200 }, (_, at) => {
+        const sent = drawEmployerAllies(
+          mercenaries,
+          { ...contract('House'), employerId: 'Tortuga Dominions' },
+          { role, conditions: { atmosphere } as IScenarioConditions },
+          new Date(Date.UTC(year, 0, 6)),
+          () => at / 200,
+        );
+        expect(sent).toHaveLength(1);
+        return sent[0];
+      }).filter(({ unitRef }) => needAir.has(unitRef));
+    expect(dying('standard')).not.toEqual([]);
+    expect(dying('trace')).toEqual([]);
+    expect(dying('vacuum')).toEqual([]);
+  },
+);
 
 it('finds the allies of the battle an encounter was opened for', () => {
   const allies = [{ unitRef: 'griffin-grf-1n', name: 'Griffin GRF-1N' }];
