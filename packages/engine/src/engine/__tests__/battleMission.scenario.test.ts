@@ -5,8 +5,14 @@
  */
 import type { BattleMissionKind } from '@/types/scenario/BattleMission';
 
-import { type DuelSide, GameEventType, GameSide } from '@/types/gameplay';
+import {
+  type DuelSide,
+  GameEventType,
+  GameSide,
+  TerrainType,
+} from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState';
+import { createMinimalGrid } from '@/utils/gameplay/sessionTerrain';
 
 import { createLiveBattleEngine } from '../createLiveBattleEngine';
 import { adapted, pilot } from './catalogBattle';
@@ -63,5 +69,36 @@ describe('a mission played by the computer', () => {
     expect(folded.result).toEqual(currentState.result);
     expect(folded.objectives).toEqual(currentState.objectives);
     expect(folded.victoryPoints).toEqual(currentState.victoryPoints);
+  });
+
+  // Wheels cannot enter woods, and the one gap is on the far side of the map.
+  it('drives a convoy around woods it cannot cross', () => {
+    const TRUCK = 'vehicles/Flatbed Truck';
+    const trucks = ['t1', 't2', 't3', 't4'];
+    const open = createMinimalGrid(8);
+    const hexes = new Map(open.hexes);
+    hexes.forEach((hex, key) => {
+      const { q, r } = hex.coord;
+      if (r === 0 && q < 7)
+        hexes.set(key, { ...hex, terrain: TerrainType.HeavyWoods });
+    });
+    const { events, currentState } = createLiveBattleEngine({
+      mapRadius: 8,
+      turnLimit: 12,
+      seed: 7,
+      grid: { ...open, hexes },
+      mission: { kind: 'convoy', attacker: 'opponent', convoy: trucks },
+    }).runToCompletion(
+      [adapted(TRUCK, GameSide.Player, 'p1')],
+      trucks.map((id) => adapted(TRUCK, GameSide.Opponent, id)),
+      [
+        pilot('p1', GameSide.Player),
+        ...trucks.map((id) => pilot(id, GameSide.Opponent)),
+      ],
+    );
+    expect(currentState.result?.winner).toBe(GameSide.Opponent);
+    expect(
+      events.filter(({ type }) => type === GameEventType.UnitRetreated).length,
+    ).toBeGreaterThanOrEqual(3);
   });
 });

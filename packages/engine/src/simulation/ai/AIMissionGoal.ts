@@ -10,7 +10,7 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { hexDistance, keyToCoord } from '@/utils/gameplay/hexMath';
+import { coordToKey, hexDistance, keyToCoord } from '@/utils/gameplay/hexMath';
 import {
   canHoldPoint,
   CONTROL_RADIUS,
@@ -18,9 +18,16 @@ import {
 } from '@/utils/gameplay/objectives/battleMission';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
+import type { WayOut } from './AIWayOut';
+
 export type MissionGoal =
   | { readonly hex: IHexCoordinate }
-  | { readonly edge: 'north' | 'south'; readonly mapRadius: number };
+  | {
+      readonly edge: 'north' | 'south';
+      readonly mapRadius: number;
+      /** What each hex is from the edge for this unit; absent, its row counts. */
+      readonly way?: WayOut;
+    };
 
 /** An enemy this near a point can stand at it next turn. */
 const THREAT_RANGE = 6;
@@ -32,11 +39,20 @@ const THREAT_RANGE = 6;
 const HEX_WEIGHT = 400;
 const EDGE_WEIGHT = 1500;
 
-/** How many hexes a spot is from where the unit wants to be. */
+/** Farther than any way out, for a hex that has none. */
+const NO_WAY = 10_000;
+
+/**
+ * How far a spot is from where the unit wants to be: in hexes from a point, in
+ * movement points from an edge.
+ */
 export function goalDistance(goal: MissionGoal, at: IHexCoordinate): number {
   if ('hex' in goal)
     return Math.max(0, hexDistance(at, goal.hex) - CONTROL_RADIUS);
-  return goal.edge === 'north' ? at.r + goal.mapRadius : goal.mapRadius - at.r;
+  const rows =
+    goal.edge === 'north' ? at.r + goal.mapRadius : goal.mapRadius - at.r;
+  if (!goal.way) return rows;
+  return goal.way.get(coordToKey(at)) ?? NO_WAY + rows;
 }
 
 export function missionGoalScore(

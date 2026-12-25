@@ -44,6 +44,7 @@ import {
   resolveTierParameters,
 } from './AITierRegistry';
 import { priceWalls } from './AIWalls';
+import { withWayOut } from './AIWayOut';
 import { collectWeaponModes } from './AIWeaponModeSelector';
 import { applyHeatBudget, AttackAI } from './AttackAI';
 import {
@@ -195,7 +196,7 @@ export class BotPlayer implements IAIPlayer {
    * it and never touch combat resolution.
    */
   playMovementPhase(
-    unit: IAIUnitState,
+    mover: IAIUnitState,
     grid: IHexGrid,
     capability: IMovementCapability,
     allUnits?: readonly IAIUnitState[],
@@ -203,9 +204,10 @@ export class BotPlayer implements IAIPlayer {
     advancedContext?: IAIAdvancedContext,
     movementContext?: IMovementCostContext,
   ): IMovementEvent | null {
-    if (unit.destroyed) {
+    if (mover.destroyed) {
       return null;
     }
+    const unit = withWayOut(mover, grid, capability, movementContext);
 
     // Per `add-ai-objective-awareness` (A3b) design D3: a capture- or
     // hold-role unit already standing ON its objective hex stays planted —
