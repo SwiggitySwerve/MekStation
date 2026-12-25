@@ -19,10 +19,8 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { AUTO_EJECT_OFF } from './autoEjectOff';
 import { isRepresentedAerospaceAirborne } from './combatAirborne';
-import {
-  PILOT_DEATH_WOUND_THRESHOLD,
-  resolvePilotConsciousnessCheck,
-} from './damage';
+import { PILOT_DEATH_WOUND_THRESHOLD } from './damage/constants';
+import { resolvePilotConsciousnessCheck } from './damage/pilot';
 import { defaultD6Roller, roll2d6, type D6Roller } from './diceTypes';
 import { createPilotHitEvent, createUnitEjectedEvent } from './gameEvents';
 import { hexNeighbor } from './hexMath';
