@@ -121,6 +121,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
   const { surface, show, setCommit } = panels;
   const { panel, activeId: active, focusedId } = surface;
   const { currentState } = session;
+  const finished = currentState.status === GameStatus.Completed;
   const passReason = attackPassReason(currentState, active, playerSide);
   const items = useGameplaySelector(
     (state) => state.movementIntent.items.length,
@@ -187,6 +188,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
         desktop: !compact,
         gmTools: view.shellMode === 'gm',
         serverMode: view.serverBattle?.mode,
+        finishedSideNames: finished ? view.serverBattle?.sideNames : undefined,
         commandGate: view.commandGate,
         fullscreen: game.fullscreen,
         directSummaryId: direct ? summaryId : undefined,
@@ -201,6 +203,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
       <div
         className={styles.battle}
         data-battle-root
+        data-finished={finished || undefined}
         data-testid={compact ? 'compact-battle' : 'desktop-battle'}
         data-focus-unit={focusedId ?? undefined}
         data-panel={panel ?? undefined}

@@ -91,13 +91,19 @@ function relativeFrame(
   };
 }
 
-/** A visible minimap displaces labels without changing the camera fit. */
+/** The finished result and inspector are siblings of the map. Their
+ * footprints, like the minimap's, move labels without fitting the camera. */
+function labelOverlays(root: Element) {
+  const scope = root.closest('[data-battle-root][data-finished]') ?? root;
+  return scope.querySelectorAll(LABEL_INSET_SELECTOR);
+}
+
 export function measureLabelInsets(
   root: Element,
   viewport: { readonly left: number; readonly top: number },
   controls: readonly ViewportFrame[],
 ): readonly ViewportFrame[] {
-  const overlays = Array.from(root.querySelectorAll(LABEL_INSET_SELECTOR))
+  const overlays = Array.from(labelOverlays(root))
     .filter((el) => el.getAttribute('aria-hidden') !== 'true')
     .map((el) => relativeFrame(el, viewport));
   return overlays.length ? [...controls, ...overlays] : controls;
@@ -139,7 +145,15 @@ export function observeFitInsets(
     sizes?.disconnect();
     children?.disconnect();
     children?.observe(root, { childList: true });
-    for (const overlay of root.querySelectorAll(LABEL_INSET_SELECTOR)) {
+    const battle = root.closest('[data-battle-root]');
+    if (battle) {
+      children?.observe(battle, {
+        attributeFilter: battle.hasAttribute('data-finished')
+          ? ['data-finished', 'data-panel']
+          : ['data-finished'],
+      });
+    }
+    for (const overlay of labelOverlays(root)) {
       sizes?.observe(overlay);
       // The overview can yield or move below the phase pill at the same size.
       children?.observe(overlay, { attributeFilter: ['aria-hidden', 'style'] });

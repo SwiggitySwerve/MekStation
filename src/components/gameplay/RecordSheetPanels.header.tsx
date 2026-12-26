@@ -7,12 +7,13 @@ import React from 'react';
 import { GameSide } from '@/types/gameplay';
 
 import { useBattleSides } from './battleSidesContext';
+import { useBattleSurface } from './compactBattle/BattleSurface';
 import {
   SHEET_DAMAGE_CHIP,
   SHEET_NUMBER,
   SHEET_TONE,
 } from './RecordSheetPanels.styles';
-import { EXTRA_SIDE_LOOKS, isExtraSide, sideName } from './sideLook';
+import { EXTRA_SIDE_LOOKS, isExtraSide, lobbySideName } from './sideLook';
 
 // Kebab-slug form used to detect when the designation is just
 // the unit name again in slug or verbatim form (re-audit VD-08: the rail
@@ -94,6 +95,7 @@ function sideBadgeClasses(side: GameSide): readonly [string, string] {
 
 function SideBadge({ side }: { readonly side: GameSide }): React.ReactElement {
   const sides = useBattleSides();
+  const names = useBattleSurface()?.finishedSideNames;
   const [badge, dot] = sideBadgeClasses(side);
   return (
     <span
@@ -102,7 +104,7 @@ function SideBadge({ side }: { readonly side: GameSide }): React.ReactElement {
       data-side={side}
     >
       <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dot}`} />
-      {sideName(side, sides)}
+      {lobbySideName(side, sides, names)}
     </span>
   );
 }

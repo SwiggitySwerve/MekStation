@@ -48,6 +48,7 @@ export function BattlePanelContent({
   const { view, dock, passControl, inspectSheet, fullscreen } = game;
   const { compact, controls, session } = view;
   const { currentState } = session;
+  const finished = currentState.status === GameStatus.Completed;
   const {
     surface,
     closeButton,
@@ -106,7 +107,9 @@ export function BattlePanelContent({
       id="compact-battle-panel"
       data-testid="compact-panel"
       data-battle-panel={panel ?? undefined}
-      data-finished={currentState.status === GameStatus.Completed || undefined}
+      data-map-label-inset={
+        (finished && (panel === 'unit' || panel === 'roster')) || undefined
+      }
       data-round-commit={quick || undefined}
       data-map-section={panel === 'map' ? surface.mapSection : undefined}
     >
@@ -151,6 +154,28 @@ export function BattlePanelContent({
                 <span>{view.eventActorLookup[named]}</span>
               )}
             </>
+          )}
+          {finished && panel === 'unit' && (
+            <button
+              type="button"
+              className={styles.jumpArmor}
+              onClick={() => {
+                const body = scrollBody.current;
+                const armor =
+                  body?.querySelector<HTMLElement>('[data-armor-table]');
+                if (!body || !armor) return;
+                // Scroll only the sheet. scrollIntoView also scrolls the
+                // clipped panel and takes its close button off screen.
+                body.scrollTop +=
+                  armor.getBoundingClientRect().top -
+                  body.getBoundingClientRect().top -
+                  6;
+                armor.focus({ preventScroll: true });
+              }}
+            >
+              Armor{' '}
+              <AppIcon name="arrow-down" size="inline" aria-hidden="true" />
+            </button>
           )}
           {!movement && (
             <button
@@ -273,6 +298,9 @@ export function BattlePanelContent({
           )}
         <div hidden={panel !== 'roster'} className={styles.roster}>
           {roster}
+          {finished && currentState.battleMorale && (
+            <div className={styles.moraleCaption}>Morale</div>
+          )}
           {/* The pill that opens this list cuts long text off. Below the list: on a
               short screen the units and their morale fill the panel. */}
           <p data-testid="battle-goal-full">
@@ -282,7 +310,7 @@ export function BattlePanelContent({
           {controls.arrival && (
             <ArrivalOrders arrival={controls.arrival} onPick={dismiss} />
           )}
-          {!compact && panel === 'roster' && (
+          {!finished && !compact && panel === 'roster' && (
             <p>
               {passReason ?? turnInstruction(currentState, viewerSideOf(view))}
             </p>

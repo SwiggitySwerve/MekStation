@@ -18,6 +18,24 @@ import {
 
 const DESKTOP = { width: 1440, height: 900 };
 
+async function expectClearUnitNames(page: Page, roster: boolean) {
+  const labels = page.getByTestId('tabletop-label');
+  await expect(labels).toHaveCount(2);
+  await expect(async () => {
+    await expectNoOverlap(
+      [
+        { label: 'Result', locator: page.getByTestId('match-result') },
+        ...(roster ? [{ label: 'Roster', locator: battlePanel(page) }] : []),
+        ...[0, 1].map((i) => ({
+          label: 'Unit ' + i,
+          locator: labels.nth(i).locator(':scope > g > rect').first(),
+        })),
+      ],
+      'Map names',
+    );
+  }).toPass({ timeout: 2000 });
+}
+
 async function checkRoster(
   page: Page,
   unit: string,
@@ -39,9 +57,14 @@ async function checkRoster(
   const name = panel.getByTestId('record-sheet-unit-name');
   if (await panel.isVisible()) await closeBattlePanel(page);
   const activate = phoneViewport ? 'tap' : 'click';
+  await expectClearUnitNames(page, false);
+  await expect(battlePhase(page).getByText('Inspect Units')).toBeVisible();
   await battlePhase(page)[activate]();
   await expect(ally).toHaveAccessibleName(new RegExp(unit));
   await expectReadableRoster(page);
+  await expectClearUnitNames(page, true);
+  await expect(panel.getByText('Morale', { exact: true })).toBeVisible();
+  await expect(panel).not.toContainText('Battle complete.');
   const unitId = (await ally.getAttribute('data-testid'))!.slice(
     'rail-unit-'.length,
   );
@@ -80,6 +103,7 @@ async function checkRoster(
   const badge = panel.getByTestId('record-sheet-side-badge');
   await expect(badge).toHaveAttribute('data-side', side!);
   await expect(badge).toHaveCSS('color', marker);
+  await expect(badge).toHaveText(side === 'player' ? 'Alpha' : 'Bravo');
   await expectNoOverlap(
     [
       { label: 'Unit details', locator: panel },
@@ -88,7 +112,24 @@ async function checkRoster(
     'Unit details at ' + width,
   );
   await expect(replay).toBeInViewport({ ratio: 1 });
-  await closeBattlePanel(page);
+  if (phoneViewport) {
+    await panel.getByRole('button', { name: 'Armor' })[activate]();
+    await expect(panel.getByTestId('location-armor-head')).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(replay).toBeInViewport({ ratio: 1 });
+    await expect(panel.getByTestId('compact-panel-close')).toBeInViewport({
+      ratio: 1,
+      timeout: 2000,
+    });
+    await page.screenshot({
+      path: info.outputPath(`armor-${unit}-${width}.png`),
+    });
+    await panel.getByTestId('compact-panel-close').tap();
+    await expect(panel).toBeHidden();
+  } else {
+    await closeBattlePanel(page);
+  }
 
   // Check every row's centre and Tab order, then toggle focus off with Enter.
   await expectBattleRoster(page);
