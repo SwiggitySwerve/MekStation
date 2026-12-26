@@ -25,6 +25,7 @@ import { phoenixHawkCuts } from './phoenixHawkCuts';
 import { refinedHipCuts } from './refinedHipCuts';
 import { refinedShoulderCuts } from './refinedShoulderCuts';
 import { valkyrieCuts } from './valkyrieCuts';
+import { vindicatorCuts } from './vindicatorCuts';
 import { waistTrimCuts } from './waistTrimCuts';
 import { warhammerLegCuts } from './warhammerLegCuts';
 import { warhammerShoulderCuts } from './warhammerShoulderCuts';
@@ -73,6 +74,7 @@ export function finalizeLimbCuts(
     griffinCuts,
     phoenixHawkCuts,
     valkyrieCuts,
+    vindicatorCuts,
     dervishTorsoCuts,
     cyclopsCuts,
   ])
