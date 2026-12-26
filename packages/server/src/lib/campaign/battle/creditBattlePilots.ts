@@ -2,9 +2,20 @@
 import type { IBattleOutcomePlan } from '@/lib/campaign/processors/planBattleOutcome';
 import type { getPilotRepository } from '@/services/pilots/PilotRepository';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
 import type { IPilot } from '@/types/pilot';
 
 import { planAutoAwards } from '@/lib/campaign/awards/planAutoAwards';
+
+/** The planner sees the same vault pilots during a trial and a settlement. */
+export function readBattlePilots(
+  repository: Pick<ReturnType<typeof getPilotRepository>, 'getById'>,
+  body: SerializedCampaignBody,
+): readonly IPilot[] {
+  return (body.rosterProjection?.pilots ?? []).flatMap(
+    ({ pilotId }) => repository.getById(pilotId) ?? [],
+  );
+}
 
 /**
  * Adds each pilot's record of the battle, and the awards it earned, evaluated

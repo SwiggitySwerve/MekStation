@@ -21,6 +21,7 @@ import {
   type IAutoAwardConfig,
   type IAwardGrantEvent,
 } from '@/types/campaign/awards/autoAwardTypes';
+import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { isCivilianRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
@@ -132,6 +133,17 @@ export function evaluateAutoAwards(input: IAutoAwardInput): IAwardGrantEvent[] {
     : roster;
   const pilotsByPilotId = buildPilotLookup(input.pilots);
 
+  // Repair keeps the one career entry under the campaign that earned it.
+  // A lost match also appears in processedBattleIds to prevent a late result.
+  const origins = new Set(
+    campaign.battleCorrections?.flatMap((change) =>
+      'repairOf' in change && change.repairOf
+        ? [change.repairOf.campaignId]
+        : [],
+    ),
+  );
+  const inherited = new Set(origins.size ? campaign.processedBattleIds : []);
+  for (const lost of lostBattleIds(campaign)) inherited.delete(lost);
   const allAwards = getAutoGrantableAwards();
   const events: IAwardGrantEvent[] = [];
   const currentDate =
@@ -150,7 +162,9 @@ export function evaluateAutoAwards(input: IAutoAwardInput): IAwardGrantEvent[] {
       currentDate,
       battles: (pilot?.battleRecords ?? []).filter(
         (record) =>
-          record.campaignId === campaign.id &&
+          (record.campaignId === campaign.id ||
+            (origins.has(record.campaignId) &&
+              inherited.has(record.matchId))) &&
           Date.parse(record.appliedOn) >= hired,
       ),
     };

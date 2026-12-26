@@ -14,13 +14,24 @@ import type { ICorrectableBattlesResponse } from '@/types/campaign/BattleCorrect
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { readNewestCampaignBackup } from '@/lib/campaign/authority/campaignBackupFiles';
+import { savedBody } from '@/lib/campaign/battle/campaignBattleCorrection';
 import { creditBattlePilots } from '@/lib/campaign/battle/creditBattlePilots';
 import { planCoopBattle } from '@/lib/campaign/coop/coopBattleResult';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { campaignPilotRecords } from '@/lib/campaign/personnel/campaignPilotRecords';
+import {
+  outcomeFixture,
+  unitDelta,
+} from '@/lib/campaign/processors/__tests__/planBattleOutcome.scenarios';
 import idHandler from '@/pages/api/campaigns/[id]';
 import correctionHandler from '@/pages/api/campaigns/[id]/battle-corrections';
+import sharedLogHandler from '@/pages/api/campaigns/[id]/shared-log';
+import {
+  campaignSaveNow,
+  readSaveBeforeBattle,
+} from '@/services/campaignPersistence/CampaignBattleSaves';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import {
   getSQLiteService,
@@ -250,6 +261,91 @@ const spare = (baseVersion: number, matchId = 'battle-1') => ({
     pilotHits: { 'unit-a': 1 },
   },
 });
+
+it.each(['backup', 'battle'])(
+  'reads a schema 1 %s with the damage and credit already earned',
+  async (source) => {
+    mockJournal = false;
+    await put(first().body);
+    await count(
+      outcomeFixture({
+        matchId: 'prior',
+        unitDeltas: [
+          unitDelta('unit-a', {
+            pilotRef: pilotId,
+            armorRemaining: { CT: 5, LT: 6 },
+          }),
+        ],
+      }),
+    );
+    const db = getSQLiteService().getDatabase();
+    // The original persisted envelope predates both authority fields. Let the
+    // production writers capture that row, without touching the kept copy.
+    db.prepare(`UPDATE campaigns SET schema_version = 1,
+    payload = json_remove(json_set(payload, '$.schemaVersion', 1), '$.instanceId', '$.authority')
+    WHERE id = ?`).run(ID);
+    const before = record();
+    expect(
+      before.body.unitCombatStates['unit-a']?.currentArmorPerLocation,
+    ).toEqual({ CT: 5, LT: 6 });
+    expect(before.body.rosterProjection?.pilots[0]?.campaignXpEarned).toBe(1);
+    if (source === 'backup') {
+      mockJournal = true;
+      expect(
+        (await call(sharedLogHandler, 'POST', { action: 'add' })).status,
+      ).toBe(200);
+    } else {
+      await count(lostBattle('battle-1'));
+    }
+    const kept =
+      source === 'backup'
+        ? readNewestCampaignBackup(db, ID)!.backup
+        : readSaveBeforeBattle(db, ID, 'battle-1')!;
+    expect(kept.record.schemaVersion).toBe(1);
+    expect(kept.record).not.toHaveProperty('instanceId');
+    expect(kept.record).not.toHaveProperty('authority');
+    const bytes = JSON.stringify(kept);
+    expect(savedBody(kept)).toEqual(before.body);
+    expect(JSON.stringify(kept)).toBe(bytes);
+    const restored =
+      source === 'backup'
+        ? await call(sharedLogHandler, 'POST', {
+            action: 'restore',
+            baseVersion: record().version,
+          })
+        : await call(correctionHandler, 'POST', spare(record().version));
+    expect(restored.status).toBe(200);
+    const after = record();
+    expect(after.instanceId).toBe(before.instanceId);
+    expect(after.body.unitCombatStates).toEqual(before.body.unitCombatStates);
+    expect(after.body.rosterProjection?.pilots).toEqual(
+      before.body.rosterProjection?.pilots,
+    );
+    expect(vaultPilot().career?.xp).toBe(1);
+  },
+);
+
+it.each(['current save', 'schema 1 replica'])(
+  'does not invent a missing source identity for a %s',
+  async (kind) => {
+    await put(first().body);
+    const save = campaignSaveNow(getSQLiteService().getDatabase(), ID)!;
+    const record = { ...save.record };
+    Reflect.deleteProperty(record, 'instanceId');
+    if (kind === 'schema 1 replica') {
+      record.schemaVersion = 1;
+      record.authority = {
+        role: 'replica',
+        sourceInstanceId: 'elsewhere',
+        grantId: 'grant',
+        scopes: ['campaign'],
+      };
+    }
+    expect(() => savedBody({ ...save, record })).toThrow(
+      'The save before the battle is damaged.',
+    );
+  },
+);
 
 describe.each([true, false])('with the campaign log %s', (journal) => {
   beforeEach(() => {

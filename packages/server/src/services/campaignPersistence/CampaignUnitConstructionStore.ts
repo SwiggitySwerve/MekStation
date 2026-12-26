@@ -27,6 +27,7 @@ import type { AssignedDesignUnit } from '@/types/campaign/AssignedDesign';
 import type { RosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
+import { logger } from '@/utils/logger';
 
 export interface ICampaignUnitConstruction {
   readonly campaignId: string;
@@ -268,6 +269,77 @@ export function writeCampaignUnitConstruction(
       digest,
     );
   })();
+}
+
+/**
+ * Plan once for the warning and the write. A later refit may have replaced
+ * the original, so a fallback must match the assignment kept with the save.
+ */
+export function repairDesigns(
+  db: Database.Database,
+  campaignId: string,
+  designs: Readonly<Record<string, readonly unknown[]>>,
+  units: readonly AssignedDesignUnit[],
+): {
+  readonly records: readonly ICampaignUnitConstruction[];
+  readonly missing: readonly string[];
+} {
+  // A damaged row can lose even its identity. Read both tables separately
+  // so the intact assignment still identifies the copy to recover.
+  const byUnit = (raw: readonly unknown[] | undefined) => {
+    const indexed = new Map<string, IRow>();
+    for (const row of (Array.isArray(raw) ? raw : []) as IRow[]) {
+      if (isNonEmpty(row?.unit_id)) indexed.set(row.unit_id, row);
+    }
+    return indexed;
+  };
+  const rows = byUnit(designs.campaign_unit_construction);
+  const expected = byUnit(designs.campaign_unit_assignment);
+  const records: ICampaignUnitConstruction[] = [];
+  const missing: string[] = [];
+  // The saved roster still names its design if both evidence tables were lost.
+  const assigned = new Map(
+    units.filter((unit) => unit.unitRef).map((unit) => [unit.unitId, unit]),
+  );
+  for (const unitId of new Set([
+    ...expected.keys(),
+    ...rows.keys(),
+    ...assigned.keys(),
+  ])) {
+    const row = rows.get(unitId);
+    const unit = assigned.get(unitId);
+    const digest = expected.get(unitId)?.digest ?? row?.digest;
+    const matchesRoster = (record: ICampaignUnitConstruction) =>
+      !unit || matchesAssignment(record, unit);
+    if (row && row.campaign_id === campaignId && row.digest === digest) {
+      try {
+        const record = toRecord(row);
+        assertValid(record);
+        if (matchesRoster(record)) {
+          records.push(record);
+          continue;
+        }
+      } catch (error) {
+        logger.warn('[CampaignRepair] a kept design was damaged', error);
+      }
+    }
+    try {
+      const original = readVerifiedAssignment(db, campaignId, unitId);
+      if (
+        original &&
+        matchesRoster(original.record) &&
+        (digest !== undefined ? original.digest === digest : !!unit)
+      ) {
+        assertValid(original.record);
+        records.push(original.record);
+        continue;
+      }
+    } catch (error) {
+      if (!(error instanceof CampaignUnitConstructionError)) throw error;
+    }
+    missing.push(unitId);
+  }
+  return { records, missing };
 }
 
 /** Where a unit's built-in copy stays after a refit replaced it. */

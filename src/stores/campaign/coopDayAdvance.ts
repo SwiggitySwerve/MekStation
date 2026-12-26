@@ -31,7 +31,10 @@ import {
 } from './campaignDayCommit';
 import { computeDays } from './campaignDayCompute';
 import { MAKE_ROOM, whatIsKept } from './campaignStorageFull';
-import { captureDayAdvanceSnapshot } from './dayAdvanceSnapshot';
+import {
+  captureDayAdvanceSnapshot,
+  matchesSavedDay,
+} from './dayAdvanceSnapshot';
 import { toastDayAlreadyAdvanced } from './hostClockTurn';
 import { readPilotsAfterLostDay } from './lostDayAwards';
 import { finishOwedDays } from './owedDayCommit';
@@ -146,7 +149,7 @@ async function saveDay(
     // The day is taken back, so nothing of it is left to save.
     persistence.restoreDirtyAfterRollback(false);
     failed({ kind: 'refused', code: refusalCode });
-    return { committed: false, reason: result.reason };
+    return { committed: false, reason: result.reason, refusalCode };
   }
   if (!sent || get().campaign?.id !== sent.id) {
     failed({ kind: 'unconfirmed' });
@@ -163,7 +166,9 @@ async function saveDay(
     keepQueuedOutcomes(set, get, sent.id, queued);
   }
   const live = get().campaign;
-  if (live?.id === sent.id && live.updatedAt === sent.updatedAt)
+  // A conflict explicitly rejected this write. Another window can save
+  // the same date and timestamp while committing a different change.
+  if (!result.isConflict && live && matchesSavedDay(live, sent))
     return { committed: true };
   failed(
     result.isConflict

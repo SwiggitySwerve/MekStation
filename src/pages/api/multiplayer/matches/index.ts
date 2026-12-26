@@ -16,7 +16,10 @@ import type {
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
-import { refuseCoopStartOnLifecycleCampaign } from '@/api-routes/campaignCoopLifecycleBlock';
+import {
+  refuseCoopStartOnDamagedCampaign,
+  refuseCoopStartOnLifecycleCampaign,
+} from '@/api-routes/campaignCoopLifecycleBlock';
 import { matchSocketUrl } from '@/api-routes/multiplayerMatchReplies';
 import { refuseNewerMatchData } from '@/api-routes/refuseNewerMatchData';
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
@@ -354,7 +357,11 @@ async function handler(
   // Fail closed before any match, seat or host exists (S1b; lifted by S6).
   if (
     body.coopCampaign &&
-    refuseCoopStartOnLifecycleCampaign(res, body.coopCampaign.campaignId)
+    (refuseCoopStartOnLifecycleCampaign(res, body.coopCampaign.campaignId) ||
+      (await refuseCoopStartOnDamagedCampaign(
+        res,
+        body.coopCampaign.campaignId,
+      )))
   ) {
     return;
   }
