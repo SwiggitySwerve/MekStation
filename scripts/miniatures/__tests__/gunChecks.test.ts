@@ -34,7 +34,7 @@ import { HELD, heldShares } from './bracketContact.test-support';
 import { box, surface } from './catapult.test-support';
 import { coveredWindows } from './cockpitWindow.test-support';
 import { fittedGuns } from './fittedGuns.test-support';
-import { customLoadouts } from './galleryGuns.test-support';
+import { customLoadouts, sameArmLoadouts } from './galleryGuns.test-support';
 import { jetPaths, type IJet } from './jetPaths.test-support';
 import { hiddenMuzzles, hiddenShare } from './muzzleView.test-support';
 import { sectionArmor } from './sectionArmor.test-support';
@@ -151,6 +151,24 @@ describe('the guns of a loadout', () => {
       ['stock', ['laser.s2']],
       ['custom rack', ['missile.lrm.s2.r10']],
     ]);
+  });
+
+  it('checks the second and third seats of each arm in ordinary and mixed orders', () => {
+    const rows = sameArmLoadouts(['ATM 12', 'LRM 5']);
+    for (const arm of [L.LEFT_ARM, L.RIGHT_ARM]) {
+      const names = rows
+        .filter(({ loadout }) => loadout.every((g) => g.location === arm))
+        .map(({ loadout }) => loadout.map((g) => g.name));
+      expect(names).toEqual(
+        expect.arrayContaining([
+          ['LRM 10', 'LRM 10'],
+          ['LRM 15', 'LRM 15', 'LRM 10'],
+          ['LRM 10', 'LRM 15', 'LRM 15'],
+          ['LRM 10', 'Large Laser', 'SRM 2', 'LRM 5'],
+          ['ATM 12', 'LRM 5'],
+        ]),
+      );
+    }
   });
 
   it('draws every custom loadout the models are checked with', () => {

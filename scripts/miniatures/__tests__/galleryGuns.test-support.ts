@@ -97,14 +97,10 @@ export function trianglesOnlyIn(
   });
 }
 
-export function checkOrdinaryGuns(
-  verifier: ReturnType<typeof createGalleryVerifier>,
-) {
+function ordinaryRows() {
+  const rows: { location: L; names: readonly string[] }[] = [];
   for (const [location, count] of sections) {
-    const check = (names: readonly string[]) => {
-      const issues = verifier.checkLoadout(row(location, names));
-      expect([location, names, issues]).toEqual([location, names, []]);
-    };
+    const add = (names: readonly string[]) => rows.push({ location, names });
     for (const [gun, slots] of [
       [laser, 1],
       ['Machine Gun', 1],
@@ -119,19 +115,19 @@ export function checkOrdinaryGuns(
       ['AC/5', 4],
     ] as const) {
       for (let n = 1; n <= Math.min(4, Math.floor(count / slots)); n++)
-        check(Array(n).fill(gun));
+        add(Array(n).fill(gun));
     }
     if (count >= 2) {
       const mixed = [laser, rack, 'Machine Gun'].slice(0, count);
-      check(mixed);
-      check(mixed.reverse());
+      add(mixed);
+      add([...mixed].reverse());
     }
     if (count < 8) continue;
     for (const third of ['SRM 2', rack, 'SRM 6', 'LRM 5', 'LRM 10']) {
       for (let i = 0; i < 3; i++) {
         const names = ['LRM 15', 'LRM 15'];
         names.splice(i, 0, third);
-        check(names);
+        add(names);
       }
     }
     for (const names of [
@@ -139,10 +135,36 @@ export function checkOrdinaryGuns(
       ['AC/5', 'PPC', laser],
       ['LRM 15', laser, rack, 'LRM 10'],
     ]) {
-      check(names);
-      check([...names].reverse());
+      add(names);
+      add([...names].reverse());
     }
     for (let mask = 0; mask < 16; mask++)
-      check([0, 1, 2, 3].map((i) => (mask & (1 << i) ? rack : laser)));
+      add([0, 1, 2, 3].map((i) => (mask & (1 << i) ? rack : laser)));
+  }
+  return rows;
+}
+
+/** Exercise the same second, third and fourth seats in the detailed face
+ * and contact checks as in the collision check. Include model-specific pairs
+ * on each arm, even when the two arms have different brackets. */
+export function sameArmLoadouts(...pairs: (readonly string[])[]) {
+  const arms = [L.LEFT_ARM, L.RIGHT_ARM];
+  return [
+    ...ordinaryRows().filter(
+      ({ location, names }) => arms.includes(location) && names.length > 1,
+    ),
+    ...arms.flatMap((location) => pairs.map((names) => ({ location, names }))),
+  ].map(({ location, names }) => ({
+    id: [location, ...names].join('/'),
+    loadout: row(location, names),
+  }));
+}
+
+export function checkOrdinaryGuns(
+  verifier: ReturnType<typeof createGalleryVerifier>,
+) {
+  for (const { location, names } of ordinaryRows()) {
+    const issues = verifier.checkLoadout(row(location, names));
+    expect([location, names, issues]).toEqual([location, names, []]);
   }
 }
