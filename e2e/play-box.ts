@@ -9,7 +9,7 @@ import {
   captureMatchCreation,
   pass,
 } from './helpers/gmTwoPlayerMatchFlow';
-import { closeDoor, openDoor } from './helpers/homeDoor';
+import { closeDoor, fillHomeAddress, openDoor } from './helpers/homeDoor';
 import { battlePhase } from './helpers/sharedBattle';
 import { playHidden } from './hidden-play';
 import {
@@ -91,7 +91,7 @@ async function run() {
     console.log('Home connection open', match.matchId);
     await friend.goto('/multiplayer');
     const join = friend.getByTestId('away-games');
-    await join.getByLabel('Address').fill(door.url);
+    await fillHomeAddress(join, door.url);
     await join.getByLabel('Code').fill(door.code);
     await join.getByLabel('Your Name').fill('Robin');
     const [game] = await Promise.all([
@@ -122,7 +122,9 @@ async function run() {
           });
       }),
     );
-    await game.waitForURL(door.url + '/multiplayer/lobby/' + match.roomCode);
+    await game.waitForURL(
+      `${door.url}/multiplayer/lobby/${match.roomCode}?game=${match.matchId}`,
+    );
     await phone.goto(door.url);
     if (scenario === 'code') {
       await phone

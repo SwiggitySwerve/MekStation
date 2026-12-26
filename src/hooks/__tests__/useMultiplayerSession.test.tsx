@@ -75,11 +75,12 @@ const pauseMessage: IServerMessage = {
 };
 const abort = () => useGameplayStore.getState().setLocalMatchStatus('aborted');
 
-function mountLifecycleSession() {
+function mountLifecycleSession(verifiedMissionHostId?: string) {
   const sockets: MockSocket[] = [];
   const view = renderHook(
     ({ matchId }: { matchId: string | null }) =>
       useMultiplayerSession('ws://example.test/socket', matchId, auth, {
+        ...(verifiedMissionHostId && { verifiedMissionHostId }),
         reconnect: false,
         socketFactory: () => {
           const socket = new MockSocket();
@@ -520,6 +521,60 @@ describe('useMultiplayerSession last order', () => {
         .filter(({ kind }) => kind === 'Intent');
     return { ...page, orders };
   }
+
+  it.each(['unconfirmed', 'refused'] as const)(
+    'recovers a mission host’s %s concession only with verified host identity',
+    (outcome) => {
+      const page = openPage();
+      act(() =>
+        page.result.current.sendIntent({
+          kind: 'Concede',
+          side: GameSide.Player,
+        }),
+      );
+      const intentId = page.orders()[0].intentId!;
+      page.unmount();
+      // The client asks again about unconfirmed orders after every reload.
+      function reopen(hostId?: string) {
+        const back = mountLifecycleSession(hostId);
+        const socket = back.sockets[0];
+        act(() => {
+          emitReplay(socket, buildEventLog().events);
+          if (
+            socket.sent.some(
+              (frame) => JSON.parse(frame).kind === 'OrderInquiry',
+            )
+          )
+            socket.emit({
+              kind: 'OrderStatus',
+              matchId: 'match-1',
+              ts,
+              intentId,
+              result: outcome,
+            });
+        });
+        return back;
+      }
+      for (const hostId of [
+        undefined,
+        'pid_other',
+        auth.playerId,
+        auth.playerId,
+      ]) {
+        const back = reopen(hostId);
+        if (hostId === auth.playerId)
+          expect(back.result.current.intentError).toMatchObject({
+            order: 'Concede',
+            side: 'player',
+            ...(outcome === 'unconfirmed' && {
+              kind: IntentNoticeKind.LastOrderUnconfirmed,
+            }),
+          });
+        else expect(back.result.current.intentError).toBeNull();
+        back.unmount();
+      }
+    },
+  );
 
   function shareBoard(socket: MockSocket) {
     act(() =>

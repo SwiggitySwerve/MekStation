@@ -49,11 +49,11 @@ import {
   ArrivalHexIntentSchema,
   C3NetworkIntentSchema,
   DeclareResultIntentSchema,
+  HostedConcedeIntentSchema,
   ChangeAltitudeIntentSchema,
   MoveIntentSchema,
   type IIntentPayload,
 } from '@/types/multiplayer/Protocol';
-import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import {
   type PhysicalOrderLimb,
   type PhysicalAttackType,
@@ -183,6 +183,7 @@ export interface IRequestSpotPayload {
  */
 export interface IConcedePayload {
   readonly proposalOnly?: true;
+  readonly proposalNumber?: number;
   readonly side: GameSide;
 }
 
@@ -441,7 +442,7 @@ const SERVER_INTENT_MAPPERS: Partial<
   confirmHeat: advancePhaseIntent,
   eject: (payload) => toUnitIntent(payload, 'Eject'),
   withdraw: toWithdrawIntent,
-  concede: toConcedeIntent,
+  concede: parsedAs('Concede', HostedConcedeIntentSchema),
   gmCorrection: (payload) =>
     GmCorrectionIntentSchema.safeParse({
       kind: 'GmCorrection',
@@ -593,17 +594,4 @@ function toWithdrawIntent(payload: unknown): IIntentPayload | null {
   if (typeof unitId !== 'string' || unitId.length === 0) return null;
   if (!isWithdrawalEdge(edge)) return null;
   return { kind: 'Withdraw', unitId, edge };
-}
-
-function toConcedeIntent(payload: unknown): IIntentPayload | null {
-  if (!isRecord(payload)) return null;
-  const side = ALL_GAME_SIDES.find((each) => each === payload.side);
-  if (
-    !side ||
-    (payload.proposalOnly !== undefined && payload.proposalOnly !== true)
-  )
-    return null;
-  return payload.proposalOnly
-    ? { kind: 'Concede', side, proposalOnly: true }
-    : { kind: 'Concede', side };
 }

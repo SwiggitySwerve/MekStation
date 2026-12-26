@@ -225,6 +225,8 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       );
     }
     let route = allowedDoorRoute(req.method, req.url, game, guest.playerId);
+    if (route === 'check-battle' && hasOtherGame(req, game))
+      return writeBookmarkChoice(res, confirmedBattlePage(game));
     if (route === 'bookmark' && target) {
       if (!ownsBookmark(req, game, target.path))
         return writeBookmarkChoice(res, confirmedBattlePage(game));

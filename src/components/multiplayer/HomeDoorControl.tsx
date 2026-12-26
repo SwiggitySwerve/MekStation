@@ -44,6 +44,8 @@ export interface IHomeDoorControlProps {
   /** A player of the running battle is not connected. */
   readonly friendAway?: boolean;
   readonly completed?: boolean;
+  /** The board is paused for a player, rather than running with a substitute. */
+  readonly waiting?: boolean;
 }
 
 /** Somebody can use the code and still get no seat; nobody waits for them. */
@@ -72,6 +74,7 @@ export function HomeDoorPanel({
   seatsFull = false,
   friendAway = false,
   completed = false,
+  waiting = false,
   playerIds,
   marked,
 }: {
@@ -82,6 +85,7 @@ export function HomeDoorPanel({
   readonly seatsFull?: boolean;
   readonly friendAway?: boolean;
   readonly completed?: boolean;
+  readonly waiting?: boolean;
   /** Who has a seat in the running battle. */
   readonly playerIds?: readonly string[];
   readonly marked?: readonly string[];
@@ -92,6 +96,7 @@ export function HomeDoorPanel({
   const designsId = useId();
   const panel = useRef<HTMLElement>(null);
   const [picked, setPicked] = useState('');
+  const [showHelp, setShowHelp] = useState(true);
   if (!state) return null;
   const { addresses, status } = state;
   // Open for designs only is shut as far as a game goes, and the address and
@@ -170,6 +175,13 @@ export function HomeDoorPanel({
       {guestList(status.guests, playerIds, marked)}
     </span>
   );
+  const layout = waiting
+    ? `mt-4 w-full max-w-md rounded-lg text-left [overflow-wrap:anywhere] ${folded ? '' : 'p-3'}`
+    : inBattle
+      ? 'max-h-[45dvh] overflow-y-auto overscroll-contain px-2 py-1'
+      : folded
+        ? 'max-w-full rounded-lg'
+        : 'w-full rounded-lg p-3';
   const content = (
     <>
       {!inBattle && (
@@ -197,6 +209,12 @@ export function HomeDoorPanel({
               {stop}
             </div>
           )}
+          {waiting && (
+            <p className="basis-full">
+              Friends can rejoin on the same device. Share the address and code
+              only if they’re asked for them.
+            </p>
+          )}
           <span className="min-w-0 [overflow-wrap:anywhere]">
             Address{' '}
             <span className="text-text-theme-primary font-mono select-all">
@@ -219,18 +237,23 @@ export function HomeDoorPanel({
           {!inBattle && stop}
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          {inBattle && (
-            <span>
-              A player is away. Reopen the home connection so friends can
-              return.
-            </span>
-          )}
+        <div
+          className={
+            waiting
+              ? 'grid grid-cols-1 gap-2 [&>div]:w-full'
+              : 'flex flex-wrap items-center gap-2'
+          }
+        >
           {elsewhere && (
             <span className="basis-full">
               Your home network connection is still open for another game.
               Letting a friend join here closes it there.
             </span>
+          )}
+          {waiting && (
+            <p className="text-text-theme-primary font-medium">
+              Home Network{addresses.length === 1 && ` · ${address}`}
+            </p>
           )}
           <HomeNetworkSelect
             addresses={addresses}
@@ -239,12 +262,25 @@ export function HomeDoorPanel({
             inRow
             unavailableId={reasonId}
           />
-          {addresses.length > 1 && !address && (
-            <span id={reasonId}>Choose a home network to get a new code.</span>
+          {waiting && addresses.length > 0 ? (
+            <p id={reasonId}>
+              {address
+                ? 'Check that your friends use this network.'
+                : 'Choose the network your friends use.'}{' '}
+              You’ll get a new code if they need one.
+            </p>
+          ) : (
+            addresses.length > 1 &&
+            !address && (
+              <span id={reasonId}>
+                Choose a home network to get a new code.
+              </span>
+            )
           )}
           <Button
+            variant={waiting ? 'primary' : 'secondary'}
             disabled={address === ''}
-            aria-describedby={address ? undefined : reasonId}
+            aria-describedby={waiting || !address ? reasonId : undefined}
             onClick={() => void post({ address })}
           >
             {inBattle ? 'Let Friends Back In' : 'Let a Friend Join'}
@@ -258,8 +294,9 @@ export function HomeDoorPanel({
     <section
       ref={panel}
       data-testid="home-door-control"
+      data-match-actions={inBattle || undefined}
       aria-label={title}
-      className={`border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${inBattle ? 'max-h-[45dvh] overflow-y-auto overscroll-contain px-2 py-1' : folded ? 'max-w-full rounded-lg' : 'w-full rounded-lg p-3'} ${pictured ? 'sm:flex sm:items-start sm:justify-between sm:gap-4' : ''}`}
+      className={`border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${layout} ${pictured ? 'sm:flex sm:items-start sm:justify-between sm:gap-4' : ''}`}
     >
       <div className={inBattle && folded ? 'mx-auto max-w-3xl' : 'min-w-0'}>
         {!folded && !inBattle && (
@@ -267,9 +304,26 @@ export function HomeDoorPanel({
         )}
         {folded ? (
           <Disclosure
-            title={title}
-            className="rounded-lg"
+            title={
+              inBattle ? (
+                <>
+                  {title}
+                  <span className="ml-auto font-medium text-amber-200">
+                    {elsewhere ? 'Closed for This Game' : 'Home Network Closed'}
+                  </span>
+                </>
+              ) : (
+                title
+              )
+            }
+            open={waiting ? showHelp : undefined}
+            className={
+              waiting
+                ? '[&>summary]:text-text-theme-primary rounded-lg [&>summary]:font-semibold'
+                : 'rounded-lg'
+            }
             onOpenChange={(open) => {
+              if (waiting) setShowHelp(open);
               // Keep the invitation above the lobby's sticky launch bar.
               if (open && !inBattle)
                 panel.current?.scrollIntoView?.({ block: 'center' });
@@ -313,6 +367,7 @@ export function HomeDoorControl({
   session,
   friendAway,
   completed,
+  waiting,
 }: IHomeDoorControlProps): React.ReactElement | null {
   const lobby = session.lobbyState;
   if (!lobby) return null;
@@ -335,6 +390,7 @@ export function HomeDoorControl({
       completed={completed || lobby.status === 'completed'}
       friendAway={friendAway && lobby.status === 'active'}
       marked={lobby.away?.marked}
+      waiting={waiting && friendAway && lobby.status === 'active'}
       playerIds={
         inBattle
           ? lobby.seats.flatMap(({ occupant }) => occupant?.playerId ?? [])

@@ -498,6 +498,17 @@ describe('toServerIntent — endPhase / concede', () => {
     });
   });
 
+  it('keeps the proposal being answered and refuses invalid numbers', () => {
+    const payload = { side: GameSide.Player, proposalNumber: 2 };
+    expect(toServerIntent(concedeIntent(PEER, payload))).toEqual({
+      kind: 'Concede',
+      ...payload,
+    });
+    expect(
+      toServerIntent(concedeIntent(PEER, { ...payload, proposalNumber: 0 })),
+    ).toBeNull();
+  });
+
   it('concedes for a third side too', () => {
     const wire = toServerIntent(concedeIntent(PEER, { side: GameSide.Third }));
     expect(wire).toEqual({ kind: 'Concede', side: 'side-3' });

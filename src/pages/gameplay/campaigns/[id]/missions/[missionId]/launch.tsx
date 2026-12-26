@@ -500,6 +500,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   );
   return (
     <CoopMissionLaunchSurface
+      localChoice={localChoice}
       battle={battle}
       ground={ground}
       onGroundChange={(next) => {

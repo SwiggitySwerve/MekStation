@@ -196,6 +196,9 @@ export function NetworkedActionBar({
 
   const concession = crew?.concession.kind;
   const offline = crew?.offline ?? controlContext.refused;
+  const canConcede = !paused && !offline;
+  const showLoss =
+    detailsOnly && session.currentState.customVictory && canConcede;
   // A teammate's active unit is theirs to eject, not this player's.
   const ownActorId = crew?.waitingFor
     ? null
@@ -206,7 +209,14 @@ export function NetworkedActionBar({
       {/* An open proposal is answered in its notice over the board. */}
       {concession !== 'open' && (
         <ConcedeControl
-          enabled={!paused && !offline}
+          enabled={canConcede}
+          explanation={
+            showLoss
+              ? concession === 'propose'
+                ? 'Only your side sees this. Everyone must agree to concede.'
+                : `${sideName ?? 'Your side'} loses if you confirm.`
+              : undefined
+          }
           describedBy={
             paused || offline ? controlContext.describedBy : undefined
           }

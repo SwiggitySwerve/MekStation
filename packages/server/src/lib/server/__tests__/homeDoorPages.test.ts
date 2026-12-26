@@ -1,6 +1,8 @@
 /** @spec src/components/ui/UI-SCORE.md — guest actions work without the app shell. */
 import type { ServerResponse } from 'node:http';
 
+import { BATTLE_STARTED } from '@/lib/multiplayer/homeDoorGame';
+
 import {
   writeBookmarkChoice,
   writeEntryPage,
@@ -8,11 +10,13 @@ import {
   writeWayIn,
 } from '../homeDoorPages';
 
-function show(write: (res: ServerResponse) => void): void {
+function show(write: (res: ServerResponse) => void): number {
+  const writeHead = jest.fn();
   const end = jest.fn();
-  write({ writeHead: jest.fn(), end } as unknown as ServerResponse);
+  write({ writeHead, end } as unknown as ServerResponse);
   document.documentElement.innerHTML = end.mock.calls[0][0];
   expect(document.querySelector('script, link')).toBeNull();
+  return writeHead.mock.calls[0][0];
 }
 
 afterEach(() => {
@@ -56,7 +60,10 @@ it('helps a guest check a bookmark before going ahead', () => {
   show(writeRefusal);
   expect(document.body.textContent).toContain('browser you joined with');
   expect(document.querySelector('a')?.textContent).toBe('Open the Game Page');
-  show((res) => writeBookmarkChoice(res, confirmed));
+  expect(show((res) => writeBookmarkChoice(res, confirmed))).toBe(409);
+  expect(document.querySelector('h1')?.textContent).toBe('Check the Battle');
+  expect(document.querySelector('meta[http-equiv="refresh"], form')).toBeNull();
+  expect(document.querySelectorAll('a')).toHaveLength(1);
   expect(document.body.textContent).toMatch(/different battle[\s\S]+new link/);
   expect(document.querySelector('a')?.textContent).toBe(
     'Open the Current Game',
@@ -94,3 +101,26 @@ it.each([undefined, confirmed])(
     expect(document.querySelector('a')?.getAttribute('href')).toBe(target);
   },
 );
+
+it('puts the refusal before any instructions and describes the retry with it', () => {
+  show((res) => writeEntryPage(res, 401, 'That code is not right.', '', 'a'));
+  const alert = document.querySelector('[role="alert"]')!;
+  expect(document.querySelector('h1')?.nextElementSibling).toBe(alert);
+  expect(document.querySelector('form')).toHaveAccessibleDescription(
+    'That code is not right.',
+  );
+  expect(document.querySelector('input[name="returnMatchId"]')).toHaveValue(
+    'a',
+  );
+});
+
+it('only tells a visitor without a seat to use the original browser once', () => {
+  show((res) => writeEntryPage(res, 409, BATTLE_STARTED));
+  expect(document.querySelector('[role="alert"]')).toHaveTextContent(
+    BATTLE_STARTED,
+  );
+  expect(
+    document.body.textContent?.match(/browser you joined with/g),
+  ).toHaveLength(1);
+  expect(document.body.textContent).not.toContain('Ask the host for the code');
+});

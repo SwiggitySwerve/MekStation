@@ -155,6 +155,7 @@ import {
   useSharedScreen,
   type ISharedScreen,
 } from './sharedScreen';
+import { ViewerSideLabel } from './SidePanel';
 import {
   quietBattleStatus,
   TacticalLifecycleStateBanner,
@@ -170,6 +171,8 @@ export interface INetworkedGameSurfaceProps {
   readonly fitViewport?: boolean;
   /** Hub navigation and room identity stay available before and during play. */
   readonly roomHeader?: React.ReactNode;
+  /** Host controls beside the paused board's waiting message. */
+  readonly rejoin?: React.ReactNode;
   readonly compactAvailability?: boolean;
   /** Read-only client mirror session; `null` until the seed event lands. */
   readonly mirrorSession: IGameSession | null;
@@ -331,6 +334,7 @@ function NetworkedBattle({
   mirrorSession: receivedSession,
   fitViewport = false,
   roomHeader,
+  rejoin,
   compactAvailability,
   mirrorEvents,
   seats,
@@ -363,6 +367,7 @@ function NetworkedBattle({
   // Map-selection state owned here so the action bar stays a controlled
   // presentational component (D3 — the surface is the single source of
   // selection truth).
+  const [voteRow, setVoteRow] = useState<HTMLDivElement | null>(null);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   // Somebody who watches and holds the whole record is the game master of a
   // match with hidden information. For them nothing on the board is hidden.
@@ -404,11 +409,6 @@ function NetworkedBattle({
           localSideFromSeats(seats, playerId)),
     [spectator, shared?.side, verifiedLocalSide, seats, playerId],
   );
-  const intentError =
-    notice?.side === undefined ||
-    (notice.side === localSide && !shared?.onTakeOver)
-      ? notice
-      : null;
   const ownership = useMemo(
     () => deriveTurnOwnership(mirrorSession, localSide),
     [mirrorSession, localSide],
@@ -690,6 +690,17 @@ function NetworkedBattle({
 
   const state = mirrorSession.currentState;
   const paused = interactionPaused;
+  // A mission host can concede for the players even when only leading.
+  const noticeSide = unitOwners
+    ? crew.leadsMission
+      ? GameSide.Player
+      : null
+    : localSide;
+  const intentError =
+    notice?.side === undefined ||
+    (notice.side === noticeSide && !shared?.onTakeOver)
+      ? notice
+      : null;
   const pauseNotice = paused ? pausedInfo : null;
   const isPlayerTurn = ownership.canAct;
   // During a pause the overlay says who hosts, not the notice over the board.
@@ -697,27 +708,46 @@ function NetworkedBattle({
     pauseNotice && intentError?.kind === IntentNoticeKind.HostChanged
       ? intentError.reason
       : undefined;
+  const proposalNumber =
+    crew.concession.kind === 'open'
+      ? crew.concession.proposalNumber
+      : undefined;
   const concede = () => {
     if (localSide !== null)
       onSendGameIntent(
         concedeIntent(mirrorSession.sideOwners?.[localSide] ?? localSide, {
           side: localSide,
           ...(crew.concession.kind === 'propose' && { proposalOnly: true }),
+          ...(proposalNumber !== undefined && { proposalNumber }),
         }),
       );
   };
-  const concession = localSide !== null && !completed && (
-    <ConcessionNotice
-      concession={crew.concession}
-      enabled={!crew.offline}
-      authorityKey={`${mirrorSession.id}:${localSide}`}
-      onConcede={concede}
-      onDecline={() => onAway?.({ kind: 'DeclineConcede', side: localSide })}
+  const concession = localSide !== null &&
+    !shared?.onTakeOver &&
+    !completed &&
+    proposalNumber !== undefined && (
+      <ConcessionNotice
+        concession={crew.concession}
+        enabled={!crew.offline}
+        authorityKey={`${mirrorSession.id}:${localSide}:${proposalNumber}`}
+        onConcede={concede}
+        onDecline={() =>
+          onAway?.({ kind: 'DeclineConcede', side: localSide, proposalNumber })
+        }
+      />
+    );
+  const handoff = shared?.onTakeOver && (
+    <PassScreen
+      side={shared.side}
+      onTakeOver={shared.onTakeOver}
+      duringPause={!!pauseNotice}
     />
   );
   const pauseOverlay = pauseNotice && (
     <MatchPauseOverlay
+      key={handoff ? 'handoff' : 'pause'}
       info={pauseNotice}
+      rejoin={rejoin}
       seats={seats}
       markedPlayerId={away?.marked.includes(playerId) ? playerId : undefined}
     >
@@ -727,40 +757,41 @@ function NetworkedBattle({
           {hostNews}
         </Notice>
       )}
-      {unitOwners ? (
-        onAway &&
-        hostPlayerId === playerId && (
-          <MissionTakeOver
-            pendingSlots={pauseNotice.pendingSlots}
-            hostPlayerId={playerId}
-            onTakeOver={(slotId) => onAway({ kind: 'TakeOver', slotId })}
-            owners={unitOwners}
-            units={state.units}
-            unitName={(unitId) => unitNames.get(unitId)?.full ?? 'a unit'}
-          />
-        )
-      ) : (
-        <>
-          <AwaitedPlayers
-            {...awayProps}
-            pendingSlots={pauseNotice.pendingSlots}
-          />
-          {concession}
-          {localSide !== null && crew.concession.kind !== 'open' && (
-            <div className="border-border-theme w-full max-w-sm border-t pt-3">
-              <ConcedeControl
-                enabled={!crew.offline}
-                authorityKey={`${mirrorSession.id}:${localSide}`}
-                sideName={shared ? freeForAllName(shared.side) : undefined}
-                step={
-                  crew.concession.kind === 'propose' ? 'propose' : undefined
-                }
-                onConcede={concede}
-              />
-            </div>
-          )}
-        </>
-      )}
+      {handoff ??
+        (unitOwners ? (
+          onAway &&
+          hostPlayerId === playerId && (
+            <MissionTakeOver
+              pendingSlots={pauseNotice.pendingSlots}
+              hostPlayerId={playerId}
+              onTakeOver={(slotId) => onAway({ kind: 'TakeOver', slotId })}
+              owners={unitOwners}
+              units={state.units}
+              unitName={(unitId) => unitNames.get(unitId)?.full ?? 'a unit'}
+            />
+          )
+        ) : (
+          <>
+            <AwaitedPlayers
+              {...awayProps}
+              pendingSlots={pauseNotice.pendingSlots}
+            />
+            {concession}
+            {localSide !== null && crew.concession.kind !== 'open' && (
+              <div className="border-border-theme w-full max-w-sm border-t pt-3">
+                <ConcedeControl
+                  enabled={!crew.offline}
+                  authorityKey={`${mirrorSession.id}:${localSide}`}
+                  sideName={shared ? freeForAllName(shared.side) : undefined}
+                  step={
+                    crew.concession.kind === 'propose' ? 'propose' : undefined
+                  }
+                  onConcede={concede}
+                />
+              </div>
+            )}
+          </>
+        ))}
       {roomHeader}
     </MatchPauseOverlay>
   );
@@ -973,6 +1004,13 @@ function NetworkedBattle({
         onReconnect={onReconnect}
       />
     );
+    const choosingResult = !!state.customVictory && !completed && !spectator;
+    const battleStatus = (
+      <>
+        {guidance && <p>{guidance}</p>}
+        {quiet && lifecycle}
+      </>
+    );
     return (
       <section
         data-testid="networked-game-surface"
@@ -983,7 +1021,7 @@ function NetworkedBattle({
           data-testid="networked-map-viewport"
           inert={Boolean(pauseNotice ?? shared?.onTakeOver)}
           // Nothing of the board may lie above the cover.
-          className={`grid h-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)] ${pauseNotice || shared?.onTakeOver ? 'isolate' : ''}`}
+          className={`grid h-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)] ${pauseNotice || handoff ? 'isolate' : ''} ${handoff ? 'invisible' : ''}`}
         >
           {/* Reserve room above the map for presence and handover messages.
               Movement costs stay on their hexes as the viewport resizes. */}
@@ -1026,15 +1064,20 @@ function NetworkedBattle({
             details={
               <aside
                 data-testid="networked-surface-side"
-                className="flex flex-col gap-3"
+                className={
+                  choosingResult ? styles.resultDetails : 'flex flex-col gap-3'
+                }
               >
                 {!paused && roomHeader}
+                {!shared && localSide && wonBy?.[localSide] && (
+                  <ViewerSideLabel side={localSide} name={wonBy[localSide]} />
+                )}
                 {presenceCheck}
-                {guidance && <p>{guidance}</p>}
-                {quiet && lifecycle}
+                {!choosingResult && battleStatus}
                 {!completed && !spectator && orders(undefined, true)}
                 {revealPanel}
                 {details}
+                {choosingResult && battleStatus}
               </aside>
             }
             notice={
@@ -1052,7 +1095,7 @@ function NetworkedBattle({
                   <SharedTurn side={shared.turnOf} />
                 )}
                 <BoardStatus quiet={quiet}>{lifecycle}</BoardStatus>
-                {openVote}
+                <MenuOutlet host={voteRow}>{openVote}</MenuOutlet>
                 {results.notice}
                 {/* The board and Match Details share a single description.
                     The live banner announces stream interruptions and the
@@ -1079,11 +1122,14 @@ function NetworkedBattle({
               </>
             }
           />
+          {/* Keep the inline decision in the battle context while reserving
+              its own row below the map, clear of units and movement costs. */}
+          <div
+            ref={setVoteRow}
+            className="mx-auto max-h-[40svh] w-full max-w-lg overflow-y-auto"
+          />
         </div>
-        {shared?.onTakeOver && (
-          <PassScreen side={shared.side} onTakeOver={shared.onTakeOver} />
-        )}
-        {pauseOverlay}
+        {pauseOverlay || handoff}
       </section>
     );
   }

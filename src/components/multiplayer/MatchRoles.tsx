@@ -72,7 +72,7 @@ export function MatchRoles({
     if (!seat.occupant && seat.kind !== 'ai') continue;
     const id = seat.occupant?.playerId ?? null;
     const current = commands.get(id) ?? {
-      name: seat.occupant ? playerLabel(seat.occupant) : 'Computer',
+      name: seat.occupant ? playerLabel(seat.occupant) : 'AI',
       count: 0,
     };
     current.count += match.units[seat.slotId]?.length ?? 1;
@@ -80,7 +80,7 @@ export function MatchRoles({
   }
   const counts = Array.from(commands, ([id, { name, count }]) => (
     <span key={id} className="block">
-      {name} {count} {count === 1 ? 'Unit' : 'Units'}
+      {name} · {count} {count === 1 ? 'Unit' : 'Units'}
     </span>
   ));
   const roles: readonly (readonly [AppIconName, string, React.ReactNode])[] = [
@@ -129,7 +129,7 @@ export function MatchRoles({
   const owner = onlyCopyOn ?? secrets?.computerOf;
   const computer = owner && `${playerLabel(owner)}’s computer`;
   return (
-    <div data-testid="match-roles" className="flex flex-col gap-3">
+    <div data-testid="match-roles" className="flex flex-col gap-2 md:gap-3">
       <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm md:grid-cols-4">
         {roles.map(([icon, label, value]) => (
           <div key={label} className="min-w-0">

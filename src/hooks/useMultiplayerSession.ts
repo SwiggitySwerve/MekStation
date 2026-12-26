@@ -59,6 +59,7 @@ import {
   buildMirrorSessionGated,
   type MirrorSessionGateResult,
 } from '@/lib/multiplayer/mirrorMatchSession';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { REPLAY_FIDELITY_RELOAD_REASON } from '@/types/gameplay/ReplayFidelityVersion';
 
 import type { IntentNoticeKind } from './multiplayerNotices';
@@ -127,6 +128,8 @@ export interface IMatchClosedInfo {
 }
 
 export interface IUseMultiplayerSessionOptions {
+  /** From authenticated mission metadata. Missions have no lobby seats. */
+  readonly verifiedMissionHostId?: string;
   /**
    * Disable auto-reconnect (pass-through to the client). Tests usually
    * set this to `false` for deterministic teardown.
@@ -377,7 +380,11 @@ export function useMultiplayerSession(
   );
   const visibleOrders = ordersForSide(
     orders,
-    heldSides.includes(side) ? side : null,
+    !lobbyState && auth && auth.playerId === options.verifiedMissionHostId
+      ? GameSide.Player
+      : heldSides.includes(side)
+        ? side
+        : null,
   );
   const firstOrder = visibleOrders[0];
   const clearIntentError = useCallback(() => {

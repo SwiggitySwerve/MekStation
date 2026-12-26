@@ -28,7 +28,12 @@ import {
   pass,
   seedIdentity,
 } from './helpers/gmTwoPlayerMatchFlow';
-import { closeDoor, openDoor, picture } from './helpers/homeDoor';
+import {
+  closeDoor,
+  fillHomeAddress,
+  openDoor,
+  picture,
+} from './helpers/homeDoor';
 import {
   HOME_PASSWORD,
   hostHomeLobby,
@@ -41,7 +46,7 @@ import { closeBattlePanel, openBattleDetails } from './helpers/sharedBattle';
 
 async function joinFromHome(friend: Page, door: { url: string; code: string }) {
   const join = friend.getByTestId('away-games');
-  await join.getByLabel('Address').fill(door.url);
+  await fillHomeAddress(join, door.url);
   await join.getByLabel('Code').fill(door.code);
   await join.getByLabel('Your Name').fill('Robin');
   const [game] = await Promise.all([
@@ -357,7 +362,7 @@ test('Allow remembers a friend’s own MekStation for another lobby until Forget
     const form = friend.getByTestId('away-games');
     const word = form.getByTestId('away-check-word');
     const ask = async (address: string) => {
-      await form.getByLabel('Address').fill(address);
+      await fillHomeAddress(form, address);
       await form.getByLabel('Your Name').fill('Pat');
       await form.getByRole('button', { name: 'Ask to Join' }).click();
     };
