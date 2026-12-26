@@ -171,7 +171,14 @@ export function BattleTopControls({
               {stage}
             </strong>{' '}
             {/* The open list has both in full. */}
-            {finished && <small>Inspect Units</small>}
+            {finished && (
+              <small>
+                <span className={styles.inspectUnits}>Inspect Units</span>
+                {panel === 'roster' && (
+                  <span className={styles.backToResult}>Back to Result</span>
+                )}
+              </small>
+            )}
             {!finished && panel !== 'roster' && (
               <small data-testid="battle-goal" title={goal.detail}>
                 {goal.label}

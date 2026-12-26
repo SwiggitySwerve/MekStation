@@ -27,6 +27,10 @@ const DESKTOP = { width: 1440, height: 900 };
 async function expectClearUnitNames(page: Page, overlay?: Locator) {
   const labels = page.getByTestId('tabletop-label');
   await expect(labels).toHaveCount(2);
+  await expect(
+    page.locator('[data-testid="tabletop-label"][data-detail="full"]'),
+    'Full names at ' + page.viewportSize()!.width,
+  ).toHaveCount(2);
   await expect(async () => {
     await expectNoOverlap(
       [
@@ -103,6 +107,14 @@ async function checkRoster(
   await expect(inspect).toHaveAccessibleName(new RegExp('^Inspect ' + unit));
   await inspect[activate]();
   await expect(name).toHaveText(unit);
+  await expect(
+    panel.getByTestId('pilot-wounds'),
+    'Wounds at ' + width,
+  ).toBeInViewport({ ratio: 1, timeout: 1000 });
+  await expect(
+    panel.getByTestId('pilot-name'),
+    'Pilot label at ' + width,
+  ).toBeInViewport({ ratio: 1, timeout: 1000 });
   await page.screenshot({
     path: info.outputPath(`sheet-${unit}-${width}.png`),
   });
@@ -359,6 +371,8 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
       await expect(panel.getByTestId('record-sheet-unit-name')).toHaveText(
         'Marauder MAD-3R',
       );
+      if (width >= 460 && width <= 568 && !keyboard)
+        await expectClearUnitNames(page, panel);
       await expect(panel.getByTestId('record-sheet-destroyed')).toBeInViewport({
         ratio: 1,
       });
@@ -439,6 +453,18 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
       );
       const result = guest.getByTestId('match-result');
       await expectClearUnitNames(guest, shots);
+      const marker = guest.getByTestId('reviewed-shot-marker').locator('rect');
+      await expect(marker).toBeInViewport({ ratio: 1 });
+      await expect(async () => {
+        await expectNoOverlap(
+          [
+            { label: 'Roll', locator: marker },
+            { label: 'Result', locator: result },
+            { label: 'Shot', locator: shots },
+          ],
+          'Roll at ' + width,
+        );
+      }).toPass({ timeout: 1000 });
       await guest.screenshot({
         path: info.outputPath(`volley-${first}-${width}.png`),
       });
@@ -452,6 +478,7 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
     await expect(shots).toContainText(/1 of 2/);
     await guest.getByRole('button', { name: 'Close Shots' }).tap();
     await expect(shots).toBeHidden();
+    await expect(review).toBeFocused();
     await expect(
       guest.getByRole('link', { name: 'Watch Replay' }),
     ).toBeInViewport({ ratio: 1 });
@@ -465,7 +492,13 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
   await replay.tap({ trial: true });
   const { panel } = await expectBattleRoster(guest);
   await expect(result).toBeHidden();
+  await expect(battlePhase(guest).getByText('Back to Result')).toBeVisible({
+    timeout: 1000,
+  });
   await guest.screenshot({ path: info.outputPath('narrow-roster.png') });
+  await battlePhase(guest).tap();
+  await replay.tap({ trial: true });
+  await expectBattleRoster(guest);
   await panel.getByRole('button', { name: /Marauder.*Eliminated/ }).tap();
   await panel.getByRole('button', { name: 'Armor' }).tap();
   await expect(result).toBeHidden();
@@ -482,10 +515,33 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
   await expect(
     guest.getByRole('region', { name: 'Shooting Results' }),
   ).toContainText('2 of 2');
+  await expectNoOverlap(
+    [
+      {
+        label: 'Shot',
+        locator: guest.getByRole('region', { name: 'Shooting Results' }),
+      },
+      {
+        label: 'Roll',
+        locator: guest.getByTestId('reviewed-shot-marker').locator('rect'),
+      },
+    ],
+    'Narrow shot',
+  );
   await guest.screenshot({ path: info.outputPath('narrow-shot.png') });
   await guest.getByRole('button', { name: 'Close Shots' }).tap();
   await replay.tap({ trial: true });
   await expectClearUnitNames(guest);
+  const models = guest.getByTestId('tabletop-mech');
+  await expect(models).toHaveCount(2);
+  await expectNoOverlap(
+    [
+      { label: 'Result', locator: result },
+      { label: 'Unit 1', locator: models.first() },
+      { label: 'Unit 2', locator: models.last() },
+    ],
+    'Narrow result',
+  );
   await guest.screenshot({ path: info.outputPath('narrow-result.png') });
 }
 

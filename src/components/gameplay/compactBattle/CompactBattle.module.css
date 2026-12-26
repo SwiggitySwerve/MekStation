@@ -1443,9 +1443,82 @@ section.panel[data-battle-panel='roster'] {
     width: auto;
   }
 }
+/* Short landscape boards share the top edge with both unit labels.
+   Keep the full pilot track in the first screenful below the identity. */
+@container battle (height < 400px) and (orientation: landscape) {
+  .battle[data-finished] .controls .row .status {
+    padding-inline: 6px;
+    gap: 2px;
+  }
+  @container battle (450px <= width < 500px) {
+    .battle[data-finished] .controls .row .status {
+      transform: translateX(-7px);
+      gap: 0;
+    }
+    .battle[data-panel='unit'] [data-battle-result] a svg {
+      display: none;
+    }
+  }
+  .battle[data-finished] .panel [data-testid='record-sheet'] {
+    padding-block: 6px;
+  }
+  .battle[data-finished] .panel [data-testid='record-sheet'] > header {
+    padding-bottom: 5px;
+  }
+  .battle[data-finished] .panel [data-testid='pilot-status'] {
+    padding: 0 6px 4px;
+  }
+  .battle[data-finished] .panel [data-testid='pilot-status'] :is(div, dl) {
+    column-gap: 6px;
+  }
+  .battle[data-finished] .panel [data-testid='pilot-status'] dt {
+    letter-spacing: normal;
+  }
+  /* Keep the right side of the map clear above the result for the shot marker. */
+  .battle[data-panel='log'] .serviceNotice:has(> [data-battle-result]) {
+    top: auto;
+    bottom: var(--notice-inset);
+  }
+  .battle[data-panel='log'] .serviceNotice > [data-battle-result] {
+    flex-flow: row wrap;
+    justify-content: center;
+    gap: 3px 9px;
+    padding: 4px;
+  }
+  .battle[data-panel='log'] [data-battle-result] > * {
+    margin-top: 0;
+    line-height: 1.2;
+  }
+  .battle[data-panel='log'] [data-battle-result] h2 {
+    font-size: 16px;
+  }
+  .battle[data-panel='log']
+    [data-battle-result]
+    h2
+    + p:not(:last-of-type)
+    > span {
+    display: none;
+  }
+  .battle[data-panel='log'] [data-battle-result] p:last-of-type {
+    flex-basis: 100%;
+  }
+}
+.backToResult {
+  display: none;
+}
 /* A short board without room for two columns gives the open sheet or
    shot controls priority. Closing it restores the result and replay. */
 @container battle (width < 450px) and (height < 600px) {
+  .battle[data-panel='roster'] .inspectUnits {
+    display: none;
+  }
+  .battle[data-panel='roster'] .backToResult {
+    display: inline;
+  }
+  .serviceNotice > [data-battle-result] {
+    max-width: max(148px, 38cqw);
+    padding-inline: 6px;
+  }
   .battle:is([data-panel='unit'], [data-panel='log'], [data-panel='roster'])
     .serviceNotice
     > [data-battle-result] {
