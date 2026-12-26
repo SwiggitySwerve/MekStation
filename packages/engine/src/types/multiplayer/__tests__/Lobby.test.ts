@@ -9,6 +9,7 @@ import {
   buildSlotId,
   defaultSeats,
   defaultSeatsWithSpectatorHost,
+  layoutWithUnits,
   seatLayoutSpec,
   SIDE_NAMES,
   SPECTATOR_SIDE,
@@ -19,22 +20,41 @@ describe('seatLayoutSpec', () => {
   it('derives 2 sides x N seats for team layouts', () => {
     expect(seatLayoutSpec('1v1')).toEqual({
       sides: ['Alpha', 'Bravo'],
-      seatsPerSide: 1,
+      seats: [1, 1],
     });
     expect(seatLayoutSpec('4v4')).toEqual({
       sides: ['Alpha', 'Bravo'],
-      seatsPerSide: 4,
+      seats: [4, 4],
     });
+  });
+
+  it('derives sides of different size', () => {
+    expect(seatLayoutSpec('1v3').seats).toEqual([1, 3]);
+    expect(defaultSeats('1v2').map(({ slotId }) => slotId)).toEqual([
+      'alpha-1',
+      'bravo-1',
+      'bravo-2',
+    ]);
+    expect(() => seatLayoutSpec('1v5' as TeamLayout)).toThrow('1v5');
+  });
+
+  it.each([
+    ['1v2', 1, '1v2'],
+    ['1v2', 2, '2v4'],
+    ['1v3', 2, null],
+    ['ffa-3', 2, null],
+  ] as const)('%s with %d units each needs %s', (players, units, layout) => {
+    expect(layoutWithUnits(players, units)).toBe(layout);
   });
 
   it('derives N sides x 1 seat for FFA layouts', () => {
     expect(seatLayoutSpec('ffa-3')).toEqual({
       sides: ['Alpha', 'Bravo', 'Charlie'],
-      seatsPerSide: 1,
+      seats: [1, 1, 1],
     });
     expect(seatLayoutSpec('ffa-8')).toEqual({
       sides: SIDE_NAMES.slice(0, 8),
-      seatsPerSide: 1,
+      seats: Array(8).fill(1),
     });
   });
 });

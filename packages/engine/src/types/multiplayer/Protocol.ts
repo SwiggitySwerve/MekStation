@@ -494,7 +494,7 @@ const SetReadyIntentSchema = z.object({
 });
 
 /**
- * With hidden information: the unit of the sender's own seat, or of a computer
+ * With hidden information: the unit of one of the sender's own seats, or of a computer
  * seat when the sender is the host and plays no side. Only the sender is ever
  * told what it was.
  */
@@ -1169,10 +1169,12 @@ export const LobbyUpdatedSchema = z.object({
       /** Set when the sides do not see everything about each other. */
       hiddenInformation: z.literal(true).optional(),
       /**
-       * Set when every player chooses their own unit here: the seats that
-       * have one. What it is goes only to who chose it (`OwnPicks`).
+       * Set when the players choose their own units here. What somebody chose,
+       * and that they did, goes only to them (`OwnPicks`).
        */
-      pickedSlots: z.array(z.string().min(1)).optional(),
+      choosesUnits: z.literal(true).optional(),
+      /** How many units one player may bring. Absent: one. */
+      unitsPerPlayer: z.number().int().positive().optional(),
     })
     .optional(),
   /**
@@ -1191,10 +1193,11 @@ const OwnPicksSchema = z.object({
   kind: z.literal('OwnPicks'),
   matchId: matchIdSchema,
   ts: tsSchema,
-  /** For the player's own seat, whichever that is. */
-  own: UnitPickSchema.optional(),
-  /** For the computer's seats, by slot id: a host who plays no side. */
-  computers: z.record(z.string(), UnitPickSchema),
+  /**
+   * By slot id: the player's own seats, or the computer's for a host who
+   * plays no side.
+   */
+  units: z.record(z.string(), UnitPickSchema),
 });
 export type IOwnPicks = z.infer<typeof OwnPicksSchema>;
 

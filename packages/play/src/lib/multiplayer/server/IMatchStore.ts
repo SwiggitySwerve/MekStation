@@ -106,6 +106,11 @@ export interface IMatchConfig {
   /** Hidden minefields the server lays at the start. Absent: none. */
   readonly minefields?: IMinefieldSetting;
   /**
+   * How many units one player may bring, each in its own seat. Absent: one.
+   * What the host set up at their own computer does not count against it.
+   */
+  readonly unitsPerPlayer?: number;
+  /**
    * Settings the server resolved and froze at creation. Trusted internal
    * metadata only: the strict wire schema never admits it. Absent on
    * historical matches, which keep their original flags.
@@ -147,8 +152,14 @@ export interface IMatchUnitBootstrapEntry extends Omit<
 export interface ISealedPick {
   /** Who chose it, and the only one who may read it before the launch. */
   readonly playerId: string;
-  /** The computer seat it is for; absent for the player's own seat. */
+  /** The computer seat it is for; absent for the player's own seats. */
   readonly slotId?: string;
+  /**
+   * The own seat it was made for. A choice whose seat its player has left
+   * goes with them to another one. Absent in a lobby stored before a player
+   * could bring several units.
+   */
+  readonly ownSlotId?: string;
   readonly unit: IUnitPick;
 }
 

@@ -79,13 +79,13 @@ afterEach(() => {
 async function open({
   me = 'host',
   seats = DUEL,
-  pickedSlots = [],
-  picks = {},
+  units = {},
+  unitsPerPlayer,
 }: {
   readonly me?: string;
   readonly seats?: readonly IMatchSeat[];
-  readonly pickedSlots?: string[];
-  readonly picks?: Partial<IOwnPicks>;
+  readonly units?: IOwnPicks['units'];
+  readonly unitsPerPlayer?: number;
 } = {}) {
   const onIntent = jest.fn();
   const envelope = { matchId: 'match-1', ts: '2026-12-24T00:00:00.000Z' };
@@ -101,13 +101,14 @@ async function open({
       rules: [],
       units: {},
       hiddenInformation: true,
-      pickedSlots,
+      choosesUnits: true,
+      unitsPerPlayer,
     },
   };
   render(
     <LobbyPanel
       lobbyState={lobbyState}
-      ownPicks={{ ...envelope, kind: 'OwnPicks', computers: {}, ...picks }}
+      ownPicks={{ ...envelope, kind: 'OwnPicks', units }}
       myPlayerId={me}
       onIntent={onIntent}
       onLeave={jest.fn()}
@@ -125,7 +126,6 @@ it('lets a player choose for their own seat before Ready', async () => {
   const onIntent = await open();
   expect(status()).toHaveTextContent(/^Choose your unit\./);
   expect(screen.getByRole('button', { name: 'Ready' })).toBeDisabled();
-  expect(row('bravo-1')).toHaveTextContent('Choosing a Unit');
   expect(
     screen.queryByRole('button', { name: /^Bravo 1 Unit/ }),
   ).not.toBeInTheDocument();
@@ -144,13 +144,12 @@ it('lets a player choose for their own seat before Ready', async () => {
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
-it('names the own unit alone; of the others only that they have one', async () => {
+it('names the own unit alone, and nothing of the others', async () => {
   await open({
     me: 'guest',
-    pickedSlots: ['alpha-1', 'bravo-1'],
-    picks: { own: GRIFFIN },
+    units: { 'bravo-1': GRIFFIN },
   });
-  expect(row('alpha-1')).toHaveTextContent('Unit Chosen');
+  expect(row('alpha-1')).toHaveTextContent(/^Hana.*Host.*Not Ready$/);
   expect(within(row('alpha-1')).queryByRole('button')).toBeNull();
   expect(
     screen.getByRole('button', { name: 'Bravo 1 Unit: Griffin GRF-1N' }),
@@ -160,10 +159,7 @@ it('names the own unit alone; of the others only that they have one', async () =
 });
 
 it('sends a saved pilot with abilities, without a sworn target', async () => {
-  const onIntent = await open({
-    pickedSlots: ['alpha-1'],
-    picks: { own: GRIFFIN },
-  });
+  const onIntent = await open({ units: { 'alpha-1': GRIFFIN } });
   fireEvent.click(
     screen.getByRole('button', {
       name: 'Alpha 1 Pilot: Alpha 1 Pilot, Gunnery 4, Piloting 5',
@@ -213,5 +209,64 @@ describe('a computer seat', () => {
       slotId: 'bravo-1',
       unit: GRIFFIN,
     });
+  });
+});
+
+describe('a player with two units', () => {
+  const [one, two, three, four, enemy] = defaultSeats('4v1') as IMatchSeat[];
+  const seats = [
+    { ...one!, occupant: host },
+    { ...two!, occupant: host },
+    { ...three!, occupant: guest },
+    four!,
+    { ...enemy!, occupant: { playerId: 'mika', displayName: 'Mika' } },
+  ];
+
+  it('is told how many are missing, and readies both seats at once', async () => {
+    const onIntent = await open({
+      seats,
+      unitsPerPlayer: 2,
+      units: { 'alpha-1': GRIFFIN },
+    });
+    expect(status()).toHaveTextContent(
+      /^Choose 1 more unit and fill Alpha 4\. Waiting for Gil and Mika to get ready\.$/,
+    );
+    expect(screen.getByRole('button', { name: 'Ready' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Alpha 2 Unit: Choose Unit' }),
+    ).toBeEnabled();
+    // The host has as many as allowed.
+    expect(screen.queryByRole('button', { name: /^Take Seat/ })).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Manage Alpha Seat 2' }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Leave This Seat' }));
+    expect(onIntent).toHaveBeenCalledWith({
+      kind: 'LeaveSeat',
+      slotId: 'alpha-2',
+    });
+  });
+
+  it('may take one more seat on the own side alone', async () => {
+    const open5 = seats.map((seat) =>
+      seat.slotId === 'bravo-1' ? { ...seat, occupant: null } : seat,
+    );
+    const onIntent = await open({
+      me: 'guest',
+      seats: open5,
+      unitsPerPlayer: 2,
+      units: { 'alpha-3': GRIFFIN },
+    });
+    expect(screen.getAllByRole('button', { name: /^Take Seat/ })).toHaveLength(
+      1,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Take Seat: Alpha Seat 4' }),
+    );
+    expect(onIntent).toHaveBeenCalledWith({
+      kind: 'OccupySeat',
+      slotId: 'alpha-4',
+    });
+    expect(screen.getByRole('button', { name: 'Ready' })).toBeEnabled();
   });
 });

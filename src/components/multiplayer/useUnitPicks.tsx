@@ -33,14 +33,12 @@ export interface IUnitPicks {
 
 export function useUnitPicks({
   seats,
-  ownSlot,
   battleSideOf,
   picks,
   onIntent,
 }: {
   /** The seats the caller chooses for: their own, or the computer's. */
   readonly seats: readonly IMatchSeat[];
-  readonly ownSlot: string | undefined;
   readonly battleSideOf: (seat: IMatchSeat) => GameSide | undefined;
   readonly picks: IOwnPicks | null;
   readonly onIntent: (intent: IIntentPayload) => void;
@@ -51,7 +49,7 @@ export function useUnitPicks({
   } | null>(null);
   const [family, setFamily] = useState<UnitFamily>('battlemechs');
   const pickOf = ({ slotId }: IMatchSeat): IUnitPick | undefined =>
-    slotId === ownSlot ? picks?.own : picks?.computers[slotId];
+    picks?.units[slotId];
   const units = useMechCatalog(
     open?.what === 'unit' ? family : null,
     seats.flatMap((seat) => pickOf(seat)?.unitRef ?? []),
@@ -140,13 +138,14 @@ export function useUnitPicks({
       if (!seats.includes(each)) return null;
       const chosen = pickOf(each);
       const { slotId } = each;
+      const isOwn = each.kind === 'human';
       return (
         <div className="flex w-full items-center gap-2">
           <div className="w-44 shrink-0 sm:w-auto sm:min-w-0 sm:flex-[6]">
             <UnitButton
               label={`${nameOf(each)} Unit`}
               name={chosen ? units.unitName(chosen.unitRef) : 'Choose Unit'}
-              primary={!chosen && slotId === ownSlot}
+              primary={!chosen && isOwn}
               onClick={() => setOpen({ slotId, what: 'unit' })}
             />
           </div>
@@ -158,7 +157,7 @@ export function useUnitPicks({
             />
           ) : (
             <p className="text-text-theme-secondary min-w-0 flex-[5] basis-0 text-sm">
-              {slotId === ownSlot
+              {isOwn
                 ? 'Only you see what you choose.'
                 : 'Without a choice the server draws one.'}
             </p>

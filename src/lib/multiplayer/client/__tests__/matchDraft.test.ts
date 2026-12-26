@@ -70,6 +70,19 @@ describe('matchDraft', () => {
     ).toEqual(['here', 'computer', 'computer', 'computer']);
   });
 
+  it('gives the seats of every unit to the host, and one in a free-for-all', () => {
+    const draft = reload();
+    const sides = { layout: '1v2', unitsPerPlayer: 2, seats: {} } as const;
+    expect(draft.seatLayout(sides)).toBe('2v4');
+    expect(
+      ['alpha-1', 'alpha-2', 'bravo-1'].map((slotId) =>
+        draft.seatPlayer(sides, slotId),
+      ),
+    ).toEqual(['here', 'here', 'invite']);
+    expect(draft.unitsFit({ ...sides, layout: '1v3' })).toBe(false);
+    expect(draft.seatLayout({ ...sides, layout: 'ffa-3' })).toBe('ffa-3');
+  });
+
   it('keeps the loaded board over a reload', () => {
     const board = {
       name: 'Lakes',
