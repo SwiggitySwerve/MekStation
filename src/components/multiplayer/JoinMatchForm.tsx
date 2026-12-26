@@ -5,6 +5,7 @@ import { Button, Input } from '@/components/ui';
 export interface IJoinMatchFormProps {
   readonly onSubmit: (roomCode: string) => void | Promise<void>;
   readonly busy?: boolean;
+  readonly secondary?: boolean;
   readonly error?: string | null;
 }
 
@@ -12,6 +13,7 @@ export interface IJoinMatchFormProps {
 export function JoinMatchForm({
   onSubmit,
   busy,
+  secondary,
   error,
 }: IJoinMatchFormProps): React.ReactElement {
   const [roomCode, setRoomCode] = useState<string>('');
@@ -26,10 +28,13 @@ export function JoinMatchForm({
       }}
       className="space-y-4"
     >
+      <p id="jm-source" className="text-text-theme-secondary text-sm">
+        Use the code from Lobby Actions on this computer.
+      </p>
       <Input
         id="jm-roomCode"
         label="Room Code"
-        description="For a match on this computer. A friend’s game has its own form, Join a Friend at Home."
+        aria-describedby="jm-source"
         variant="compact"
         type="text"
         value={roomCode}
@@ -41,7 +46,12 @@ export function JoinMatchForm({
         error={error ?? undefined}
         required
       />
-      <Button type="submit" fullWidth disabled={busy}>
+      <Button
+        type="submit"
+        variant={secondary ? 'secondary' : 'primary'}
+        fullWidth
+        disabled={busy}
+      >
         {busy ? 'Joining…' : 'Join Match'}
       </Button>
     </form>
