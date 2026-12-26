@@ -222,3 +222,25 @@ it('reserves a finished phone Details sheet only where it covers the field', () 
   battle.dataset.panel = 'menu';
   expect(measureFitInsets(map, portrait)).toEqual([]);
 });
+
+it('fits floating desktop Match Details for both players, leaving spectator framing alone', () => {
+  const battle = document.createElement('div');
+  battle.dataset.battleRoot = 'desktop';
+  battle.dataset.finished = 'true';
+  battle.dataset.panel = 'details';
+  battle.innerHTML =
+    '<div id="map"><aside data-battle-result></aside></div><section data-battle-panel="details"><div data-viewer-role="guest-player"></div></section>';
+  const map = battle.querySelector('#map')!;
+  const panel = battle.querySelector('section')!;
+  const role = panel.querySelector('div')!;
+  const viewport = { left: 0, top: 0, width: 1440, height: 900 };
+  panel.getBoundingClientRect = () => new DOMRect(8, 670, 336, 168);
+  for (const viewer of ['guest-player', 'host-gm']) {
+    role.dataset.viewerRole = viewer;
+    expect(measureFitInsets(map, viewport)).toEqual([
+      { x: 8, y: 670, width: 336, height: 168 },
+    ]);
+  }
+  role.dataset.viewerRole = 'spectator';
+  expect(measureFitInsets(map, viewport)).toEqual([]);
+});

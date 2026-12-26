@@ -114,11 +114,21 @@ export function measureLabelInsets(
   return overlays.length ? [...controls, ...overlays] : controls;
 }
 
-function finishedGuestDetails(root: Element) {
-  const panel = root
+function finishedDetails(root: Element) {
+  return root
     .closest('[data-battle-root][data-finished][data-panel="details"]')
     ?.querySelector(':scope > [data-battle-panel="details"]');
-  return panel?.querySelector('[data-viewer-role="guest-player"]')
+}
+
+function floatingDetails(root: Element, portrait: boolean) {
+  const panel = finishedDetails(root);
+  if (!panel) return null;
+  const desktop = panel.parentElement?.dataset.battleRoot === 'desktop';
+  const role = panel
+    .querySelector('[data-viewer-role]')
+    ?.getAttribute('data-viewer-role');
+  return (role === 'guest-player' && (portrait || desktop)) ||
+    (role === 'host-gm' && desktop)
     ? panel
     : null;
 }
@@ -130,9 +140,9 @@ interface IFitViewport {
   readonly height?: number;
 }
 
-/** Conceding with Details open replaces the live dock with a floating
- * sheet on a guest's phone. Discard the old order controls only when the
- * sheet actually covers the portrait field. A dock below it takes no space. */
+/** A concession can replace the live order controls with floating Details.
+ * Fit around the sheet when it covers the field. A dock outside the map
+ * takes no space, and short landscape phones keep their existing camera. */
 export function measureFitFrame(root: ParentNode, viewport: IFitViewport) {
   const { width = 0, height = 0 } = viewport;
   const portrait = height > width;
@@ -142,8 +152,7 @@ export function measureFitFrame(root: ParentNode, viewport: IFitViewport) {
   const insets = Array.from(root.querySelectorAll(selector))
     .flatMap((el) => insetElements(el, 'fit'))
     .map((el) => relativeFrame(el, viewport));
-  const panel =
-    portrait && root instanceof Element && finishedGuestDetails(root);
+  const panel = root instanceof Element && floatingDetails(root, portrait);
   const sheet = panel && relativeFrame(panel, viewport);
   const floating = !!sheet && intersectsViewport(sheet, width, height);
   if (floating) insets.push(sheet);
@@ -183,11 +192,11 @@ export function observeFitInsets(
     if (battle) {
       children?.observe(battle, {
         attributeFilter: battle.hasAttribute('data-finished')
-          ? ['data-finished', 'data-panel']
+          ? ['data-finished', 'data-panel', 'data-battle-root']
           : ['data-finished'],
       });
     }
-    const details = finishedGuestDetails(root);
+    const details = finishedDetails(root);
     if (details) sizes?.observe(details);
     for (const overlay of labelOverlays(root)) {
       const group = overlay.getAttribute('data-map-label-inset') === 'group';
