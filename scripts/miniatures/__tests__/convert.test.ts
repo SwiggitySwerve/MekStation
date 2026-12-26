@@ -475,3 +475,40 @@ it('won’t accept swapped assets, broken lengths or an out-of-range index', asy
   );
   expect(() => decodeMiniature(buf(), identity)).toThrow(/index/i);
 });
+describe('light on a plate with narrow borders', () => {
+  // A square plate, 20 wide, falling away by 30 degrees in a border 1 wide.
+  const [w, b, drop] = [10, 1, Math.tan(Math.PI / 6)];
+  const plate = {
+    positions: Float32Array.of(
+      ...[-w, -w, 50, w, -w, 50, w, w, 50, -w, w, 50],
+      ...[-w - b, -w - b, 50 - drop, w + b, -w - b, 50 - drop],
+      ...[w + b, w + b, 50 - drop, -w - b, w + b, 50 - drop],
+    ),
+    indices: Uint32Array.of(
+      ...[0, 1, 2, 0, 2, 3, 4, 5, 1, 4, 1, 0, 5, 6, 2, 5, 2, 1],
+      ...[6, 7, 3, 6, 3, 2, 7, 4, 0, 7, 0, 3],
+    ),
+  };
+  const flat = { ...profile, height: 100 };
+  /** Largest tilt in degrees of the light at the plate's four corners. */
+  function tilt(finishes?: Parameters<typeof partition>[2]) {
+    let worst = 0;
+    for (const { positions, normals } of partition(plate, flat, finishes))
+      for (let i = 0; i < positions.length; i += 3)
+        if (positions[i + 2] === 50)
+          worst = Math.max(
+            worst,
+            (Math.acos(Math.min(1, normals[i + 2])) * 180) / Math.PI,
+          );
+    return worst;
+  }
+
+  it('stays flat on a body painted by part', () => {
+    const armor = { group: G.Upper, material: M.Armor };
+    expect(tilt(Array.from({ length: 8 }, () => armor))).toBeLessThan(5);
+  });
+
+  it('leaves printed models as they are', () => {
+    expect(tilt()).toBeGreaterThan(8);
+  });
+});
