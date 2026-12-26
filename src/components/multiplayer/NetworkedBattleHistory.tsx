@@ -12,6 +12,9 @@ import {
 import { buildEventActorLookup } from '@/lib/battle-session/gameplayTokens';
 
 export interface INetworkedBattleHistoryProps {
+  /** While the drawer is visible the board can omit duplicate notices. */
+  readonly collapsed?: boolean;
+  readonly onCollapsedChange?: (collapsed: boolean) => void;
   /** The mirrored session; read only for unit names and the fog setting. */
   readonly session: IGameSession;
   /**
@@ -31,18 +34,22 @@ const ordersNone = () => false;
 
 /**
  * The networked battle's history: the shared floating event log as an
- * uncontrolled icon drawer. The server already redacted the delivered
+ * icon drawer. The server already redacted the delivered
  * events; under fog, movement rejections that could name a hidden
  * occupant's hex are shown as the same safe display copy the local battle
  * page uses, so neither rows nor search hint at the occupant.
  */
 export function NetworkedBattleHistory({
+  collapsed = true,
+  onCollapsedChange,
   session,
   events,
   side = null,
   commands = ordersNone,
   wentBackTo,
 }: INetworkedBattleHistoryProps): React.ReactElement {
+  // A pause removes the drawer. Resume with the board and its notices visible.
+  React.useEffect(() => () => onCollapsedChange?.(true), [onCollapsedChange]);
   const fogOfWar = session.config.fogOfWar === true;
   const shown = useMemo(() => {
     const own = withoutOthersRefusedMoves(events, commands);
@@ -58,7 +65,8 @@ export function NetworkedBattleHistory({
       actorLookup={actorLookup}
       wentBackTo={wentBackTo}
       floating
-      collapsed
+      collapsed={collapsed}
+      onCollapsedChange={onCollapsedChange}
     />
   );
 }

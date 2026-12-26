@@ -20,6 +20,7 @@
 import type { NextApiRequest } from 'next';
 
 import { derivePlayerId } from '@/lib/multiplayer/server/playerIdFromPublicKey';
+import { canonicalPayload } from '@/lib/server/socketCredential.js';
 import {
   decodeTokenFromWire,
   type IPlayerToken,
@@ -75,23 +76,15 @@ export function canonicalTokenPayload(args: {
   issuedAt: string;
   expiresAt: string;
   scope?: IPlayerTokenScope;
+  homeSession?: string;
 }): string {
-  // Keys spelled in alphabetical order — matches the client signer.
-  // `scope` is inside the signed bytes when present; omitting the key
-  // keeps identity tokens byte-identical with the pre-scope payload.
-  if (args.scope) {
-    return JSON.stringify({
-      expiresAt: args.expiresAt,
-      issuedAt: args.issuedAt,
-      playerId: args.playerId,
-      scope: { id: args.scope.id, kind: args.scope.kind },
-    });
-  }
-  return JSON.stringify({
-    expiresAt: args.expiresAt,
-    issuedAt: args.issuedAt,
-    playerId: args.playerId,
-  });
+  return canonicalPayload(
+    args.playerId,
+    args.issuedAt,
+    args.expiresAt,
+    args.scope,
+    args.homeSession,
+  );
 }
 
 // =============================================================================
@@ -193,6 +186,7 @@ export async function verifyPlayerToken(
     issuedAt: token.issuedAt,
     expiresAt: token.expiresAt,
     scope: token.scope,
+    homeSession: token.homeSession,
   });
   const payloadBytes = new TextEncoder().encode(payload);
 

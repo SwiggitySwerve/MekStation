@@ -3,19 +3,30 @@
  * door in the lobby, the friend enters through this computer's home network
  * address with the code, takes a seat, and is gone when the host turns it off.
  */
-import { devices, expect, test } from '@playwright/test';
+import { devices, expect, test, type Page } from '@playwright/test';
 
 import {
+  advanceToMovement,
   connectLobby,
   deleteIdentities,
   markReady,
   openContextPage,
+  pass,
   seedIdentity,
 } from './helpers/gmTwoPlayerMatchFlow';
 import { closeDoor, openDoor, pickNetwork, picture } from './helpers/homeDoor';
-import { battleAdvance, openBattleDetails } from './helpers/sharedBattle';
-
-const PASSWORD = 'HomeDoorPassword123!';
+import {
+  HOME_PASSWORD,
+  hostHomeLobby,
+  launchHomeBattle,
+  matchingRequest,
+} from './helpers/homeDoorAllow';
+import { resumeSeatAfterRestart } from './helpers/serverRestartEvidence';
+import {
+  battleAdvance,
+  openBattleDetails,
+  showEventLogToggle,
+} from './helpers/sharedBattle';
 
 test.afterEach(({ request }) => closeDoor(request));
 
@@ -32,10 +43,10 @@ test('a friend joins the battle over the home network with the code', async ({
   });
   const friend = await phone.newPage();
   const eve = await openContextPage(browser);
-  const { id } = await seedIdentity(request, 'Dana', PASSWORD);
+  const { id } = await seedIdentity(request, 'Dana', HOME_PASSWORD);
   try {
     const auth = await request.post('/api/multiplayer/auth/token', {
-      data: { password: PASSWORD },
+      data: { password: HOME_PASSWORD },
     });
     const { token } = (await auth.json()) as { token: string };
     const created = await request.post('/api/multiplayer/matches', {
@@ -53,7 +64,7 @@ test('a friend joins the battle over the home network with the code', async ({
     };
 
     await host.goto(`/multiplayer/lobby/${roomCode}`);
-    await connectLobby(host, PASSWORD);
+    await connectLobby(host, HOME_PASSWORD);
     const door = host.getByTestId('home-door-control');
     const open = door.getByRole('button', { name: 'Let a Friend Join' });
     await expect(open).toBeVisible({ timeout: 20_000 });
@@ -74,13 +85,30 @@ test('a friend joins the battle over the home network with the code', async ({
     await expect(friend.getByRole('alert')).toBeVisible();
     // The picture code opens the same page with the code filled in.
     const typed = code.replace(' ', '');
-    await friend.goto(`${url}/?code=${typed}`);
+    await friend.goto(`${url}/?code=${typed}&game=${matchId}`);
     await expect(friend.getByLabel('Code')).toHaveValue(typed);
     await picture(friend, info, 'friend-code');
     // A phone's keyboard may write the code small.
     await friend.getByLabel('Code').fill(code.toLowerCase());
     await friend.getByLabel('Your Name').fill('Robin');
+    // Lose the first seat lookup after the successful join redirect.
+    // Its retry must stay on this game even if the room code is reused.
+    await friend.route(
+      '**/api/door/identity',
+      (route) => route.abort('internetdisconnected'),
+      { times: 1 },
+    );
     await friend.getByRole('button', { name: 'Join Game' }).tap();
+    await expect(friend).toHaveURL(
+      url + '/multiplayer/lobby/' + roomCode + '?game=' + matchId,
+    );
+    await expect(
+      friend.getByRole('heading', { name: 'Waiting for the Host' }),
+    ).toBeVisible();
+    await expect(
+      friend.getByRole('link', { name: 'Enter Code' }),
+    ).toHaveAttribute('href', '/?game=' + matchId);
+    await picture(friend, info, 'interrupted-join');
 
     await expect(friend.getByText('Robin').first()).toBeVisible({
       timeout: 20_000,
@@ -146,28 +174,144 @@ test('a friend joins the battle over the home network with the code', async ({
     await expect(host.getByRole('button', { name: 'Turn Off' })).toHaveCount(0);
     await expect(friend.request.get(url)).rejects.toThrow();
 
-    // The battle waits for the friend, so the host can let them back in.
+    // Keep the phone asleep long enough to see who the host is waiting for.
+    await phone.setOffline(true);
     const again = await openDoor(host);
+    await expect(door).toContainText('Robin is away');
+    await picture(host, info, 'door-battle-away', door);
     await eve.context().clearCookies();
     await enterAsEve(again);
     await expect(eve.getByRole('alert')).toHaveText(started);
     await picture(eve, info, 'stranger-started');
-    await friend.goto(`${again.url}/?code=${again.code.replace(' ', '')}`);
-    await friend.getByLabel('Your Name').fill('Robin');
-    await friend.getByRole('button', { name: 'Join Game' }).tap();
-    await friend.waitForURL(new RegExp(`/multiplayer/lobby/${matchId}$`));
-    await expect(friend.getByTestId('networked-game-surface')).toBeVisible({
-      timeout: 60_000,
-    });
+    // The open tab finds the host by itself, without another invitation.
+    await phone.setOffline(false);
+    await resumeSeatAfterRestart(friend);
     await expect(host.getByTestId('match-pause-overlay')).toHaveCount(0);
     await expect(door).toBeHidden();
     await picture(host, info, 'door-battle-back');
+
+    // Refresh the original lobby URL even though the battle now goes by id.
+    await friend.reload();
+    await resumeSeatAfterRestart(friend);
+    await friend.close();
+    const reopened = await phone.newPage();
+    await reopened.goto(again.url);
+    await reopened.waitForURL(new RegExp(`/multiplayer/lobby/${matchId}$`));
+    await resumeSeatAfterRestart(reopened);
+
+    // Losing the session, unlike losing the connection, needs the host.
+    await phone.clearCookies({ name: /^mekstation_door_session_/ });
+    await closeDoor(request);
+    await openDoor(host);
+    await expect(
+      reopened.getByText('Ask the host to let you back in.'),
+    ).toBeVisible({
+      timeout: 30_000,
+    });
+    const enter = reopened.getByRole('link', { name: 'Enter Code' });
+    await expect(enter).toHaveAttribute('href', `/?game=${matchId}`);
+    await picture(reopened, info, 'friend-needs-code', enter);
+    await enter.click();
+    await expect(reopened.getByLabel('Code')).toBeVisible();
   } finally {
     await deleteIdentities(request, [id]);
     await Promise.all([
       host.context().close(),
       phone.close(),
       eve.context().close(),
+    ]);
+  }
+});
+
+async function askToJoin(host: Page, guest: Page, url: string, name: string) {
+  await guest.goto(url);
+  await guest.getByLabel('Your Name').fill(name);
+  await guest.getByRole('button', { name: 'Ask to Join' }).click();
+  await expect(guest.getByText(/Check word/i)).toBeVisible();
+  return matchingRequest(host, name, guest.locator('strong'));
+}
+
+test('Allow moves an away player to a new browser and records the switch for both players', async ({
+  browser,
+  request,
+}, info) => {
+  test.setTimeout(150_000);
+  const host = await openContextPage(browser);
+  const old = await openContextPage(browser);
+  const replacement = await openContextPage(browser);
+  const { id } = await seedIdentity(request, 'Dana', HOME_PASSWORD);
+  try {
+    const { match, door } = await hostHomeLobby(host);
+    const identity = `${door.url}/api/door/identity`;
+    const first = await askToJoin(host, old, door.url, 'Robin');
+    await picture(old, info, 'browser-check-word');
+    await picture(host, info, 'browser-allow', first);
+    expect((await old.request.post(identity)).status()).toBe(403);
+    await first.getByRole('button', { name: 'Allow' }).click();
+    await launchHomeBattle(host, old);
+    await advanceToMovement(old, host);
+
+    // Leave the original session intact. It still belongs to Robin while away.
+    const previous = old.context();
+    await old.close();
+    await expect(host.getByTestId('home-door-control')).toContainText(
+      'Robin is away',
+    );
+    const before = await previous.request.post(identity);
+    expect(before.status()).toBe(200);
+    const { playerId } = (await before.json()) as { playerId: string };
+    expect(playerId).toBeTruthy();
+
+    // The name on the new browser does not decide which seat it gets.
+    const move = await askToJoin(host, replacement, door.url, 'Sky');
+    expect((await replacement.request.post(identity)).status()).toBe(403);
+    await move
+      .getByRole('combobox', { name: 'Away Player' })
+      .selectOption({ label: 'Robin' });
+    await picture(host, info, 'browser-transfer', move);
+    await move.getByRole('button', { name: 'Allow' }).click();
+    for (const page of [host, replacement]) {
+      const notice = page
+        .getByRole('status')
+        .filter({ hasText: 'Robin switched devices.' });
+      await expect(notice).toBeVisible({ timeout: 30_000 });
+      // Unit labels can sit directly under the text on a narrow board.
+      await expect(notice).toHaveCSS('background-color', /^rgb\(/);
+    }
+    await resumeSeatAfterRestart(replacement);
+    const after = await replacement.request.post(identity);
+    expect(after.status()).toBe(200);
+    expect(await after.json()).toMatchObject({
+      matchId: match.matchId,
+      playerId,
+    });
+    expect((await previous.request.post(identity)).status()).toBe(403);
+    const rejected = await previous.newPage();
+    await rejected.goto(door.url);
+    await expect(
+      rejected.getByRole('button', { name: 'Ask to Join' }),
+    ).toBeVisible();
+    await picture(replacement, info, 'browser-switched');
+
+    // Play the activation that was Robin's and read the public history on each side.
+    await pass(replacement).click();
+    await expect(pass(host)).toBeEnabled();
+    for (const page of [host, replacement]) {
+      await (await showEventLogToggle(page)).click();
+      const rows = page
+        .getByTestId('event-log-content')
+        .getByTestId('event-row')
+        .filter({ hasText: 'Robin switched devices' });
+      await expect(rows).toHaveCount(1);
+      await expect(rows).toBeVisible();
+    }
+    await picture(host, info, 'browser-switch-history');
+  } finally {
+    await deleteIdentities(request, [id]);
+    await Promise.all([
+      host.context().close(),
+      old.context().close(),
+      replacement.context().close(),
     ]);
   }
 });

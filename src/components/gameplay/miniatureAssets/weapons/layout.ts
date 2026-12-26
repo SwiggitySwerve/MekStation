@@ -61,6 +61,46 @@ export function launcherOpenings(style: ModuleStyle): number {
   return rating;
 }
 
+/** Tubes per row, top to bottom, that fill the front of a round housing
+ * (drumRack.ts), by the number of tubes. */
+const DRUM_ROWS: Readonly<Record<number, readonly number[]>> = {
+  1: [1],
+  2: [2],
+  3: [1, 2],
+  4: [2, 2],
+  5: [2, 1, 2],
+  6: [2, 2, 2],
+  7: [2, 3, 2],
+  9: [3, 3, 3],
+  10: [3, 4, 3],
+  12: [2, 4, 4, 2],
+  15: [1, 4, 5, 4, 1],
+  20: [2, 5, 6, 5, 2],
+};
+
+/** The rows of a launcher in a round housing. Every other weapon has none. */
+export function drumRows(style: ModuleStyle): readonly number[] | undefined {
+  return isLauncherStyle(style)
+    ? DRUM_ROWS[launcherOpenings(style)]
+    : undefined;
+}
+
+/** From one tube of a round housing to the next, and from row to row, in
+ * widths of a tube. */
+export const DRUM_PITCH = 1.4;
+export const DRUM_RISE = DRUM_PITCH * 0.9;
+
+/** From the middle of a round housing to its farthest tube, middle to
+ * middle, in widths of a tube. */
+export function drumReach(rows: readonly number[]): number {
+  const middle = (rows.length - 1) / 2;
+  return Math.max(
+    ...rows.map((n, i) =>
+      Math.hypot(((n - 1) / 2) * DRUM_PITCH, (i - middle) * DRUM_RISE),
+    ),
+  );
+}
+
 /** Which way columns are counted, which way rows run, and the bore. */
 const { Across: A, Down: D, Outward: O } = LayoutDirection;
 const GRID_AXES: Record<

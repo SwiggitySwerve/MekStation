@@ -12,21 +12,42 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { z } from 'zod';
+
 import type { IHomeDoor } from '@/lib/server/homeDoorRegistry';
 
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import { applySecurityHeaders } from '@/lib/api/security';
+import { mayOpenHomeDoor } from '@/lib/multiplayer/homeDoorGame';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
+import { awayGuests } from '@/lib/server/homeDoorDevices';
 import { getHomeDoor } from '@/lib/server/homeDoorRegistry';
 
 const CO_OP_MISSION_REFUSAL =
   'Let a friend join from the campaign page; its battles are included.';
 
-function state(door: IHomeDoor) {
-  return { addresses: door.addresses(), status: door.status() };
+const id = z.string().min(1).max(200);
+const decision = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('allow'),
+    requestId: id,
+    playerId: id.optional(),
+  }),
+  z.strictObject({ action: z.literal('decline'), requestId: id }),
+  z.strictObject({ action: z.literal('forget'), deviceId: id }),
+]);
+
+async function state(door: IHomeDoor) {
+  const status = door.status();
+  const addresses = door.addresses();
+  if (!status.open || !status.requests?.length) return { addresses, status };
+  return {
+    addresses,
+    status: { ...status, awayPlayers: await awayGuests(status.matchId) },
+  };
 }
 
 /** Open the door for the game whose host, or first host, is asking. */
@@ -40,8 +61,20 @@ async function open(
     res.status(401).json({ error: 'Sign in as the host again.' });
     return;
   }
-  const { address, matchId } = (req.body ?? {}) as Record<string, unknown>;
-  if (typeof address !== 'string' || typeof matchId !== 'string' || !matchId) {
+  const { matchId, ...input } = (req.body ?? {}) as Record<string, unknown>;
+  const { address, resume } = input;
+  const device = 'action' in input ? decision.safeParse(input) : null;
+  if (device && !device.success) {
+    res.status(400).json({ error: 'Name the device or request.' });
+    return;
+  }
+  const network =
+    resume === true && address === undefined
+      ? { resume: true as const }
+      : resume === undefined && typeof address === 'string'
+        ? { address }
+        : null;
+  if ((!network && !device) || typeof matchId !== 'string' || !matchId) {
     res.status(400).json({ error: 'Name the network and the battle.' });
     return;
   }
@@ -60,13 +93,7 @@ async function open(
     res.status(404).json({ error: 'This game is over.' });
     return;
   }
-  // The host role of a running battle can move to a friend, who is refused
-  // this route; whoever hosted first can still open the door.
-  const hostedFirst =
-    meta.status === 'active' &&
-    !meta.coopCampaign &&
-    meta.firstHost?.playerId === auth.playerId;
-  if (meta.hostPlayerId !== auth.playerId && !hostedFirst) {
+  if (!mayOpenHomeDoor(meta, auth.playerId)) {
     res.status(403).json({ error: 'Only the host can let others join.' });
     return;
   }
@@ -74,8 +101,25 @@ async function open(
     res.status(409).json({ error: CO_OP_MISSION_REFUSAL });
     return;
   }
+  if (device?.success) {
+    const outcome = await door.decide(matchId, device.data);
+    if (!outcome.ok) {
+      res.status(409).json({ error: outcome.error });
+      return;
+    }
+    res.status(200).json(await state(door));
+    return;
+  }
+  if (!network) {
+    res.status(400).json({ error: 'Name the network and the battle.' });
+    return;
+  }
+  if (resume && (meta.status !== 'active' || meta.coopCampaign)) {
+    res.status(409).json({ error: 'Only a running battle can be resumed.' });
+    return;
+  }
   const opened = await door.open({
-    address,
+    ...network,
     matchId: meta.matchId,
     // A running battle has no code any more; its page goes by the match id.
     roomCode: meta.roomCode ?? meta.matchId,
@@ -85,7 +129,7 @@ async function open(
     res.status(409).json({ error: opened.error });
     return;
   }
-  res.status(200).json(state(door));
+  res.status(200).json(await state(door));
 }
 
 export default async function handler(
@@ -103,5 +147,5 @@ export default async function handler(
   }
   if (req.method === 'POST') return open(door, req, res);
   if (req.method === 'DELETE') await door.close();
-  res.status(200).json(state(door));
+  res.status(200).json(await state(door));
 }

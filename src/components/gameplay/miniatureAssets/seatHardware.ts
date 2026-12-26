@@ -25,18 +25,17 @@ import {
   MechPartMaterial as M,
 } from '../tabletop/mechKitParts';
 import { coverPlateSurface } from './coverPlate';
+import { drumGun, drumLift, drumSaddle } from './roundHousing';
+import { saddle, sideBracket, sideRest } from './seatBrackets';
 import {
   joinedPlate,
   cover,
-  saddle,
   framedLauncher,
   launcher,
   launcherSleeves,
   heelSurface,
   ownFace,
   pairedFaces,
-  sideBracket,
-  sideRest,
 } from './seatParts';
 import { groupBounds } from './surfaces';
 import {
@@ -49,7 +48,7 @@ import { sculptModule } from './weapons';
 import { isLauncherStyle, launcherOpenings } from './weapons/layout';
 import { pairedPodRows } from './weapons/pairedPodRows';
 import { face } from './weapons/racks';
-import { artistReach, collarTravel, gunFactors } from './weaponSize';
+import { artistReach, collarTravel, drumBox, gunFactors } from './weaponSize';
 export { customMountSeats } from './customMountSeats';
 
 /** Keep each weapon separate from its support until the final material
@@ -154,6 +153,20 @@ function arrangeSeat(
   sizing: IGunSizing,
   drawing: typeof drawGun,
 ): ISeatHardware {
+  if (sizing.cradle) {
+    const { x, saddle } = sizing.cradle;
+    const {
+      origin: [, y, z],
+      forward,
+      up,
+    } = seat.anchor.rest;
+    const rest: IFrame = { origin: [x, y, z], forward, up, scale: 1 };
+    const shifted = { ...seat, saddle, anchor: { ...seat.anchor, rest } };
+    return {
+      ...buildSeat(shifted, styles, level, sizing, drawing),
+      slotFrames: [rest],
+    };
+  }
   const layout = weaponLayout(seat.weaponLayouts, styles);
   // The artist's muzzle plane, in body coordinates, for a gun alone here. A
   // gun as long as its twin has none: it has that length where it stands.
@@ -197,13 +210,20 @@ function buildSeat(
   layout?: IWeaponLayout,
 ): ISeatHardware {
   const { rest } = seat.anchor;
-  const { podFace, emptyCover } = seat;
+  const { podFace, emptyCover, supportMaterial } = seat;
   const supports: IMiniatureSurface[] = [];
   const weapons: IMiniatureSurface[][] = [];
   const build = (draw: (f: Sculpt) => void) =>
     surfaces(sculpt(level, draw), seat.group);
-  const support = (draw: (f: Sculpt) => void, frame: IFrame) => {
-    supports.push(...transformByFrame(build(draw), frame));
+  /** The paint named here, or else the seat's, goes over the whole support.
+   * So a seat with a paint also repaints the bearing of a weapon layout and
+   * the insert of a paired pod, which are drawn in a paint of their own. */
+  const support = (draw: (f: Sculpt) => void, frame: IFrame, own?: M) => {
+    const material = own ?? supportMaterial;
+    const drawn = transformByFrame(build(draw), frame);
+    supports.push(
+      ...(material ? drawn.map((s) => ({ ...s, material })) : drawn),
+    );
   };
   /** The module at its table size, in body units. `front` is the distance
    * to the artist's muzzle where the gun keeps that length. */
@@ -255,13 +275,15 @@ function buildSeat(
             podFace?.profile,
           ),
         rest,
+        spec.material,
       );
     }
     return { supports, weapons };
   }
 
   const cradle = seat.saddle;
-  if (cradle) support((f) => saddle(f, cradle), rest);
+  // A raised side point joins its post to its bracket below.
+  if (cradle && !seat.extraPoint?.side) support((f) => saddle(f, cradle), rest);
 
   if (layout) {
     const block = layout.support;
@@ -345,11 +367,19 @@ function buildSeat(
   // On the side or the top of a limb the gun lies on the armor with one side.
   const side = seat.extraPoint?.side;
   if (side) {
-    const mesh = gun(style);
+    const { length, drum } = seat.extraPoint;
+    const housing = drum && drumBox(style, sizing);
+    const mesh = housing
+      ? drumGun(style, level, seat.group, housing, sizing)
+      : gun(style);
     const box = groupBounds(mesh, seat.group);
-    const { length } = seat.extraPoint;
-    const at = sideRest(box, side, length);
-    support((f) => sideBracket(f, box, side, length), rest);
+    const lift = housing ? drumLift(housing.width, drum) : 0;
+    const at = sideRest(box, side, length, lift);
+    support((f) => {
+      if (cradle) saddle(f, cradle);
+      if (housing) drumSaddle(f, housing, length, lift, cradle);
+      else sideBracket(f, box, side, length, cradle);
+    }, rest);
     weapons.push(place(mesh, rest, at));
     const slotFrames = [{ ...rest, origin: applyFrame(rest, at) }];
     return { supports, weapons, slotFrames };
@@ -362,6 +392,7 @@ function buildSeat(
       (f) =>
         cover(joinedPlate(f, seat), emptyCover, podFace.front, podFace.profile),
       rest,
+      emptyCover.material,
     );
     weapons.push(
       transformByFrame(
@@ -403,6 +434,7 @@ function buildSeat(
       (f) =>
         cover(joinedPlate(f, seat), emptyCover, podFace.front, podFace.profile),
       rest,
+      emptyCover.material,
     );
   // Seat a breech just inside a plate. A short gun behind a collar needs
   // only enough forward travel to expose the muzzle past the lip.
@@ -419,6 +451,7 @@ function buildSeat(
           podFace.front,
         ),
       { ...rest, origin: applyFrame(rest, [0, y, 0]) },
+      emptyCover.material,
     );
   const reach = front(rest, [0, y, 0]);
   if (reach !== undefined) mesh = gun(style, recessed, reach);

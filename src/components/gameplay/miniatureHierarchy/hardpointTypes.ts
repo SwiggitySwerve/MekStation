@@ -133,8 +133,19 @@ export interface ICoverPlate {
 
 /** Side bracket or centered backing plate, in seat coordinates. */
 export interface ISeatSaddle {
+  /** Rear face depth change per unit across and up. Front stays square. */
+  readonly rake?: readonly [number, number];
   readonly center: FrameVec3;
   readonly size: FrameVec3;
+}
+
+/** The two edges a round housing lies between, in body units: `gap` apart
+ * and `rise` above the point. A wider housing rests on both. The widest one
+ * which lies between them is `gap` high, and edges above its top would bury
+ * it, so `rise` is at most `gap`. */
+export interface IDrumGap {
+  readonly gap: number;
+  readonly rise: number;
 }
 
 export interface ISeatAnchor {
@@ -194,6 +205,9 @@ export interface IHardpoint {
   /** Reviewed child poses for known weapon combinations on this attachment. */
   readonly weaponLayouts?: readonly IWeaponLayout[];
   readonly saddle?: ISeatSaddle;
+  /** Paint of the saddle and brackets under a gun, dark metal by default. A
+   * cover keeps a paint of its own. */
+  readonly supportMaterial?: MechPartMaterial;
   /** Marks an extra connection point: the largest gun measured clear there,
    * in body units. Used only once every ordinary seat of its location and
    * facing has a gun, and never by a larger gun. */
@@ -206,6 +220,14 @@ export interface IHardpoint {
      * gun's size, and every muzzle ends `length` in front of it. Without a
      * side the back of the gun stands on the point. */
     readonly side?: GunSide;
+    /** On a point under the gun: a launcher lies there in a round housing of
+     * its own size, on a saddle. Any other gun keeps its shape. */
+    readonly drum?: IDrumGap;
+    /** The seat on the center line this point shares a cradle with. A gun
+     * alone there stays in the middle. With a gun on both, each stands on its
+     * own half of the cradle, and the halves open just far enough for the
+     * wider gun. This point gives the least offset and the saddle of a half. */
+    readonly cradle?: string;
   };
   /** Local Y of the armor or collar in front of a recessed plug. */
   readonly collarFront?: number;

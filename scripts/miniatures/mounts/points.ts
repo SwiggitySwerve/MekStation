@@ -30,6 +30,10 @@ import {
   ChassisSource,
   HEEL_INSET,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
+import {
+  effectiveSection,
+  type SectionId,
+} from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { layoutKey } from '@/components/gameplay/miniatureHierarchy/weaponLayouts';
 
 export const POINTS_DIR = join(__dirname, 'points');
@@ -48,6 +52,7 @@ const FITTED = [
   'coveredLengths',
   'lensLengths',
   'weaponLayouts',
+  'supportMaterial',
 ] as const;
 /** What an extra seat is made of; anything else was never measured. */
 const EXTRA_KEYS = [
@@ -59,6 +64,7 @@ const EXTRA_KEYS = [
   'anchor',
   'extraPoint',
   'saddle',
+  'supportMaterial',
   'existing',
   'origins',
 ] as const;
@@ -68,8 +74,13 @@ const NEAR = 0.02;
 
 type Origins = NonNullable<ISeatAnchor['origins']>;
 
-export interface ISeatPoint extends Omit<IHardpoint, 'moved' | 'anchor'> {
+export interface ISeatPoint extends Omit<
+  IHardpoint,
+  'moved' | 'anchor' | 'section'
+> {
   readonly anchor: ISeatAnchor;
+  /** Only a moved seat may name another section than the body gives it. */
+  readonly section?: SectionId;
   /** True on a seat the body already has. */
   readonly existing?: boolean;
   readonly origins?: Origins;
@@ -161,11 +172,28 @@ function fittedAfterMove(
     heelDepth: point.heelDepth,
     coveredLengths: point.coveredLengths,
     lensLengths: point.lensLengths,
+    supportMaterial: point.supportMaterial,
     weaponLayouts,
   };
 }
 
+/** Throws unless the body has this section at this location. */
+function checkSection(
+  { sections }: IChassisHardpointTable,
+  { location }: IHardpoint | ISeatPoint,
+  section: SectionId | undefined,
+  where: string,
+): void {
+  if (
+    !section ||
+    !sections.includes(section) ||
+    effectiveSection(section, location) !== section
+  )
+    throw Error(`${where}section ${section} is not one of ${location}`);
+}
+
 function moveSeat(
+  table: IChassisHardpointTable,
   body: IHardpoint,
   point: ISeatPoint,
   level: MountLevel | undefined,
@@ -181,9 +209,13 @@ function moveSeat(
     (typeof point.moved.why !== 'string' || !point.moved.why.trim())
   )
     throw Error(where + 'is moved without a "why"');
-  for (const [key, value] of Object.entries(point)) {
+  const { section = seat.section } = point;
+  if (point.moved && section !== seat.section)
+    checkSection(table, seat, section, where);
+  for (const [key, value] of Object.entries({ ...point, section })) {
     if (['anchor', 'existing', 'origins', 'moved', ADDED].includes(key))
       continue;
+    if (point.moved && key === 'section') continue;
     if (point.moved && (FITTED as readonly string[]).includes(key)) continue;
     if (!isDeepStrictEqual(value, seat[key as keyof IHardpoint]))
       throw Error(where + key + ' differs from the seat of the body');
@@ -207,6 +239,7 @@ function moveSeat(
     );
   const merged: IHardpoint = {
     ...seat,
+    section,
     ...fittedAfterMove({ ...seat, anchor: seat.anchor }, point),
     anchor: {
       ...seat.anchor,
@@ -243,7 +276,7 @@ export function mergePoints<T extends IChassisHardpointTable>(
     const seat = seats.get(point.id);
     if (!point.extraPoint) {
       if (!seat) throw Error(where + 'the body has no such seat');
-      seats.set(point.id, moveSeat(seat, point, level, where));
+      seats.set(point.id, moveSeat(table, seat, point, level, where));
       continue;
     }
     if (seat) throw Error(where + 'an extra point needs a new id');
@@ -254,6 +287,7 @@ export function mergePoints<T extends IChassisHardpointTable>(
       throw Error(where + 'an extra point must not carry ' + unknown.join());
     if (point.anchor.rest.scale !== 1)
       throw Error(where + 'an extra point has scale 1');
+    checkSection(table, point, point.section, where);
     const origin = level && point.origins?.[level];
     const { existing: _, origins, ...extra } = point;
     seats.set(point.id, {
@@ -333,6 +367,11 @@ function measurements(was: IHardpoint, now: IHardpoint): string {
     .join('');
 }
 
+/** The section a move left for another one, if it did. */
+function sectionChange(was: IHardpoint, { section }: IHardpoint): string {
+  return section === was.section ? '' : `; from ${was.section} to ${section}`;
+}
+
 /** Seats a table holds somewhere else than the body was fitted. */
 export function movedSeats(table: IChassisHardpointTable): string[] {
   const at = (v: readonly number[]) => v.map((x) => x.toFixed(2)).join(', ');
@@ -340,6 +379,7 @@ export function movedSeats(table: IChassisHardpointTable): string[] {
     seat.moved && seat.anchor.kind === 'seat'
       ? [
           `${table.chassisId} ${seat.id}: moved from ${at(seat.moved.from)} to ${at(seat.anchor.rest.origin)}` +
+            sectionChange(seat.moved.was, seat) +
             measurements(seat.moved.was, seat),
         ]
       : [],

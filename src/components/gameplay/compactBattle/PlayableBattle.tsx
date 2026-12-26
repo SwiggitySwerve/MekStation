@@ -224,10 +224,13 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
     <BattleSurface.Provider
       value={{
         ...surface,
+        dismissDetails: panel === 'details' ? dismiss : undefined,
         ...shots,
         hud,
         desktop: !compact,
         gmTools: view.shellMode === 'gm',
+        spectating:
+          !!view.serverBattle?.watching && !view.serverBattle.detailsAction,
         serverMode: view.serverBattle?.mode,
         finished: finished
           ? { sideNames: view.serverBattle?.sideNames }
@@ -246,7 +249,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
     >
       <div
         className={styles.battle}
-        data-battle-root
+        data-battle-root={compact ? 'compact' : 'desktop'}
         data-finished={finished || undefined}
         data-testid={compact ? 'compact-battle' : 'desktop-battle'}
         data-focus-unit={focusedId ?? undefined}

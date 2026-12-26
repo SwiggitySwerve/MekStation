@@ -10,7 +10,11 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
-import { BATTLE_STARTED } from '@/lib/multiplayer/homeDoorGame';
+import {
+  deviceChallenge,
+  DEVICE_WAIT_MS,
+} from '@/lib/multiplayer/homeDoorDevices';
+import { BATTLE_STARTED, RETURN_TO_GAME } from '@/lib/multiplayer/homeDoorGame';
 import { createHostedTurnDriver } from '@/lib/multiplayer/server/__tests__/hostedRecoveryTurn.test-helpers';
 import { storedRecord } from '@/lib/multiplayer/server/__tests__/storedMatchRecord.test-helpers';
 import {
@@ -26,6 +30,11 @@ import {
 } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { recoverActiveMatches } from '@/lib/multiplayer/server/MatchRecovery';
+import {
+  createIdentity,
+  unlockIdentity,
+  verifyMessage,
+} from '@/services/vault/IdentityService';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import { createGameEndedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
 import { logger } from '@/utils/logger';
@@ -110,7 +119,7 @@ const openFor = (campaignId?: string) =>
     campaignId,
   });
 
-const newGames = () =>
+const newGames = (dialDoor = connect) =>
   createAwayGames({
     store: friend,
     book: new AwayGameBook(friend.getDatabase()),
@@ -119,7 +128,7 @@ const newGames = () =>
       if (libraryWorks) saved.push(matchId);
       return libraryWorks;
     },
-    connect,
+    connect: dialDoor,
     askMs: ASK_MS,
   });
 
@@ -226,6 +235,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   games.stop();
+  jest.useRealTimers();
   await door.close();
   _resetDefaultMatchStore();
   leader.close();
@@ -234,6 +244,60 @@ afterEach(async () => {
 });
 
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+
+it('keeps Robin’s return separate from Blair’s game at the same address', async () => {
+  const address = HOST + ':3816';
+  expect(await join()).toMatchObject({ ok: true });
+  const other = 'd49117e4-8e91-4315-809f-b3c19c1219b0';
+  await leader.createMatch({
+    ...warmReconnectMeta,
+    matchId: other,
+    roomCode: 'DEF567',
+    status: 'lobby',
+  });
+  await door.open({ address: '127.0.0.1', matchId: other, roomCode: 'DEF567' });
+  const code = openDoor().code;
+  expect(await games.join({ address, code, name: 'Blair' })).toMatchObject({
+    ok: true,
+    value: { matchId: other },
+  });
+  const blair = leader.homeGuests.list(other)[0]!.playerId;
+  await leader.updateMatchMeta(other, {
+    status: 'active',
+    roomCode: null,
+    seats: warmReconnectMeta.seats!.map((seat, i) =>
+      i === 1
+        ? { ...seat, occupant: { playerId: blair, displayName: 'Blair' } }
+        : seat,
+    ),
+  });
+  const savedGuest = () =>
+    leader
+      .getDatabase()
+      .prepare(
+        'SELECT * FROM mp_home_guests WHERE match_id = ? AND player_id = ?',
+      )
+      .get(other, blair);
+  const held = savedGuest();
+  expect(held).toBeDefined();
+  const chosen = { address, code, name: 'Robin', returnMatchId: MATCH };
+  await expect(games.join(chosen)).resolves.toMatchObject({
+    ok: false,
+    error: expect.stringMatching(/different game/),
+  });
+  expect(savedGuest()).toEqual(held);
+  expect(games.list().find((row) => row.matchId === other)?.displayName).toBe(
+    'Blair',
+  );
+  await expect(games.wayIn(other)).resolves.toMatchObject({ ok: true });
+  await openFor();
+  await expect(
+    games.join({ ...chosen, code: openDoor().code }),
+  ).resolves.toMatchObject({
+    ok: true,
+    value: { matchId: MATCH, displayName: 'Robin' },
+  });
+});
 
 /**
  * The friend's copy of a battle that still runs, as an earlier version of the
@@ -288,16 +352,15 @@ it('goes on after a restart without the code', async () => {
   expect(rows(friend)).toEqual(rows(leader));
 });
 
-it('asks for the new code when the door was opened again, and is the same player', async () => {
+it('follows the same player without a code when the door reopens', async () => {
   await join();
   const [first] = guestIds();
   await door.close();
   await until(() => games.list()[0]?.state === 'away');
   await openFor();
-  await until(() => games.list()[0]?.state === 'needs-code');
-  await join();
-  expect(guestIds()).toEqual([first]);
   await until(() => games.list()[0]?.state === 'following');
+  await expect(games.wayIn(MATCH)).resolves.toMatchObject({ ok: true });
+  expect(guestIds()).toEqual([first]);
 });
 
 it('comes back to a running battle after the host restarts, and no stranger does', async () => {
@@ -309,7 +372,6 @@ it('comes back to a running battle after the host restarts, and no stranger does
   leader = new DurableMatchStore({ path: name });
   _setDefaultMatchStoreForTests(leader);
   await openFor();
-  await expect(join()).resolves.toMatchObject({ ok: true });
   expect(guestIds()).toEqual([first]);
   await expect(games.wayIn(MATCH)).resolves.toMatchObject({ ok: true });
   await endBattle();
@@ -354,6 +416,56 @@ const HOST_GONE = {
   reason: 'unreachable',
   message: 'gone',
 } as const;
+
+it.each(['not-joined', 'another game', 'unreachable'] as const)(
+  'keeps asking slowly after %s and follows the original game a week later',
+  async (reason) => {
+    await join();
+    await answered();
+    games.stop();
+    const host = joinedHost();
+    const info = await host.game();
+    if (info.kind !== 'answer') throw new Error(info.message);
+    const ask = jest
+      .spyOn(host, 'game')
+      .mockResolvedValue(
+        reason === 'another game'
+          ? { ...info, value: { ...info.value, matchId: 'other' } }
+          : { ...HOST_GONE, reason },
+      );
+    const read = jest.spyOn(host, 'record');
+    jest.useFakeTimers();
+    games = newGames(() => host);
+    games.resume();
+    await jest.advanceTimersByTimeAsync(0);
+    const state = reason === 'unreachable' ? 'away' : 'needs-code';
+    expect(games.list()[0]?.state).toBe(state);
+    const minute = 60_000;
+    const day = 24 * 60 * minute;
+    jest.setSystemTime(Date.now() + 7 * day);
+    if (reason === 'unreachable') {
+      await jest.advanceTimersByTimeAsync(ASK_MS * 2);
+    } else {
+      await jest.advanceTimersByTimeAsync(minute - 1);
+      expect(ask).toHaveBeenCalledTimes(1);
+      await jest.advanceTimersByTimeAsync(1);
+    }
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(read).not.toHaveBeenCalled();
+    expect(games.list()[0]?.state).toBe(state);
+
+    ask.mockResolvedValue({ ...info, value: { ...info.value, battles: [] } });
+    await jest.advanceTimersToNextTimerAsync();
+    expect(games.list()[0]?.state).toBe('following');
+    await jest.advanceTimersByTimeAsync(ASK_MS);
+    expect(ask).toHaveBeenCalledTimes(4);
+
+    jest.setSystemTime(Date.now() + 53 * day);
+    await jest.advanceTimersByTimeAsync(minute);
+    expect(ask).toHaveBeenCalledTimes(4);
+    expect(games.list()[0]?.state).toBe('needs-code');
+  },
+);
 
 it('takes the record anew when the host went back', async () => {
   keepEarly();
@@ -701,4 +813,274 @@ it('refuses an address that is not at home and a wrong code', async () => {
     error: expect.stringContaining('not right'),
   });
   expect(games.list()).toEqual([]);
+});
+
+describe('a friend asks to join from their own installation', () => {
+  const form = { address: HOST, name: 'Robin' };
+  const nonce = 'a'.repeat(43);
+  const pending = {
+    kind: 'waiting',
+    ticket: 'b'.repeat(43),
+    word: 'Cedar',
+  } as const;
+
+  function installation() {
+    const client = connect({ host: HOST, port: 3816 });
+    const challenge = jest.fn(async () => ({
+      kind: 'answer' as const,
+      value: { nonce, matchId: MATCH },
+    }));
+    const request = jest.fn().mockResolvedValue(pending);
+    const check = jest.fn().mockResolvedValue(pending);
+    games = newGames(() => ({ ...client, challenge, request, check }));
+    const grant = () => client.join({ name: form.name, code: openDoor().code });
+    return { client, challenge, request, check, grant };
+  }
+
+  it('signs the challenge for this address, game and name, then keeps the same copy as a code join', async () => {
+    const { request, check, grant } = installation();
+    const device = await unlockIdentity(await createIdentity('Robin'));
+    const asked = await games.request(form, device);
+    if (!asked.ok || !('word' in asked.value))
+      throw new Error('Expected a check word');
+    const { requestId, word } = asked.value;
+    expect(word).toBe('Cedar');
+    expect(requestId).not.toBe(pending.ticket);
+    expect(asked.value).toEqual({ requestId, word });
+    expect(games.list()).toEqual([]);
+    const proof = request.mock.calls[0][0];
+    expect(proof).toEqual({
+      nonce,
+      name: form.name,
+      publicKey: device.publicKey,
+      signature: expect.any(String),
+    });
+    await expect(
+      verifyMessage(
+        deviceChallenge(nonce, HOST + ':3816', MATCH, form.name),
+        proof.signature,
+        device,
+      ),
+    ).resolves.toBe(true);
+    await expect(games.check(requestId)).resolves.toEqual(asked);
+    expect(check).toHaveBeenCalledWith(pending.ticket);
+    // The host can approve just before the two-minute decision deadline.
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 120_500);
+    check.mockImplementationOnce(grant);
+    await expect(games.check(requestId)).resolves.toMatchObject({
+      ok: true,
+      value: { game: { matchId: MATCH, displayName: 'Robin' } },
+    });
+    clock.mockRestore();
+    await expect(games.check(requestId)).resolves.toMatchObject({ ok: false });
+    expect((await appLink(MATCH)).searchParams.get('game')).toBe(MATCH);
+    setBattle('active', String(guestIds()[0]));
+    await endBattle();
+    await until(() => games.list()[0]?.state === 'finished');
+    expect(rows(friend)).toEqual(rows(leader));
+  });
+
+  it('never signs a request for a different host game when returning', async () => {
+    const { request } = installation();
+    const device = await unlockIdentity(await createIdentity('Robin'));
+    await expect(
+      games.request({ ...form, returnMatchId: 'another' }, device),
+    ).resolves.toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/different game/),
+    });
+    expect(request).not.toHaveBeenCalled();
+    expect(games.list()).toEqual([]);
+  });
+
+  it('admits a remembered device immediately', async () => {
+    const { request, check, grant } = installation();
+    request.mockImplementationOnce(grant);
+    const device = await unlockIdentity(await createIdentity('Robin'));
+    await expect(games.request(form, device)).resolves.toMatchObject({
+      ok: true,
+      value: { game: { matchId: MATCH } },
+    });
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it('refuses the grant when the host changes the game between the record and identity replies', async () => {
+    const { client, request, grant } = installation();
+    const identity = client.identity;
+    jest.spyOn(client, 'identity').mockImplementation(async () => {
+      const reply = await identity();
+      if (reply.kind === 'refused') return reply;
+      return { ...reply, value: { ...reply.value, matchId: 'another' } };
+    });
+    request.mockImplementationOnce(grant);
+    const device = await unlockIdentity(await createIdentity('Robin'));
+    await expect(games.request(form, device)).resolves.toMatchObject({
+      ok: false,
+    });
+    expect(games.list()).toEqual([]);
+  });
+
+  it('refuses a different check word instead of silently approving it', async () => {
+    const { check } = installation();
+    const device = await unlockIdentity(await createIdentity('Robin'));
+    const asked = await games.request(form, device);
+    if (!asked.ok || !('word' in asked.value))
+      throw new Error('Expected a check word');
+    check.mockResolvedValueOnce({ ...pending, word: 'Maple' });
+    await expect(games.check(asked.value.requestId)).resolves.toMatchObject({
+      ok: false,
+    });
+    await expect(games.check(asked.value.requestId)).resolves.toMatchObject({
+      ok: false,
+    });
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(games.list()).toEqual([]);
+  });
+
+  it('drops an expired request without sending the ticket again', async () => {
+    const { check } = installation();
+    const device = await unlockIdentity(await createIdentity('Robin'));
+    const asked = await games.request(form, device);
+    if (!asked.ok || !('word' in asked.value))
+      throw new Error('Expected a check word');
+    jest.useFakeTimers({ now: Date.now() + DEVICE_WAIT_MS });
+    await expect(games.check(asked.value.requestId)).resolves.toMatchObject({
+      ok: false,
+      error: expect.stringMatching(
+        /couldn’t confirm approval.*Ask to Join.*open lobby/,
+      ),
+    });
+    expect(check).not.toHaveBeenCalled();
+  });
+});
+
+/** Opens the app's browser destination on the loopback stand-in for HOST. */
+const visit = (path: string, body?: URLSearchParams) =>
+  fetch('http://127.0.0.1:' + openDoor().port + path, {
+    method: body ? 'POST' : 'GET',
+    body,
+    redirect: 'manual',
+  });
+
+async function appLink(matchId: string): Promise<URL> {
+  const way = await games.wayIn(matchId);
+  if (!way.ok) throw new Error(way.error);
+  return new URL(way.value);
+}
+
+async function openLobby(matchId: string, roomCode: string) {
+  await leader.createMatch({
+    ...warmReconnectMeta,
+    matchId,
+    roomCode,
+    status: 'lobby',
+  });
+  expect(await door.open({ address: '127.0.0.1', matchId, roomCode })).toEqual({
+    ok: true,
+  });
+}
+
+it.each(['before Welcome', 'after Welcome', 'after the retry form opens'])(
+  'keeps the app’s chosen game when the host switches %s',
+  async (when) => {
+    await join();
+    const selected = 'd49117e4-8e91-4315-809f-b3c19c1219b1';
+    const other = 'd49117e4-8e91-4315-809f-b3c19c1219b0';
+    await openLobby(selected, 'GHJ789');
+    expect(
+      await games.join({
+        address: HOST + ':3816',
+        code: openDoor().code,
+        name: 'Blair',
+      }),
+    ).toMatchObject({ ok: true, value: { matchId: selected } });
+    const url = await appLink(selected);
+    const welcome = () => visit(url.pathname + url.search);
+    const chosen = '/multiplayer/lobby/GHJ789?game=' + selected;
+    let retry: string | undefined;
+    if (when !== 'before Welcome') {
+      const first = await welcome();
+      expect(first.status).toBe(200);
+      const page = await first.text();
+      expect(page).toContain('href="' + chosen + '"');
+      expect(page).toContain('content="0;url=' + chosen + '"');
+      if (when === 'after the retry form opens') {
+        const expired = await welcome();
+        expect(expired.status).toBe(403);
+        const form = await expired.text();
+        expect(form).toContain('action="' + RETURN_TO_GAME + '"');
+        retry = form.match(/name="returnMatchId" value="([^"]+)"/)?.[1];
+        expect(retry).toBe(selected);
+      }
+    }
+    await openLobby(other, 'DEF567');
+    if (when === 'after Welcome') {
+      const refused = await visit(chosen);
+      expect(refused.status).toBe(403);
+      expect(await refused.text()).toContain('href="/?game=' + selected + '"');
+    } else {
+      const result = retry
+        ? await visit(
+            RETURN_TO_GAME,
+            new URLSearchParams({
+              returnMatchId: retry,
+              code: openDoor().code,
+              name: 'Blair',
+            }),
+          )
+        : await welcome();
+      expect(result.status).toBe(retry ? 412 : 403);
+      const page = await result.text();
+      expect(page).toContain(
+        'href="/?game=' + other + '">Open the Current Game',
+      );
+      expect(page).not.toContain('<form');
+      expect(page).not.toContain('http-equiv="refresh"');
+    }
+    expect(leader.homeGuests.list(other)).toEqual([]);
+    expect(
+      games
+        .list()
+        .map((row) => row.matchId)
+        .sort(),
+    ).toEqual([MATCH, selected].sort());
+  },
+);
+
+it('opens an older app link but asks before offering a game when it is spent', async () => {
+  await join();
+  const url = await appLink(MATCH);
+  url.searchParams.delete('game');
+  const legacy = () => visit(url.pathname + url.search);
+  const first = await legacy();
+  expect(first.status).toBe(200);
+  expect(await first.text()).toContain(
+    'href="/multiplayer/lobby/ABC234?game=' + MATCH + '"',
+  );
+  const spent = await legacy();
+  expect(spent.status).toBe(403);
+  const page = await spent.text();
+  expect(page).toContain('href="/?game=' + MATCH + '">Open the Current Game');
+  expect(page).not.toContain('<form');
+});
+
+it('keeps the app’s chosen game while the host is sharing only designs', async () => {
+  await join();
+  const url = await appLink(MATCH);
+  await door.close();
+  await door.share(
+    {
+      unitId: 'archer',
+      version: 1,
+      name: 'Archer',
+      filename: 'Archer.mtf',
+      text: 'chassis:Archer\n',
+    },
+    '127.0.0.1',
+  );
+  const reply = await visit(url.pathname + url.search);
+  expect(reply.status).toBe(403);
+  const page = await reply.text();
+  expect(page).toContain('href="/?game=' + MATCH + '"');
+  expect(page).not.toContain('<form');
 });

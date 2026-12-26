@@ -763,6 +763,7 @@ export class DurableMatchStore
   appendCommandBatch = async (
     matchId: string,
     batch: IMatchCommandBatch,
+    beforeCommit?: () => undefined,
   ): Promise<MatchBatchAppendResult> => {
     const match = this.getMatchRow(matchId);
     if (!match) throw new MatchNotFoundError(matchId);
@@ -995,6 +996,7 @@ export class DurableMatchStore
             committedAt,
           );
       }
+      beforeCommit?.();
       return { kind: 'committed', receipt: committed };
     });
 

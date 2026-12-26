@@ -13,6 +13,7 @@ import {
   deleteIdentities,
   launchOneVersusOne,
 } from './helpers/gmTwoPlayerMatchFlow';
+import { holdPosition } from './helpers/gmTwoPlayerTurns';
 import { expectNoOverlap } from './helpers/layout';
 import {
   battlePanel,
@@ -20,6 +21,7 @@ import {
   closeBattlePanel,
   expectBattleRoot,
   openBattleDetails,
+  showEventLogToggle,
 } from './helpers/sharedBattle';
 
 const DESKTOP = { width: 1440, height: 900 };
@@ -53,7 +55,7 @@ async function expectClearUnitNames(page: Page, overlay?: Locator) {
 
 // A resize can paint a clear frame before the map refits and the name tags
 // move. Wait for the whole layout to settle before checking clearance.
-async function expectClearRoster(
+async function expectClearBoard(
   page: Page,
   panel: Locator,
   resultVisible = true,
@@ -65,7 +67,7 @@ async function expectClearRoster(
   await expect(names).toHaveCount(2);
   await expect(result).toBeVisible({ visible: resultVisible });
   const overlays = [
-    { label: 'Turn Order', locator: panel },
+    { label: 'Open panel', locator: panel },
     ...(resultVisible ? [{ label: 'Result', locator: result }] : []),
   ];
   const targets = [...overlays.map(({ locator }) => locator), models, names];
@@ -100,9 +102,17 @@ async function expectClearRoster(
         { label: label + ' 1', locator: items.first() },
         { label: label + ' 2', locator: items.last() },
       ],
-      'Finished roster at ' + page.viewportSize()!.width,
+      'Finished board at ' + page.viewportSize()!.width,
     );
   }
+}
+
+async function expectClearRoster(
+  page: Page,
+  panel: Locator,
+  resultVisible = true,
+) {
+  await expectClearBoard(page, panel, resultVisible);
   await expectNoOverlap(
     [
       {
@@ -701,6 +711,107 @@ for (const [ending, hostOutcome, guestOutcome] of [
       }
       await guest.getByRole('link', { name: 'Watch Replay' }).tap();
       await expect(guest).toHaveURL(`/replay-library?replay=${match.matchId}`);
+    } finally {
+      await Promise.all([host.close(), guest.close()]);
+      await deleteIdentities(request, ids);
+    }
+  });
+
+async function expectClearDetails(page: Page) {
+  await expectClearBoard(page, battlePanel(page));
+  await expectNoOverlap(
+    [
+      { label: 'Details', locator: battlePanel(page) },
+      { label: 'Forces', locator: page.getByTestId('compact-focus') },
+      { label: 'Zoom and reset', locator: page.getByTestId('compact-lens') },
+    ],
+    'Finished board controls',
+  );
+  const rotations = page.getByRole('button', {
+    name: /^Rotate tabletop camera/,
+  });
+  await expect(rotations).toHaveCount(2);
+  const names = await fullUnitNames(page);
+  for (const items of [names, page.getByTestId(/^unit-token-/)]) {
+    await expect(items).toHaveCount(2);
+    await expectNoOverlap(
+      [
+        { label: 'Rotate left', locator: rotations.first() },
+        { label: 'Rotate right', locator: rotations.last() },
+        { label: 'First unit', locator: items.first() },
+        { label: 'Second unit', locator: items.last() },
+      ],
+      'Finished camera controls',
+    );
+  }
+}
+
+for (const device of ['phone', 'desktop'])
+  test(`${device} Match Details keeps both units clear after Hold Position and concession @game @multiplayer`, async ({
+    browser,
+    request,
+  }) => {
+    test.setTimeout(120_000);
+    const options = {
+      viewport: DESKTOP,
+      hasTouch: device === 'phone',
+      isMobile: device === 'phone',
+    };
+    const host = await browser.newPage(options);
+    const guest = await browser.newPage(options);
+    let ids: readonly string[] = [];
+    try {
+      const { identityIds } = await launchOneVersusOne({
+        browser,
+        request,
+        hostPage: host,
+        guestPage: guest,
+        hostName: 'Dana',
+        guestName: 'Cal',
+        hostPassword: 'HostPassword123!',
+        guestPassword: 'GuestPassword123!',
+        mapRadius: device === 'phone' ? 5 : 8,
+        first: 'guest',
+      });
+      ids = identityIds;
+      if (device === 'phone') {
+        for (const page of [host, guest])
+          await page.setViewportSize({ width: 390, height: 844 });
+        // Rejoin during Movement with the phone’s initial camera.
+        await guest.reload();
+      }
+      await (await holdPosition(guest)).click();
+      await holdPosition(host);
+      for (const page of [host, guest]) {
+        await (await showEventLogToggle(page)).click();
+        await page.getByTestId('event-log-close').click();
+      }
+      await openBattleDetails(guest, 'Match Details');
+      await guest.getByTestId('concede-button').click();
+      await guest.getByTestId('concede-button-confirm').click();
+      await expect(guest.getByTestId('match-result')).toContainText('DEFEAT');
+      const panel = battlePanel(guest);
+      await expect(panel).toHaveAttribute('data-battle-panel', 'details');
+      await expectClearDetails(guest);
+      await closeBattlePanel(guest);
+      await expectClearUnitNames(guest);
+      for (const player of [guest, host]) {
+        await openBattleDetails(player, 'Match Details');
+        await expectClearDetails(player);
+        if (device === 'phone') {
+          for (const [width, height] of [
+            [480, 844],
+            [540, 844],
+            [844, 390],
+            [390, 844],
+          ]) {
+            await player.setViewportSize({ width, height });
+            await expectClearDetails(player);
+          }
+        }
+        await closeBattlePanel(player);
+        await expectClearUnitNames(player);
+      }
     } finally {
       await Promise.all([host.close(), guest.close()]);
       await deleteIdentities(request, ids);

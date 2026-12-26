@@ -313,6 +313,7 @@ export function useBattlePanels(
 
   return {
     surface: {
+      historyOpen,
       panel,
       map,
       mapSection,

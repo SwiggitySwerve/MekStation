@@ -24,6 +24,9 @@ import {
 export { isRecord, isFiniteVec3, validateFrame } from './hardpointValues';
 export { wristRadius } from './hardpointLayouts';
 
+const isMaterial = (value: unknown): boolean =>
+  typeof value === 'string' && MATERIAL_VALUES.has(value);
+
 function isIdList(value: unknown): boolean {
   return (
     Array.isArray(value) &&
@@ -123,6 +126,18 @@ function profileFitsSeat(
   return true;
 }
 
+/** See IDrumGap. */
+function isDrumGap(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const { gap, rise, ...others } = value;
+  return (
+    isPositiveFinite(gap) &&
+    isPositiveFinite(rise) &&
+    rise <= gap &&
+    !Object.keys(others).length
+  );
+}
+
 /** An extra point states the largest gun measured clear there. */
 function validateExtraPoint(
   hp: Record<string, unknown>,
@@ -145,6 +160,13 @@ function validateExtraPoint(
     !Object.values(GunSide).some((side) => side === room.side)
   )
     errors.push(`${where}: extraPoint names an unknown side of the gun`);
+  else if (
+    room.drum !== undefined &&
+    (room.side !== GunSide.Bottom || !isDrumGap(room.drum))
+  )
+    errors.push(
+      `${where}: a round housing needs a point under the gun and the gap and rise of the two edges beside it, no higher than the gap is wide`,
+    );
 }
 
 /** A seat may stand somewhere else at one detail level. */
@@ -224,6 +246,11 @@ export function validateSeatGeometry(
   if (hp.coverPlate !== undefined && !isCoverPlate(hp.coverPlate)) {
     errors.push(`${where}: coverPlate needs whole triangles with an area`);
   }
+  if (hp.supportMaterial !== undefined && !isMaterial(hp.supportMaterial)) {
+    errors.push(
+      `${where}: invalid supportMaterial ${String(hp.supportMaterial)}`,
+    );
+  }
   if (hp.heelDepth !== undefined && !isPositiveFinite(hp.heelDepth)) {
     errors.push(`${where}: heelDepth must be a positive finite number`);
   }
@@ -280,10 +307,22 @@ export function validateSeatGeometry(
       !isFiniteVec3(saddle.center) ||
       (saddle.center[0] === 0 && !backing) ||
       !isFiniteVec3(saddle.size) ||
-      !saddle.size.every(isPositiveFinite)
+      !saddle.size.every(isPositiveFinite) ||
+      (saddle.rake !== undefined &&
+        (!Array.isArray(saddle.rake) ||
+          saddle.rake.length !== 2 ||
+          !saddle.rake.every(Number.isFinite) ||
+          // The back must stay behind the front even where a side bracket
+          // extends beyond its stated width to meet the bore at x = 0.
+          Math.max(
+            (Math.abs(saddle.rake[0]) * saddle.size[0]) / 2,
+            -saddle.center[0] * saddle.rake[0],
+          ) +
+            (Math.abs(saddle.rake[1]) * saddle.size[2]) / 2 >=
+            saddle.size[1]))
     ) {
       errors.push(
-        `${where}: saddle requires a lateral offset or centered backing, finite center and positive finite size`,
+        `${where}: saddle requires a lateral offset or centered backing, finite center and positive finite size with a non-intersecting rear face`,
       );
     }
   }
@@ -359,8 +398,7 @@ export function validateSeatGeometry(
       }
       if (
         hp.emptyCover.material !== undefined &&
-        (typeof hp.emptyCover.material !== 'string' ||
-          !MATERIAL_VALUES.has(hp.emptyCover.material))
+        !isMaterial(hp.emptyCover.material)
       ) {
         errors.push(
           `${where}: invalid emptyCover material ${String(hp.emptyCover.material)}`,

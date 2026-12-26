@@ -4,24 +4,41 @@
  * is connected, and Turn Off. It talks to `/api/multiplayer/home-door`, which
  * only answers this computer.
  */
-import { useId, useRef, useState } from 'react';
+import {
+  Fragment,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { Button, Notice } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import {
+  HOME_DOOR_LINGER_MINUTES,
   scanLink,
+  type HomeDoorDeviceAction,
   type IHomeDoorGuestStatus,
 } from '@/lib/multiplayer/homeDoorStatus';
 import { isAtHomeDoor } from '@/utils/browserPage';
 
+import { HomeDoorDevices } from './HomeDoorDevices';
 import { HomeNetworkSelect, homeAddress } from './HomeNetworkSelect';
+import { MenuOutlet, PauseRecoveryHost } from './NetworkedMenuOutlet';
 import { PictureCode } from './PictureCode';
-import { useHomeDoor } from './useHomeDoor';
+import {
+  type IForgetNotice,
+  useForgetNotice,
+  useHomeDoor,
+} from './useHomeDoor';
 
 export interface IHomeDoorControlProps {
   readonly matchId: string;
+  readonly forgetNotice?: IForgetNotice;
+  readonly onPendingChange?: (pending: boolean) => void;
   /**
    * The viewer's own sign-in. Only the host's is shown the control, and in a
    * battle also the first host's.
@@ -30,58 +47,92 @@ export interface IHomeDoorControlProps {
     readonly wireToken: string;
     readonly token: { readonly playerId: string };
   };
-  /** Only a running battle can reopen its home network. */
   readonly session: {
     readonly lobbyState: {
       readonly hostPlayerId: string;
       readonly firstHostPlayerId?: string;
       readonly status: string;
+      readonly away?: { readonly marked: readonly string[] };
       readonly seats: readonly Pick<IMatchSeat, 'occupant' | 'kind'>[];
     } | null;
   };
   /** A player of the running battle is not connected. */
   readonly friendAway?: boolean;
+  readonly completed?: boolean;
   /** The board is paused for a player, rather than running with a substitute. */
   readonly waiting?: boolean;
 }
 
 /** Somebody can use the code and still get no seat; nobody waits for them. */
-const guestState = (
-  { connected, playerId }: IHomeDoorGuestStatus,
-  playerIds: readonly string[] | undefined,
-): string =>
-  playerIds && !playerIds.includes(playerId)
-    ? 'not in this battle'
-    : connected
-      ? 'connected'
-      : 'away';
+function guestList(
+  guests: readonly IHomeDoorGuestStatus[],
+  playerIds?: readonly string[],
+  marked?: readonly string[],
+): string {
+  const away: string[] = [];
+  const others: string[] = [];
+  for (const { displayName, playerId, connected } of guests) {
+    if (playerIds && !playerIds.includes(playerId))
+      others.push(`${displayName} (not in this battle)`);
+    else if (connected && !marked?.includes(playerId))
+      others.push(`${displayName} (connected)`);
+    else away.push(`${displayName} is away.`);
+  }
+  return [...away, others.join(', ')].join(' ').trim();
+}
 
 export function HomeDoorPanel({
   matchId,
   auth,
   inBattle = false,
-  completed = false,
   seatsFull = false,
   friendAway = false,
+  completed = false,
   waiting = false,
   playerIds,
+  marked,
+  onPendingChange,
+  forgetNotice,
 }: {
   readonly matchId: string;
+  readonly forgetNotice?: IForgetNotice;
+  readonly onPendingChange?: IHomeDoorControlProps['onPendingChange'];
   readonly auth: Pick<IHomeDoorControlProps['auth'], 'wireToken'>;
-  /** Low, and nothing while the door is shut and nobody is away. */
+  /** Nothing while the door is shut and nobody is away. */
   readonly inBattle?: boolean;
-  readonly completed?: boolean;
   readonly seatsFull?: boolean;
   readonly friendAway?: boolean;
+  readonly completed?: boolean;
   readonly waiting?: boolean;
   /** Who has a seat in the running battle. */
   readonly playerIds?: readonly string[];
+  readonly marked?: readonly string[];
 }): React.ReactElement | null {
   const { state, error, ask } = useHomeDoor();
+  const recovery = useContext(PauseRecoveryHost);
   const reasonId = useId();
+  const choiceId = useId();
+  const connectionId = useId();
+  const designsId = useId();
   const panel = useRef<HTMLElement>(null);
   const [picked, setPicked] = useState('');
-  const [showHelp, setShowHelp] = useState(true);
+  // A guest who takes the last seat is listed at once, not at the next poll.
+  const wasFull = useRef(seatsFull);
+  useEffect(() => {
+    if (seatsFull && !wasFull.current) void ask();
+    wasFull.current = seatsFull;
+  }, [seatsFull, ask]);
+  const localNotice = useForgetNotice(matchId, waiting);
+  const forgotten = forgetNotice ?? localNotice;
+  const pending = Boolean(
+    state?.status.open &&
+    state.status.matchId === matchId &&
+    state.status.requests?.length,
+  );
+  useEffect(() => {
+    onPendingChange?.(pending);
+    return () => onPendingChange?.(false);
+  }, [pending, onPendingChange]);
   if (!state) return null;
   const { addresses, status } = state;
   // Open for designs only is shut as far as a game goes, and the address and
@@ -97,88 +148,227 @@ export function HomeDoorPanel({
       </Notice>
     ) : null;
   }
+  const designWarning = designs > 0 && (
+    <span id={designsId}>
+      {`Turning off also ends ${designs === 1 ? 'the link' : 'the links'} to ${designs} shared ${designs === 1 ? 'design' : 'designs'}.`}
+    </span>
+  );
+  const describesConnection = completed
+    ? connectionId
+    : `${connectionId} ${reasonId}`;
+  const stop = (
+    <Button
+      variant={inBattle ? 'danger' : 'secondary'}
+      className="shrink-0"
+      aria-describedby={
+        inBattle
+          ? designs
+            ? `${describesConnection} ${designsId}`
+            : describesConnection
+          : undefined
+      }
+      onClick={() => void ask({ method: 'DELETE' })}
+    >
+      {completed
+        ? 'Close Guest Access'
+        : inBattle
+          ? 'Turn Off Network'
+          : 'Turn Off'}
+    </Button>
+  );
+  if (completed)
+    return isOpen ? (
+      <section
+        data-testid="home-door-control"
+        aria-label="Home Network"
+        className="border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border-b px-2 py-1 text-sm"
+      >
+        <div className="flex items-center justify-center gap-2 leading-tight">
+          <div className="min-w-0">
+            <span id={connectionId}>
+              <strong className="text-emerald-300">
+                Guest access <span className="sr-only">is </span>open.
+              </strong>{' '}
+              {designs ? 'Battle access closes' : 'Closes'}{' '}
+              <span className="sr-only">automatically </span>about{' '}
+              {HOME_DOOR_LINGER_MINUTES} minutes after battle.{' '}
+              {designs > 0 && 'Shared designs stay available.'}
+            </span>{' '}
+            {designWarning}
+          </div>
+          {stop}
+        </div>
+        <Notice>{error}</Notice>
+      </section>
+    ) : null;
+  const post = async (action: { address: string } | HomeDoorDeviceAction) => {
+    const confirmForget = forgotten.begin();
+    const response = await ask({
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${auth.wireToken}`,
+      },
+      body: JSON.stringify({ ...action, matchId }),
+    });
+    if (
+      response &&
+      isOpen &&
+      'action' in action &&
+      action.action === 'forget'
+    ) {
+      const device = status.devices?.find(
+        ({ deviceId }) => deviceId === action.deviceId,
+      );
+      if (device) confirmForget(device.displayName);
+    }
+    return response;
+  };
   // While a substitute plays the control stays compact above the board.
   const showGuidance = inBattle && !completed && (!friendAway || waiting);
-  const turnOff = () => void ask({ method: 'DELETE' });
   const address = homeAddress(addresses, picked);
-  const pictured = isOpen && !inBattle;
+  const needsChoice = waiting && addresses.length > 1 && !address;
+  const reopenDescription =
+    [
+      waiting && elsewhere && connectionId,
+      needsChoice && choiceId,
+      (waiting || !address) && reasonId,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
 
+  // The paused host needs the reopening action even on a narrow screen.
+  const rejoining = inBattle && !isOpen;
   const folded = inBattle
-    ? friendAway && !isOpen
+    ? rejoining && !waiting
     : seatsFull && !status.open && !status.closedBecause && !error;
-  const title = folded && inBattle ? 'Help Friends Rejoin' : 'Home Network';
+  const title = rejoining ? 'Help Friends Rejoin' : 'Home Network';
+  const closedStatus = rejoining && (
+    <span className="ml-auto font-medium text-amber-200">
+      {elsewhere ? 'Closed for This Game' : 'Home Network Closed'}
+    </span>
+  );
+  const guests = isOpen && (
+    <span className="block min-w-0 [overflow-wrap:anywhere]">
+      {guestList(status.guests, playerIds, marked) || 'Nobody connected'}
+    </span>
+  );
   const layout = waiting
-    ? `mt-4 w-full max-w-md rounded-lg text-left [overflow-wrap:anywhere] ${folded ? '' : 'p-3'}`
+    ? 'mt-3 w-full max-w-sm rounded-lg p-2 text-left [overflow-wrap:anywhere]'
     : inBattle
-      ? 'px-2 py-1'
+      ? 'max-h-[45dvh] overflow-y-auto overscroll-contain px-2 py-1'
       : folded
         ? 'max-w-full rounded-lg'
         : 'w-full rounded-lg p-3';
-  const content = (
+  const advice = showGuidance && <p>Friends rejoin in the same browser.</p>;
+  const invitation = isOpen && (
     <>
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        Address{' '}
+        <span className="text-text-theme-primary font-mono select-all">
+          {status.url}
+        </span>
+      </span>
+      <span>
+        Invitation Code{' '}
+        <span
+          className={`text-text-theme-primary font-mono text-base select-all ${inBattle ? 'font-semibold' : ''}`}
+        >
+          {`${status.code.slice(0, 4)} ${status.code.slice(4)}`}
+        </span>
+      </span>
+    </>
+  );
+  // Keep an expanded device list mounted when a request moves it ahead of sharing.
+  const devices = isOpen && (
+    <HomeDoorDevices
+      key="devices"
+      status={status}
+      inBattle={inBattle}
+      onDecide={post}
+    />
+  );
+  const content = (
+    <Fragment key="sharing">
+      {isOpen && forgotten.name && (
+        <Notice tone="success" className="my-2">
+          Forgot a device for {forgotten.name}. It must ask again
+          {inBattle ? '' : ' or use a code'}.
+        </Notice>
+      )}
       {!inBattle && (
-        <p className="mb-2">
-          Only people on your home network who have the code can join.
+        <p className="mb-1">
+          {isOpen && status.requests
+            ? 'Guests on this network can ask to join or use a code.'
+            : 'Only people on your home network can join.'}
         </p>
       )}
       {isOpen ? (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          {showGuidance && (
-            <p className="basis-full">
-              Friends rejoin in the same browser. Share the address and
-              invitation code only if asked.
-            </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-left">
+          {inBattle ? (
+            <div className="grid min-w-0 grow grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2">
+              <div className="text-text-theme-primary col-span-full flex flex-wrap items-baseline justify-between gap-x-2 [&>p]:basis-full">
+                <div id={connectionId} className="flex items-baseline gap-2">
+                  <h2 className="font-semibold">{title}</h2>
+                  <span className="text-emerald-300">Open</span>
+                </div>
+                <div className="min-w-0">{guests}</div>
+                {friendAway && advice}
+              </div>
+              <Disclosure
+                title="Invitation for Other Devices"
+                className="border-border-theme-subtle [&>summary]:text-text-theme-primary col-span-full min-w-0 border-b [&>div]:px-0 [&>div]:pb-1 [&>summary]:px-0 [&>summary]:py-0 [&>summary]:leading-tight [&>summary]:font-semibold"
+              >
+                {!friendAway && advice}
+                <p>
+                  {pending
+                    ? 'A code opens a lobby. Only the host can move a seat.'
+                    : 'Share the address and code only if asked.'}
+                </p>
+                <div className="grid">{invitation}</div>
+              </Disclosure>
+              <span id={reasonId} className="pr-2 leading-tight">
+                Disconnects home network guests.
+              </span>
+              {stop}
+            </div>
+          ) : (
+            <div
+              role="group"
+              aria-label="Lobby Invitation"
+              className="flex w-full items-start gap-2"
+            >
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+                {invitation}
+                <div
+                  role="group"
+                  aria-label="Network Controls"
+                  className="flex basis-full flex-wrap items-center gap-x-3 gap-y-1 pt-1"
+                >
+                  {stop}
+                  {guests}
+                  {!seatsFull && status.guests.length === 0 && (
+                    <Disclosure
+                      title="Network Help"
+                      className="open:basis-full [&>div]:px-0 [&>summary]:px-1"
+                    >
+                      If the address does not open on the other device, let
+                      MekStation (port {status.port}) through this computer’s
+                      firewall.
+                    </Disclosure>
+                  )}
+                </div>
+              </div>
+              <figure className="flex shrink-0 flex-col items-center gap-1">
+                <PictureCode
+                  text={scanLink(status.url, status.code, status.matchId)}
+                  label="Picture code with the address and the code"
+                />
+                <figcaption className="text-xs">Scan to join.</figcaption>
+              </figure>
+            </div>
           )}
-          <span className="min-w-0 [overflow-wrap:anywhere]">
-            Address{' '}
-            <span className="text-text-theme-primary font-mono select-all">
-              {status.url}
-            </span>
-          </span>
-          <span>
-            {inBattle ? 'Invitation Code' : 'Code'}{' '}
-            <span className="text-text-theme-primary font-mono text-base select-all">
-              {`${status.code.slice(0, 4)} ${status.code.slice(4)}`}
-            </span>
-          </span>
-          <span
-            className={
-              inBattle
-                ? `[overflow-wrap:anywhere] ${showGuidance ? 'basis-full' : 'max-sm:basis-full'}`
-                : undefined
-            }
-          >
-            {status.guests.length === 0
-              ? 'Nobody has joined yet.'
-              : status.guests
-                  .map(
-                    (guest) =>
-                      `${guest.displayName} (${guestState(guest, playerIds)})`,
-                  )
-                  .join(', ')}
-          </span>
-          {designs > 0 && (
-            <span>
-              {`Turning off also ends ${designs === 1 ? 'the link' : 'the links'} to ${designs} shared ${designs === 1 ? 'design' : 'designs'}.`}
-            </span>
-          )}
-          {!inBattle && status.guests.length === 0 && (
-            <span>
-              {`If the address does not open on the other device, let MekStation (port ${status.port}) through this computer’s firewall.`}
-            </span>
-          )}
-          {inBattle && (
-            <span id={reasonId} className="flex-1">
-              Turning off disconnects guests using this address.
-            </span>
-          )}
-          <Button
-            variant={inBattle ? 'danger' : 'secondary'}
-            aria-describedby={inBattle ? reasonId : undefined}
-            onClick={turnOff}
-          >
-            Turn Off
-          </Button>
+          {designWarning}
         </div>
       ) : (
         <div
@@ -188,15 +378,27 @@ export function HomeDoorPanel({
               : 'flex flex-wrap items-center gap-2'
           }
         >
+          {waiting && (
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <h2 className="text-text-theme-primary font-semibold">{title}</h2>
+              {closedStatus}
+            </div>
+          )}
           {elsewhere && (
-            <span className="basis-full">
+            <span id={connectionId} className="basis-full">
               Your home network connection is still open for another game.
               Letting a friend join here closes it there.
             </span>
           )}
-          {waiting && (
-            <p className="text-text-theme-primary font-medium">
-              Home Network{addresses.length === 1 && ` · ${address}`}
+          {waiting && addresses.length > 0 && (
+            <p className="text-text-theme-primary">
+              Reopen the network for other devices.
+              {addresses.length === 1 && (
+                <span className="block">
+                  Network Address{' '}
+                  <strong className="font-mono">{address}</strong>
+                </span>
+              )}
             </p>
           )}
           <HomeNetworkSelect
@@ -206,13 +408,25 @@ export function HomeDoorPanel({
             inRow
             unavailableId={reasonId}
           />
+          {needsChoice && (
+            <p id={choiceId}>Choose the network your friends use.</p>
+          )}
+          <Button
+            variant={waiting ? 'primary' : 'secondary'}
+            disabled={address === ''}
+            aria-describedby={reopenDescription}
+            onClick={() => void post({ address })}
+          >
+            {inBattle ? 'Let Friends Back In' : 'Let a Friend Join'}
+          </Button>
           {waiting && addresses.length > 0 ? (
-            <p id={reasonId}>
-              {address
-                ? 'Check that your friends use this network.'
-                : 'Choose the network your friends use.'}{' '}
-              You’ll get a new code to share.
-            </p>
+            <Disclosure title="Network Help" className="rounded-lg">
+              <p id={reasonId}>
+                {address && 'Check that your friends use this network. '}
+                You’ll get a new code if they need one.
+              </p>
+              {advice}
+            </Disclosure>
           ) : (
             addresses.length > 1 &&
             !address && (
@@ -221,78 +435,52 @@ export function HomeDoorPanel({
               </span>
             )
           )}
-          <Button
-            variant={waiting ? 'primary' : 'secondary'}
-            disabled={address === ''}
-            aria-describedby={waiting || !address ? reasonId : undefined}
-            onClick={() =>
-              void ask({
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Bearer ${auth.wireToken}`,
-                },
-                body: JSON.stringify({ address, matchId }),
-              })
-            }
-          >
-            {inBattle ? 'Let Friends Back In' : 'Let a Friend Join'}
-          </Button>
         </div>
       )}
-    </>
+    </Fragment>
   );
 
   return (
-    <section
-      ref={panel}
-      data-testid="home-door-control"
-      data-match-actions={inBattle || undefined}
-      aria-label={title}
-      className={`border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${layout} ${pictured ? 'sm:flex sm:items-start sm:justify-between sm:gap-4' : ''}`}
-    >
-      <div className={inBattle && folded ? 'mx-auto max-w-3xl' : 'min-w-0'}>
-        {!folded && (waiting || !(inBattle && friendAway)) && (
-          <h2 className="text-text-theme-primary font-semibold">{title}</h2>
-        )}
-        {folded ? (
-          <Disclosure
-            title={title}
-            open={waiting ? showHelp : undefined}
-            className={
-              waiting
-                ? '[&>summary]:text-text-theme-primary rounded-lg [&>summary]:font-semibold'
-                : 'rounded-lg'
-            }
-            onOpenChange={(open) => {
-              if (waiting) setShowHelp(open);
-              // Keep the invitation above the lobby's sticky launch bar.
-              if (open && !inBattle)
-                panel.current?.scrollIntoView?.({ block: 'center' });
-            }}
-          >
-            {content}
-          </Disclosure>
-        ) : (
-          content
-        )}
-        <Notice className="mt-2">
-          {error ?? (status.open ? undefined : status.closedBecause)}
-        </Notice>
-      </div>
-      {/* Beside the text on a wide screen, so the seats stay in view. */}
-      {pictured && (
-        <figure className="flex shrink-0 flex-col gap-1 max-sm:mt-2 sm:w-32 sm:items-center">
-          <PictureCode
-            text={scanLink(status.url, status.code)}
-            label="Picture code with the address and the code"
-          />
-          <figcaption className="text-xs sm:text-center">
-            Or scan this with a phone&rsquo;s camera.
-          </figcaption>
-        </figure>
-      )}
-    </section>
+    <MenuOutlet host={waiting && (rejoining || pending) ? recovery : undefined}>
+      <section
+        ref={panel}
+        data-testid="home-door-control"
+        data-match-actions={inBattle || undefined}
+        aria-label={title}
+        className={`border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${layout}`}
+      >
+        <div className={inBattle && folded ? 'mx-auto max-w-3xl' : 'min-w-0'}>
+          {!folded && !inBattle && (
+            <h2 className="text-text-theme-primary font-semibold">{title}</h2>
+          )}
+          {folded ? (
+            <Disclosure
+              title={
+                <>
+                  {title}
+                  {closedStatus}
+                </>
+              }
+              className="rounded-lg"
+              onOpenChange={(open) => {
+                // Keep the invitation above the lobby's sticky launch bar.
+                if (open && !inBattle)
+                  panel.current?.scrollIntoView?.({ block: 'center' });
+              }}
+            >
+              {content}
+            </Disclosure>
+          ) : inBattle || pending ? (
+            [devices, content]
+          ) : (
+            [content, devices]
+          )}
+          <Notice className="mt-2">
+            {error ?? (status.open ? undefined : status.closedBecause)}
+          </Notice>
+        </div>
+      </section>
+    </MenuOutlet>
   );
 }
 
@@ -300,7 +488,10 @@ export function HomeDoorControl({
   matchId,
   auth,
   session,
+  onPendingChange,
+  forgetNotice,
   friendAway,
+  completed,
   waiting,
 }: IHomeDoorControlProps): React.ReactElement | null {
   const lobby = session.lobbyState;
@@ -317,12 +508,15 @@ export function HomeDoorControl({
     <HomeDoorPanel
       matchId={matchId}
       auth={auth}
+      onPendingChange={onPendingChange}
+      forgetNotice={forgetNotice}
       inBattle={inBattle}
-      completed={lobby.status === 'completed'}
       seatsFull={
         !lobby.seats.some((seat) => seat.kind === 'human' && !seat.occupant)
       }
+      completed={completed || lobby.status === 'completed'}
       friendAway={friendAway && lobby.status === 'active'}
+      marked={lobby.away?.marked}
       waiting={waiting && friendAway && lobby.status === 'active'}
       playerIds={
         inBattle

@@ -6,12 +6,16 @@ import type { ILabelRect } from './labelTypes';
 
 const MARGIN = 1;
 
-export function rectsOverlap(a: ILabelRect, b: ILabelRect): boolean {
+export function rectsOverlap(
+  a: ILabelRect,
+  b: ILabelRect,
+  margin = MARGIN,
+): boolean {
   return (
-    a.x < b.x + b.width + MARGIN &&
-    b.x < a.x + a.width + MARGIN &&
-    a.y < b.y + b.height + MARGIN &&
-    b.y < a.y + a.height + MARGIN
+    a.x < b.x + b.width + margin &&
+    b.x < a.x + a.width + margin &&
+    a.y < b.y + b.height + margin &&
+    b.y < a.y + a.height + margin
   );
 }
 

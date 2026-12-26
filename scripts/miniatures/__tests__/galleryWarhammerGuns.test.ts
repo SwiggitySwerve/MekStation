@@ -34,12 +34,12 @@ import {
   rack,
   row,
   sections,
-  trianglesOnlyIn,
 } from './galleryGuns.test-support';
 import {
   exactGalleryPrint,
   galleryPrintFixture,
 } from './galleryPrint.test-support';
+import { sectionArmor } from './sectionArmor.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -221,32 +221,16 @@ for (const level of LEVELS) {
       const visor = meshTree(
         body.filter((s) => s.material === MechPartMaterial.Eye),
       );
-      const without = (s: S) =>
-        segmentBodySurfaces(
-          body,
-          sectionSubtree(s, table.configuration),
-          table.sectionCuts,
-        ).surfaces;
-      // Subtract the next cut down each limb so contact with the wrong
-      // half of an arm or with a foot cannot hold a gun up.
-      const armor = new Map<S, ReturnType<typeof meshTree>>();
-      for (const [upper, lower] of [
-        [S.LEFT_UPPER_ARM, S.LEFT_FOREARM],
-        [S.RIGHT_UPPER_ARM, S.RIGHT_FOREARM],
-      ] as const) {
-        const upperOnly = without(lower);
-        armor.set(lower, meshTree(trianglesOnlyIn(body, upperOnly)));
-        armor.set(upper, meshTree(trianglesOnlyIn(upperOnly, without(upper))));
-      }
-      for (const [shin, foot] of [
-        [S.LEFT_SHIN, S.LEFT_FOOT],
-        [S.RIGHT_SHIN, S.RIGHT_FOOT],
-      ] as const) {
-        armor.set(
-          shin,
-          meshTree(trianglesOnlyIn(without(foot), without(shin))),
-        );
-      }
+      // Contact with the wrong half of an arm or with a foot cannot hold a gun.
+      const own = sectionArmor(body, table);
+      const limbs = new Set([
+        S.LEFT_UPPER_ARM,
+        S.LEFT_FOREARM,
+        S.RIGHT_UPPER_ARM,
+        S.RIGHT_FOREARM,
+        S.LEFT_SHIN,
+        S.RIGHT_SHIN,
+      ]);
       const torso = meshTree(
         segmentBodySurfaces(
           body,
@@ -265,7 +249,9 @@ for (const level of LEVELS) {
           if (seat.location === L.HEAD)
             expect(meshTree(gun).box.max.z).toBeLessThan(visor.box.min.z);
           const part = meshTree([...gun, ...hardware.supports]);
-          const backing = armor.get(seat.section) ?? torso;
+          const backing = limbs.has(seat.section)
+            ? own(seat.section).tree
+            : torso;
           const held = crosses(part, backing);
           // The side brackets and roof saddles should meet a patch of
           // armor with breadth along and across the gun.

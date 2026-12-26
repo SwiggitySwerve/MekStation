@@ -9,12 +9,20 @@ import type { IAwayCampaign } from '@/lib/multiplayer/awayCampaign';
 import type { AwayGameState, IAwayGame } from '@/lib/multiplayer/awayGame';
 import type { IDoorBuild, IDoorGameInfo } from '@/lib/multiplayer/homeDoorGame';
 
+import { DIFFERENT_GAME } from '@/lib/multiplayer/homeDoorGame';
 import { logger } from '@/utils/logger';
 
 import type { AwayGameBook, IAwayGameRow } from './awayGameBook';
 import type { IDoorClient, IDoorClientOptions } from './doorClient';
 
+import { SESSION_AGE_MS } from '../homeDoorCookies';
+import { refuse, type AwayAnswer } from './awayAnswer';
 import { readCampaignCopy } from './campaignCopy';
+import {
+  createDeviceRequests,
+  type IDestination,
+  type IDeviceRequests,
+} from './deviceRequest';
 import { parseDoorAddress } from './doorAddress';
 import { createDoorClient } from './doorClient';
 import { copyRecord, type IRecordStore } from './recordCopy';
@@ -25,8 +33,6 @@ const ASK_MS = 5000;
 const CAMPAIGN_ROUNDS = 4;
 /** A computer that does not answer is asked less and less often. */
 const SLOWEST_MS = 60_000;
-/** After this long without an answer the friend has gone home. */
-const GIVE_UP_MS = 12 * 60 * 60 * 1000;
 
 export interface IAwayGamesOptions {
   readonly book: AwayGameBook;
@@ -39,16 +45,15 @@ export interface IAwayGamesOptions {
   readonly askMs?: number;
 }
 
-export type AwayAnswer<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: string };
+export type { AwayAnswer } from './awayAnswer';
 
-export interface IAwayGames {
+export interface IAwayGames extends IDeviceRequests {
   /** Joins with the code, begins the copy and returns the game. */
   join(form: {
     readonly address: string;
     readonly code: string;
     readonly name: string;
+    readonly returnMatchId?: string;
   }): Promise<AwayAnswer<IAwayGame>>;
   /** The address that opens a joined game in the browser, once. */
   wayIn(matchId: string): Promise<AwayAnswer<string>>;
@@ -75,13 +80,10 @@ interface IFollowed {
   campaignIn: number;
   timer?: NodeJS.Timeout;
   wait: number;
-  lastAnswer: number;
 }
 
 const NOT_SAVED =
   'The battle is here, but could not be put in your Replay Library yet. It is tried again by itself.';
-
-const refuse = (error: string) => ({ ok: false, error }) as const;
 
 export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
   const { book, store, build, saveReplay, askMs = ASK_MS } = options;
@@ -174,22 +176,27 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
     for (const matchId of game.unsaved)
       if (await save(game, matchId)) game.recordNotice = null;
     if (finish(game)) return false;
-    const info = await game.door.game();
-    if (info.kind === 'refused') {
-      if (info.reason === 'not-joined') {
-        game.state = 'needs-code';
-        return false;
-      }
-      throw new Error(info.reason);
-    }
-    // Another game has been opened behind the same door.
-    if (info.value.matchId !== game.row.matchId) {
+    // A pause can last a week. Only the session's lifetime limits retries.
+    const expiresAt = Date.parse(game.row.joinedAt) + SESSION_AGE_MS;
+    if (
+      !game.row.session ||
+      !Number.isFinite(expiresAt) ||
+      Date.now() >= expiresAt
+    ) {
       game.state = 'needs-code';
       return false;
     }
+    const info = await game.door.game();
+    if (info.kind === 'refused' && info.reason !== 'not-joined')
+      throw new Error(info.reason);
+    // The host may later reopen this game on the same door.
+    if (info.kind === 'refused' || info.value.matchId !== game.row.matchId) {
+      game.state = 'needs-code';
+      game.wait = SLOWEST_MS;
+      return true;
+    }
     game.buildNotice = compareBuilds(info.value.build, build);
     await copyAll(game, info.value);
-    game.lastAnswer = Date.now();
     game.wait = askMs;
     game.state = 'following';
     return !finish(game);
@@ -205,7 +212,7 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
         logger.debug(`[away-game] ${game.row.host} did not answer`, error);
         game.state = 'away';
         game.wait = Math.min(game.wait * 2, SLOWEST_MS);
-        again = Date.now() - game.lastAnswer < GIVE_UP_MS;
+        again = true;
       }
       if (!again || !current()) return;
       game.timer = setTimeout(() => void round(), game.wait);
@@ -229,42 +236,78 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
       campaignNotice: null,
       campaignIn: 0,
       wait: askMs,
-      lastAnswer: Date.now(),
     });
 
+  function visit(
+    address: string,
+    returnMatchId?: string,
+  ): AwayAnswer<IDestination> {
+    const at = parseDoorAddress(address);
+    if (!at)
+      return refuse(
+        'Type the address on the host’s screen, such as 192.168.1.20:3816.',
+      );
+    const sessions = book
+      .all()
+      .filter(
+        (row) =>
+          row.host === at.host &&
+          row.port === at.port &&
+          (returnMatchId === undefined || row.matchId === returnMatchId),
+      )
+      .slice(0, 8)
+      .map((row) => row.session);
+    const door = connect({ ...at, sessions });
+    return { ok: true, value: { at, door } };
+  }
+
+  async function keep(
+    { at, door }: IDestination,
+    session: string,
+    expectedMatch?: string,
+  ): Promise<AwayAnswer<IAwayGame>> {
+    const info = await door.game();
+    if (info.kind === 'refused') return refuse(info.message);
+    const identity = await door.identity();
+    if (identity.kind === 'refused') return refuse(identity.message);
+    const { matchId, kind, recordKey } = info.value;
+    if (
+      (expectedMatch !== undefined && expectedMatch !== matchId) ||
+      identity.value.matchId !== matchId
+    )
+      return refuse(DIFFERENT_GAME);
+    book.keep({
+      matchId,
+      kind,
+      ...at,
+      session,
+      recordKey,
+      displayName: identity.value.displayName,
+      joinedAt: new Date().toISOString(),
+      finishedAt: null,
+    });
+    const row = book.find(matchId);
+    if (!row) throw new Error('The joined game was not kept');
+    start(row, door);
+    return { ok: true, value: view(row) };
+  }
+
+  const devices = createDeviceRequests(visit, keep);
+
   return {
-    async join({ address, code, name }) {
-      const at = parseDoorAddress(address);
-      if (!at)
-        return refuse(
-          'Type the address on the host’s screen, such as 192.168.1.20:3816.',
-        );
-      const sessions = book
-        .all()
-        .filter((row) => row.host === at.host && row.port === at.port)
-        .slice(0, 8)
-        .map((row) => row.session);
-      const door = connect({ ...at, sessions });
-      const joined = await door.join({ code, name });
-      if (joined.kind === 'refused') return refuse(joined.message);
-      const [info, identity] = [await door.game(), await door.identity()];
-      if (info.kind === 'refused') return refuse(info.message);
-      if (identity.kind === 'refused') return refuse(identity.message);
-      const { matchId, kind, recordKey } = info.value;
-      book.keep({
-        matchId,
-        kind,
-        ...at,
-        session: joined.session,
-        recordKey,
-        displayName: identity.value.displayName,
-        joinedAt: new Date().toISOString(),
-        finishedAt: null,
+    request: devices.request,
+    check: devices.check,
+
+    async join({ address, code, name, returnMatchId }) {
+      const destination = visit(address, returnMatchId);
+      if (!destination.ok) return destination;
+      const joined = await destination.value.door.join({
+        code,
+        name,
+        returnMatchId,
       });
-      const row = book.find(matchId);
-      if (!row) throw new Error('The joined game was not kept');
-      start(row, door);
-      return { ok: true, value: view(row) };
+      if (joined.kind === 'refused') return refuse(joined.message);
+      return keep(destination.value, joined.session, returnMatchId);
     },
 
     async wayIn(matchId) {
@@ -273,7 +316,7 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
       const door =
         followed.get(matchId)?.door ??
         connect({ host: row.host, port: row.port, sessions: [row.session] });
-      const reply = await door.wayIn();
+      const reply = await door.wayIn(matchId);
       return reply.kind === 'answer'
         ? { ok: true, value: reply.value }
         : refuse(reply.message);
@@ -295,6 +338,7 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
     },
 
     stop() {
+      devices.clear();
       followed.forEach(({ timer }) => clearTimeout(timer));
       followed.clear();
     },

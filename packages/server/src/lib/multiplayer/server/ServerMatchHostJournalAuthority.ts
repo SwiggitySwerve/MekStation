@@ -4,7 +4,10 @@
  * Failures fold into one host-side recovery result.
  */
 
-import type { IMatchCommandReceipt } from '@/lib/multiplayer/server/matchCommandBatchTypes';
+import type {
+  IMatchCommandBatch,
+  IMatchCommandReceipt,
+} from '@/lib/multiplayer/server/matchCommandBatchTypes';
 import type { IJournalAuthorityPathResult } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type { IDecideCommandBatchDeps } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
@@ -104,7 +107,7 @@ export async function resumeCommittedCommand(
         ctx,
         'DUPLICATE_INTENT',
         'legacy-command-id',
-        envelope.intentId,
+        envelope,
       );
       ctx.sendRefusal(refusal);
       return finishJournalCommand(journal, [refusal], null);
@@ -186,7 +189,7 @@ export async function resumeCommittedCommand(
       ctx,
       'INTERNAL_ERROR',
       error.message,
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(refusal);
     return finishJournalCommand(journal, [refusal], null);
@@ -211,9 +214,11 @@ export async function resumeCommittedCommand(
 
 export async function commitJournalAuthorityCommand(
   ctx: IServerMatchHostIntentContext,
-  envelope: Pick<IIntent, 'playerId' | 'intentId'>,
+  envelope: Pick<IIntent, 'playerId' | 'intentId'> &
+    Partial<Pick<IIntent, 'intent'>>,
   decide: (deps: IDecideCommandBatchDeps) => ICommandDecision,
   intentFingerprint?: string,
+  beforeCommit?: () => undefined,
 ): Promise<IJournalAuthorityPathResult> {
   const journal = ctx.journalAuthority;
   if (journal == null) {
@@ -264,12 +269,7 @@ export async function commitJournalAuthorityCommand(
     decided = decide(hostDeps);
   } catch (e) {
     if (typeof rollbackDice === 'function') rollbackDice();
-    const err = errorMessage(
-      ctx,
-      'INVALID_INTENT',
-      engineRefusal(e),
-      envelope.intentId,
-    );
+    const err = errorMessage(ctx, 'INVALID_INTENT', engineRefusal(e), envelope);
     ctx.sendRefusal(err);
     return finishJournalCommand(journal, [err], null);
   }
@@ -295,7 +295,7 @@ export async function commitJournalAuthorityCommand(
       ctx,
       'INTERNAL_ERROR',
       error.message,
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(refusal);
     return finishJournalCommand(journal, [refusal], null);
@@ -311,7 +311,7 @@ export async function commitJournalAuthorityCommand(
 
   let result;
   try {
-    result = await appendCommandBatch(ctx.matchId, {
+    const batch: IMatchCommandBatch = {
       commandId,
       actorId: envelope.playerId,
       ...(intentFingerprint === undefined ? {} : { intentFingerprint }),
@@ -331,7 +331,10 @@ export async function commitJournalAuthorityCommand(
             },
           }
         : {}),
-    });
+    };
+    result = beforeCommit
+      ? await appendCommandBatch(ctx.matchId, batch, beforeCommit)
+      : await appendCommandBatch(ctx.matchId, batch);
   } catch (e) {
     const reason = e instanceof Error ? e.message : 'Store append failed';
     // Only the store can distinguish a failed transaction from a failed
@@ -352,7 +355,7 @@ export async function commitJournalAuthorityCommand(
       ctx,
       'STORE_FAILURE',
       'sequence-conflict',
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(err);
     return finishJournalCommand(journal, [err], {
@@ -370,7 +373,7 @@ export async function commitJournalAuthorityCommand(
       ctx,
       result.superseded ? 'STALE_BRANCH' : 'INVALID_INTENT',
       result.superseded ? 'superseded-command' : 'intent-identity-conflict',
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(err);
     return finishJournalCommand(journal, [err], null);

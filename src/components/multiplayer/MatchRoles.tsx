@@ -5,28 +5,48 @@ import { Notice } from '@/components/ui/Notice';
 import { playerLabel } from '@/lib/multiplayer/playerLabel';
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 
-import { MatchFacts } from './MatchFacts';
 import { teamSize } from './teamSize';
 
-/** The match everybody is about to play, in one line above the seats. */
+/** Keep the goal and who decides it together. Gaps separate facts even when rows wrap. */
 export function MatchSummary({
   seats,
   match,
-}: ILobbyUpdated): React.ReactElement {
+  authority,
+}: ILobbyUpdated & { readonly authority?: string }): React.ReactElement {
   const playing = seats.filter(isPlayingSeat);
   const filled = playing.filter((seat) => seat.kind === 'ai' || seat.occupant);
   const severalUnits = (match?.unitsPerPlayer ?? 1) > 1;
-  const facts = [
-    severalUnits ? `${teamSize(seats)} Units` : teamSize(seats),
-    `${filled.length} of ${playing.length} Seats Filled`,
-    ...(severalUnits && !match?.roles
-      ? [`Up to ${match?.unitsPerPlayer} Units per Player`]
-      : []),
-    ...(match
-      ? [`Map Radius ${match.mapRadius} Hexes`, match.goal, ...match.rules]
-      : []),
-  ];
-  return <MatchFacts facts={facts} />;
+  return (
+    <ul
+      data-testid="match-setup"
+      className="text-text-theme-primary flex flex-wrap gap-x-4 text-sm [overflow-wrap:anywhere]"
+    >
+      <li>
+        {teamSize(seats)}
+        {severalUnits && ' Units'}
+      </li>
+      <li>
+        {filled.length} of {playing.length} Seats Filled
+      </li>
+      {severalUnits && !match?.roles && (
+        <li>Up to {match?.unitsPerPlayer} Units per Player</li>
+      )}
+      {match && (
+        <>
+          <li>Map Radius {match.mapRadius} Hexes</li>
+          <li>{match.goal}</li>
+          {authority && (
+            <li id="lobby-result-authority" className="font-medium">
+              {authority}
+            </li>
+          )}
+          {match.rules.map((rule) => (
+            <li key={rule}>{rule}</li>
+          ))}
+        </>
+      )}
+    </ul>
+  );
 }
 
 export function resultAuthority(

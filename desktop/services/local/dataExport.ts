@@ -35,6 +35,13 @@ export interface IExportSummary {
   readonly leftOut: readonly string[];
 }
 
+/** Tables whose rows belong to this computer alone, whatever a file holds. */
+export const LOCAL_SEATS = [
+  'local_seat_credentials',
+  'local_seat_credential_operations',
+];
+export const LOCAL_DEVICES = ['mp_home_devices'];
+
 /**
  * Sign-in material, by table. It is removed from the exported copy only. The
  * rows around it stay where the table allows an empty value.
@@ -42,7 +49,12 @@ export interface IExportSummary {
 const SECRETS: Readonly<Record<string, string>> = {
   vault_identities: `UPDATE vault_identities SET encrypted_private_key = '{}'`,
   vault_share_links: `UPDATE vault_share_links SET token = 'removed:' || id`,
-  local_seat_credentials: 'DELETE FROM local_seat_credentials',
+  ...Object.fromEntries(
+    [...LOCAL_SEATS, ...LOCAL_DEVICES].map((table) => [
+      table,
+      `DELETE FROM ${table}`,
+    ]),
+  ),
   solo_campaign_owners:
     'UPDATE solo_campaign_owners SET credential_hash = NULL',
   mp_device_signing_key: 'DELETE FROM mp_device_signing_key',
@@ -50,12 +62,16 @@ const SECRETS: Readonly<Record<string, string>> = {
   mp_away_games: `UPDATE mp_away_games SET session = ''`,
 };
 
+/** Every table with sign-in material. */
+export const SECRET_TABLES = Object.keys(SECRETS);
+
 const ALWAYS_LEFT_OUT = [
-  'Private keys of vault identities and local seats',
+  'Private keys of vault identities, local seats and their operation history',
   'Share link codes',
   'Campaign sign-ins',
   'The key this computer signs battle records with',
   'Keys of friends who joined your games over the home network',
+  'Devices you allowed on the home network',
   'Your sign-ins to games on a friend’s computer',
   'Window position, folder locations and recent files',
 ];
@@ -261,9 +277,6 @@ const RESTORES: Readonly<Record<string, (columns: string) => string>> = {
     `UPDATE main.vault_share_links AS n SET token = o.token
      FROM before.vault_share_links AS o
      WHERE o.id = n.id AND n.token = 'removed:' || n.id`,
-  local_seat_credentials: (columns) =>
-    `INSERT OR IGNORE INTO main.local_seat_credentials (${columns})
-     SELECT ${columns} FROM before.local_seat_credentials`,
   solo_campaign_owners: () =>
     `UPDATE main.solo_campaign_owners AS n SET credential_hash = o.credential_hash
      FROM before.solo_campaign_owners AS o
@@ -281,6 +294,70 @@ const RESTORES: Readonly<Record<string, (columns: string) => string>> = {
      SELECT ${columns} FROM before.mp_home_guests
      WHERE match_id IN (SELECT match_id FROM main.mp_matches)`,
 };
+
+export function holdsRows(file: string, tables: readonly string[]): boolean {
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    const present = db.prepare(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+    );
+    return tables.some(
+      (table) =>
+        present.get(table) &&
+        db.prepare(`SELECT 1 FROM ${table} LIMIT 1`).get(),
+    );
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Replaces the rows of these tables in an imported database with the ones of
+ * this computer, or with none, even on a retry. Seats go together with the
+ * operations claiming their generations, which older exports kept. A missing
+ * table comes over with its indexes. The tables in the file are the app's own:
+ * `stageImport` refuses any other.
+ */
+export function restoreLocalRows(
+  replaced: string | null,
+  imported: string,
+  tables: readonly string[],
+): void {
+  const db = new DatabaseSync(imported, { enableForeignKeyConstraints: false });
+  try {
+    if (replaced) db.prepare('ATTACH DATABASE ? AS before').run(replaced);
+    db.exec('BEGIN');
+    for (const table of tables) {
+      const present = db
+        .prepare(
+          "SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = ?",
+        )
+        .get(table);
+      if (present) db.exec(`DELETE FROM main.${table}`);
+      if (!replaced) continue;
+      const schema = db
+        .prepare(
+          `SELECT sql FROM before.sqlite_master
+           WHERE tbl_name = ? AND type IN ('table', 'index') AND sql IS NOT NULL
+           ORDER BY type = 'index'`,
+        )
+        .all(table);
+      if (!schema.length) continue;
+      if (!present) for (const row of schema) db.exec(String(row.sql));
+      const columns = db
+        .prepare('SELECT name FROM pragma_table_info(?, ?)')
+        .all(table, 'before')
+        .map((row) => String(row.name))
+        .join(', ');
+      db.exec(
+        `INSERT INTO main.${table} (${columns}) SELECT ${columns} FROM before.${table}`,
+      );
+    }
+    db.exec('COMMIT');
+  } finally {
+    db.close();
+  }
+}
 
 /**
  * Copies a database that may be open and in use, with SQLite's own backup so

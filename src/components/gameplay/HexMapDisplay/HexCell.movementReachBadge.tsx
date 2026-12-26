@@ -6,7 +6,10 @@ import {
   HexCellSvgTextBadge,
   type MovementProjectionBadgeProps,
 } from './HexCell.badgePrimitives';
-import { compactMovementChip } from './HexCell.compactMovementChip';
+import {
+  compactMovementChip,
+  type ICompactMovementChip,
+} from './HexCell.compactMovementChip';
 import {
   formatMovementModeLabel,
   formatMovementModeTitleLabel,
@@ -142,6 +145,25 @@ function movementOptionAttributes(
   };
 }
 
+/** Reach and hover prices occupy the same upright slot, including above a miniature. */
+export function useCompactMovementChip(
+  movementInfo: IMovementRangeHex | undefined,
+  x: number,
+  y: number,
+): ICompactMovementChip | null {
+  const projection = useTabletopProjection();
+  const occupied = useTabletopOccupied();
+  const scale = useTabletopScale();
+  return movementInfo?.reachable
+    ? compactMovementChip(movementInfo, x, y, {
+        scale,
+        ...(projection
+          ? { rotationStep: projection.rotationStep, occupied }
+          : {}),
+      })
+    : null;
+}
+
 export function MovementReachBadge({
   compact = false,
   x,
@@ -153,21 +175,8 @@ export function MovementReachBadge({
 }: MovementProjectionBadgeProps & {
   readonly compact?: boolean;
 }): React.ReactElement | null {
-  const projection = useTabletopProjection();
-  const occupied = useTabletopOccupied();
-  const scale = useTabletopScale();
+  const chip = useCompactMovementChip(compact ? movementInfo : undefined, x, y);
   if (!movementInfo?.reachable) return null;
-
-  // Compact geometry has one owner; the tabletop tag layout reads it too.
-  // No chip fits a hex this small on screen: the band outlines carry it.
-  const chip = compact
-    ? compactMovementChip(movementInfo, x, y, {
-        scale,
-        ...(projection
-          ? { rotationStep: projection.rotationStep, occupied }
-          : {}),
-      })
-    : null;
   if (compact && !chip) return null;
   const label = chip ? chip.label : formatMovementReachBadgeLabel(movementInfo);
   const title = formatMovementReachBadgeTitle(movementInfo);

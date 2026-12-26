@@ -1,7 +1,10 @@
 /**
  * The one owner of weapon sizes. A weapon has one size per weight class of
  * the mech: the printed barrel, the room and the number of guns never change
- * it. The numbers live in weaponSizes.json.
+ * it. The numbers of the guns live in weaponSizes.json, which
+ * scripts/miniatures/weaponSizes.ts remakes whole from the reviewed table of
+ * gun modules. A round housing is no module and has no entry there, so its
+ * two numbers stand here, at drumBox.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { getWeightClass, WeightClass } from '@/types/enums/WeightClass';
@@ -13,12 +16,13 @@ import {
   HEEL_INSET,
   type IBarrelFit,
   type ISeatHardpoint,
+  type ISeatSaddle,
 } from '../miniatureHierarchy/hardpoints';
 import { G } from '../miniatureWorkshop/sculpture/sculpt';
 import { groupBounds } from './surfaces';
 import { LEVELS, sculpt, surfaces, type MountLevel } from './weaponGeometry';
 import { sculptModule } from './weapons';
-import { isLauncherStyle } from './weapons/layout';
+import { drumReach, drumRows, isLauncherStyle } from './weapons/layout';
 import data from './weaponSizes.json';
 
 export type WeaponKind = 'gun' | 'array' | 'tube-lrm' | 'tube-srm';
@@ -58,6 +62,9 @@ export interface IGunSizing {
    * from where it stands to its muzzle, for the one gun being drawn. It
    * takes the place of the table's length. See loadoutSizing.ts. */
   readonly twinReach?: number;
+  /** Where a gun stands on its half of a shared cradle, and that half, in
+   * body units. See seatCradle.ts. */
+  readonly cradle?: { readonly x: number; readonly saddle: ISeatSaddle };
 }
 
 /** Factors on the module at scale 1, giving body units. */
@@ -158,6 +165,41 @@ export function gunExtents(
     height: size[1] * across,
     length: size[2] * (twinReach === undefined ? along : twinReach / size[3]),
   };
+}
+
+/** The wall of a round housing around its tubes, in LRM tubes of the class. */
+const DRUM_RIM = 0.82;
+/** A round housing is this much longer than the box of the same launcher. */
+const DRUM_LENGTH = 1.35;
+
+/** The round housing of a launcher: just wide enough for its tubes and one
+ * rim, so each launcher has its own size and keeps it at both levels. Every
+ * other weapon has none. */
+export function drumBox(
+  style: ModuleStyle,
+  sizing: IGunSizing,
+): IGunBox | undefined {
+  const rows = drumRows(style);
+  const { mouth } = gunFactors(style, sizing);
+  if (!rows || !mouth) return;
+  const rim = DRUM_RIM * gunFactors('missile.lrm.s2.r10', sizing).mouth!;
+  const width = 2 * ((drumReach(rows) + 0.5) * mouth + rim);
+  const length = gunBox(style, sizing).length * DRUM_LENGTH;
+  return { width, height: width, length };
+}
+
+/** The size of a gun on this seat, where a launcher may lie in a round
+ * housing instead of its box. */
+export function seatedExtents(
+  seat: Pick<ISeatHardpoint, 'extraPoint'>,
+  style: ModuleStyle,
+  level: MountLevel,
+  sizing: IGunSizing,
+): IGunBox {
+  return (
+    (seat.extraPoint?.drum && drumBox(style, sizing)) ??
+    gunExtents(style, level, sizing)
+  );
 }
 
 /** The larger of the two detail levels, so a point fits or fails alike at

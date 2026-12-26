@@ -6,7 +6,7 @@
  * mutated.
  */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import { createDemoSession } from '@/__fixtures__/gameplay';
@@ -23,6 +23,7 @@ import {
 } from '@/types/gameplay';
 import {
   createGameEndedEvent,
+  createPlayerDeviceChangedEvent,
   createPSRTriggeredEvent,
   createMoraleShiftedEvent,
   createInitiativeOrderSetEvent,
@@ -116,6 +117,46 @@ const matchCount = () =>
   screen.getByTestId('event-log-search-count').textContent;
 
 describe('NetworkedBattleHistory', () => {
+  it.each(['Bea', 'Passed', 'Initiative 5 vs 3'])(
+    'records one public device change for %s under fog',
+    (name) => {
+      const session = startSession(true);
+      const note = createPlayerDeviceChangedEvent(session, name);
+      render(
+        <NetworkedBattleHistory
+          session={session}
+          events={[...session.events, note]}
+        />,
+      );
+      fireEvent.click(trigger());
+      const text = `${name} switched devices. They kept their seat`;
+      const rows = screen
+        .getAllByTestId('event-row')
+        .filter((row) => row.dataset.eventId === note.id);
+      expect(rows).toHaveLength(1);
+      const [row] = rows;
+      expect(row).not.toHaveAttribute('data-unit-id');
+      expect(row).toHaveAttribute(
+        'title',
+        `${text}. Their seat moved with them`,
+      );
+      expect(row.textContent?.trim()).toBe(text);
+      expect(row.querySelector('.sr-only')).toBeNull();
+      // The name stands out like the actor of any other row, with no side.
+      const actor = within(row).getByText(name, { exact: true });
+      expect(actor).toHaveClass('font-semibold');
+      expect(actor).not.toHaveAttribute('style');
+      for (const query of [
+        `${name} switched devices`,
+        'kept their seat',
+        'seat moved',
+      ]) {
+        searchFor(query);
+        expect(matchCount()).toBe('1 of 1');
+      }
+    },
+  );
+
   it('renders an icon-only, collapsed trigger that opens its own drawer', () => {
     const { session, delivered } = fixture(true);
     render(
@@ -319,6 +360,48 @@ describe('NetworkedBattleHistory', () => {
     searchFor('goes first');
     expect(matchCount()).toMatch(/of 2/);
   });
+
+  it.each([{}, { playerModifier: 0, playerTotal: 7 }])(
+    'keeps apparent ties out of the title and search under fog with %j',
+    (shown) => {
+      const session = startSession(true);
+      const roll = createInitiativeRolledEvent(
+        session.id,
+        30,
+        1,
+        7,
+        7,
+        GameSide.Opponent,
+        GameSide.Player,
+      );
+      const order = createInitiativeOrderSetEvent(
+        session.id,
+        31,
+        1,
+        GameSide.Opponent,
+        GameSide.Player,
+      );
+      render(
+        <NetworkedBattleHistory
+          session={session}
+          events={[
+            ...session.events,
+            { ...roll, payload: { ...roll.payload, ...shown } },
+            order,
+          ]}
+        />,
+      );
+      fireEvent.click(trigger());
+      const [row] = screen.getAllByTestId('event-row');
+      expect(row).toHaveAttribute(
+        'title',
+        'Initiative: Player 7 vs Opponent 7. Opponent wins.',
+      );
+      expect(row).toHaveTextContent('Opponent wins · Player goes first');
+      searchFor('wins the tie');
+      expect(matchCount()).toBe('No Matches');
+    },
+  );
 
   it('distinguishes tied initiative from equal dice with unequal modifiers', () => {
     const session = startSession(false);

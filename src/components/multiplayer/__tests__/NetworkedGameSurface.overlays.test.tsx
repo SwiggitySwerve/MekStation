@@ -8,8 +8,13 @@ import React from 'react';
 
 import { PENDING_ORDERS_CLEARED_NOTICE } from '@/hooks/multiplayerNotices';
 import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
+import { LobbyMatchHeader } from '@/pages-modules/multiplayer/LobbyMatchFrame';
 
-import { IntentErrorToast } from '../NetworkedGameSurface.overlays';
+import { PauseConcession } from '../NetworkedGameSurface.concede';
+import {
+  IntentErrorToast,
+  MatchPauseOverlay,
+} from '../NetworkedGameSurface.overlays';
 
 describe('IntentErrorToast notice kinds', () => {
   it('renders the pending-orders-cleared notice as a status without the rejection prefix', () => {
@@ -84,6 +89,31 @@ describe('IntentErrorToast notice kinds', () => {
     );
   });
 
+  it.each([
+    [IntentNoticeKind.LastOrderAccepted, 'Pass', 'Pass accepted.'],
+    [
+      IntentNoticeKind.LastOrderAccepted,
+      'Pass (1 of 2)',
+      'Order accepted. Pass (1 of 2)',
+    ],
+    [
+      IntentNoticeKind.LastOrderMissed,
+      'Pass',
+      'Pass failed. Retry if still needed.',
+    ],
+  ])('reports %s for %s and preserves dismissal', (kind, order, message) => {
+    const onDismiss = jest.fn();
+    render(
+      <IntentErrorToast kind={kind} order={order} onDismiss={onDismiss} />,
+    );
+    const notice = screen.getByRole('status');
+    expect(notice).toHaveTextContent(message);
+    fireEvent.click(
+      within(notice).getByRole('button', { name: 'Dismiss notice' }),
+    );
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the queue position with the accepted order', () => {
     render(
       <IntentErrorToast
@@ -136,4 +166,48 @@ describe('IntentErrorToast notice kinds', () => {
     render(<IntentErrorToast {...notice} order="Move" onDismiss={jest.fn()} />);
     expect(screen.getByRole(role).textContent).toBe(text);
   });
+});
+
+it('explains waiting before optional concession and rejoin help', () => {
+  render(
+    <MatchPauseOverlay
+      info={{
+        reason: 'peer-pending',
+        pendingSlots: ['alpha-1'],
+        graceRemainingMs: 0,
+        pendingExpiresAtMs: null,
+      }}
+      matchOptions={
+        <PauseConcession>
+          <button>Concede</button>
+        </PauseConcession>
+      }
+      footer={<LobbyMatchHeader roomCode="J6UTTY" />}
+      rejoin={<button>Rejoin help</button>}
+    >
+      <button>Choose substitute</button>
+    </MatchPauseOverlay>,
+  );
+  const dialog = screen.getByRole('alertdialog', { name: 'Match Paused' });
+  expect(dialog).toHaveFocus();
+  const reassurance = within(dialog).getByText(/nobody loses/);
+  expect(screen.getByText('Choose substitute')).toAppearBefore(reassurance);
+  expect(reassurance).toAppearBefore(screen.getByText('Concede'));
+  const help = screen.getByText('Rejoin help');
+  expect(screen.getByText('Concede')).toAppearBefore(help);
+
+  const options = within(dialog).getByRole('group', { name: 'Match Options' });
+  const header = within(dialog).getByTestId('lobby-match-header');
+  expect(help).toAppearBefore(header);
+  // Both rows fill a phone and stop at the same width on a wide screen.
+  expect(options).toHaveClass('w-full', 'max-w-sm');
+  expect(header.parentElement).toHaveClass('w-full', 'max-w-sm');
+  expect(
+    within(header).getByRole('link', { name: 'Back to Multiplayer' }),
+  ).toHaveAttribute('href', '/multiplayer');
+  const code = within(header).getByRole('group', {
+    name: 'Local room code J6UTTY',
+  });
+  expect(code).toHaveAccessibleDescription('This computer only');
+  expect(code).toHaveClass('in-[[role=alertdialog]]:px-0');
 });

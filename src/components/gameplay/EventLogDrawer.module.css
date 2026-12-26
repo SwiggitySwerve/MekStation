@@ -51,6 +51,25 @@
     width: 100vw;
     padding-left: env(safe-area-inset-left);
   }
+  /* Beside the Latest button the counts would wrap and move the list. */
+  .drawer:has([data-testid='event-log-jump-latest']) .order {
+    display: none;
+  }
+}
+
+/* Keep Close within reach on tall phones. Short screens need the full list. */
+@media (max-width: 599.98px) and (min-height: 600px) {
+  .drawer {
+    top: auto;
+    height: 68dvh;
+    padding-top: 0;
+    border-width: 1px 0 0;
+    border-radius: 1rem 1rem 0 0;
+  }
+
+  .drawer::backdrop {
+    background: color-mix(in srgb, var(--surface-deep) 55%, transparent);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -84,6 +103,52 @@
 .drawer input[type='search'] {
   font-size: 16px;
 }
+.drawer input[type='search']::placeholder {
+  color: var(--text-primary);
+  opacity: 1;
+}
+.drawer h3,
+.drawer [data-testid='event-row'] {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.drawer [data-testid='event-row'] {
+  min-height: 2rem;
+  padding-inline: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.drawer [data-testid='event-log-search-count'] {
+  font-size: 0.875rem;
+}
+
+/* Give the calculation a full line, then label both decisions together. */
+.drawer [data-initiative-order] {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  row-gap: 0.25rem;
+  padding-block: 0.5rem;
+}
+.drawer [data-initiative-order] > :last-child {
+  grid-column: 2;
+  max-width: none;
+  text-align: left;
+}
+.drawer [data-testid='event-row'] [data-ui-icon],
+.drawer [data-testid='event-log-close'] [data-ui-icon] {
+  /* Shared inline icons set their own dimensions. */
+  width: 1.25rem !important;
+  height: 1.25rem !important;
+}
+.drawer [data-initiative-order] [data-icon-name='first'] {
+  width: 1.5rem !important;
+  height: 1.5rem !important;
+}
+@media (pointer: coarse), (max-width: 599.98px) {
+  .drawer [data-testid='event-row'] {
+    min-height: 2.75rem;
+  }
+}
 .drawer [data-testid='event-log-search-bar'] button {
   display: grid;
   padding: 0;
@@ -100,7 +165,6 @@
   }
   .drawer [data-testid='event-log-search-count'] {
     text-align: right;
-    font-size: 0.875rem;
     padding-inline-end: 0.5rem;
   }
 }
@@ -123,10 +187,16 @@
   .heading > svg {
     display: none;
   }
-  .heading h2 {
+  .counts {
     grid-area: 1 / 1;
     padding-left: 0.75rem;
+  }
+  .counts h2 {
     font-size: 0.875rem;
+  }
+  /* The search box needs this width more than the reading order does. */
+  .order {
+    display: none;
   }
   .drawer [data-testid='event-log-search-bar'] {
     grid-area: 1 / 2;

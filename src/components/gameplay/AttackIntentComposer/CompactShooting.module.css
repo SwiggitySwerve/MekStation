@@ -77,6 +77,12 @@
   max-width: calc(100% - 98px);
   width: max-content;
 }
+.targetHint {
+  background: var(--tactical-surface);
+  padding: 5px 10px;
+  border-radius: 4px;
+  font-size: 14px;
+}
 .shooting .reading button {
   touch-action: pan-y;
   font-size: 13px;

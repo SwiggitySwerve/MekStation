@@ -167,6 +167,11 @@ export function BattleTopControls({
         >
           <span>
             <small data-testid="turn-number">Round {state.turn}</small>{' '}
+            {finished && (
+              <span aria-hidden="true" className={styles.resultDot}>
+                ·{' '}
+              </span>
+            )}
             <strong data-testid="phase-name" title={instruction}>
               {stage}
             </strong>{' '}
@@ -196,6 +201,11 @@ export function BattleTopControls({
             size="inline"
           />
         </button>
+        {view.serverBattle?.watching && !view.serverBattle.detailsAction && (
+          <span className={styles.watching} data-map-fit-inset>
+            {view.serverBattle.watching}
+          </span>
+        )}
       </h1>
       <PendingUnits view={view} />
       <span id={descriptionId} hidden>

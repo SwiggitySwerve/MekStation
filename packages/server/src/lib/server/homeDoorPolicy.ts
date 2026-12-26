@@ -8,12 +8,20 @@
  * form and the guard's reading of it name the same path.
  */
 
-import type { IncomingHttpHeaders } from 'node:http';
+import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
 
 import { isApiRequestTarget, routedPath } from '@/lib/api/sameHostGuard';
+import { readHomeEntry } from '@/lib/multiplayer/homeDoorStatus';
+import { parseRoomCode } from '@/lib/p2p/roomCodes';
+import { LIFECYCLE_RULES_REQUEST_HEADER } from '@/types/campaign/ContractLifecycleRules';
+import { isValidUUID } from '@/utils/uuid';
 
 import { ipv4 } from './homeAddresses';
-import { isCampaignPage, isCampaignRequest } from './homeDoorCampaign';
+import {
+  DOOR_GUEST_HEADER,
+  isCampaignPage,
+  isCampaignRequest,
+} from './homeDoorCampaign';
 import { isRecordPath } from './homeDoorRecord';
 
 /** Whether a peer is on the network the door is bound to. */
@@ -92,6 +100,8 @@ export type DoorRoute =
   | 'app'
   /** Answered by the door: the guest's own player token. */
   | 'identity'
+  /** Only the lobby of this game, never a later user of its code. */
+  | 'invite'
   /** Answered by the door: the game's build and battles, for a friend's own MekStation. */
   | 'game'
   /** Answered by the door: a page of a battle's signed record. */
@@ -99,7 +109,11 @@ export type DoorRoute =
   /** Answered by the door: a one-time way in for the guest's browser. */
   | 'pass'
   /** A page the guest is sent on from, to the game. */
-  | 'home';
+  | 'home'
+  /** A confirmed link to another battle must never open this one automatically. */
+  | 'check-battle'
+  /** A lobby code, which another game may also have used. */
+  | 'bookmark';
 
 /** The game the door is open for: a battle, or a co-op campaign. */
 export interface IDoorGame {
@@ -110,11 +124,40 @@ export interface IDoorGame {
   readonly campaignId?: string;
 }
 
-/** The page the guests of this game belong on. */
-export function doorGamePage({ roomCode, campaignId }: IDoorGame): string {
+/** A room code alone is a legacy bookmark, never a new destination. */
+function doorGamePage({ roomCode, campaignId }: IDoorGame): string {
   return campaignId
     ? `/gameplay/campaigns/${encodeURIComponent(campaignId)}`
-    : `/multiplayer/lobby/${roomCode}`;
+    : `/multiplayer/lobby/${encodeURIComponent(roomCode)}`;
+}
+
+function lobbyPageId(path: string): string | undefined {
+  return /^\/multiplayer\/lobby\/([^/]+)$/.exec(path)?.[1];
+}
+
+/** Only explicit match ids identify a game. A room code can be reused. */
+export function bookmarkedGame(
+  path: string,
+  query: string,
+): string | undefined {
+  const id = lobbyPageId(path);
+  if (!id) return undefined;
+  if (!query) return isValidUUID(id) ? id : undefined;
+  const entry = readHomeEntry(query);
+  return entry?.matchId && !entry.code && isValidUUID(entry.matchId)
+    ? entry.matchId
+    : undefined;
+}
+
+const gameQuery = (game: IDoorGame) =>
+  '?game=' + encodeURIComponent(game.matchId);
+
+/** Naming the match prevents a reused code from looping back to the question. */
+export function confirmedBattlePage(game: IDoorGame): string {
+  return (
+    doorGamePage(game) +
+    (game.campaignId || game.roomCode === game.matchId ? '' : gameQuery(game))
+  );
 }
 
 /**
@@ -151,14 +194,46 @@ export function allowedDoorRoute(
     return get &&
       query === '' &&
       path === `/api/multiplayer/invites/${game.roomCode}`
-      ? 'app'
+      ? 'invite'
       : null;
   }
   if (read && PUBLIC_FILE.test(path)) return 'app';
   if (raw !== path || !read) return null;
   if (campaign && isCampaignPage(path, query, campaign)) return 'app';
+  if (!campaign && target === confirmedBattlePage(game)) return 'app';
+  const code = lobbyPageId(path);
+  const former =
+    !campaign &&
+    get &&
+    game.roomCode === game.matchId &&
+    !!code &&
+    parseRoomCode(code) === code;
+  // A previously confirmed link can outlive the original listener.
+  if (former && query) {
+    if (query === gameQuery(game)) return 'home';
+    // Ordinary lobbies get a UUID at creation. A scanned code belongs only at root.
+    if (bookmarkedGame(path, query)) return 'check-battle';
+  }
   if (query !== '') return null;
   if (path === '/' || path === '/multiplayer') return 'home';
   if (campaign) return path === '/gameplay/campaigns' ? 'home' : null;
-  return path === doorGamePage(game) ? 'app' : null;
+  return former || path === doorGamePage(game) ? 'bookmark' : null;
+}
+
+/** Headers Next or a proxy gives meaning to; a guest's are dropped. */
+const INTERNAL_HEADER = /^(x-|rsc$|next-|forwarded$)/;
+/** The one `x-` header a page sends: which campaign rules it can read. */
+const RULES_HEADER = LIFECYCLE_RULES_REQUEST_HEADER.toLowerCase();
+
+/**
+ * The door has judged Host and Origin by its own rule, which the app's
+ * same-host rule would refuse. The app is asked as this computer asks it.
+ */
+export function askAsThisComputer(req: IncomingMessage, game: IDoorGame): void {
+  for (const header of Object.keys(req.headers))
+    if (INTERNAL_HEADER.test(header) && header !== RULES_HEADER)
+      delete req.headers[header];
+  req.headers.host = '127.0.0.1';
+  if (req.headers.origin) req.headers.origin = 'http://127.0.0.1';
+  req.headers[DOOR_GUEST_HEADER] = encodeURIComponent(game.campaignId ?? '');
 }

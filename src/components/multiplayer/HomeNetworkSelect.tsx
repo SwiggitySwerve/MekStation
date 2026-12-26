@@ -14,12 +14,14 @@ function networkLabel(name: string, address: string): string {
   return `Other Network (${name}, ${address})`;
 }
 
-/** The only address there is, or the picked one. */
+/** The only address there is, or the picked one while its network is there. */
 export function homeAddress(
   addresses: IDoorState['addresses'],
   picked: string,
 ): string {
-  return addresses.length === 1 ? (addresses[0]?.address ?? '') : picked;
+  const [first, second] = addresses;
+  if (first && !second) return first.address;
+  return addresses.some(({ address }) => address === picked) ? picked : '';
 }
 
 export function HomeNetworkSelect({
@@ -46,7 +48,7 @@ export function HomeNetworkSelect({
       {...(inRow
         ? { 'aria-label': 'Network', variant: 'compact' }
         : { label: 'Network' })}
-      value={picked}
+      value={homeAddress(addresses, picked)}
       onChange={(event) => onPick(event.target.value)}
       placeholder={inRow ? 'Choose Network' : 'Choose Your Home Network'}
       options={addresses.map((entry) => ({

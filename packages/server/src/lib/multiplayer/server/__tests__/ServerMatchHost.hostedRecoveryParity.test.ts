@@ -52,14 +52,27 @@ import { CryptoDiceRoller } from '../CryptoDiceRoller';
 import { DurableMatchStore } from '../DurableMatchStore';
 import { commitGmCombatRewind } from '../history/GmCombatRewindCommit';
 import { matchStreamRef } from '../history/GmCombatRewindPreview';
+import { matchStoreHistoryReader } from '../MatchCheckpointHistory';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { consultMatchRecoveryJournalHead } from '../MatchRecoveryJournalHead';
+import {
+  createMatchSessionProjector,
+  foldMatchSession,
+  matchAuthoritativePipeline,
+} from '../MatchSessionProjector';
 import {
   buildDefaultMatchUnitBootstrap,
   buildMatchHostBootstrapFromMeta,
 } from '../matchUnitBootstrap';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import { createHostedTurnDriver } from './hostedRecoveryTurn.test-helpers';
+
+jest.mock('../MatchSessionProjector', () => {
+  const actual = jest.requireActual<typeof import('../MatchSessionProjector')>(
+    '../MatchSessionProjector',
+  );
+  return { ...actual, foldMatchSession: jest.fn(actual.foldMatchSession) };
+});
 
 jest.mock('@/simulation/core/recoverBattleDice', () => {
   const actual = jest.requireActual<
@@ -655,6 +668,80 @@ describe('Phase 5 hosted recovery parity', () => {
       expect(followed).toEqual(baseline.followUp);
       expectServerRolls(followed);
     });
+  });
+
+  it('replays a pre-device-note checkpoint once and continues with the same seed and private dice', async () => {
+    _setCombatJournalAuthorityModeForTests('enabled');
+    const baseline = await uninterrupted(true);
+    await resetWorld();
+    const live = await openHostedMatch(true);
+    await playToWeaponAttack(live, 'p');
+    const stored = await store.getEvents(MATCH_ID);
+    const previous = foldMatchSession(MATCH_ID, stored);
+    // MatchSessionProjector at 765d37d138, before PlayerDeviceChanged.
+    const oldFingerprint =
+      '533adb99f748d3118523b5d560e327b357dcbd57f2c6be9dede8823e2fc7156d';
+    const pipeline = matchAuthoritativePipeline(
+      MATCH_ID,
+      createMatchSessionProjector(MATCH_ID),
+    );
+    expect(pipeline.schemaPipelineFingerprint).not.toBe(oldFingerprint);
+    const oldPipeline = {
+      ...pipeline,
+      schemaPipelineFingerprint: oldFingerprint,
+    };
+    const cache = new BranchCheckpointCache(getSQLiteService().getDatabase());
+    const history = matchStoreHistoryReader(store, MATCH_ID);
+    const digest = await history.chainDigestAt(stored.length);
+    expect(
+      cache.record(oldPipeline, stored.length, digest!, previous, AT).kind,
+    ).toBe('recorded');
+    expect(
+      await cache.offer(oldPipeline, stored.length, history),
+    ).not.toBeNull();
+    const bytes = () => ({
+      events: store
+        .getDatabase()
+        .prepare(
+          'SELECT event_json, digest, state_digest, signature FROM mp_match_events ORDER BY sequence',
+        )
+        .all(),
+      receipts: store
+        .getDatabase()
+        .prepare(
+          'SELECT fingerprint, post_digest FROM mp_command_receipts ORDER BY first_revision',
+        )
+        .all(),
+      journal: getSQLiteService()
+        .getDatabase()
+        .prepare(
+          'SELECT payload_json, event_digest FROM event_journal_events ORDER BY commit_position',
+        )
+        .all(),
+    });
+    const original = bytes();
+    expect(original.events[0]).toMatchObject({
+      digest: expect.any(String),
+      state_digest: expect.any(String),
+      signature: expect.any(String),
+    });
+    expect(original.receipts.length).toBeGreaterThan(0);
+    expect(original.journal.length).toBeGreaterThan(0);
+    const draws = dice.draws;
+    jest.mocked(foldMatchSession).mockClear();
+    const restarted = await coldRestartReading();
+    expect(restarted.offered).toEqual([null]);
+    expect(foldMatchSession).toHaveBeenCalledTimes(1);
+    expect(foldMatchSession).toHaveBeenCalledWith(MATCH_ID, stored);
+    expect(restarted.host.getSessionForTests()).toEqual(previous);
+    expect(bytes()).toStrictEqual(original);
+    expect(dice.draws).toBe(draws);
+    const { atCrash: _atCrash, ...expected } = baseline;
+    const resumed = await nextAction(restarted.host);
+    expect(resumed).toEqual(expected);
+    expectServerRolls(resumed);
+    const next = await coldRestartReading();
+    expect(next.offered).toContain(stored.length);
   });
 
   it('rewind keeps the hosted settings and replays the next action as uninterrupted play', async () => {

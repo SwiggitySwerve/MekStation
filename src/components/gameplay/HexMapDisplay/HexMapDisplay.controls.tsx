@@ -186,6 +186,9 @@ export function MapControls(props: MapControlsProps): React.ReactElement {
           data-map-toolbar
           onFocusCapture={rememberFocus}
         >
+          {surface.spectating && (
+            <span className={mapStyles.spinLabel}>Rotate Map</span>
+          )}
           <CameraRotationControls interaction={interaction} />
         </div>
       )}

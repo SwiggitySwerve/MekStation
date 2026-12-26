@@ -5,11 +5,13 @@
  *          With `?campaign=<matchId>` the kept copy of that campaign.
  * `POST` - `{address, code, name}` joins through a friend's home door and
  *          begins to keep the record; `{matchId}` asks for the address that
- *          opens a joined game in the browser, once.
+ *          opens a joined game in the browser, once. Actions `ask` and `check`
+ *          request the host's approval and check the answer.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { awayDeviceEntry } from '@/api-routes/awayDeviceEntry';
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import { applySecurityHeaders } from '@/lib/api/security';
@@ -43,18 +45,26 @@ export default async function handler(
     return;
   }
   const body = (req.body ?? {}) as Record<string, unknown>;
-  const { address, code, name, matchId } = body;
+  if (body.action !== undefined) return awayDeviceEntry(req, res, games);
+  const { address, code, name, matchId, returnMatchId } = body;
   if (isText(matchId)) {
     const way = await games.wayIn(matchId);
     if (way.ok) res.status(200).json({ url: way.value });
     else res.status(409).json({ error: way.error });
     return;
   }
+  if (
+    returnMatchId !== undefined &&
+    (!isText(returnMatchId) || !returnMatchId.trim())
+  ) {
+    res.status(400).json({ error: 'Choose a saved game.' });
+    return;
+  }
   if (!isText(address) || !isText(code) || !isText(name)) {
     res.status(400).json({ error: 'Type the address, the code and a name.' });
     return;
   }
-  const joined = await games.join({ address, code, name });
+  const joined = await games.join({ address, code, name, returnMatchId });
   if (joined.ok) res.status(200).json({ game: joined.value });
   else res.status(409).json({ error: joined.error });
 }

@@ -658,8 +658,11 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     const root = makeTempRoot();
     prepareStandaloneFixture(root);
     const standalone = path.join(root, '.next/standalone');
-    // Next traces both: nothing in an image loads TypeScript, but a data file
-    // is there because some code reads it, so it stays for the package check.
+    // Remembering a device brings the SQLite backup helpers into the trace.
+    // Exclude their operator guide but keep adjacent data for the package check.
+    const sqlite = 'packages/server/src/services/persistence/cutover/sqlite';
+    writeFile(path.join(standalone, sqlite, 'README.md'), 'Copy instructions');
+    writeFile(path.join(standalone, sqlite, 'runtime.json'), '{}');
     writeFile(path.join(standalone, 'src/pages/traced.tsx'), 'export {};');
     writeFile(path.join(standalone, 'src/data/read-at-run-time.json'), '{}');
     const sources = () =>
@@ -685,6 +688,7 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
       'packages/server/src/lib/server/server.env',
       'packages/server/src/lib/server/serverRuntimeBundles.js',
       'packages/server/src/lib/server/socketCredential.js',
+      `${sqlite}/runtime.json`,
       'src/data/read-at-run-time.json',
     ];
 

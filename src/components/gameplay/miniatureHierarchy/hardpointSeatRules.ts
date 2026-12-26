@@ -10,6 +10,7 @@ import { isUntwistedLegWeaponLocation } from '@/utils/gameplay/weaponMountFiring
 
 import type { FrameVec3 } from './frames';
 
+import { isLauncherStyle } from '../miniatureAssets/weapons/layout';
 import { reachesCut } from './boundedClip';
 import { isFiniteVec3, isRecord } from './hardpointGeometry';
 import {
@@ -226,6 +227,92 @@ export function fixedHullBore(
         cut.bounds.hi[0] > -radius
       );
     })
+  );
+}
+
+/** A launcher too large for the end of a forearm bay keeps its table tubes in
+ * a frame of its own. A collar round the bay carries that frame, so each
+ * bracket holds one launcher and states its frame and its collar. */
+function areCollaredRacks(layouts: unknown): boolean {
+  return (
+    Array.isArray(layouts) &&
+    layouts.every(
+      (l) =>
+        isRecord(l) &&
+        isRecord(l.support) &&
+        Array.isArray(l.slots) &&
+        l.slots.length === 1 &&
+        isLauncherStyle(l.slots[0]?.style) &&
+        isRecord(l.slots[0].plate),
+    )
+  );
+}
+
+/** A forearm carries brackets of its own on a measured wrist, or as collared
+ * racks round a closed bay. */
+export function takesForearmLayouts(hp: Record<string, unknown>): boolean {
+  if (
+    hp.customOnly !== true ||
+    hp.allowed !== undefined ||
+    hp.group !== MechPartGroup.Upper ||
+    hp.facing !== HardpointFacing.FRONT ||
+    (hp.section !== SectionId.LEFT_FOREARM &&
+      hp.section !== SectionId.RIGHT_FOREARM)
+  )
+    return false;
+  if (hp.barrelFit !== undefined) return isRecord(hp.barrelFit);
+  return (
+    isRecord(hp.podFace) &&
+    isRecord(hp.saddle) &&
+    areCollaredRacks(hp.weaponLayouts)
+  );
+}
+
+/** A cradle opens evenly from the center line, so the point which names it
+ * stands to one side with the saddle of a half, and its partner is an ordinary
+ * seat in the middle, on the same section and facing the same way. The halves
+ * move their guns, so the partner has no printed bay or barrel to keep and no
+ * other point shares it. Neither half follows a slope. */
+export function isCradlePoint(
+  hp: Record<string, unknown>,
+  seats: readonly unknown[],
+): boolean {
+  const across = (seat: Record<string, unknown>): unknown => {
+    const rest = isRecord(seat.anchor) ? seat.anchor.rest : undefined;
+    return isRecord(rest) && isFiniteVec3(rest.origin)
+      ? rest.origin[0]
+      : undefined;
+  };
+  const room = hp.extraPoint;
+  if (
+    !isRecord(room) ||
+    room.side !== undefined ||
+    !isRecord(hp.saddle) ||
+    hp.saddle.rake !== undefined
+  )
+    return false;
+  const sharing = seats.filter(
+    (s) =>
+      isRecord(s) &&
+      isRecord(s.extraPoint) &&
+      s.extraPoint.cradle === room.cradle,
+  );
+  return (
+    !!across(hp) &&
+    sharing.length === 1 &&
+    seats.some(
+      (s) =>
+        isRecord(s) &&
+        s.id === room.cradle &&
+        s.section === hp.section &&
+        s.facing === hp.facing &&
+        s.extraPoint === undefined &&
+        s.weaponLayouts === undefined &&
+        s.podFace === undefined &&
+        s.barrelFit === undefined &&
+        s.muzzle === undefined &&
+        across(s) === 0,
+    )
   );
 }
 

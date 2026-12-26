@@ -157,7 +157,9 @@ function CoopMissionTacticalSession({
     campaignId,
     credential.playerId === hostPlayerId ? credential.sessionId : null,
   );
-  const session = useMultiplayerSession(buildWsUrl(matchId), matchId, auth);
+  const session = useMultiplayerSession(buildWsUrl(matchId), matchId, auth, {
+    verifiedMissionHostId: hostPlayerId,
+  });
   const rules = useMemo(
     () =>
       session.mirrorEvents.length > 0

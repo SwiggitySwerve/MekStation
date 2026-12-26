@@ -73,6 +73,7 @@ import {
   type ITrooperKilledPayload,
   type ITurretLockedPayload,
   type IGmCorrectionAppliedPayload,
+  type IPlayerDeviceChangedPayload,
   type IUnitControlChangedPayload,
   type IUnitRevealedPayload,
   type IUnitEjectedPayload,
@@ -275,13 +276,17 @@ const FOUND: Record<IUnitRevealedPayload['detail'], string> = {
   exact: 'Fully known',
 };
 
+export const DEVICE_CHANGE_TEXT = 'switched devices. They kept their seat';
+
+export const COMMAND_RETURNED_TEXT = 'Command changed: player is back';
+
 const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
   {
     'owner-disconnected':
       'Command changed: player is away, a teammate stands in',
     'controller-disconnected':
       'Command changed: stand-in is away, another teammate stands in',
-    'owner-returned': 'Command changed: player is back',
+    'owner-returned': COMMAND_RETURNED_TEXT,
     'given-to-computer':
       'Command changed: player is away, the computer stands in',
   };
@@ -774,6 +779,10 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.GmCorrectionApplied]: condition<IGmCorrectionAppliedPayload>(
     'GM correction',
     (p, unitName, sides) => `${gmCorrectionText(p, unitName, sides)} (GM)`,
+  ),
+  [GameEventType.PlayerDeviceChanged]: condition<IPlayerDeviceChangedPayload>(
+    `A player ${DEVICE_CHANGE_TEXT}`,
+    ({ displayName }) => `${displayName || 'A player'} ${DEVICE_CHANGE_TEXT}`,
   ),
   [GameEventType.UnitControlChanged]: condition<IUnitControlChangedPayload>(
     'Command changed',

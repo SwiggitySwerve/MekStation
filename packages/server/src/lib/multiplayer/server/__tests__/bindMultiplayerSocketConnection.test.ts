@@ -116,6 +116,49 @@ describe('bindMultiplayerSocketConnection', () => {
       expect(output).not.toHaveBeenCalled();
   });
 
+  it.each(['Intent', 'OrderInquiry'] as const)(
+    'keeps private ids out of dispatch errors for %s',
+    async (kind) => {
+      const socket = new MockWireSocket();
+      const host = makeHost();
+      const log = jest.fn();
+      const intentId = 'private-vote-id';
+      const error = new Error('Receipt unavailable for ' + intentId);
+      host.handleIntent.mockRejectedValue(error);
+      host.handleOrderInquiry.mockRejectedValue(error);
+      await bindMultiplayerSocketConnection({
+        socket,
+        registry: makeRegistry(host),
+        matchId: 'match-live',
+        verifiedPlayerId: 'pid_guest',
+        logger: { log, warn: log, error: log },
+      });
+      const base = {
+        matchId: 'match-live',
+        ts: new Date().toISOString(),
+        intentId,
+      };
+      socket.inbound(
+        kind === 'Intent'
+          ? {
+              ...base,
+              kind,
+              playerId: 'pid_guest',
+              intent: { kind: 'DeclineConcede', side: 'opponent' },
+            }
+          : { ...base, kind },
+      );
+      await flushAsyncHandlers();
+      await flushAsyncHandlers();
+      expect(socket.sent).toContainEqual(
+        expect.objectContaining({ code: 'INTERNAL_ERROR' }),
+      );
+      expect(log.mock.calls.flat().map(String).join(' ')).not.toContain(
+        intentId,
+      );
+    },
+  );
+
   it('closes an unknown match with a typed error instead of a wave stub', async () => {
     const socket = new MockWireSocket();
     const registry = makeRegistry(null);
@@ -317,6 +360,38 @@ describe('bindMultiplayerSocketConnection', () => {
     expect(socket.closes).toEqual([]);
   });
 
+  it.each([false, true])(
+    'leaves no trace of a private concession vote in the host log, hidden: %s',
+    async (hidden) => {
+      const socket = new MockWireSocket();
+      const host = makeHost();
+      host.recordIsClosed.mockResolvedValue(hidden);
+      const log = jest.fn();
+      await bindMultiplayerSocketConnection({
+        socket,
+        registry: makeRegistry(host),
+        matchId: 'match-live',
+        verifiedPlayerId: 'pid_guest',
+        logger: { log, warn: log, error: log },
+      });
+      log.mockClear();
+      for (const kind of ['Concede', 'DeclineConcede'] as const) {
+        socket.inbound({
+          kind: 'Intent',
+          matchId: 'match-live',
+          ts: new Date().toISOString(),
+          playerId: 'pid_guest',
+          intentId: kind,
+          intent: { kind, side: 'opponent' },
+        });
+        await flushAsyncHandlers();
+        await flushAsyncHandlers();
+      }
+      expect(host.handleIntent).toHaveBeenCalledTimes(2);
+      expect(log).not.toHaveBeenCalled();
+    },
+  );
+
   it('routes Intent envelopes through the host with a per-connection key', async () => {
     const socket = new MockWireSocket();
     const host = makeHost();
@@ -347,8 +422,82 @@ describe('bindMultiplayerSocketConnection', () => {
       'conn-host',
       'pid_host',
       'socket',
+      undefined,
     );
     expect(socket.closes).toEqual([]);
+  });
+
+  it('does not bind the old session when the seat moved during admission', async () => {
+    const socket = new MockWireSocket();
+    const host = makeHost();
+    const admitted = Promise.withResolvers<{
+      kind: string;
+      principalId: string;
+    }>();
+    host.admitSocket.mockReturnValueOnce(admitted.promise);
+    let current = true;
+    const binding = bindMultiplayerSocketConnection({
+      socket,
+      registry: makeRegistry(host),
+      matchId: 'match-live',
+      verifiedPlayerId: 'pid_guest',
+      connectionKey: 'old-device',
+      sessionCurrent: () => current,
+      logger: quietLogger,
+    });
+    await flushAsyncHandlers();
+    expect(host.admitSocket).toHaveBeenCalledWith(
+      socket,
+      'pid_guest',
+      'old-device',
+      true,
+    );
+    current = false;
+    admitted.resolve({ kind: 'viewer', principalId: 'pid_guest' });
+    expect(await binding).toBeNull();
+    expect(host.releaseConnection).toHaveBeenCalledWith('old-device');
+    expect(socket.readyState).toBe(3);
+  });
+
+  it('passes the home session check to the queue and ignores later frames after a transfer', async () => {
+    const socket = new MockWireSocket();
+    const host = makeHost();
+    let current = true;
+    const sessionCurrent = () => current;
+    await bindMultiplayerSocketConnection({
+      socket,
+      registry: makeRegistry(host),
+      matchId: 'match-live',
+      verifiedPlayerId: 'pid_guest',
+      connectionKey: 'old-device',
+      sessionCurrent,
+      logger: quietLogger,
+    });
+    const intent = {
+      kind: 'Intent',
+      matchId: 'match-live',
+      ts: new Date().toISOString(),
+      playerId: 'pid_guest',
+      intentId: 'guest-order',
+      intent: { kind: 'AdvancePhase' },
+    } satisfies IClientMessage;
+    socket.inbound(intent);
+    await flushAsyncHandlers();
+    expect(host.handleIntent).toHaveBeenCalledWith(
+      intent,
+      'old-device',
+      'pid_guest',
+      'socket',
+      sessionCurrent,
+    );
+
+    current = false;
+    socket.inbound(intent);
+    await flushAsyncHandlers();
+    expect(host.noteInbound).toHaveBeenCalledTimes(1);
+    expect(host.handleIntent).toHaveBeenCalledTimes(1);
+    expect(host.detachSocket).toHaveBeenCalledWith(socket);
+    expect(socket.readyState).toBe(3);
   });
 
   it.each([

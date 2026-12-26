@@ -27,6 +27,7 @@ import {
   sidesOfPlayer,
 } from '@/lib/multiplayer/server/sideAssignments';
 import {
+  COMPUTER_CONTROLLER,
   GamePhase,
   GameSide,
   GameStatus,
@@ -34,7 +35,10 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { isPlayingSeat, type IMatchSeat } from '@/types/multiplayer/Lobby';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSession';
+import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+
+import { fieldCommands, unitCommander, type UnitOwners } from './unitCommand';
 
 // Local side
 
@@ -106,6 +110,43 @@ export function activeSideFromSession(
     state.units[activeUnitId]?.side ??
     session.units.find((unit) => unit.id === activeUnitId)?.side ??
     null
+  );
+}
+
+/**
+ * The players from any one of whom the battle waits for its next order: who
+ * commands the acting unit, or whoever may choose the order or end the phase.
+ */
+export function awaitedCommanders(
+  owners: UnitOwners,
+  session: IGameSession | null,
+  seats: readonly IMatchSeat[],
+): readonly string[] {
+  if (session?.currentState.status !== GameStatus.Active) return [];
+  const units = battleUnits(session.currentState);
+  const active = getActivePhaseUnitId(session);
+  const commander = active ? unitCommander(owners, units, active) : undefined;
+  if (commander !== undefined)
+    return commander === null || commander === COMPUTER_CONTROLLER
+      ? []
+      : [commander];
+  const side = activeSideFromSession(session);
+  // A view does not name every unit of another side, but its seats are known.
+  const fighting = session.currentState.fogView
+    ? sideAssignmentsOfSeats(seats.filter(isPlayingSeat)).map((each) => ({
+        ...each,
+        commander: each.playerId,
+      }))
+    : fieldCommands(owners, units);
+  return Array.from(
+    new Set(
+      fighting.flatMap((each) =>
+        (side === null || each.side === side) &&
+        each.commander !== COMPUTER_CONTROLLER
+          ? [each.commander]
+          : [],
+      ),
+    ),
   );
 }
 

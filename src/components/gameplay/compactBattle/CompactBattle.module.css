@@ -2,6 +2,7 @@
   --edge: 8px;
   --tactical-warning: var(--warning);
   --tool-step: 46px;
+  --map-step: var(--tool-step);
   --tool-top: 0px;
   --tool-rows: 4;
   --order-rows: 2;
@@ -9,7 +10,7 @@
   --shot-group-width: 136px;
   --zoom-rows: 3;
   --camera-space: calc(
-    var(--zoom-rows) * var(--tool-step) + var(--fullscreen-space, 0px)
+    var(--zoom-rows) * var(--map-step) + var(--fullscreen-space, 0px)
   );
   --unit-name-width: clamp(132px, 36cqw, 148px);
   --panel-left: max(var(--edge), env(safe-area-inset-left));
@@ -164,12 +165,27 @@
   --zoom-rows: 0;
 }
 .battle[data-fullscreen-available] {
-  --fullscreen-space: var(--tool-step);
+  --fullscreen-space: var(--map-step);
+}
+/* The camera and map columns share a pitch. Keep order controls unchanged. */
+@media (orientation: portrait) and (max-width: 599.98px),
+  (orientation: portrait) and (pointer: coarse) {
+  .battle {
+    --map-step: 52px;
+  }
 }
 @media (max-width: 339px) {
   .battle {
     --edge: 4px;
     --tool-step: 44px;
+  }
+}
+/* A docked details sheet needs the short board spacing. */
+@container battle (orientation: portrait) and (width < 768px) and (height >= 720px) {
+  .battle:not([data-panel='details'])
+    .roundTools:not([data-battle-panel='orders']) {
+    --tool-step: 52px;
+    --turn-gap: 8px;
   }
 }
 .battle[data-battle-root] .field [data-layer-layout='rail'] {
@@ -575,16 +591,38 @@
   font-weight: 720;
   flex: none;
 }
-.row .watching {
-  flex: none;
-  min-height: 44px;
-  border: 1px solid var(--hud-edge);
-  border-radius: 22px;
-  background: var(--tactical-surface);
+.heading:has(.watching) {
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
 }
-.row .watching > * {
+.controls .heading .watching {
+  min-height: 0;
   border: 0;
-  background: none;
+  box-shadow: none;
+  border-radius: 4px;
+  background: var(--tactical-surface);
+  padding: 2px 8px;
+  pointer-events: none;
+}
+/* The viewer stays on their own side when the camera follows an enemy. */
+.controls .viewerSide {
+  width: fit-content;
+  max-width: var(--unit-name-width);
+  margin: 0 3px 2px;
+}
+.controls .viewerSide > div {
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: var(--tactical-surface);
+  color: var(--tactical-text-strong);
+  pointer-events: none;
+}
+.controls .unitFocus .viewing {
+  display: block;
+  font-size: 12px;
+  line-height: 1.15;
+  color: var(--tactical-allied);
 }
 .row .orders[aria-expanded='true'] {
   color: var(--tactical-text-strong);
@@ -729,17 +767,17 @@ section.panel[data-battle-panel='orders'] {
     max-height: min(50cqh, var(--panel-room));
   }
 }
-/* Keep an expanded decision beside the map on desktop and below it on tall
-   phones. A floating panel would cover the zoom controls or the units.
-   With the decision closed the field remains the only in-flow child. */
+/* Live Match Details shares the field from the moment it opens. Dock it
+   beside the map on desktop and below it on phones, including while the
+   player is reading a presence check or has yet to choose a decision. */
 @media (min-width: 960px) {
   .battle[data-panel='details'] {
     flex-direction: row;
   }
 }
-.panel[data-battle-panel='details']:has(
-    [data-testid='declare-result'][open],
-    [data-testid='concede-button'][aria-expanded='true']
+.battle:not([data-finished])
+  > .panel[data-battle-panel='details']:has(
+    [data-testid='networked-surface-side']
   ) {
   @container battle (width >= 960px) {
     position: relative;
@@ -755,7 +793,18 @@ section.panel[data-battle-panel='orders'] {
     right: var(--panel-right);
     margin-inline: auto;
   }
-  @container battle (width < 480px) and (height >= 800px) {
+}
+/* The host’s extra GM actions need a dock at the end of play. Keep the
+   shorter guest sheet floating so concession keeps the board in frame. */
+.battle[data-finished]
+  > .panel[data-battle-panel='details']:has(
+    [data-testid='networked-surface-side'] [data-viewer-role='host-gm']
+  ),
+.battle:not([data-finished])
+  > .panel[data-battle-panel='details']:has(
+    [data-testid='networked-surface-side']
+  ) {
+  @container battle (width < 480px) and (height >= 600px) {
     position: relative;
     flex: none;
     width: auto;
@@ -817,6 +866,34 @@ section.panel[data-battle-panel='orders'] {
   min-height: 0;
   scrollbar-width: thin;
   scroll-padding: 6px;
+}
+/* The scrolling body reports overflow. Its positioned panel anchors the
+   cue in the fixed header, clear of the last row of controls. */
+.battle[data-finished] > .panel[data-battle-panel='details'] > .body {
+  container: invitation / scroll-state;
+}
+@container battle (width < 480px) {
+  .panel[data-battle-panel='details']
+    > .body:has([data-testid='home-door-control'] details[open]) {
+    container: invitation / scroll-state;
+    padding-bottom: 4px;
+  }
+}
+@container invitation scroll-state(scrollable: top) or scroll-state(scrollable: bottom) {
+  .body::after {
+    content: 'More above ↑';
+    position: absolute;
+    top: 0;
+    right: 52px;
+    line-height: 44px;
+    color: var(--tactical-text-secondary);
+    pointer-events: none;
+  }
+}
+@container invitation scroll-state(scrollable: bottom) {
+  .body::after {
+    content: 'More below ↓';
+  }
 }
 .orderBody [data-testid='tactical-action-dock'] {
   max-height: none;
@@ -904,6 +981,11 @@ section.panel[data-battle-panel='orders'] {
 }
 .controls .status strong {
   font-size: 12px;
+}
+@container battle (orientation: portrait) and (380px <= width < 768px) {
+  .battle:not([data-finished]) .controls .status strong {
+    font-size: 14px;
+  }
 }
 /* Round and phase share the first line; the goal has the second. */
 .controls .status :is([data-testid='turn-number'], strong) {
@@ -1392,6 +1474,12 @@ section.panel[data-battle-panel='orders'] {
   .battle[data-panel='menu'] .status {
     visibility: visible;
   }
+  /* Floating Details must clear both the Forces and ally-cycle rows. */
+  .battle[data-finished]
+    > .panel[data-battle-panel='details']:has(
+      [data-viewer-role='guest-player'],
+      [data-viewer-role='host-gm']
+    ),
   .panel[data-battle-panel='team'],
   .panel[data-battle-panel='orders']:not(.roundTools) {
     --panel-bottom: calc(
@@ -1408,6 +1496,17 @@ section.panel[data-battle-panel='orders'] {
   }
   .controls .unit .unitFocus {
     font-size: 12px;
+  }
+}
+
+/* Give the opponent status the clock's space on narrow phones. A named
+   teammate can still use both lines. */
+@container battle (orientation: portrait) and (380px <= width < 420px) {
+  .advance button:has(.opponentTurn) > svg {
+    display: none;
+  }
+  .opponentTurn {
+    white-space: nowrap;
   }
 }
 
@@ -1713,6 +1812,27 @@ section.panel[data-battle-panel='roster'] {
     letter-spacing: 0.04em;
   }
 }
+/* A floating GM sheet on a short phone leaves a column for the two units
+   and starts below the taller result with its wrapped replay action. */
+@container battle (orientation: portrait) and (height < 600px) {
+  .battle[data-finished]
+    > .panel[data-battle-panel='details']:has([data-viewer-role='host-gm']) {
+    width: 15.5rem;
+    --panel-top: 13.5rem;
+  }
+}
+/* Fit finished Details between the camera buttons and the centred result. */
+@container battle (orientation: landscape) and (width >= 48rem) and (height < 540px) {
+  .battle[data-finished]
+    > .panel[data-battle-panel='details']:has(
+      [data-viewer-role='guest-player'],
+      [data-viewer-role='host-gm']
+    ) {
+    --details-left: calc(var(--panel-left) + 44px + var(--edge));
+    left: var(--details-left);
+    width: min(21rem, 50cqw - var(--details-left) - 6.25rem);
+  }
+}
 /* On a short board four turns and both morale meters would land on the
    centre hex. Use the space alongside the lens, above the ally controls. */
 @container battle (orientation: landscape) and (height < 540px) {
@@ -1728,6 +1848,22 @@ section.panel[data-battle-panel='roster'] {
   .battle[data-panel='roster'] .serviceNotice:has(> [data-battle-result]) {
     padding-left: var(--unit-name-width);
     transform: translate(-50%, -50%);
+  }
+}
+@container battle (height < 400px) {
+  /* The camera fits the units above every measured box. Without a box this
+     row stays readable, and the lower unit stays clear of the open list. */
+  .battle[data-finished] .controls .viewerSide {
+    display: contents;
+  }
+  .battle[data-finished] .controls .viewerSide > div {
+    width: fit-content;
+    max-width: var(--unit-name-width);
+    margin: 0 3px 2px;
+  }
+  /* A unit's full name must fit beside the round. */
+  .resultDot {
+    display: none;
   }
 }
 /* With the list open, the result sits below the upper unit on a short
@@ -1828,6 +1964,7 @@ section.panel[data-battle-panel='roster'] {
 }
 /* The viewer's force comes first. Its mark and morale keep the map's
    side colour and shape, regardless of which player opened Turn Order. */
+.unitFocus strong:where([data-side='player'], [data-side='opponent'])::before,
 .sheetIdentity b:where([data-side='player'], [data-side='opponent'])::before,
 .roster [data-side]::before {
   content: '';
@@ -1837,6 +1974,12 @@ section.panel[data-battle-panel='roster'] {
   border-radius: 50%;
   background: var(--side-color, var(--tactical-allied));
 }
+.unitFocus strong[data-side]::before {
+  display: inline-block;
+  margin-inline: 0 5px;
+  vertical-align: 1px;
+}
+.unitFocus strong[data-side='opponent']::before,
 .sheetIdentity b[data-side='opponent']::before,
 .roster [data-side='opponent']::before {
   background: var(--tactical-opposing);
@@ -2096,6 +2239,31 @@ section.panel .teamList svg {
   pointer-events: auto;
   box-shadow: var(--button-rim);
   backdrop-filter: blur(5px);
+}
+/* The opening movement choice sits beside the route icon. Leave the
+   centre pair of camera turns and the right edge of the board clear. */
+.row .startMove {
+  width: max-content;
+  max-width: min(136px, 50% - 50px);
+  gap: 5px;
+  padding-inline: 7px;
+  font-size: 14px;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+@container battle (orientation: landscape) {
+  /* Facing shares the row in landscape. */
+  .row .startMove {
+    max-width: min(136px, 50% - 50px - var(--tool-step));
+  }
+}
+.row .startMove.primaryMove {
+  background-color: var(--tactical-primary);
+  color: var(--tactical-surface);
+}
+[data-presence-response] .row .primaryMove {
+  background-color: var(--tool-glass);
+  color: var(--tactical-text-strong);
 }
 .row .risk,
 .row .moveButton[data-move-step='recompose'] {

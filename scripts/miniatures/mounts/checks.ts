@@ -176,6 +176,20 @@ export function meshTree(mesh: readonly IMeshLike[]): INode {
   );
 }
 
+/** How far a ray travels to the first surface of a tree, or Infinity. */
+export function firstHit(node: INode, ray: Ray, hit = new Vector3()): number {
+  if (!ray.intersectsBox(node.box)) return Infinity;
+  if (node.items)
+    return node.items.reduce(
+      (near, { pts }) =>
+        ray.intersectTriangle(...pts, false, hit)
+          ? Math.min(near, hit.distanceTo(ray.origin))
+          : near,
+      Infinity,
+    );
+  return Math.min(firstHit(node.l!, ray, hit), firstHit(node.r!, ray, hit));
+}
+
 const ray = new Ray(),
   hit = new Vector3();
 type Visitor = (point: Vector3) => boolean;

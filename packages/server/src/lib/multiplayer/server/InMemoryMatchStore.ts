@@ -156,6 +156,7 @@ export class InMemoryMatchStore
   appendCommandBatch = async (
     matchId: string,
     batch: IMatchCommandBatch,
+    beforeCommit?: () => undefined,
   ): Promise<MatchBatchAppendResult> => {
     const rec = this.records.get(matchId);
     if (!rec) throw new MatchNotFoundError(matchId);
@@ -206,6 +207,7 @@ export class InMemoryMatchStore
 
     const committedAt = new Date().toISOString();
     const receipt = buildCommandReceipt(matchId, batch, committedAt);
+    beforeCommit?.();
     for (const event of batch.events) {
       rec.events.push(event);
       rec.sequences.add(event.sequence);

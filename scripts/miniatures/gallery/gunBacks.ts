@@ -24,7 +24,7 @@ import type { IHangingGun } from '../hangingGuns';
 import type { IStripMesh } from './stripMesh';
 
 import { assembleCustomMount, seatHardware, valueKey } from '../meshMemory';
-import { meshTree } from '../mounts/checks';
+import { firstHit, meshTree } from '../mounts/checks';
 import { lensGiver } from './coveredLengths';
 import { trySeat, type GalleryTable, type Loadout } from './refine';
 import { stripMesh } from './stripMesh';
@@ -135,20 +135,6 @@ function touches(node: Tree, at: Vector3, scratch = new Vector3()): boolean {
         TOUCH,
     );
   return touches(node.l!, at, scratch) || touches(node.r!, at, scratch);
-}
-
-/** Distance to the first surface on a ray. */
-function firstHit(node: Tree, ray: Ray, hit = new Vector3()): number {
-  if (!ray.intersectsBox(node.box)) return Infinity;
-  if (node.items)
-    return node.items.reduce(
-      (near, { pts }) =>
-        ray.intersectTriangle(...pts, false, hit)
-          ? Math.min(near, hit.distanceTo(ray.origin))
-          : near,
-      Infinity,
-    );
-  return Math.min(firstHit(node.l!, ray, hit), firstHit(node.r!, ray, hit));
 }
 
 /** Distance to the nearest surface, where it is less than `limit`. */

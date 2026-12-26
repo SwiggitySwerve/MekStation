@@ -8,7 +8,7 @@ export type AwayGameState =
   | 'following'
   /** It does not answer; it is asked again by itself. */
   | 'away'
-  /** The door was opened anew: the code on the host's screen is needed. */
+  /** The door does not admit this session to the game right now. */
   | 'needs-code'
   /** The battle is over and all of it is here. */
   | 'finished';
@@ -28,3 +28,11 @@ export interface IAwayGame {
   /** Why a copy is missing or may differ, in plain words. */
   readonly notice: string | null;
 }
+
+/** A local handle for checking the host's decision. The ticket stays on this computer's server. */
+export interface IWaitingForHost {
+  readonly requestId: string;
+  readonly word: string;
+}
+
+export type AwayAdmission = { readonly game: IAwayGame } | IWaitingForHost;

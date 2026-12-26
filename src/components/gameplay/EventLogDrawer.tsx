@@ -1,5 +1,5 @@
 /**
- * Right-side reading drawer for the floating event log: a native modal
+ * Reading drawer for the floating event log: a native modal
  * <dialog> (top layer, so small backdrop-filter or overflow ancestors cannot
  * clip it). Opening focuses the search box; Escape, the close button, the
  * native cancel request and a click on the backdrop all close it, and a
@@ -10,11 +10,13 @@ import { createPortal } from 'react-dom';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { FOCUS_RING_INSET_CLASSES } from '@/utils/accessibility';
+import { plural } from '@/utils/formatting/plural';
 
 import styles from './EventLogDrawer.module.css';
 
 export interface EventLogDrawerProps {
   readonly eventCount: number;
+  readonly entryCount: number;
   readonly onClose: () => void;
   readonly onJumpToLatest?: () => void;
   readonly onClearSearch?: () => void;
@@ -25,6 +27,7 @@ export interface EventLogDrawerProps {
 
 export function EventLogDrawer({
   eventCount,
+  entryCount,
   onClose,
   onJumpToLatest,
   onClearSearch,
@@ -106,20 +109,32 @@ export function EventLogDrawer({
         className={`border-border-theme-subtle flex min-h-14 shrink-0 items-center gap-2 border-b px-3 ${styles.heading}`}
       >
         <AppIcon name="list" size="inline" aria-hidden="true" />
-        <h2
+        <div
           id={headingId}
-          className="min-w-0 flex-1 text-base font-semibold tabular-nums"
-          data-testid="event-log-count"
+          className={`min-w-0 flex-1 tabular-nums ${styles.counts}`}
         >
-          Event Log ({eventCount})
-        </h2>
+          <h2 className="text-base font-semibold" data-testid="event-log-count">
+            Event Log ({eventCount})
+          </h2>
+          <p className="text-text-theme-secondary text-sm">
+            {entryCount !== eventCount && (
+              <>
+                {entryCount < eventCount && 'Grouped into '}
+                {plural(entryCount, 'entry', 'entries')}
+              </>
+            )}
+            <span className={styles.order}>
+              {entryCount === eventCount ? 'Newest first' : ' · newest first'}
+            </span>
+          </p>
+        </div>
         {onJumpToLatest && (
           <button
             type="button"
             onClick={onJumpToLatest}
             aria-label="Jump to latest"
             title="Jump to latest"
-            className={`text-text-theme-primary hover:bg-surface-raised inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded text-xs font-medium ${FOCUS_RING_INSET_CLASSES}`}
+            className={`text-text-theme-primary hover:bg-surface-raised inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded text-sm font-medium ${FOCUS_RING_INSET_CLASSES}`}
             data-testid="event-log-jump-latest"
           >
             <AppIcon name="arrow-up" size="inline" aria-hidden="true" />
@@ -131,7 +146,7 @@ export function EventLogDrawer({
           onClick={onClose}
           aria-label="Close event log"
           title="Close event log (Esc)"
-          className={`text-text-theme-muted hover:text-text-theme-primary hover:bg-surface-raised grid size-11 shrink-0 place-items-center rounded ${FOCUS_RING_INSET_CLASSES}`}
+          className={`text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised grid size-11 shrink-0 place-items-center rounded ${FOCUS_RING_INSET_CLASSES}`}
           data-testid="event-log-close"
         >
           <AppIcon name="close" size="inline" aria-hidden="true" />

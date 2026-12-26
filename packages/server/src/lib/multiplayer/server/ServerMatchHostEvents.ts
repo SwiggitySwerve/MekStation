@@ -80,7 +80,9 @@ export function stampIntentIdOnNewEvents(
   events: readonly IGameEvent[],
 ): readonly IGameEvent[] {
   const [first, ...rest] = events;
-  if (!intentId || !first) {
+  // The device note is server-only. Its receipt, never the public history,
+  // carries its command id. No client can submit or retry this action.
+  if (!intentId || !first || first.type === GameEventType.PlayerDeviceChanged) {
     return events;
   }
   const newPayload = {

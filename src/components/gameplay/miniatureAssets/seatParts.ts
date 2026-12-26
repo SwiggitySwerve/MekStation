@@ -1,6 +1,6 @@
 /**
- * Plates, saddles and launchers sculpted in seat
- * coordinates, and the longer heel behind a drawn gun.
+ * Plates and launchers sculpted in seat coordinates, and the longer heel
+ * behind a drawn gun. What carries a gun is in seatBrackets.ts.
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
@@ -8,7 +8,6 @@ import type {
   IEmptyCoverSpec,
   IPodFace,
   ISeatHardpoint,
-  ISeatSaddle,
 } from '../miniatureHierarchy/hardpoints';
 import type { Sculpt } from '../miniatureWorkshop/sculpture/sculpt';
 import type { MechPartGroup } from '../tabletop/mechKitParts';
@@ -22,7 +21,7 @@ import {
   rotation,
   type FrameVec3,
 } from '../miniatureHierarchy/frames';
-import { cutCapDepth, GunSide } from '../miniatureHierarchy/hardpoints';
+import { cutCapDepth } from '../miniatureHierarchy/hardpoints';
 import { podOffset, podPanels } from '../miniatureHierarchy/podProfile';
 import { MechPartMaterial as M } from '../tabletop/mechKitParts';
 import { MountLevel } from './weaponGeometry';
@@ -36,12 +35,6 @@ import { launcherRegion, podCellGeometry } from './weapons/podCellGeometry';
 import { cellGrid, MIN_PITCH } from './weapons/rackCells';
 import { cells, face, faceSize } from './weapons/racks';
 import { gunExtents, type IGunSizing } from './weaponSize';
-
-/** The corners of a drawn gun in its own axes. */
-interface IBox {
-  readonly lo: FrameVec3;
-  readonly hi: FrameVec3;
-}
 
 /** On a splayed pair, straight extrusion crosses the centerline behind
  * the lip. Compress only that inner strip, preserving the entire front rim
@@ -88,65 +81,6 @@ export function cover(
     edge,
     0.08,
   );
-}
-
-/** Extend a side saddle to the bore axis for a narrower replacement.
- * Keep both edges of a backing plate that already spans the axis. */
-export function saddle(f: Sculpt, { center, size }: ISeatSaddle): void {
-  const [x, y, z] = center;
-  const [w, d, h] = size;
-  const left = Math.min(0, x - w / 2);
-  const right = Math.max(0, x + w / 2);
-  f.block(
-    'saddle',
-    M.Frame,
-    [(left + right) / 2, y, z],
-    [right - left, d, h],
-    0.06,
-    0.05,
-  );
-}
-
-/** The bracket of a gun on its side reaches this far into the armor. */
-const BRACKET_BITE = 0.3;
-
-/** Where a gun stands which lies on the armor with one side, from its point:
- * that side on the point, the middle level with it, the muzzle at `front`. */
-export function sideRest(
-  { lo, hi }: IBox,
-  side: GunSide,
-  front: number,
-): FrameVec3 {
-  const [x, z] = [-(lo[0] + hi[0]) / 2, -(lo[2] + hi[2]) / 2];
-  const y = front - hi[1];
-  if (side === GunSide.Bottom) return [x, y, -lo[2]];
-  return [side === GunSide.Left ? -lo[0] : -hi[0], y, z];
-}
-
-/** A block from the middle of such a gun into the armor. It is shorter and
- * narrower than the gun, so that it shows only where the armor falls away. */
-export function sideBracket(
-  f: Sculpt,
-  { lo, hi }: IBox,
-  side: GunSide,
-  front: number,
-): void {
-  const [width, length, height] = [0, 1, 2].map((d) => hi[d] - lo[d]);
-  // From behind the casing to the middle, clear of the back of the gun.
-  const y = front - length * 0.675;
-  const deep = (side === GunSide.Bottom ? height : width) / 2 + BRACKET_BITE;
-  const out = deep / 2 - BRACKET_BITE;
-  const [center, size]: [FrameVec3, FrameVec3] =
-    side === GunSide.Bottom
-      ? [
-          [0, y, out],
-          [width / 3, length * 0.35, deep],
-        ]
-      : [
-          [side === GunSide.Left ? out : -out, y, 0],
-          [deep, length * 0.35, height / 3],
-        ];
-  f.block('bracket', M.Frame, center, size, 0.06, 0.05);
 }
 
 /** A plate set back less than this share of a tube's clear width reads as

@@ -1,6 +1,9 @@
 /** Every sculpted body by its name in the models repository. */
 import type { ISculptedBody } from './sculpted';
 
+import { awesome } from './awesome';
+import { banshee } from './banshee';
+import { battleMaster } from './battlemaster';
 import { centurion } from './centurion';
 import { cicada } from './cicada';
 import { crusader } from './crusader';
@@ -12,6 +15,9 @@ import { valkyrie } from './valkyrie';
 import { vindicator } from './vindicator';
 
 export const SCULPTED: Readonly<Record<string, ISculptedBody>> = {
+  awesome,
+  banshee,
+  battlemaster: battleMaster,
   centurion,
   cicada,
   crusader,

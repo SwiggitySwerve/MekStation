@@ -21,7 +21,7 @@ export function checkResult(
           ? 'Bravo wins'
           : undefined;
   if (!label) throw Error('Unexpected winner: ' + String(winner));
-  const status = 'Round ' + end.turn + ' ' + label;
+  const status = 'Round ' + end.turn + ' · ' + label;
   expect(results).toEqual([status, status, status]);
 }
 
