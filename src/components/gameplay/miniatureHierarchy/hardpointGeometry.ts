@@ -5,7 +5,6 @@
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 
-import { hasDrum } from '../miniatureAssets/weapons/layout';
 import { applyFrame, cross, type FrameVec3 } from './frames';
 import { validateLayouts } from './hardpointLayouts';
 import { GunSide } from './hardpointTypes';
@@ -24,6 +23,9 @@ import {
 } from './podProfile';
 export { isRecord, isFiniteVec3, validateFrame } from './hardpointValues';
 export { wristRadius } from './hardpointLayouts';
+
+const isMaterial = (value: unknown): boolean =>
+  typeof value === 'string' && MATERIAL_VALUES.has(value);
 
 function isIdList(value: unknown): boolean {
   return (
@@ -149,11 +151,11 @@ function validateExtraPoint(
   else if (
     room.drum !== undefined &&
     (room.side !== GunSide.Bottom ||
-      typeof room.drum !== 'string' ||
-      !hasDrum(room.drum))
+      !isRecord(room.drum) ||
+      ![room.drum.gap, room.drum.rise].every(isPositiveFinite))
   )
     errors.push(
-      `${where}: a round housing needs a point under the gun and a style drawn round`,
+      `${where}: a round housing needs a point under the gun and the two edges beside it`,
     );
 }
 
@@ -233,6 +235,11 @@ export function validateSeatGeometry(
   }
   if (hp.coverPlate !== undefined && !isCoverPlate(hp.coverPlate)) {
     errors.push(`${where}: coverPlate needs whole triangles with an area`);
+  }
+  if (hp.supportMaterial !== undefined && !isMaterial(hp.supportMaterial)) {
+    errors.push(
+      `${where}: invalid supportMaterial ${String(hp.supportMaterial)}`,
+    );
   }
   if (hp.heelDepth !== undefined && !isPositiveFinite(hp.heelDepth)) {
     errors.push(`${where}: heelDepth must be a positive finite number`);
@@ -381,8 +388,7 @@ export function validateSeatGeometry(
       }
       if (
         hp.emptyCover.material !== undefined &&
-        (typeof hp.emptyCover.material !== 'string' ||
-          !MATERIAL_VALUES.has(hp.emptyCover.material))
+        !isMaterial(hp.emptyCover.material)
       ) {
         errors.push(
           `${where}: invalid emptyCover material ${String(hp.emptyCover.material)}`,

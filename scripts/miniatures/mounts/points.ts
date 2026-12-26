@@ -48,6 +48,7 @@ const FITTED = [
   'coveredLengths',
   'lensLengths',
   'weaponLayouts',
+  'supportMaterial',
 ] as const;
 /** What an extra seat is made of; anything else was never measured. */
 const EXTRA_KEYS = [
@@ -59,6 +60,7 @@ const EXTRA_KEYS = [
   'anchor',
   'extraPoint',
   'saddle',
+  'supportMaterial',
   'existing',
   'origins',
 ] as const;
@@ -161,6 +163,7 @@ function fittedAfterMove(
     heelDepth: point.heelDepth,
     coveredLengths: point.coveredLengths,
     lensLengths: point.lensLengths,
+    supportMaterial: point.supportMaterial,
     weaponLayouts,
   };
 }

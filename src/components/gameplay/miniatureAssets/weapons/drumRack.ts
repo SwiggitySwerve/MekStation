@@ -1,8 +1,8 @@
 /**
  * A launcher in a round housing: a long drum lying front to back, armoured
  * like the body, with the tubes in its open front and a vaned vent behind.
- * It is as wide and as long as the box rack of the same style, and its tubes
- * have the same mouths, so the size table holds for both.
+ * It is just wide enough for its tubes, which have the mouths of the size
+ * table (drumBox in weaponSize.ts).
  * @spec docs/miniature-weapon-mounts.md
  */
 import {
@@ -11,14 +11,12 @@ import {
   type Sculpt,
 } from '@/components/gameplay/miniatureWorkshop/sculpture/sculpt';
 
-import type { ModuleStyle } from './styles';
-
-import { DRUM_ROWS } from './layout';
-import { CELL_END_RADIUS, cellSideCount, DEFAULT_BORE } from './rackCells';
+import { DRUM_PITCH, DRUM_RISE } from './layout';
+import { CELL_END_RADIUS, cellSideCount } from './rackCells';
 
 const { Armor: armor, Frame: graphite, Weapon: steel } = M;
 
-/** The table size of the style, in the units of the frame drawn in. */
+/** Sizes in the units of the frame drawn in. */
 interface IDrumSize {
   readonly width: number;
   readonly length: number;
@@ -50,11 +48,9 @@ function turned(
 
 export function drumRack(
   f: Sculpt,
-  style: ModuleStyle,
+  rows: readonly number[],
   { width, length, mouth }: IDrumSize,
 ): void {
-  const rows = DRUM_ROWS[style];
-  if (!rows) throw Error('No round housing for ' + style);
   const sides = f.close ? 32 : 16;
   // The flats of the circle, not its corners, give the width of the box.
   const R = width / 2 / Math.cos(Math.PI / sides);
@@ -67,8 +63,8 @@ export function drumRack(
     'tail',
     armor,
     [
-      [0.5, R * 0.66],
-      [0, R * 0.7],
+      [1.1, R * 0.68],
+      [0, R * 0.72],
       [0, R * 0.84],
       [0.34, R],
       [seam - 0.17, R],
@@ -116,8 +112,8 @@ export function drumRack(
     'vent',
     graphite,
     [
-      [0.2, R * 0.72],
-      [0.9, R * 0.72],
+      [0.9, R * 0.74],
+      [1.3, R * 0.74],
     ],
     sides,
   );
@@ -125,23 +121,20 @@ export function drumRack(
     f.frame('vane' + turn, [0, 0, 0], { roll: turn }).block(
       'bar',
       steel,
-      [0, 0.2, 0],
-      [R * 1.4, 0.3, 0.2],
+      [0, 0.55, 0],
+      [R * 1.42, 0.9, R * 0.17],
       0.04,
       0.05,
     );
   const r = mouth / 2;
-  const pitch = Math.min(
-    mouth / (2 * DEFAULT_BORE),
-    (R * 1.76 - mouth) / (Math.max(...rows) - 1),
-  );
+  const middle = (rows.length - 1) / 2;
   const bore = cellSideCount(f.close);
-  const wall = pitch / 2;
+  const wall = (mouth * DRUM_RISE) / 2;
   for (const [i, n] of rows.entries())
     for (let k = 0; k < n; k++) {
       const at = [
-        (k - (n - 1) / 2) * pitch,
-        ((rows.length - 1) / 2 - i) * pitch * 0.95,
+        (k - (n - 1) / 2) * mouth * DRUM_PITCH,
+        (middle - i) * mouth * DRUM_RISE,
       ] as const;
       const tag = i + '-' + k;
       const front = length - 0.12;
@@ -179,7 +172,7 @@ export function drumRack(
       'clasp' + side,
       steel,
       [side * R * 0.62, seam, R * 0.7],
-      [0.34, 0.62, 0.3],
+      [R * 0.13, 0.62, R * 0.1],
       0.05,
       0.08,
     );

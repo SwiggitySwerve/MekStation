@@ -32,7 +32,7 @@ import { assembleCustomMount } from '../assembleCustomMount';
 import { seatHardware } from '../seatHardware';
 import { groupBounds } from '../surfaces';
 import { LEVELS, MountLevel, transformByFrame } from '../weaponGeometry';
-import { gunExtents, gunFactors } from '../weaponSize';
+import { drumBox, gunExtents, gunFactors } from '../weaponSize';
 
 const TONNAGE = 75;
 const sizing = { tonnage: TONNAGE };
@@ -256,13 +256,15 @@ describe('an extra point which names the side a gun lies on', () => {
 });
 
 describe('a point which asks for a round housing', () => {
-  const style: ModuleStyle = 'missile.lrm.s2.r10';
+  const wide = { width: 12, height: 12, length: LENGTH };
+  const drum = { gap: 6, rise: 4 };
   const round = seat('ra-top', 18, {
-    extraPoint: { ...room, side: GunSide.Bottom, drum: style },
+    extraPoint: { ...wide, side: GunSide.Bottom, drum },
   });
+  const drawn = (gun: ModuleStyle, level: (typeof LEVELS)[number]) =>
+    seatHardware(round, [gun], level, sizing).weapons[0];
   /** The farthest corner of the gun from its middle axis, in half widths. */
-  const spread = (gun: ModuleStyle, level: (typeof LEVELS)[number]) => {
-    const [mesh] = seatHardware(round, [gun], level, sizing).weapons;
+  const spread = (mesh: ReturnType<typeof drawn>) => {
     const { lo, hi } = groupBounds(mesh, G.Upper);
     const [x, , z] = [0, 1, 2].map((i) => (lo[i] + hi[i]) / 2);
     let far = 0;
@@ -271,20 +273,67 @@ describe('a point which asks for a round housing', () => {
         far = Math.max(far, Math.hypot(positions[i] - x, positions[i + 2] - z));
     return { far: far / ((hi[0] - lo[0]) / 2), lo, hi };
   };
+  const launchers = [
+    ['missile.srm.s1.r2', 2],
+    ['missile.lrm.s1.r5', 5],
+    ['missile.srm.s1.r6', 6],
+    ['missile.lrm.s2.r10', 10],
+    ['missile.lrm.s2.r15', 15],
+    ['missile.lrm.s3.r20', 20],
+    ['missile.thunderbolt.s2.r10', 1],
+  ] as const;
 
-  it.each(LEVELS)('draws only its own launcher round on %s', (level) => {
-    const { far, lo, hi } = spread(style, level);
-    const { width, length } = gunExtents(style, level, sizing);
-    expect(far).toBeLessThan(1.06);
-    expect(hi[0] - lo[0]).toBeCloseTo(width, 3);
-    expect(hi[2] - lo[2]).toBeCloseTo(width, 3);
-    expect(hi[1] - lo[1]).toBeCloseTo(length, 3);
-    for (const other of ['missile.lrm.s1.r5', 'missile.srm.s1.r6'] as const)
-      expect(spread(other, level).far).toBeGreaterThan(1.15);
-  });
+  for (const level of LEVELS) {
+    it.each(launchers)(
+      'draws a round %s at its own size on ' + level,
+      (style) => {
+        const { far, lo, hi } = spread(drawn(style, level));
+        const size = drumBox(style, sizing)!;
+        expect(far).toBeLessThan(1.06);
+        expect(hi[0] - lo[0]).toBeCloseTo(size.width, 3);
+        expect(hi[2] - lo[2]).toBeCloseTo(size.width, 3);
+        expect(hi[1] - lo[1]).toBeCloseTo(size.length, 3);
+      },
+    );
+    it(
+      'lies between its two edges, or on both when it is wider, on ' + level,
+      () => {
+        const local = invertFrame(round.anchor.rest);
+        const sunk: boolean[] = [];
+        for (const [style] of launchers) {
+          const { weapons } = seatHardware(round, [style], level, sizing);
+          const { lo, hi } = groupBounds(
+            transformByFrame(weapons[0], local),
+            G.Upper,
+          );
+          const [radius, axis] = [(hi[2] - lo[2]) / 2, (hi[2] + lo[2]) / 2];
+          sunk.push(2 * radius <= drum.gap);
+          // The edges stand half the gap to each side of the axis.
+          if (2 * radius <= drum.gap) expect(lo[2]).toBeCloseTo(0, 3);
+          else
+            expect(Math.hypot(drum.gap / 2, axis - drum.rise)).toBeCloseTo(
+              radius,
+              3,
+            );
+        }
+        expect(new Set(sunk).size).toBe(2);
+      },
+    );
+    it('keeps the shape and size of any other gun on ' + level, () => {
+      const { lo, hi } = spread(drawn('laser.s2', level));
+      const { width, height } = gunExtents('laser.s2', level, sizing);
+      expect(hi[0] - lo[0]).toBeCloseTo(width, 3);
+      expect(hi[2] - lo[2]).toBeCloseTo(height, 3);
+    });
+  }
 
   it.each(LEVELS)('lies in a cradle narrower than the drum on %s', (level) => {
-    const { supports, weapons } = seatHardware(round, [style], level, sizing);
+    const { supports, weapons } = seatHardware(
+      round,
+      ['missile.lrm.s2.r10'],
+      level,
+      sizing,
+    );
     const drum = groupBounds(weapons[0], G.Upper);
     const cradle = groupBounds(supports.flat(), G.Upper);
     expect(cradle.lo[2]).toBeLessThan(drum.lo[2]);
@@ -294,66 +343,142 @@ describe('a point which asks for a round housing', () => {
     expect(cradle.hi[0]).toBeLessThan(drum.hi[0]);
   });
 
-  it('opens ten round tubes of the table size in an armored shell', () => {
-    const [mesh] = seatHardware(
-      round,
-      [style],
-      MountLevel.Studio,
-      sizing,
-    ).weapons;
-    const of = (material: MechPartMaterial) =>
-      mesh.filter((s) => s.material === material);
-    const shell = groupBounds(of(MechPartMaterial.Armor), G.Upper);
-    const steel = groupBounds(of(MechPartMaterial.Weapon), G.Upper);
-    expect(shell.hi[0]).toBeGreaterThan(steel.hi[0]);
-    expect(shell.hi[1]).toBeGreaterThan(steel.hi[1]);
-    // The dark bottoms of the tubes stand in front of the plate, each a ring
-    // of corners with a wide gap to the next.
-    const mouth = gunFactors(style, sizing).mouth!;
-    const rings: number[][][] = [];
-    for (const { positions } of of(MechPartMaterial.Frame))
-      for (let i = 0; i < positions.length; i += 3) {
-        if (Math.abs(shell.hi[1] - 0.5 - positions[i + 1]) > 0.01) continue;
-        const p = [positions[i], positions[i + 2]];
-        const near = rings.filter((ring) =>
-          ring.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < mouth * 0.2),
-        );
-        for (const ring of near) rings.splice(rings.indexOf(ring), 1);
-        rings.push([...near.flat(), p]);
-      }
-    // A ring closes around one corner in its middle.
-    const tubes = rings.filter((ring) => ring.length > 1);
-    expect(tubes).toHaveLength(10);
-    for (const ring of tubes)
-      for (const axis of [0, 1]) {
-        const at = ring.map((p) => p[axis]);
-        expect(Math.max(...at) - Math.min(...at)).toBeCloseTo(
-          mouth * 0.9 * Math.cos(Math.PI / 16),
-          3,
-        );
-      }
+  it('gives every launcher its own radius, just wide enough for its tubes', () => {
+    const radius = (style: ModuleStyle) => drumBox(style, sizing)!.width / 2;
+    const racks = [
+      'missile.lrm.s1.r5',
+      'missile.lrm.s2.r10',
+      'missile.lrm.s2.r15',
+      'missile.lrm.s3.r20',
+    ] as const;
+    // Three rows of 3, 4 and 3 tubes, 1.4 apart, and one rim around them.
+    const mouth = gunFactors(racks[1], sizing).mouth!;
+    expect(radius(racks[1]) / mouth).toBeCloseTo(1.5 * 1.4 + 0.5 + 0.82, 5);
+    for (let i = 1; i < racks.length; i++)
+      expect(radius(racks[i])).toBeGreaterThan(radius(racks[i - 1]) * 1.15);
+    expect(drumBox('laser.s2', sizing)).toBeUndefined();
+    // The room of the point only says which launchers it takes.
+    const other = seat('ra-top', 18, {
+      extraPoint: { ...wide, width: 9, height: 9, side: GunSide.Bottom, drum },
+    });
+    for (const [style] of launchers) {
+      const [a, b] = [round, other].map((point) =>
+        groupBounds(
+          seatHardware(point, [style], MountLevel.Studio, sizing).weapons[0],
+          G.Upper,
+        ),
+      );
+      expect(a).toEqual(b);
+    }
   });
 
-  it('holds the drum by its round height and refuses any other use', () => {
-    const { width, height } = gunExtents(style, MountLevel.Studio, sizing);
-    const low = { ...room, height: (width + height) / 2, side: GunSide.Bottom };
-    const boxed = seat('ra-top', 18, { extraPoint: low });
-    const drum = seat('ra-top', 18, { extraPoint: { ...low, drum: style } });
+  it.each(launchers)(
+    'opens every tube of %s at the table size in an armored shell',
+    (style, count) => {
+      const mesh = drawn(style, MountLevel.Studio);
+      const of = (material: MechPartMaterial) =>
+        mesh.filter((s) => s.material === material);
+      const shell = groupBounds(of(MechPartMaterial.Armor), G.Upper);
+      const steel = groupBounds(of(MechPartMaterial.Weapon), G.Upper);
+      expect(shell.hi[0]).toBeGreaterThan(steel.hi[0]);
+      expect(shell.hi[1]).toBeGreaterThan(steel.hi[1]);
+      // The dark bottoms of the tubes stand in front of the plate, each a ring
+      // of corners with a wide gap to the next.
+      const mouth = gunFactors(style, sizing).mouth!;
+      const rings: number[][][] = [];
+      for (const { positions } of of(MechPartMaterial.Frame))
+        for (let i = 0; i < positions.length; i += 3) {
+          if (Math.abs(shell.hi[1] - 0.5 - positions[i + 1]) > 0.01) continue;
+          const p = [positions[i], positions[i + 2]];
+          const near = rings.filter((ring) =>
+            ring.some(
+              (q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < mouth * 0.2,
+            ),
+          );
+          for (const ring of near) rings.splice(rings.indexOf(ring), 1);
+          rings.push([...near.flat(), p]);
+        }
+      // A ring closes around one corner in its middle.
+      const tubes = rings.filter((ring) => ring.length > 1);
+      expect(tubes).toHaveLength(count);
+      for (const ring of tubes)
+        for (const axis of [0, 1]) {
+          const at = ring.map((p) => p[axis]);
+          expect(Math.max(...at) - Math.min(...at)).toBeCloseTo(
+            mouth * 0.9 * Math.cos(Math.PI / 16),
+            3,
+          );
+        }
+    },
+  );
+
+  it('takes a launcher by the size of its housing and refuses any other use', () => {
+    // The box of an LRM 10 fits this room, and its round housing does not.
+    const { width } = drumBox('missile.lrm.s2.r10', sizing)!;
+    const side = GunSide.Bottom;
+    const low = { width: width - 0.2, height: width - 0.2, length: 20, side };
     const load = [mount('a', 'lrm-10', 'LRM 10')];
-    expect(placed([wrist, boxed], load)).toEqual({ a: 'ra-top' });
-    expect(placed([wrist, drum], load)).toEqual({ a: 'ra-front' });
+    const point = (extraPoint: ISeatHardpoint['extraPoint']) =>
+      placed([wrist, seat('ra-top', 18, { extraPoint })], load);
+    expect(point(low)).toEqual({ a: 'ra-top' });
+    expect(point({ ...low, drum })).toEqual({ a: 'ra-front' });
+    expect(point({ ...low, width, height: width, drum })).toEqual({
+      a: 'ra-top',
+    });
     expect(hardpointTableErrors(table([round]))).toEqual([]);
     for (const extraPoint of [
-      { ...room, drum: style },
-      { ...room, side: GunSide.Left, drum: style },
-      { ...room, side: GunSide.Bottom, drum: 'laser.s2' as const },
-      { ...room, side: GunSide.Bottom, drum: 'toString' as ModuleStyle },
+      { ...wide, drum },
+      { ...wide, side: GunSide.Left, drum },
+      { ...wide, side: GunSide.Bottom, drum: { gap: 0, rise: 4 } },
+      { ...wide, side: GunSide.Bottom, drum: true as unknown as typeof drum },
     ])
       expect(
         hardpointTableErrors(
           table([seat('ra-top', 18, { extraPoint })]),
         ).join(),
       ).toMatch(/round housing/);
+  });
+});
+
+describe('the paint of a support', () => {
+  const saddle = { center: [0, -0.2, 0], size: [4, 0.6, 3] } as const;
+  it.each([undefined, MechPartMaterial.Armor])(
+    'is %s on the saddle and the bracket, and not on the gun',
+    (supportMaterial) => {
+      const paint = supportMaterial ? { supportMaterial } : {};
+      for (const more of [
+        { saddle, ...paint },
+        { extraPoint: { ...room, side: GunSide.Bottom }, ...paint },
+      ]) {
+        const { supports, weapons } = seatHardware(
+          seat('ra-top', 18, more),
+          ['laser.s2'],
+          MountLevel.Studio,
+          sizing,
+        );
+        expect(supports.map((s) => s.material)).toEqual([
+          supportMaterial ?? MechPartMaterial.Frame,
+        ]);
+        expect(new Set(weapons[0].map((s) => s.material)).size).toBeGreaterThan(
+          1,
+        );
+      }
+    },
+  );
+
+  it('is one of the known paints', () => {
+    const errors = (supportMaterial: unknown) =>
+      hardpointTableErrors(
+        table([
+          seat('ra-top', 18, {
+            saddle,
+            supportMaterial: supportMaterial as MechPartMaterial,
+          }),
+        ]),
+      );
+    expect(errors(MechPartMaterial.Armor)).toEqual([]);
+    for (const wrong of ['armour', '', 3, null, ['armor']])
+      expect(errors(wrong).join()).toMatch(/supportMaterial/);
   });
 });
 
