@@ -34,6 +34,7 @@ import { HELD, heldShares } from './bracketContact.test-support';
 import { box, surface } from './catapult.test-support';
 import { coveredWindows } from './cockpitWindow.test-support';
 import { fittedGuns } from './fittedGuns.test-support';
+import { customLoadouts } from './galleryGuns.test-support';
 import { jetPaths, type IJet } from './jetPaths.test-support';
 import { hiddenMuzzles, hiddenShare } from './muzzleView.test-support';
 import { sectionArmor } from './sectionArmor.test-support';
@@ -142,6 +143,26 @@ describe('the guns of a loadout', () => {
       ['stock', ['laser.s2']],
       ['custom rack', ['missile.lrm.s2.r10']],
     ]);
+  });
+
+  it('draws every custom loadout the models are checked with', () => {
+    const { FRONT, REAR } = HardpointFacing;
+    const chest = (['CENTER', 'LEFT', 'RIGHT'] as const).flatMap((side, i) =>
+      [FRONT, REAR].map((facing) =>
+        seat(side + facing, [(i - 1) * 9, 6, 60], {
+          section: S[`${side}_TORSO`],
+          location: L[`${side}_TORSO`],
+          facing,
+        }),
+      ),
+    );
+    const drawn = fittedGuns(view(chest, customLoadouts));
+    expect(drawn.map(({ guns }) => guns.length)).toEqual([
+      ...Array<number>(17).fill(2),
+      3,
+    ]);
+    const styles = drawn.flatMap(({ guns }) => guns.map((g) => g.style));
+    expect(new Set(styles).size).toBe(18);
   });
 
   it.each([
