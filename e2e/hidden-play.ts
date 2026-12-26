@@ -9,7 +9,7 @@ import type { IMatchEvent } from './play-box-record';
 
 import { plotGroundRoute } from './helpers/interactiveQuickSkirmish';
 import { aimWheelIfTarget, battlePhase } from './helpers/sharedBattle';
-import { nextOrder } from './play-box-orders';
+import { nextOrder, waitForTurnUpdate } from './play-box-orders';
 
 const alpha = ['player-1', 'player-2', 'player-3', 'player-4'];
 const bravo = ['opponent-1', 'opponent-2'];
@@ -81,7 +81,6 @@ export async function playHidden(players: Page[], record: () => IMatchEvent[]) {
           .first()
           .getAttribute('data-testid', { timeout: 3000 })
       : null;
-    const roll = !choosing && label.includes('Roll Initiative');
     console.log(phase, players.indexOf(actor), choosing ? 'order' : 'advance');
     if (phase.includes('Shooting') && !choosing) {
       await checkBoard(host, game, phone, round);
@@ -109,11 +108,7 @@ export async function playHidden(players: Page[], record: () => IMatchEvent[]) {
     await expect
       .poll(() => record().length, { timeout: 10000 })
       .toBeGreaterThan(before.length);
-    if (roll) await expect(action).toBeHidden({ timeout: 15000 });
-    if (!choosing && !roll)
-      await expect(battlePhase(host)).not.toContainText(phase, {
-        timeout: 15000,
-      });
+    if (!choosing) await waitForTurnUpdate(players, phase, label);
     if (active)
       await expect(actor.getByTestId(active)).toHaveCount(0, {
         timeout: 15000,

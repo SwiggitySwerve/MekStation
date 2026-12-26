@@ -18,12 +18,13 @@ import {
   waitForActivationChange,
 } from './play-box-checks';
 import { combatOrder, verifySheets } from './play-box-combat';
-import { nextOrder } from './play-box-orders';
+import { nextOrder, waitForTurnUpdate } from './play-box-orders';
 import { events, seats, receipt } from './play-box-record';
 
 const scenario = process.argv[3];
 async function run() {
-  const { host, friend, phone, restart, connect } = await startBox();
+  const { host, friend, phone, restart, connect, delayGuestA } =
+    await startBox();
   const finalRecord = new Map<Page, unknown[]>();
   function watchEnd(page: Page) {
     page.on('websocket', (socket) =>
@@ -173,6 +174,7 @@ async function run() {
     two,
   );
   if (scenario === 'code') return;
+  if (process.env.PLAY_BOX_DELAY_A === '1') delayGuestA();
   if (hidden) await playHidden(players, record);
   else {
     const standIn = ['standin', 'link90', 'link300'].includes(scenario);
@@ -370,17 +372,7 @@ async function run() {
         .toBeGreaterThan(before.length);
       if (next.choosing) {
         await waitForActivationChange(pending, () => pendingUnits(actor));
-      } else if (label.includes('Roll Initiative')) {
-        await expect(action).toBeHidden({ timeout: 15000 });
-      } else {
-        await Promise.all(
-          players.map((page) =>
-            expect(battlePhase(page)).not.toContainText(phase.split('\n')[0], {
-              timeout: 15000,
-            }),
-          ),
-        );
-      }
+      } else await waitForTurnUpdate(players, phase, label);
       if (
         interrupted &&
         record().some(
@@ -435,6 +427,26 @@ async function run() {
     timeout: 30000,
   });
   expect(events('a', match.matchId)).toEqual(rows);
+  const initiatives = rows.filter(
+    (e) => e.type === 'initiative_rolled' || e.type === 'initiative_order_set',
+  );
+  expect(initiatives).toHaveLength(rows.at(-1)!.turn * 2);
+  for (let i = 0; i < initiatives.length; i += 2) {
+    const turn = i / 2 + 1;
+    const roll = initiatives[i];
+    expect(roll).toMatchObject({ type: 'initiative_rolled', turn });
+    const winner = roll.payload.winner;
+    expect(initiatives[i + 1]).toMatchObject({
+      type: 'initiative_order_set',
+      turn,
+      payload: { winner, firstMover: winner },
+    });
+    console.log(
+      'PROOF initiative roll and Go first',
+      turn,
+      winner === 'opponent' ? 'phone' : 'Alpha',
+    );
+  }
   const results = await Promise.all(
     players.map(async (p) => (await battlePhase(p).innerText()).split('\n')[0]),
   );

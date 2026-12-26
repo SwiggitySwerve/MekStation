@@ -150,6 +150,22 @@ export async function startBox() {
     server('host');
     await ready();
   }
-  return { host, friend, phone, restart, connect: a.connect };
+  function delayGuestA() {
+    execFileSync('tc', [
+      'qdisc',
+      'add',
+      'dev',
+      'wirea',
+      'root',
+      'netem',
+      'delay',
+      '450ms',
+    ]);
+    console.log(
+      'Guest A delivery delay',
+      execFileSync('tc', ['qdisc', 'show', 'dev', 'wirea']).toString(),
+    );
+  }
+  return { host, friend, phone, restart, connect: a.connect, delayGuestA };
 }
 export { browsers, pages };

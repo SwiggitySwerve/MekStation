@@ -42,3 +42,12 @@ scripts/e2e/play-box-startup-test.sh
 ```
 
 In open play the harness waits for the acting screen’s remaining count to drop. Under fog of war, it waits for the acting unit’s marker to clear because new contacts can change the count. After a completed game, all three screens must show the round and winner recorded in the final event. The pass-only battle must end at the five-turn limit.
+
+### Delayed guest regression
+
+These runs need Linux `tc` with `netem`. After launch, the harness adds 450 ms of delay toward guest A on the private bridge. The host, guest A and phone must all display the initiative decision before anyone chooses. The harness checks the saved roll and the winner’s Go first choice for every round. If the phone never wins initiative, the regression reports missing coverage and exits nonzero. Repeat that scenario with a fresh game.
+
+```bash
+scripts/e2e/play-box-delay-test.sh battle HEAD
+scripts/e2e/play-box-delay-test.sh hidden HEAD
+```
