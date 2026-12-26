@@ -71,7 +71,7 @@ it('warns of fighters, flies them and settles the battle', async () => {
   await inSoloDatabase(async () => {
     const { battle, desk } = await findSoloBattle({
       needs: 'a victory over an enemy with a fighter shot down',
-      firstSeed: 47,
+      firstSeed: 143,
       play: async (seed) => {
         const battle = await launchFirst(seed, 100);
         const { access, session } = battle;
