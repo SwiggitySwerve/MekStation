@@ -761,13 +761,13 @@ function NetworkedBattle({
   );
   const playsAsHost =
     authorityProjection.viewerRole === 'host-gm' && !spectator;
-  // With hidden information a host who plays would read the other side's
-  // orders in the list of points, so only one who watches may go back. The
-  // server refuses the other one.
+  // A host who only watches may go back in every battle. With hidden
+  // information a host who plays would read the other side's orders in the
+  // list of points, so they may not. The server refuses them too.
   const canRewind =
-    receivedSession?.config.fogOfWar === true
-      ? runsBattle && !completed && rewind.ask !== undefined
-      : playsAsHost;
+    (runsBattle && !completed && rewind.ask !== undefined) ||
+    (playsAsHost && receivedSession?.config.fogOfWar !== true);
+  const correctionLabel = canRewind ? 'Correct or Rewind' : 'Correct a Value';
   const details = (
     <>
       {!roomHeader && (
@@ -779,8 +779,7 @@ function NetworkedBattle({
 
       {/* GM authority controls are gated by the PROJECTION's role, not by
             the raw player id - a spectator holding the host's id is still a
-            spectator, who may correct a value and, where sides hide things
-            from each other, take the battle back. */}
+            spectator, who may correct a value and take the battle back. */}
       {canRewind && (
         <NetworkedGmRewindControls rewind={rewind} paused={paused} />
       )}
@@ -842,7 +841,7 @@ function NetworkedBattle({
               !completed &&
               runsBattle && (
                 <>
-                  {revealPanel ? 'Reveal or Correct' : 'Correct a Value'}
+                  {revealPanel ? 'Reveal or Correct' : correctionLabel}
                   <small>Game Master</small>
                 </>
               )

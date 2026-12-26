@@ -277,7 +277,7 @@ function CoopMissionTacticalSession({
                   toSide,
                 })
         }
-        // The surface offers it to a host who watches a hidden battle.
+        // The surface offers it to a host who only watches.
         rewindPoints={rewindPoints}
         onPreviewRewind={localSide ? undefined : onPreviewRewind}
         onConfirmRewind={localSide ? undefined : onConfirmRewind}

@@ -79,7 +79,7 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **A home battle can be opened again while it runs** (25 December 2026). On the host's own computer the present or the first host may open it to the home network again, with a new code. The first host may take the lead back after 60 seconds, only while the present host is away. While the battle runs, only its players get in. A friend whose browser lost its sign-in stays out; letting the host confirm them would be a new way to sign in and needs its own answer.
 - **Six more aircraft loads are sold to campaigns** (25 December 2026), with MegaMek's values: the small and the large fuel-air bomb, the rocket launcher pod, the TAG pod, the air-to-air Arrow and the Light Air-to-Air Missile.
 - **"(AI)" marks the player's side's units that the computer plays on the battle map's name plates** (25 December 2026).
-- **A game master who only watches may go back in a battle with hidden information** (25 December 2026). They are warned first, everybody is told, and each side sees only what it had seen at that moment.
+- **A game master who only watches may go back in every battle** (25 December 2026). Everybody is told. With hidden information they are warned first, and each side sees only what it had seen at that moment. The host of a co-op mission who plays in it does not get this: the button stays switched off there.
 
 ## Gun emplacements are for look-up only
 
