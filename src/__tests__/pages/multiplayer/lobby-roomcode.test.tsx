@@ -1207,11 +1207,11 @@ describe('a friend returning at the home door', () => {
         await jest.advanceTimersByTimeAsync(30_000);
       });
       expect(screen.queryByText(/Reconnecting/)).toBeNull();
-      expect(screen.getByText(/keep trying/)).toBeVisible();
+      expect(screen.getByText(/reconnect automatically/)).toBeVisible();
       expect(
         screen.getByRole('heading', { name: 'Waiting for the Host' }),
       ).toBeVisible();
-      expect(screen.getByText(/Keep this page open/)).toBeVisible();
+      expect(screen.getByText('Got a new code from the host?')).toBeVisible();
       const enter = screen.getByRole('link', { name: 'Enter Code' });
       expect(enter).toHaveClass('bg-transparent');
       expect(enter).toHaveAttribute('href', '/?game=match-1');
@@ -1290,7 +1290,9 @@ describe('a friend returning at the home door', () => {
     expect(
       await screen.findByRole('heading', { name: 'Lobby Ended' }),
     ).toBeVisible();
-    expect(screen.getByText(/when the host opens a new lobby/)).toBeVisible();
+    expect(
+      screen.getByText(/Wait for the host to open a new lobby/),
+    ).toBeVisible();
     expect(screen.getByRole('link', { name: 'Try Again' })).toHaveAttribute(
       'href',
       '/?game=match-1',

@@ -22,7 +22,7 @@ export function HomeDoorReturn({
     <div className="mx-auto flex h-full max-w-md flex-col overflow-y-auto p-4">
       <Notice
         title={titles[reason]}
-        className="my-auto shrink-0"
+        className="[&_h1]:text-text-theme-primary my-auto shrink-0 [&_h1]:text-xl"
         asPageHeading
         tone={reason === 'refused' ? 'warning' : 'info'}
         action={
@@ -35,20 +35,20 @@ export function HomeDoorReturn({
         }
       >
         {waiting && (
-          <p>
-            Keep this page open. It will keep trying to reconnect. Only enter a
-            code if the host gives you one.
-          </p>
+          <>
+            <p>Leave this page open to reconnect automatically.</p>
+            <p className="mt-3">Got a new code from the host?</p>
+          </>
         )}
         {reason === 'refused' && (
           <>
             <p>Ask the host to let you back in.</p>
-            <p>Enter the code under Home Network on their screen.</p>
+            <p>Use the code under Home Network.</p>
           </>
         )}
         {reason === 'ended' && (
           <p>
-            Try again when the host opens a new lobby. If you can’t join, ask
+            Wait for the host to open a new lobby. If you still can’t join, ask
             the host for a new link.
           </p>
         )}
