@@ -110,6 +110,17 @@ export interface IRewindableDuel {
   readonly targetRevision: number;
 }
 
+const startedHosts: ServerMatchHost[] = [];
+
+/**
+ * Stops every duel's host when the file ends. A host left running finds its
+ * store closed a minute later, and its retries then fail the test file that
+ * Jest runs next in the same worker.
+ */
+afterAll(() => {
+  for (const host of startedHosts.splice(0)) host.stopServing();
+});
+
 export async function startRewindableDuel(
   store: DurableMatchStore,
   journalAuthority: boolean,
@@ -125,6 +136,7 @@ export async function startRewindableDuel(
     store,
     bootstrap,
   );
+  startedHosts.push(host);
   await host.whenOpeningSaved();
   expect(host.isJournalAuthorityEnabled()).toBe(journalAuthority);
   const opening = host.getSessionForTests();
