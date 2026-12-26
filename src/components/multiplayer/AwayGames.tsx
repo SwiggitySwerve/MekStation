@@ -22,6 +22,7 @@ import {
   DEVICE_APPROVAL_UNCONFIRMED,
   DEVICE_TRY_LATER,
   GUEST_LIST_FULL,
+  INVITATION_CODE_HELP,
   DEVICE_WAIT_MS,
 } from '@/lib/multiplayer/homeDoorDevices';
 import { BATTLE_STARTED, DIFFERENT_GAME } from '@/lib/multiplayer/homeDoorGame';
@@ -374,7 +375,9 @@ export function AwayGames({
   const problem =
     mismatch && retried && chosenAt && Number.isFinite(chosenAt.getTime())
       ? `Ask the host to open the ${selected.kind} you joined ${joinTime(chosenAt)}.`
-      : formError;
+      : requestOnly
+        ? formError?.replace(INVITATION_CODE_HELP, '').trim()
+        : formError;
   const warning = retried ? 'Still a Different Game' : 'Check the Game';
   const advice = requestOnly
     ? 'Ask again when the host has opened the game you chose.'
@@ -672,7 +675,7 @@ export function AwayGames({
         className="scroll-mt-16 space-y-2 md:scroll-mt-24"
       >
         {!waiting && formTitle && (
-          <h3 className="text-text-theme-primary text-lg font-semibold">
+          <h3 className="text-text-theme-primary text-base font-semibold">
             {formTitle}
           </h3>
         )}

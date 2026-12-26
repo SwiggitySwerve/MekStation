@@ -890,7 +890,13 @@ it('leads with the word then offers another request when approval is unconfirmed
       await jest.advanceTimersByTimeAsync(2000);
     });
     const retry = screen.getByRole('button', { name: 'Ask to Join' });
-    expect(screen.getByText(refusal)).toAppearBefore(retry);
+    expect(
+      screen.getByText(
+        'We couldn’t confirm approval. Choose Ask to Join again.',
+      ),
+    ).toAppearBefore(retry);
+    // Without a code field, nothing here may speak of what a code opens.
+    expect(screen.queryByText(/a code works for/i)).toBeNull();
     expect(retry).toHaveFocus();
     expect(retry).toHaveClass('bg-accent');
     expect(retry).toHaveAccessibleDescription(/couldn’t confirm approval/i);
@@ -1098,7 +1104,7 @@ it('stops polling after the pickup window and offers a separate invitation', asy
     expect(screen.queryByTestId('away-check-word')).toBeNull();
     expect(screen.getByRole('button', { name: 'Ask to Join' })).toHaveFocus();
     expect(
-      screen.getByText(/couldn’t confirm approval.*open lobby/i),
+      screen.getByText(/couldn’t confirm approval.*Ask to Join again\.$/i),
     ).toBeVisible();
     const count = posted.length;
     await act(async () => {
@@ -1230,3 +1236,11 @@ it.each(['other', 'edited'] as const)(
     expect(screen.getAllByText(/copy of each battle/i)).toHaveLength(1);
   },
 );
+
+it('explains what a code opens while the code field is there', async () => {
+  refusal = DEVICE_APPROVAL_UNCONFIRMED;
+  render(<AwayGames />);
+  askToJoin();
+  expect(await screen.findByText(refusal)).toBeVisible();
+  expect(screen.getByLabelText('Invitation Code')).toBeVisible();
+});
