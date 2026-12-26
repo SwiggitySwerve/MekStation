@@ -4,11 +4,41 @@ import { resolveMovementBandMode } from '@/lib/battle-session/planning/movementB
 import { TokenUnitType } from '@/types/gameplay';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 
-import { isTokenVisibleToViewer } from '../fogVisibility';
+import type { IBattleSurface } from '../compactBattle/BattleSurface';
+
+import {
+  isTokenVisibleToViewer,
+  viewerKnownTokenHexes,
+} from '../fogVisibility';
 import {
   CameraFitRole,
   type ICameraFitHex,
 } from './useMapInteraction.focusPlacement';
+
+export function hostedMoverId(surface: IBattleSurface | null): string | null {
+  return surface?.serverMode === 'hosted' && !surface.finished
+    ? surface.movementActor
+    : null;
+}
+
+/** Only the viewer's contacts and reachable choices may affect framing.
+ * The standalone rail frames destinations along with units. On a shared
+ * board they extend the initial view only where needed. */
+export function overviewHexes(
+  tokens: readonly IUnitToken[],
+  range: readonly IMovementRangeHex[],
+  edgeControls: boolean,
+  hostedMover: string | null,
+): readonly ICameraFitHex[] {
+  const positions = viewerKnownTokenHexes(tokens);
+  if ((!edgeControls && !hostedMover) || !positions.length) return positions;
+  const destinations = range
+    .filter((cell) => cell.reachable)
+    .map(({ hex }) =>
+      hostedMover ? { ...hex, fitRole: CameraFitRole.Destination } : hex,
+    );
+  return positions.concat(destinations);
+}
 
 /** `side` is null for a watcher, whose camera may follow either side. */
 export function isFocusableAlly(

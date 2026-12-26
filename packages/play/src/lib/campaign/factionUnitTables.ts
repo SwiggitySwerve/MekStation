@@ -17,6 +17,11 @@ export interface IUnitTable {
   readonly entries: readonly IRATEntry[];
 }
 
+/** First entry on ties, so seeded forces keep the table's order. */
+export function lowestBattleValue(entries: readonly IRATEntry[]): IRATEntry {
+  return entries.reduce((a, b) => (b.bv < a.bv ? b : a));
+}
+
 /** A name without a realm, such as Kell Hounds, stands for a mercenary. */
 const MERCENARY = 'MERC';
 const PIRATES = 'PIR';

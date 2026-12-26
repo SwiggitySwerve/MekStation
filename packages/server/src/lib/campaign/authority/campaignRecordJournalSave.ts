@@ -10,6 +10,7 @@
 
 import type Database from 'better-sqlite3';
 
+import type { ICampaignRepairOrigin } from '@/lib/campaign/authority/campaignCutoverMarker';
 import type { SQLiteEventJournalWriter } from '@/lib/events/journal/SQLiteEventJournalWriter';
 import type {
   ICampaignAuthoritativeState,
@@ -186,6 +187,15 @@ export async function saveCampaignRecordThroughJournal(
       readonly before: () => void;
       readonly salvageChange: number;
     };
+    /**
+     * A genesis for a copy of another campaign: its log starts from
+     * `journalState`, `before` runs ahead of the row write, and the designs
+     * `before` wrote are the copy's.
+     */
+    readonly copy?: {
+      readonly journalState: ICampaignAuthoritativeState;
+      readonly before: () => ICampaignRepairOrigin;
+    };
   },
 ): Promise<CampaignRecordJournalSaveResult> {
   const campaignId = input.envelope.campaignId;
@@ -215,7 +225,8 @@ export async function saveCampaignRecordThroughJournal(
       // keeps the pilots, contracts and salvage pool the journal holds,
       // which the record does not represent. A genesis can only commit on
       // an empty stream, so it carries nothing.
-      const latest = readCampaignJournalState(db, campaignId);
+      const latest =
+        input.copy?.journalState ?? readCampaignJournalState(db, campaignId);
       const { goingBack } = input;
       const earlier =
         goingBack &&
@@ -274,14 +285,19 @@ export async function saveCampaignRecordThroughJournal(
     },
     (db, { record, pin, battles }, append) => {
       input.goingBack?.before();
-      if (!pin) campaignRecordRow.write(db, record);
+      const repairOf = input.copy?.before();
+      if (!pin)
+        campaignRecordRow.write(db, record, input.copy ? 'copy' : 'save');
       input.alongside?.();
       const appended = append();
       if (appended.kind === 'committed') {
         battles?.writeReceipts(appended.receipt);
         if (genesis) {
           writeCampaignMigrationMarker(
-            createJournalNativeMarker(campaignId),
+            {
+              ...createJournalNativeMarker(campaignId),
+              ...(repairOf && { repairOf }),
+            },
             db,
           );
         }
@@ -291,6 +307,7 @@ export async function saveCampaignRecordThroughJournal(
       if (
         genesis &&
         !pin &&
+        !input.copy &&
         (appended.kind === 'revision-conflict' ||
           appended.kind === 'command-identity-conflict')
       ) {

@@ -19,6 +19,7 @@ import {
   type SideRecord,
 } from '@/types/gameplay';
 
+import { EXTRA_SIDE_LOOKS, isExtraSide } from './sideLook';
 import { moraleLabel, turnSideLabel } from './turnSequence/turnPresentation';
 
 // =============================================================================
@@ -86,7 +87,8 @@ export function MoraleIndicator({
         return (
           <div
             key={side}
-            className="flex min-w-0 items-center justify-center gap-1.5 lg:justify-between"
+            data-side={side}
+            className={`flex min-w-0 items-center justify-center gap-1.5 lg:justify-between ${isExtraSide(side) ? EXTRA_SIDE_LOOKS[side].varClass : ''}`}
             data-testid={`morale-row-${side}`}
           >
             <span className="text-tactical-text-muted text-[10px] font-semibold tracking-[0.06em] uppercase">

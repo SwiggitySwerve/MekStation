@@ -230,11 +230,59 @@ export function VolleyReview({
     'data-shot-outcome': outcome.kind,
   };
   const ownLine = !hit || !!outcome.detail;
+  const finished = edge && state.status === GameStatus.Completed;
+  const edgeStyle = finished ? styles.finished : styles.edge;
+  const position = (
+    <div
+      className="text-text-theme-primary font-semibold"
+      data-testid="shooting-review-position"
+      data-shot-sequence={shots[index].sequence}
+      data-weapon-id={shot.attackerId ? shot.weaponId : undefined}
+    >
+      {!edge && 'Shooting Results · '}
+      <span className="whitespace-nowrap">
+        {index + 1} of {shots.length}
+      </span>
+    </div>
+  );
+  const arrows = (
+    <>
+      <Button
+        type="button"
+        size="sm"
+        ref={previous}
+        aria-label="Previous Shot"
+        disabled={index === 0}
+        onClick={(event) => step(event.currentTarget, index - 1)}
+      >
+        {compact || edge ? (
+          <AppIcon name="chevron-left" size="inline" />
+        ) : (
+          'Previous'
+        )}
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        ref={next}
+        aria-label="Next Shot"
+        disabled={index === shots.length - 1}
+        onClick={(event) => step(event.currentTarget, index + 1)}
+      >
+        {compact || edge ? (
+          <AppIcon name="chevron-right" size="inline" />
+        ) : (
+          'Next'
+        )}
+      </Button>
+    </>
+  );
   return (
     <section
       aria-label="Shooting Results"
+      data-map-label-inset={finished || undefined}
       data-layout={edge ? 'edge' : undefined}
-      className={edge ? styles.edge : collapsed ? 'w-fit' : strip}
+      className={edge ? edgeStyle : collapsed ? 'w-fit' : strip}
       data-collapsed={collapsed || undefined}
     >
       {!collapsed && (
@@ -243,26 +291,28 @@ export function VolleyReview({
           aria-atomic="true"
           className="min-w-0 flex-1 basis-56 break-words"
         >
-          <div
-            className="text-text-theme-primary font-semibold"
-            data-testid="shooting-review-position"
-            data-shot-sequence={shots[index].sequence}
-            data-weapon-id={shot.attackerId ? shot.weaponId : undefined}
-          >
-            {!edge && 'Shooting Results · '}
-            <span className="whitespace-nowrap">
-              {index + 1} of {shots.length}
-            </span>
-          </div>
+          {finished && shots.length > 1 ? (
+            <div
+              role="group"
+              aria-label="Shot navigation"
+              className={styles.pager}
+            >
+              {position}
+              {arrows}
+            </div>
+          ) : (
+            position
+          )}
           <p {...(!ownLine && outcomeMark)}>
             {shot.attackerId && (
               <strong>{names[shot.attackerId] ?? 'Attacker'} </strong>
             )}
             <RollText text={attackSentence(shot, names, weapons, outcome)} />
             {destroyed && (
-              <strong className="text-text-theme-primary">
-                {' '}
-                · {target} destroyed
+              <strong
+                className={finished ? styles.loss : 'text-text-theme-primary'}
+              >
+                {finished ? ' Target destroyed' : ` · ${target} destroyed`}
               </strong>
             )}
           </p>
@@ -282,40 +332,9 @@ export function VolleyReview({
           )}
         </div>
       )}
-      {(collapsible || shots.length > 1) && (
+      {(collapsible || (!finished && shots.length > 1)) && (
         <div className="flex flex-wrap items-center gap-1">
-          {!collapsed && shots.length > 1 && (
-            <>
-              <Button
-                type="button"
-                size="sm"
-                ref={previous}
-                aria-label="Previous Shot"
-                disabled={index === 0}
-                onClick={(event) => step(event.currentTarget, index - 1)}
-              >
-                {compact || edge ? (
-                  <AppIcon name="chevron-left" size="inline" />
-                ) : (
-                  'Previous'
-                )}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                ref={next}
-                aria-label="Next Shot"
-                disabled={index === shots.length - 1}
-                onClick={(event) => step(event.currentTarget, index + 1)}
-              >
-                {compact || edge ? (
-                  <AppIcon name="chevron-right" size="inline" />
-                ) : (
-                  'Next'
-                )}
-              </Button>
-            </>
-          )}
+          {!collapsed && !finished && shots.length > 1 && arrows}
           {collapsible && (
             <button
               type="button"

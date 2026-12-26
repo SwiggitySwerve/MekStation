@@ -1,6 +1,7 @@
 import {
   insetFitViewport,
   measureFitInsets,
+  measureLabelInsets,
 } from '../useMapInteraction.fitInsets';
 
 // The 375 px layout's map panel: the shortcut hint sits top-left and the
@@ -78,4 +79,39 @@ it('reserves the painted parts of a grouped order instead of the empty corner of
     { x: 552, y: 306, width: 178, height: 44 },
     { x: 405, y: 210, width: 140, height: 140 },
   ]);
+});
+
+it('clears the finished roster and each notice, leaving the transparent gap for names', () => {
+  const battle = document.createElement('div');
+  battle.dataset.battleRoot = '';
+  battle.innerHTML = `
+    <div id="map">
+      <div data-map-label-inset="group">
+        <aside id="result"></aside>
+        <aside id="news"></aside>
+      </div>
+    </div>
+    <section id="roster" data-map-label-inset></section>`;
+  const map = battle.querySelector('#map')!;
+  const viewport = { left: 10, top: 20 };
+  const boxes = [
+    { x: 270, y: 88, width: 178, height: 144 },
+    { x: 250, y: 240, width: 220, height: 30 },
+    { x: 54, y: 62, width: 148, height: 156 },
+  ];
+  ['result', 'news', 'roster'].forEach((id, index) => {
+    const { x, y, width, height } = boxes[index];
+    battle.querySelector('#' + id)!.getBoundingClientRect = () =>
+      ({
+        left: x + viewport.left,
+        top: y + viewport.top,
+        width,
+        height,
+      }) as DOMRect;
+  });
+  // Live games keep their in-map scope. Finishing adds the panel outside it.
+  expect(measureLabelInsets(map, viewport, [])).toEqual(boxes.slice(0, 2));
+  battle.dataset.finished = 'true';
+  expect(measureLabelInsets(map, viewport, [])).toEqual(boxes);
+  expect(measureFitInsets(map, viewport)).toEqual([]);
 });

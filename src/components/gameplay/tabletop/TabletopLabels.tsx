@@ -42,6 +42,7 @@ import { useBattleMiniatures } from '../battleMiniatures/BattleMiniatureContext'
 import { useBattleSides } from '../battleSidesContext';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { NewlyFound } from '../FoundNotice';
+import { hostedMoverId } from '../HexMapDisplay/unitFocus';
 import { spokenSide } from '../sideLook';
 import {
   movementChipKeepouts,
@@ -63,6 +64,7 @@ import {
 } from './TabletopLabels.headingTag';
 import { SideGlyph, TargetMarker, TARGET_FILL } from './TabletopLabels.markers';
 import { tabletopLabelModelBounds } from './TabletopLabels.modelBounds';
+import { SELECTION_COLOR } from './TabletopMech.base';
 import { miniatureTransform } from './tabletopSpacing';
 
 export interface ITabletopLabelsProps {
@@ -108,13 +110,8 @@ export function tabletopLabelPriority(token: IUnitToken): number {
 }
 
 /** True when this token's tag carries the chosen-target marker. */
-function isChosenTarget(
-  token: IUnitToken,
-  targetUnitId: string | null,
-): boolean {
-  return (
-    targetUnitId !== null && token.unitId === targetUnitId && !token.isDestroyed
-  );
+function isChosenTarget(token: IUnitToken, id: string | null): boolean {
+  return id !== null && token.unitId === id && !token.isDestroyed;
 }
 
 /** Tokens that get a tag: visible to the viewer and standing on the map. */
@@ -169,12 +166,7 @@ function TabletopTag({
   const { rect, detail, leader, wellSize, plate } = placement;
   const x = rect.x - anchor.x;
   const y = rect.y - anchor.y;
-  const text =
-    detail === LabelDetail.Full
-      ? name.full
-      : detail === LabelDetail.Short
-        ? name.short
-        : null;
+  const text = detail === LabelDetail.Arrow ? null : name[detail];
   const label = tabletopLabelAccessibleName(
     token,
     name,
@@ -184,6 +176,7 @@ function TabletopTag({
   );
   const surface = useBattleSurface();
   const focused = surface?.focusedId === token.unitId;
+  const moving = token.isSelected && hostedMoverId(surface) === token.unitId;
   const found = React.useContext(NewlyFound).has(token.unitId);
   const interactive =
     text !== null && plate !== null && surface?.canFocus(token.unitId);
@@ -224,8 +217,8 @@ function TabletopTag({
               height={rect.height}
               rx={plate.radius}
               fill={PLATE_FILL}
-              stroke={tabletopSideColor(token.side)}
-              strokeWidth={found ? 3 : 1.25}
+              stroke={moving ? SELECTION_COLOR : tabletopSideColor(token.side)}
+              strokeWidth={found ? 3 : moving ? 2 : 1.25}
               opacity={token.isDestroyed ? 0.75 : 1}
             />
             <SideGlyph side={token.side} plate={plate} />
@@ -303,11 +296,14 @@ export function TabletopLabels({
   const surface = useBattleSurface();
   const focus = surface?.focusedId;
   const shooting = !!surface?.shooting;
-  const canFocus = focus ? surface.canFocus : undefined;
-  // A hosted actor has no separate camera focus. Its name still needs
-  // the same long placement search when move costs fill its nearby slots.
+  // Short boards can lose all nearby slots to move prices or final shots.
+  const hostedMovement = !!hostedMoverId(surface);
+  const protectAll = !!surface?.finished || hostedMovement;
+  // In a shared movement overview even a teammate's plate can intercept
+  // a destination. Search past the nearby rings for every visible name.
+  const canFocus = focus || hostedMovement ? surface?.canFocus : undefined;
   const protectTaps =
-    !!focus || !!(movementLookup?.size && overlayKeepouts?.length);
+    !!canFocus || !!(movementLookup?.size && overlayKeepouts?.length);
   const spacing = useTabletopSpacing();
   const miniatures = useBattleMiniatures();
   const occupied = useTabletopOccupied();
@@ -355,7 +351,8 @@ export function TabletopLabels({
         namesAllowed: scale >= LABEL_NAME_MIN_SCALE || priority <= 3,
         interactive: canFocus?.(token.unitId),
         focused: focus === token.unitId,
-        protectCosts: (protectTaps || shooting) && token.isSelected,
+        protectCosts:
+          protectAll || ((protectTaps || shooting) && token.isSelected),
         model: tabletopLabelModelBounds(
           token,
           projection.rotationStep,
@@ -393,6 +390,7 @@ export function TabletopLabels({
     overlayKeepouts,
     targetUnitId,
     protectTaps,
+    protectAll,
     shooting,
     focus,
     canFocus,

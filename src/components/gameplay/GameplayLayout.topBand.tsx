@@ -25,6 +25,7 @@ export function GameplayTopBand({
   isHiddenFromViewer,
   selectedUnitId,
   onUnitSelect,
+  onInspectDestroyed,
   isNarrow,
   drawerOpen,
   onToggleDrawer,
@@ -39,6 +40,7 @@ export function GameplayTopBand({
   readonly isHiddenFromViewer: (unitId: string) => boolean;
   readonly selectedUnitId: string | null;
   readonly onUnitSelect: (unitId: string | null) => void;
+  readonly onInspectDestroyed?: TacticalTurnRailProps['onInspectDestroyed'];
   readonly isNarrow: boolean;
   readonly drawerOpen: boolean;
   readonly onToggleDrawer: () => void;
@@ -77,6 +79,7 @@ export function GameplayTopBand({
       isHiddenFromViewer={isHiddenFromViewer}
       selectedUnitId={selectedUnitId}
       onUnitSelect={onUnitSelect}
+      onInspectDestroyed={onInspectDestroyed}
       drawer={
         isNarrow
           ? {

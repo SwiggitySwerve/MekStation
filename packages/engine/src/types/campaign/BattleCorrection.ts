@@ -64,6 +64,8 @@ export interface IBackupRestoreRecord {
   /** Wall clock, ISO 8601. */
   readonly correctedAt: string;
   readonly lost: IBattleCorrectionLoss;
+  /** The damaged campaign this one was made from, when it is a repair. */
+  readonly repairOf?: { readonly campaignId: string; readonly name: string };
 }
 
 /** Each time the campaign went back to an earlier save. */

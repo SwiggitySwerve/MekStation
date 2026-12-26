@@ -367,6 +367,29 @@ describe('TacticalTurnRail compact unit grid', () => {
     expect(within(active).getByTestId('rail-unit-a1-live')).toBeVisible();
   });
 
+  it('opens a visible loss only through the read-only inspector', () => {
+    const onInspectDestroyed = jest.fn();
+    const onUnitSelect = jest.fn();
+    const rail = props({ onInspectDestroyed, onUnitSelect });
+    const { rerender } = render(<TacticalTurnRail {...rail} />);
+    expect(token('a3')).toBeEnabled();
+    expect(within(token('a3')).getByText('Wreck')).toBeVisible();
+    expect(screen.getByTestId('rail-unit-a3-label-stem')).not.toHaveClass(
+      'line-through',
+    );
+    fireEvent.click(token('a3'));
+    expect(onInspectDestroyed).toHaveBeenCalledWith('a3');
+    expect(onUnitSelect).not.toHaveBeenCalled();
+
+    rerender(
+      <TacticalTurnRail {...rail} isHiddenFromViewer={(id) => id === 'a3'} />,
+    );
+    expect(token('a3')).not.toHaveAttribute('data-status', 'destroyed');
+    expect(within(token('a3')).queryByText('Wreck')).toBeNull();
+    fireEvent.click(token('a3'));
+    expect(onInspectDestroyed).toHaveBeenCalledTimes(1);
+  });
+
   it('flags a prone unit with a compact glyph while its name stays short', () => {
     render(<TacticalTurnRail {...props()} />);
     expect(within(token('o2')).getByTestId('rail-unit-o2-prone')).toBeVisible();

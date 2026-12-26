@@ -15,7 +15,10 @@ import type {
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
-import { creditBattlePilots } from '@/lib/campaign/battle/creditBattlePilots';
+import {
+  creditBattlePilots,
+  readBattlePilots,
+} from '@/lib/campaign/battle/creditBattlePilots';
 import { planCoopBattle } from '@/lib/campaign/coop/coopBattleResult';
 import { campaignPilotRecords } from '@/lib/campaign/personnel/campaignPilotRecords';
 import { isBattleOutcomeApplied } from '@/lib/campaign/processors/planBattleOutcome';
@@ -44,9 +47,7 @@ async function saveBattle(
   const db = getSQLiteService().getDatabase();
   const now = new Date().toISOString();
   const repository = getPilotRepository();
-  const pilots = (record.body.rosterProjection?.pilots ?? []).flatMap(
-    ({ pilotId }) => repository.getById(pilotId) ?? [],
-  );
+  const pilots = readBattlePilots(repository, record.body);
   const settled = planCoopBattle(record, outcome, pilots, now);
   // Before the save, like the browser: a retry finds each pilot's record of
   // this battle already held and their experience already counted, so a save

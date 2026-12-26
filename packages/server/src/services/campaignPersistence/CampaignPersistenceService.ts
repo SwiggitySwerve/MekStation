@@ -39,6 +39,8 @@ import {
   toCampaignSummary,
   withoutCampaignHouseRules,
 } from '@/lib/campaign/persistence';
+import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
+import { canLoadCampaignRecord } from '@/lib/campaign/persistence/serializeCampaign';
 import { withReadableLogs } from '@/lib/campaign/persistence/waitingLogs';
 import {
   storedReplayFenceOf,
@@ -49,12 +51,12 @@ import { logger } from '@/utils/logger';
 
 import { dropBattleSaves, keepSaveBeforeBattle } from './CampaignBattleSaves';
 import { deleteCampaignUnitConstructions } from './CampaignUnitConstructionStore';
+import { newerCampaign } from './campaignVersion';
 import {
   captureAssignedConstructions,
   validateAssignmentClaims,
 } from './captureAssignedConstructions';
 import { activeSoloBattles } from './SoloBattleStore';
-import { hasSoloBinding } from './SoloCampaignStore';
 import { findSoloWorkspace, soloWorkspaceIds } from './SoloWorkspaceStore';
 
 export type CampaignSaveResult =
@@ -103,15 +105,17 @@ interface ICampaignRow {
  * fails closed on an unknown authority role so GET never presents a
  * corrupt role as source.
  */
-export function readCampaign(id: string): CampaignReadResult {
-  const db = getSQLiteService().getDatabase();
+export function readCampaign(
+  id: string,
+  db: Database.Database = getSQLiteService().getDatabase(),
+): CampaignReadResult {
   const row = db
     .prepare('SELECT payload FROM campaigns WHERE id = ?')
     .get(id) as ICampaignRow | undefined;
   if (!row) {
     return { kind: 'not_found' };
   }
-  return parseStoredCampaignRow(id, row.payload);
+  return parseStoredCampaignRow(id, row.payload, getOrCreateHostInstanceId(db));
 }
 
 /**
@@ -178,6 +182,8 @@ export const campaignRecordRow = {
       .get(envelope.campaignId) as
       | { version: number; payload: string }
       | undefined;
+    if (row && newerCampaign(db, envelope.campaignId))
+      return conflictFromStoredRow(row, envelope, hostInstanceId);
     const currentVersion = row ? row.version : 0;
     const workspace = row && findSoloWorkspace(db, envelope.campaignId);
     if (workspace && workspace.ownerId !== verifiedOwnerId)
@@ -237,7 +243,7 @@ export const campaignRecordRow = {
   write(
     db: Database.Database,
     stored: SerializedCampaign,
-    origin: 'save' | 'legacy-adoption' | 'replica' = 'save',
+    origin: 'save' | 'legacy-adoption' | 'replica' | 'copy' = 'save',
   ): void {
     if (origin === 'save') {
       keepSaveBeforeBattle(db, stored);
@@ -306,6 +312,12 @@ export function storeRedeemedReplica(
       .get(record.campaignId) as
       | { version: number; payload: string }
       | undefined;
+    if (
+      record.schemaVersion > CURRENT_CAMPAIGN_SCHEMA_VERSION ||
+      newerCampaign(db, record.campaignId) ||
+      !canLoadCampaignRecord(record, record.campaignId)
+    )
+      return { kind: 'refused', reason: 'would-overwrite-source' };
     if (row) {
       let storedJson: unknown = null;
       try {
@@ -318,7 +330,8 @@ export function storeRedeemedReplica(
       const existing = hydrateCampaignRecord(storedJson, record.instanceId);
       if (
         existing.kind === 'failed' ||
-        existing.record.authority.role === 'source'
+        existing.record.authority.role === 'source' ||
+        !canLoadCampaignRecord(existing.record, record.campaignId)
       ) {
         return { kind: 'refused', reason: 'would-overwrite-source' };
       }
@@ -375,38 +388,41 @@ export function deleteCampaign(id: string): CampaignDeleteResult {
  * List every stored campaign as a lightweight `ICampaignSummary`.
  * Corrupt JSON and unknown-authority rows are skipped so one bad
  * payload cannot kill the list or appear as a source. Skipped ids
- * are returned in `omitted` (id and reason only) so the API can
+ * are returned in `omitted` (id, name and reason only) so the API can
  * surface the gap without leaking the unreadable payload.
  */
 export function listCampaignSummaries(): ICampaignListResult {
   const db = getSQLiteService().getDatabase();
   const hostInstanceId = getOrCreateHostInstanceId(db);
   const rows = db
-    .prepare('SELECT id, payload FROM campaigns ORDER BY saved_at DESC')
-    .all() as Array<{ id: string; payload: string }>;
+    .prepare('SELECT id, name, payload FROM campaigns ORDER BY saved_at DESC')
+    .all() as Array<{ id: string; name: string; payload: string }>;
 
   const summaries: ICampaignSummary[] = [];
   const workspaces = rows.length ? soloWorkspaceIds(db) : new Set<string>();
   const omitted: ICampaignListOmission[] = [];
   for (const row of rows) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(row.payload);
-    } catch {
+    const hydrated = parseStoredCampaignRow(
+      row.id,
+      row.payload,
+      hostInstanceId,
+    );
+    if (
+      hydrated.kind !== 'ok' ||
+      !canLoadCampaignRecord(hydrated.record, row.id)
+    ) {
       logger.warn(
-        '[CampaignPersistence] skipping corrupt campaign row in list',
+        '[CampaignPersistence] skipping unreadable campaign row in list',
         { id: row.id },
       );
-      omitted.push({ id: row.id, reason: 'corrupt' });
-      continue;
-    }
-    const hydrated = hydrateCampaignRecord(parsed, hostInstanceId);
-    if (hydrated.kind === 'failed') {
-      logger.warn(
-        '[CampaignPersistence] skipping unknown-authority campaign row in list',
-        { id: row.id },
-      );
-      omitted.push({ id: row.id, reason: 'invalid_authority' });
+      omitted.push({
+        id: row.id,
+        name: row.name,
+        reason:
+          hydrated.kind === 'invalid_authority'
+            ? 'invalid_authority'
+            : 'corrupt',
+      });
       continue;
     }
     const summary = toCampaignSummary(hydrated.record);
@@ -416,8 +432,8 @@ export function listCampaignSummaries(): ICampaignListResult {
         ? {
             ...summary,
             solo: {
-              personnel: body.rosterProjection?.pilots.length ?? 0,
-              forces: body.forces.length,
+              personnel: body.rosterProjection?.pilots?.length ?? 0,
+              forces: body.forces?.length ?? 0,
               missions: body.rosterProjection?.missionCount ?? 0,
             },
           }
@@ -433,6 +449,7 @@ export function listCampaignSummaries(): ICampaignListResult {
 function parseStoredCampaignRow(
   id: string,
   payload: string,
+  hostInstanceId: string,
 ): CampaignReadResult {
   let parsed: unknown;
   try {
@@ -440,7 +457,6 @@ function parseStoredCampaignRow(
   } catch {
     return { kind: 'corrupt', id };
   }
-  const hostInstanceId = getOrCreateHostInstanceId();
   const hydrated = hydrateCampaignRecord(parsed, hostInstanceId);
   if (hydrated.kind === 'failed') {
     return {
@@ -489,27 +505,24 @@ function prepareCampaignWrite(args: {
     return incomingGate;
   }
 
-  /** The incoming record as a new source on this host. */
-  const adopted = (): PreparedWrite => ({
-    kind: 'ok',
-    record: {
-      ...incoming.record,
-      instanceId: args.hostInstanceId,
-      authority: sourceCampaignAuthority(),
-    },
-  });
-
-  if (!args.row) return adopted();
+  if (!args.row) {
+    // A new source on this host.
+    return {
+      kind: 'ok',
+      record: {
+        ...incoming.record,
+        instanceId: args.hostInstanceId,
+        authority: sourceCampaignAuthority(),
+      },
+    };
+  }
 
   let storedJson: unknown;
   try {
     storedJson = JSON.parse(args.row.payload);
   } catch {
-    // An ordinary PUT can repair a legacy row, but it cannot reconstruct
-    // the server-owned selection or authority of an unreadable solo row.
-    if (hasSoloBinding(args.db, args.envelope.campaignId))
-      return { kind: 'failed', reason: UNKNOWN_AUTHORITY_ROLE_REASON };
-    return adopted();
+    // Never written over: a repair makes a new campaign (campaignRepair.ts).
+    return { kind: 'failed', reason: UNKNOWN_AUTHORITY_ROLE_REASON };
   }
 
   const stored = hydrateCampaignRecord(storedJson, args.hostInstanceId);

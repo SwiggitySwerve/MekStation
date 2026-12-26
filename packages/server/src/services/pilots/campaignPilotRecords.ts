@@ -12,6 +12,7 @@
  */
 import type Database from 'better-sqlite3';
 
+import type { ICampaignXpPayment } from '@/lib/campaign/authority/campaignCutoverMarker';
 import type {
   CampaignPilotRecords,
   PilotWriteCampaign,
@@ -19,7 +20,14 @@ import type {
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { pilotHeldBySoloWorkspace } from '@/api-routes/legacySoloWorkspaceGuard';
+import { checkCampaign } from '@/lib/campaign/authority/campaignHealth';
 import { getSPADefinition } from '@/lib/spa';
+import {
+  readCampaignMigrationMarker,
+  writeCampaignMigrationMarker,
+} from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
+import { appendPilotPayment } from '@/services/pilots/campaignPilotXp';
+import { pilotReversals } from '@/services/pilots/pilotExperienceJournal';
 import { PilotStatus, PilotType } from '@/types/pilot';
 import { generateUUID } from '@/utils/uuid';
 
@@ -36,7 +44,9 @@ export function applyCampaignPilotRecords(
 ): readonly string[] {
   const changed = new Set<string>();
   const now = new Date().toISOString();
-  const exists = db.prepare('SELECT 1 FROM pilots WHERE id = ?');
+  const lifetime = db
+    .prepare('SELECT total_xp_earned FROM pilots WHERE id = ?')
+    .pluck();
   const enroll = db.prepare(`
     INSERT INTO pilots (
       id, name, type, status, gunnery, piloting, rank, created_at, updated_at
@@ -63,9 +73,11 @@ export function applyCampaignPilotRecords(
        WHERE pilot_id = @pilotId AND ability_id = @opposite)`);
 
   db.transaction(() => {
+    const payments: { pilotId: string; payment: ICampaignXpPayment }[] = [];
     for (const { pilotId, earned, unspent, recruit, ...given } of pilots) {
       if (pilotHeldBySoloWorkspace(db, pilotId)) continue;
-      if (!exists.get(pilotId)) {
+      const before = lifetime.get(pilotId) as number | undefined;
+      if (before === undefined) {
         if (!recruit) continue;
         const { name, gunnery, piloting } = recruit;
         enroll.run(
@@ -98,10 +110,28 @@ export function applyCampaignPilotRecords(
       if (credited !== undefined && earned <= credited) continue;
       const gained = credited === undefined ? unspent : earned - credited;
       if (gained > 0) {
+        payments.push({
+          pilotId,
+          payment: { from: earned - gained, to: earned, lifetime: before ?? 0 },
+        });
         addXp.run(gained, gained, now, pilotId);
         changed.add(pilotId);
       }
       saveCredited.run(pilotId, campaignId, earned);
+    }
+    if (payments.length) {
+      const read = readCampaignMigrationMarker(campaignId, db);
+      if (read.kind === 'ok') {
+        const pilotXpPayments = { ...read.marker.pilotXpPayments };
+        for (const { pilotId, payment } of payments) {
+          const reversal = pilotReversals(db, pilotId).at(-1)?.revision;
+          pilotXpPayments[pilotId] = appendPilotPayment(
+            pilotXpPayments[pilotId],
+            reversal ? { ...payment, reversal } : payment,
+          );
+        }
+        writeCampaignMigrationMarker({ ...read.marker, pilotXpPayments }, db);
+      }
     }
   }).immediate();
   return [...changed];
@@ -122,7 +152,10 @@ export interface IOutdatedPage {
  */
 export function writeForCampaign<T>(
   db: Database.Database,
-  { campaignId, corrections }: PilotWriteCampaign,
+  {
+    campaignId,
+    corrections,
+  }: Pick<PilotWriteCampaign, 'campaignId'> & { readonly corrections?: number },
   write: () => T,
 ): T | IOutdatedPage {
   return db
@@ -130,17 +163,25 @@ export function writeForCampaign<T>(
       const row = db
         .prepare(
           `SELECT version,
-                  json_array_length(payload, '$.body.battleCorrections') AS corrections
-             FROM campaigns WHERE id = ? AND json_valid(payload)`,
+                  CASE WHEN json_valid(payload) THEN json_array_length(payload, '$.body.battleCorrections') END AS corrections
+             FROM campaigns WHERE id = ?`,
         )
         .get(campaignId) as
         | { readonly version: number; readonly corrections: number | null }
         | undefined;
-      if (!row || corrections >= (row.corrections ?? 0)) return write();
+      // A browser-only campaign has neither a row nor a journal marker.
+      // A deleted campaign still has its journal. Its old pages have no write rights.
+      if (
+        row
+          ? !checkCampaign(campaignId, db).damage &&
+            (corrections === undefined || corrections >= (row.corrections ?? 0))
+          : readCampaignMigrationMarker(campaignId, db).kind === 'not_found'
+      )
+        return write();
       return {
         success: false as const,
         error: 'This campaign has changed since. Load it again.',
-        version: row.version,
+        version: row?.version ?? 0,
       };
     })
     .immediate();
@@ -159,41 +200,35 @@ export function takeCampaignPilotRecords(
   sent: CampaignPilotRecords,
 ): readonly string[] | IOutdatedPage {
   const { campaignId, corrections } = sent;
-  if (corrections !== undefined)
-    return writeForCampaign(db, { campaignId, corrections }, () =>
-      applyCampaignPilotRecords(db, sent),
-    );
-  return db
-    .transaction(() => {
-      const roster = db
-        .prepare(
-          `SELECT json_extract(payload, '$.body.rosterProjection.pilots')
+  return writeForCampaign(db, sent, () => {
+    if (corrections !== undefined) return applyCampaignPilotRecords(db, sent);
+    const roster = db
+      .prepare(
+        `SELECT json_extract(payload, '$.body.rosterProjection.pilots')
              FROM campaigns WHERE id = ? AND json_valid(payload)
               AND json_array_length(payload, '$.body.battleCorrections') > 0`,
-        )
-        .pluck()
-        .get(campaignId) as string | null | undefined;
-      if (roster === undefined) return applyCampaignPilotRecords(db, sent);
-      const saved = new Map(
-        (JSON.parse(roster ?? '[]') as SavedPilots).map((pilot) => [
-          pilot.pilotId,
-          pilot,
-        ]),
-      );
-      return applyCampaignPilotRecords(db, {
-        ...sent,
-        pilots: sent.pilots.map((pilot) => {
-          const { campaignXpEarned = 0, xp = 0 } =
-            saved.get(pilot.pilotId) ?? {};
-          return {
-            ...pilot,
-            earned: Math.min(pilot.earned, campaignXpEarned),
-            unspent: Math.min(pilot.unspent, xp),
-          };
-        }),
-      });
-    })
-    .immediate();
+      )
+      .pluck()
+      .get(campaignId) as string | null | undefined;
+    if (roster === undefined) return applyCampaignPilotRecords(db, sent);
+    const saved = new Map(
+      (JSON.parse(roster ?? '[]') as SavedPilots).map((pilot) => [
+        pilot.pilotId,
+        pilot,
+      ]),
+    );
+    return applyCampaignPilotRecords(db, {
+      ...sent,
+      pilots: sent.pilots.map((pilot) => {
+        const { campaignXpEarned = 0, xp = 0 } = saved.get(pilot.pilotId) ?? {};
+        return {
+          ...pilot,
+          earned: Math.min(pilot.earned, campaignXpEarned),
+          unspent: Math.min(pilot.unspent, xp),
+        };
+      }),
+    });
+  });
 }
 
 type SavedPilots = NonNullable<

@@ -512,6 +512,7 @@
         "e2e/gm-two-player-conflict.pack.spec.ts",
         "e2e/gm-two-player-evidence.pack.spec.ts",
         "e2e/gm-two-player-exactly-once.pack.spec.ts",
+        "e2e/finished-battle-roster.spec.ts",
         "e2e/free-for-all.spec.ts",
         "e2e/gm-two-player-failure.pack.spec.ts",
         "e2e/gm-two-player-fixture.smoke.spec.ts",

@@ -30,6 +30,7 @@ import type {
   IParticipantDeliveryCursorPort,
 } from '@/lib/events/storeCapabilityPorts';
 
+import { canAppendCampaignCommand } from '@/lib/campaign/authority/campaignHealth';
 import { rewriteCampaignRecordAfterCommand } from '@/lib/campaign/authority/campaignRecordJournalState';
 import {
   readParticipantDeliveryCursor,
@@ -51,6 +52,7 @@ import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 import type {
   CampaignCommandCommitHook,
+  CampaignCommandGuard,
   ICampaignJournalEnvelope,
   JournalCampaignEventStore,
 } from './JournalCampaignEventStore';
@@ -69,6 +71,7 @@ type CapabilityTarget = Partial<
   IEventHistoryBranchPort &
     ICampaignSessionParticipantPort &
     IParticipantDeliveryCursorPort & {
+      readonly canAppendCampaignCommand: CampaignCommandGuard;
       readonly rewriteRecordAfterCommand: CampaignCommandCommitHook;
     }
 >;
@@ -227,6 +230,7 @@ export function bindJournalCapabilityPorts(
   branches: SQLiteEventHistoryBranchStore | undefined,
 ): void {
   Object.assign(store, {
+    canAppendCampaignCommand,
     rewriteRecordAfterCommand: rewriteCampaignRecordAfterCommand,
   });
   if (branches !== undefined) {

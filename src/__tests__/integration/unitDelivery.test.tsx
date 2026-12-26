@@ -1,8 +1,8 @@
 /**
  * A bought unit that takes days to arrive, through the live campaign and
- * roster stores. Only the server's save is replaced.
+ * roster stores. Only server reads and saves are replaced.
  */
-import { render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, render, renderHook, screen } from '@testing-library/react';
 
 import type { ICampaignOptions } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
@@ -14,6 +14,7 @@ import {
   serializeCampaign as serializeServerBody,
 } from '@/lib/campaign/persistence/serializeCampaign';
 import UnitMarketPage from '@/pages/gameplay/campaigns/[id]/unit-market';
+import { uninstallCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
 import { deliverDueUnits } from '@/stores/campaign/unitDeliveryActions';
 import { buyUnit } from '@/stores/campaign/unitMarketActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -60,7 +61,8 @@ const inForces = () =>
 const onRoster = () => roster().units.map(({ unitId }) => unitId);
 const delivered = () =>
   get().activityLog.filter(
-    ({ message }) => message === 'Delivered: Locust LCT-1V',
+    ({ campaignId, message }) =>
+      campaignId === live().id && message === 'Delivered: Locust LCT-1V',
   );
 let save: jest.SpyInstance;
 
@@ -98,7 +100,10 @@ beforeEach(() => {
     .mockResolvedValue({ status: 'saved' } as never);
   global.fetch = jest.fn().mockRejectedValue(new Error('no server'));
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  uninstallCampaignPersistenceWiring();
+  jest.restoreAllMocks();
+});
 
 it('pays at once and enrols the unit on its arrival day, once', async () => {
   seed();
@@ -150,22 +155,60 @@ it('keeps a delivery whose save fails and enrols it on the next try', async () =
   expect(delivered()).toHaveLength(1);
 });
 
-it('enrols a delivery that is still due once the campaign is read', async () => {
-  seed();
-  await buyUnit('umo-1');
-  get().updateCampaign({ currentDate: new Date('3025-01-05T00:00:00.000Z') });
-  jest
+async function readWithDueDelivery(routeId: string): Promise<void> {
+  const read = Promise.withResolvers<boolean>();
+  const load = jest
     .spyOn(useCampaignPersistenceStore.getState(), 'loadCampaign')
-    .mockResolvedValue(true);
+    .mockReturnValue(read.promise);
   const { useCampaignRouteLoader } = jest.requireActual<
     typeof import('@/pages-modules/gameplay/campaigns/campaignPageShell')
   >('@/pages-modules/gameplay/campaigns/campaignPageShell');
-  const router = { asPath: '/', query: { id: 'the-route-to-load' } };
+  const router = {
+    asPath: `/gameplay/campaigns/${routeId}`,
+    query: { id: routeId },
+  };
   renderHook(() =>
-    useCampaignRouteLoader({ campaign: null, isClient: true, router }),
+    useCampaignRouteLoader({
+      campaign: live(),
+      rehydratedCampaignId: live().id,
+      isClient: true,
+      router,
+    }),
   );
-  await waitFor(() => expect(onRoster()).toEqual([UNIT]));
-  expect(live().unitDeliveries).toEqual([]);
+  expect(load).toHaveBeenCalledWith(routeId);
+  expect(onRoster()).toEqual([]);
+  await act(async () => read.resolve(true));
+}
+
+describe('a delivery due when a campaign opens', () => {
+  beforeEach(async () => {
+    seed();
+    expect(await buyUnit('umo-1')).toEqual({ applied: true });
+    get().updateCampaign({ currentDate: new Date('3025-01-05T00:00:00.000Z') });
+    expect(live().unitDeliveries).toHaveLength(1);
+    // A new page validates its browser copy before enrolling arrivals.
+    useCampaignPersistenceStore.getState().reset();
+    save.mockClear();
+  });
+
+  it('enrols a delivery that is still due once the campaign is read', async () => {
+    await readWithDueDelivery(live().id);
+    expect(onRoster()).toEqual([UNIT]);
+    expect(inForces()).toEqual([UNIT]);
+    expect(live().unitDeliveries).toEqual([]);
+    expect(delivered()).toHaveLength(1);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('a late campaign read leaves another campaign’s due delivery untouched', async () => {
+    const open = live();
+    await readWithDueDelivery('previous-campaign');
+    expect(live()).toBe(open);
+    expect(onRoster()).toEqual([]);
+    expect(inForces()).toEqual([]);
+    expect(delivered()).toHaveLength(0);
+    expect(save).not.toHaveBeenCalled();
+  });
 });
 
 it('keeps a delivery through both kinds of saved record', async () => {
@@ -206,7 +249,9 @@ it('shows the arrival date before buying and lists the unit on the way', async (
   expect(screen.getByTestId('unit-offer-umo-1')).toHaveTextContent(
     `Arrives ${formatCampaignDate('3025-01-05')}`,
   );
-  await buyUnit('umo-1');
+  await act(async () => {
+    await buyUnit('umo-1');
+  });
   page.rerender(<UnitMarketPage />);
   const waiting = screen.getByTestId(`unit-delivery-${UNIT}`);
   expect(waiting).toHaveTextContent('Locust LCT-1V');

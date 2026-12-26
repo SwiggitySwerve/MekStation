@@ -1,15 +1,24 @@
-import type { IHexCoordinate } from '@/types/gameplay';
+import type {
+  IHexCoordinate,
+  MapProjectionMode,
+  MapIsometricRotationStep,
+} from '@/types/gameplay';
 
-import { HEX_SIZE } from '@/constants/hexMap';
+import { HEX_SIZE, hexToPixel } from '@/constants/hexMap';
 
+import type { ITabletopProjection } from './tabletopProjection';
 import type { CameraPoint } from './useMapInteraction.camera';
 import type { ViewportFrame } from './useMapInteraction.fitInsets';
+
+import { projectMapPoint } from './projection';
 
 /** How the focus fit treats a hex. Frame hexes set the framed area. Clear
  * hexes (a mover's adjacent teammates) only have to stay out from under the
  * measured corner controls. */
 export enum CameraFitRole {
   Frame = 'frame',
+  /** Extend an overview only when a reachable tile would be clipped. */
+  Destination = 'destination',
   Clear = 'clear',
 }
 
@@ -19,6 +28,42 @@ export interface ICameraFitHex extends IHexCoordinate {
 
 export function isClearOnlyFitHex(hex: IHexCoordinate): boolean {
   return (hex as ICameraFitHex).fitRole === CameraFitRole.Clear;
+}
+
+export interface CameraLayerProjection {
+  readonly projectionMode: MapProjectionMode;
+  readonly isometricRotationStep: MapIsometricRotationStep;
+  readonly tabletop?: ITabletopProjection | null;
+}
+
+/** The fit can request a new heading before React commits its new layer,
+ * particularly on reset. Lift is independent of that heading. */
+export function cameraHexCenter(
+  hex: IHexCoordinate,
+  layers: CameraLayerProjection,
+): CameraPoint {
+  const p = projectMapPoint(
+    hexToPixel(hex.q, hex.r),
+    layers.projectionMode,
+    layers.isometricRotationStep,
+  );
+  return layers.tabletop ? { x: p.x, y: p.y - layers.tabletop.lift(hex) } : p;
+}
+
+export function clipsDestination(
+  destinations: readonly IHexCoordinate[],
+  layers: CameraLayerProjection,
+  visible: ViewportFrame,
+): boolean {
+  return destinations.some((hex) => {
+    const { x, y } = cameraHexCenter(hex, layers);
+    return (
+      x < visible.x + HEX_SIZE ||
+      x > visible.x + visible.width - HEX_SIZE ||
+      y < visible.y + HEX_SIZE ||
+      y > visible.y + visible.height - HEX_SIZE
+    );
+  });
 }
 
 /** Steps per side when sliding a focused view within its spare room. */

@@ -12,8 +12,12 @@ import {
 
 import FinancesPage from '@/pages/gameplay/campaigns/[id]/finances';
 import ForcesPage from '@/pages/gameplay/campaigns/[id]/forces';
+import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
-import { resetCampaignStore } from '@/stores/campaign/useCampaignStore';
+import {
+  resetCampaignStore,
+  useCampaignStore,
+} from '@/stores/campaign/useCampaignStore';
 
 import CampaignDashboardPage from '../dashboard/CampaignDashboardPage';
 
@@ -49,6 +53,8 @@ describe.each([
 
   beforeEach(() => {
     jest.useFakeTimers();
+    localStorage.clear();
+    useCampaignDamageStore.setState({ damaged: {} });
     resetCampaignStore();
     useCampaignPersistenceStore.getState().reset();
     reads = 0;
@@ -106,6 +112,70 @@ describe.each([
 
     expect(screen.getAllByText('Campaign Not Found').length).toBeGreaterThan(0);
     expect(screen.queryByText('Could Not Load the Campaign')).toBeNull();
+  });
+
+  function cacheCampaign() {
+    const store = useCampaignStore();
+    store.getState().createCampaign('Cached Company', 'mercenary');
+    store.setState({
+      campaign: { ...store.getState().campaign!, id: 'c-1' },
+      rehydratedCampaignId: 'c-1',
+    });
+    useCampaignPersistenceStore.getState().reset();
+    return store;
+  }
+
+  it('keeps a genuine browser-only campaign open after a missing record answer', async () => {
+    const store = cacheCampaign();
+    answersWith(404);
+    render(<Page />);
+    await settle();
+    expect(useCampaignPersistenceStore.getState().legacyUnadopted).toBe(true);
+    expect(store.getState().campaign?.name).toBe('Cached Company');
+    expect(screen.queryByText('Campaign Not Found')).toBeNull();
+    expect(screen.queryByTestId('damaged-campaign')).toBeNull();
+    if (Page === CampaignDashboardPage)
+      expect(screen.getByTestId('advance-day-btn')).toBeEnabled();
+    expect(reads).toBe(1);
+  });
+
+  /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
+  it('replaces a matching browser cache with recovery after a definitive damaged GET', async () => {
+    const store = cacheCampaign();
+    answersWith(500, { code: 'CAMPAIGN_DAMAGED' });
+    render(<Page />);
+    await settle();
+    expect(screen.getByTestId('damaged-campaign')).toBeInTheDocument();
+    expect(screen.queryByTestId('advance-day-btn')).toBeNull();
+    expect(screen.queryByTestId('campaign-save-now-btn')).toBeNull();
+    await settle(15000);
+    expect(reads).toBe(1);
+    expect(store.getState().campaign?.name).toBe('Cached Company');
+  });
+
+  it('keeps a known unreadable cache read only when the dashboard reopens before a fresh answer', async () => {
+    cacheCampaign();
+    answersWith(500, { code: 'CAMPAIGN_DAMAGED' });
+    const ui = render(<Page />);
+    await settle();
+    ui.unmount();
+    answer = () => new Promise(() => undefined);
+    render(<CampaignDashboardPage />);
+    await settle();
+    expect(reads).toBe(2);
+    expect(screen.queryByTestId('advance-day-btn')).toBeNull();
+    expect(screen.queryByTestId('campaign-save-now-btn')).toBeNull();
+  });
+
+  it('leads a damaged campaign to its repair and does not ask again', async () => {
+    answersWith(500, { error: 'corrupt', code: 'CAMPAIGN_DAMAGED' });
+    render(<Page />);
+    await settle();
+
+    expect(screen.getByTestId('damaged-campaign')).toBeInTheDocument();
+    expect(screen.queryByText('Could Not Load the Campaign')).toBeNull();
+    await settle(20_000);
+    expect(reads).toBe(1);
   });
 
   it('leads a Solo campaign to its own page', async () => {

@@ -79,6 +79,7 @@ import {
   prepareCampaignCommand,
 } from './campaignCommandProjection';
 import { durableCampaignMarkerIo } from './campaignCutoverMarkerIo';
+import { canAppendCampaignCommand } from './campaignHealth';
 import { appendDurableHireOffer } from './campaignHireOfferCommand';
 import { campaignStreamRef } from './campaignLaunchHead';
 import { rewriteCampaignRecordAfterCommand } from './campaignRecordJournalState';
@@ -579,6 +580,7 @@ export async function executeCampaignCommand(
     deps.journal,
     batch,
     rewriteCampaignRecordAfterCommand,
+    canAppendCampaignCommand,
   );
   if (appended.kind === 'sequence-conflict') {
     return lostRaceConflict(

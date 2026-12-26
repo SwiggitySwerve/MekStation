@@ -1,0 +1,708 @@
+/** @spec docs/features/playing-a-battle.md#the-battle-screen */
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
+
+import { expectBattleRoster, expectReadableRoster } from './helpers/battleRail';
+import {
+  completePhase,
+  deleteIdentities,
+  launchOneVersusOne,
+} from './helpers/gmTwoPlayerMatchFlow';
+import { expectNoOverlap } from './helpers/layout';
+import {
+  battlePanel,
+  battlePhase,
+  closeBattlePanel,
+  expectBattleRoot,
+  openBattleDetails,
+} from './helpers/sharedBattle';
+
+const DESKTOP = { width: 1440, height: 900 };
+
+async function fullUnitNames(page: Page) {
+  const labels = page.getByTestId('tabletop-label');
+  await expect(labels).toHaveCount(2);
+  await expect(
+    page.locator('[data-testid="tabletop-label"][data-detail="full"]'),
+    'Full names at ' + page.viewportSize()!.width,
+  ).toHaveCount(2);
+  return labels.locator(':scope > g > rect:first-of-type');
+}
+
+async function expectClearUnitNames(page: Page, overlay?: Locator) {
+  const names = await fullUnitNames(page);
+  await expect(async () => {
+    await expectNoOverlap(
+      [
+        { label: 'Result', locator: page.getByTestId('match-result') },
+        ...(overlay ? [{ label: 'Open panel', locator: overlay }] : []),
+        ...[0, 1].map((i) => ({
+          label: 'Unit ' + i,
+          locator: names.nth(i),
+        })),
+      ],
+      'Map names',
+    );
+  }).toPass({ timeout: 2000 });
+}
+
+// A resize can paint a clear frame before the map refits and the name tags
+// move. Wait for the whole layout to settle before checking clearance.
+async function expectClearRoster(
+  page: Page,
+  panel: Locator,
+  resultVisible = true,
+) {
+  const result = page.getByTestId('match-result');
+  const models = page.getByTestId('tabletop-mech');
+  const names = await fullUnitNames(page);
+  await expect(models).toHaveCount(2);
+  await expect(names).toHaveCount(2);
+  await expect(result).toBeVisible({ visible: resultVisible });
+  const overlays = [
+    { label: 'Turn Order', locator: panel },
+    ...(resultVisible ? [{ label: 'Result', locator: result }] : []),
+  ];
+  const targets = [...overlays.map(({ locator }) => locator), models, names];
+  let last = '';
+  let stable = 0;
+  await expect
+    .poll(
+      async () => {
+        const boxes = await Promise.all(
+          targets.map((locator) =>
+            locator.evaluateAll((nodes) =>
+              nodes.map((node) => node.getBoundingClientRect().toJSON()),
+            ),
+          ),
+        );
+        const current = JSON.stringify(boxes);
+        stable = current === last ? stable + 1 : 0;
+        last = current;
+        return stable;
+      },
+      { intervals: [100], timeout: 5000 },
+    )
+    .toBeGreaterThanOrEqual(3);
+
+  for (const [label, items] of [
+    ['Unit', models],
+    ['Name', names],
+  ] as const) {
+    await expectNoOverlap(
+      [
+        ...overlays,
+        { label: label + ' 1', locator: items.first() },
+        { label: label + ' 2', locator: items.last() },
+      ],
+      'Finished roster at ' + page.viewportSize()!.width,
+    );
+  }
+  await expectNoOverlap(
+    [
+      {
+        label: 'Morale',
+        locator: panel.getByText('Morale', { exact: true }),
+      },
+      { label: 'Alpha', locator: panel.getByTestId('morale-row-player') },
+      { label: 'Bravo', locator: panel.getByTestId('morale-row-opponent') },
+    ],
+    'Roster morale',
+  );
+  await expect(panel.getByTestId('battle-goal-full')).toBeInViewport({
+    ratio: 1,
+  });
+}
+
+async function checkRoster(
+  page: Page,
+  unit: string,
+  outcome: 'DRAW' | 'VICTORY' | 'DEFEAT',
+  info: TestInfo,
+  phoneViewport?: { width: number; height: number },
+) {
+  const { width } = phoneViewport ?? DESKTOP;
+  if (phoneViewport) await page.setViewportSize(phoneViewport);
+  const root = await expectBattleRoot(page, !phoneViewport);
+  const result = page.getByTestId('match-result');
+  await expect(result.getByRole('heading')).toHaveText(outcome);
+  if (outcome === 'DRAW')
+    await expect(battlePhase(page)).toContainText('Round 5');
+  const replay = result.getByRole('link', { name: 'Watch Replay' });
+  await expect(replay).toBeInViewport({ ratio: 1 });
+  const panel = battlePanel(page);
+  const ally = panel.getByTestId('rail-force-allied-list').getByRole('button');
+  const name = panel.getByTestId('record-sheet-unit-name');
+  if (await panel.isVisible()) await closeBattlePanel(page);
+  const activate = phoneViewport ? 'tap' : 'click';
+  await expectClearUnitNames(page);
+  await expect(battlePhase(page).getByText('Inspect Units')).toBeVisible();
+  await battlePhase(page)[activate]();
+  await expect(ally).toHaveAccessibleName(new RegExp(unit));
+  await expectReadableRoster(page);
+  await expectClearRoster(page, panel);
+  await expect(panel.getByText('Morale', { exact: true })).toBeVisible();
+  await expect(panel).not.toContainText('Battle complete.');
+  const unitId = (await ally.getAttribute('data-testid'))!.slice(
+    'rail-unit-'.length,
+  );
+  const marker = await ally.evaluate(
+    (el) => getComputedStyle(el, '::before').backgroundColor,
+  );
+  const side = await ally.getAttribute('data-side');
+  const morale = panel.getByTestId('morale-row-' + side);
+  const meterMarker = await morale.evaluate(
+    (el) => getComputedStyle(el, '::before').backgroundColor,
+  );
+  const glyph = page
+    .locator(`[data-testid="tabletop-label"][data-unit-id="${unitId}"]`)
+    .getByTestId(/^tabletop-label-side-/);
+  const mapColor = await glyph.evaluate((el) => getComputedStyle(el).fill);
+  expect(marker).toEqual(mapColor);
+  expect(meterMarker).toEqual(mapColor);
+  expect(
+    await ally
+      .getByTestId('rail-unit-' + unitId + '-label')
+      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+  ).toBeGreaterThanOrEqual(13);
+  await page.screenshot({
+    path: info.outputPath(`roster-${unit}-${width}.png`),
+  });
+  await ally[activate]({ timeout: 5000 });
+  await expect(root).toHaveAttribute('data-focus-unit', unitId);
+  if (phoneViewport) await page.getByTestId('compact-focus').tap();
+  const inspect = page.getByTestId('compact-unit');
+  await expect(inspect).toHaveAccessibleName(new RegExp('^Inspect ' + unit));
+  await inspect[activate]();
+  await expect(name).toHaveText(unit);
+  await expect(
+    panel.getByTestId('pilot-wounds'),
+    'Wounds at ' + width,
+  ).toBeInViewport({ ratio: 1, timeout: 1000 });
+  await expect(
+    panel.getByTestId('pilot-name'),
+    'Pilot label at ' + width,
+  ).toBeInViewport({ ratio: 1, timeout: 1000 });
+  await page.screenshot({
+    path: info.outputPath(`sheet-${unit}-${width}.png`),
+  });
+  const badge = panel.getByTestId('record-sheet-side-badge');
+  await expect(badge).toHaveAttribute('data-side', side!);
+  await expect(badge).toHaveCSS('color', marker);
+  await expect(badge).toHaveText(side === 'player' ? 'Alpha' : 'Bravo');
+  await expectNoOverlap(
+    [
+      { label: 'Unit details', locator: panel },
+      { label: 'Match result', locator: result },
+    ],
+    'Unit details at ' + width,
+  );
+  await expect(replay).toBeInViewport({ ratio: 1 });
+  if (phoneViewport) {
+    await panel.getByRole('button', { name: 'Armor' })[activate]();
+    await expect(panel.getByTestId('location-armor-head')).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(replay).toBeInViewport({ ratio: 1 });
+    await replay.tap({ trial: true });
+    await expect(panel.getByTestId('compact-panel-close')).toBeInViewport({
+      ratio: 1,
+      timeout: 2000,
+    });
+    const heading = panel.locator('header').first();
+    const back = heading.getByRole('button', { name: 'Back to Pilot' });
+    await expect(back).toBeInViewport({ ratio: 1, timeout: 2000 });
+    await expect(heading).toContainText(unit);
+    await expect(heading.locator('[data-side="opponent"]')).toHaveText('Bravo');
+    await expect(heading.locator('[data-side="opponent"]')).toHaveCSS(
+      'color',
+      marker,
+    );
+    if (width !== 390) {
+      await expect(heading).toContainText('1–4 of 8 ↓');
+      await expect(panel.getByRole('rowheader').nth(3)).toBeInViewport({
+        ratio: 1,
+      });
+    }
+    await page.screenshot({
+      path: info.outputPath(`armor-${unit}-${width}.png`),
+    });
+    const headings = panel.getByRole('columnheader');
+    expect(
+      await headings.evaluateAll((nodes) =>
+        nodes
+          .filter((el) => el.scrollWidth > el.clientWidth + 1)
+          .map((el) => el.textContent),
+      ),
+    ).toEqual([]);
+    if (width !== 390) {
+      const last = panel.getByRole('rowheader').last();
+      // Scroll the actual sheet by the distance to the last location.
+      await panel.getByRole('rowheader').first().hover();
+      const end = (await last.boundingBox())!;
+      const frame = (await panel.boundingBox())!;
+      await page.mouse.wheel(
+        0,
+        Math.ceil(end.y + end.height - frame.y - frame.height + 5),
+      );
+      await expect(last).toBeInViewport({ ratio: 1 });
+      await expect(heading).toContainText(/–8 of 8/);
+      await expect(headings.first()).toBeInViewport({ ratio: 1 });
+      await page.screenshot({
+        path: info.outputPath(`last-rows-${unit}-${width}.png`),
+      });
+    }
+    await back.tap();
+    await expect(name).toBeInViewport({ ratio: 1 });
+    await expect(heading.getByRole('button', { name: 'Armor' })).toBeVisible();
+    await panel.getByTestId('compact-panel-close').tap();
+    await expect(panel).toBeHidden();
+  } else {
+    await closeBattlePanel(page);
+  }
+
+  // Check every row's centre and Tab order, then toggle focus off with Enter.
+  await expectBattleRoster(page);
+  await expectNoOverlap(
+    [
+      { label: 'Turn Order', locator: panel },
+      { label: 'Match result', locator: result },
+    ],
+    'Finished battle at ' + width,
+  );
+  await expect(replay).toBeInViewport({ ratio: 1 });
+  await replay.click({ trial: true, timeout: 5000 });
+  await ally.press('Enter');
+  await expect(panel).toBeHidden();
+  await expect(root).not.toHaveAttribute('data-focus-unit');
+  await expect(replay).toBeInViewport({ ratio: 1 });
+  await replay.click({ trial: true, timeout: 5000 });
+}
+
+// Play two public shots and the loss into the browser mirrors only. The hosted
+// match ends by concession so no roll or damage seed can make the test flaky.
+async function finishWithVolley(page: Page, units: Map<string, string>) {
+  await page.routeWebSocket(
+    (url) => url.pathname === '/api/multiplayer/socket',
+    (route) => {
+      const server = route.connectToServer();
+      let lastDelivery = Infinity;
+      route.onMessage((data) => {
+        const frame = JSON.parse(data.toString());
+        // Keep acknowledgements for extra fixture deliveries in this browser.
+        if (
+          frame.kind === 'DeliveryAck' &&
+          frame.deliverySequence > lastDelivery
+        )
+          return;
+        server.send(data);
+      });
+      server.onMessage((data) => {
+        const frame = JSON.parse(data.toString());
+        if (frame.kind !== 'Event' || frame.event.type !== 'game_ended') {
+          route.send(data);
+          return;
+        }
+        lastDelivery = frame.deliverySequence;
+        const { gameId, turn, timestamp } = frame.event;
+        const atlas = units.get('Atlas')!;
+        const marauder = units.get('Marauder')!;
+        const phase = 'weapon_attack';
+        const events = [
+          // Enter shooting with existing torso damage. Losing the head alone
+          // can leave this unit in the top band for total armor remaining.
+          {
+            type: 'damage_applied',
+            phase: 'movement',
+            actorId: marauder,
+            payload: {
+              unitId: marauder,
+              location: 'center_torso',
+              damage: 8,
+              armorRemaining: 27,
+              structureRemaining: 23,
+              locationDestroyed: false,
+            },
+          },
+          {
+            type: 'phase_changed',
+            payload: { fromPhase: 'movement', toPhase: phase },
+          },
+          {
+            type: 'attack_resolved',
+            actorId: marauder,
+            payload: {
+              attackerId: marauder,
+              targetId: atlas,
+              weaponId: 'PPC',
+              roll: 4,
+              toHitNumber: 7,
+              hit: false,
+            },
+          },
+          {
+            type: 'attack_resolved',
+            actorId: atlas,
+            payload: {
+              attackerId: atlas,
+              targetId: marauder,
+              weaponId: 'AC/20',
+              roll: 10,
+              toHitNumber: 6,
+              hit: true,
+              location: 'head',
+              damage: 20,
+            },
+          },
+          {
+            type: 'damage_applied',
+            actorId: marauder,
+            payload: {
+              sourceUnitId: atlas,
+              unitId: marauder,
+              location: 'head',
+              damage: 20,
+              armorRemaining: 0,
+              structureRemaining: 0,
+              locationDestroyed: true,
+            },
+          },
+          {
+            type: 'unit_destroyed',
+            actorId: marauder,
+            payload: {
+              unitId: marauder,
+              cause: 'head_destroyed',
+              killerUnitId: atlas,
+            },
+          },
+          {
+            type: 'game_ended',
+            payload: { winner: 'player', reason: 'destruction', turns: turn },
+          },
+        ];
+        for (const [offset, event] of events.entries()) {
+          route.send(
+            JSON.stringify({
+              ...frame,
+              deliverySequence: lastDelivery + offset,
+              event: {
+                id: crypto.randomUUID(),
+                gameId,
+                turn,
+                timestamp,
+                phase,
+                ...event,
+              },
+            }),
+          );
+        }
+      });
+    },
+  );
+}
+
+async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
+  const width = page.viewportSize()!.width;
+  const result = page.getByTestId('match-result');
+  await expect(result.getByRole('heading')).toHaveText(
+    friendly ? 'DEFEAT' : 'VICTORY',
+  );
+  for (const keyboard of [false, true]) {
+    const { panel } = await expectBattleRoster(page);
+    const unit = panel.getByRole('button', { name: /Marauder.*Eliminated/ });
+    await expect(unit).toHaveAttribute('data-status', 'destroyed');
+    await expect(unit).toBeEnabled();
+    await expectReadableRoster(page);
+    await expect(unit.getByText('Wreck', { exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(unit.getByTestId(/-label-stem$/)).toHaveCSS(
+      'text-decoration-line',
+      'none',
+    );
+    expect(
+      await unit.evaluate(
+        (el) => getComputedStyle(el, '::after').borderRightWidth,
+      ),
+    ).not.toBe('0px');
+    await expectClearRoster(page, panel);
+    if (width >= 450 && page.viewportSize()!.height < 400) {
+      const left = (await panel.boundingBox())!;
+      expect(
+        (await result.boundingBox())!.x - left.x - left.width,
+      ).toBeGreaterThanOrEqual(8);
+      await result
+        .getByRole('link', { name: 'Watch Replay' })
+        .tap({ trial: true });
+    }
+    if (keyboard) await unit.press('Enter');
+    else {
+      await page.screenshot({
+        path: info.outputPath(`eliminated-${friendly}-${width}.png`),
+      });
+      if (width === DESKTOP.width) await unit.click();
+      else await unit.tap();
+    }
+    await expect(panel).toHaveAttribute('data-battle-panel', 'unit');
+    if (friendly) {
+      await expect(panel.getByTestId('record-sheet-unit-name')).toHaveText(
+        'Marauder MAD-3R',
+      );
+      if (width >= 460 && width <= 568 && !keyboard)
+        await expectClearUnitNames(page, panel);
+      await expect(panel.getByTestId('record-sheet-destroyed')).toBeInViewport({
+        ratio: 1,
+      });
+      await expect(
+        panel.locator('header').getByText('Head Lost'),
+      ).toBeInViewport({ ratio: 1 });
+      const head = panel.getByTestId('location-row-head');
+      await expect(head.locator(':scope > div')).toHaveCSS('opacity', '1');
+      for (const value of ['Head', '0/9', '0/3']) {
+        await expect(head.getByText(value, { exact: true })).toHaveCSS(
+          'text-decoration-line',
+          'none',
+        );
+      }
+      for (const cell of await head.getByRole('cell').all()) {
+        await expect(cell).toHaveCSS('text-decoration-line', 'none');
+      }
+      await expect(panel.getByTestId('location-armor-head')).toBeVisible();
+      await expect(panel.getByTestId('location-armor-center_torso')).toHaveText(
+        '27/35',
+      );
+      await expect(panel.getByTestId('location-armor-head')).toHaveText('0/9');
+      await expect(panel.getByTestId('location-structure-head')).toHaveText(
+        '0/3',
+      );
+    } else {
+      await expect(panel.getByTestId('inspector-unit-name')).toContainText(
+        'Marauder',
+      );
+      await expect(
+        panel.getByText('Overall Armor', { exact: true }),
+      ).toBeVisible();
+      await expect(panel.getByTestId('inspector-damage-band')).toBeVisible();
+      await expect(panel.getByTestId('inspector-damage-band')).toHaveText(
+        'Lightly Damaged',
+      );
+      await expect(
+        panel.locator('header').getByTestId('inspector-status-flags'),
+      ).toContainText('Destroyed');
+      await expect(panel.getByText('Head Lost')).toHaveCount(0);
+      await expect(panel.getByTestId('location-armor-head')).toHaveCount(0);
+      await expect(panel.getByTestId('inspector-armor')).toHaveCount(0);
+    }
+    await expectNoOverlap(
+      [
+        { label: 'Loss', locator: panel },
+        { label: 'Result', locator: result },
+      ],
+      'Destroyed unit at ' + width,
+    );
+    if (width !== DESKTOP.width)
+      await result
+        .getByRole('link', { name: 'Watch Replay' })
+        .tap({ trial: true });
+    if (!keyboard)
+      await page.screenshot({
+        path: info.outputPath(`loss-${friendly}-${width}.png`),
+      });
+    await closeBattlePanel(page);
+  }
+}
+
+async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
+  await checkLoss(host, false, info);
+  await checkLoss(guest, true, info);
+  for (const width of [460, 568, 520, 390]) {
+    await guest.setViewportSize({ width, height: width === 390 ? 844 : 320 });
+    const review = guest.getByRole('button', { name: 'Review 2 shots' });
+    await expect(review).toContainText('Shots');
+    await review.tap();
+    await expect(
+      guest.getByRole('button', { name: 'Close Shots' }),
+    ).toContainText('Close Shots');
+    const shots = guest.getByRole('region', { name: 'Shooting Results' });
+    for (const first of [true, false]) {
+      await expect(shots).toContainText(
+        first ? /1 of 2.*missed/i : /2 of 2.*destroyed/i,
+      );
+      const result = guest.getByTestId('match-result');
+      await expectClearUnitNames(guest, shots);
+      const marker = guest.getByTestId('reviewed-shot-marker').locator('rect');
+      await expect(marker).toBeInViewport({ ratio: 1 });
+      await expect(async () => {
+        await expectNoOverlap(
+          [
+            { label: 'Roll', locator: marker },
+            { label: 'Result', locator: result },
+            { label: 'Shot', locator: shots },
+          ],
+          'Roll at ' + width,
+        );
+      }).toPass({ timeout: 1000 });
+      await guest.screenshot({
+        path: info.outputPath(`volley-${first}-${width}.png`),
+      });
+      await result
+        .getByRole('link', { name: 'Watch Replay' })
+        .tap({ trial: true });
+      await shots
+        .getByRole('button', { name: first ? 'Next Shot' : 'Previous Shot' })
+        .tap({ timeout: 3500 });
+    }
+    await expect(shots).toContainText(/1 of 2/);
+    await guest.getByRole('button', { name: 'Close Shots' }).tap();
+    await expect(shots).toBeHidden();
+    await expect(review).toBeFocused();
+    await expect(
+      guest.getByRole('link', { name: 'Watch Replay' }),
+    ).toBeInViewport({ ratio: 1 });
+    await checkLoss(guest, true, info);
+  }
+
+  // With no room for the two columns, the open panel must own the space.
+  await guest.setViewportSize({ width: 400, height: 320 });
+  const replay = guest.getByRole('link', { name: 'Watch Replay' });
+  const result = guest.getByTestId('match-result');
+  await replay.tap({ trial: true });
+  const { panel } = await expectBattleRoster(guest);
+  await expect(result).toBeHidden();
+  await expect(battlePhase(guest).getByText('Back to Result')).toBeVisible({
+    timeout: 1000,
+  });
+  await expectClearRoster(guest, panel, false);
+  await guest.screenshot({ path: info.outputPath('narrow-roster.png') });
+  await battlePhase(guest).tap();
+  await replay.tap({ trial: true });
+  await expectBattleRoster(guest);
+  await panel.getByRole('button', { name: /Marauder.*Eliminated/ }).tap();
+  await panel.getByRole('button', { name: 'Armor' }).tap();
+  await expect(result).toBeHidden();
+  await expect(panel.getByTestId('location-armor-head')).toBeInViewport({
+    ratio: 1,
+  });
+  await guest.screenshot({ path: info.outputPath('narrow-armor.png') });
+  await panel.getByTestId('compact-panel-close').tap();
+  await replay.tap({ trial: true });
+  const review = guest.getByRole('button', { name: 'Review 2 shots' });
+  await review.tap();
+  await expect(result).toBeHidden();
+  await guest.getByRole('button', { name: 'Next Shot' }).tap();
+  await expect(
+    guest.getByRole('region', { name: 'Shooting Results' }),
+  ).toContainText('2 of 2');
+  await expectNoOverlap(
+    [
+      {
+        label: 'Shot',
+        locator: guest.getByRole('region', { name: 'Shooting Results' }),
+      },
+      {
+        label: 'Roll',
+        locator: guest.getByTestId('reviewed-shot-marker').locator('rect'),
+      },
+    ],
+    'Narrow shot',
+  );
+  await guest.screenshot({ path: info.outputPath('narrow-shot.png') });
+  await guest.getByRole('button', { name: 'Close Shots' }).tap();
+  await replay.tap({ trial: true });
+  await expectClearUnitNames(guest);
+  const models = guest.getByTestId('tabletop-mech');
+  await expect(models).toHaveCount(2);
+  await expectNoOverlap(
+    [
+      { label: 'Result', locator: result },
+      { label: 'Unit 1', locator: models.first() },
+      { label: 'Unit 2', locator: models.last() },
+    ],
+    'Narrow result',
+  );
+  await guest.screenshot({ path: info.outputPath('narrow-result.png') });
+}
+
+for (const [ending, hostOutcome, guestOutcome] of [
+  ['finished volley', 'VICTORY', 'DEFEAT'],
+  ['draw', 'DRAW', 'DRAW'],
+  ['host concedes', 'DEFEAT', 'VICTORY'],
+  ['guest concedes', 'VICTORY', 'DEFEAT'],
+] as const)
+  test(`Turn Order and Watch Replay stay usable after a hosted battle: ${ending} @game @multiplayer`, async ({
+    browser,
+    request,
+  }, info) => {
+    test.setTimeout(180_000);
+    const host = await browser.newPage({ viewport: DESKTOP });
+    const guest = await browser.newPage({ viewport: DESKTOP, hasTouch: true });
+    let ids: readonly string[] = [];
+    try {
+      const units = new Map<string, string>();
+      if (ending === 'finished volley')
+        await Promise.all(
+          [host, guest].map((page) => finishWithVolley(page, units)),
+        );
+      const { identityIds, match } = await launchOneVersusOne({
+        browser,
+        request,
+        hostPage: host,
+        guestPage: guest,
+        hostName: 'Dana',
+        guestName: 'Cal',
+        hostPassword: 'HostPassword123!',
+        guestPassword: 'GuestPassword123!',
+        turnLimit: '5',
+      });
+      ids = identityIds;
+      if (ending === 'finished volley') {
+        for (const name of ['Atlas', 'Marauder']) {
+          const label = host
+            .getByTestId('tabletop-label')
+            .filter({ hasText: name });
+          units.set(name, (await label.getAttribute('data-unit-id'))!);
+        }
+      }
+      if (ending === 'draw') {
+        // Up to six phases per round. Both players pass every activation.
+        for (let step = 0; step < 5 * 6; step++) {
+          if (await host.getByTestId('match-result').isVisible()) break;
+          await completePhase(host, guest);
+        }
+      } else {
+        const conceding = ending === 'host concedes' ? host : guest;
+        await openBattleDetails(conceding, 'Match Details');
+        await conceding.getByTestId('concede-button').click();
+        await conceding.getByTestId('concede-button-confirm').click();
+      }
+      if (ending === 'finished volley')
+        return await checkFinishedVolley(host, guest, info);
+      await checkRoster(host, 'Atlas AS7-D', hostOutcome, info);
+      for (const viewport of [
+        undefined,
+        { width: 390, height: 844 },
+        { width: 568, height: 320 },
+        { width: 520, height: 320 },
+        { width: 460, height: 320 },
+      ]) {
+        await checkRoster(
+          guest,
+          'Marauder MAD-3R',
+          guestOutcome,
+          info,
+          viewport,
+        );
+      }
+      await guest.getByRole('link', { name: 'Watch Replay' }).tap();
+      await expect(guest).toHaveURL(`/replay-library?replay=${match.matchId}`);
+    } finally {
+      await Promise.all([host.close(), guest.close()]);
+      await deleteIdentities(request, ids);
+    }
+  });

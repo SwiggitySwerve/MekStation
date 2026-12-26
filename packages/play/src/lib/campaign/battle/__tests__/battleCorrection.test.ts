@@ -217,3 +217,31 @@ it('lets a result that waited in the backup wait again, and closes later battles
     { lost: { battleIds: ['launched', 'later'], recountedBattleIds: [] } },
   ]);
 });
+
+it('reopens every waiting result counted since the corrected battle', () => {
+  const { body } = buildSerializedCampaign(buildPopulatedCampaign(), 'here', 1);
+  const waiting = ['later', 'uncounted'].map((matchId) => ({
+    ...outcome,
+    matchId,
+    report: { ...outcome.report, matchId },
+  }));
+  const next = campaignBeforeBattle({
+    saved: { ...body, pendingBattleOutcomes: [outcome, ...waiting] },
+    current: { ...body, processedBattleIds: ['match-1', 'later', 'lost'] },
+    outcomes: [outcome],
+    matchId: 'match-1',
+    correction: { winner: 'draw' },
+    reason: 'Wrong winner.',
+    nowIso: '2026-12-24T00:00:00.000Z',
+  });
+  expect(next.pendingBattleOutcomes?.map(({ matchId }) => matchId)).toEqual([
+    'match-1',
+    'later',
+    'uncounted',
+  ]);
+  expect(next.processedBattleIds).toEqual(['lost']);
+  expect(next.battleCorrections?.at(-1)?.lost).toMatchObject({
+    battleIds: ['lost'],
+    recountedBattleIds: ['later'],
+  });
+});

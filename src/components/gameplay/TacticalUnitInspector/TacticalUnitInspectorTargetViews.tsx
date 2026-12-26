@@ -2,41 +2,48 @@ import React from 'react';
 
 import type { TargetProjection } from './TacticalUnitInspectorViewPrimitives';
 
+import { useBattleSurface } from '../compactBattle/BattleSurface';
 import {
   InfoRow,
   StatusFlags,
   heatStatusColor,
 } from './TacticalUnitInspectorViewPrimitives';
 
-const TARGET_BAND_LABEL: Record<string, string> = {
-  pristine: 'Pristine',
-  'lightly-damaged': 'Lightly Damaged',
-  'moderately-damaged': 'Moderately Damaged',
-  'heavily-damaged': 'Heavily Damaged',
-  crippled: 'Crippled',
-};
+export const TARGET_BAND_LABEL: Record<TargetProjection['damageBand'], string> =
+  {
+    pristine: 'Pristine',
+    'lightly-damaged': 'Lightly Damaged',
+    'moderately-damaged': 'Moderately Damaged',
+    'heavily-damaged': 'Heavily Damaged',
+    crippled: 'Crippled',
+  };
 
 const TARGET_BAND_COLOR: Record<string, string> = {
-  pristine: 'text-green-600',
-  'lightly-damaged': 'text-green-700',
-  'moderately-damaged': 'text-amber-600',
-  'heavily-damaged': 'text-orange-600',
-  crippled: 'text-red-600',
+  pristine: 'text-tactical-success',
+  'lightly-damaged': 'text-tactical-success',
+  'moderately-damaged': 'text-tactical-primary',
+  'heavily-damaged': 'text-tactical-opposing',
+  crippled: 'text-tactical-danger',
 };
 
 function TargetHeader({
   projection,
+  loss,
 }: {
+  readonly loss: boolean;
   readonly projection: TargetProjection;
 }): React.ReactElement {
   return (
-    <div className="border-tactical-opposing/40 border-b pb-2">
+    <header className="border-tactical-opposing/40 border-b pb-2">
       <span className="sr-only">Opposing unit:</span>
-      <div
-        className="text-tactical-opposing text-sm font-semibold"
-        data-testid="inspector-unit-name"
-      >
-        {projection.name}
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <div
+          className="text-tactical-opposing text-sm font-semibold"
+          data-testid="inspector-unit-name"
+        >
+          {projection.name}
+        </div>
+        {loss && <TargetStatusFlags projection={projection} />}
       </div>
       {projection.chassis !== null && (
         <div
@@ -51,18 +58,29 @@ function TargetHeader({
           Rough intel
         </div>
       )}
-    </div>
+    </header>
   );
 }
 
 function DamageBandRow({
   projection,
+  smallUnit,
 }: {
   readonly projection: TargetProjection;
+  readonly smallUnit: boolean;
 }): React.ReactElement {
+  // The band measures total armor, or surviving troopers for infantry.
+  // A silhouette must not identify the unit family through this label.
+  const label = !projection.name
+    ? 'Condition'
+    : smallUnit
+      ? projection.isExact
+        ? 'Trooper Strength'
+        : 'Condition'
+      : 'Overall Armor';
   return (
     <InfoRow
-      label="Damage"
+      label={label}
       testId="inspector-damage-band"
       valueClassName={`font-medium ${TARGET_BAND_COLOR[projection.damageBand] ?? 'text-text-theme-primary'}`}
     >
@@ -140,17 +158,22 @@ export function TargetView({
   /** What a taser still does to it, if the viewer may know. */
   readonly shockSigns?: React.ReactNode;
 }): React.ReactElement {
+  const loss = !!useBattleSurface()?.finished && projection.destroyed;
   return (
-    <div className="flex flex-col gap-2 p-3" data-testid="inspector-target">
-      <TargetHeader projection={projection} />
+    <div
+      className="flex flex-col gap-2 p-3"
+      data-testid="inspector-target"
+      data-loss={loss || undefined}
+    >
+      <TargetHeader projection={projection} loss={loss} />
       {shockSigns}
-      <DamageBandRow projection={projection} />
+      <DamageBandRow projection={projection} smallUnit={!!smallUnit} />
       {smallUnit ? (
         projection.isExact && smallUnit
       ) : (
         <TargetExactFields projection={projection} />
       )}
-      <TargetStatusFlags projection={projection} />
+      {!loss && <TargetStatusFlags projection={projection} />}
       {statusLines.length > 0 && (
         <p className="text-xs font-medium" data-testid="inspector-swarm">
           {statusLines.join(' · ')}

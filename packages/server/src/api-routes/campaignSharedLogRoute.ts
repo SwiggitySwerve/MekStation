@@ -23,6 +23,7 @@ import {
   rejectUnexpectedMethod,
   sendCaughtApiError,
 } from '@/api-routes/routeHelpers';
+import { checkCampaign } from '@/lib/campaign/authority/campaignHealth';
 import {
   addSharedLog,
   campaignBackupOf,
@@ -86,6 +87,12 @@ export default async function handler(
     return;
   }
   try {
+    const { damage } = checkCampaign(id);
+    if (damage) {
+      if (body) res.status(409).json({ error: damage.detail });
+      else res.status(200).json({ backup: null });
+      return;
+    }
     const stored = readCampaign(id);
     if (
       stored.kind !== 'ok' ||
@@ -114,7 +121,7 @@ export default async function handler(
       res.status(200).json({ backup });
       return;
     }
-    if (hosted) {
+    if (hosted || getCampaignHostRegistry().liveEntryFor(id)) {
       res.status(409).json({
         error: 'End the co-op session before you go back to the backup.',
       });

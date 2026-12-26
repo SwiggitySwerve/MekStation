@@ -11,12 +11,15 @@
  * Needs the star map (loadStarMap).
  */
 import type { IRATEntry } from '@/constants/scenario/rats/ratTypes';
-import type { IUnitTable } from '@/lib/campaign/factionUnitTables';
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
 import { selectUnitFromRAT } from '@/constants/scenario/rats';
 import { enemyTraits } from '@/lib/campaign/contracts/enemySkill';
+import {
+  lowestBattleValue,
+  type IUnitTable,
+} from '@/lib/campaign/factionUnitTables';
 import { factionCodesOf } from '@/lib/starmap/factionNames';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { ENEMY_AIR_SUPPORT } from '@/utils/gameplay/aerospace/airSupportId';
@@ -24,7 +27,7 @@ import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
 import { stableStringHash } from './materializeCampaignMissionEncounter.forceUnits';
 
-/** The most of the enemy's Battle Value that flies. */
+/** The most of the enemy's Battle Value that flies, when it pays for any. */
 const LARGEST_PART = 0.4;
 
 /**
@@ -59,7 +62,11 @@ function formationSize(faction: string, random: () => number): number {
   return codes.includes('CC') && random() < 0.5 ? 3 : 2;
 }
 
-/** The fighters, as many of a formation as their part of `target` pays for. */
+/**
+ * The fighters, as many of a formation as their part of `target` pays for. An
+ * enemy too weak for any sends the lightest one alone: the offer has told the
+ * player of fighters, and MekHQ never cuts a force of one unit (:1115).
+ */
 export function drawAirSupport({
   table,
   faction,
@@ -84,5 +91,7 @@ export function drawAirSupport({
     fighters.push(fighter);
     left -= fighter.bv;
   }
+  if (fighters.length === 0 && size > 0 && table.entries.length > 0)
+    return [lowestBattleValue(table.entries)];
   return fighters;
 }

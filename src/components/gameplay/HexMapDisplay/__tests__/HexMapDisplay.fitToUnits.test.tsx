@@ -7,11 +7,20 @@ import {
   HINT_STORAGE_KEY,
   HotkeyHintBadge,
 } from '@/components/gameplay/help/HotkeyHelpOverlay';
-import { hexToPixel } from '@/constants/hexMap';
-import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
+import { HEX_WIDTH, hexToPixel } from '@/constants/hexMap';
+import {
+  Facing,
+  GameSide,
+  MovementType,
+  TokenUnitType,
+} from '@/types/gameplay';
 
 import type { MapInteractionState } from '../useMapInteraction';
 
+import {
+  BattleSurface,
+  type IBattleSurface,
+} from '../../compactBattle/BattleSurface';
 import { HexMapDisplay } from '../HexMapDisplay';
 import {
   buildMapViewBox,
@@ -183,6 +192,73 @@ describe('HexMapDisplay fit-to-units default camera', () => {
     expect(sizerViewBox()).toBe(expectedFitViewBox(TOKENS));
     expect(sizerViewBox()).not.toBe(WHOLE_BOARD);
     expect(layerTransform()).toBe('');
+  });
+
+  it('fits the hosted mover’s reachable edge on activation and leaves manual zoom alone', () => {
+    sizerBox = { width: 390, height: 844 };
+    const tokens = [
+      token({ unitId: 'atlas', position: { q: -2, r: 5 }, isSelected: true }),
+      token({ unitId: 'locust', position: { q: -1, r: 5 } }),
+      token({
+        unitId: 'enemy',
+        position: { q: 2, r: -5 },
+        side: GameSide.Opponent,
+      }),
+      token({
+        unitId: 'other',
+        position: { q: 3, r: -5 },
+        side: GameSide.Opponent,
+      }),
+    ];
+    let camera: MapInteractionState | undefined;
+    const board = (actor: string | null) => (
+      <BattleSurface.Provider
+        value={
+          {
+            serverMode: 'hosted',
+            movementActor: actor,
+            focusedId: null,
+            canFocus: () => true,
+          } as unknown as IBattleSurface
+        }
+      >
+        <HexMapDisplay
+          radius={RADIUS}
+          tokens={tokens}
+          projectionMode="tabletop"
+          selectedHex={null}
+          movementRange={
+            actor
+              ? [-5, 5].map((q) => ({
+                  hex: { q, r: 0 },
+                  mpCost: 10,
+                  movementType: MovementType.Run,
+                  reachable: true,
+                }))
+              : []
+          }
+          onInteractionReady={(next) => {
+            camera = next;
+          }}
+        />
+      </BattleSurface.Provider>
+    );
+    const { rerender } = render(board(null));
+    const before = sizerViewBox();
+    rerender(board('atlas'));
+    expect(sizerViewBox()).not.toEqual(before);
+    const [x, , width] = sizerViewBox().split(' ').map(Number);
+    // Keep at least a 44px hex when the full movement envelope allows it.
+    expect((HEX_WIDTH * sizerBox.width) / width).toBeGreaterThanOrEqual(44);
+    for (const q of [-5, 5]) {
+      const centre = ((hexToPixel(q, 0).x - x) * sizerBox.width) / width;
+      expect(centre).toBeGreaterThan(15);
+      expect(centre).toBeLessThan(sizerBox.width - 15);
+    }
+    act(() => camera!.zoomTo(1.8));
+    const chosen = sizerViewBox();
+    rerender(board('locust'));
+    expect(sizerViewBox()).toBe(chosen);
   });
 
   it('fits once when units first arrive after mount, then never re-fits on moves', () => {

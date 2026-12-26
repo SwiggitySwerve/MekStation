@@ -63,8 +63,12 @@ interface CampaignHeaderContentProps {
   isAdvancing?: boolean;
 }
 
-/** On a phone the first button, Advance Day, says it for all three. */
-function AdvanceLabel({ by }: { by: 'Week' | 'Month' }): React.ReactElement {
+/** Phones share a visible verb, while each button keeps its full name. */
+function AdvanceLabel({
+  by,
+}: {
+  by: 'Day' | 'Week' | 'Month';
+}): React.ReactElement {
   return (
     <span>
       <span className="max-sm:sr-only">Advance </span>
@@ -83,9 +87,7 @@ export function CampaignHeaderContent({
   return (
     <div className="flex flex-wrap items-center gap-4 max-sm:w-full max-sm:justify-between max-sm:gap-2">
       <div className="sm:text-right">
-        <p className="text-text-theme-secondary text-sm max-sm:sr-only">
-          Current Date
-        </p>
+        <p className="text-text-theme-secondary text-sm">Current Date</p>
         <p className="text-text-theme-primary text-lg font-semibold max-sm:text-base">
           <time
             dateTime={currentDate.toISOString().slice(0, 10)}
@@ -97,11 +99,16 @@ export function CampaignHeaderContent({
       </div>
       <HostOnly to="advance the day">
         <div className="flex flex-wrap items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="text-text-theme-secondary text-sm sm:hidden"
+          >
+            Advance
+          </span>
           <Button
             variant="secondary"
             onClick={onAdvanceMonth}
             disabled={isAdvancing}
-            className="max-sm:order-last"
             data-testid="advance-month-btn"
           >
             <AdvanceLabel by="Month" />
@@ -118,10 +125,9 @@ export function CampaignHeaderContent({
             variant="primary"
             onClick={onAdvanceDay}
             disabled={isAdvancing}
-            className="max-sm:order-first"
             data-testid="advance-day-btn"
           >
-            Advance Day
+            <AdvanceLabel by="Day" />
           </Button>
         </div>
       </HostOnly>

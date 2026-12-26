@@ -214,6 +214,10 @@ jest.mock('@/stores/campaign/useCampaignStore', () => {
   };
 });
 
+import {
+  noteCampaignBlocked,
+  useCampaignDamageStore,
+} from '@/stores/campaign/campaignRepair';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import CampaignDashboardPage from '../CampaignDashboardPage';
@@ -260,6 +264,7 @@ describe('CampaignDashboardPage reactivity', () => {
   });
 
   afterEach(() => {
+    useCampaignDamageStore.setState({ damaged: {} });
     global.fetch = originalFetch;
   });
 
@@ -457,9 +462,10 @@ describe('CampaignDashboardPage reactivity', () => {
   });
 
   it.each([
-    ['opens the battle once the server answers', false],
-    ['opens nothing for a player who has left', true],
-  ])('says that the server is silent, and %s', async (_what, leaves) => {
+    ['opens the battle once the server answers', 'waiting'],
+    ['opens nothing for a player who has left', 'left'],
+    ['does not add a mission after the campaign becomes read only', 'blocked'],
+  ])('says that the server is silent, and %s', async (_what, state) => {
     mockReadinessCanLaunch = true;
     mockSelectedRosterUnits = [
       {
@@ -492,12 +498,19 @@ describe('CampaignDashboardPage reactivity', () => {
     expect(screen.queryByText('Trying again…')).toBeNull();
 
     expect(left.aborted).toBe(false);
-    if (leaves) unmount();
-    expect(left.aborted).toBe(leaves);
+    if (state === 'left') unmount();
+    if (state === 'blocked')
+      act(() => noteCampaignBlocked(mockRouteCampaignId));
+    expect(left.aborted).toBe(state !== 'waiting');
     await act(async () => answer({ encounterId: 'encounter-ready' }));
-    await waitFor(() => expect(mockPersistCampaign).toHaveBeenCalled());
+    if (state === 'blocked') {
+      expect(mockRosterCreateMission).not.toHaveBeenCalled();
+      expect(mockPersistCampaign).not.toHaveBeenCalled();
+    } else {
+      await waitFor(() => expect(mockPersistCampaign).toHaveBeenCalled());
+    }
     await act(async () => undefined);
-    expect(mockRouterPush).toHaveBeenCalledTimes(leaves ? 0 : 1);
+    expect(mockRouterPush).toHaveBeenCalledTimes(state === 'waiting' ? 1 : 0);
   });
 
   it('escapes a materialized encounter id when routing a generated campaign mission', async () => {

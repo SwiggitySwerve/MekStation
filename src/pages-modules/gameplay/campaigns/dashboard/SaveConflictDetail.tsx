@@ -8,7 +8,7 @@ import { useStore } from 'zustand';
 
 import type { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
-import { Notice } from '@/components/ui';
+import { Notice, StatList, StatRow } from '@/components/ui';
 import { battlesOnlyHere } from '@/lib/campaign/battle/battlesOnlyHere';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { mergeBattleOutcomeState } from '@/stores/campaign/campaignBattleOutcomeState';
@@ -41,12 +41,86 @@ function lastChangedText(own?: string, other?: string): string {
 export function PendingWriteConflictDetail({
   conflict,
   serverRecord,
+  readOnly,
 }: {
+  readOnly: boolean;
   conflict: NonNullable<PersistenceState['saveConflict']>;
   serverRecord: ServerRecord;
 }): React.ReactElement {
   const local = useStore(useCampaignStore(), (s) => s.campaign);
   const server = serverRecord?.body;
+  if (readOnly) {
+    const here = campaignDateText(local?.currentDate);
+    const there = campaignDateText(server?.currentDate);
+    const localTime = lastChangedText(local?.updatedAt);
+    const serverTime = lastChangedText(server?.updatedAt);
+    const sameDates = here === there && localTime === serverTime;
+    const base = conflict.localBaseVersion;
+    const higher = base !== undefined && conflict.currentVersion > base;
+    return (
+      <div
+        data-testid="campaign-pending-write-conflict"
+        className="border-border-theme-subtle max-w-md border-y py-3"
+      >
+        <StatList className="text-base tabular-nums">
+          <div data-testid="campaign-pending-write-local">
+            <StatRow
+              label="This Browser"
+              mono={false}
+              value={
+                <>
+                  Based on{' '}
+                  <strong className="whitespace-nowrap">
+                    version {base ?? 'unknown'}
+                  </strong>
+                </>
+              }
+            />
+            {!sameDates && (
+              <p className="text-text-theme-secondary text-sm">
+                Campaign date {here}
+                {localTime}
+              </p>
+            )}
+          </div>
+          <div data-testid="campaign-pending-write-server">
+            <StatRow
+              label="Server Save"
+              mono={false}
+              value={
+                <>
+                  <strong className="whitespace-nowrap">
+                    version {conflict.currentVersion}
+                  </strong>
+                  {higher && ' · newer'}
+                </>
+              }
+            />
+            {server?.name &&
+              local &&
+              server.id === local.id &&
+              server.name !== local.name && (
+                <p className="mt-1 text-sm [overflow-wrap:anywhere]">
+                  Name on server · <strong>{server.name}</strong>
+                </p>
+              )}
+            {!sameDates && (
+              <p className="text-text-theme-secondary text-sm">
+                Campaign date {there}
+                {serverTime}
+              </p>
+            )}
+          </div>
+        </StatList>
+        {sameDates && (
+          <p className="text-text-theme-secondary mt-2 text-sm">
+            Both show campaign date {here}
+            {localTime}.
+          </p>
+        )}
+      </div>
+    );
+  }
   return (
     <Notice data-testid="campaign-pending-write-conflict">
       <p>
@@ -81,7 +155,9 @@ const resultsOf = (count: number): string =>
  */
 export function ConflictBattles({
   serverRecord,
+  readOnly,
 }: {
+  readOnly: boolean;
   serverRecord: NonNullable<ServerRecord>;
 }): React.ReactElement | null {
   const store = useCampaignStore();
@@ -107,22 +183,24 @@ export function ConflictBattles({
     <>
       {kept.length > 0 && (
         <Notice tone="info" data-testid="campaign-conflict-kept-battles">
-          Only this browser has {resultsOf(kept.length)}. Use Server Version
-          keeps {kept.length === 1 ? 'it' : 'them'}, to be reviewed and applied
-          again on that version. It discards your other local changes.
+          Only this browser has {resultsOf(kept.length)}.
+          {!readOnly &&
+            ` Use Server Version keeps ${kept.length === 1 ? 'it' : 'them'}, to be reviewed and applied again on that version. It discards your other local changes.`}
         </Notice>
       )}
       {lost.length > 0 && (
         <Notice data-testid="campaign-conflict-battle-warning">
-          Use Server Version discards {resultsOf(lost.length)} that only this
-          browser counts: the server&apos;s version has another result for the
-          same battle, or this browser no longer keeps the full result.
+          {readOnly
+            ? `Only this browser counts ${resultsOf(lost.length)}`
+            : `Use Server Version discards ${resultsOf(lost.length)} that only this browser counts`}
+          . The server&apos;s version has another result for the same battle, or
+          this browser no longer keeps the full result.
         </Notice>
       )}
       {onlyThere > 0 && (
         <Notice tone="info" data-testid="campaign-conflict-server-battles">
-          Only the server&apos;s version has {resultsOf(onlyThere)}. Use Server
-          Version brings them here.
+          Only the server&apos;s version has {resultsOf(onlyThere)}.
+          {!readOnly && ' Use Server Version brings them here.'}
         </Notice>
       )}
     </>

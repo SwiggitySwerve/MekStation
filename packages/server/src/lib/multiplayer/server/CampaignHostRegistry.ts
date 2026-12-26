@@ -304,6 +304,7 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
 }
 
 export class CampaignHostRegistry {
+  private readonly endingIdle = new Set<string>();
   private readonly entries = new Map<string, CampaignHostRegistryEntry>();
   private readonly inFlight = new Map<
     string,
@@ -441,7 +442,7 @@ export class CampaignHostRegistry {
   ): Promise<ICampaignHostRegistryEntry | null> => {
     const existing = this.get(matchId);
     if (existing) return Promise.resolve(existing);
-    if (!matchId) return Promise.resolve(null);
+    if (!matchId || this.endingIdle.has(matchId)) return Promise.resolve(null);
 
     const pending = this.inFlight.get(matchId);
     if (pending) return pending;
@@ -497,6 +498,40 @@ export class CampaignHostRegistry {
   };
 
   /**
+   * Repair may retire an abandoned session but must never disconnect a player.
+   * Give a reconnect already reading the match priority, then reserve the
+   * session across the asynchronous metadata write. No battle settlement
+   * may write to the damaged campaign here.
+   */
+  endIdleSession = async (
+    matchId: string,
+    campaignId: string,
+  ): Promise<EndCampaignSessionResult | 'live'> => {
+    if (await this.hasActiveBattle(matchId)) return 'battle-in-progress';
+    if (
+      this.liveEntryFor(campaignId) ||
+      this.inFlight.has(matchId) ||
+      this.endingIdle.has(matchId)
+    )
+      return 'live';
+    this.endingIdle.add(matchId);
+    try {
+      await this.markEnded(matchId);
+      return 'ended';
+    } finally {
+      this.endingIdle.delete(matchId);
+    }
+  };
+
+  private markEnded = async (matchId: string): Promise<void> => {
+    await this.matches().updateMatchMeta(matchId, {
+      status: 'completed',
+      roomCode: null,
+      coopSessionEndedAt: new Date().toISOString(),
+    });
+  };
+
+  /**
    * End a co-op campaign session for good, as its host asked. The match
    * store is told first, so nothing rebuilds the session afterwards, then
    * everybody connected, then the host closes. The campaign is untouched
@@ -509,11 +544,7 @@ export class CampaignHostRegistry {
     await settleSessionMissions(this.matches(), matchId);
     // Last before the write: a mission can be launched while that settles.
     if (await this.hasActiveBattle(matchId)) return 'battle-in-progress';
-    await this.matches().updateMatchMeta(matchId, {
-      status: 'completed',
-      roomCode: null,
-      coopSessionEndedAt: new Date().toISOString(),
-    });
+    await this.markEnded(matchId);
     // A rebuild that read the match before the write above still registers.
     await this.inFlight.get(matchId)?.catch(() => null);
     this.entries.get(matchId)?.announceEnded();

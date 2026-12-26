@@ -421,24 +421,26 @@ describe('Campaign persistence API', () => {
       .run('not-json{', id);
   }
 
-  it('a corrupt row stays repairable: PUT with the correct baseVersion overwrites it', async () => {
+  it('a corrupt row is never written over, also not at its version', async () => {
     await callId('PUT', 'camp-repair', {
       envelope: envelopeFor('camp-repair'),
       baseVersion: 0,
     });
     corruptPayload('camp-repair');
 
-    // The version COLUMN (not the corrupt payload) is the CAS authority,
-    // so a client that knows the last version can heal the record.
+    // `/repair` makes a new campaign from the last good save instead.
     const { res } = await callId('PUT', 'camp-repair', {
       envelope: envelopeFor('camp-repair'),
       baseVersion: 1,
     });
-    expect(res._getStatusCode()).toBe(200);
-
-    const after = await callId('GET', 'camp-repair');
-    expect(after.res._getStatusCode()).toBe(200);
-    expect((after.res._getJSONData() as SerializedCampaign).version).toBe(2);
+    expect(res._getStatusCode()).toBe(409);
+    expect(
+      getSQLiteService()
+        .getDatabase()
+        .prepare('SELECT payload FROM campaigns WHERE id = ?')
+        .pluck()
+        .get('camp-repair'),
+    ).toBe('not-json{');
   });
 
   it('stores body.currentDate in campaign_date — a column NOT shadowed by the CURRENT_DATE builtin', async () => {
@@ -479,7 +481,7 @@ describe('Campaign persistence API', () => {
       'ok-bravo',
     ]);
     expect(listOmissionsFrom(res)).toEqual([
-      { id: 'rot-payload', reason: 'corrupt' },
+      { id: 'rot-payload', reason: 'corrupt', name: "Wolf's Dragoons" },
     ]);
     expect(listResponseWire(res)).not.toContain(leakToken);
   });
@@ -510,7 +512,7 @@ describe('Campaign persistence API', () => {
       'ok-echo',
     ]);
     expect(listOmissionsFrom(res)).toEqual([
-      { id: 'typo-role', reason: 'invalid_authority' },
+      { id: 'typo-role', reason: 'invalid_authority', name: "Wolf's Dragoons" },
     ]);
     expect(listResponseWire(res)).not.toContain(leakToken);
     expect(listResponseWire(res)).not.toContain('"role":"typo"');
@@ -549,11 +551,13 @@ describe('Campaign persistence API', () => {
     expect(corrupt.res._getStatusCode()).toBe(500);
     expect(corrupt.res._getJSONData()).toEqual({
       error: 'stored campaign record is corrupt',
+      code: 'CAMPAIGN_DAMAGED',
     });
 
     expect(invalid.res._getStatusCode()).toBe(422);
     expect(invalid.res._getJSONData()).toEqual({
       error: 'stored campaign authority is invalid',
+      code: 'CAMPAIGN_DAMAGED',
       kind: 'failed',
       reason: UNKNOWN_AUTHORITY_ROLE_REASON,
     });

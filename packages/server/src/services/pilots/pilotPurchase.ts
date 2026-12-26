@@ -6,12 +6,9 @@
 import { z } from 'zod';
 
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
-import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
-import { SQLiteEventJournalWriter } from '@/lib/events/journal/SQLiteEventJournalWriter';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
-
-const PILOT_STREAM_TYPE = 'pilot';
+import { appendPilotExperience } from './pilotExperienceJournal';
 
 /** Only a page from before purchases had an id sends none. */
 export const purchaseIdSchema = z.string().min(1).max(64).optional();
@@ -65,45 +62,10 @@ export function buyOnce(
       }
       const bought = buy();
       if (!bought.success) return bought;
-      const revision = db
-        .prepare(
-          `SELECT stream_revision FROM event_journal_stream_heads
-            WHERE stream_type = ? AND stream_id = ? AND branch_id = ?`,
-        )
-        .pluck()
-        .get(PILOT_STREAM_TYPE, pilotId, ROOT_EVENT_BRANCH_ID) as
-        | number
-        | undefined;
-      const appended = new SQLiteEventJournalWriter<IPurchase>(
-        db,
-      ).appendInBorrowedTransaction({
-        streamType: PILOT_STREAM_TYPE,
-        streamId: pilotId,
-        expectedBranchId: ROOT_EVENT_BRANCH_ID,
-        expectedRevision: revision ?? 0,
-        commandId,
-        principal: {
-          actorKind: 'human',
-          actorId: 'local',
-          authorityType: PILOT_STREAM_TYPE,
-          authorityId: pilotId,
-        },
-        events: [
-          {
-            eventId: `${commandId}:0`,
-            eventType: 'PilotExperienceSpent',
-            eventVersion: 1,
-            correlationId: commandId,
-            causationEventIds: [],
-            occurredAt: new Date().toISOString(),
-            payload: { asked: wanted, xpSpent: bought.xpSpent },
-            entityRefs: [],
-          },
-        ],
+      appendPilotExperience(db, pilotId, commandId, 'PilotExperienceSpent', {
+        asked: wanted,
+        xpSpent: bought.xpSpent,
       });
-      // Undoes the purchase.
-      if (appended.kind !== 'committed')
-        throw new Error(`Pilot purchase not recorded: ${appended.kind}`);
       return bought;
     })
     .immediate();

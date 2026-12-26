@@ -53,6 +53,7 @@ import {
   lostRaceConflict,
   preparedJournalOf,
 } from './campaignAcceptContractCommand';
+import { canWriteCampaignMarket } from './campaignHealth';
 import { asRecord, readStoredSourceRecord } from './storedSourceRecord';
 
 /** A stored personnel offer, still in its JSON form. */
@@ -259,7 +260,7 @@ export async function appendDurableHireOffer(
   >(
     (db) => {
       const source = readCampaignSourcePersonnelMarket(db, request.campaignId);
-      if (source === null) {
+      if (source === null || !canWriteCampaignMarket(db, request.campaignId)) {
         return {
           kind: 'refused',
           result: rejectHire('offer-source-unavailable'),

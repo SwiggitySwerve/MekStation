@@ -2,14 +2,24 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import {
+  noteCampaignBlocked,
+  useCampaignDamageStore,
+} from '@/stores/campaign/campaignRepair';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import {
   createGuestCoopSession,
   createHostCoopSession,
 } from '@/types/campaign/CoopSession';
 
+jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+
 import { CampaignNavigation } from '../CampaignNavigation';
-import { CampaignSaveIndicator } from '../CampaignSaveIndicator';
+import {
+  CampaignSaveIndicator,
+  RepairSaveSummary,
+} from '../CampaignSaveIndicator';
 
 const campaign = buildPopulatedCampaign();
 
@@ -21,6 +31,7 @@ describe('CampaignSaveIndicator in shared campaign navigation', () => {
 
   afterEach(() => {
     cleanup();
+    useCampaignDamageStore.setState({ damaged: {} });
     useCampaignPersistenceStore.getState().reset();
   });
 
@@ -134,6 +145,227 @@ describe('CampaignSaveIndicator in shared campaign navigation', () => {
       saveState: 'conflict',
       dirty: true,
     });
+  });
+
+  /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
+  it('stops announcing an unavailable conflict action after the campaign becomes read only', () => {
+    useCampaignPersistenceStore.setState({
+      saveState: 'conflict',
+      dirty: true,
+      saveConflict: {
+        reason: 'local-edits-predate-server',
+        recoveryAction: 'resync-to-active-head',
+        conflictingFields: [],
+        currentVersion: 9,
+        localBaseVersion: 7,
+      },
+    });
+    render(<CampaignSaveIndicator campaignId={campaign.id} />);
+    const link = screen.getByRole('link');
+    expect(link).toHaveAccessibleName(/Use Server Version/);
+    act(() => noteCampaignBlocked(campaign.id));
+    expect(link).toHaveAccessibleName(/Changes stay local and unsent/);
+    expect(link).not.toHaveAccessibleName(/Use Server Version/);
+  });
+
+  it('links only the pending campaign when a reload has no adopted save token', () => {
+    useCampaignPersistenceStore.setState({
+      campaignId: null,
+      saveState: 'conflict',
+      dirty: true,
+      conflictServerRecord: buildSerializedCampaign(campaign, 'device', 9),
+      saveConflict: {
+        reason: 'local-edits-predate-server',
+        recoveryAction: 'resync-to-active-head',
+        conflictingFields: [],
+        currentVersion: 9,
+        localBaseVersion: 7,
+      },
+    });
+    noteCampaignBlocked(campaign.id);
+    const { rerender } = render(<CampaignSaveIndicator campaignId="other" />);
+    expect(screen.queryByRole('link')).toBeNull();
+    rerender(<CampaignSaveIndicator campaignId={campaign.id} />);
+    const link = screen.getByRole('link', {
+      name: /Conflict.*local and unsent/i,
+    });
+    expect(link).toHaveAttribute(
+      'href',
+      `/gameplay/campaigns/${campaign.id}#campaign-save-status`,
+    );
+    expect(link).not.toHaveAccessibleName(/Use Server Version/);
+  });
+
+  /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
+  it('points to save details for unsent edits on a read-only campaign', () => {
+    useCampaignPersistenceStore.setState({
+      saveState: 'idle',
+      dirty: true,
+      recoveredPendingWrite: true,
+    });
+    noteCampaignBlocked(campaign.id);
+    render(<CampaignSaveIndicator campaignId={campaign.id} />);
+    const link = screen.getByRole('link');
+    expect(link).toHaveTextContent(/local edits unsent/i);
+    expect(link).toHaveTextContent('Save Details');
+    expect(link).toHaveAccessibleName(/local and unsent/i);
+    expect(link).toHaveAttribute(
+      'href',
+      `/gameplay/campaigns/${campaign.id}#campaign-save-status`,
+    );
+  });
+
+  /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
+  it('names the selected repair version even when the server and browser differ', () => {
+    useCampaignPersistenceStore.setState({
+      campaignId: null,
+      saveState: 'conflict',
+      dirty: true,
+      conflictServerRecord: buildSerializedCampaign(campaign, 'device', 9),
+      saveConflict: {
+        reason: 'local-edits-predate-server',
+        recoveryAction: 'resync-to-active-head',
+        conflictingFields: [],
+        currentVersion: 9,
+        localBaseVersion: 7,
+      },
+    });
+    noteCampaignBlocked(campaign.id);
+    const { rerender, container } = render(
+      <RepairSaveSummary campaignId="other" saveVersion={4} />,
+    );
+    expect(container).toBeEmptyDOMElement();
+    rerender(
+      <RepairSaveSummary
+        campaignId={campaign.id}
+        saveVersion={4}
+        serverName="Falcon Guard Command"
+      />,
+    );
+    expect(container).not.toHaveTextContent('Falcon Guard Command');
+    expect(container).toHaveTextContent(/conflict/i);
+    expect(container).toHaveTextContent(/unsent.*this browser/i);
+    expect(container).toHaveTextContent(
+      /copy starts from server version 4.*leaves them out/i,
+    );
+    expect(screen.getByText(/server version 4/i)).toHaveClass(
+      'whitespace-nowrap',
+    );
+    expect(container).toHaveTextContent(/note.*before opening/i);
+    expect(container).not.toHaveTextContent(/newer|version 9/i);
+    expect(screen.getByRole('link', { name: 'Compare Saves' })).toHaveAttribute(
+      'href',
+      `/gameplay/campaigns/${campaign.id}#campaign-save-status`,
+    );
+  });
+
+  it.each([true, false])(
+    'keeps exactly one details link when the read-only repair has a save (%s)',
+    async (available) => {
+      const fetchBefore = global.fetch;
+      const save = available
+        ? {
+            version: 5,
+            source: 'record',
+            date: '3025-07-04',
+            lost: {
+              from: '3025-07-04',
+              backTo: '3025-07-04',
+              recountedBattleIds: [],
+            },
+          }
+        : null;
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          repair: {
+            name: campaign.name,
+            damage: 'history',
+            detail: 'History changed.',
+            save,
+            repaired: null,
+          },
+        }),
+      });
+      try {
+        noteCampaignBlocked(campaign.id);
+        useCampaignPersistenceStore.setState({
+          saveState: 'idle',
+          dirty: true,
+          recoveredPendingWrite: true,
+        });
+        const { container } = render(
+          <CampaignNavigation
+            campaignId={campaign.id}
+            currentPage="dashboard"
+          />,
+        );
+        await screen.findByTestId('campaign-repair-notice');
+        const links = container.querySelectorAll(
+          'a[href$="#campaign-save-status"]',
+        );
+        expect(links).toHaveLength(1);
+        expect(links[0]).toHaveAttribute(
+          'href',
+          `/gameplay/campaigns/${campaign.id}#campaign-save-status`,
+        );
+        if (available) {
+          const notice = screen.getByTestId('campaign-repair-notice');
+          expect(notice).toContainElement(links[0] as HTMLElement);
+          expect(notice).toHaveTextContent(`Name on server · ${campaign.name}`);
+        } else expect(screen.queryByText('Review Repair')).toBeNull();
+      } finally {
+        global.fetch = fetchBefore;
+      }
+    },
+  );
+
+  it('only warns before repair for a held write from this campaign', () => {
+    noteCampaignBlocked(campaign.id);
+    const { container } = render(
+      <RepairSaveSummary campaignId={campaign.id} saveVersion={5} />,
+    );
+    expect(container).toBeEmptyDOMElement();
+    act(() =>
+      useCampaignPersistenceStore.setState({
+        saveState: 'idle',
+        dirty: true,
+        recoveredPendingWrite: true,
+      }),
+    );
+    expect(container).toHaveTextContent(/unsent.*this browser/i);
+    expect(container).toHaveTextContent(
+      /copy starts from server version 5.*leaves them out/i,
+    );
+    expect(
+      screen.getByRole('link', { name: 'View Save Details' }),
+    ).toBeVisible();
+  });
+
+  it('keeps a guest out of the host’s save comparison', () => {
+    const store = useCampaignStore();
+    const previous = store.getState().campaign;
+    store.setState({
+      campaign: {
+        ...campaign,
+        coopSession: createGuestCoopSession('match-1', 'ROOM12'),
+      },
+    });
+    try {
+      noteCampaignBlocked(campaign.id);
+      useCampaignPersistenceStore.setState({
+        saveState: 'idle',
+        dirty: true,
+        recoveredPendingWrite: true,
+      });
+      const { container } = render(
+        <RepairSaveSummary campaignId={campaign.id} saveVersion={5} />,
+      );
+      expect(container).toBeEmptyDOMElement();
+    } finally {
+      cleanup();
+      store.setState({ campaign: previous });
+    }
   });
 
   it('announces a new pending state after a clean render', () => {

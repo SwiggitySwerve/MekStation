@@ -5,6 +5,7 @@ import {
   loadAircraftForces,
   loadRatedForces,
 } from '@/constants/scenario/rats/factionForces';
+import { fieldedAircraftTable } from '@/lib/campaign/factionUnitTables';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
@@ -87,7 +88,8 @@ it('flies in the formations of its faction, for two fifths of the strength at mo
   expect(sizes('Clan Wolf')).toEqual([10]);
   expect(sizes('Clan Wolf', { mostUnits: 3 })).toEqual([3]);
   expect(sizes('Clan Wolf', { target: 5000 })).toEqual([2]);
-  expect(sizes('Davion', { target: 2000 })).toEqual([0]);
+  // Too weak for one: MekHQ never cuts a force of one unit.
+  expect(sizes('Davion', { target: 2000 })).toEqual([1]);
 });
 
 const enemyOf = (
@@ -133,6 +135,25 @@ it.each([
   },
 );
 
+it('sends the lightest fighter against a company too weak for any', () => {
+  // The offer has announced fighters without knowing the company.
+  for (const enemy of ['Kurita', 'Clan Wolf']) {
+    const forces = battles
+      .slice(0, 40)
+      .map(({ id }) =>
+        enemyOf(id, true, { enemy, playerBV: 700, playerUnits: 1 }),
+      );
+    expect(forces.map((force) => force.filter(flies).length)).toEqual(
+      forces.map(() => 1),
+    );
+    expect(forces.every((force) => !force.every(flies))).toBe(true);
+    const lightest = Math.min(...forces.map((force) => force.find(flies)!.bv));
+    expect(forces.every((force) => force.find(flies)!.bv === lightest)).toBe(
+      true,
+    );
+  }
+});
+
 it('leaves a battle without fighters as it was', () => {
   const { airSupport: _, ...before } = {
     battle: {
@@ -150,4 +171,19 @@ it('leaves a battle without fighters as it was', () => {
   };
   expect(enemyOf('b', false)).toEqual(selectBattleOpponents(before));
   expect(enemyOf('b', false).some(flies)).toBe(false);
+});
+
+it('draws the table minimum and reproduces all seeded forces', () => {
+  for (const enemy of ['Kurita', 'Clan Wolf', 'Liao', 'Pirates']) {
+    const min = Math.min(
+      ...fieldedAircraftTable(enemy, 3050, 2).entries.map((e) => e.bv),
+    );
+    for (const { id } of battles.slice(0, 20)) {
+      const draw = () =>
+        enemyOf(id, true, { enemy, playerBV: 100, playerUnits: 1 });
+      const force = draw();
+      expect(force).toEqual(draw());
+      expect(force.find(flies)?.bv).toEqual(min);
+    }
+  }
 });
