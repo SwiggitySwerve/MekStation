@@ -25,6 +25,7 @@ import {
   coopMemberName,
   useCoopParticipants,
 } from '@/components/campaign/coop/useCoopParticipants';
+import { useLeaveSignal } from '@/hooks/useLeaveSignal';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
 import {
@@ -283,6 +284,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
 
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [isLaunching, setIsLaunching] = useState(false);
+  const untilLeft = useLeaveSignal(`${missionKey} ${battleKey}`);
 
   useEffect(() => {
     setRolled(null);
@@ -381,6 +383,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
         setIsLaunching,
         setLaunchError,
         store,
+        left: untilLeft(),
         onReinforcementsRolled: (forces) => {
           if (battleId) setRolled({ battleId, forces });
         },
@@ -411,6 +414,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       readinessProjection,
       router,
       store,
+      untilLeft,
     ],
   );
   const handleLaunch = useCallback(() => void launch(false), [launch]);

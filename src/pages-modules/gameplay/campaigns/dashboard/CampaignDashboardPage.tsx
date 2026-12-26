@@ -21,6 +21,7 @@ import { DayReportPanel } from '@/components/campaign/DayReportPanel';
 import { CampaignSharePanelConnected } from '@/components/campaign/share';
 import { Button, Notice, PageLayout } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { useLeaveSignal } from '@/hooks/useLeaveSignal';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
@@ -145,6 +146,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
     status: 'loading',
   });
   const [isGenerating, setIsGenerating] = useState(false);
+  const untilLeft = useLeaveSignal(campaign?.id);
   const [missionGenerationError, setMissionGenerationError] = useState<
     string | null
   >(null);
@@ -224,6 +226,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
     if (!currentCampaign) {
       return;
     }
+    const left = untilLeft();
     setIsGenerating(true);
     setMissionGenerationError(null);
     clearLaunchConflict();
@@ -289,6 +292,8 @@ export default function CampaignDashboardPage(): React.ReactElement {
         catalog,
         assignedDesigns: launchDesigns,
         ...(ownedForces === undefined ? {} : { ownedForces }),
+        onSilent: setMissionGenerationError,
+        left,
       });
       rosterStore
         .getState()
@@ -305,6 +310,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         store,
       );
 
+      if (left.aborted) return;
       await router.push(
         buildEncounterPreBattleHref(result.encounterId, {
           campaignId: currentCampaign.id,
@@ -312,6 +318,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         }),
       );
     } catch (error) {
+      if (left.aborted) return;
       const failure = classifyLaunchFailure(error);
       if (failure.kind === 'conflict') {
         reportLaunchConflict(failure.conflict);
@@ -332,6 +339,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
     rosterStore,
     router,
     store,
+    untilLeft,
   ]);
 
   const handleDeleteCampaign = useCallback(async () => {

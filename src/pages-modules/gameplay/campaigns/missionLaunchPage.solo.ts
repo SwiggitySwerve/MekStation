@@ -1,4 +1,5 @@
 /** Launching a mission of a solo campaign. */
+import type { OnSilent } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.api';
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
@@ -61,6 +62,7 @@ export async function launchSinglePlayerMissionFromPage({
   setLaunchError,
   store,
   onReinforcementsRolled,
+  left,
 }: ISinglePlayerLaunchMissionInput): Promise<void> {
   setIsLaunching(true);
   setLaunchError(null);
@@ -93,7 +95,10 @@ export async function launchSinglePlayerMissionFromPage({
       battleKey,
       readinessProjection,
       store,
+      onSilent: setLaunchError,
+      left,
     });
+    if (left.aborted) return;
     await router.push(
       buildEncounterPreBattleHref(encounterId, {
         campaignId: campaignKey,
@@ -101,7 +106,7 @@ export async function launchSinglePlayerMissionFromPage({
       }),
     );
   } catch (error) {
-    surfacePageLaunchFailure(error, setLaunchError);
+    if (!left.aborted) surfacePageLaunchFailure(error, setLaunchError);
   } finally {
     setIsLaunching(false);
   }
@@ -179,11 +184,17 @@ function fitLanceOf(
 
 /**
  * Opens the encounter a single-player mission is fought in, with both forces,
- * and saves its link on the campaign. Throws when the launch is refused.
+ * and saves its link on the campaign. Throws when the launch is refused, and
+ * when `left` is aborted while the server does not answer.
  */
-export async function prepareSoloMissionEncounter(
-  launch: SoloLaunch,
-): Promise<string> {
+export async function prepareSoloMissionEncounter({
+  onSilent,
+  left,
+  ...launch
+}: SoloLaunch & {
+  readonly onSilent: OnSilent;
+  readonly left: AbortSignal;
+}): Promise<string> {
   const { campaign, missionKey, readinessProjection, store } = launch;
   await requirePilotRecords();
   const rosterUnits = selectedRosterUnitsForLaunch(readinessProjection);
@@ -227,6 +238,8 @@ export async function prepareSoloMissionEncounter(
     catalog,
     assignedDesigns,
     ...(ownedForces === undefined ? {} : { ownedForces }),
+    onSilent,
+    left,
   });
   const mission = campaign.missions.get(missionKey);
   await syncLaunchedMission(

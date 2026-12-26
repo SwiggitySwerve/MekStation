@@ -135,6 +135,7 @@ async function launch() {
     store: fakeStore(),
     setLaunchError,
     setIsLaunching: jest.fn(),
+    left: new AbortController().signal,
   });
   return { setLaunchError, router };
 }

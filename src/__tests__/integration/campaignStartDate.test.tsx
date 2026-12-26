@@ -56,8 +56,8 @@ beforeEach(() => {
   resetCampaignStore();
   useCampaignRosterStore.getState().reset();
   jest
-    .spyOn(usePilotStore.getState(), 'createPilot')
-    .mockResolvedValue('vault-1');
+    .spyOn(usePilotStore.getState(), 'createPilots')
+    .mockImplementation(async (list) => list.map((_, i) => `vault-${i + 1}`));
 });
 
 afterEach(() => jest.restoreAllMocks());

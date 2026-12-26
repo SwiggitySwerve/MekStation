@@ -29,6 +29,7 @@ import {
   campaignStartProblem,
 } from '@/types/campaign/campaignStart';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { itemAt } from '@/utils/indexed';
 
 import type {
   PilotAssignments,
@@ -109,51 +110,70 @@ function normalizePilotNamesForSubmit(
 }
 
 /**
- * Enters the pilots in the vault. `entered` holds those of earlier tries: they
- * are only renamed, or deleted when no longer chosen.
+ * False when the pilot is gone: the store drops one the server no longer has.
+ * Fails when the server refused the change for another reason.
+ */
+async function changeEntered(
+  { name, vaultPilotId }: RegisteredSelectedPilot,
+  change: Promise<boolean>,
+): Promise<boolean> {
+  const isShown = () =>
+    usePilotStore.getState().pilots.some(({ id }) => id === vaultPilotId);
+  const wasShown = isShown();
+  if (await change) return true;
+  if (wasShown && !isShown()) return false;
+  throw new Error(
+    usePilotStore.getState().error ??
+      `Failed to change ${name} in the pilot vault.`,
+  );
+}
+
+/**
+ * Enters the pilots in the vault, all new ones or none. `entered` holds those
+ * of earlier tries: they are only renamed, or deleted when no longer chosen.
  */
 async function registerWizardPilots(
   selectedPilots: readonly SelectedPilot[],
   entered: Map<string, RegisteredSelectedPilot>,
 ): Promise<RegisteredSelectedPilot[]> {
-  const registeredPilots: RegisteredSelectedPilot[] = [];
-  for (const [id, { vaultPilotId }] of Array.from(entered)) {
+  const { createPilots, deletePilot, updatePilot } = usePilotStore.getState();
+  for (const [id, known] of Array.from(entered)) {
     if (selectedPilots.some((pilot) => pilot.id === id)) continue;
-    await usePilotStore.getState().deletePilot(vaultPilotId);
+    await changeEntered(known, deletePilot(known.vaultPilotId));
     entered.delete(id);
   }
 
-  for (const pilot of selectedPilots) {
-    const known = entered.get(pilot.id);
-    if (known) {
-      if (known.name !== pilot.name)
-        await usePilotStore
-          .getState()
-          .updatePilot(known.vaultPilotId, { name: pilot.name });
-      const renamed = { ...pilot, vaultPilotId: known.vaultPilotId };
-      entered.set(pilot.id, renamed);
-      registeredPilots.push(renamed);
-      continue;
-    }
-    const vaultPilotId = await usePilotStore
-      .getState()
-      .createPilot(wizardPilotOptions(pilot.name));
-
-    if (!vaultPilotId) {
-      const storeError = usePilotStore.getState().error;
-      throw new Error(
-        `Failed to register ${pilot.name} in the pilot vault${
-          storeError ? `: ${storeError}` : '.'
-        }`,
-      );
-    }
-
-    const added = { ...pilot, vaultPilotId };
-    entered.set(pilot.id, added);
-    registeredPilots.push(added);
+  const registeredPilots = () =>
+    selectedPilots.flatMap((pilot) => {
+      const known = entered.get(pilot.id);
+      return known ? { ...pilot, vaultPilotId: known.vaultPilotId } : [];
+    });
+  for (const pilot of registeredPilots()) {
+    const { id, name, vaultPilotId } = pilot;
+    if (
+      entered.get(id)?.name === name ||
+      (await changeEntered(pilot, updatePilot(vaultPilotId, { name })))
+    )
+      entered.set(id, pilot);
+    else entered.delete(id);
   }
 
-  return registeredPilots;
+  const added = selectedPilots.filter(({ id }) => !entered.has(id));
+  const vaultIds = await createPilots(
+    added.map(({ name }) => wizardPilotOptions(name)),
+  );
+  if (!vaultIds) {
+    const { error } = usePilotStore.getState();
+    throw new Error(
+      `Failed to register the pilots in the pilot vault${
+        error ? `: ${error}` : '.'
+      }`,
+    );
+  }
+  added.forEach((pilot, index) =>
+    entered.set(pilot.id, { ...pilot, vaultPilotId: itemAt(vaultIds, index) }),
+  );
+  return registeredPilots();
 }
 
 function translatePilotAssignmentsToVaultIds(

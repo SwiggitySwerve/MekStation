@@ -14,6 +14,7 @@ import { join } from 'node:path';
 
 import type { IGeneratedScenario } from '@/types/scenario';
 
+import { skipPauses } from '@/__tests__/integration/storeApi.test-helpers';
 import {
   createInProcessApiFetch,
   initializeInProcessApiDatabase,
@@ -53,9 +54,7 @@ beforeAll(() => {
   const api = createInProcessApiFetch();
   global.fetch = (async (input: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
-    const [, kind, id] =
-      (method === 'DELETE' && /^\/api\/(forces|pilots)\/(.+)$/.exec(input)) ||
-      [];
+    const [, kind, id] = /^\/api\/(forces|pilots)\/([^/]+)$/.exec(input) ?? [];
     const handler = id
       ? kind === 'forces'
         ? forceHandler
@@ -82,6 +81,8 @@ afterAll(() => {
   rmSync(scratch, { recursive: true, force: true });
 });
 
+afterEach(() => jest.restoreAllMocks());
+
 const db = () => getSQLiteService().getDatabase();
 const forces = () => getForceRepository();
 const pilots = () => getPilotRepository();
@@ -96,8 +97,12 @@ function newEncounter(): string {
   return getEncounterService().createEncounter({ name: 'Bridgehead' }).id ?? '';
 }
 
+const waiting = () => ({
+  onSilent: jest.fn(),
+  left: new AbortController().signal,
+});
 const generate = (id: string) =>
-  applyGeneratedScenario(encounter(id), SCENARIO);
+  applyGeneratedScenario(encounter(id), SCENARIO, waiting());
 
 /** The encounter's opponent: its force id, filled slots and pilot ids. */
 function opponent(id: string) {
@@ -322,6 +327,144 @@ it('refuses a malformed generated-opponent request', async () => {
   });
   expect(response.status).toBe(400);
   expect(encounter(id).opponentForce).toBeFalsy();
+});
+
+/** Every request sent while `run` runs; `answer` may take its place. */
+async function sentDuring(
+  run: () => Promise<unknown>,
+  answer: (
+    request: string,
+    send: () => Promise<Response>,
+  ) => Promise<Response> = (_request, send) => send(),
+): Promise<string[]> {
+  const sent: string[] = [];
+  const api = global.fetch;
+  global.fetch = (async (input: string, init?: RequestInit) => {
+    const request = `${init?.method ?? 'GET'} ${input}`;
+    sent.push(request);
+    return answer(request, () => api(input, init));
+  }) as typeof fetch;
+  try {
+    await run();
+  } finally {
+    global.fetch = api;
+  }
+  return sent;
+}
+const counts = () => [forces().getAllForces().length, pilots().list().length];
+
+it('saves the opponent with one request for its pilots and one for its force', async () => {
+  const id = newEncounter();
+  const sent = await sentDuring(() => generate(id));
+  expect(sent).toEqual([
+    'POST /api/pilots',
+    'POST /api/forces',
+    `PATCH /api/encounters/${id}`,
+    `PUT /api/encounters/${id}/opponent-force`,
+  ]);
+  const { slots, pilotIds } = opponent(id);
+  expect(
+    slots
+      .filter(({ unitId }) => unitId)
+      .map(({ slot, unitId, position, pilotId }) => [
+        slot,
+        unitId,
+        position,
+        pilotId,
+      ]),
+  ).toEqual([
+    [1, 'atlas-as7-d', 'lead', pilotIds[0]],
+    [2, 'locust-lct-1v', 'member', pilotIds[1]],
+  ]);
+  expect(pilotIds.map((pilotId) => pilots().getById(pilotId))).toMatchObject(
+    [0, 1].map((index) => ({
+      name: `Generated ${index}`,
+      affiliation: 'davion',
+      skills: { gunnery: 4, piloting: 5 },
+    })),
+  );
+});
+
+it.each(['POST /api/pilots', 'POST /api/forces'])(
+  'goes on when the answer to %s is lost, and once more leaves nothing double',
+  async (lost) => {
+    skipPauses();
+    const id = newEncounter();
+    const [forcesBefore, pilotsBefore] = counts();
+    let cuts = 0;
+    await sentDuring(
+      () => generate(id),
+      async (request, send) => {
+        if (request === lost) await send();
+        else if (cuts !== 1) return send();
+        cuts += 1;
+        throw new TypeError('Failed to fetch');
+      },
+    );
+    expect(cuts).toBe(2);
+    expect(exists(opponent(id))).toEqual(KEPT);
+    expect(counts()).toEqual([forcesBefore + 1, pilotsBefore + 2]);
+  },
+);
+
+it.each(['POST /api/pilots', 'POST /api/forces'])(
+  'leaves nothing behind when %s never arrives, and works the next time',
+  async (lost) => {
+    skipPauses();
+    const id = newEncounter();
+    const before = counts();
+    await expect(
+      sentDuring(
+        () => generate(id),
+        (request, send) =>
+          request === lost
+            ? Promise.reject(new TypeError('Failed to fetch'))
+            : send(),
+      ),
+    ).rejects.toThrow('The connection was lost before the change was stored');
+    expect(counts()).toEqual(before);
+
+    await generate(id);
+    expect(exists(opponent(id))).toEqual(KEPT);
+    expect(counts()).toEqual([before[0] + 1, before[1] + 2]);
+  },
+);
+
+it('deletes nothing while the server cannot say whether the encounter was saved', async () => {
+  const id = newEncounter();
+  const before = counts();
+  await expect(
+    sentDuring(
+      () => generate(id),
+      async (request, send) => {
+        if (!request.endsWith(`/api/encounters/${id}`)) return send();
+        if (request.startsWith('PATCH')) await send();
+        throw new TypeError('Failed to fetch');
+      },
+    ),
+  ).rejects.toThrow('Failed to fetch');
+  expect(exists(opponent(id))).toEqual(KEPT);
+  expect(counts()).toEqual([before[0] + 1, before[1] + 2]);
+});
+
+it('leaves nothing behind when the server refuses one pilot', async () => {
+  const id = newEncounter();
+  const before = counts();
+  const { opFor } = SCENARIO;
+  const [first, second] = opFor.units;
+  const bad = { ...second, pilot: { ...second.pilot, gunnery: 99 } };
+  const units = [first, bad];
+  await expect(
+    applyGeneratedScenario(
+      encounter(id),
+      {
+        ...SCENARIO,
+        opFor: { ...opFor, units },
+      },
+      waiting(),
+    ),
+  ).rejects.toThrow('Gunnery');
+  expect(counts()).toEqual(before);
 });
 
 it.each([

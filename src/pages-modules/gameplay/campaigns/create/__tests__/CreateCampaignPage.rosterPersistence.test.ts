@@ -132,8 +132,10 @@ function jsonResponse(body: unknown): Response {
   } as Response;
 }
 
+let createdPilots: IPilot[] = [];
+
 function installPilotVaultFetchMock(): jest.MockedFunction<typeof fetch> {
-  const createdPilots: IPilot[] = [];
+  createdPilots = [];
   const fetchMock = jest.fn(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input.toString();
@@ -141,14 +143,13 @@ function installPilotVaultFetchMock(): jest.MockedFunction<typeof fetch> {
 
       if (url === '/api/pilots' && method === 'POST') {
         const body = JSON.parse(String(init?.body)) as {
-          options: { identity: { name: string } };
+          pilots: { id: string; options: { identity: { name: string } } }[];
         };
-        const pilot = makeVaultPilot(
-          `vault-pilot-${createdPilots.length + 1}`,
-          body.options.identity.name,
+        const pilots = body.pilots.map(({ id, options }) =>
+          makeVaultPilot(id, options.identity.name),
         );
-        createdPilots.push(pilot);
-        return jsonResponse({ success: true, id: pilot.id, pilot });
+        createdPilots.push(...pilots);
+        return jsonResponse({ success: true, pilots });
       }
 
       if (url === '/api/pilots' && method === 'GET') {
@@ -218,7 +219,7 @@ describe('CreateCampaignPage submit roster persistence', () => {
       sourceVersion: 1,
     });
     expect(roster.pilots[0]).toMatchObject({
-      pilotId: 'vault-pilot-1',
+      pilotId: createdPilots[0].id,
       pilotName: 'MechWarrior 1',
     });
     expect(fetchMock).toHaveBeenCalledWith(
@@ -265,7 +266,7 @@ describe('CreateCampaignPage submit roster persistence', () => {
     });
 
     const roster = useCampaignRosterStore.getState();
-    expect(roster.units[0]?.pilotId).toBe('vault-pilot-1');
+    expect(roster.units[0]?.pilotId).toBe(createdPilots[0].id);
     expect(roster.pilots[0]?.assignedUnitId).toBe('unit-light');
 
     const projection = buildMissionReadinessProjection({
@@ -410,25 +411,21 @@ describe('CreateCampaignPage submit roster persistence', () => {
     });
 
     const roster = useCampaignRosterStore.getState();
-    expect(roster.pilots.map((pilot) => pilot.pilotId)).toEqual([
-      'vault-pilot-1',
-      'vault-pilot-2',
-    ]);
+    const vaultIds = createdPilots.map(({ id }) => id);
+    expect(roster.pilots.map((pilot) => pilot.pilotId)).toEqual(vaultIds);
     expect(roster.pilots.map((pilot) => pilot.pilotName)).toEqual([
       'MechWarrior 1',
       'MechWarrior 2',
     ]);
-    expect(roster.units.map((unit) => unit.pilotId)).toEqual([
-      'vault-pilot-1',
-      'vault-pilot-2',
-    ]);
+    expect(roster.units.map((unit) => unit.pilotId)).toEqual(vaultIds);
 
     const postBodies = (
       global.fetch as jest.MockedFunction<typeof fetch>
     ).mock.calls
       .filter(([url, init]) => url === '/api/pilots' && init?.method === 'POST')
       .map(([, init]) => JSON.parse(String(init?.body)));
-    expect(postBodies.map((body) => body.options.identity.name)).toEqual([
+    expect(postBodies).toHaveLength(1);
+    expect(createdPilots.map(({ name }) => name)).toEqual([
       'MechWarrior 1',
       'MechWarrior 2',
     ]);

@@ -9,6 +9,7 @@ import type {
 
 import { ForcePosition } from '@/types/force';
 import { loadJson } from '@/utils/loadJson';
+import { answerFrom, holds, sendOnce } from '@/utils/lostAnswer';
 
 import type {
   AssignmentResponse,
@@ -22,7 +23,6 @@ import type {
 
 import { readJson, runLoadingStoreAction } from './utils/apiStoreActions';
 import { createChangeOverlap } from './utils/changeOverlap';
-import { answerFrom, holds, sendOnce } from './utils/lostAnswer';
 
 type ForceSet = Parameters<StateCreator<ForceStore>>[0];
 type ForceGet = Parameters<StateCreator<ForceStore>>[1];

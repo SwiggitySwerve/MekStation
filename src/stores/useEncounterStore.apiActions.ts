@@ -8,6 +8,7 @@ import {
   encounterPath,
 } from '@/services/encounter/encounterApiPath';
 import { sendRequest, untilAnswered } from '@/utils/loadJson';
+import { answerFrom, sendOnce } from '@/utils/lostAnswer';
 import { generateUUID } from '@/utils/uuid';
 
 import type {
@@ -27,7 +28,6 @@ import {
   type EncounterSet,
 } from './useEncounterStore.loading';
 import { readJson, runLoadingStoreAction } from './utils/apiStoreActions';
-import { answerFrom, sendOnce } from './utils/lostAnswer';
 
 function createEncounterAction(
   set: EncounterSet,

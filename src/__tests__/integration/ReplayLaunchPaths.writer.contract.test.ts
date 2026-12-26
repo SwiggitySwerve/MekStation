@@ -427,15 +427,18 @@ describe('real launch-path production writer/read contract', () => {
       >;
       if (url === '/api/forces') {
         const one = force(`mission-force-${forces.length}`, '');
-        // Room for the drawn enemy, which may be two units more than the one.
+        const units = body.units as { unitId: string; pilotId?: string }[];
         const value: IForce = {
           ...one,
-          assignments: [0, 1, 2].map((slot) => ({
+          assignments: units.map(({ unitId, pilotId = null }, slot) => ({
             ...one.assignments[0],
             id: `${one.id}-slot-${slot}`,
             slot: slot + 1,
-            unitId: null,
+            unitId,
+            pilotId,
           })),
+          // The deployed Atlas's Battle Value.
+          stats: { ...one.stats, totalBV: 1897 },
         };
         forces.push(value);
         return {
@@ -444,27 +447,7 @@ describe('real launch-path production writer/read contract', () => {
           json: async () => ({ success: true, force: value }),
         } as Response;
       }
-      if (url.startsWith('/api/forces/assignments/')) {
-        const index = forces.findIndex((value) =>
-          value.assignments.some(({ id }) => url.endsWith(id)),
-        );
-        const value = forces[index];
-        if (!value || typeof body.unitId !== 'string')
-          throw new Error(`Invalid assignment transport ${url}`);
-        forces[index] = {
-          ...value,
-          assignments: value.assignments.map((slot) =>
-            url.endsWith(slot.id)
-              ? {
-                  ...slot,
-                  unitId: body.unitId as string,
-                  pilotId:
-                    typeof body.pilotId === 'string' ? body.pilotId : null,
-                }
-              : slot,
-          ),
-        };
-      } else if (url === '/api/encounters') {
+      if (url === '/api/encounters') {
         source = encounter('mission-encounter', forces[0], forces[1]);
       } else if (
         url === '/api/encounters/mission-encounter' &&
@@ -472,21 +455,13 @@ describe('real launch-path production writer/read contract', () => {
       ) {
         if (!source) throw new Error('Missing materialized encounter');
         source = { ...source, ...(body as Partial<IEncounter>) };
-      } else if (
-        !url.startsWith('/api/encounters/mission-encounter/') &&
-        url !== `/api/forces/${forces[0]?.id}`
-      ) {
+      } else if (!url.startsWith('/api/encounters/mission-encounter/')) {
         throw new Error(`Unexpected materialization transport ${url}`);
       }
       return {
         ok: true,
         status: 200,
-        // The deployed Atlas's Battle Value.
-        json: async () => ({
-          success: true,
-          id: source?.id,
-          force: { stats: { totalBV: 1897 } },
-        }),
+        json: async () => ({ success: true, id: source?.id }),
       } as Response;
     };
     const mission = createContract({

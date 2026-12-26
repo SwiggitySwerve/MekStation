@@ -139,6 +139,17 @@ const CHANGES: readonly [string, (ids: Ids) => Promise<unknown>][] = [
       }),
   ],
   [
+    'createPilots',
+    () =>
+      store().createPilots(
+        ['Zulu', 'Alpha', 'Kilo'].map((name) => ({
+          identity: { name },
+          type: PilotType.Persistent,
+          skills: { gunnery: 4, piloting: 5 },
+        })),
+      ),
+  ],
+  [
     'createFromTemplate',
     () => store().createFromTemplate(PilotExperienceLevel.Veteran, identity),
   ],
