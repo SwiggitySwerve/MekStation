@@ -52,7 +52,7 @@
 }
 .spin [data-testid='isometric-rotation-controls'] {
   display: flex;
-  gap: 4px;
+  gap: var(--turn-gap, 4px);
 }
 .spin [data-testid='isometric-rotation-heading'] {
   display: none;
@@ -284,6 +284,12 @@ section.flyout[data-battle-panel] {
 /* In portrait the open group drops down along the tool edge. Text for
    a destructive confirmation can open beside its button. */
 @container battle (orientation:portrait) {
+  .flyout .tools button,
+  .lens button,
+  .parents button,
+  .spin button {
+    background-clip: border-box;
+  }
   .parents .history {
     right: 0;
     top: calc(var(--tool-rows) * var(--tool-step) + 4px);

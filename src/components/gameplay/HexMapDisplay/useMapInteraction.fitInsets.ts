@@ -116,10 +116,22 @@ export function measureLabelInsets(
  */
 export function measureFitInsets(
   root: ParentNode | null | undefined,
-  viewport: { readonly left: number; readonly top: number },
+  viewport: {
+    readonly left: number;
+    readonly top: number;
+    readonly width?: number;
+    readonly height?: number;
+  },
 ): ViewportFrame[] {
   if (!root) return [];
-  return Array.from(root.querySelectorAll(FIT_INSET_SELECTOR))
+  // A finished portrait board can lose height above the map to the home
+  // network notice. Reserve the painted result, including Watch Replay.
+  // Open sheets and short landscape boards place the result separately.
+  const selector =
+    (viewport.height ?? 0) > (viewport.width ?? 0)
+      ? `${FIT_INSET_SELECTOR}, [data-battle-root][data-finished]:not([data-panel]) [data-battle-result]`
+      : FIT_INSET_SELECTOR;
+  return Array.from(root.querySelectorAll(selector))
     .flatMap((el) => insetElements(el, 'fit'))
     .map((el) => relativeFrame(el, viewport));
 }

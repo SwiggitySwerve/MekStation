@@ -8,9 +8,6 @@
   /* Each bottom shooting group fits three 44px controls and two gaps. */
   --shot-group-width: 136px;
   --zoom-rows: 3;
-  --camera-space: calc(
-    var(--zoom-rows) * var(--tool-step) + var(--fullscreen-space, 0px)
-  );
   --unit-name-width: clamp(132px, 36cqw, 148px);
   --panel-left: max(var(--edge), env(safe-area-inset-left));
   --sheet-width: 26rem;
@@ -170,6 +167,29 @@
   .battle {
     --edge: 4px;
     --tool-step: 44px;
+  }
+}
+/* Position each list below the camera tools at their current spacing. */
+.automaticSteps,
+.field [data-layer-layout='rail'],
+.field [data-testid='map-paint-key'],
+.controls [data-testid='attack-intent-composer'] {
+  --camera-space: calc(
+    var(--zoom-rows) * var(--tool-step) + var(--fullscreen-space, 0px)
+  );
+}
+/* A docked details sheet needs the short board spacing. */
+@container battle (orientation: portrait) and (width < 768px) and (height >= 720px) {
+  .battle:not([data-panel='details'])
+    :is(
+      .roundTools:not([data-battle-panel='orders']),
+      .automaticSteps,
+      [data-layer-layout='rail'],
+      [data-testid='map-paint-key'],
+      [data-testid='attack-intent-composer']
+    ) {
+    --tool-step: 52px;
+    --turn-gap: 8px;
   }
 }
 .battle[data-battle-root] .field [data-layer-layout='rail'] {
@@ -818,6 +838,28 @@ section.panel[data-battle-panel='orders'] {
   scrollbar-width: thin;
   scroll-padding: 6px;
 }
+/* A long invitation can leave only the edge of the GM actions visible.
+   Point down until the last row is in view, without taking map space. */
+@container battle (width < 480px) {
+  .panel[data-battle-panel='details']
+    > .body:has([data-testid='home-door-control'] details[open]) {
+    container: invitation / scroll-state;
+  }
+}
+@container invitation scroll-state(scrollable: bottom) {
+  .body::after {
+    content: '';
+    display: block;
+    position: sticky;
+    bottom: 10px;
+    margin: -10px auto 0;
+    width: 18px;
+    height: 10px;
+    background: var(--tactical-text-strong);
+    clip-path: polygon(0 20%, 10% 0, 50% 70%, 90% 0, 100% 20%, 50% 100%);
+    pointer-events: none;
+  }
+}
 .orderBody [data-testid='tactical-action-dock'] {
   max-height: none;
   overflow: visible;
@@ -904,6 +946,11 @@ section.panel[data-battle-panel='orders'] {
 }
 .controls .status strong {
   font-size: 12px;
+}
+@container battle (orientation: portrait) and (380px <= width < 768px) {
+  .battle:not([data-finished]) .controls .status strong {
+    font-size: 14px;
+  }
 }
 /* Round and phase share the first line; the goal has the second. */
 .controls .status :is([data-testid='turn-number'], strong) {

@@ -28,3 +28,31 @@ it('keeps keyboard focus on the battle menu distinct from a gold order', () => {
   expect(focus).toContain('outline: 2px solid currentColor');
   expect(focus).toContain('color: var(--tactical-text-strong)');
 });
+
+it('paints the full map targets and allows eight pixels between them on tall phones', () => {
+  const tools = read(
+    'src/components/gameplay/compactBattle/MapTools.module.css',
+  );
+  const battle = read(
+    'src/components/gameplay/compactBattle/CompactBattle.module.css',
+  );
+  expect(tools).toMatch(
+    /\.parents button,\s*\.spin button\s*\{\s*background-clip: border-box;/,
+  );
+  expect(tools).toContain('gap: var(--turn-gap, 4px)');
+  expect(battle).toMatch(
+    /@container battle [^{]*portrait[^{]*height >= 720px[^{]*\{[^}]*\.roundTools[^}]*--tool-step: 52px;/,
+  );
+  expect(battle).toMatch(/\.controls \.status strong\s*\{\s*font-size: 14px;/);
+});
+
+it('hints only at content that can still scroll below an open host invitation', () => {
+  const battle = read(
+    'src/components/gameplay/compactBattle/CompactBattle.module.css',
+  );
+  expect(battle).toContain("[data-testid='home-door-control'] details[open]");
+  expect(battle).toContain(
+    '@container invitation scroll-state(scrollable: bottom)',
+  );
+  expect(battle).toMatch(/\.body::after\s*\{[^}]*pointer-events: none;/);
+});
