@@ -273,6 +273,124 @@ describe('data import', () => {
     expect(devices(mine)).toEqual([{ proof: 'proof of mine' }]);
   });
 
+  const theirs = (sources: IExportSources) =>
+    fs.readFile(sources.databases.matches);
+  const matchIds = (userData: string) =>
+    query(
+      path.join(userData, 'matches', 'multiplayer-matches.db'),
+      "SELECT name FROM sqlite_master WHERE name = 'mp_matches'",
+    ).length === 0
+      ? []
+      : query(
+          path.join(userData, 'matches', 'multiplayer-matches.db'),
+          'SELECT match_id AS id FROM mp_matches',
+        );
+
+  it.each([
+    ['a match database', ['databases/multiplayer-matches.db'], 'atlas-match'],
+    ['no match database', [], null],
+    [
+      'only older match databases',
+      ['databases/older-matches/2.db', 'databases/older-matches/10.db'],
+      'atlas-match',
+    ],
+  ] as const)(
+    'keeps exactly this computer’s devices through a crash and a repeat with %s',
+    async (_what, names, match) => {
+      const sources = await sourcesOf(await profile('from', 'atlas', 's'));
+      const bytes = await theirs(sources);
+      await writeZip(zip, {
+        ...BASICS,
+        ...Object.fromEntries(names.map((name) => [name, bytes])),
+      });
+      const mine = await profile('mine', 'locust', 's');
+      const all = 'SELECT * FROM mp_home_devices';
+      const file = path.join(mine, 'matches', 'multiplayer-matches.db');
+      query(file, "INSERT INTO mp_home_devices VALUES ('second', 'tablet')");
+      const before = query(file, all);
+
+      for (const previous of ['first', 'second']) {
+        await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });
+        const journal = { ...(await journalFor(mine)), previous };
+        // The power goes after every single move in turn.
+        for (let cuts = 0; ; cuts += 1) {
+          let moved = false;
+          try {
+            await swapIn(mine, journal, async (source, target) => {
+              await fs.rename(source, target);
+              moved = true;
+              throw new Error('power cut');
+            });
+            expect(cuts).toBeGreaterThan(2);
+            break;
+          } catch (error) {
+            if (!moved) throw error;
+          }
+        }
+        expect(query(file, all)).toEqual(before);
+        expect(matchIds(mine)).toEqual(match ? [{ id: match }] : []);
+        expect(
+          query(
+            path.join(mine, previous, 'matches', 'multiplayer-matches.db'),
+            all,
+          ),
+        ).toEqual(before);
+      }
+    },
+  );
+
+  it('brings no device to a new computer', async () => {
+    const sources = await sourcesOf(await profile('from', 'atlas', 's'));
+    const empty = path.join(root, 'empty');
+    await fs.mkdir(empty);
+    await writeZip(zip, BASICS);
+    await stageImport(zip, stagingOf(empty), { versionRefusal: anyVersion });
+    await swapIn(empty, await journalFor(empty));
+    expect(await fs.readdir(path.join(empty, 'matches'))).toEqual([]);
+
+    await writeZip(zip, {
+      ...BASICS,
+      'databases/multiplayer-matches.db': await theirs(sources),
+    });
+    await stageImport(zip, stagingOf(empty), { versionRefusal: anyVersion });
+    await swapIn(empty, { ...(await journalFor(empty)), previous: 'second' });
+    expect(devices(empty)).toEqual([]);
+  });
+
+  it('makes no match database for a computer without remembered devices', async () => {
+    await writeZip(zip, BASICS);
+    const mine = await profile('mine', 'locust', 's');
+    query(
+      path.join(mine, 'matches', 'multiplayer-matches.db'),
+      'DELETE FROM mp_home_devices',
+    );
+    await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });
+    await swapIn(mine, await journalFor(mine));
+    expect(await fs.readdir(path.join(mine, 'matches'))).toEqual([]);
+  });
+
+  it('changes no device when an import without matches is refused or undone', async () => {
+    const mine = await profile('mine', 'locust', 's');
+    const live = async () => ({
+      ...(await snapshot(path.join(mine, 'data'))),
+      ...(await snapshot(path.join(mine, 'matches'))),
+    });
+    const before = await live();
+    await writeZip(zip, BASICS);
+    await expect(
+      stageImport(zip, stagingOf(mine), {
+        versionRefusal: async () => 'too new',
+      }),
+    ).rejects.toThrow('too new');
+    expect(await live()).toEqual(before);
+
+    await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });
+    const journal = await journalFor(mine);
+    await swapIn(mine, journal);
+    await swapBack(mine, journal);
+    expect(await live()).toEqual(before);
+  });
+
   it('leaves out the devices that an older app kept in its export', async () => {
     const from = await profile('from', 'atlas', 'secret');
     const sources = await sourcesOf(from);

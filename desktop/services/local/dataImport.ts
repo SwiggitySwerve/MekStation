@@ -80,11 +80,12 @@ export async function stageImport(
   { versionRefusal, freeBytes = diskFree }: IStageImportOptions,
 ): Promise<IStagedImport> {
   await fs.rm(staging, { recursive: true, force: true });
-  // The data folder is replaced even when the export holds nothing for it.
-  await fs.mkdir(path.join(staging, STAGED_FILES, 'data'), {
-    recursive: true,
-    mode: 0o700,
-  });
+  // Both folders are replaced even when the export holds nothing for them.
+  for (const file of [MAIN_DB, MATCHES_DB])
+    await fs.mkdir(path.dirname(path.join(staging, STAGED_FILES, file)), {
+      recursive: true,
+      mode: 0o700,
+    });
   try {
     const entries = await readZipEntries(zip);
     const targets = plannedTargets(entries);

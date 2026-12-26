@@ -229,15 +229,15 @@ export function carryOverSecrets(replaced: string, imported: string): void {
         .prepare('SELECT name FROM pragma_table_info(?, ?)')
         .all(table, schema)
         .map((row) => String(row.name));
-    // These local tables may not exist yet in an older export.
-    const localTables = database
+    // The server creates this table at the first use of an identity.
+    const identities = database
       .prepare(
         `SELECT sql FROM before.sqlite_master
-         WHERE type = 'table' AND name IN ('vault_identities', 'mp_home_devices')
+         WHERE name = 'vault_identities'
            AND name NOT IN (SELECT name FROM main.sqlite_master)`,
       )
-      .all();
-    for (const table of localTables) database.exec(String(table.sql));
+      .get();
+    if (identities) database.exec(String(identities.sql));
     for (const [table, restore] of Object.entries(RESTORES)) {
       const shared = columns('before', table).filter((name) =>
         columns('main', table).includes(name),
@@ -277,15 +277,81 @@ const RESTORES: Readonly<Record<string, (columns: string) => string>> = {
   mp_away_games: (columns) =>
     `INSERT OR REPLACE INTO main.mp_away_games (${columns})
      SELECT ${columns} FROM before.mp_away_games`,
-  mp_home_devices: (columns) =>
-    `INSERT OR REPLACE INTO main.mp_home_devices (${columns})
-     SELECT ${columns} FROM before.mp_home_devices`,
   // Only for games the imported data holds.
   mp_home_guests: (columns) =>
     `INSERT OR IGNORE INTO main.mp_home_guests (${columns})
      SELECT ${columns} FROM before.mp_home_guests
      WHERE match_id IN (SELECT match_id FROM main.mp_matches)`,
 };
+
+/** Tables whose rows belong to this computer alone, whatever a file holds. */
+export const LOCAL_DEVICES = ['mp_home_devices'];
+
+export function holdsRows(file: string, tables: readonly string[]): boolean {
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    const present = db.prepare(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+    );
+    return tables.some(
+      (table) =>
+        present.get(table) &&
+        db.prepare(`SELECT 1 FROM ${table} LIMIT 1`).get(),
+    );
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Replaces the rows of these tables in an imported database with the ones of
+ * this computer, or with none. Safe to run again after a crash. It brings over
+ * a missing table with its indexes. An altered file can also hold triggers that
+ * write such rows. The app has none, so they are removed first.
+ */
+export function restoreLocalRows(
+  replaced: string | null,
+  imported: string,
+  tables: readonly string[],
+): void {
+  const db = new DatabaseSync(imported, { enableForeignKeyConstraints: false });
+  try {
+    if (replaced) db.prepare('ATTACH DATABASE ? AS before').run(replaced);
+    db.exec('BEGIN');
+    for (const table of tables) {
+      const triggers = db
+        .prepare(
+          `SELECT name FROM main.sqlite_master
+           WHERE type = 'trigger' AND instr(lower(sql), ?)`,
+        )
+        .all(table);
+      for (const { name } of triggers)
+        db.exec(`DROP TRIGGER main."${String(name).replace(/"/g, '""')}"`);
+    }
+    for (const table of tables) {
+      const present = db
+        .prepare(
+          "SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = ? COLLATE NOCASE",
+        )
+        .get(table);
+      if (present) db.exec(`DELETE FROM main.${table}`);
+      if (!replaced) continue;
+      const schema = db
+        .prepare(
+          `SELECT sql FROM before.sqlite_master
+           WHERE tbl_name = ? AND type IN ('table', 'index') AND sql IS NOT NULL
+           ORDER BY type = 'index'`,
+        )
+        .all(table);
+      if (!schema.length) continue;
+      if (!present) for (const row of schema) db.exec(String(row.sql));
+      db.exec(`INSERT INTO main.${table} SELECT * FROM before.${table}`);
+    }
+    db.exec('COMMIT');
+  } finally {
+    db.close();
+  }
+}
 
 /**
  * Copies a database that may be open and in use, with SQLite's own backup so

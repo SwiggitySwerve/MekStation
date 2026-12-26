@@ -458,3 +458,35 @@ describe('first use on copies of a saved battle and its journal', () => {
     expect(backups()).toHaveLength(1);
   });
 });
+
+it('opens a match database that an import made only for the remembered devices', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'home-devices-only-'));
+  const file = path.join(folder, 'multiplayer-matches.db');
+  try {
+    const whole = new Database(':memory:');
+    const book = new SqliteHomeGuestBook(whole);
+    await book.prepareDevices();
+    const device = book.allow('browser', proof, 'Bea');
+    const { sql } = whole
+      .prepare("SELECT sql FROM sqlite_master WHERE name = 'mp_home_devices'")
+      .get() as { sql: string };
+    const row = whole.prepare('SELECT * FROM mp_home_devices').raw().get();
+    whole.close();
+    const imported = new Database(file);
+    imported.exec(sql);
+    imported
+      .prepare('INSERT INTO mp_home_devices VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(...(row as unknown[]));
+    imported.close();
+
+    const store = new DurableMatchStore({ path: file });
+    try {
+      expect(store.homeGuests.devices()).toEqual([device]);
+      expect(store.homeGuests.device('browser', proof)).toEqual(device);
+    } finally {
+      store.close();
+    }
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
