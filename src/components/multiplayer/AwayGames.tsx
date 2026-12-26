@@ -38,10 +38,18 @@ const URL_PATH = '/api/multiplayer/away-games';
 const REFRESH_MS = 5000;
 const CHECK_MS = 2000;
 const SHOWN = 5;
-const joinTime = new Intl.DateTimeFormat('en-US', {
-  dateStyle: 'medium',
-  timeStyle: 'medium',
-});
+/** A short local join time. The year appears only when it is not this one. */
+function joinTime(joined: Date): string {
+  return joined.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    ...(joined.getFullYear() !== new Date().getFullYear() && {
+      year: 'numeric',
+    }),
+  });
+}
 type Entry = IAwayGame | 'different' | 'draft' | null;
 
 /** Keep newest first within each group, with playable games ahead of history. */
@@ -57,8 +65,7 @@ const status: Record<AwayGameState, React.ReactElement> = {
   following: (
     <p className="text-text-theme-secondary">
       <LogSign icon="network" word="Home Network." title="Home Network" />{' '}
-      <span>Host responded for this saved game.</span> You may need approval
-      again.
+      <span>Host responded.</span> You may need approval again.
     </p>
   ),
   'needs-code': (
@@ -98,12 +105,10 @@ function seatLabel(
   if (sameKind.length === 1) return { label: kind };
   if (sameKind.length === 2) {
     const other = sameKind[0] === game ? sameKind[1] : sameKind[0];
-    const here = Date.parse(game.joinedAt);
-    const there = Date.parse(other.joinedAt);
-    if (
-      Number.isFinite(here - there) &&
-      joinTime.format(here) !== joinTime.format(there)
-    )
+    const [here, there] = [game, other].map(({ joinedAt }) =>
+      Math.floor(Date.parse(joinedAt) / 1000),
+    );
+    if (Number.isFinite(here - there) && here !== there)
       return {
         label: `${kind} ${here > there ? 2 : 1}`,
         order: here > there ? 'Joined Later' : 'Joined Earlier',
@@ -364,6 +369,12 @@ export function AwayGames({
   const mismatch = selected && formError === DIFFERENT_GAME;
   const wrongSeat =
     mismatch && listed ? seatLabel(listed, games)?.label : undefined;
+  // The host sees neither the guest's battle numbers nor the earlier advice.
+  const chosenAt = selected && new Date(selected.joinedAt);
+  const problem =
+    mismatch && retried && chosenAt && Number.isFinite(chosenAt.getTime())
+      ? `Ask the host to open the ${selected.kind} you joined ${joinTime(chosenAt)}.`
+      : formError;
   const warning = retried ? 'Still a Different Game' : 'Check the Game';
   const advice = requestOnly
     ? 'Ask again when the host has opened the game you chose.'
@@ -391,7 +402,7 @@ export function AwayGames({
         : 'Open the host’s game page in a browser and request a seat move.'
       : selected
         ? 'Check the address under Home Network on the host’s screen.'
-        : 'Find the address and code under Home Network on your friend’s computer.';
+        : 'The address and code are under the host’s Home Network.';
   const explainRequest = !requestOnly && !formError && !lacksPassword;
   const progress = retried ? 'Retrying…' : 'Joining…';
   const retryCode = !requestOnly && mismatch && !retryAsk;
@@ -403,13 +414,13 @@ export function AwayGames({
       : 'home-source';
   const multiple = active > 1;
   const folded = hasReturn && !entry && !formError;
-  const fresh =
-    entry === 'different' ? 'Join With Another Invitation' : undefined;
+  const fresh = entry === 'different' ? 'New Invitation' : undefined;
   const title = selected ? `Return as ${selected.displayName}` : fresh;
   const savedFirst = hasReturn && !title && !waiting && !formError;
   const formTitle =
-    title ?? (savedFirst && !folded ? 'Another Invitation' : undefined);
-  const checkName = fresh && 'Check your name.';
+    title ?? (savedFirst && !folded ? 'New Invitation' : undefined);
+  const checkName =
+    fresh && typed.name === undefined ? 'Check your name.' : undefined;
   const ready = form.address.trim() && form.name.trim() && form.code.trim();
   const required = form.address.trim()
     ? 'An invitation code is required.'
@@ -421,6 +432,7 @@ export function AwayGames({
   }, [joining, onJoiningChange]);
   const homePrimary = !secondary && (hasReturn || joining);
   const askPrimary =
+    canAsk &&
     homePrimary &&
     (requestProblem || !hasReturn || multiple || Boolean(title)) &&
     !codeFirst &&
@@ -470,6 +482,8 @@ export function AwayGames({
   const current = listed ?? selected;
   const editing = current?.state === 'needs-code' ? current : null;
   const others = games.filter((game) => game.matchId !== editing?.matchId);
+  // Said once: below the saved games, or with the form when there are none.
+  const copyBelowSaved = hasReturn && others.length > 0;
   const listId = useId();
   const primary = savedFirst && !multiple && !secondary && !joinPrimary;
   function savedGame(game: IAwayGame, index?: number): React.ReactElement {
@@ -488,25 +502,17 @@ export function AwayGames({
         : 'Enter Code';
     const label = distinction ? `${action} · ${distinction.label}` : action;
     const actionable = !inForm && (open || state === 'needs-code');
-    const compact = title && !distinction && actionable;
     const details =
-      title && state === 'needs-code' ? (
-        <p className="text-amber-400">{invitation}</p>
-      ) : (
-        status[state]
-      );
-    const actionButton = actionable && (
-      <Button
-        className="scroll-mb-24"
-        type="button"
-        variant={primary ? 'primary' : 'secondary'}
-        fullWidth
-        disabled={busy}
-        aria-describedby={compact ? `${id}-status ${id}` : id}
-        onClick={() => returnTo(game)}
-      >
-        {busy && sameGame ? 'Opening…' : label}
-      </Button>
+      title && state === 'needs-code' ? <p>{invitation}</p> : status[state];
+    const kind = LOG_KINDS[game.kind].word;
+    const saved = state === 'finished' ? 'Played' : title ? 'Saved' : 'Return';
+    const battle = distinction?.label ?? (title && kind);
+    const heading = `${battle ? `${battle} · ` : ''}${saved} as ${name}`;
+    const time = Number.isFinite(joined.getTime()) && (
+      <time dateTime={game.joinedAt}>
+        {distinction?.order ? '' : 'Joined '}
+        {joinTime(joined)}
+      </time>
     );
     return (
       <Row
@@ -515,40 +521,31 @@ export function AwayGames({
         className={inForm ? 'space-y-1' : 'space-y-2 py-2 first:pt-0 last:pb-0'}
       >
         <Notice tone="warning">{sameGame && error}</Notice>
-        {compact && <div id={`${id}-status`}>{details}</div>}
-        {compact && actionButton}
         <div id={id} className="space-y-1">
-          {!inForm && !compact && (
-            <h3 className="text-text-theme-primary text-base font-semibold">
-              {distinction && <>{distinction.label} · </>}
-              {state === 'finished'
-                ? 'Played'
-                : title
-                  ? 'Saved'
-                  : 'Return'} as{' '}
-              {name}
-            </h3>
-          )}
-          <p className={savedFirst && !multiple ? 'text-base' : undefined}>
-            <KindSign
-              kind={game.kind}
-              word={distinction ? '' : undefined}
-              title={LOG_KINDS[game.kind].word}
-            />{' '}
-            {inForm && distinction && (
-              <strong className="text-text-theme-primary mr-2">
-                {distinction.label}
-              </strong>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+            {inForm ? (
+              distinction && (
+                <strong className="text-text-theme-primary">
+                  {distinction.label}
+                </strong>
+              )
+            ) : (
+              <h3 className="text-text-theme-primary text-base font-semibold">
+                {heading}
+              </h3>
             )}
-            Host at {game.address}
-          </p>
-          {(multiple || inForm) && Number.isFinite(joined.getTime()) && (
-            <time className="block" dateTime={game.joinedAt}>
-              <span>{distinction?.order ?? 'Joined'}</span>{' '}
-              {joinTime.format(joined)}
-            </time>
-          )}
-          {!inForm && !compact && details}
+            {distinction?.order && <span>{distinction.order}</span>}
+          </div>
+          <div
+            className={`flex flex-wrap gap-x-2 ${savedFirst && !multiple ? 'text-base' : ''}`}
+          >
+            <p>
+              <KindSign kind={game.kind} word="" title={kind} /> Host at{' '}
+              {game.address}
+            </p>
+            {time}
+          </div>
+          {!inForm && details}
         </div>
         {state !== 'finished' && savedBattles > 0 && (
           <p>
@@ -567,7 +564,19 @@ export function AwayGames({
             Read the Campaign
           </Link>
         )}
-        {!compact && actionButton}
+        {actionable && (
+          <Button
+            className="scroll-mb-24"
+            type="button"
+            variant={primary ? 'primary' : 'secondary'}
+            fullWidth
+            disabled={busy}
+            aria-describedby={id}
+            onClick={() => returnTo(game)}
+          >
+            {busy && sameGame ? 'Opening…' : label}
+          </Button>
+        )}
       </Row>
     );
   }
@@ -585,7 +594,7 @@ export function AwayGames({
       >
         {others.map(savedGame)}
       </ul>
-      {games[0]?.state === 'following' && (
+      {copyBelowSaved && (
         <p>A copy of each battle is kept here once it is over.</p>
       )}
     </>
@@ -610,7 +619,7 @@ export function AwayGames({
       {explainRequest &&
         (canAsk
           ? ' Ask to join without a code.'
-          : ' Enter the address and your name to see Ask to Join.')}
+          : ' To ask, enter the address and your name.')}
     </p>
   );
   const retryCondition = (
@@ -618,9 +627,9 @@ export function AwayGames({
       Retry when the host confirms.
     </strong>
   );
-  const request = canAsk && (
+  const request = !lacksPassword && (
     <>
-      {asksPassword && (
+      {canAsk && asksPassword && (
         <Input
           variant="compact"
           type="password"
@@ -637,7 +646,7 @@ export function AwayGames({
         fullWidth
         ref={askButton}
         variant={askPrimary ? 'primary' : 'secondary'}
-        disabled={busy}
+        disabled={busy || !canAsk}
         aria-describedby={instructions}
         onClick={() => {
           setRetried(Boolean(mismatch));
@@ -672,7 +681,7 @@ export function AwayGames({
           <Notice tone="warning" title={mismatch ? warning : undefined}>
             <div id="home-error">
               {wrongSeat && <strong>{wrongSeat}. </strong>}
-              <span>{formError}</span>
+              <span>{problem}</span>
               {mismatch && !listed && (
                 <p>
                   This game is no longer listed. Retry keeps the selected game.
@@ -738,7 +747,7 @@ export function AwayGames({
                   ref={addressField}
                   label="Address"
                   aria-describedby="home-source"
-                  placeholder="Example: 192.168.1.20:3816"
+                  placeholder="Example: 192.168.1.20"
                   maxLength={60}
                   {...field('address')}
                 />
@@ -797,8 +806,7 @@ export function AwayGames({
                     </span>
                   )}{' '}
                 The game opens in your browser.
-                {games[0]?.state !== 'following' &&
-                  ' A copy of each battle stays here.'}
+                {!copyBelowSaved && ' A copy of each battle stays here.'}
               </p>
             </form>
           </>

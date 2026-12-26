@@ -162,7 +162,7 @@ it('leads with the saved seat and opens it without using the device name or a co
     within(first).getByRole('heading', { name: 'Return as Robin' }),
   ).toBeVisible();
   expect(first).toHaveTextContent(game.address);
-  expect(first).toHaveTextContent('Host responded for this saved game.');
+  expect(first).toHaveTextContent('Host responded.');
   expect(first).toHaveTextContent('You may need approval again.');
   expect(first).not.toHaveTextContent(/no code needed|remembered/i);
   expect(
@@ -192,9 +192,8 @@ it.each(['following', 'needs-code'] as const)(
   async (state) => {
     games = [{ ...game, state }];
     render(<AwayGames />);
-    expect(await screen.findByText(/Host at 192.168.1.20/)).toHaveClass(
-      'text-base',
-    );
+    const host = await screen.findByText(/Host at 192.168.1.20/);
+    expect(host.closest('.text-base')).not.toBeNull();
     if (state === 'needs-code')
       expect(
         screen.getByText(/Ask the host for a new Home Network code/),
@@ -318,10 +317,11 @@ it('puts the mismatch before retry and switching, even if the saved row disappea
   await waitFor(() => expect(posted).toHaveLength(2));
   expect(posted[1]).toMatchObject({ returnMatchId: 'chosen', name: 'Robin' });
   expect(window.open).not.toHaveBeenCalled();
-  await screen.findByText(/The host has a different game open/);
+  await screen.findByText(/Ask the host to open the battle you joined Dec 24/);
+  expect(screen.queryByText(/The host has a different game open/)).toBeNull();
   fireEvent.click(other);
   expect(
-    screen.getByRole('heading', { name: 'Join With Another Invitation' }),
+    screen.getByRole('heading', { name: 'New Invitation' }),
   ).toAppearBefore(code);
   expect(screen.getByLabelText('Address')).toHaveFocus();
   expect(screen.getByLabelText('Address')).toHaveValue('');
@@ -460,7 +460,7 @@ it('keeps a single return primary and offers a separate fresh invitation without
     screen.getByRole('button', { name: 'Join a Different Game by Invitation' }),
   );
   const form = screen.getByRole('form', {
-    name: 'Join With Another Invitation',
+    name: 'New Invitation',
   });
   expect(within(form).getByLabelText('Address')).toHaveFocus();
   expect(within(form).getByLabelText('Your Name')).toHaveValue('Dana');
@@ -496,12 +496,8 @@ it('explains the filled code after a mismatch and reports a failed retry without
   const alternative = screen.getByRole('button', {
     name: 'Open as Blair',
   });
-  expect(
-    screen.getByText('Host responded for this saved game.'),
-  ).toAppearBefore(alternative);
-  expect(alternative).toHaveAccessibleDescription(
-    /Host responded for this saved game.*Host at/,
-  );
+  expect(screen.getByText('Host responded.')).toAppearBefore(alternative);
+  expect(alternative).toHaveAccessibleDescription(/Host at.*Host responded/);
   expect(retry).toHaveAccessibleDescription(/retry when the host confirms/i);
   fireEvent.click(retry);
   expect(await screen.findByText('Still a Different Game')).toBeVisible();
@@ -516,7 +512,7 @@ it('explains the filled code after a mismatch and reports a failed retry without
   expect(posted[2]).toEqual({ matchId: 'other' });
 });
 
-it('keeps the selected campaign details with its form and the other saved action before its details', async () => {
+it('keeps the selected campaign details with its form and names the other saved battle before its action', async () => {
   games = [
     {
       ...game,
@@ -553,10 +549,11 @@ it('keeps the selected campaign details with its form and the other saved action
   const saved = screen.getByRole('heading', { name: 'Saved Games' });
   const open = screen.getByRole('button', { name: 'Open as Blair' });
   expect(saved).toAppearBefore(open);
-  expect(open).toAppearBefore(screen.getByText(/Dec 25/));
-  expect(open).toHaveAccessibleDescription(
-    /Host responded for this saved game/,
-  );
+  expect(
+    screen.getByRole('heading', { name: 'Battle · Saved as Blair' }),
+  ).toAppearBefore(open);
+  expect(screen.getByText(/Dec 25/)).toAppearBefore(open);
+  expect(open).toHaveAccessibleDescription(/Host responded/);
   expect(
     screen.getByRole('list', { name: 'Games You Joined' }).children,
   ).toHaveLength(1);
@@ -572,18 +569,18 @@ it('labels another invitation and keeps both saved choices available under the n
   fireEvent.click(
     await screen.findByRole('button', { name: /Join a Different Game/ }),
   );
-  expect(
-    screen.getByRole('heading', { name: /another invitation/i }),
-  ).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'New Invitation' })).toBeVisible();
   expect(screen.getByLabelText('Your Name')).toHaveAccessibleDescription(
     /check your name/i,
   );
   expect(screen.getByLabelText('Your Name')).toHaveValue('Dana');
   const join = screen.getByRole('button', { name: 'Join With Code' });
   expect(join).toHaveAccessibleDescription(/address and code are required/i);
-  expect(screen.queryByRole('button', { name: 'Ask to Join' })).toBeNull();
-  expect(screen.getByLabelText('Address')).toHaveAccessibleDescription(
-    /enter the address and your name to see Ask to Join/i,
+  const ask = screen.getByRole('button', { name: 'Ask to Join' });
+  expect(ask).toBeDisabled();
+  expect(ask).not.toHaveClass('bg-accent');
+  expect(ask).toHaveAccessibleDescription(
+    /to ask, enter the address and your name/i,
   );
   expect(join).not.toHaveClass('bg-accent');
   const saved = screen.getByRole('heading', { name: 'Saved Games' });
@@ -596,10 +593,12 @@ it('labels another invitation and keeps both saved choices available under the n
     /Ask the host for a new Home Network code/,
   );
   expect(invitation).toAppearBefore(robin);
-  expect(robin).toHaveAccessibleDescription(/Home Network code.*Host at/);
-  expect(robin).toAppearBefore(
+  // The reminder is a fact beside the action, not a second warning.
+  expect(invitation).not.toHaveClass('text-amber-400');
+  expect(robin).toHaveAccessibleDescription(/Host at.*Home Network code/);
+  expect(
     within(screen.getByTestId('away-game-match-1')).getByText(/Host at/),
-  );
+  ).toAppearBefore(robin);
   fireEvent.click(robin);
   expect(screen.getByLabelText('Your Name')).toHaveValue('Robin');
   expect(screen.getByLabelText('Invitation Code')).toHaveFocus();
@@ -763,7 +762,7 @@ function askToJoin(): void {
     target: { value: 'Robin' },
   });
   fireEvent.change(address, { target: { value: '8.8.8.8' } });
-  expect(screen.queryByRole('button', { name: 'Ask to Join' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Ask to Join' })).toBeDisabled();
   fireEvent.change(address, { target: { value: '192.168.1.20' } });
   fireEvent.click(screen.getByRole('button', { name: 'Ask to Join' }));
 }
@@ -1185,5 +1184,49 @@ it.each([
     expect(useIdentityStore.getState().publicIdentity?.displayName).toBe(
       displayName,
     );
+  },
+);
+
+it('drops the name reminder once the guest has typed a name for a new invitation', async () => {
+  useIdentityStore.setState({ suggestedName: 'Dana' });
+  games = [game];
+  render(<AwayGames />);
+  fireEvent.click(
+    await screen.findByRole('button', { name: /Join a Different Game/ }),
+  );
+  expect(screen.getByText('Check your name.')).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Your Name'), {
+    target: { value: 'Robin' },
+  });
+  expect(screen.queryByText('Check your name.')).toBeNull();
+});
+
+it.each([
+  ['this year', new Date().getFullYear(), false],
+  ['an earlier year', new Date().getFullYear() - 1, true],
+] as const)(
+  'dates a single saved battle joined in %s without seconds',
+  async (_, year, showsYear) => {
+    games = [{ ...game, joinedAt: `${year}-06-15T12:00:07.000Z` }];
+    render(<AwayGames />);
+    const time = await screen.findByText(/Jun 15/);
+    expect(time).toHaveAttribute('datetime', games[0].joinedAt);
+    expect(time.textContent?.includes(String(year))).toBe(showsYear);
+    expect(time).not.toHaveTextContent(/:\d\d:/);
+  },
+);
+
+it.each(['other', 'edited'] as const)(
+  'says once that battles are copied here when the %s game is saved',
+  async (which) => {
+    games = [
+      { ...game, state: 'needs-code' },
+      ...(which === 'other'
+        ? [{ ...game, matchId: 'other', displayName: 'Blair' }]
+        : []),
+    ];
+    render(<AwayGames />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Enter Code/ }));
+    expect(screen.getAllByText(/copy of each battle/i)).toHaveLength(1);
   },
 );
