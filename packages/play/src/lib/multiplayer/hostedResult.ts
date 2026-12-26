@@ -54,8 +54,9 @@ export function hostedResultOptions(
   return {
     both,
     speaksFor,
-    // Only the host may use this exception, in open play against the computer.
-    alone: !hidden && !both && (mission || sides.length === 1),
+    // New hidden missions require a nondeploying host at launch. Existing
+    // missions still need their host to rule against the computer.
+    alone: mission || (!hidden && !both && sides.length === 1),
   };
 }
 
@@ -83,7 +84,14 @@ export function currentProposalNumber({
   events,
 }: IGameSession): number {
   const claim = currentState.victoryProposal;
-  if (!claim) return 0;
+  return claim ? proposalCount(events, claim) : 0;
+}
+
+/** Old, unmarked draw orders may answer any earlier draw from the other side. */
+export function proposalCount(
+  events: IGameSession['events'],
+  claim: IVictoryProposalChangedPayload,
+): number {
   let number = 0;
   for (const event of events) {
     if (event.type !== GameEventType.VictoryProposalChanged) continue;

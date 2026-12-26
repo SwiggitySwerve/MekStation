@@ -363,3 +363,89 @@ it('still takes a claim and agreement after reopening a record without seats', a
   expect(refusals(await say('guest', 'opponent', 'draw'))).toEqual([]);
   expect(await endings()).toHaveLength(1);
 });
+
+it('refuses an unmarked draw answer between withdrawal and a repeated proposal', async () => {
+  await open({ versus: true, authority: false });
+  _setCombatJournalAuthorityModeForTests('enabled');
+  await battle.restart();
+  await battle.join('host');
+  await battle.join('guest');
+  expect(battle.host.isJournalAuthorityEnabled()).toBe(false);
+  expect(refusals(await say('host', 'player', 'draw'))).toEqual([]);
+  expect(refusals(await say('host', 'player', null))).toEqual([]);
+  await battle.restart();
+  await battle.join('host');
+  await battle.join('guest');
+  const late = await battle.host.handleIntent(
+    {
+      kind: 'Intent',
+      ts: new Date().toISOString(),
+      matchId: battle.host.matchId,
+      playerId: 'guest',
+      intentId: 'old-agree',
+      intent: { kind: 'DeclareResult', side: 'opponent', winner: 'draw' },
+    },
+    'guest-connection',
+    'guest',
+    'socket',
+  );
+  expect(refusals(late)).toHaveLength(1);
+  expect(battle.state.victoryProposal).toBeUndefined();
+  expect(refusals(await say('host', 'player', 'draw'))).toEqual([]);
+  expect(battle.state.victoryProposal).toEqual({
+    by: 'player',
+    winner: 'draw',
+  });
+  expect(await endings()).toHaveLength(0);
+});
+
+it('distinguishes a fresh draw offer from an answer even when both players propose', async () => {
+  await open({ versus: true, authority: false });
+  expect(refusals(await say('host', 'player', 'draw'))).toEqual([]);
+  const offer = {
+    kind: 'DeclareResult',
+    side: 'opponent',
+    winner: 'draw',
+    answer: false,
+  } as const;
+  expect(refusals(await battle.order('guest', offer))).toHaveLength(1);
+  expect(await endings()).toHaveLength(0);
+  expect(refusals(await say('host', 'player', null))).toEqual([]);
+  expect(refusals(await battle.order('guest', offer))).toEqual([]);
+  expect(battle.state.victoryProposal).toEqual({
+    by: 'opponent',
+    winner: 'draw',
+  });
+  expect(refusals(await say('host', 'player', 'draw'))).toEqual([]);
+  expect(await endings()).toHaveLength(1);
+});
+
+it.each([true, false])(
+  'preserves the host’s ruling in an existing hidden co-op mission, journal=%s',
+  async (authority) => {
+    battle = await CrewBattle.open({
+      authority,
+      meta: (meta) => ({
+        ...meta,
+        config: {
+          ...meta.config,
+          customObjective: 'Hold the gate.',
+          fogOfWar: true,
+        },
+      }),
+    });
+    _setCombatJournalAuthorityModeForTests('enabled');
+    await battle.restart();
+    for (const id of ['host', 'guest', 'ally']) await battle.join(id);
+    expect(battle.host.isJournalAuthorityEnabled()).toBe(authority);
+    expect(refusals(await say('guest', undefined, 'player'))).toHaveLength(1);
+    expect(refusals(await say('host', undefined, 'player'))).toEqual([]);
+    expect(battle.state.result).toMatchObject({
+      winner: 'player',
+      reason: 'objective',
+    });
+    await battle.restart();
+    expect(battle.state.result?.winner).toBe('player');
+    expect(await endings()).toHaveLength(1);
+  },
+);

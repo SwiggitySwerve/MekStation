@@ -77,6 +77,7 @@ export function networkedResultControls({
         declareResultIntent(playerId, {
           side: `${speaker}`,
           winner: winner === null ? null : `${winner}`,
+          ...(!answer && winner === 'draw' && { answer: false }),
           ...(answer &&
             winner !== null && {
               answer: true as const,

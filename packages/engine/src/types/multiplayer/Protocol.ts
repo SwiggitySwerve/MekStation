@@ -419,8 +419,8 @@ export const GmCorrectionIntentSchema = z.object({
 /** A custom objective's result (`objectives/customVictory.ts`). */
 export const DeclareResultIntentSchema = z.object({
   kind: z.literal('DeclareResult'),
-  /** An Agree must still match the proposal. Older guests omit this flag. */
-  answer: z.literal(true).optional(),
+  /** True answers a claim, false offers a draw. Older guests omit this flag. */
+  answer: z.boolean().optional(),
   /** Which occurrence of this side's claim the other side agreed to. */
   proposalNumber: z.number().int().positive().optional(),
   /** The side answering. Absent: a game master's ruling, or one person alone. */

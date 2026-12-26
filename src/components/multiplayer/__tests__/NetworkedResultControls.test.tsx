@@ -78,3 +78,57 @@ it('keeps surrender separate from an answer to a proposal', () => {
   expect(screen.getByRole('button', { name: 'Your Side Won' })).toBeEnabled();
   expect(screen.queryByRole('button', { name: 'Enemy Won' })).toBeNull();
 });
+
+it('marks a new draw proposal so it cannot answer a simultaneous offer', () => {
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.open = false;
+  };
+  const send = show(['host', 'guest'], Player, false);
+  fireEvent.click(screen.getByRole('button', { name: 'Draw' }));
+  fireEvent.click(screen.getByTestId('declare-result-draw-confirm'));
+  expect(toServerIntent(send.mock.calls[0][0])).toEqual({
+    kind: 'DeclareResult',
+    side: 'player',
+    winner: 'draw',
+    answer: false,
+  });
+});
+
+it('offers the host a ruling in an already running hidden co-op mission', () => {
+  const session = startGame(
+    createGameSession(
+      {
+        mapRadius: 8,
+        turnLimit: 20,
+        victoryConditions: ['custom:Hold the gate.'],
+        optionalRules: [],
+        fogOfWar: true,
+      },
+      [pilot('a', Player), pilot('b', Opponent)],
+    ),
+    Player,
+  );
+  const controls = networkedResultControls({
+    session,
+    playerId: 'host',
+    side: Player,
+    seats: [],
+    mission: true,
+    enabled: true,
+    onSend: jest.fn(),
+  });
+  render(
+    <>
+      {controls.ruling}
+      {controls.claim}
+    </>,
+  );
+  const ruling = screen.getByText('Declare Result as Game Master');
+  expect(ruling).toBeVisible();
+  fireEvent.click(ruling);
+  expect(screen.getByTestId('ruling-player')).toBeEnabled();
+  expect(screen.queryByTestId('declare-result')).toBeNull();
+});

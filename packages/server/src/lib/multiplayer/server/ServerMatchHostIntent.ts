@@ -21,6 +21,7 @@ import type {
 import {
   currentProposalNumber,
   hostedResultOptions,
+  proposalCount,
 } from '@/lib/multiplayer/hostedResult';
 import {
   AuthorizedViewerError,
@@ -55,7 +56,7 @@ import {
   mayCommandUnit,
   teammateStillFights,
 } from '@/lib/multiplayer/unitCommand';
-import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
+import { GameSide, GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 import {
   intentHasForbiddenDiceField,
   nowIso,
@@ -744,7 +745,7 @@ async function refuseForeignUnitCommand(
       hidden: meta.config.fogOfWar,
     });
     if (side === undefined) {
-      if (intent.answer || proposalNumber !== undefined)
+      if (intent.answer !== undefined || proposalNumber !== undefined)
         return refuse('no-matching-claim');
       return hostsAsWatcher(meta, verifiedPrincipalId) ||
         (options.alone && verifiedPrincipalId === meta.hostPlayerId)
@@ -760,6 +761,7 @@ async function refuseForeignUnitCommand(
     const claim = session.currentState.victoryProposal;
     const agrees = claim && claim.by !== side && claim.winner === winner;
     if (agrees) {
+      if (intent.answer === false) return refuse('proposal-already-open');
       // Older guests quote only the viewer head, checked at admission.
       // With neither reference only the first such claim is unambiguous.
       if (proposalNumber === undefined && ctx.viewerHead) return null;
@@ -776,6 +778,22 @@ async function refuseForeignUnitCommand(
       (winner !== null && winner !== 'draw' && winner !== side)
     )
       return refuse('no-matching-claim');
+    // Before viewer heads, an old Agree sent after a draw was withdrawn
+    // looks exactly like a fresh draw offer. Never open a reverse claim
+    // that would let a retry of the original offer settle the battle.
+    if (
+      winner === 'draw' &&
+      intent.answer === undefined &&
+      !ctx.viewerHead &&
+      proposalCount(session.events, {
+        by: side === GameSide.Player ? GameSide.Opponent : GameSide.Player,
+        winner,
+      }) > 0
+    )
+      return refuse(
+        'no-matching-claim',
+        'That draw offer changed. Reload the battle to propose a draw.',
+      );
     if (winner === null) return null;
     return options.both
       ? null
