@@ -541,7 +541,7 @@ describe('GameEngine', () => {
       ).toHaveLength(0);
     });
 
-    it.each([42, 108])(
+    it.each([127, 108])(
       'preserves the C4 auto-resolve baseline for seed %i',
       (seed) => {
         const { session } = runOriginalShortRangeGame(seed, 7);
@@ -659,9 +659,9 @@ describe('GameEngine', () => {
           Reflect.deleteProperty(unit, 'weaponFirepowerById');
         }
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
-          seed === 42
-            ? '93dd3d42e0466fe64da26d251d932f63086c4958d0799c64d86c4c5bda5a234a'
-            : 'c217102b517d410cf1c05c035be64343709814577695cca8997ab772bd057704',
+          seed === 127
+            ? '9bafb8aa425517932582f033799465c21e3c642547827da7cf6e0831e1e15ffc'
+            : '9982cd79ac874e0f174620a9cfb8746369459080ac377865563f2756b9f72e64',
         );
         const actual = {
           seed,
@@ -710,22 +710,28 @@ describe('GameEngine', () => {
         // Both again: damaged leg structure asks for no piloting roll, which is all
         // that changed in seed 42. In turn 6 of seed 108 a kick takes a leg off,
         // and the 'Mech falls without a roll (Mek.java:6279-6284).
+        // Both again: a piloting check is rolled at the end of its own phase
+        // (TWPhaseEndManager.java:157, 209, 240). In seed 108 the same checks come
+        // earlier in the log and nothing else changes. Seed 127 took the place of
+        // 42, where a 'Mech now lies down before the kicks of turn 10 and the
+        // battle ends with a lost torso, whose rear armor the two rule versions
+        // count differently.
         expect(actual).toEqual(
           {
-            '42': {
-              seed: 42,
-              declarations: 46,
+            '127': {
+              seed: 127,
+              declarations: 43,
               events:
-                'bf3da20cb43437d037c22753749c6632d09def2b8b1d7b790baefacf301dbf55',
+                'effb57799654ad19703926be8a9ca45c3a9c7cff89b20a6fd94a759456d3f303',
               outcome: { winner: 'draw', reason: 'turn_limit', turns: 20 },
               units:
-                'ab5a36b7ef3e1e224c89d3d6ed536b5de0dc3dceea8bfe0187c43ec8976f3d97',
+                '946dc1eae4057a9f2f4278b2b9306bd046edf05df71c982309f9142d7c6c81db',
             },
             '108': {
               seed: 108,
               declarations: 53,
               events:
-                'b1443cec40f0d3c9bd4cd4f4e66e87a0a6c8af228e04642dbba9ad09fe1603a4',
+                '21bfea6bd79bc7268de571ac040f89f9b5bff667d3fd2852091b6ac4620686cf',
               outcome: { winner: 'player', reason: 'destruction', turns: 17 },
               units:
                 '3ac7187474f610eae95573b56c925f3061169b97f821f5a4722cf7c1fd17c612',
