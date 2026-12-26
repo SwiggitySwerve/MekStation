@@ -14,6 +14,7 @@ import {
   COPIED_REPLAYS_FILE,
   holdsRows,
   LOCAL_DEVICES,
+  LOCAL_SEATS,
   REPLAYS_DIR,
   restoreLocalRows,
 } from './dataExport';
@@ -140,6 +141,7 @@ export async function swapIn(
       await adoptOlderMatches(staged, imported);
     if (before) carryOverSecrets(before, imported);
     if (database === MAIN_DB) {
+      restoreLocalRows(before, imported, LOCAL_SEATS);
       await takeOwnership(
         imported,
         before,

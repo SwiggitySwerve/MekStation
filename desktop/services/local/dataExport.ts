@@ -35,6 +35,13 @@ export interface IExportSummary {
   readonly leftOut: readonly string[];
 }
 
+/** Tables whose rows belong to this computer alone, whatever a file holds. */
+export const LOCAL_SEATS = [
+  'local_seat_credentials',
+  'local_seat_credential_operations',
+];
+export const LOCAL_DEVICES = ['mp_home_devices'];
+
 /**
  * Sign-in material, by table. It is removed from the exported copy only. The
  * rows around it stay where the table allows an empty value.
@@ -42,17 +49,24 @@ export interface IExportSummary {
 const SECRETS: Readonly<Record<string, string>> = {
   vault_identities: `UPDATE vault_identities SET encrypted_private_key = '{}'`,
   vault_share_links: `UPDATE vault_share_links SET token = 'removed:' || id`,
-  local_seat_credentials: 'DELETE FROM local_seat_credentials',
+  ...Object.fromEntries(
+    [...LOCAL_SEATS, ...LOCAL_DEVICES].map((table) => [
+      table,
+      `DELETE FROM ${table}`,
+    ]),
+  ),
   solo_campaign_owners:
     'UPDATE solo_campaign_owners SET credential_hash = NULL',
   mp_device_signing_key: 'DELETE FROM mp_device_signing_key',
   mp_home_guests: 'DELETE FROM mp_home_guests',
-  mp_home_devices: 'DELETE FROM mp_home_devices',
   mp_away_games: `UPDATE mp_away_games SET session = ''`,
 };
 
+/** Every table with sign-in material. */
+export const SECRET_TABLES = Object.keys(SECRETS);
+
 const ALWAYS_LEFT_OUT = [
-  'Private keys of vault identities and local seats',
+  'Private keys of vault identities, local seats and their operation history',
   'Share link codes',
   'Campaign sign-ins',
   'The key this computer signs battle records with',
@@ -263,9 +277,6 @@ const RESTORES: Readonly<Record<string, (columns: string) => string>> = {
     `UPDATE main.vault_share_links AS n SET token = o.token
      FROM before.vault_share_links AS o
      WHERE o.id = n.id AND n.token = 'removed:' || n.id`,
-  local_seat_credentials: (columns) =>
-    `INSERT OR IGNORE INTO main.local_seat_credentials (${columns})
-     SELECT ${columns} FROM before.local_seat_credentials`,
   solo_campaign_owners: () =>
     `UPDATE main.solo_campaign_owners AS n SET credential_hash = o.credential_hash
      FROM before.solo_campaign_owners AS o
@@ -283,9 +294,6 @@ const RESTORES: Readonly<Record<string, (columns: string) => string>> = {
      SELECT ${columns} FROM before.mp_home_guests
      WHERE match_id IN (SELECT match_id FROM main.mp_matches)`,
 };
-
-/** Tables whose rows belong to this computer alone, whatever a file holds. */
-export const LOCAL_DEVICES = ['mp_home_devices'];
 
 export function holdsRows(file: string, tables: readonly string[]): boolean {
   const db = new DatabaseSync(file, { readOnly: true });
@@ -305,9 +313,10 @@ export function holdsRows(file: string, tables: readonly string[]): boolean {
 
 /**
  * Replaces the rows of these tables in an imported database with the ones of
- * this computer, or with none. Safe to run again after a crash. It brings over
- * a missing table with its indexes. An altered file can also hold triggers that
- * write such rows. The app has none, so they are removed first.
+ * this computer, or with none, even on a retry. Seats go together with the
+ * operations claiming their generations, which older exports kept. A missing
+ * table comes over with its indexes. The tables in the file are the app's own:
+ * `stageImport` refuses any other.
  */
 export function restoreLocalRows(
   replaced: string | null,
@@ -319,19 +328,9 @@ export function restoreLocalRows(
     if (replaced) db.prepare('ATTACH DATABASE ? AS before').run(replaced);
     db.exec('BEGIN');
     for (const table of tables) {
-      const triggers = db
-        .prepare(
-          `SELECT name FROM main.sqlite_master
-           WHERE type = 'trigger' AND instr(lower(sql), ?)`,
-        )
-        .all(table);
-      for (const { name } of triggers)
-        db.exec(`DROP TRIGGER main."${String(name).replace(/"/g, '""')}"`);
-    }
-    for (const table of tables) {
       const present = db
         .prepare(
-          "SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = ? COLLATE NOCASE",
+          "SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = ?",
         )
         .get(table);
       if (present) db.exec(`DELETE FROM main.${table}`);
@@ -345,7 +344,14 @@ export function restoreLocalRows(
         .all(table);
       if (!schema.length) continue;
       if (!present) for (const row of schema) db.exec(String(row.sql));
-      db.exec(`INSERT INTO main.${table} SELECT * FROM before.${table}`);
+      const columns = db
+        .prepare('SELECT name FROM pragma_table_info(?, ?)')
+        .all(table, 'before')
+        .map((row) => String(row.name))
+        .join(', ');
+      db.exec(
+        `INSERT INTO main.${table} (${columns}) SELECT ${columns} FROM before.${table}`,
+      );
     }
     db.exec('COMMIT');
   } finally {

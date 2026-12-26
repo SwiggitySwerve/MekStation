@@ -72,11 +72,35 @@ function query(file: string, sql: string) {
   }
 }
 
+/** To the letter as `DEVICE_SCHEMA` in `homeDeviceBook.ts`: any other is refused. */
+const DEVICE_TABLE = `CREATE TABLE IF NOT EXISTS mp_home_devices (
+    device_id TEXT PRIMARY KEY NOT NULL,
+    kind TEXT NOT NULL CHECK(kind IN ('browser', 'mekstation')),
+    proof TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    first_seen_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    revoked_at TEXT,
+    sessions TEXT NOT NULL CHECK(json_valid(sessions)),
+    UNIQUE(kind, proof)
+  )`;
+const DEVICE_COLUMNS =
+  'device_id, kind, proof, display_name, first_seen_at, last_seen_at, sessions';
+const addDevice = (id: string, proof: string) =>
+  `INSERT INTO mp_home_devices (${DEVICE_COLUMNS})
+   VALUES ('${id}', 'browser', '${proof}', 'Bea', 'now', 'now', '{}')`;
+
 describe('data import', () => {
   let root: string;
   let zip: string;
 
   /** A profile as the packaged app lays it out. */
+  /** The app's own seat tables; `tsc` keeps this project to its own folder. */
+  const { LOCAL_SEAT_CREDENTIALS_MIGRATION: seatTables } = jest.requireActual<{
+    LOCAL_SEAT_CREDENTIALS_MIGRATION: { up: string };
+  }>(
+    '../../../../packages/server/src/services/persistence/SQLiteService.localSeatCredentials.migration',
+  );
   async function profile(name: string, unit: string, secret: string) {
     const userData = path.join(root, name);
     const data = path.join(userData, 'data');
@@ -99,8 +123,8 @@ describe('data import', () => {
       INSERT INTO mp_device_signing_key VALUES (1, 'key of ${name}');
       CREATE TABLE mp_home_guests (match_id TEXT, player_id TEXT, private_key TEXT, PRIMARY KEY (match_id, player_id));
       INSERT INTO mp_home_guests VALUES ('${unit}-match', 'pid_friend', 'guest of ${name}');
-      CREATE TABLE mp_home_devices (device_id TEXT PRIMARY KEY, proof TEXT);
-      INSERT INTO mp_home_devices VALUES ('friend', 'proof of ${name}');
+      ${DEVICE_TABLE};
+      ${addDevice('friend', `proof of ${name}`)};
       CREATE TABLE mp_away_games (match_id TEXT PRIMARY KEY, session TEXT);
       INSERT INTO mp_away_games VALUES ('away-${name}', 'seat of ${name}'); PRAGMA user_version = 1;`,
     );
@@ -306,7 +330,7 @@ describe('data import', () => {
       const mine = await profile('mine', 'locust', 's');
       const all = 'SELECT * FROM mp_home_devices';
       const file = path.join(mine, 'matches', 'multiplayer-matches.db');
-      query(file, "INSERT INTO mp_home_devices VALUES ('second', 'tablet')");
+      query(file, addDevice('second', 'tablet'));
       const before = query(file, all);
 
       for (const previous of ['first', 'second']) {
@@ -425,7 +449,7 @@ describe('data import', () => {
   it.each([
     [
       'puts a device back',
-      "AFTER DELETE ON mp_home_devices WHEN old.device_id = 'friend' BEGIN INSERT INTO mp_home_devices VALUES ('again', 'x'); END",
+      `AFTER DELETE ON mp_home_devices WHEN old.device_id = 'friend' BEGIN ${addDevice('again', 'x')}; END`,
     ],
     [
       'keeps a device',
@@ -433,7 +457,7 @@ describe('data import', () => {
     ],
     [
       'adds a device later',
-      "AFTER INSERT ON mp_matches BEGIN INSERT INTO mp_home_devices VALUES ('later', 'x'); END",
+      `AFTER INSERT ON mp_matches BEGIN ${addDevice('later', 'x')}; END`,
     ],
   ])('refuses an export with a trigger that %s', async (_, trigger) => {
     const sources = await sourcesOf(await profile('from', 'atlas', 'secret'));
@@ -449,8 +473,80 @@ describe('data import', () => {
     const mine = await profile('mine', 'locust', 'secret');
     await expect(
       stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion }),
-    ).rejects.toThrow('The export contains home network device permissions.');
+    ).rejects.toThrow(
+      /^This file was changed or is damaged\. Nothing was imported\.$/,
+    );
     await expect(fs.access(stagingOf(mine))).rejects.toThrow();
+    expect(devices(mine)).toEqual([{ proof: 'proof of mine' }]);
+  });
+
+  it.each([
+    [
+      'a device view',
+      'multiplayer-matches.db',
+      "DROP TABLE mp_home_devices; CREATE VIEW mp_home_devices AS SELECT 'x' AS device_id",
+    ],
+    [
+      'another device column',
+      'multiplayer-matches.db',
+      "ALTER TABLE mp_home_devices ADD extra TEXT DEFAULT 'x'",
+    ],
+    [
+      'the device table in capitals',
+      'multiplayer-matches.db',
+      'ALTER TABLE mp_home_devices RENAME TO other; ALTER TABLE other RENAME TO MP_HOME_DEVICES',
+    ],
+    [
+      'a device trigger in an older match database',
+      'older-matches/1.db',
+      `CREATE TRIGGER extra AFTER INSERT ON mp_matches BEGIN ${addDevice('later', 'x')}; END`,
+    ],
+    ['the device table in the main database', 'mekstation.db', ''],
+    [
+      'seat tables in a match database',
+      'multiplayer-matches.db',
+      seatTables.up,
+    ],
+    [
+      'seat tables in an older match database',
+      'older-matches/1.db',
+      seatTables.up,
+    ],
+  ])('refuses an altered file with %s', async (_what, name, change) => {
+    const { databases } = await sourcesOf(await profile('from', 'atlas', 's'));
+    const altered = new DatabaseSync(databases.matches);
+    altered.exec(change);
+    altered.close();
+    await writeZip(zip, {
+      ...BASICS,
+      [`databases/${name}`]: await fs.readFile(databases.matches),
+    });
+    const mine = await profile('mine', 'locust', 's');
+    const before = await snapshot(mine);
+    await expect(
+      stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion }),
+    ).rejects.toThrow(
+      /^This file was changed or is damaged\. Nothing was imported\.$/,
+    );
+    expect(await snapshot(mine)).toEqual(before);
+  });
+
+  it('removes devices from an older match database in the file', async () => {
+    const sources = await sourcesOf(await profile('from', 'atlas', 's'));
+    await writeZip(zip, {
+      ...BASICS,
+      'databases/multiplayer-matches.db': await theirs(sources),
+      'databases/older-matches/1.db': await theirs(sources),
+    });
+    const mine = await profile('mine', 'locust', 's');
+    await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });
+    await swapIn(mine, await journalFor(mine));
+    expect(
+      query(
+        path.join(mine, 'pre-update-matches-1', 'multiplayer-matches.db'),
+        'SELECT proof FROM mp_home_devices',
+      ),
+    ).toEqual([]);
     expect(devices(mine)).toEqual([{ proof: 'proof of mine' }]);
   });
 
@@ -524,6 +620,171 @@ describe('data import', () => {
 
     expect(units(mine)).toEqual([{ id: 'atlas' }]);
     expect((await countStored(mine)).replays).toBe(1);
+  });
+
+  const key = (owner: string) =>
+    `{"ciphertext":"${owner}-key","iv":"i","salt":"s","algorithm":"a"}`;
+  const operation = (id: string, kind: string, generation: number) =>
+    `INSERT INTO local_seat_credential_operations
+     VALUES ('${id}', 'local-seat-1', '${kind}', '${'a'.repeat(64)}', ${generation}, 'now')`;
+
+  function addSeat(file: string, owner: string) {
+    const db = new DatabaseSync(file);
+    try {
+      db.exec(`${seatTables.up};
+        INSERT INTO local_seat_credentials
+        VALUES ('local-seat-1', 'Seat', 'public', '${key(owner)}', 1, NULL, 0, 0, 'now');
+        ${operation(`${owner}-create`, 'provision', 1)};`);
+    } finally {
+      db.close();
+    }
+  }
+
+  const operations =
+    'SELECT operation_id FROM local_seat_credential_operations';
+
+  it.each(['no database', 'no seat tables', 'legacy seat history'])(
+    'keeps this computer’s seat and history through a restart with %s',
+    async (incoming) => {
+      const mine = await profile('mine', 'locust', 's');
+      const file = (await sourcesOf(mine)).databases.main;
+      addSeat(file, 'mine');
+      const from = await profile('from', 'atlas', 's');
+      const source = (await sourcesOf(from)).databases.main;
+      if (incoming === 'legacy seat history') {
+        addSeat(source, 'their');
+        query(source, operation('their-revoke', 'revoke', 2));
+      }
+      await writeZip(zip, {
+        ...BASICS,
+        ...(incoming === 'no database'
+          ? {}
+          : { 'databases/mekstation.db': await fs.readFile(source) }),
+      });
+      await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });
+      const journal = await journalFor(mine);
+      await expect(
+        swapIn(mine, journal, async (source, target) => {
+          await fs.rename(source, target);
+          throw new Error('power cut');
+        }),
+      ).rejects.toThrow('power cut');
+      await swapIn(mine, journal);
+      expect(
+        query(file, 'SELECT encrypted_private_key FROM local_seat_credentials'),
+      ).toEqual([{ encrypted_private_key: key('mine') }]);
+      expect(query(file, operations)).toEqual([
+        { operation_id: 'mine-create' },
+      ]);
+      query(file, operation('mine-revoke', 'revoke', 2));
+      expect(() => query(file, operation('duplicate', 'revoke', 2))).toThrow(
+        /UNIQUE/,
+      );
+      if (incoming !== 'no database')
+        expect(units(mine)).toEqual([{ id: 'atlas' }]);
+    },
+  );
+
+  it('keeps later seat changes when restoring the same backup twice', async () => {
+    const mine = await profile('mine', 'locust', 's');
+    const sources = await sourcesOf(mine);
+    const file = sources.databases.main;
+    addSeat(file, 'mine');
+    await exportUserData(sources, zip, { ownBackup: true });
+    query(file, operation('mine-revoke', 'revoke', 2));
+    query(
+      file,
+      `UPDATE local_seat_credentials SET encrypted_private_key = '${key('new')}'`,
+    );
+    for (const previous of ['first', 'second']) {
+      await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });
+      await swapIn(mine, { ...(await journalFor(mine)), previous });
+      expect(
+        query(file, 'SELECT encrypted_private_key FROM local_seat_credentials'),
+      ).toEqual([{ encrypted_private_key: key('new') }]);
+      expect(query(file, operations + ' ORDER BY result_generation')).toEqual([
+        { operation_id: 'mine-create' },
+        { operation_id: 'mine-revoke' },
+      ]);
+    }
+  });
+
+  // See `OWN_DEFINITIONS`: whoever adds a seat column makes this import work.
+  it('loses no seat when this computer has a seat column the file lacks', async () => {
+    const from = await profile('from', 'atlas', 's');
+    addSeat((await sourcesOf(from)).databases.main, 'their');
+    await exportUserData(await sourcesOf(from), zip);
+    const mine = await profile('mine', 'locust', 's');
+    const file = (await sourcesOf(mine)).databases.main;
+    addSeat(file, 'mine');
+    query(file, "ALTER TABLE local_seat_credentials ADD note DEFAULT 'kept'");
+    await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });
+    const journal = await journalFor(mine);
+    await expect(swapIn(mine, journal)).rejects.toThrow(/no column named note/);
+    await swapBack(mine, journal);
+    expect(
+      query(
+        file,
+        'SELECT encrypted_private_key, note FROM local_seat_credentials',
+      ),
+    ).toEqual([{ encrypted_private_key: key('mine'), note: 'kept' }]);
+    expect(query(file, operations)).toEqual([{ operation_id: 'mine-create' }]);
+  });
+
+  it('discards legacy seat history even on a new computer', async () => {
+    const from = await profile('from', 'atlas', 's');
+    const source = (await sourcesOf(from)).databases.main;
+    addSeat(source, 'their');
+    query(source, 'DELETE FROM local_seat_credentials');
+    await writeZip(zip, {
+      ...BASICS,
+      'databases/mekstation.db': await fs.readFile(source),
+    });
+    const empty = path.join(root, 'empty');
+    await stageImport(zip, stagingOf(empty), { versionRefusal: anyVersion });
+    await swapIn(empty, await journalFor(empty));
+    const file = (await sourcesOf(empty)).databases.main;
+    query(file, operation('mine-create', 'provision', 1));
+    expect(query(file, operations)).toEqual([{ operation_id: 'mine-create' }]);
+  });
+
+  it.each([
+    [
+      'a trigger that puts a seat back',
+      'CREATE TRIGGER "ex""tra" AFTER DELETE ON local_seat_credentials BEGIN INSERT INTO local_seat_credentials VALUES (\'two\', \'their-key\'); END',
+    ],
+    [
+      'a trigger that adds a seat later',
+      "CREATE TRIGGER extra AFTER INSERT ON custom_units BEGIN INSERT INTO LOCAL_SEAT_CREDENTIALS VALUES ('two', 'their-key'); END",
+    ],
+    [
+      'its seat table named in capitals',
+      'ALTER TABLE local_seat_credentials RENAME TO other; ALTER TABLE other RENAME TO LOCAL_SEAT_CREDENTIALS',
+    ],
+    [
+      'only one of the two seat tables',
+      'DROP TABLE local_seat_credential_operations',
+    ],
+  ])('refuses an altered file with %s', async (_what, change) => {
+    const from = await profile('from', 'atlas', 's');
+    const source = (await sourcesOf(from)).databases.main;
+    addSeat(source, 'their');
+    const altered = new DatabaseSync(source);
+    altered.exec(change);
+    altered.close();
+    await writeZip(zip, {
+      ...BASICS,
+      'databases/mekstation.db': await fs.readFile(source),
+    });
+    const mine = await profile('mine', 'locust', 's');
+    addSeat((await sourcesOf(mine)).databases.main, 'mine');
+    const before = await snapshot(mine);
+    await expect(
+      stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion }),
+    ).rejects.toThrow(
+      /^This file was changed or is damaged\. Nothing was imported\.$/,
+    );
+    expect(await snapshot(mine)).toEqual(before);
   });
 
   it('keeps the keys of friends for a game both sides hold', async () => {
@@ -646,7 +907,7 @@ describe('data import', () => {
     });
     await refuse(/newer version/);
     await writeZip(zip, { ...BASICS, 'databases/mekstation.db': 'not sqlite' });
-    await refuse(/database in the export is damaged/);
+    await refuse(/changed or is damaged/);
     await fs.writeFile(zip, 'not a zip at all, but long enough to hold one');
     await refuse(/damaged or is not/);
 
