@@ -121,9 +121,12 @@ export function planPilotXpReversal(
   // position follows the saved outside earnings. Its latest ends at the next
   // known payment. Use it only if both positions produce the same result.
   if (remaining > retained) {
-    const outside = saved
-      ? Number(saved.pilot.total_xp_earned) - (saved.credited ?? 0)
-      : 0;
+    // Outside XP in a save can predate the payment only when that
+    // payment was still outstanding. Otherwise either order is possible.
+    const outside =
+      saved && (saved.credited ?? 0) <= retained
+        ? Number(saved.pilot.total_xp_earned) - (saved.credited ?? 0)
+        : 0;
     const first = Math.max(0, remaining - Math.max(retained, spent - outside));
     const last = Math.min(remaining - retained, Math.max(0, latest - spent));
     if (first !== last) throw new UncertainPilotCredit();

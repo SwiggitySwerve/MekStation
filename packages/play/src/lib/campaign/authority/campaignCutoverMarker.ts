@@ -63,6 +63,12 @@ export interface ICampaignXpPayment {
 }
 
 export interface ICampaignCutoverMarker {
+  /** Credit protected by a purchase when a battle was corrected before
+   * this campaign ever needed a repair. Only its own results can use it. */
+  readonly correctedPilotSpending?: {
+    readonly waiting: readonly string[];
+    readonly spent: Readonly<Record<string, number>>;
+  };
   readonly pilotXpPayments?: Readonly<
     Record<string, readonly ICampaignXpPayment[]>
   >;

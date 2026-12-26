@@ -2420,9 +2420,17 @@ describe('recounting a repaired battle after correction', () => {
   describe.each(['gunnery', 'piloting'] as const)(
     'paid %s before the original correction',
     (skill) => {
-      it.each([0, 1, 2])(
-        'remembers the purchase through %i zero-point copies',
-        async (copies) => {
+      it.each([
+        { copies: 0 },
+        { copies: 1 },
+        { copies: 2 },
+        { copies: 1, relief: 'current' },
+        { copies: 1, relief: 'receipt only' },
+        { copies: 1, relief: 'legacy' },
+        { copies: 1, relief: 'ambiguous' },
+      ])(
+        'remembers the purchase through $copies zero-point copies, relief $relief',
+        async ({ copies, relief }) => {
           const gun = skill === 'gunnery';
           const service = getPilotService();
           const { cost } = gun
@@ -2442,21 +2450,87 @@ describe('recounting a repaired battle after correction', () => {
               )
             ).status,
           ).toBe(200);
-          applyCampaignPilotRecords(db(), {
-            campaignId: 'outside',
-            pilots: [{ pilotId, earned: 1, unspent: 1 }],
-          });
+          const outside = relief === 'legacy' ? 0 : 1;
+          if (outside)
+            applyCampaignPilotRecords(db(), {
+              campaignId: 'outside',
+              pilots: [{ pilotId, earned: 1, unspent: 1 }],
+            });
           const expected = career();
           await settle(ID, await correct(ID, matchId, 6));
+          let replacement: string | undefined;
+          if (relief) {
+            const { body } = record();
+            const roster = body.rosterProjection!;
+            replacement = service.createPilot({
+              identity: { name: 'Deb' },
+              type: PilotType.Persistent,
+              skills: { gunnery: 4, piloting: 5 },
+            }).id!;
+            await put({
+              ...body,
+              rosterProjection: {
+                ...roster,
+                units: roster.units.map((unit) => ({
+                  ...unit,
+                  pilotId: replacement!,
+                })),
+                pilots: [
+                  ...roster.pilots,
+                  {
+                    ...first().body.rosterProjection!.pilots[0]!,
+                    pilotName: 'Deb',
+                    pilotId: replacement,
+                  },
+                ],
+              },
+            });
+            await count(wounded('relief', replacement));
+            expect(getPilotRepository().getById(replacement)?.career?.xp).toBe(
+              1,
+            );
+            expect(
+              db()
+                .prepare(
+                  "UPDATE campaign_battle_saves SET save=X'00' WHERE campaign_id=? AND version=(SELECT MAX(version) FROM campaign_battle_saves WHERE campaign_id=?)",
+                )
+                .run(ID, ID).changes,
+            ).toBe(1);
+            if (relief !== 'current')
+              db()
+                .prepare(
+                  "UPDATE campaign_authority_migration SET payload=json_remove(payload,'$.pilotXpPayments') WHERE campaign_id=?",
+                )
+                .run(ID);
+            if (relief === 'legacy' || relief === 'ambiguous')
+              db()
+                .prepare(
+                  "UPDATE campaign_authority_migration SET payload=json_remove(payload,'$.correctedPilotSpending') WHERE campaign_id=?",
+                )
+                .run(ID);
+          }
           let id = ID;
           for (let i = 0; i < copies; i++) {
             cutOff(id);
             const before = stored(id);
+            if (relief === 'ambiguous') {
+              expect(await look(id)).toMatchObject({
+                save: null,
+                detail: expect.stringMatching(/pilot.*experience/i),
+              });
+              expect(stored(id)).toEqual(before);
+              expect(career()).toEqual(expected);
+              return;
+            }
             const copy = await repair(id);
             await settle(copy.campaignId, copy.body.pendingBattleOutcomes![0]!);
             expect(stored(id)).toEqual(before);
             id = copy.campaignId;
           }
+          if (replacement)
+            expect(getPilotRepository().getById(replacement)?.career?.xp).toBe(
+              0,
+            );
           expect(career()).toEqual(expected);
           await settle(id, await correct(id, matchId, 1));
           const restored = career();
@@ -2464,7 +2538,7 @@ describe('recounting a repaired battle after correction', () => {
           expect(vaultPilot().skills[skill]).toBe(gun ? 3 : 4);
           expect([restored, career()]).toEqual([
             expected,
-            { ...expected, xp: 2, total: cost + 2 },
+            { ...expected, xp: outside + 1, total: cost + outside + 1 },
           ]);
         },
       );

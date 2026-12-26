@@ -209,7 +209,15 @@ export function planRepairPilots(
   const shared =
     repeating ||
     (!previous && sameRecount(origin.waiting, priorOrigin?.waiting));
-  const spent = { ...repairSpending(shared ? priorOrigin : undefined) };
+  const correction =
+    prior.kind === 'ok' ? prior.marker.correctedPilotSpending : undefined;
+  const spent = {
+    ...repairSpending(shared ? priorOrigin : undefined),
+    ...(!previous &&
+      correction &&
+      sameRecount(origin.waiting, correction.waiting) &&
+      correction.spent),
+  };
   const counted = previous ? priorOrigin?.earned : undefined;
   const credits = db
     .prepare(
@@ -286,13 +294,16 @@ export function planRepairPilots(
       kept = inherited
         ? Math.max(paid, award - reversedXp(ranges))
         : Math.min(award, retained);
-      // An ordinary correction can leave a paid receipt above a zero
-      // award. When no later result was lost, all that spent credit belongs
-      // to the waiting group, even before its first recount on a copy.
+      // Credit already on this pilot's receipt at the chosen save cannot
+      // come from a later, excluded battle. This remains true when a
+      // correction made the waiting award zero and another crew flew on.
+      // Newer, unconfirmed credit is capped at the actual recount above.
       const confirmed =
-        (repeating && counted) ||
-        (origin.waiting?.length && !loss?.battleIds.length);
-      if (confirmed && kept > retained) spent[pilotId] = kept;
+        repeating && counted
+          ? kept
+          : Math.min(kept, pilotsAtSave.get(pilotId)?.credited ?? 0);
+      if (origin.waiting?.length && confirmed > retained)
+        spent[pilotId] = confirmed;
     }
     if (Object.hasOwn(roster, pilotId)) {
       changes.push({ pilotId, ranges, kept });

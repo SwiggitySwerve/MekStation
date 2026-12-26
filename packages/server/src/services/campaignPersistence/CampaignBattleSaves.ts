@@ -404,7 +404,7 @@ function withoutBattleAwards(
  */
 export function restorePilots(
   db: Database.Database,
-  { record, pilots }: ICampaignBattleSave,
+  { record, pilots, outcomes }: ICampaignBattleSave,
   battles: ReadonlySet<string>,
   rosterNow: readonly string[],
 ): void {
@@ -494,7 +494,11 @@ export function restorePilots(
     // Recount only credit we actually reversed. A vault purchase made after
     // the first repair must survive the next correction of this match too.
     const carried = Math.max(0, (counted ?? 0) - paid - gained);
-    if (recountPending && carried > 0 && earnedThen + carried > prepaid)
+    if (
+      (recountPending || !origin) &&
+      carried > 0 &&
+      earnedThen + carried > prepaid
+    )
       newlyPaid[pilotId] = earnedThen + carried;
     const next: Row = {
       ...pilot,
@@ -524,13 +528,15 @@ export function restorePilots(
         credited,
       });
   }
-  if (marker.kind === 'ok' && origin && Object.keys(newlyPaid).length) {
-    writeCampaignMigrationMarker(
-      {
-        ...marker.marker,
-        repairOf: { ...origin, spent: { ...purchases, ...newlyPaid } },
-      },
-      db,
-    );
+  if (marker.kind === 'ok' && Object.keys(newlyPaid).length) {
+    const payment = origin
+      ? { repairOf: { ...origin, spent: { ...purchases, ...newlyPaid } } }
+      : {
+          correctedPilotSpending: {
+            waiting: outcomes.map(({ matchId }) => matchId),
+            spent: newlyPaid,
+          },
+        };
+    writeCampaignMigrationMarker({ ...marker.marker, ...payment }, db);
   }
 }
