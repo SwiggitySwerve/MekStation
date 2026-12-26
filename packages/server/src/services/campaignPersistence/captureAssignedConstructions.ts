@@ -56,17 +56,11 @@ function priorAssignments(db: Database.Database, campaignId: string) {
   const previous = db
     .prepare('SELECT payload FROM campaigns WHERE id = ?')
     .get(campaignId) as { payload: string } | undefined;
-  try {
-    const record: SerializedCampaign | undefined =
-      previous && JSON.parse(previous.payload);
-    return new Map(
-      record?.body.rosterProjection?.units.map((unit) => [unit.unitId, unit]),
-    );
-  } catch {
-    // A version-checked PUT may repair a damaged envelope. Without the
-    // previous roster we cannot tell which unbound units are new.
-    return null;
-  }
+  const record: SerializedCampaign | undefined =
+    previous && JSON.parse(previous.payload);
+  return new Map(
+    record?.body.rosterProjection?.units.map((unit) => [unit.unitId, unit]),
+  );
 }
 
 /** Where a refit order's design waits until the unit takes it. */
@@ -171,14 +165,7 @@ export function captureAssignedConstructions(
         );
       continue;
     }
-    if (prior === undefined) prior = priorAssignments(db, campaignId);
-    if (!prior) {
-      if (unitRef)
-        throw new CampaignAssignmentError(
-          `The damaged campaign cannot verify the prior assignment for ${unitId}. The roster alone cannot restore it. Recover the server record from an intact campaign backup if available.`,
-        );
-      continue;
-    }
+    prior ??= priorAssignments(db, campaignId);
     const previous = prior.get(unitId);
     if (
       previous &&

@@ -481,7 +481,7 @@ describe('Campaign persistence API', () => {
       'ok-bravo',
     ]);
     expect(listOmissionsFrom(res)).toEqual([
-      { id: 'rot-payload', reason: 'corrupt' },
+      { id: 'rot-payload', reason: 'corrupt', name: "Wolf's Dragoons" },
     ]);
     expect(listResponseWire(res)).not.toContain(leakToken);
   });
@@ -512,7 +512,7 @@ describe('Campaign persistence API', () => {
       'ok-echo',
     ]);
     expect(listOmissionsFrom(res)).toEqual([
-      { id: 'typo-role', reason: 'invalid_authority' },
+      { id: 'typo-role', reason: 'invalid_authority', name: "Wolf's Dragoons" },
     ]);
     expect(listResponseWire(res)).not.toContain(leakToken);
     expect(listResponseWire(res)).not.toContain('"role":"typo"');
@@ -551,11 +551,13 @@ describe('Campaign persistence API', () => {
     expect(corrupt.res._getStatusCode()).toBe(500);
     expect(corrupt.res._getJSONData()).toEqual({
       error: 'stored campaign record is corrupt',
+      code: 'CAMPAIGN_DAMAGED',
     });
 
     expect(invalid.res._getStatusCode()).toBe(422);
     expect(invalid.res._getJSONData()).toEqual({
       error: 'stored campaign authority is invalid',
+      code: 'CAMPAIGN_DAMAGED',
       kind: 'failed',
       reason: UNKNOWN_AUTHORITY_ROLE_REASON,
     });

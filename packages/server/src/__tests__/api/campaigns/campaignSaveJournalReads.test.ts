@@ -665,7 +665,7 @@ describe('campaign saves and the length of the journal', () => {
     await append({ type: 'CampaignSnapshotPublished', payload: { state } });
     for (const attempt of [1, 2]) {
       const refused = await put(record, record.version);
-      expect([attempt, refused.status]).toEqual([attempt, 500]);
+      expect([attempt, refused.status]).toEqual([attempt, 409]);
     }
     expect(head()).toBe(3);
   });
