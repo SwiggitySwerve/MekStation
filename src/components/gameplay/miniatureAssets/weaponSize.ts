@@ -1,7 +1,10 @@
 /**
  * The one owner of weapon sizes. A weapon has one size per weight class of
  * the mech: the printed barrel, the room and the number of guns never change
- * it. The numbers live in weaponSizes.json.
+ * it. The numbers of the guns live in weaponSizes.json, which
+ * scripts/miniatures/weaponSizes.ts remakes whole from the reviewed table of
+ * gun modules. A round housing is no module and has no entry there, so its
+ * two numbers stand here, at drumBox.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { getWeightClass, WeightClass } from '@/types/enums/WeightClass';

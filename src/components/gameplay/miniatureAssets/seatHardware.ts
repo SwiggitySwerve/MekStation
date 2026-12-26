@@ -99,14 +99,7 @@ export function seatHardware(
   sizing: IGunSizing,
   drawing: typeof drawGun = drawGun,
 ): ISeatHardware {
-  const { supportMaterial: material } = seat;
-  const arranged = arrangeSeat(seat, styles, level, sizing, drawing);
-  const built = material
-    ? {
-        ...arranged,
-        supports: arranged.supports.map((s) => ({ ...s, material })),
-      }
-    : arranged;
+  const built = arrangeSeat(seat, styles, level, sizing, drawing);
   if (styles.length !== 1) return built;
   const added: IMiniatureSurface[] = [];
   const plate = coverPlateSurface(seat, styles[0], sizing);
@@ -217,13 +210,18 @@ function buildSeat(
   layout?: IWeaponLayout,
 ): ISeatHardware {
   const { rest } = seat.anchor;
-  const { podFace, emptyCover } = seat;
+  const { podFace, emptyCover, supportMaterial } = seat;
   const supports: IMiniatureSurface[] = [];
   const weapons: IMiniatureSurface[][] = [];
   const build = (draw: (f: Sculpt) => void) =>
     surfaces(sculpt(level, draw), seat.group);
-  const support = (draw: (f: Sculpt) => void, frame: IFrame) => {
-    supports.push(...transformByFrame(build(draw), frame));
+  /** The seat's paint goes on every support but one which states its own. */
+  const support = (draw: (f: Sculpt) => void, frame: IFrame, own?: M) => {
+    const material = own ?? supportMaterial;
+    const drawn = transformByFrame(build(draw), frame);
+    supports.push(
+      ...(material ? drawn.map((s) => ({ ...s, material })) : drawn),
+    );
   };
   /** The module at its table size, in body units. `front` is the distance
    * to the artist's muzzle where the gun keeps that length. */
@@ -275,6 +273,7 @@ function buildSeat(
             podFace?.profile,
           ),
         rest,
+        spec.material,
       );
     }
     return { supports, weapons };
@@ -391,6 +390,7 @@ function buildSeat(
       (f) =>
         cover(joinedPlate(f, seat), emptyCover, podFace.front, podFace.profile),
       rest,
+      emptyCover.material,
     );
     weapons.push(
       transformByFrame(
@@ -432,6 +432,7 @@ function buildSeat(
       (f) =>
         cover(joinedPlate(f, seat), emptyCover, podFace.front, podFace.profile),
       rest,
+      emptyCover.material,
     );
   // Seat a breech just inside a plate. A short gun behind a collar needs
   // only enough forward travel to expose the muzzle past the lip.
@@ -448,6 +449,7 @@ function buildSeat(
           podFace.front,
         ),
       { ...rest, origin: applyFrame(rest, [0, y, 0]) },
+      emptyCover.material,
     );
   const reach = front(rest, [0, y, 0]);
   if (reach !== undefined) mesh = gun(style, recessed, reach);
