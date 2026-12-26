@@ -13,7 +13,7 @@ import { invertFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { GunSide } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { crosses, firstHit, meshTree } from '../mounts/checks';
-import { shellsAround, type Tree } from './meshRays.test-support';
+import { hasFaces, shellsAround, type Tree } from './meshRays.test-support';
 
 /** The share of a bracket which has to rest on the armor of its section. */
 export const HELD = 0.8;
@@ -71,23 +71,23 @@ function heldShare(
 
 /** The share of each bracket of a seat that rests on the armor, or of the gun
  * itself where nothing carries it. A gun which its bracket does not touch adds
- * a share of 0. `side` is where the armor lies when that is
- * neither behind the gun nor stated by the seat. */
+ * a share of 0. A seat has to carry a gun, as a cover alone holds nothing.
+ * `side` is where the armor lies when that is neither behind the gun nor
+ * stated by the seat. */
 export function heldShares(
   seat: ISeatHardpoint,
   { supports, weapons }: ReturnType<typeof seatHardware>,
   armor: readonly IMiniatureSurface[],
   side: GunSide | undefined = seat.extraPoint?.side,
 ): number[] {
+  if (!weapons.length || !weapons.every(hasFaces))
+    throw Error(`No gun on ${seat.id}`);
   // The seat's own axes, at the size of the body.
   const local = invertFrame({ ...seat.anchor.rest, scale: 1 });
   const behind = meshTree(transformByFrame(armor, local));
   const share = (part: readonly IMiniatureSurface[], within: number) =>
     heldShare(meshTree(transformByFrame(part, local)), behind, side, within);
-  if (!supports.length) {
-    if (!weapons.length) throw Error(`No hardware on ${seat.id}`);
-    return weapons.map((gun) => share(gun, FLAT));
-  }
+  if (!supports.length) return weapons.map((gun) => share(gun, FLAT));
   const post = seat.extraPoint?.side && seat.saddle;
   const bracket = meshTree(supports);
   return [
