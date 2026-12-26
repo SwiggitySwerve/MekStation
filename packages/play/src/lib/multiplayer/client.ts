@@ -1716,9 +1716,14 @@ function resendPendingIntents(
     runtime.state.pendingIntents.values(),
   )) {
     if (scope === 'committed' && !awaitingPublication) continue;
-    // A changed team can make an old agreement decisive. Read the current
-    // proposal from the replay and leave any new decision to the player.
-    if (envelope.kind === 'Intent' && isPrivateVote(envelope.intent)) {
+    // A changed team can make an unanswered vote decisive on reconnect.
+    // A heartbeat retries only orders the server has confirmed as committed.
+    // The final concession still needs that retry to publish the battle end.
+    if (
+      scope !== 'committed' &&
+      envelope.kind === 'Intent' &&
+      isPrivateVote(envelope.intent)
+    ) {
       settlePendingIntent(runtime.state, envelope.intentId);
       continue;
     }

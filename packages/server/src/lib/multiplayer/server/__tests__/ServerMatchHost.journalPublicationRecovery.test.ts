@@ -71,15 +71,20 @@ installWarmReconnectEnvironment();
 jest.setTimeout(60000);
 
 describe('ServerMatchHost stream generation across rewinds', () => {
-  it.each([false, true])(
-    'retains a committed order on the live client until the journal returns (replacement = %s)',
-    async (replace) => {
+  it.each([
+    ['AdvancePhase', false],
+    ['AdvancePhase', true],
+    ['Concede', false],
+    ['Concede', true],
+  ] as const)(
+    'retains a committed %s on the live client until the journal returns (replacement = %s)',
+    async (kind, replace) => {
       await withDuel(async ({ files, host, targetRevision, openGuest }) => {
         const store = files.store();
         if (replace) await commitRewind(store, host, targetRevision);
         const guest = await openGuest();
         const before = await store.getEvents(MATCH_ID);
-        const original = issueLostOrder(guest, 'AdvancePhase');
+        const original = issueLostOrder(guest, kind);
         const forward = (order: ISentIntent) =>
           host.handleIntent(order, guest.latest().connectionKey, GUEST);
         const offline = jest
@@ -127,6 +132,11 @@ describe('ServerMatchHost stream generation across rewinds', () => {
         expect(await counts(store, host)).toEqual(agreeing(committed.length));
         jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
         expect(guest.sentIntents()).toHaveLength(3);
+        if (kind === 'Concede') {
+          expect(committed.at(-1)?.type).toBe(GameEventType.GameEnded);
+          expect((await store.getMatchMeta(MATCH_ID)).status).toBe('completed');
+          return;
+        }
         await createHostedTurnDriver(MATCH_ID).step(host, 'after-live-heal');
         const advanced = await store.getEvents(MATCH_ID);
         expect(advanced.length).toBeGreaterThan(committed.length);
