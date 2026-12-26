@@ -124,6 +124,8 @@ export interface ICampaignOptions
   readonly payForSecondaryRole: boolean;
   readonly maxLoanPercent: number;
   readonly defaultLoanRate: number;
+  /** Lenders look at the company (`finances/loanLimits.ts`). Absent in older saves, which means off. */
+  readonly loanLimits?: boolean;
   readonly taxFrequency: 'monthly' | 'quarterly' | 'annually';
   readonly payForFood?: boolean;
   readonly payForHousing?: boolean;

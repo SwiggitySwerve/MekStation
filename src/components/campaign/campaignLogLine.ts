@@ -53,6 +53,7 @@ const MESSAGE_KINDS: readonly (readonly [
   [/^Monthly (?:food and housing|food|housing) costs/, 'food'],
   [/^Taxes \(/, 'tax'],
   [/^Loan payment missed: /, 'loan', 'failed'],
+  [/^Defaulted on a loan of /, 'loan', 'failed'],
   [
     /^(?:Spent [\d,.]+ C-|Daily (?:costs|salaries|maintenance)|Travel fees|Loan (?:re)?payment|Monthly)/,
     'moneyOut',
@@ -216,6 +217,7 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [/^Taxes (?=\()/, 'tax'],
     [/^Travel fees: /, 'travel'],
     [/^Loan payment missed: /, 'loan'],
+    [/^Defaulted on a loan of (?=\d)/, 'loan', 'defaulted:'],
     [/(?<=^Loan payment missed: .+) for the loan of /, undefined, ' of loan '],
     [/^Loan (?:re)?payment(?::? |$)/, 'loan'],
     [/^Loan disbursement: /, 'loan'],

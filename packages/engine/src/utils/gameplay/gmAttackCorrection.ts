@@ -1,179 +1,157 @@
 import type {
   IAttackResolvedPayload,
-  IDamageAppliedPayload,
   IGameEvent,
   IGameSession,
-  IGmCorrectionAppliedPayload,
   IPhysicalAttackResolvedPayload,
   IUnitGameState,
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
+import { toCanonicalJson } from '@/utils/events/hashUtils';
 
-import { replayToSequence } from './gameSessionReplay';
-import { applyEvent } from './gameState/eventDispatch';
 import {
+  type IOwnLosses,
+  lastRulingOf,
+  rolledLosses,
+  valuesWithout,
+} from './gmAttackLosses';
+import {
+  type IAttackMade,
+  type IGmAttackResult,
+  hitsOf,
+  type IGmHit,
+  type IRefused,
+  type IWorkedValues,
+  landHit,
+  resultOfHits,
+} from './gmAttackResult';
+import {
+  type Correction,
   damageRefusal,
   heldDamageValues,
   structureLocationOf,
-  type Correction,
 } from './gmDamageRules';
+import { livingTroopers } from './infantry/smallUnitLocations';
 import { getUnitOperability } from './unitOperability';
 
 /** One attack of this turn as it stands: as rolled, or as last corrected. */
-export interface IGmAttack {
-  /** The sequence of the event that recorded it. */
-  readonly attackSequence: number;
-  readonly attackerId: string;
-  readonly targetId: string;
+export interface IGmAttack extends IAttackMade, IGmAttackResult {
   /** The weapon that fired. A physical attack has its type instead. */
   readonly weaponId?: string;
   readonly attackType?: string;
-  readonly hit: boolean;
-  /** The first location hit. */
-  readonly location?: string;
-  /** All of its damage. */
-  readonly damage?: number;
-  /** The damage landed in several groups, not at `location` alone. */
-  readonly spread?: boolean;
 }
 
 /** What the game master rules the attack did instead. */
-export interface IGmAttackRuling {
+export interface IGmAttackRuling extends IGmAttackResult {
   readonly attackSequence: number;
-  readonly hit: boolean;
-  /** Where all of the damage goes. Read only for a hit. */
-  readonly location?: string;
-  readonly damage?: number;
 }
-
-/** Only a BattleMech or a vehicle takes an attack at one of its locations. */
-const isRuledTarget = ({ combatState }: IUnitGameState): boolean =>
-  !combatState || combatState.kind === 'vehicle';
 
 const STANDS = 'Change what the attack did. This is how it stands.';
 
-function attackOf({ type, sequence, payload }: IGameEvent) {
-  if (type === GameEventType.AttackResolved) {
-    const shot = payload as IAttackResolvedPayload;
-    return {
-      attackSequence: sequence,
-      attackerId: shot.attackerId,
-      targetId: shot.targetId,
-      weaponId: shot.weaponId,
-      hit: shot.hit,
-      location: shot.location ?? shot.hitGroups?.[0]?.location,
-      damage: shot.damage,
-      spread: (shot.hitGroups?.length ?? 0) > 1,
-    } satisfies IGmAttack;
-  }
-  if (type !== GameEventType.PhysicalAttackResolved) return undefined;
-  const melee = payload as IPhysicalAttackResolvedPayload;
-  return melee.attackType === 'find-club'
-    ? undefined
-    : ({
-        attackSequence: sequence,
-        attackerId: melee.attackerId,
-        targetId: melee.targetId,
-        attackType: melee.attackType,
-        hit: melee.hit,
-        location: melee.location ?? melee.clusters?.[0]?.location,
-        damage: melee.damage,
-        spread: (melee.clusters?.length ?? 0) > 1,
-      } satisfies IGmAttack);
+/** What the attack took, without the locations that lost nothing. */
+function resultOf(
+  { hit }: IAttackMade,
+  { losses }: Pick<IOwnLosses, 'losses'> = { losses: new Map() },
+): IGmAttackResult {
+  if (!hit) return { hit };
+  return resultOfHits(
+    [...losses]
+      .map(([location, { armor, structure }]) => ({
+        location,
+        damage: Number((armor + structure).toFixed(2)),
+      }))
+      .filter(({ damage }) => damage > 0),
+  );
 }
 
-function lastRuling(
-  session: IGameSession,
-  attackSequence: number,
-): Correction<'attack'> | undefined {
-  const event = session.events.findLast(({ type, payload }) => {
-    if (type !== GameEventType.GmCorrectionApplied) return false;
-    const correction = payload as IGmCorrectionAppliedPayload;
-    return (
-      correction.family === 'attack' &&
-      correction.attackSequence === attackSequence
-    );
-  });
-  return event?.payload as Correction<'attack'> | undefined;
+type Made = IAttackMade & Pick<IGmAttack, 'weaponId' | 'attackType'>;
+
+function attackOf({ type, sequence, payload }: IGameEvent): Made | undefined {
+  if (type === GameEventType.AttackResolved) {
+    const { attackerId, targetId, weaponId, hit } =
+      payload as IAttackResolvedPayload;
+    return { attackSequence: sequence, attackerId, targetId, weaponId, hit };
+  }
+  if (type !== GameEventType.PhysicalAttackResolved) return undefined;
+  const { attackerId, targetId, attackType, hit } =
+    payload as IPhysicalAttackResolvedPayload;
+  return attackType === 'find-club'
+    ? undefined
+    : { attackSequence: sequence, attackerId, targetId, attackType, hit };
 }
 
 /**
- * This turn's attacks on a BattleMech or vehicle still in the battle, in the
- * order they were made.
+ * This turn's attacks on a unit still in the battle, in the order they were
+ * made.
  */
 export function correctableAttacks(
   session: IGameSession,
 ): readonly IGmAttack[] {
   const { turn, units } = session.currentState;
-  return session.events.flatMap((event) => {
+  const made = session.events.flatMap((event) => {
     const attack = event.turn === turn ? attackOf(event) : undefined;
     const target = attack && units[attack.targetId];
-    if (
-      !target ||
-      !isRuledTarget(target) ||
-      !getUnitOperability(target).onField
-    )
-      return [];
-    const ruled = lastRuling(session, attack.attackSequence);
-    if (!ruled) return [attack];
-    const { hit, location, damage } = ruled;
-    return [{ ...attack, hit, location, damage, spread: false }];
+    return target && getUnitOperability(target).onField ? [attack] : [];
+  });
+  const rolled = rolledLosses(session, made);
+  return made.map((attack) => {
+    const ruled = lastRulingOf(session.events, attack.attackSequence)?.payload;
+    if (!ruled)
+      return {
+        ...attack,
+        ...resultOf(attack, rolled.get(attack.attackSequence)),
+      };
+    return {
+      ...attack,
+      ...(ruled.hit ? resultOfHits(hitsOf(ruled)) : { hit: false }),
+    };
   });
 }
 
-/**
- * An attack's own damage follows it at once, up to the first of these. A fall
- * hurts the same unit and does not name who caused it.
- */
-const ENDS_ATTACK: ReadonlySet<GameEventType> = new Set([
-  GameEventType.AttackResolved,
-  GameEventType.PhysicalAttackResolved,
-  GameEventType.PhaseChanged,
-  GameEventType.GmCorrectionApplied,
-  GameEventType.PSRResolved,
-  GameEventType.UnitFell,
-]);
-
-type Points = Record<string, number>;
-
-/**
- * The armor and structure points this attack took, by location, as rolled.
- * Undefined when ammunition exploded with it: that hurts the same unit and
- * looks the same. What a critical hit took is not counted, as it records no
- * damage.
- */
-function pointsTaken(
+/** Why no ruling on this attack can be worked out, or undefined. */
+export function attackStays(
   session: IGameSession,
   attack: IGmAttack,
-): Points | undefined {
-  const taken: Points = {};
-  if (!attack.hit) return taken;
-  let state = replayToSequence(session, attack.attackSequence);
-  const from =
-    session.events.findIndex((e) => e.sequence === attack.attackSequence) + 1;
-  for (const event of session.events.slice(from)) {
-    if (ENDS_ATTACK.has(event.type)) break;
-    if (event.type === GameEventType.AmmoExplosion) return undefined;
-    const before = state.units[attack.targetId];
-    state = applyEvent(state, event);
-    if (event.type !== GameEventType.DamageApplied) continue;
-    const hurt = event.payload as IDamageAppliedPayload;
-    // Few attacks name who did the damage.
-    const other =
-      hurt.sourceUnitId !== undefined &&
-      hurt.sourceUnitId !== attack.attackerId;
-    if (hurt.unitId !== attack.targetId || other || hurt.damage <= 0) continue;
-    const held = before && heldDamageValues(before);
-    if (!held) continue;
-    const { location, armorRemaining, structureRemaining } = hurt;
-    const inside = held.structure[structureLocationOf(location)] ?? 0;
-    taken[location] =
-      (taken[location] ?? 0) +
-      Math.max(0, (held.armor[location] ?? 0) - armorRemaining) +
-      Math.max(0, inside - structureRemaining);
+): string | undefined {
+  const worked = valuesWithout(session, attack);
+  return 'refusal' in worked ? worked.refusal : undefined;
+}
+
+/** The refusal, with its location where the ruling names several. */
+function about(location: string, refusal: string, several: boolean): string {
+  if (!several) return refusal;
+  const words = location
+    .replace(/_/g, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase();
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}: ${refusal}`;
+}
+
+/** Takes every hit of the ruling off the values. */
+function landAll(
+  unit: IUnitGameState,
+  values: IWorkedValues,
+  hits: readonly Partial<IGmHit>[],
+): readonly IGmHit[] | IRefused {
+  const landed = new Map<string, IGmHit>();
+  for (const { location, damage } of hits) {
+    if (!location || values.armor[location] === undefined)
+      return { refusal: 'Choose the location that was hit.' };
+    const refuse = (refusal: string): IRefused => ({
+      refusal: about(location, refusal, hits.length > 1),
+    });
+    if (landed.has(location)) return refuse('Name each location once.');
+    if (damage === undefined || !Number.isSafeInteger(damage) || damage < 1)
+      return refuse(
+        unit.combatState?.kind === 'platoon'
+          ? 'Troopers lost must be a whole number, 1 or more.'
+          : 'Points lost must be a whole number, 1 or more.',
+      );
+    const refused = landHit(values, { location, damage });
+    if (refused) return refuse(refused.refusal);
+    landed.set(location, { location, damage });
   }
-  return taken;
+  return [...landed.values()];
 }
 
 /**
@@ -184,70 +162,29 @@ function pointsTaken(
  */
 export function gmAttackCorrection(
   session: IGameSession,
-  { attackSequence, hit, location, damage }: IGmAttackRuling,
+  { attackSequence, hit, location, damage, groups }: IGmAttackRuling,
 ):
   | { readonly correction: Correction<'attack'> }
   | { readonly refusal: string } {
   const attack = correctableAttacks(session).find(
     (made) => made.attackSequence === attackSequence,
   );
-  if (!attack)
+  const unit = attack && session.currentState.units[attack.targetId];
+  if (!attack || !unit)
     return {
-      refusal:
-        'Choose an attack of this turn on a BattleMech or vehicle still in the battle.',
+      refusal: 'Choose an attack of this turn on a unit still in the battle.',
     };
-  const unit = session.currentState.units[attack.targetId];
-  const struck = replayToSequence(session, attackSequence).units[
-    attack.targetId
-  ];
-  const now = unit && heldDamageValues(unit);
-  const before = struck && heldDamageValues(struck);
-  if (!now || !before) return { refusal: STANDS };
-  const armor: Points = { ...now.armor };
-  const structure: Points = { ...now.structure };
+  const now = heldDamageValues(unit);
+  const worked = valuesWithout(session, attack);
+  if ('refusal' in worked) return worked;
+  const { armor, structure, touched } = worked;
 
-  const ruled = lastRuling(session, attackSequence);
-  const taken = !ruled
-    ? pointsTaken(session, attack)
-    : ruled.hit && ruled.location && ruled.damage
-      ? { [ruled.location]: ruled.damage }
-      : {};
-  if (!taken)
-    return {
-      refusal:
-        'Ammunition exploded with this attack, so its own damage cannot be told apart. Correct the damage of the unit instead.',
-    };
-  // Damage goes in from the outside, so it is taken back from the inside.
-  for (const [at, points] of Object.entries(taken)) {
-    const inside = structureLocationOf(at);
-    const room = (before.structure[inside] ?? 0) - (structure[inside] ?? 0);
-    const healed = Math.min(points, Math.max(0, room));
-    structure[inside] = (structure[inside] ?? 0) + healed;
-    const plate = armor[at] ?? 0;
-    armor[at] = Math.max(
-      plate,
-      Math.min(before.armor[at] ?? 0, plate + points - healed),
-    );
-  }
-
-  if (hit) {
-    if (!location || armor[location] === undefined)
-      return { refusal: 'Choose the location that was hit.' };
-    if (damage === undefined || !Number.isSafeInteger(damage) || damage < 1)
-      return { refusal: 'Damage must be a whole number, 1 or more.' };
-    const inside = structureLocationOf(location);
-    const most = armor[location] + (structure[inside] ?? 0);
-    if (damage > most)
-      return {
-        refusal: `This location can take ${most} damage at most. A correction does not carry damage on to the next one.`,
-      };
-    const plate = Math.min(damage, armor[location]);
-    armor[location] -= plate;
-    structure[inside] = (structure[inside] ?? 0) - (damage - plate);
-  }
+  const hits = hit ? (groups ?? [{ location, damage }]) : [];
+  const landed = landAll(unit, worked, hits);
+  if ('refusal' in landed) return landed;
 
   const changes = [
-    ...new Set([...Object.keys(taken), ...(hit ? [location!] : [])]),
+    ...new Set([...touched, ...landed.map((made) => made.location)]),
   ]
     .map((at) => ({
       location: at,
@@ -267,8 +204,14 @@ export function gmAttackCorrection(
       { family: 'damage', unitId: unit.id, ...change },
       true,
     );
-    if (refusal) return { refusal };
+    if (refusal)
+      return { refusal: about(change.location, refusal, changes.length > 1) };
   }
+  // Each of these may go, but not all of them.
+  if (unit.combatState?.kind === 'squad' && livingTroopers(structure) === 0)
+    return {
+      refusal: 'One trooper must live: a correction does not destroy the unit.',
+    };
   return {
     correction: {
       family: 'attack',
@@ -277,8 +220,13 @@ export function gmAttackCorrection(
       attackSequence,
       ...(attack.weaponId !== undefined && { weaponId: attack.weaponId }),
       ...(attack.attackType !== undefined && { attackType: attack.attackType }),
-      hit,
-      ...(hit && { location, damage }),
+      ...(hit ? resultOfHits(landed) : { hit }),
+      was: {
+        hit: attack.hit,
+        ...(attack.location !== undefined && { location: attack.location }),
+        ...(attack.damage !== undefined && { damage: attack.damage }),
+        ...(attack.groups && { groups: attack.groups }),
+      },
       changes,
     },
   };
@@ -295,21 +243,7 @@ export function gmAttackRefusal(
   const worked = gmAttackCorrection(session, correction);
   if ('refusal' in worked) return worked.refusal;
   if (correction.changes.length === 0) return STANDS;
-  const { changes, ...rest } = worked.correction;
-  const same =
-    Object.entries(rest).every(
-      ([key, value]) => correction[key as keyof typeof rest] === value,
-    ) &&
-    changes.length === correction.changes.length &&
-    changes.every((change, index) => {
-      const sent = correction.changes[index];
-      return (
-        sent?.location === change.location &&
-        sent.armor === change.armor &&
-        sent.structure === change.structure
-      );
-    });
-  return same
+  return toCanonicalJson(worked.correction) === toCanonicalJson(correction)
     ? undefined
     : 'The battle has moved on since this correction was made. Choose the attack again.';
 }

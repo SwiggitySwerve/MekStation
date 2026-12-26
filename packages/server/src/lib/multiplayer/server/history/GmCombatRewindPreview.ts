@@ -48,6 +48,7 @@ import type {
   GmCombatRewindPreviewRefusal,
   GmCombatRewindPreviewResult,
 } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
+import type { ISideLearned } from '@/types/gameplay/FogRewind';
 import type { IGmAuthorityContext } from '@/types/interventions';
 
 import {
@@ -106,6 +107,8 @@ export interface IGmCombatRewindPreviewDeps extends IRewindMatchReaders {
   readonly priorHeadRevision: number;
   readonly viewerIds: readonly string[];
   readonly probe: IViewerProjectionProbe;
+  /** With hidden information: what each side learned after the target. */
+  readonly learned?: readonly ISideLearned[];
 }
 
 function refuse(
@@ -171,7 +174,7 @@ export async function previewGmCombatRewind(
 
   const refusal = rewindBoundaryRefusal(
     deps.db,
-    await readRewindBoundary(deps, request.matchId),
+    await readRewindBoundary(deps, request.matchId, authority.actorId),
   );
   if (refusal) return refusal;
 
@@ -275,5 +278,6 @@ export async function previewGmCombatRewind(
     priorHead,
     changedViewerIds: derived.changedViewerIds,
     entries: derived.entries,
+    ...(deps.learned ? { learned: deps.learned } : {}),
   });
 }

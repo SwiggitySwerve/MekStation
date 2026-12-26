@@ -10,7 +10,7 @@ import { unitRunningCosts } from '@/lib/unit-cost/runningCosts';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { Money } from '@/types/campaign/Money';
 
-import { selectDailyCostProjection } from '../campaignCommandSelectors';
+import { selectDailyCostProjection } from '../dailyCostProjection';
 import { processDailyCosts } from '../dailyCostsProcessing';
 import { createDailyCostsProcessor } from '../processors/dailyCostsProcessor';
 import { useCampaignRosterStore } from './campaignDayStores.test-helpers';
@@ -128,10 +128,11 @@ describe('peacetime running costs', () => {
       { peacetimeCosts: undefined },
     );
     expect(entries(campaign)).toEqual([]);
-    expect(selectDailyCostProjection(campaign, 0).peacetime).toBeUndefined();
-    expect(
-      selectDailyCostProjection(company({ atlas: limits(ATLAS) }), 0).peacetime
-        ?.total,
-    ).toBe(27_750);
+    const bills = (one: typeof campaign) =>
+      selectDailyCostProjection(one, [], new Map()).bills;
+    expect(bills(campaign)).toEqual([]);
+    expect(bills(company({ atlas: limits(ATLAS) }))).toMatchObject([
+      { id: 'peacetime', amount: 27_750, due: 'month' },
+    ]);
   });
 });

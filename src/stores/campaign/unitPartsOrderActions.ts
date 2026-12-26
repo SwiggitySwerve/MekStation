@@ -1,6 +1,6 @@
-import { partAvailability } from '@/lib/campaign/acquisition/partTechnology';
 import { DEFAULT_PART_AVAILABILITY } from '@/lib/campaign/acquisition/shoppingList';
 import { unitPartsOrder } from '@/lib/campaign/acquisition/unitPartsOrder';
+import { orderRating } from '@/lib/campaign/repair/orderedKind';
 import { orderPriceRefusal } from '@/lib/campaign/repair/orderPayment';
 
 import {
@@ -26,12 +26,11 @@ export async function orderUnitParts(
       ? orderPriceRefusal(campaign, price)
       : 'This unit has no missing part to order.';
     if (refusal) return { applied: false, reason: refusal };
-    const year = campaign.currentDate.getUTCFullYear();
     for (const need of parts) {
       const { applied, reason } = addAcquisitionRequest({
         ...need,
         availability:
-          partAvailability(campaign, need.partId, year) ??
+          orderRating(campaign, need.partId).availability ??
           DEFAULT_PART_AVAILABILITY,
       });
       // `saveTrade` puts the campaign back.

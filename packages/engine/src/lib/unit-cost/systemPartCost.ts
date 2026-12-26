@@ -31,6 +31,7 @@ import {
   gyroCost,
 } from './mechSystemCost';
 import { VARIABLE_PRICES } from './mechVariablePrices';
+import { ACTUATOR_COST } from './ratedActuator';
 import { isSuit, isSuitArmor } from './smallUnitParts';
 
 /** A unit file or saved design; a field it lacks leaves its parts unpriced. */
@@ -43,16 +44,6 @@ type ISizedDesign = IMechCostUnit;
 
 const words = (text: string): string =>
   text.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
-
-/** parts/meks/MekActuator.java:118-124: C-bills per ton of the unit. */
-const ACTUATOR_COST: Readonly<Record<string, number>> = {
-  'upper arm actuator': 100,
-  'lower arm actuator': 50,
-  'hand actuator': 80,
-  'upper leg actuator': 150,
-  'lower leg actuator': 80,
-  'foot actuator': 120,
-};
 
 /** Location abbreviations, as `getStructurePoints` names them. */
 const SHORT_NAMES: Readonly<Record<string, string>> = {

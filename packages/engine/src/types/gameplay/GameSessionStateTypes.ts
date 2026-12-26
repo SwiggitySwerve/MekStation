@@ -581,6 +581,8 @@ export interface IUnitGameState {
    * no heat (MegaMek 48fcb2f64 MovePathHandler.java:3040-3047).
    */
   readonly standsWithoutHeat?: boolean;
+  /** What a FrankenMek's unlike legs add to every piloting roll. */
+  readonly unlikeLegsModifier?: number;
   /** MASC installed; activation is explicit per combat state/intent. */
   readonly hasMASC?: boolean;
   /** Supercharger installed; activation is explicit per combat state/intent. */

@@ -82,7 +82,13 @@ function deriveJumpMP(
     cs.prototypeIJJCrits;
   const partialWingJumpBonus = partialWingBonus(unit, cs, baseJumpMP);
 
-  if (jjMountsFromCrits > 0 && jjMountsFromCrits >= baseJumpMP) {
+  // A FrankenMek's light jets lift less than one MP each, so its stated jump
+  // stands (Mek.java:2079-2131, pin 48fcb2f64).
+  if (
+    !unit.structure.locationTonnage &&
+    jjMountsFromCrits > 0 &&
+    jjMountsFromCrits >= baseJumpMP
+  ) {
     return {
       jumpMP: jjMountsFromCrits + partialWingJumpBonus,
       partialWingJumpBonus,

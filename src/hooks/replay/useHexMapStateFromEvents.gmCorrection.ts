@@ -91,8 +91,15 @@ export function applyGmCorrectionToToken(
     if (payload.family === 'attack')
       // The list is absent where hidden information cut it.
       for (const change of payload.changes ?? []) setCorrectedPip(acc, change);
-  } else if (payload.family === 'damage' && payload.location !== undefined) {
+  } else {
     // Of the other kinds, a token shows only how many troopers are left.
-    correctTroopers(acc, payload.location, payload.structure);
+    const changes =
+      payload.family === 'damage'
+        ? [payload]
+        : payload.family === 'attack'
+          ? (payload.changes ?? [])
+          : [];
+    for (const { location, structure } of changes)
+      if (location !== undefined) correctTroopers(acc, location, structure);
   }
 }

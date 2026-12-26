@@ -10,7 +10,7 @@ import { HomeFactionPanel } from '@/components/campaign/command/HomeFactionPanel
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
-  renderCampaignCommandFeedback,
+  CampaignCommandBody,
   renderPendingCampaignPage,
   useCampaignLoadStatus,
   useCampaignPageShell,
@@ -43,14 +43,6 @@ export default function CampaignOptionsPage(): React.ReactElement {
     );
   const handleChange = (fieldId: string, value: CampaignOptionValue): void =>
     report(changeCampaignOption(fieldId, value));
-  const feedback = renderCampaignCommandFeedback({
-    actionError,
-    campaignId: campaign.id,
-    loadStatus,
-    onClearActionError: () => setActionError(null),
-  });
-  // A refused change is told above the options; a failed load replaces them.
-  const loaded = !feedback || actionError !== null;
 
   return (
     <CampaignPageFrameFromShell
@@ -62,15 +54,17 @@ export default function CampaignOptionsPage(): React.ReactElement {
         currentPage: 'options',
       }}
     >
-      {feedback}
-      {loaded && (
+      <CampaignCommandBody
+        actionError={actionError}
+        campaignId={campaign.id}
+        loadStatus={loadStatus}
+        onClearActionError={() => setActionError(null)}
+      >
         <HomeFactionPanel
           campaign={campaign}
           locked={optionChangeRefusal(campaign) !== undefined}
           onSet={(faction) => void setHomeFaction(faction).then(report)}
         />
-      )}
-      {loaded && (
         <CampaignOptionsPanel
           campaign={campaign}
           lockedReason={optionChangeRefusal(campaign)}
@@ -80,13 +74,11 @@ export default function CampaignOptionsPage(): React.ReactElement {
           }
           onReset={(ids) => report(resetCampaignOptions(ids))}
         />
-      )}
-      {loaded && (
-        // The presets box has its own narrower limit; here it is as wide as the options.
+        {/* The presets box has its own narrower limit; here it is as wide as the options. */}
         <div className="[&>*]:!max-w-none">
           <CampaignPresetFileControls />
         </div>
-      )}
+      </CampaignCommandBody>
     </CampaignPageFrameFromShell>
   );
 }

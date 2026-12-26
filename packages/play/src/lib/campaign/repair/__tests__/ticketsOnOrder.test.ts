@@ -2,7 +2,7 @@
 import type { IAcquisitionRequest } from '@/types/campaign/acquisition/acquisitionTypes';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
-import { ticketsOnOrder } from '../partsNeeded';
+import { ticketsOnOrder, unitPartsNeeded } from '../partsNeeded';
 
 const ticket = (ticketId: string, partId: string): IRepairTicket => ({
   ticketId,
@@ -66,4 +66,15 @@ it('gives each part on its way to the first repair that waits for it', () => {
     ['4', undefined],
   ]);
   expect(ticketsOnOrder(queue, stores, undefined).size).toBe(0);
+});
+
+it('knows an actuator on order by the weight of the unit it is for', () => {
+  const queue = [ticket('1', 'Hand Actuator (50 Tons)')];
+  const coming = (unitTonnage: number) => ({
+    items: [order('hand', 'hand-actuator', { unitTonnage })],
+  });
+  expect(ticketsOnOrder(queue, [], coming(50)).size).toBe(1);
+  expect(unitPartsNeeded(queue, [], coming(50), 'atlas')).toEqual([]);
+  expect(ticketsOnOrder(queue, [], coming(75)).size).toBe(0);
+  expect(unitPartsNeeded(queue, [], coming(75), 'atlas')).toHaveLength(1);
 });

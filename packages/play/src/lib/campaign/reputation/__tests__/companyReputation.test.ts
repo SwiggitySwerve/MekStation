@@ -141,6 +141,27 @@ describe('companyReputation', () => {
     expect(owing(loan('3025-01-01', 'repaid'))).toBe(4);
   });
 
+  it('loses for a refused collateral what a breach costs, and only for that', () => {
+    const closed = (own: Partial<ICampaignLoan>) =>
+      companyReputation(
+        company(THREE_WON, {
+          loans: [
+            {
+              ...loan('3025-01-01', 'defaulted'),
+              defaultedOn: '3027-01-01T00:00:00.000Z',
+              ...own,
+            },
+          ],
+        }),
+        [person('a')],
+        new Map(),
+      );
+    const refused = closed({ collateralRefused: true });
+    expect(refused).toMatchObject({ score: 1, defaults: 1, breaches: 0 });
+    expect(refused.parts.defaults).toBe(-3);
+    expect(closed({})).toMatchObject({ score: 4, defaults: 0 });
+  });
+
   it('loses a point for each day an execution became known', () => {
     const known = (faction: string, day: string) =>
       adjustRegard(

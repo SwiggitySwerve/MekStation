@@ -174,7 +174,7 @@ function CorrectionForm({
       role="group"
       aria-label="Correct a Value"
       tabIndex={-1}
-      className="flex scroll-mt-12 flex-col gap-2 outline-none"
+      className="flex scroll-mt-12 flex-col gap-2 outline-none [&_:is(input,select)]:scroll-mb-24"
     >
       {closed ? (
         <p className="text-text-theme-secondary text-xs">{closed}</p>
@@ -220,41 +220,43 @@ function CorrectionForm({
               then sees everything that was hidden.
             </Notice>
           )}
-          <p
-            role="status"
-            className="text-text-theme-secondary min-h-4 text-xs"
-            data-testid="gm-correction-status"
-          >
-            {paused
-              ? 'The battle is paused.'
-              : refusal && sent && isRecorded(session, sent)
-                ? hidden && !toldToAll
-                  ? 'Corrected. Each side is told only what it may know.'
-                  : 'Corrected. Every player sees the new value.'
-                : refusal === UNCHANGED && !entered
-                  ? 'Change a value to correct it.'
-                  : refusal && sent && refusal !== UNCHANGED
-                    ? `Not corrected. ${refusal}`
-                    : canRewind && refusal?.endsWith(NOT_UNDONE)
-                      ? `${refusal} Use Rewind Battle to go back to before the hit.`
-                      : refusal}
-          </p>
-          <Button
-            type="button"
-            variant="primary"
-            className="self-start"
-            disabled={paused || payloads.length === 0}
-            onClick={() => {
-              setSent({
-                payloads,
-                after: session.events.at(-1)?.sequence ?? -1,
-              });
-              onCorrect(payloads);
-            }}
-            data-testid="gm-correction-apply"
-          >
-            Correct
-          </Button>
+          {/* In reach however long the form is. */}
+          <div className="bg-surface-base sticky bottom-0 -mx-3 -mb-3 flex flex-row-reverse items-center justify-end gap-3 border-t border-violet-700/60 px-3 py-2">
+            <p
+              role="status"
+              className="text-text-theme-secondary min-w-0 flex-1 text-xs"
+              data-testid="gm-correction-status"
+            >
+              {paused
+                ? 'The battle is paused.'
+                : refusal && sent && isRecorded(session, sent)
+                  ? hidden && !toldToAll
+                    ? 'Corrected. Each side is told only what it may know.'
+                    : 'Corrected. Every player sees the new value.'
+                  : refusal === UNCHANGED && !entered
+                    ? 'Change a value to correct it.'
+                    : refusal && sent && refusal !== UNCHANGED
+                      ? `Not corrected. ${refusal}`
+                      : canRewind && refusal?.endsWith(NOT_UNDONE)
+                        ? `${refusal} Use Rewind Battle to go back to before the hit.`
+                        : refusal}
+            </p>
+            <Button
+              type="button"
+              variant="primary"
+              disabled={paused || payloads.length === 0}
+              onClick={() => {
+                setSent({
+                  payloads,
+                  after: session.events.at(-1)?.sequence ?? -1,
+                });
+                onCorrect(payloads);
+              }}
+              data-testid="gm-correction-apply"
+            >
+              Correct
+            </Button>
+          </div>
         </>
       )}
     </div>

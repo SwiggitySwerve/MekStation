@@ -18,6 +18,7 @@
  * carries other ids and digests and can never match that anchor.
  */
 
+import type { IViewerProjectionProbe } from '@/lib/events/journal/EventHistoryImpactDerivation';
 import type { IGmCombatRewindCommitDeps } from '@/lib/multiplayer/server/history/GmCombatRewindCommit';
 import type {
   IMatchMeta,
@@ -36,16 +37,14 @@ import {
 } from '@/lib/events/replay/ReplaySurfaceGate';
 import { rewindMatchReaders } from '@/lib/multiplayer/server/history/CombatRewindBoundary';
 import { matchJournalBranchSegmentReader } from '@/lib/multiplayer/server/history/matchJournalBranchSegmentReader';
-import { combatViewerProbe } from '@/lib/multiplayer/server/projection/combatViewerProbe';
+import {
+  openViewerProbe,
+  viewerIdsFor,
+} from '@/lib/multiplayer/server/history/rewindViewerProbe';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 
-import {
-  FOG_DISABLED_STATE,
-  type IPreviewBody,
-  isPreviewBody,
-  viewerIdsFor,
-} from './rewindPreviewRouteSupport';
+import { type IPreviewBody, isPreviewBody } from './rewindPreviewRouteSupport';
 
 export const REWIND_COMMIT_REASON = 'authorized combat rewind';
 
@@ -57,6 +56,8 @@ export interface IBuildGmCombatRewindCommitDepsInput {
   readonly store: IMatchStore;
   readonly meta: IMatchMeta;
   readonly priorHeadRevision: number;
+  /** From `rewindViewers`; a match with hidden information needs it. */
+  readonly probe?: IViewerProjectionProbe;
   /** Supplied by the route so the history module never touches the clock. */
   readonly nowIso: () => string;
 }
@@ -94,12 +95,14 @@ const REWIND_COMMIT_VERIFICATION: IGmCombatRewindCommitDeps<IReplayLibraryCensus
 /**
  * The deps the commit module runs on: the API SQLite handle's branch,
  * lease and manifest stores, the journal reader over that same handle,
- * the fog-off combat probe for this match's audience, and the route's
- * clock. Re-read the match status and outcome at admission and activation.
+ * the probe for this match's viewers, and the route's clock. Re-read the match status and outcome at admission and activation.
  */
 export function buildGmCombatRewindCommitDeps(
   input: IBuildGmCombatRewindCommitDepsInput,
 ): IGmCombatRewindCommitDeps<IReplayLibraryCensusState> {
+  // Without its own probe every viewer would seem to read the whole record.
+  if (input.meta.config.fogOfWar === true && !input.probe)
+    throw new Error('a match with hidden information needs its viewer probe');
   const db = getSQLiteService().getDatabase();
   const branches = new SQLiteEventHistoryBranchStore(db);
   return {
@@ -110,15 +113,7 @@ export function buildGmCombatRewindCommitDeps(
     reader: matchJournalBranchSegmentReader(
       new SQLiteEventJournal<IMatchJournalEnvelope>(db, input.nowIso),
     ),
-    probe: combatViewerProbe({
-      state: FOG_DISABLED_STATE,
-      audience: {
-        gmPlayerId: input.meta.hostPlayerId,
-        playerIds: input.meta.playerIds,
-        config: { fogOfWar: false },
-        sideAssignments: input.meta.sideAssignments,
-      },
-    }),
+    probe: input.probe ?? openViewerProbe(input.meta),
     ...rewindMatchReaders(input.store),
     priorHeadRevision: input.priorHeadRevision,
     viewerIds: viewerIdsFor(input.meta),

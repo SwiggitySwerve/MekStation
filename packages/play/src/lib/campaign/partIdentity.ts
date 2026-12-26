@@ -5,6 +5,9 @@
  * is counted, reserved and spent under `partIdFor` of whichever name was
  * stored, so a saved ticket, order or lot never needs rewriting.
  */
+import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
+
+import { ratedActuatorName } from '@/lib/unit-cost/ratedActuator';
 import {
   getEquipmentDependencyRevision,
   loadAmmunitionCatalog,
@@ -66,3 +69,15 @@ export function partIdFor(name: string): string {
   cache.set(name, id);
   return id;
 }
+
+/**
+ * The id a lot in stores, or an order for one, is counted under. An actuator
+ * that records the weight of its unit counts as one of that weight.
+ */
+export const stockIdOf = ({
+  partId,
+  unitTonnage,
+}: Pick<IPartsInventoryItem, 'partId' | 'unitTonnage'>): string => {
+  const id = partIdFor(partId);
+  return partIdFor(ratedActuatorName(id, unitTonnage) ?? id);
+};

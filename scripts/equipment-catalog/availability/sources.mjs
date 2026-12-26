@@ -80,7 +80,7 @@ const stripComments = (java) =>
 export const normalize = (value) =>
   value.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-function advancementsIn(metadata, constants, context) {
+export function advancementsIn(metadata, constants, context) {
   const advancements = {};
   for (const advance of metadata.matchAll(
     /\.set(IS|Clan)?Advancement\(([^)]+)\)/g,
@@ -107,7 +107,7 @@ function advancementsIn(metadata, constants, context) {
   return advancements;
 }
 
-function approximatesIn(metadata, context) {
+export function approximatesIn(metadata, context) {
   const approximates = {};
   for (const approximate of metadata.matchAll(
     /\.set(IS|Clan)?Approximate\(([^)]*)\)/g,

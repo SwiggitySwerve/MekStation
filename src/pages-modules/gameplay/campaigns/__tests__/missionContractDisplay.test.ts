@@ -1,7 +1,10 @@
 import {
+  completeContract,
   newContractRules,
   recordContractResult,
 } from '@/lib/campaign/contracts/contractCompletion';
+import { buildOutcomePaymentTerms } from '@/lib/campaign/contracts/contractPayment';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract, type IContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
@@ -12,6 +15,7 @@ import {
 
 import {
   battleFacts,
+  contractPayTotals,
   contractProgress,
   contractSalvageShare,
   formatContractSalvageShare,
@@ -46,6 +50,32 @@ it('shows what a running contract has done and when it pays next', () => {
     shown({ ...contract, endDate: '3025-01-10T12:00:00.000Z' }).at(-1),
   ).toBe('Next Payment: The rest, when the contract ends');
 });
+
+it.each([
+  ['Total if Won', MissionStatus.SUCCESS, '1,296,000 C-bills'],
+  ['Total if Partial', MissionStatus.PARTIAL, '1,080,000 C-bills'],
+  ['Total if Lost', MissionStatus.FAILED, '648,000 C-bills'],
+] as const)(
+  'shows as %s what the end of the contract pays',
+  (label, verdict, total) => {
+    const contract: IContract = {
+      ...old,
+      status: MissionStatus.ACTIVE,
+      paymentTerms: buildOutcomePaymentTerms(new Money(432_000), 50),
+    };
+    expect(
+      contractPayTotals(contract).find((one) => one.label === label)?.value,
+    ).toBe(total);
+    const ended = completeContract(
+      { ...contract, ...newContractRules(contract) },
+      '3025-04-01T12:00:00.000Z',
+      verdict,
+      [],
+    );
+    if (ended.kind !== 'completed') throw new Error(ended.kind);
+    expect(ended.transaction?.amount.format()).toBe(total);
+  },
+);
 
 it('names the employer’s units lost once there are any', () => {
   const lost = (...counts: (number | undefined)[]) =>

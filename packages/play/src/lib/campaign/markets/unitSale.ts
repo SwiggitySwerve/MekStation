@@ -30,18 +30,32 @@ export const unitSaleId = (unitId: string): string => `tx-sale-${unitId}`;
 export const SELL_UNITS_OFF =
   "Selling units is off in this campaign's options.";
 
+interface ILiveState {
+  readonly dayAdvanceInFlight: boolean;
+  readonly deployedUnitIds: readonly string[];
+  readonly battlePending: boolean;
+}
+
 export function unitSaleRefusal(
   campaign: ICampaign,
   unitId: string,
-  live: {
-    readonly dayAdvanceInFlight: boolean;
-    readonly deployedUnitIds: readonly string[];
-    readonly battlePending: boolean;
-  },
+  live: ILiveState,
+): string | undefined {
+  return (
+    unitTradeRefusal(campaign, live.dayAdvanceInFlight) ??
+    (campaign.options.sellUnits === false ? SELL_UNITS_OFF : undefined) ??
+    unitLeaveRefusal(campaign, unitId, live)
+  );
+}
+
+/** Why a unit cannot leave the company now, sold or handed over. */
+export function unitLeaveRefusal(
+  campaign: ICampaign,
+  unitId: string,
+  live: ILiveState,
 ): string | undefined {
   const blocked = unitTradeRefusal(campaign, live.dayAdvanceInFlight);
   if (blocked) return blocked;
-  if (campaign.options.sellUnits === false) return SELL_UNITS_OFF;
   if (live.deployedUnitIds.includes(unitId))
     return 'This unit is on a mission.';
   if (live.battlePending) return 'Advance the day to settle the last battle.';

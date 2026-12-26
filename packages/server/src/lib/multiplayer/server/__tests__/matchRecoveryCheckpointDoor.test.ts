@@ -28,6 +28,7 @@ import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffect
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import { matchStoreHistoryReader } from '@/lib/multiplayer/server/MatchCheckpointHistory';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
@@ -51,6 +52,7 @@ import {
 import { DurableMatchStore } from '../DurableMatchStore';
 import { commitGmCombatRewind } from '../history/GmCombatRewindCommit';
 import { matchStreamRef } from '../history/GmCombatRewindPreview';
+import { openViewerProbe } from '../history/rewindViewerProbe';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { consultMatchRecoveryJournalHead } from '../MatchRecoveryJournalHead';
@@ -105,7 +107,9 @@ const FULL_DIGEST = digestReplayCheckpointState(
 
 const META: IMatchMeta = {
   matchId: MATCH_ID,
-  hostPlayerId: 'p1',
+  // Holds no side, or a match with hidden information could not be taken back.
+  hostPlayerId: 'referee',
+  seats: addSpectatorSeat([], { playerId: 'referee', displayName: 'Referee' }),
   playerIds: ['p1', 'p2'],
   sideAssignments: [
     { playerId: 'p1', side: 'player' },
@@ -326,6 +330,8 @@ describe('match recovery checkpoint door', () => {
       buildGmCombatRewindCommitDeps({
         store,
         meta: META,
+        // Who sees a difference is not looked at here.
+        probe: openViewerProbe(META),
         priorHeadRevision: streamHead.revision,
         nowIso: () => RECORDED_AT,
       }),

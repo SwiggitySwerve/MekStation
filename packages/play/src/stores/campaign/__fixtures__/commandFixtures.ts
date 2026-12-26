@@ -8,7 +8,7 @@
  * @module stores/campaign/__fixtures__/commandFixtures
  */
 
-import type { IDailyCostProjection } from '@/lib/campaign/campaignCommandSelectors';
+import type { IDailyCostProjection } from '@/lib/campaign/dailyCostProjection';
 import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
 import type { IPersonnelMarketOffer } from '@/types/campaign/markets/marketTypes';
 import type { IContract } from '@/types/campaign/Mission';
@@ -84,10 +84,15 @@ export const SAMPLE_TRANSACTIONS: readonly Transaction[] = [
 
 /** A populated daily-cost projection — salary + maintenance + loan. */
 export const SAMPLE_DAILY_COST: IDailyCostProjection = {
-  salaries: 7500,
-  maintenance: 4000,
-  loanRepayment: 3013.7,
-  total: 14513.7,
+  perDay: [
+    { id: 'salaries', label: 'Salaries', amount: 7500 },
+    { id: 'maintenance', label: 'Maintenance', amount: 4000 },
+    { id: 'loan-repayment', label: 'Loan Repayment', amount: 3014 },
+  ],
+  total: 14514,
+  bills: [{ id: 'salaries', label: 'Salaries', amount: 225_000, due: 'month' }],
+  unknownRunningCosts: 0,
+  runwayDays: 30,
 };
 
 /** A populated active-loan ledger. */

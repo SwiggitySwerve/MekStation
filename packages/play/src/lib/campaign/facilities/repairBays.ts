@@ -88,7 +88,7 @@ export function needsNoBay(campaign: ICampaign, unitId: string): boolean {
 }
 
 /** The rented bays of units worth one, unless the company has moved on since. */
-function standingBays(campaign: ICampaign): IRentedBays['units'] {
+export function standingBays(campaign: ICampaign): IRentedBays['units'] {
   const { rentedBays, currentSystemId } = campaign;
   if (
     !rentedBays ||

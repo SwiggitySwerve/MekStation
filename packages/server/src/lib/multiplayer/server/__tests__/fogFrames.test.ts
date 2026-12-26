@@ -30,6 +30,40 @@ it('tells nothing of a history that was taken back', async () => {
   expect(after.length).toBeLessThan(before.length);
 });
 
+it('adds nothing from a read that began before the history was taken back', async () => {
+  const battle = fogBattle();
+  let served = battle.slice(0, 40);
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let begin = (): void => undefined;
+  const begun = new Promise<void>((resolve) => (begin = resolve));
+  let reads = 0;
+  const frames = new FogFrames({
+    matchId: 'battle',
+    read: async (from) => {
+      const events = served.filter(({ sequence }) => sequence >= from);
+      if (++reads === 1) {
+        begin();
+        await held;
+      }
+      return events;
+    },
+  });
+  // Both ask while the first read is still under way.
+  const all = frames.since(GameSide.Player, 0);
+  const one = frames.at(GameSide.Player, 39);
+  await begun;
+
+  served = battle.slice(0, 20);
+  frames.reset();
+  release();
+
+  const expected = await streams(() => served).since(GameSide.Player, 0);
+  expect(await all).toEqual(expected);
+  expect(await one).toBeNull();
+  expect(await frames.since(GameSide.Player, 0)).toEqual(expected);
+});
+
 it('logs each event once when two viewers ask at the same time', async () => {
   const served = fogBattle().slice(0, 40);
   const frames = streams(() => served);

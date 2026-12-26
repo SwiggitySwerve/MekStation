@@ -69,6 +69,7 @@ import {
 } from '@/stores/campaign/__fixtures__/commandFixtures';
 import { chooseBattleLoss } from '@/stores/campaign/battleLossActions';
 import { agreeContractTerms } from '@/stores/campaign/contractNegotiationActions';
+import { defaultOnLoan } from '@/stores/campaign/loanDefaultActions';
 import {
   buyUnit,
   quoteUnitSale,
@@ -113,7 +114,7 @@ jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => ({
   CampaignPageFrameFromShell: ({ children }: React.PropsWithChildren) => (
     <div>{children}</div>
   ),
-  renderCampaignCommandFeedback: () => null,
+  CampaignCommandBody: ({ children }: React.PropsWithChildren) => children,
 }));
 
 const ROOM = 'ABC234';
@@ -463,13 +464,88 @@ describe('co-op unit trade', () => {
 
     expect(await sellUnit(BOUGHT, quote.price)).toEqual({
       applied: false,
-      reason: 'A unit in a battle being fought cannot be sold.',
+      reason: 'A unit in a battle being fought cannot leave the company.',
     });
 
     expect(rowUnits()).toEqual([BOUGHT]);
     expect(rowTransactions()).toEqual(['tx-purchase-umo-1']);
     expect(roster().units).toHaveLength(1);
     expect(live().finances.balance.amount).toBe(START - PRICE);
+  });
+
+  /** The bought unit, and an overdue loan it is enough for. */
+  async function overdueLoan(): Promise<void> {
+    await buyUnit('umo-1');
+    void campaignStore()
+      .getState()
+      .updateCampaign({
+        unitMaxStates: {
+          [BOUGHT]: {
+            unitId: BOUGHT,
+            maxArmorPerLocation: {},
+            maxStructurePerLocation: {},
+            maxAmmoPerBin: {},
+            newPrice: { cBills: 1_512_400 },
+          },
+        } as never,
+        loans: [
+          {
+            id: 'loan-1',
+            principal: 1_000_000,
+            interestRate: 0.1,
+            termDays: 100,
+            // More than the company has left.
+            dailyRepayment: START,
+            remainingBalance: 2 * START,
+            takenOnDate: '3025-01-01',
+            status: 'active',
+            overdue: true,
+            collateral: 100_000,
+          },
+        ],
+      } as Partial<ICampaignWithCommand>);
+    expect((await save()).status).toBe('saved');
+  }
+  const HAND_OVER = { unitIds: [BOUGHT], parts: [] };
+
+  it('hands a unit over for an overdue loan, for the guests too, once', async () => {
+    const { guest } = await hostSession();
+    await overdueLoan();
+    const otherTab = takeTab();
+
+    expect(await defaultOnLoan('loan-1', HAND_OVER)).toEqual({ applied: true });
+
+    expect(rowUnits()).toEqual([]);
+    expect(rowForceUnits()).toEqual([]);
+    expect(row().body.loans?.[0].status).toBe('defaulted');
+    expect(row().body.finances.balance).toBe(START - PRICE);
+    expect(guest.at(-1)!.rosterUnits).toEqual({});
+    expect(guest.at(-1)!.balance).toBe(START - PRICE);
+
+    // Another tab of the host still shows the loan as open.
+    otherTab();
+    expect(await defaultOnLoan('loan-1')).toMatchObject({ applied: false });
+    expect(row().body.loans?.[0]).not.toHaveProperty('collateralRefused');
+  });
+
+  it('does not hand over a unit that is in a battle being fought', async () => {
+    await hostSession();
+    await overdueLoan();
+    jest.spyOn(getDefaultMatchStore(), 'listMatches').mockResolvedValue([
+      {
+        coopMission: { sessionId: MATCH },
+        unitBootstrap: [{ unitId: BOUGHT, side: 'player' }],
+      },
+    ] as never);
+
+    expect(await defaultOnLoan('loan-1', HAND_OVER)).toEqual({
+      applied: false,
+      reason: 'A unit in a battle being fought cannot leave the company.',
+    });
+    expect(rowUnits()).toEqual([BOUGHT]);
+    expect(row().body.loans?.[0].status).toBe('active');
+    expect(roster().units).toHaveLength(1);
+    expect(live().loans?.[0].status).toBe('active');
   });
 
   it('does not correct a unit that is in a battle being fought', async () => {

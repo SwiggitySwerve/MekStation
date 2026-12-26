@@ -5,6 +5,8 @@
  * "AU" AbstractUnitRecord.java.
  */
 
+import { VEHICLE_WEIGHT_CLASS_LIMITS } from '../../packages/engine/src/utils/construction/vehicle/weightClass';
+
 export interface IRatFaction {
   readonly key: string;
   readonly clan: boolean;
@@ -173,7 +175,10 @@ function calcAvailability(
  * assault. No vehicle is ultra-light (EntityWeightClass.java:78-79).
  */
 export const MECH_WEIGHTS = [19, 35, 55, 75, 100];
-export const VEHICLE_WEIGHTS = [0, 39, 59, 79, 100];
+export const VEHICLE_WEIGHTS = [
+  0,
+  ...VEHICLE_WEIGHT_CLASS_LIMITS.map(([heaviest]) => heaviest),
+];
 
 /** Light to assault: what an ordinary force draws from. */
 const WEIGHT_CLASSES = [1, 2, 3, 4];

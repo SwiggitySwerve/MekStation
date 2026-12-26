@@ -475,7 +475,7 @@ async function handler(
         ))
       ) {
         res.status(403).json({
-          error: 'A unit in a battle being fought cannot be sold.',
+          error: 'A unit in a battle being fought cannot leave the company.',
           kind: 'refused',
           code: UNIT_IN_BATTLE,
           reason: 'unit-in-battle',

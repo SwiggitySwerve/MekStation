@@ -13,7 +13,7 @@ import {
   seedIdentity,
 } from './helpers/gmTwoPlayerMatchFlow';
 import { closeDoor, openDoor, pickNetwork, picture } from './helpers/homeDoor';
-import { battleAdvance } from './helpers/sharedBattle';
+import { battleAdvance, openBattleDetails } from './helpers/sharedBattle';
 
 const PASSWORD = 'HomeDoorPassword123!';
 
@@ -134,6 +134,14 @@ test('a friend joins the battle over the home network with the code', async ({
     const campaigns = await friend.request.get(`${url}/api/campaigns`);
     expect(campaigns.status()).toBe(403);
 
+    // With everybody there the board has the whole height; the code and Turn
+    // Off are in the menu.
+    await expect(door).toBeHidden();
+    await openBattleDetails(host, 'Match Details');
+    await expect(door).toContainText(
+      'Robin (connected), Eve (not in this battle)',
+    );
+    await picture(host, info, 'door-battle-menu');
     await host.getByRole('button', { name: 'Turn Off' }).click();
     await expect(host.getByRole('button', { name: 'Turn Off' })).toHaveCount(0);
     await expect(friend.request.get(url)).rejects.toThrow();
@@ -152,6 +160,8 @@ test('a friend joins the battle over the home network with the code', async ({
       timeout: 60_000,
     });
     await expect(host.getByTestId('match-pause-overlay')).toHaveCount(0);
+    await expect(door).toBeHidden();
+    await picture(host, info, 'door-battle-back');
   } finally {
     await deleteIdentities(request, [id]);
     await Promise.all([

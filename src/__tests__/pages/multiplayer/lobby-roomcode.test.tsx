@@ -602,6 +602,24 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     expect(description?.textContent).toContain('rebuilt from authoritative');
   });
 
+  it('asks for the password again when the server refuses the sign-in', async () => {
+    mockSession = baseSession('lobby');
+    const page = render(<LobbyPage />);
+    await unlockVault();
+    mockSession = {
+      ...baseSession('lobby'),
+      status: 'closed',
+      closedInfo: { code: 'SIGN_IN_REFUSED', reason: 'refused' },
+    };
+    page.rerender(<LobbyPage />);
+
+    expect(
+      await screen.findByText(/The server did not accept your sign-in/),
+    ).toBeVisible();
+    expect(screen.getByLabelText('Vault Password')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull();
+  });
+
   it('returns an expired restored credential to the vault prompt while retaining the match route', async () => {
     const expiredWireToken = wireToken('2026-05-19T00:00:01.000Z');
     const expiredToken = decodeTokenFromWire(expiredWireToken);
@@ -1249,6 +1267,44 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
     await unlockVault();
     await screen.findByTestId('match-pause-overlay');
     expect(screen.queryByText(/MATCH_PAUSED/)).toBeNull();
+  });
+
+  it('shows the home network code above the board only until they are back', async () => {
+    mockFetch();
+    const server = global.fetch;
+    global.fetch = jest.fn(async (input: RequestInfo | URL) =>
+      String(input) === '/api/multiplayer/home-door'
+        ? ({
+            ok: true,
+            json: async () => ({
+              addresses: [{ name: 'eno1', address: '192.168.1.20' }],
+              status: {
+                open: true,
+                url: 'http://192.168.1.20:3816',
+                code: 'ABCDEFGH',
+                matchId: 'match-1',
+                guests: [{ displayName: 'Guest', connected: true }],
+                designs: [],
+              },
+            }),
+          } as Response)
+        : server(input),
+    ) as unknown as typeof fetch;
+    mockSession = paused(PLAYER_ID);
+    const { rerender } = render(<LobbyPage />);
+    await unlockVault();
+    expect(await screen.findByText('ABCD EFGH')).toBeVisible();
+
+    mockSession = baseSession('active');
+    rerender(<LobbyPage />);
+    await waitFor(() =>
+      expect(screen.getByText('ABCD EFGH')).not.toBeVisible(),
+    );
+    const side = await openBattleMenu();
+    expect(within(side).getByText('ABCD EFGH')).toBeVisible();
+    expect(
+      within(side).getByRole('button', { name: 'Turn Off' }),
+    ).toBeVisible();
   });
 
   it('does not offer it to a player who is not the host', async () => {

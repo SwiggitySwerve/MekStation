@@ -896,6 +896,26 @@ describe('useCampaignPersistenceStore', () => {
       expect(mockStore.getState().campaign?.coopSession).toEqual(guest);
     });
 
+    it("(SP02b) a change to a guest's copy is not an unsaved change", () => {
+      mockStore.getState().switchCampaign({
+        ...campaign,
+        coopSession: createGuestCoopSession(MATCH, 'ROOM12'),
+      });
+      useCampaignPersistenceStore.getState().markDirty();
+      expect(useCampaignPersistenceStore.getState()).toMatchObject({
+        dirty: false,
+        editSeq: 0,
+      });
+
+      // The host's own change still is one.
+      mockStore.getState().switchCampaign({
+        ...campaign,
+        coopSession: createHostCoopSession('ROOM12', MATCH),
+      });
+      useCampaignPersistenceStore.getState().markDirty();
+      expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
+    });
+
     it('(SP03) a solo campaign, and a co-op campaign with no stored bearer, send none', async () => {
       const fetchMock = jest
         .spyOn(global, 'fetch')

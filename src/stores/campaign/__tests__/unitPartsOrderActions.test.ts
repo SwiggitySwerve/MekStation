@@ -3,6 +3,8 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
 import { unitPartsOrder } from '@/lib/campaign/acquisition/unitPartsOrder';
+import { unitNewPrice } from '@/lib/campaign/maxState/unitNewPrice';
+import { orderRating } from '@/lib/campaign/repair/orderedKind';
 
 import { orderUnitParts } from '../unitPartsOrderActions';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
@@ -93,4 +95,43 @@ it('orders nothing when the money does not cover all of it', async () => {
     reason: expect.stringMatching(/^This costs /),
   });
   expect(campaign()).toBe(before);
+});
+
+it('rates a part by the unit that needs it, as the order page does', async () => {
+  start(10_000_000);
+  const ARMOR = 'standard-armor-pt';
+  useCampaignStore()
+    .getState()
+    .updateCampaign({
+      currentDate: new Date('3055-01-01T00:00:00.000Z'),
+      repairQueue: [ticket('atlas', ARMOR, '1')],
+      unitMaxStates: {
+        atlas: {
+          unitId: 'atlas',
+          newPrice: unitNewPrice({
+            unitType: 'BattleMech',
+            techBase: 'INNER_SPHERE',
+            tonnage: 50,
+            engine: { type: 'FUSION', rating: 200 },
+            gyro: { type: 'STANDARD' },
+            cockpit: 'STANDARD',
+            structure: { type: 'STANDARD' },
+            armor: { type: 'STEALTH', allocation: {} },
+            movement: { walk: 4, jump: 0 },
+            equipment: [],
+            criticalSlots: {},
+          }),
+          maxArmorPerLocation: {},
+          maxStructurePerLocation: {},
+          maxAmmoPerBin: {},
+        },
+      },
+    } as Partial<ICampaign>);
+  const rating = orderRating(campaign(), ARMOR);
+  expect(rating).toEqual({
+    availability: 'E',
+    ratedAs: 'stealth-armor-points',
+  });
+  expect(await orderUnitParts('atlas')).toEqual({ applied: true });
+  expect(campaign().shoppingList?.items).toMatchObject([rating]);
 });

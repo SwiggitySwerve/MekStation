@@ -10,7 +10,7 @@
 import React, { useCallback, useId, useRef, useState } from 'react';
 
 import type { IGmRewindPoint } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
-import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+import type { GameSide, IGameEvent } from '@/types/gameplay';
 
 import type { GmRewindPreviewOutcome } from './gmRewindPreviewPhrasing';
 
@@ -62,11 +62,14 @@ const NONE: readonly never[] = [];
  * builds it again, and the answer has to stay readable meanwhile.
  */
 export function useGmRewindFlow({
+  sideNames,
   onPreviewRewind,
   rewindPoints = NONE,
   events = NONE,
   onConfirmRewind,
-}: IGmRewindProducers): IGmRewindFlow {
+}: IGmRewindProducers & {
+  readonly sideNames: Readonly<Partial<Record<GameSide, string>>>;
+}): IGmRewindFlow {
   const controlsRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
   const [outcome, setOutcome] = useState<GmRewindPreviewOutcome | null>(null);
@@ -108,6 +111,7 @@ export function useGmRewindFlow({
         outcome={outcome}
         points={rewindPoints}
         events={events}
+        sideNames={sideNames}
         onChoosePoint={(revision) => {
           void askForPreview(revision);
         }}

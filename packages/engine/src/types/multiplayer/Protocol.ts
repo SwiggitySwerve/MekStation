@@ -1378,6 +1378,8 @@ export type IServerMessage = z.infer<typeof ServerMessageSchema>;
  */
 export const HEARTBEAT_INTERVAL_MS = 20_000;
 export const HEARTBEAT_TIMEOUT_MS = 60_000;
+/** A socket that has not opened after this long is given up for a new one. */
+export const SOCKET_OPEN_TIMEOUT_MS = 10_000;
 
 /**
  * Reconnect waits: they double up to the steady pace of RECONNECT_MAX_MS.

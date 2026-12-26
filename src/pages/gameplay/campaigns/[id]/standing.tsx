@@ -8,7 +8,7 @@ import { FactionStandingPanel } from '@/components/campaign/command/FactionStand
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
-  renderCampaignCommandFeedback,
+  CampaignCommandBody,
   renderPendingCampaignPage,
   useCampaignLoadStatus,
   useCampaignPageShell,
@@ -27,11 +27,6 @@ export default function FactionStandingPage(): React.ReactElement {
   if (pendingPage) return pendingPage;
 
   const campaign = getLoadedCampaign(shell);
-  const feedback = renderCampaignCommandFeedback({
-    campaignId: campaign.id,
-    loadStatus,
-    message: 'The campaign data failed to load.',
-  });
 
   return (
     <CampaignPageFrameFromShell
@@ -42,7 +37,13 @@ export default function FactionStandingPage(): React.ReactElement {
         currentPage: 'standing',
       }}
     >
-      {feedback ?? <FactionStandingPanel campaign={campaign} />}
+      <CampaignCommandBody
+        campaignId={campaign.id}
+        loadStatus={loadStatus}
+        message="The campaign data failed to load."
+      >
+        <FactionStandingPanel campaign={campaign} />
+      </CampaignCommandBody>
     </CampaignPageFrameFromShell>
   );
 }

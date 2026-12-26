@@ -15,7 +15,7 @@
  *     the buffered + flushed event stream and subsequent live events.
  *   - On disconnect, keeps trying to reconnect (`reconnector.ts`) until
  *     the caller invokes `close()`, the server gives an answer that
- *     another try cannot change, or the sign-in has expired.
+ *     another try cannot change, or the sign-in has expired or is refused.
  *   - All inbound messages are zod-validated; `BAD_ENVELOPE` traffic is
  *     dropped silently with a console warn (not surfaced to the
  *     consumer to avoid drowning the UI in malformed-frame noise).
@@ -51,8 +51,11 @@ import { readClientBattleOpening } from '@/utils/gameplay/battleOpening';
 
 import { credentialExpired } from './credentialExpiry';
 import { createReconnector, type IReconnector } from './reconnector';
-import { startSilenceDeadline } from './silenceDeadline';
-import { credentialProtocols } from './socketCredentialProtocol';
+import { startOpenDeadline, startSilenceDeadline } from './silenceDeadline';
+import {
+  credentialProtocols,
+  WS_SIGN_IN_REFUSED,
+} from './socketCredentialProtocol';
 
 /**
  * Events the client emits to consumers. `event` carries the raw engine
@@ -145,6 +148,8 @@ export type WebSocketFactory = (
 
 /** The `close` code when the drop finds the player's sign-in expired. */
 export const SIGN_IN_EXPIRED = 'SIGN_IN_EXPIRED';
+/** The `close` code when the server does not accept the sign-in. */
+export const SIGN_IN_REFUSED = 'SIGN_IN_REFUSED';
 
 export interface IConnectOptions {
   /** Override the WebSocket factory (tests). */
@@ -912,7 +917,7 @@ function openSocket(runtime: IClientRuntime): void {
   );
   runtime.state.socket = socket;
   // From its creation on, so a socket that never opens is given up too.
-  armLiveness(runtime, socket);
+  armLiveness(runtime, socket, startOpenDeadline);
 
   socket.onopen = () => {
     if (runtime.state.socket !== socket) return;
@@ -943,9 +948,9 @@ function openSocket(runtime: IClientRuntime): void {
     if (runtime.state.socket !== socket) return;
     handleSocketMessage(runtime, ev);
   };
-  socket.onclose = () => {
+  socket.onclose = (ev) => {
     if (runtime.state.socket !== socket) return;
-    handleSocketClose(runtime);
+    handleSocketClose(runtime, (ev as { code?: number }).code);
   };
 }
 
@@ -1057,7 +1062,7 @@ function handleSocketMessage(
   handleServerMessage(runtime, parsed.data);
 }
 
-function handleSocketClose(runtime: IClientRuntime): void {
+function handleSocketClose(runtime: IClientRuntime, code?: number): void {
   runtime.state.socket = null;
   runtime.state.ready = false;
   // The replacement socket replays from the last applied cursor. Neither
@@ -1072,13 +1077,16 @@ function handleSocketClose(runtime: IClientRuntime): void {
     emitClientEvent(runtime, 'close', null);
   }
   if (!runtime.state.closedByCaller && (runtime.options.reconnect ?? true)) {
-    if (credentialExpired(runtime.wireToken)) {
+    const expired = credentialExpired(runtime.wireToken);
+    if (expired || code === WS_SIGN_IN_REFUSED) {
       // The server would refuse it on every try.
       runtime.state.closedByCaller = true;
       runtime.state.reconnector.stop();
       emitClientEvent(runtime, 'close', {
-        code: SIGN_IN_EXPIRED,
-        reason: 'Your sign-in has expired.',
+        code: expired ? SIGN_IN_EXPIRED : SIGN_IN_REFUSED,
+        reason: expired
+          ? 'Your sign-in has expired.'
+          : 'The server did not accept your sign-in.',
       });
     } else {
       const delayMs = runtime.state.reconnector.lost();
@@ -1582,13 +1590,17 @@ function sendHeartbeat(
  * take a minute to fire `onclose`, and that late event is then ignored,
  * because the socket is no longer the one in use.
  *
- * Held to the SERVER's own timeout rather than a number of our own, so
- * the two halves cannot drift apart and start disagreeing about when a
- * connection is dead.
+ * An open socket is held to the SERVER's own timeout rather than a number of
+ * our own, so the two halves cannot drift apart and start disagreeing about
+ * when a connection is dead.
  */
-function armLiveness(runtime: IClientRuntime, socket: IClientWebSocket): void {
+function armLiveness(
+  runtime: IClientRuntime,
+  socket: IClientWebSocket,
+  startDeadline: typeof startOpenDeadline = startSilenceDeadline,
+): void {
   stopLiveness(runtime);
-  runtime.state.cancelLiveness = startSilenceDeadline(() => {
+  runtime.state.cancelLiveness = startDeadline(() => {
     // A reconnect swaps the socket out; closing the old one would drop
     // a connection that is already healthy.
     if (runtime.state.socket !== socket) return;
