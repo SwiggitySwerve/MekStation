@@ -17,6 +17,7 @@ import {
   parseUnitReference,
   type UnitFamily,
 } from '@/types/unit/UnitIndex';
+import { isAtHomeDoor } from '@/utils/browserPage';
 
 import type { IMechCatalog } from './MechPickerDialog';
 
@@ -184,7 +185,8 @@ export function useMechCatalog(
         () => setDesigns((now) => ({ ...now, [unitRef]: null })),
       );
     }
-    if (browsing)
+    // The guest page offers the stock catalog without a personal library.
+    if (browsing && !isAtHomeDoor())
       readOnce(
         'own',
         readOwnDesigns,
