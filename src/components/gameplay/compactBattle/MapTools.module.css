@@ -50,6 +50,20 @@
   left: 50%;
   transform: translateX(-50%);
 }
+.spin:has(.spinLabel) {
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.spinLabel {
+  background: var(--tactical-surface);
+  color: var(--tactical-text-strong);
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 4px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
 .spin [data-testid='isometric-rotation-controls'] {
   display: flex;
   gap: var(--turn-gap, 4px);

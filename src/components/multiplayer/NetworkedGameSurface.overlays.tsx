@@ -132,14 +132,18 @@ export function SpectatorIndicator({
     ? 'Spectating'
     : 'Spectating — you are watching this match';
   return (
-    <div
+    <span
       data-testid="spectator-indicator"
       role="status"
-      className="flex items-center gap-2 rounded border border-sky-700/60 bg-sky-900/20 px-3 py-2 text-sm text-sky-200"
+      className={
+        compact
+          ? 'flex items-center gap-2 text-sm text-sky-200'
+          : 'flex items-center gap-2 rounded border border-sky-700/60 bg-sky-900/20 px-3 py-2 text-sm text-sky-200'
+      }
     >
       <span className="h-2 w-2 rounded-full bg-sky-400" aria-hidden="true" />
       {gameMaster ? 'Game Master' : watching}
-    </div>
+    </span>
   );
 }
 

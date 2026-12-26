@@ -299,6 +299,7 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
                   hexes={renderedHexes}
                   tacticalMapProjectionLookup={reachPrices}
                   destination={destination}
+                  traces={props.movementTraces}
                   hoveredHex={
                     props.hoverMpCost === undefined ? null : hoveredHex
                   }

@@ -284,23 +284,18 @@ export function BattleControls({
             <PassActivation control={passControl} />
           </div>
         )}
-        {watching &&
-          (view.serverBattle?.detailsAction ? (
-            <button
-              type="button"
-              data-testid="compact-details-action"
-              data-map-fit-inset
-              className={`${styles.orders} ${styles.gmTools}`}
-              {...trigger('details')}
-            >
-              <span>{view.serverBattle.detailsAction}</span>
-              <AppIcon name="eye" size="inline" />
-            </button>
-          ) : (
-            <div data-map-fit-inset className={styles.watching}>
-              {watching}
-            </div>
-          ))}
+        {watching && view.serverBattle?.detailsAction && (
+          <button
+            type="button"
+            data-testid="compact-details-action"
+            data-map-fit-inset
+            className={`${styles.orders} ${styles.gmTools}`}
+            {...trigger('details')}
+          >
+            <span>{view.serverBattle.detailsAction}</span>
+            <AppIcon name="eye" size="inline" />
+          </button>
+        )}
         {!watching &&
           state.status !== GameStatus.Completed &&
           !choosing &&

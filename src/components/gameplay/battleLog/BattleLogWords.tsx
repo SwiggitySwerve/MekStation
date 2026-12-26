@@ -348,6 +348,26 @@ export function markMatches(text: string, needle: string): React.ReactNode {
   );
 }
 
+/** In the drawer, distinguish the winning side from the side it chose to
+ * act first. The two coloured signs alone do not identify those sides. */
+export function initiativeResult(
+  text: string,
+  highlight?: string,
+): React.ReactNode {
+  return text.split(' · ').map((caption, index) => {
+    const sign = SIGNS[caption.replace(' goes first', ' first')];
+    return (
+      <React.Fragment key={caption}>
+        {index > 0 && ' · '}
+        <span className="inline-flex items-center gap-1 align-middle">
+          {sign && <LogSign {...sign} word="" title={caption} />}
+          <span>{highlight ? markMatches(caption, highlight) : caption}</span>
+        </span>
+      </React.Fragment>
+    );
+  });
+}
+
 /** A piece of a battle row, with an icon for every word that has one. */
 export function BattleLogWords({
   text,

@@ -139,6 +139,41 @@ describe('evasion marks on the compact tilted tabletop', () => {
         : best;
     });
 
+  it('moves a threshold mark off a route crossing its first candidate', () => {
+    const view = {
+      scale: 1,
+      center: hexToPixel,
+      occupied,
+      markSize: () => ({ width: 22, height: 13 }),
+    };
+    const first = placeThresholdMarks(phoneCells, view)[0];
+    const outer = phoneCells.find(
+      (cell) => coordToKey(cell.hex) === first.key,
+    )!;
+    const inner = phoneCells.find((cell) =>
+      cell.edges.some(
+        (edge) =>
+          edge.kind === 'evasion' && coordToKey(edge.neighbor) === first.key,
+      ),
+    )!;
+    const [moved] = placeThresholdMarks(phoneCells, {
+      ...view,
+      traces: [{ path: [inner.hex, outer.hex] }],
+    });
+    expect(moved.evasion).toBe(first.evasion);
+    const a = hexToPixel(inner.hex);
+    const b = hexToPixel(outer.hex);
+    // Include the 7-unit arrow outline and the edges of the 22 x 13 badge.
+    expect(
+      Math.max(
+        Math.min(a.x, b.x) - moved.at.x - 11,
+        moved.at.x - Math.max(a.x, b.x) - 11,
+        Math.min(a.y, b.y) - moved.at.y - 6.5,
+        moved.at.y - Math.max(a.y, b.y) - 6.5,
+      ),
+    ).toBeGreaterThan(3.5);
+  });
+
   // A deployment at the edge clips almost all of the outer band. The
   // remaining exposed end of a threshold may be its only clear position.
   it.each([0.53, 0.59])(
@@ -204,7 +239,7 @@ describe('evasion marks on the compact tilted tabletop', () => {
   );
 
   // 0.53 and 0.6 are the hosted landscape and 320px portrait camera scales.
-  const cases = ([0.53, 0.6, 1] as const).flatMap((scale) =>
+  const cases = ([0.53, 0.565, 0.6, 1] as const).flatMap((scale) =>
     ([0, 1, 2, 3, 4, 5] as const).map((step) => [scale, step] as const),
   );
   it.each(cases)(
@@ -266,7 +301,23 @@ describe('evasion marks on the compact tilted tabletop', () => {
             Number(rect.getAttribute('y')) +
             Number(rect.getAttribute('height')),
         };
-        for (const chip of chips) expect(overlap(box, chip)).toBe(0);
+        expect(
+          Number(mark.querySelector('text')?.getAttribute('font-size')) * scale,
+        ).toBeGreaterThanOrEqual(10.99);
+        for (const chip of chips) {
+          expect(overlap(box, chip)).toBe(0);
+          if (scale >= 0.565) {
+            const gap = Math.max(
+              box.x0 - chip.x1,
+              chip.x0 - box.x1,
+              box.y0 - chip.y1,
+              chip.y0 - box.y1,
+            );
+            expect(gap * scale).toBeGreaterThanOrEqual(
+              scale >= 0.6 ? 1.99 : 1.75,
+            );
+          }
+        }
         for (const other of boxes) expect(overlap(box, other)).toBe(0);
         boxes.push(box);
         // The mark stays on its own threshold: in the outer cell it names,
