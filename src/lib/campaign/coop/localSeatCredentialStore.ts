@@ -4,6 +4,10 @@ import {
   storeCoopCampaignToken,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { isPlayerIdShape } from '@/lib/multiplayer/server/playerIdFromPublicKey';
+import {
+  signInPasswordLimit,
+  DISPLAY_NAME_MAX_LENGTH,
+} from '@/services/vault/identityLimits';
 import { PASSWORD_NEEDED } from '@/services/vault/passwordNeeded';
 import {
   decodeTokenFromWire,
@@ -271,7 +275,7 @@ export async function mintCoopCredential(
   if (
     password === undefined
       ? choice !== 'primary'
-      : !password || password.length > 512
+      : !password || password.length > signInPasswordLimit(choice === 'primary')
   )
     throw new LocalSeatRequestError(401, deniedCode(choice));
   try {
@@ -327,7 +331,7 @@ export async function mintCoopCredential(
       typeof body.token !== 'string' ||
       typeof body.displayName !== 'string' ||
       !body.displayName.trim() ||
-      body.displayName.length > 64
+      body.displayName.length > DISPLAY_NAME_MAX_LENGTH
     )
       throw new LocalSeatRequestError(502, 'INVALID_TOKEN');
     return { wireToken: body.token, token, displayName: body.displayName };

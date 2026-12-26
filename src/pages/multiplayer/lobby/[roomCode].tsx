@@ -27,6 +27,7 @@ import {
 import { buildWsUrl, mintToken } from '@/lib/multiplayer/client/playerToken';
 import { MATCH_LOAD_FAILED_TEXTS } from '@/lib/multiplayer/tacticalLifecycleState';
 import { fieldCommands, matchUnitOwners } from '@/lib/multiplayer/unitCommand';
+import { BackToGame } from '@/pages-modules/multiplayer/BackToGame';
 import {
   LobbyMatchFrame,
   LobbyMatchHeader,
@@ -473,12 +474,18 @@ export default function LobbyPage(): React.ReactElement {
   }
 
   if (!tokenState) {
-    if (!asksPassword && !refused && !problem && !isAtHomeDoor())
+    if (isAtHomeDoor())
+      return (
+        <Notice className="m-4" action={<BackToGame />}>
+          {authError ?? 'Reconnect through the home network.'}
+        </Notice>
+      );
+    if (!asksPassword && !refused && !problem)
       return <LobbyJoiningState onReconnect={null} />;
     return (
       <MatchSignIn
         title={isMatchId(roomCode) ? 'Your Match' : 'Lobby'}
-        asksPassword={asksPassword !== false}
+        asksPassword={asksPassword === true}
         reason="Enter your vault password to connect. It shows the other players that it is you."
         action="Connect to Lobby"
         problem={authError ?? problem}

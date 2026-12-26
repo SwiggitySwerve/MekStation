@@ -1,6 +1,8 @@
 /** The name a device suggests for its player before they choose one. */
 import { hostname, userInfo } from 'node:os';
 
+import { DISPLAY_NAME_MAX_LENGTH } from '@/services/vault/identityLimits';
+
 const NEUTRAL_NAME = 'Player';
 /** What a container is called when nobody named it. */
 const CONTAINER_ID = /^[0-9a-f]{12}$/;
@@ -22,7 +24,9 @@ export function defaultDeviceName(
   host = hostname(),
   account = accountName(),
 ): string {
-  const name = (host.split('.')[0] ?? '').trim().slice(0, 64);
+  const name = (host.split('.')[0] ?? '')
+    .trim()
+    .slice(0, DISPLAY_NAME_MAX_LENGTH);
   const tellsAccount =
     account !== '' && name.toLowerCase().includes(account.toLowerCase());
   return name === '' ||

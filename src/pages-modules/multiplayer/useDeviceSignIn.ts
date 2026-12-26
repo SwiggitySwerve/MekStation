@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
   mintToken,
@@ -8,6 +8,7 @@ import {
   ensureNoPassword,
   useIdentitySelector,
   useIdentityStore,
+  usePasswordRefresh,
 } from '@/stores/useIdentityStore';
 
 /**
@@ -18,6 +19,7 @@ import {
 export function useDeviceSignIn(
   wanted: boolean,
   onSignedIn: (auth: MultiplayerTokenState) => void,
+  nameRevision = 0,
 ): {
   /** Whether the page has to ask for a password; null until that is known. */
   readonly asksPassword: boolean | null;
@@ -25,26 +27,33 @@ export function useDeviceSignIn(
   readonly problem: string | null;
 } {
   const asksPassword = useIdentitySelector((state) => state.asksPassword);
+  usePasswordRefresh();
+  const locked = asksPassword === true;
+  const wasLocked = useRef(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!wanted) return;
+    // A focus check just confirmed the removal. Avoid reading the same identity twice.
+    const refreshed =
+      wasLocked.current && useIdentityStore.getState().hasIdentity;
+    wasLocked.current = wanted && locked;
+    if (!wanted || locked) return;
     let left = false;
     const signIn = async (): Promise<void> => {
       setProblem(null);
-      await ensureNoPassword('');
+      if (!refreshed) await ensureNoPassword('');
+      if (left) return;
       const auth = await mintToken();
       if (!left) onSignedIn(auth);
     };
     signIn().catch((error: Error) => {
-      // The page asks for the password then.
       if (!left && !useIdentityStore.getState().asksPassword)
         setProblem(error.message);
     });
     return () => {
       left = true;
     };
-  }, [wanted, onSignedIn]);
+  }, [wanted, locked, onSignedIn, nameRevision]);
 
   return { asksPassword, problem };
 }

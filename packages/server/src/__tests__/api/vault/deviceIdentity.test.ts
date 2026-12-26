@@ -89,6 +89,19 @@ const SEAT = {
   expectedGeneration: 0,
   operationId: 'op-1',
 };
+function expectLegacyKeyFormat(): void {
+  // Not the key itself, only what the password opens.
+  const row = getSQLiteService()
+    .getDatabase()
+    .prepare('SELECT encrypted_private_key AS k FROM vault_identities')
+    .get() as { k: string };
+  expect(JSON.parse(row.k)).toEqual({
+    algorithm: 'AES-GCM-256',
+    ciphertext: expect.any(String),
+    iv: expect.any(String),
+    salt: expect.any(String),
+  });
+}
 const activeKey = async () =>
   (await getIdentityRepository().getActive())?.publicKey;
 
@@ -213,6 +226,12 @@ describe('an identity with a password', () => {
     expect(after.status).toBe(200);
     expect(after.body.playerId).toBe(before.body.playerId);
     expect(after.body.publicKey).toBe(key);
+    // Prepare to reopen this identity in a version that only reads encrypted keys.
+    expect((await changePassword({ newPassword: PASSWORD })).status).toBe(200);
+    expect((await signIn({ password: PASSWORD })).body.playerId).toBe(
+      before.body.playerId,
+    );
+    expectLegacyKeyFormat();
   });
 
   it('still limits how often a password is guessed', async () => {
@@ -306,17 +325,7 @@ describe('an identity without a password', () => {
     ).toMatchObject({ success: true, hasPassword: true });
     expect((await signIn()).status).toBe(400);
     expect((await signIn({ password: PASSWORD })).body.playerId).toBe(player);
-    // Not the key itself, only what the password opens.
-    const row = getSQLiteService()
-      .getDatabase()
-      .prepare('SELECT encrypted_private_key AS k FROM vault_identities')
-      .get() as { k: string };
-    expect(JSON.parse(row.k)).toEqual({
-      algorithm: 'AES-GCM-256',
-      ciphertext: expect.any(String),
-      iv: expect.any(String),
-      salt: expect.any(String),
-    });
+    expectLegacyKeyFormat();
   });
 
   it('signs a shared file that others can check', async () => {
@@ -445,4 +454,65 @@ describe('the name a device suggests', () => {
   ])('for %p used by %p is %p', (host, user, expected) => {
     expect(defaultDeviceName(host, user)).toBe(expected);
   });
+});
+
+it('accepts 512 characters at setup and sign-in', async () => {
+  const password = 'z'.repeat(512);
+  expect((await make({ password })).status).toBe(201);
+  expect((await signIn({ password })).status).toBe(200);
+});
+it('refuses a new 513-character password on both setup paths', async () => {
+  const password = 'z'.repeat(513);
+  expect((await make({ password })).status).toBe(400);
+  expect((await make()).status).toBe(201);
+  expect((await changePassword({ newPassword: password })).status).toBe(400);
+});
+it.each([PASSWORD, undefined])(
+  'accepts a legacy password for sign-in, unlock and replacement with %s',
+  async (newPassword) => {
+    const password = 'z'.repeat(513);
+    const stored = await createIdentity('Desk', password);
+    await getIdentityRepository().save(stored);
+    const before = await signIn({ password });
+    expect(before.status).toBe(200);
+    expect((await send(unlockRoute, 'POST', { password })).status).toBe(200);
+    expect(
+      (await changePassword({ currentPassword: password, newPassword })).status,
+    ).toBe(200);
+    expect((await signIn({ password: newPassword })).body.playerId).toBe(
+      before.body.playerId,
+    );
+  },
+);
+it.each([64, 65])(
+  'issues a compatible co-op name without changing the stored %i-character name',
+  async (length) => {
+    const displayName = 'A'.repeat(length);
+    await getIdentityRepository().save(
+      await createIdentity(displayName, PASSWORD),
+    );
+    const answer = await signIn({ password: PASSWORD });
+    expect(answer.status).toBe(200);
+    expect(answer.body.displayName).toBe('A'.repeat(64));
+    expect((await getIdentityRepository().getActive())?.displayName).toBe(
+      displayName,
+    );
+  },
+);
+
+it('keeps a whole character at the end of a shortened play name', async () => {
+  const prefix = 'A'.repeat(63);
+  const name = prefix + '🚀';
+  await getIdentityRepository().save(await createIdentity(name, PASSWORD));
+  expect((await signIn({ password: PASSWORD })).body.displayName).toBe(prefix);
+  expect((await getIdentityRepository().getActive())?.displayName).toBe(name);
+});
+
+it('refuses credentials beyond the legacy request limit before opening a key', async () => {
+  const password = 'z'.repeat(1024 * 1024 + 1);
+  expect((await signIn({ password })).status).toBe(400);
+  expect((await send(unlockRoute, 'POST', { password })).status).toBe(400);
+  expect((await changePassword({ currentPassword: password })).status).toBe(
+    400,
+  );
 });

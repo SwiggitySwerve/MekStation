@@ -167,7 +167,13 @@ export const useIdentityStore = create<IdentityStore>((set, get) => {
     rename: (displayName) =>
       attempt(async () => {
         if (!get().hasIdentity) {
-          await make({ displayName });
+          if (
+            !(await make({ displayName })) &&
+            get().publicIdentity?.displayName !== displayName
+          )
+            throw new Error(
+              'Another window chose a name first. Save again to change it.',
+            );
           return;
         }
         await requestOk(
@@ -227,21 +233,37 @@ export function useIdentitySelector<T>(
 export const selectFriendCode = (state: IdentityStore): string | null =>
   state.publicIdentity?.friendCode || null;
 
+// A different window may have removed the password while this one was away.
+export function usePasswordRefresh(enabled = true): void {
+  useEffect(() => {
+    if (!enabled) return;
+    const refresh = () => {
+      const state = useIdentityStore.getState();
+      if (state.asksPassword && !state.loading && !isAtHomeDoor())
+        void state.checkIdentity();
+    };
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [enabled]);
+}
+
 /**
  * Whether to show a password field; null until the server said so. Someone who
  * came through a home door has no identity on the computer behind it.
  */
-export function useAsksPassword(): boolean | null {
+export function useAsksPassword(enabled = true): boolean | null {
+  usePasswordRefresh(enabled);
   const asksPassword = useIdentitySelector((state) => state.asksPassword);
   const checkIdentity = useIdentitySelector((state) => state.checkIdentity);
   useEffect(() => {
     if (
+      enabled &&
       asksPassword === null &&
       !useIdentityStore.getState().loading &&
       !isAtHomeDoor()
     )
       void checkIdentity();
-  }, [asksPassword, checkIdentity]);
+  }, [enabled, asksPassword, checkIdentity]);
   return asksPassword;
 }
 
@@ -252,7 +274,7 @@ export function useAsksPassword(): boolean | null {
  */
 export async function ensureNoPassword(missing: string): Promise<undefined> {
   const state = useIdentityStore.getState;
-  if (!state().asksPassword && !(await state().ensureIdentity()))
+  if (!(await state().ensureIdentity()))
     throw new Error(state().error ?? missing);
   if (state().lacksPassword) throw new Error(PASSWORD_NEEDED);
   if (state().asksPassword) throw new Error(missing);

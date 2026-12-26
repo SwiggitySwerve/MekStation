@@ -29,7 +29,7 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
 
 ### A smooth evening
 
-- **R1, missing.** A friend joins and the host hosts without a password, and player identity, campaigns and seats survive it.
+- **R1, built for local play.** Hosts and friends can play without a vault password. Setting or removing one keeps the same player, campaigns and seats. [Set a password before going back to an older version](../README.md#before-using-an-older-version). Desktop imports have separate ownership limits below.
 - **R2, partly** (code and picture code). One invitation lets a player in: Allow for a computer, the code or picture code for a phone or a device that cannot be found; no second code is asked for.
 - **R4, partly.** "Resume Battle" brings a hosted battle back after a restart or a week, and everybody who played gets the same seat without a new code, phones included.
 - **R5, missing.** When the host presses Allow, a new device takes over a seat, the old device's connection, token and waiting orders end, and everybody sees a note that is also in the history.

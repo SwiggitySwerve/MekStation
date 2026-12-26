@@ -32,6 +32,7 @@ import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
 import { commitGmCombatRewind } from '@/lib/multiplayer/client/commitGmCombatRewind';
 import { previewGmCombatRewind } from '@/lib/multiplayer/client/previewGmCombatRewind';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
+import { storeMultiplayerToken } from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { protectIdentity } from '@/stores/__tests__/identity.test-helpers';
 import { useIdentityStore } from '@/stores/useIdentityStore';
@@ -242,6 +243,17 @@ function baseSession(status: 'lobby' | 'active'): IUseMultiplayerSessionResult {
   };
 }
 
+function rememberSignIn(): void {
+  const wire = wireToken();
+  const token = decodeTokenFromWire(wire);
+  if (!token) throw new Error('Invalid test token');
+  storeMultiplayerToken(
+    'ROOM01',
+    { wireToken: wire, token, displayName: 'Host' },
+    'match-1',
+  );
+}
+
 function mockFetch(headStatus = 200): void {
   global.fetch = jest.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
@@ -387,6 +399,57 @@ describe('Multiplayer lobby page — surface swap on status', () => {
         .mock.calls.filter(([url]) => String(url).includes('/auth/token'))
         .length;
 
+    it('retries a failed identity read without assuming a password', async () => {
+      mockSession = { ...baseSession('lobby'), status: 'ready' };
+      const real = global.fetch;
+      global.fetch = jest.fn(async (...args: Parameters<typeof fetch>) => {
+        if (args[0] === '/api/vault/identity') throw new Error('offline');
+        return real(...args);
+      }) as typeof fetch;
+      render(<LobbyPage />);
+      await screen.findByText(/Your identity could not be read/);
+      expect(screen.queryByLabelText('Vault Password')).toBeNull();
+      global.fetch = real;
+      fireEvent.click(screen.getByRole('button', { name: 'Connect to Lobby' }));
+      await screen.findByTestId('match-setup');
+    });
+    it('can retry after a restored sign-in is refused before the password setting is known', async () => {
+      rememberSignIn();
+      mockSession = { ...baseSession('lobby'), status: 'ready' };
+      const page = render(<LobbyPage />);
+      await screen.findByTestId('match-setup');
+      mockSession = {
+        ...baseSession('lobby'),
+        status: 'closed',
+        closedInfo: { code: 'SIGN_IN_REFUSED', reason: 'refused' },
+      };
+      page.rerender(<LobbyPage />);
+      await screen.findByText(/The server did not accept your sign-in/);
+      expect(
+        screen.getByRole('button', { name: 'Connect to Lobby' }),
+      ).toBeEnabled();
+      expect(mints()).toBe(0);
+      mockSession = { ...baseSession('lobby'), status: 'ready' };
+      fireEvent.click(screen.getByRole('button', { name: 'Connect to Lobby' }));
+      await screen.findByTestId('match-setup');
+      expect(mints()).toBe(1);
+    });
+
+    it('sends home guests back through the door without a vault prompt', async () => {
+      document.cookie = 'mekstation_door=1; Path=/';
+      try {
+        render(<LobbyPage />);
+        expect(
+          await screen.findByRole('button', { name: 'Back to the Game' }),
+        ).toBeEnabled();
+        expect(screen.queryByLabelText('Vault Password')).toBeNull();
+        expect(
+          jest.mocked(global.fetch).mock.calls.map(([url]) => url),
+        ).not.toContain('/api/vault/identity');
+      } finally {
+        document.cookie = 'mekstation_door=; Max-Age=0; Path=/';
+      }
+    });
     it('opens the lobby by itself', async () => {
       mockSession = { ...baseSession('lobby'), status: 'ready' };
       render(<LobbyPage />);
@@ -463,29 +526,36 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     ['', true],
     ['mekstation_door=1', false],
   ])('tells a newcomer that the lobby is full: %s', async (cookie, watch) => {
-    jest.spyOn(document, 'cookie', 'get').mockReturnValue(cookie);
-    mockReload.mockClear();
-    mockSession = {
-      ...baseSession('lobby'),
-      status: 'closed',
-      lobbyState: null,
-      closedInfo: {
-        code: 'AUTH_REJECTED',
-        reason: 'not an active member of this match',
-      },
-    };
-    render(<LobbyPage />);
-    await unlockVault();
+    const door = jest.spyOn(document, 'cookie', 'get').mockReturnValue(cookie);
+    try {
+      window.sessionStorage.clear();
+      mockFetch();
+      if (cookie) rememberSignIn();
+      mockReload.mockClear();
+      mockSession = {
+        ...baseSession('lobby'),
+        status: 'closed',
+        lobbyState: null,
+        closedInfo: {
+          code: 'AUTH_REJECTED',
+          reason: 'not an active member of this match',
+        },
+      };
+      render(<LobbyPage />);
+      if (!cookie) await unlockVault();
 
-    const full = await screen.findByTestId('multiplayer-lobby-full');
-    expect(full).toHaveTextContent('Every seat is taken. Ask the host');
-    expect(full).not.toHaveTextContent('no longer');
-    // A friend from the home network has no Multiplayer page to go to.
-    expect(/you can watch it/.test(full.textContent ?? '')).toBe(watch);
-    expect(screen.queryByText('Joining lobby...')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
-    expect(mockReload).toHaveBeenCalledTimes(1);
-    jest.restoreAllMocks();
+      const full = await screen.findByTestId('multiplayer-lobby-full');
+      expect(full).toHaveTextContent('Every seat is taken. Ask the host');
+      expect(full).not.toHaveTextContent('no longer');
+      // A friend from the home network has no Multiplayer page to go to.
+      expect(/you can watch it/.test(full.textContent ?? '')).toBe(watch);
+      expect(screen.queryByText('Joining lobby...')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+      expect(mockReload).toHaveBeenCalledTimes(1);
+    } finally {
+      door.mockRestore();
+      window.sessionStorage.clear();
+    }
   });
 
   it.each([

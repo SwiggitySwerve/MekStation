@@ -16,6 +16,7 @@ import {
   type CoopCredentialChoice,
   type ILocalSeatPublic,
 } from '@/lib/campaign/coop/localSeatCredentialStore';
+import { signInPasswordLimit } from '@/services/vault/identityLimits';
 import { signInToCoop } from '@/stores/campaign/coopSessionActions';
 import { useAsksPassword } from '@/stores/useIdentityStore';
 
@@ -198,8 +199,8 @@ function CredentialPassword({
 }: {
   readonly choice: CoopCredentialChoice;
 } & React.ComponentProps<typeof Input>): React.ReactElement | null {
-  const asksPassword = useAsksPassword();
-  if (choice === 'primary' && asksPassword === false) return null;
+  const asksPassword = useAsksPassword(choice === 'primary');
+  if (choice === 'primary' && asksPassword !== true) return null;
   return (
     <div className="max-w-xs">
       <Input
@@ -209,7 +210,7 @@ function CredentialPassword({
         type="password"
         autoComplete="current-password"
         required
-        maxLength={512}
+        maxLength={signInPasswordLimit(choice === 'primary')}
       />
     </div>
   );
