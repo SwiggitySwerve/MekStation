@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from 'react';
 
+import type { IMovementBandCell } from '@/lib/battle-session/planning/movementBands';
 import type {
   Facing,
   IEnvironmentalConditions,
@@ -90,6 +91,11 @@ export interface HexMapDisplayProps {
   waypoints?: WaypointLayerProps;
   /** Drawn routes whose backwards marks the unit names keep clear of. */
   movementTraces?: readonly IMovementTrace[];
+  /**
+   * The cells of the MovementBands in svgOverlayChildren. Unit names then
+   * keep off its marks in the same render.
+   */
+  movementBands?: readonly IMovementBandCell[];
   /** SVG drawn in the map group above units, effects and heading plates. */
   foregroundSvgChildren?: ReactNode;
   /**
