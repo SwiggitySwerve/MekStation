@@ -28,15 +28,20 @@ import { logger } from '@/utils/logger';
 
 import { listHomeAddresses, type IHomeAddress } from './homeAddresses';
 import { DOOR_GUEST_HEADER } from './homeDoorCampaign';
-import { sessionOf } from './homeDoorCookies';
+import { ownsBookmark, sessionOf } from './homeDoorCookies';
 import { answerDesign } from './homeDoorDesignPage';
 import { createDesignShelf } from './homeDoorDesigns';
 import { enter, join } from './homeDoorEntry';
 import { watchGameOver } from './homeDoorGameOver';
 import { createDoorGuests, type IDoorGuests } from './homeDoorGuests';
 import { redirect, writeJson } from './homeDoorHttp';
-import { writeEntryPage, writeNoGame, writeRefusal } from './homeDoorPages';
-import { mayEnterGame } from './homeDoorPlayers';
+import {
+  writeBookmarkChoice,
+  writeEntryPage,
+  writeNoGame,
+  writeRefusal,
+} from './homeDoorPages';
+import { returningGuest } from './homeDoorPlayers';
 import {
   allowedDoorRoute,
   doorGamePage,
@@ -174,7 +179,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       const code = target.path === '/' ? scannedCode(target.query) : null;
       if (seats && code) {
         // Nothing is given away here: the code still has to be sent in.
-        const known = seats.guests.guestOf(sessionOf(req, seats.game));
+        const known = seats.guests.returning(sessionOf(req, seats.game));
         return known
           ? redirect(res, doorGamePage(seats.game))
           : writeEntryPage(res, 200, '', code);
@@ -187,18 +192,21 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
         : writeRefusal(res);
     const { game, guests } = seats;
     const session = sessionOf(req, game);
-    const guest = guests.guestOf(session);
     if (target?.path === '/door' && req.method === 'POST')
       return join(seats, req, res, peerAddress(req) ?? '', close);
+    const guest = await returningGuest(seats, session);
+    if (guest === 'not-playing')
+      return writeEntryPage(res, 409, BATTLE_STARTED);
     if (!guest || !session) {
       return target?.path === '/' && isGet
         ? writeEntryPage(res, 200)
         : writeRefusal(res);
     }
-    // Asked each time: the battle may have begun since this guest came in.
-    if (!(await mayEnterGame(game, guest.playerId)))
-      return writeEntryPage(res, 409, BATTLE_STARTED);
     const route = allowedDoorRoute(req.method, req.url, game, guest.playerId);
+    if (route === 'bookmark' && target)
+      return ownsBookmark(req, game, target.path)
+        ? redirect(res, doorGamePage(game))
+        : writeBookmarkChoice(res);
     if (route === 'home') return redirect(res, doorGamePage(game));
     if (route === 'identity') {
       const { token, expiresAt } = guests.token(guest, tokenScope(game));
@@ -233,16 +241,14 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
   ): Promise<void> {
     socket.on('error', () => socket.destroy());
     const { seats } = at;
-    const guest =
-      seats && fromHome(at, req)
-        ? seats.guests.guestOf(sessionOf(req, seats.game))
-        : undefined;
-    const matchId =
-      seats && guest && (await mayEnterGame(seats.game, guest.playerId))
-        ? await socketMatch(req.url, seats.game, guest)
-        : null;
-    if (!seats || !guest || !matchId)
+    if (!seats || !fromHome(at, req))
       return refuseUpgrade(socket, '403 Forbidden');
+    const session = sessionOf(req, seats.game);
+    const guest = await returningGuest(seats, session);
+    if (!guest || guest === 'not-playing')
+      return refuseUpgrade(socket, '403 Forbidden');
+    const matchId = await socketMatch(req.url, seats.game, guest);
+    if (!matchId) return refuseUpgrade(socket, '403 Forbidden');
     const wire = readCredentialProtocol(req.headers['sec-websocket-protocol']);
     const token = wire ? decodeTokenFromWire(wire) : null;
     const verdict = token

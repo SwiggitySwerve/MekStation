@@ -11,9 +11,11 @@ export const SESSION_AGE_MS = 60 * 24 * 60 * 60 * 1000;
 const COOKIE_AGE = `Max-Age=${SESSION_AGE_MS / 1000}`;
 /** Not a secret: it only tells the pages they were opened through the door. */
 const MARKER_COOKIE = 'mekstation_door';
+/** Routing only. A bookmark never authenticates a guest. */
+const LOBBY_COOKIE = 'mekstation_door_lobby_';
 
-function sessionCookie(matchId: string): string {
-  return SESSION_COOKIE + matchId.replace(/[^\w-]/g, '_');
+function gameCookie(prefix: string, matchId: string): string {
+  return prefix + matchId.replace(/[^\w-]/g, '_');
 }
 
 /** The session this browser holds for the game, if any. */
@@ -23,15 +25,42 @@ export function sessionOf(
 ): string | undefined {
   for (const part of (req.headers.cookie ?? '').split(';')) {
     const [name, value] = part.trim().split('=');
-    if (name === sessionCookie(game.matchId)) return value;
+    if (name === gameCookie(SESSION_COOKIE, game.matchId)) return value;
   }
   return undefined;
+}
+
+/**
+ * A closed lobby's code is no longer in the match. Remember which game a
+ * bookmark belonged to, independently of which game the host opened today.
+ * An old browser or a reused code needs an explicit choice.
+ */
+export function ownsBookmark(
+  req: IncomingMessage,
+  game: IDoorGame,
+  path: string,
+): boolean {
+  const matches = (req.headers.cookie ?? '').split(';').filter((part) => {
+    const [key, value] = part.trim().split('=');
+    return (
+      key?.startsWith(LOBBY_COOKIE) && path === `/multiplayer/lobby/${value}`
+    );
+  });
+  return (
+    matches.length === 1 &&
+    matches[0]?.trim().split('=')[0] === gameCookie(LOBBY_COOKIE, game.matchId)
+  );
 }
 
 /** The cookies that seat a browser in this game. */
 export function seatCookies(game: IDoorGame, session: string): string[] {
   return [
-    `${sessionCookie(game.matchId)}=${session}; Path=/; ${COOKIE_AGE}; HttpOnly; SameSite=Strict`,
+    `${gameCookie(SESSION_COOKIE, game.matchId)}=${session}; Path=/; ${COOKIE_AGE}; HttpOnly; SameSite=Strict`,
     `${MARKER_COOKIE}=1; Path=/; ${COOKIE_AGE}; SameSite=Strict`,
+    ...(!game.campaignId && game.roomCode !== game.matchId
+      ? [
+          `${gameCookie(LOBBY_COOKIE, game.matchId)}=${encodeURIComponent(game.roomCode)}; Path=/multiplayer/lobby/; ${COOKIE_AGE}; HttpOnly; SameSite=Strict`,
+        ]
+      : []),
   ];
 }

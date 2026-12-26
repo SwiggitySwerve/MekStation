@@ -146,10 +146,10 @@ describe('home door routes', () => {
   const route = (method: string, target: string) =>
     allowedDoorRoute(method, target, battle, ME);
 
-  it('sends the old lobby bookmark to this running battle, never its old invitation', () => {
+  it('distinguishes an old lobby bookmark from a request for the current battle', () => {
     const running = { ...battle, roomCode: battle.matchId };
     const read = (path: string) => allowedDoorRoute('GET', path, running, ME);
-    expect(read('/multiplayer/lobby/ABC234')).toBe('home');
+    expect(read('/multiplayer/lobby/ABC234')).toBe('bookmark');
     expect(read('/multiplayer/lobby/match-1')).toBe('app');
     expect(read('/multiplayer/lobby/match-2')).toBeNull();
     expect(read('/api/multiplayer/invites/ABC234')).toBeNull();

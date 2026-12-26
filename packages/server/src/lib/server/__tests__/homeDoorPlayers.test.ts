@@ -277,3 +277,70 @@ it('takes anybody with the code into a co-op campaign, running or not', async ()
     (await ask('/api/door/game', kim)).json(),
   ).resolves.toMatchObject({ kind: 'campaign', matchId: 'session-1' });
 });
+
+it('refreshing the first battle bookmark never redirects to a second active battle', async () => {
+  const a = await cookieOf('Robin');
+  setBattle('active', await playerOf(a));
+  const bId = 'd49117e4-8e91-4315-809f-b3c19c1219b0';
+  await store.createMatch({
+    ...warmReconnectMeta,
+    matchId: bId,
+    status: 'lobby',
+    roomCode: 'DEF567',
+  });
+  const bind = async (roomCode: string) => {
+    await door.open({ address: '127.0.0.1', matchId: bId, roomCode });
+    const status = door.status();
+    if (!status.open) throw new Error('closed');
+    ({ url, code } = status);
+  };
+  await bind('DEF567');
+  const b = await cookieOf('Robin');
+  const newPlayer = await playerOf(b);
+  await store.updateMatchMeta(bId, {
+    status: 'active',
+    roomCode: null,
+    seats: warmReconnectMeta.seats!.map((s, i) =>
+      i === 1
+        ? { ...s, occupant: { playerId: newPlayer, displayName: 'Robin' } }
+        : s,
+    ),
+  });
+  await bind(bId);
+  const cookies = a + '; ' + b;
+  expect(await playerOf(cookies)).toBe(newPlayer);
+  const response = await ask(PAGE, cookies);
+  expect(response.headers.get('location')).toBeNull();
+  expect(await response.text()).toContain('Open the Current Game');
+  const correct = await ask('/multiplayer/lobby/DEF567', cookies);
+  expect(correct.headers.get('location')).toBe('/multiplayer/lobby/' + bId);
+  const ambiguous = cookies.replace('=ABC234', '=DEF567');
+  expect(
+    (await ask('/multiplayer/lobby/DEF567', ambiguous)).headers.get('location'),
+  ).toBeNull();
+  const legacy = await ask('/multiplayer/lobby/DEF567', b.split(';')[0]);
+  expect(legacy.headers.get('location')).toBeNull();
+  expect(await legacy.text()).toContain('Open the Current Game');
+});
+
+it('prior lobby observers cannot fill returning player places after a restart', async () => {
+  const observers: string[] = [];
+  for (let i = 0; i < 8; i++) observers.push(await cookieOf('Visitor ' + i));
+  await openDoor();
+  const robin = await cookieOf('Robin');
+  const seat = await playerOf(robin);
+  setBattle('active', seat);
+  await openDoor();
+  for (const visitor of observers) {
+    await ask('/?code=ABC23456', visitor);
+    expect((await ask(IDENTITY, visitor, 'POST')).status).toBe(409);
+    const ws = new WebSocket(
+      url.replace('http:', 'ws:') + '/api/multiplayer/socket?matchId=' + MATCH,
+      { headers: { cookie: visitor } },
+    );
+    const [, response] = await once(ws, 'unexpected-response');
+    expect(response.statusCode).toBe(403);
+    response.resume();
+  }
+  expect(await playerOf(robin)).toBe(seat);
+});

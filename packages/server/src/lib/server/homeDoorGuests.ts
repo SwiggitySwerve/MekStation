@@ -208,7 +208,11 @@ export function createDoorGuests({
     },
 
     returning(session) {
-      return keptGuest(session)?.playerId;
+      expire();
+      return (
+        (session && sessions.get(session)?.guest.playerId) ||
+        keptGuest(session)?.playerId
+      );
     },
 
     pass(session) {

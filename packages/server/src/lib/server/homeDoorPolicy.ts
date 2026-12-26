@@ -100,7 +100,9 @@ export type DoorRoute =
   /** Answered by the door: a one-time way in for the guest's browser. */
   | 'pass'
   /** A page the guest is sent on from, to the game. */
-  | 'home';
+  | 'home'
+  /** A former lobby URL. Verify the association before redirecting. */
+  | 'bookmark';
 
 /** The game the door is open for: a battle, or a co-op campaign. */
 export interface IDoorGame {
@@ -162,13 +164,12 @@ export function allowedDoorRoute(
   if (path === '/' || path === '/multiplayer') return 'home';
   if (campaign) return path === '/gameplay/campaigns' ? 'home' : null;
   if (path === doorGamePage(game)) return 'app';
-  // After a restart the invitation has expired. Redirect a saved lobby URL
-  // to the guest's own running battle without looking up the old invitation.
+  // The code alone cannot tell us which match a saved URL belonged to.
   const oldCode = /^\/multiplayer\/lobby\/([^/]+)$/.exec(path)?.[1];
   return get &&
     game.roomCode === game.matchId &&
     oldCode &&
     parseRoomCode(oldCode) === oldCode
-    ? 'home'
+    ? 'bookmark'
     : null;
 }

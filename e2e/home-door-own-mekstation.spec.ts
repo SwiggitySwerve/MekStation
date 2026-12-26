@@ -3,7 +3,15 @@
  * on another port. The battle is played in the friend's browser on the host's
  * address, and when it ends it is in the friend's own Replay Library.
  */
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  expect,
+  request as apiRequest,
+  test,
+  type Browser,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
 import { type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
@@ -55,9 +63,13 @@ async function finishAndKeepCopy(game: Page, join: Locator) {
   await game.getByTestId('concede-button').click();
   await game.getByTestId('concede-button-confirm').click();
 
-  await expect(join).toContainText('in your Replay Library', {
-    timeout: 75_000,
-  });
+  // Games are listed newest first. A copy from a previous game cannot count.
+  await expect(join.getByRole('listitem').first()).toContainText(
+    'in your Replay Library',
+    {
+      timeout: 75_000,
+    },
+  );
 }
 
 test.afterEach(({ request }) => closeDoor(request));
@@ -141,8 +153,11 @@ function savedBattle(dataDir: string, matchId: string) {
     return {
       seats: JSON.parse(battle.seats) as unknown,
       header: battle.header,
-      entries: db.select(
-        'SELECT * FROM mp_match_events WHERE match_id = ? ORDER BY sequence',
+      entries: db.select<{ event_json: string; signature: string }>(
+        `SELECT e.*, r.actor_id, r.command_id, r.event_count
+         FROM mp_match_events e LEFT JOIN mp_command_receipts r
+           ON e.match_id = r.match_id AND e.sequence BETWEEN r.first_revision AND r.last_revision
+         WHERE e.match_id = ? ORDER BY e.sequence`,
         [matchId],
       ),
     };
@@ -151,9 +166,41 @@ function savedBattle(dataDir: string, matchId: string) {
   }
 }
 
-test('Resume Battle brings an open guest page back after the host dies mid-turn', async ({
-  browser,
-}, info) => {
+interface IPassFrame {
+  readonly kind: string;
+  readonly matchId: string;
+  readonly playerId: string;
+  readonly intentId: string;
+  readonly intent: { readonly kind: string; readonly unitId: string };
+}
+
+/** Observe the guest's own order on the new connection, without routing its socket. */
+function observePasses(game: Page): IPassFrame[] {
+  const passes: IPassFrame[] = [];
+  game.on('websocket', (socket) => {
+    if (new URL(socket.url()).pathname !== '/api/multiplayer/socket') return;
+    socket.on('framesent', ({ payload }) => {
+      const frame = JSON.parse(payload.toString()) as IPassFrame;
+      if (frame.kind === 'Intent' && frame.intent.kind === 'Pass')
+        passes.push(frame);
+    });
+  });
+  return passes;
+}
+
+for (const mode of ['device', 'password'] as const) {
+  test(`Resume Battle brings an open guest page back after the host dies mid-turn (${mode})`, async ({
+    browser,
+  }, info) => {
+    await restartBattle(browser, info, mode);
+  });
+}
+
+async function restartBattle(
+  browser: Browser,
+  info: TestInfo,
+  mode: 'device' | 'password',
+) {
   test.skip(
     !existsSync(OWN_SERVER),
     'Needs a production build to start twice.',
@@ -167,9 +214,22 @@ test('Resume Battle brings an open guest page back after the host dies mid-turn'
     // The friend uses Playwright's server. Only the host's child process dies.
     const own = await startOwnServer(dataDir);
     server = own.server;
+    if (mode === 'password') {
+      const local = await apiRequest.newContext({ baseURL: own.url });
+      try {
+        await seedIdentity(local, 'Dana', PASSWORD);
+      } finally {
+        await local.dispose();
+      }
+    }
     const { match, hostToken } = await captureMatchCreation(host, async () => {
       await host.goto(`${own.url}/multiplayer`);
-      await expect(host.getByTestId('device-name')).toBeVisible();
+      if (mode === 'password') {
+        await host.getByLabel('Vault Password').fill(PASSWORD);
+        await host.getByLabel('Display name').fill('Dana');
+      } else {
+        await expect(host.getByTestId('device-name')).toBeVisible();
+      }
       await createMatch(host);
     });
     await host.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/);
@@ -190,6 +250,7 @@ test('Resume Battle brings an open guest page back after the host dies mid-turn'
     expect(before.header).toBeTruthy();
     expect(before.entries.at(-1)?.signature).toBeTruthy();
 
+    const passes = observePasses(game);
     const exited = once(server, 'exit');
     expect(server.kill('SIGKILL')).toBe(true);
     expect(await exited).toEqual([null, 'SIGKILL']);
@@ -198,6 +259,11 @@ test('Resume Battle brings an open guest page back after the host dies mid-turn'
       .server;
     const resumed = await host.context().newPage();
     await resumed.goto(`${own.url}/multiplayer`);
+    if (mode === 'password') {
+      await resumed.getByLabel('Vault Password').fill(PASSWORD);
+      await resumed.getByRole('button', { name: 'Sign In' }).click();
+      await expect(resumed.getByLabel('Vault Password')).toHaveCount(0);
+    }
     const row = resumed.getByTestId('match-browser-running-row');
     const resume = row.getByRole('button', { name: /^Resume Battle/ });
     await expect(resume).toBeVisible({ timeout: 20_000 });
@@ -213,10 +279,38 @@ test('Resume Battle brings an open guest page back after the host dies mid-turn'
     const after = savedBattle(dataDir, match.matchId);
     expect(after.seats).toEqual(before.seats);
     expect(after.header).toEqual(before.header);
-    expect(after.entries.length).toBeGreaterThan(before.entries.length);
     expect(after.entries.slice(0, before.entries.length)).toEqual(
       before.entries,
     );
+    expect(passes).toMatchObject([
+      {
+        matchId: match.matchId,
+        playerId: expect.any(String),
+        intentId: expect.any(String),
+        intent: { unitId: expect.any(String) },
+      },
+    ]);
+    const [
+      {
+        playerId,
+        intentId,
+        intent: { unitId },
+      },
+    ] = passes;
+    expect(before.seats).toMatchObject([
+      { slotId: 'alpha-1' },
+      { slotId: 'bravo-1', occupant: { playerId } },
+    ]);
+    const appended = after.entries.slice(before.entries.length);
+    expect(appended).toMatchObject([
+      { actor_id: playerId, command_id: intentId, event_count: 1 },
+    ]);
+    expect(appended[0].signature).toBeTruthy();
+    expect(JSON.parse(appended[0].event_json)).toMatchObject({
+      type: 'movement_locked',
+      actorId: unitId,
+      payload: { unitId, intentId },
+    });
     await openBattleDetails(resumed, 'Match Details');
     const control = resumed.getByTestId('home-door-control');
     await expect(control).toContainText(door.url);
@@ -238,4 +332,4 @@ test('Resume Battle brings an open guest page back after the host dies mid-turn'
     await Promise.all([host.context().close(), friend.context().close()]);
     rmSync(dataDir, { recursive: true, force: true });
   }
-});
+}
