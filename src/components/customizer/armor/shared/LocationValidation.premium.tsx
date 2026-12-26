@@ -9,6 +9,9 @@ import { NumberBadge } from './LocationRenderer';
 
 type ArmorPosition = LocationContentProps['pos'];
 
+/** Distance from the rear section's top to the baseline of its label. */
+const REAR_LABEL_BASELINE = 10;
+
 function getPremiumSections(
   pos: ArmorPosition,
   showRear: boolean,
@@ -28,7 +31,8 @@ function getPremiumSections(
     rearSectionHeight,
     dividerY,
     frontCenterY: pos.y + frontSectionHeight / 2,
-    rearCenterY: dividerY + rearSectionHeight / 2,
+    // Between the foot of the "REAR" label and that of the plate.
+    rearCenterY: dividerY + (REAR_LABEL_BASELINE + rearSectionHeight) / 2,
   };
 }
 
@@ -189,7 +193,7 @@ export function PremiumLocationContent({
           />
           <text
             x={center.x}
-            y={dividerY + 10}
+            y={dividerY + REAR_LABEL_BASELINE}
             textAnchor="middle"
             fontSize="7"
             fill="rgba(255,255,255,0.7)"
@@ -199,7 +203,7 @@ export function PremiumLocationContent({
           </text>
           <NumberBadge
             x={center.x}
-            y={rearCenterY + 2}
+            y={rearCenterY}
             value={rear}
             color={rearColor}
             size={pos.width < 50 ? 14 : 18}
