@@ -27,9 +27,14 @@ import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 const mockRouter = {
+  pathname: '/compendium/units',
   query: {} as Record<string, string>,
   isReady: true,
   push: jest.fn(),
+  /** The address the browser keeps for this page. */
+  replace: jest.fn((to: { query: Record<string, string> }) => {
+    mockRouter.query = to.query;
+  }),
 };
 jest.mock('next/router', () => ({ useRouter: () => mockRouter }));
 
@@ -279,4 +284,44 @@ it('asks for the catalog again on Try Again', async () => {
   expect(loadingStatus()).toBeInTheDocument();
   await pending[3].resolve([atlas]);
   expect(screen.getAllByText(/Atlas/).length).toBeGreaterThan(0);
+});
+
+it('keeps the search and filters when you go back to the list', async () => {
+  mockRouter.query = { family: 'aerospace' };
+  const pending = installDeferredFetch();
+  render(<ListPage />);
+  const search = () => screen.getByRole('textbox', { name: 'Search units' });
+  const weight = () =>
+    screen.getByRole('combobox', { name: 'Filter by weight class' });
+  fireEvent.change(search(), { target: { value: 'spar' } });
+  fireEvent.change(weight(), { target: { value: WeightClass.LIGHT } });
+  expect(mockRouter.query).toEqual({
+    family: 'aerospace',
+    search: 'spar',
+    weightClass: WeightClass.LIGHT,
+  });
+  expect(pending).toHaveLength(2);
+
+  // Opening a unit removes the page; going back draws it at its address.
+  cleanup();
+  render(<ListPage />);
+  expect(search()).toHaveValue('spar');
+  expect(weight()).toHaveValue(WeightClass.LIGHT);
+
+  fireEvent.change(search(), { target: { value: '' } });
+  fireEvent.change(weight(), { target: { value: '' } });
+  expect(mockRouter.query).toEqual({ family: 'aerospace' });
+});
+
+it('reads the search from the address once the router knows it', () => {
+  installDeferredFetch();
+  mockRouter.isReady = false;
+  const { rerender } = render(<ListPage />);
+  mockRouter.isReady = true;
+  mockRouter.query = { search: 'loc' };
+  rerender(<ListPage />);
+  expect(screen.getByRole('textbox', { name: 'Search units' })).toHaveValue(
+    'loc',
+  );
+  expect(mockRouter.query).toEqual({ search: 'loc' });
 });

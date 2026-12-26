@@ -11,9 +11,24 @@ import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { reviewBattleRules } from '@/utils/gameplay/battleOpening';
 
 export type IReplayBattleRules =
-  | { readonly kind: 'recorded'; readonly rules: RecordedHouseRules }
+  | {
+      readonly kind: 'recorded';
+      readonly rules: RecordedHouseRules;
+      /** The ids stored with the battle's own optional rules, where it had any. */
+      readonly chosen?: readonly string[];
+    }
   | { readonly kind: 'not-recorded' }
   | { readonly kind: 'unreadable' };
+
+/** The rules a battle was played under. */
+export const recordedRules = (
+  rules: RecordedHouseRules,
+  { optionalRules }: IGameCreatedPayload['config'],
+): IReplayBattleRules => ({
+  kind: 'recorded',
+  rules,
+  ...(optionalRules?.length && { chosen: optionalRules }),
+});
 
 /** Undefined when the log has no opening or the battle had no campaign. */
 export function readReplayBattleRules(
@@ -29,7 +44,7 @@ export function readReplayBattleRules(
     return { kind: 'unreadable' };
   }
   if (reviewed !== 'Rules not recorded')
-    return { kind: 'recorded', rules: reviewed };
+    return recordedRules(reviewed, payload.config);
   return payload.config?.campaignId ? { kind: 'not-recorded' } : undefined;
 }
 

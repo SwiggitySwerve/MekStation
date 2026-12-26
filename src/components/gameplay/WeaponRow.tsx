@@ -128,16 +128,16 @@ export function WeaponRow({
   isQuad = false,
 }: WeaponRowProps): React.ReactElement {
   // Per `add-interactive-combat-core-ui` § 7.3: jammed weapons stay
-  // visible like destroyed ones (strike-through is reserved for
-  // destroyed rows so the two states stay visually distinguishable in
-  // the list).
+  // visible like destroyed ones (only a destroyed weapon's name is struck
+  // through, so the two states stay visually distinguishable in the list).
   const rowClasses = weapon.destroyed
-    ? 'opacity-50 line-through'
+    ? 'opacity-50'
     : weapon.jammed
       ? 'opacity-70'
       : weapon.firedThisTurn
         ? 'bg-tactical-primary/[0.08]'
         : '';
+  const strike = weapon.destroyed ? 'line-through' : '';
 
   return (
     <div
@@ -150,7 +150,7 @@ export function WeaponRow({
       <div className="md:hidden">
         <div className="mb-2 flex items-center gap-3">
           <span
-            className="flex-1 text-base font-medium"
+            className={`flex-1 text-base font-medium ${strike}`}
             data-testid={`weapon-name-${weapon.id}`}
           >
             {weapon.name}
@@ -181,7 +181,10 @@ export function WeaponRow({
       <div className="hidden md:contents">
         {/* The badge stays inside the name column, so the columns line up. */}
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-sm">
-          <span data-testid={`weapon-name-${weapon.id}-desktop`}>
+          <span
+            className={strike}
+            data-testid={`weapon-name-${weapon.id}-desktop`}
+          >
             {weapon.name}
           </span>
           <WeaponStatusBadges weapon={weapon} />

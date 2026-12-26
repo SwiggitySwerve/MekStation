@@ -170,6 +170,50 @@ describe('displayRowsFromCampaignActivityFeed', () => {
   });
 });
 
+describe('repairs that wait for parts', () => {
+  const waiting = (key: string, message: string): IActivityLogEntry => ({
+    ...LOCAL,
+    id: `act-day-c1-standing-repair_blocked-${key}`,
+    category: 'technical',
+    message,
+    payload: {
+      event: 'day-event',
+      dayEventType: 'repair_blocked',
+      severity: 'warning',
+    },
+  });
+  const shown = (entries: readonly IActivityLogEntry[]) =>
+    displayRowsFromCampaignActivityFeed({
+      source: 'local',
+      entries,
+      sourceLabel: "This browser's campaign log (not shared)",
+    }).map(({ message }) => message);
+
+  it('shows the latest line of each unit, also in older saves', () => {
+    const old = 'Repair blocked for Atlas: missing parts';
+    const saved = [
+      waiting('Repair blocked for u-1: missing parts-0', old),
+      waiting('Repair blocked for u-1: missing parts-1', old),
+      LOCAL,
+      waiting('Repair blocked for u-1: missing parts-2', old),
+    ];
+    expect(shown(saved)).toEqual([LOCAL.message, old]);
+    const now = 'Repair blocked for Atlas: 3 repairs wait for parts';
+    expect(shown([...saved, waiting('u-1-0', now)])).toEqual([
+      LOCAL.message,
+      now,
+    ]);
+  });
+
+  it('keeps the lines of two units with one name', () => {
+    const line = 'Repair blocked for Atlas: 1 repair waits for parts';
+    expect(shown([waiting('u-1-0', line), waiting('u-2-0', line)])).toEqual([
+      line,
+      line,
+    ]);
+  });
+});
+
 describe('campaignActivityFeedNotice', () => {
   it('keeps a 403 as the server message rather than empty-ready', () => {
     expect(

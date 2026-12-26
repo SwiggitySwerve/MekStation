@@ -41,6 +41,34 @@ const QUAD_STATE: ArmorPipState = {
   },
 };
 
+const ALL_FULL: ArmorPipState = {
+  archetype: 'humanoid',
+  locations: {
+    head: 'full',
+    centerTorso: 'full',
+    leftTorso: 'full',
+    rightTorso: 'full',
+    leftArm: 'full',
+    rightArm: 'full',
+    leftLeg: 'full',
+    rightLeg: 'full',
+  },
+};
+
+const ALL_DESTROYED: ArmorPipState = {
+  archetype: 'humanoid',
+  locations: {
+    head: 'destroyed',
+    centerTorso: 'destroyed',
+    leftTorso: 'destroyed',
+    rightTorso: 'destroyed',
+    leftArm: 'destroyed',
+    rightArm: 'destroyed',
+    leftLeg: 'destroyed',
+    rightLeg: 'destroyed',
+  },
+};
+
 /** Uniform `scale(k)` factor of an element's own transform; 1 when absent. */
 function scaleOf(el: Element): number {
   const transform = el.getAttribute('transform') ?? '';
@@ -74,7 +102,7 @@ function renderMech(overrides: Partial<IMechToken> = {}): HTMLElement {
 
 describe('MechToken — armor pip ring shares the sprite scale', () => {
   it('scales the pip ring by the same viewBox factor as the silhouette', () => {
-    const container = renderMech();
+    const container = renderMech({ armorPipState: ALL_FULL });
     const body = container.querySelector("[data-testid='mech-sprite-body']");
     const ring = container.querySelector("[data-testid='armor-pip-ring']");
     expect(body).not.toBeNull();
@@ -84,9 +112,16 @@ describe('MechToken — armor pip ring shares the sprite scale', () => {
   });
 
   it.each([
-    ['biped', {}],
+    ['biped', { armorPipState: ALL_FULL }],
     ['quad with mixed states', { isQuad: true, armorPipState: QUAD_STATE }],
-    ['selected, facing south', { isSelected: true, facing: Facing.South }],
+    [
+      'selected, facing south',
+      {
+        isSelected: true,
+        facing: Facing.South,
+        armorPipState: ALL_FULL,
+      },
+    ],
   ] as const)(
     'keeps every pip of a %s around its own unit',
     (_label, overrides) => {
@@ -103,7 +138,10 @@ describe('MechToken — armor pip ring shares the sprite scale', () => {
   );
 
   it('keeps the ring out of hit testing and outside the facing rotator', () => {
-    const container = renderMech({ facing: Facing.Southeast });
+    const container = renderMech({
+      facing: Facing.Southeast,
+      armorPipState: ALL_FULL,
+    });
     const ring = container.querySelector("[data-testid='armor-pip-ring']");
     expect(ring!.getAttribute('pointer-events')).toBe('none');
     expect(ring!.closest("[data-testid='mech-sprite-rotator']")).toBeNull();
@@ -140,20 +178,6 @@ interface IBox {
   readonly top: number;
   readonly bottom: number;
 }
-
-const ALL_DESTROYED: ArmorPipState = {
-  archetype: 'humanoid',
-  locations: {
-    head: 'destroyed',
-    centerTorso: 'destroyed',
-    leftTorso: 'destroyed',
-    rightTorso: 'destroyed',
-    leftArm: 'destroyed',
-    rightArm: 'destroyed',
-    leftLeg: 'destroyed',
-    rightLeg: 'destroyed',
-  },
-};
 
 /** Every painted pip in token-local map units. */
 function pipDiscs(container: Element): IDisc[] {
@@ -241,13 +265,16 @@ function discGap(a: IDisc, b: IDisc): number {
 }
 
 const FIT_CASES = [
-  ['biped, all full', {}],
+  ['biped, all full', { armorPipState: ALL_FULL }],
   ['biped, all destroyed (widest stroke)', { armorPipState: ALL_DESTROYED }],
   [
     'opponent quad with mixed states',
     { isQuad: true, armorPipState: QUAD_STATE, side: GameSide.Opponent },
   ],
-  ['selected, facing south', { isSelected: true, facing: Facing.South }],
+  [
+    'selected, facing south',
+    { isSelected: true, facing: Facing.South, armorPipState: ALL_FULL },
+  ],
 ] as const;
 
 describe('MechToken — armor pips fit the flat-top hex', () => {
@@ -325,9 +352,10 @@ describe('MechToken — armor pips fit the flat-top hex', () => {
   );
 
   it('keeps the biped anatomy readable: head highest, centre torso lowest, limbs mirrored', () => {
-    const ring = renderMech({ designation: 'AS7' }).querySelector(
-      "[data-testid='armor-pip-ring']",
-    )!;
+    const ring = renderMech({
+      designation: 'AS7',
+      armorPipState: ALL_FULL,
+    }).querySelector("[data-testid='armor-pip-ring']")!;
     const at = (name: string): { x: number; y: number } => {
       const pip = ring.querySelector(`[data-pip-location='${name}']`)!;
       return {

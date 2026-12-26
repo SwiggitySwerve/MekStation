@@ -20,7 +20,9 @@
  *   - The `?seed=N` debug dice seed is refused in production: it is
  *     client-supplied and would let the caller pick the server's dice.
  *   - Stopping: SIGTERM and SIGINT finish what was begun, then exit 0. A
- *     container's first process gets no default for either signal.
+ *     container's first process gets no default for either signal. The desktop
+ *     app sends the message 'stop' instead, for on Windows a signal only kills.
+ *     It then has no time limit: the app asks the player how long to wait.
  *   - The home door (homeDoor.ts) is a second listener the host may open for
  *     one battle. It has its own, narrower rules; this listener's do not change.
  */
@@ -329,6 +331,10 @@ async function startMultiplayerHttpServer({
   const onSignal = () => stop();
   process.on('SIGTERM', onSignal);
   process.on('SIGINT', onSignal);
+  const onMessage = (message) => {
+    if (message === 'stop' && !stopping) stop({ limited: false });
+  };
+  process.on('message', onMessage);
   // From the first signal on: nothing new is taken in.
   let stopping = false;
   const unanswered = new Set();
@@ -614,14 +620,16 @@ async function startMultiplayerHttpServer({
    * a second signal, it leaves at once; that is no worse than a crash, which
    * the next start repairs.
    */
-  stop = async () => {
+  stop = async ({ limited = true } = {}) => {
     if (stopping) process.exit(1);
     stopping = true;
     console.log('[mp-boot] stopping');
-    const limit = setTimeout(() => {
-      console.warn('[mp-boot] stopped before everything had finished');
-      process.exit(0);
-    }, STOP_LIMIT_MS);
+    const limit =
+      limited &&
+      setTimeout(() => {
+        console.warn('[mp-boot] stopped before everything had finished');
+        process.exit(0);
+      }, STOP_LIMIT_MS);
     server.close();
     for (const ws of wss.clients) ws.pause();
     await Promise.all(
@@ -650,6 +658,7 @@ async function startMultiplayerHttpServer({
   server.once('close', () => {
     process.off('SIGTERM', onSignal);
     process.off('SIGINT', onSignal);
+    process.off('message', onMessage);
   });
 
   /**

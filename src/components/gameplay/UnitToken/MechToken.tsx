@@ -7,8 +7,8 @@
  *   - `MechSprite` — resolves the right archetype × weight silhouette,
  *     rotates it to match `token.facing`, applies side tint + selection ring
  *     + colorblind-safe shape overlay.
- *   - `ArmorPipRing` — draws 6 or 8 pip dots around the sprite that encode
- *     per-location armor / structure state.
+ *   - `ArmorPipRing` — draws 6 or 8 pip dots around the unit that encode
+ *     per-location armor / structure state, where the token carries it.
  *
  * We preserve the existing Phase-1 contract: this component emits
  * token-local SVG children inside the parent `<g transform="translate(x,y)">`,
@@ -176,11 +176,10 @@ export const MechToken = React.memo(function MechToken({
         />
       )}
 
-      {/* Armor pip ring — painted under the sprite so the silhouette sits
-          above the dots at the ring radius. Tabletop draws it
-          only from projected pip data: the ring reads a missing state as
-          all-full, which would claim undamaged armour nothing reported. */}
-      {(!tabletop || token.armorPipState !== undefined) && (
+      {/* Armor pip ring — painted under the unit, so the unit sits above the
+          dots. A token without damage data gets none: a ring would claim an
+          undamaged unit that nothing reported. */}
+      {token.armorPipState !== undefined && (
         <ArmorPipRing state={token.armorPipState} patternKey={token.unitId} />
       )}
 
