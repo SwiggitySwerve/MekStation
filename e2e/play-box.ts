@@ -40,12 +40,13 @@ async function run() {
   const hidden = scenario === 'hidden';
   if (hidden) watchEnd(phone);
   const password = randomUUID() + 'aA1!';
-  const device = scenario === 'device-restart';
+  const device = scenario === 'device-restart' || scenario === 'device-battle';
   const two = scenario === 'two-restart';
   const signed = two || scenario === 'vault-restart';
-  const requireResume = device || signed;
+  const requireResume = scenario === 'device-restart' || signed;
   const combat = scenario === 'combat' || scenario === 'roster';
-  const fullBattle = combat || scenario === 'battle';
+  const passOnly = scenario === 'battle' || scenario === 'device-battle';
+  const fullBattle = combat || passOnly;
   async function launch(phoneName: string, second = false) {
     const { match } = await captureMatchCreation(host, async () => {
       if (device) {
@@ -53,9 +54,13 @@ async function run() {
         const identity = host.getByTestId('device-name');
         await expect(identity).toBeVisible({ timeout: 20000 });
         await identity.getByRole('button', { name: 'Change Name' }).click();
-        await identity.getByLabel('Your Name').fill('Dana');
+        await identity
+          .getByLabel('Name on This Device', { exact: true })
+          .fill('Dana');
         await identity.getByRole('button', { name: 'Save Name' }).click();
         await expect(identity).toContainText('You play as Dana');
+        await expect(host.getByLabel('Vault Password')).toHaveCount(0);
+        console.log('PROOF passwordless host renamed to Dana');
       } else {
         if (!second) await seedIdentity(host.request, 'Dana', password);
         await host.goto('/multiplayer');
@@ -450,7 +455,7 @@ async function run() {
   const results = await Promise.all(
     players.map(async (p) => (await battlePhase(p).innerText()).split('\n')[0]),
   );
-  checkResult(rows.at(-1)!, results, scenario === 'battle');
+  checkResult(rows.at(-1)!, results, passOnly);
   console.log('Matched', rows.length, 'events', results);
   if (hidden) {
     for (const page of [game, phone]) {

@@ -17,6 +17,7 @@ scripts/e2e/play-box.sh roster "$(git -C "$build" rev-parse HEAD)" "$build"
 | Command         | Evidence                                                                                                                           |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | battle          | Three players, six units, five turns of passes, matching result and saved record                                                   |
+| device-battle   | Rename a fresh device without a vault password and finish the same five-turn battle with both guests                               |
 | combat          | Walk into range, shoot, fight in melee and compare friendly sheets with recorded damage and heat. Use Enter to inspect the roster. |
 | roster          | Repeat combat and click roster entries with the pointer to detect overlapping controls                                             |
 | hidden          | Inspect the fog-of-war board each round and compare both completed guest replays with the host record                              |
