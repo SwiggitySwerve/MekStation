@@ -18,7 +18,6 @@ import { commando } from './commando';
 import { cyclops, CYCLOPS_PRINT } from './cyclops';
 import { firestarter, FIRESTARTER_PRINT } from './firestarter';
 import { goliath, GOLIATH_PRINT } from './goliath';
-import { griffin } from './griffin';
 import { javelin, JAVELIN_PRINT } from './javelin';
 import { bounds, isSolid, shells } from './measure';
 import { weldKey, type IPart, type Mesh } from './mesh';
@@ -91,7 +90,6 @@ export const BODIES: Readonly<Record<string, IBodyEntry>> = {
   shadowhawk: { make: () => shadowHawk() },
   spider: { make: spider },
   commando: { make: commando },
-  griffin: { make: griffin },
   rifleman: { make: rifleman },
   stinger: fromPrint(STINGER_PRINT, stinger),
   cyclops: fromPrint(CYCLOPS_PRINT, cyclops),

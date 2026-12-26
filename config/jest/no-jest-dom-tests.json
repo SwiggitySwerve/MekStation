@@ -3408,6 +3408,7 @@
   "scripts/miniatures/__tests__/galleryFragments.test.ts",
   "scripts/miniatures/__tests__/galleryFusedSleeve.test.ts",
   "scripts/miniatures/__tests__/galleryGaussSleeve.test.ts",
+  "scripts/miniatures/__tests__/galleryGriffinBody.test.ts",
   "scripts/miniatures/__tests__/galleryGunBacks.test.ts",
   "scripts/miniatures/__tests__/galleryGunFlanks.test.ts",
   "scripts/miniatures/__tests__/galleryGunHousing.test.ts",
