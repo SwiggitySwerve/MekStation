@@ -30,6 +30,7 @@ interface IEmbeddedServerOptions {
 export class EmbeddedServer {
   private child: ChildProcess | null = null;
   private ready = false;
+  private finishing = false;
   private readonly onReady = new Set<() => void>();
 
   constructor(private readonly options: IEmbeddedServerOptions) {}
@@ -74,17 +75,25 @@ export class EmbeddedServer {
     return new Promise((resolve) => {
       child.once('exit', () => resolve());
       // One still starting holds nothing to save.
-      if (!this.ready) this.stop();
-      else child.send('stop', (error) => error && killProcessTree(child));
+      if (!this.ready) {
+        this.stop();
+        return;
+      }
+      this.finishing = true;
+      child.send('stop', (error) => error && killProcessTree(child));
     });
   }
 
-  /** Terminates the server process tree. Idempotent. */
+  /**
+   * Terminates the server process tree. Idempotent. One that was asked to
+   * finish and has not may hang, and then answers no signal but the last.
+   */
   stop(): void {
     const child = this.child;
     this.child = null;
     this.ready = false;
-    if (child) killProcessTree(child);
+    if (child) killProcessTree(child, this.finishing ? 'SIGKILL' : 'SIGTERM');
+    this.finishing = false;
   }
 
   /**
@@ -152,7 +161,10 @@ export class EmbeddedServer {
   }
 }
 
-export function killProcessTree(child: ChildProcess): void {
+export function killProcessTree(
+  child: ChildProcess,
+  signal: NodeJS.Signals = 'SIGTERM',
+): void {
   if (child.exitCode !== null || child.signalCode !== null) return;
   if (process.platform === 'win32' && child.pid !== undefined) {
     // /T also ends anything the server spawned; kill() only ends the child.
@@ -161,7 +173,7 @@ export function killProcessTree(child: ChildProcess): void {
       windowsHide: true,
     });
   } else {
-    child.kill('SIGTERM');
+    child.kill(signal);
   }
 }
 

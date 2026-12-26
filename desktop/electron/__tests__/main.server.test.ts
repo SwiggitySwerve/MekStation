@@ -101,6 +101,17 @@ describe('embedded server readiness', () => {
     await embedded.finish();
   });
 
+  it('ends a server for good that hangs instead of finishing', async () => {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    const embedded = server();
+    const ready = embedded.waitUntilReady();
+    say(children[0], SERVER_READY_MARKER);
+    await ready;
+    void embedded.finish();
+    embedded.stop();
+    expect(children[0].kill).toHaveBeenCalledWith('SIGKILL');
+  });
+
   it('kills a server that is still starting, which has nothing to save', () => {
     Object.defineProperty(process, 'platform', { value: 'linux' });
     const embedded = server();
