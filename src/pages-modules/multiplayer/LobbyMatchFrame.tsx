@@ -182,6 +182,7 @@ export function LobbyMatchHeader({
   readonly roomCode?: string;
 }): React.ReactElement {
   const warningId = useId();
+  const localOnlyId = useId();
   const notice = getModeNotice('hosted');
   return (
     <header
@@ -221,13 +222,16 @@ export function LobbyMatchHeader({
       )}
       {roomCode && (
         <span
+          role="group"
           aria-label={`Local room code ${roomCode}`}
-          className="text-text-theme-secondary ml-auto"
+          aria-describedby={localOnlyId}
+          className="text-text-theme-secondary flex basis-full flex-wrap items-baseline gap-x-2 px-2"
         >
-          Local Room Code{' '}
-          <span className="text-text-theme-primary font-mono font-semibold select-all">
-            {roomCode}
+          <span>
+            Local Room Code{' '}
+            <span className="font-mono select-all">{roomCode}</span>
           </span>
+          <span id={localOnlyId}>This computer only</span>
         </span>
       )}
     </header>
