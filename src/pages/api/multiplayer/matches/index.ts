@@ -45,6 +45,7 @@ import {
   isCoopMissionBody,
 } from '@/lib/multiplayer/server/coopMissionCreate';
 import { rollCoopReinforcements } from '@/lib/multiplayer/server/coopReinforcementRoll';
+import { hidesInformation } from '@/lib/multiplayer/server/fogMatchAdmission';
 import { matchMetaFor } from '@/lib/multiplayer/server/fogMatchMeta';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
@@ -399,6 +400,7 @@ async function handler(
         ? await admitMatchUnits(
             body.unitBootstrap,
             body.config.environmentalConditions,
+            { secret: hidesInformation(body.config) },
           )
         : buildDefaultMatchUnitBootstrap(body.layout, body.config.mapRadius);
     // Only after admission, so a refusal names the id the client sent.
