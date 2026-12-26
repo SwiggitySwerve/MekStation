@@ -688,10 +688,15 @@ export interface IMatchStore
 
   /**
    * Return all live (unsuperseded) events with sequence >= `fromSeq`
-   * (default 0) in ascending sequence order. An unknown match throws
+   * (default 0) through `throughSeq` inclusive (default all), in ascending
+   * sequence order. An unknown match throws
    * `MatchNotFoundError`.
    */
-  getEvents(matchId: string, fromSeq?: number): Promise<readonly IGameEvent[]>;
+  getEvents(
+    matchId: string,
+    fromSeq?: number,
+    throughSeq?: number,
+  ): Promise<readonly IGameEvent[]>;
 
   /**
    * Return the meta blob for a match. Throws `MatchNotFoundError` if
@@ -815,7 +820,11 @@ export interface IMatchStore
    * Optional, like `supersedeFrom`: a store that cannot supersede has no
    * archived receipts.
    */
-  hasSupersededCommand?(matchId: string, commandId: string): Promise<boolean>;
+  hasSupersededCommand?(
+    matchId: string,
+    commandId: string,
+    actorId?: string,
+  ): Promise<boolean>;
   /** Only for a fresh order after the local receipt lookup. A shared
    * journal gives command ids global scope across matches and streams. */
   journalCommandIdTaken?(matchId: string, commandId: string): boolean;

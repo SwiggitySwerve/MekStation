@@ -518,6 +518,7 @@ export default function LobbyPage(): React.ReactElement {
         asksPassword={asksPassword === true}
         reason="Enter your vault password to connect. It shows the other players that it is you."
         action="Connect to Lobby"
+        retryIdentity={asksPassword === null && !!problem && !authError}
         problem={authError ?? problem}
         onSignIn={async (password) => {
           signIn(

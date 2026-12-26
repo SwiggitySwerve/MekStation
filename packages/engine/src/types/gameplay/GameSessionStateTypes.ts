@@ -1200,6 +1200,8 @@ export interface IGameState {
   readonly minesMetOnTheWay?: true;
   /** From the opening; see `IGameCreatedPayload.movementHeatWaits`. */
   readonly movementHeatWaits?: true;
+  /** New hidden battles measure sensor range along an aircraft's flight. */
+  readonly flightSight?: true;
   /** Derived only from the recorded live turn release. Absent for older battles. */
   readonly sequencedTurns?: true;
   /** Immutable projection of the opening choices, never an editable encounter option. */

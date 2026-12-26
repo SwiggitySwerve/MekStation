@@ -101,6 +101,7 @@ export function GameplayMapPanel({
   miniatureRoster,
   selectedWeaponIds,
   playerSide,
+  viewerId,
   watching = false,
   highlightPath,
   hoverMpCost,
@@ -129,6 +130,7 @@ export function GameplayMapPanel({
   readonly activeTargetId: string | null;
   readonly selectedWeaponIds?: readonly string[];
   readonly playerSide: GameSide;
+  readonly viewerId?: string;
   readonly watching?: boolean;
   readonly highlightPath: readonly { readonly q: number; readonly r: number }[];
   readonly hoverMpCost: number | undefined;
@@ -145,6 +147,7 @@ export function GameplayMapPanel({
   readonly interactivePhase: InteractivePhase | undefined;
   readonly hitChance: number | null | undefined;
 }): React.ReactElement {
+  const reader = JSON.stringify([session.id, playerSide, viewerId]);
   const stayingProne = useGameplaySelector((state) =>
     turnsWhileProne(state.movementIntent),
   );
@@ -530,17 +533,22 @@ export function GameplayMapPanel({
         <FoundNotice
           key={`${session.id}:${playerSide}`}
           contacts={session.currentState.fogView.contacts}
+          events={session.events}
           tokens={mapTokens}
         />
       )}
       {session.currentState.fogView && (
-        <RevealNotice
-          key={session.id}
-          contacts={session.currentState.fogView.contacts}
-          tokens={mapTokens}
-          locatedUnitIds={controls.locatedUnitIds}
-          onShow={controls.centerOnUnit}
-        />
+        <BattleOutlet into="news">
+          <RevealNotice
+            key={reader}
+            reader={reader}
+            events={session.events}
+            contacts={session.currentState.fogView.contacts}
+            tokens={mapTokens}
+            locatedUnitIds={controls.locatedUnitIds}
+            onShow={controls.centerOnUnit}
+          />
+        </BattleOutlet>
       )}
       <PhaseChangeAnnouncer
         phase={session.currentState.phase}

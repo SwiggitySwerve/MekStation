@@ -48,7 +48,9 @@ test('plays without a password, and asks for one only by choice', async ({
     await test.step('host a battle under a chosen name', async () => {
       await page.goto(`${url}/multiplayer`);
       await page.getByRole('button', { name: 'Change Name' }).click();
-      await page.getByLabel('Your Name').first().fill('Rook');
+      await page
+        .getByLabel('Name on This Device', { exact: true })
+        .fill('Rook');
       await page.getByRole('button', { name: 'Save Name' }).click();
       await expect(page.getByTestId('device-name')).toHaveText(
         /You play as Rook\./,
@@ -92,7 +94,10 @@ test('plays without a password, and asks for one only by choice', async ({
       await page.getByRole('button', { name: 'Set a Password' }).click();
       await page.getByLabel('New Password').fill(PASSWORD);
       await page.getByLabel('Confirm Password').fill(PASSWORD);
-      await page.getByRole('button', { name: 'Save Password' }).click();
+      await page.getByLabel('Confirm Password').press('Enter');
+      await expect(
+        page.getByRole('button', { name: 'Remove Password', exact: true }),
+      ).toBeVisible();
       await expect(page.getByText('Vault Unlocked')).toBeVisible();
       expect(await identity()).toEqual({ ...before, hasPassword: true });
 
@@ -111,14 +116,18 @@ test('plays without a password, and asks for one only by choice', async ({
       await other.context().close();
     });
 
-    await test.step('take it off again', async () => {
+    await test.step('remove the password', async () => {
       const waiting = await openContextPage(browser);
       expect(await askedForPassword(waiting, url)).toBe(true);
       await page.bringToFront();
-      await page.getByRole('button', { name: 'Take Password Off' }).click();
+      await page
+        .getByRole('button', { name: 'Remove Password', exact: true })
+        .click();
       await expect(page.getByText(/older version/i)).toBeVisible();
       await page.getByLabel('Current Password').fill(PASSWORD);
-      await page.getByRole('button', { name: 'Take Password Off' }).click();
+      await page
+        .getByRole('button', { name: 'Remove Password', exact: true })
+        .click();
       await expect(
         page.getByRole('button', { name: 'Set a Password' }),
       ).toBeVisible();

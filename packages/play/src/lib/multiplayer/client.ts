@@ -21,6 +21,8 @@
  *     consumer to avoid drowning the UI in malformed-frame noise).
  */
 
+import type { IAttackInvalidPayload } from '@/types/gameplay/GameSessionAttackEvents';
+
 import { rulesFingerprint } from '@/constants/appVersion';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import {
@@ -47,10 +49,17 @@ import {
   type IWentBackTo,
   nowIso,
 } from '@/types/multiplayer/Protocol';
+import { attackRefusal } from '@/utils/gameplay/attackRefusal';
 import { readClientBattleOpening } from '@/utils/gameplay/battleOpening';
 
 import { credentialExpired } from './credentialExpiry';
+import {
+  OrderHistory,
+  type ILastOrderStore,
+  type ILastOrder,
+} from './lastOrder';
 import { createReconnector, type IReconnector } from './reconnector';
+import { isLobbySetup } from './server/matchIntentKinds';
 import { startOpenDeadline, startSilenceDeadline } from './silenceDeadline';
 import {
   credentialProtocols,
@@ -70,7 +79,8 @@ export type IClientEventName =
   | 'reconnect' // reconnection attempt scheduled
   | 'lifecycle' // public transport/delivery snapshot changed
   | 'wentBackTo' // the last rewind, named at the start of each replay
-  | 'streamReplaced'; // a replay replaces every event applied so far
+  | 'streamReplaced' // a replay replaces every event applied so far
+  | 'lastOrder'; // what became of an order given before the page or line was lost
 
 /** What `streamReplaced` tells. */
 export interface IStreamReplaced {
@@ -104,6 +114,7 @@ const UNREADABLE_ANSWERS_BEFORE_DAMAGED = 3;
 
 export interface IMultiplayerClient {
   send(intent: IIntentPayload): void;
+  dismissOrder?(intentId: string): void;
   on(event: IClientEventName, handler: IClientEventHandler): () => void;
   close(): void;
   /** Try now instead of waiting. Does nothing while connected. */
@@ -156,6 +167,8 @@ export interface IConnectOptions {
   socketFactory?: WebSocketFactory;
   /** Disable auto-reconnect (tests, controlled shutdown). */
   reconnect?: boolean;
+  /** Keeps outstanding orders and unread answers across reloads and token renewal. */
+  lastOrder?: ILastOrderStore;
 }
 
 // Internal state
@@ -174,9 +187,7 @@ interface IClientState {
   pendingLiveEvents: IQueuedInboundEvent[];
   /**
    * Commands sent but not yet answered, keyed by the id they went out
-   * with. A reconnect re-sends these AS THEY ARE: minting a fresh id
-   * would let authority apply the same command twice when the first
-   * attempt landed before the socket died.
+   * with. Lobby setup can be retried. Battle orders are checked by id.
    */
   pendingIntents: Map<
     string,
@@ -185,6 +196,8 @@ interface IClientState {
       awaitingPublication: boolean;
     }
   >;
+  readonly orders: OrderHistory;
+  historyChanged: boolean;
   /** Which server history the applied delivery numbers and orders name. */
   streamGeneration?: string;
   /** When the last rewind this page knows of happened. */
@@ -281,7 +294,7 @@ type ServerMessageHandlerContext = {
   readonly requestResync: () => void;
   /** Acknowledge the contiguous delivery cursor after projection succeeds. */
   readonly acknowledgeDelivery: () => void;
-  /** Replay retries all lost writes. Heartbeats service confirmed commits only. */
+  /** Replay checks orders and retries lobby setup. Heartbeats also check lost replies. */
   readonly resendPending: (scope?: 'committed') => void;
   /** Send the server's own `Heartbeat` back to it. */
   readonly answerHeartbeat: (ts: string) => void;
@@ -339,13 +352,17 @@ const SERVER_MESSAGE_HANDLERS: Record<
       const clearedPendingIntentCount = sameGeneration
         ? 0
         : state.pendingIntents.size;
-      if (!sameGeneration) state.pendingIntents.clear();
+      if (!sameGeneration) {
+        state.pendingIntents.clear();
+        state.historyChanged = true;
+      }
       emit('streamReplaced', {
         matchId: start.matchId,
         clearedPendingIntentCount,
         ...(wentBack ? { wentBackTo } : {}),
       } satisfies IStreamReplaced);
     }
+
     state.replayBuffer = [];
     state.ready = false;
   },
@@ -457,9 +474,7 @@ const SERVER_MESSAGE_HANDLERS: Record<
         reportDeliveryGap(emit, requestResync);
       }
     }
-    // Caught up, so anything still unanswered can be asked again - with
-    // the id it originally carried, which is what lets authority
-    // recognise a retry instead of applying a second command.
+    // Only after catch-up can the host answer for the current history.
     resendPending();
   },
   Event: ({
@@ -477,12 +492,30 @@ const SERVER_MESSAGE_HANDLERS: Record<
       eventMessage.event,
       eventMessage.deliverySequence,
     )) {
-      // Authority stamps the id onto the first event a command
-      // produces, so this is the client learning its command landed.
-      settlePendingIntent(
-        state,
-        (event as { payload?: { intentId?: unknown } }).payload?.intentId,
-      );
+      // An event can also record an invalid attack. Only the private
+      // decision tells an order's outcome.
+      const { type, payload } = event as {
+        type?: unknown;
+        payload?: Partial<IAttackInvalidPayload> & { intentId?: unknown };
+      };
+      const id = payload?.intentId;
+      settlePendingIntent(state, id);
+      if (
+        type === GameEventType.AttackInvalid &&
+        typeof id === 'string' &&
+        state.orders.isAttack(id) &&
+        payload
+      ) {
+        state.orders.answer(
+          id,
+          {
+            result: 'refused',
+            code: 'INVALID_INTENT',
+            reason: attackRefusal(payload),
+          },
+          (item) => emit('lastOrder', item),
+        );
+      }
       if (!state.ready) {
         state.pendingLiveEvents.push({
           event,
@@ -503,9 +536,24 @@ const SERVER_MESSAGE_HANDLERS: Record<
       emitSequenceCollision(emit);
     }
   },
-  IntentAck: ({ message, state }) => {
-    if (message.kind === 'IntentAck')
-      settlePendingIntent(state, message.intentId);
+  OrderStatus: ({ message, state, emit }) => {
+    if (message.kind !== 'OrderStatus') return;
+    const { intentId, result, reason } = message;
+    settlePendingIntent(state, intentId);
+    state.orders.answer(
+      intentId,
+      result === 'refused'
+        ? { result, reason, code: 'INVALID_INTENT' }
+        : { result },
+      (item) => emit('lastOrder', item),
+    );
+  },
+  IntentAck: ({ message, state, emit }) => {
+    if (message.kind !== 'IntentAck') return;
+    settlePendingIntent(state, message.intentId);
+    state.orders.answer(message.intentId, { result: 'accepted' }, (item) =>
+      emit('lastOrder', item),
+    );
   },
   Heartbeat: ({ message, state, resendPending, answerHeartbeat }) => {
     answerHeartbeat(message.ts);
@@ -513,8 +561,7 @@ const SERVER_MESSAGE_HANDLERS: Record<
       state.ready &&
       !state.recoveringFromGap &&
       !state.blockedBySequenceCollision &&
-      !state.closedByCaller &&
-      state.pendingIntents.size > 0
+      !state.closedByCaller
     ) {
       resendPending('committed');
     }
@@ -554,6 +601,12 @@ const SERVER_MESSAGE_HANDLERS: Record<
       conflictHead: error.conflictHead,
       recoveryAction: error.recoveryAction,
     });
+    if (error.intentId)
+      state.orders.answer(
+        error.intentId,
+        { result: 'refused', code: error.code, reason: error.reason },
+        (item) => emit('lastOrder', item),
+      );
     // A late refusal can arrive after a replacement already cleared the
     // order. Refresh the projection in either case, once per replay.
     if (error.code === 'STALE_BRANCH' && error.intentId && state.ready) {
@@ -818,6 +871,8 @@ export function connect(
     unreadableAnswers: 0,
     pendingLiveEvents: [],
     pendingIntents: new Map(),
+    orders: new OrderHistory(options.lastOrder),
+    historyChanged: false,
     replayBuffer: [],
     appliedIdentityByDelivery: new Map(),
     appliedIdentities: new Map(),
@@ -854,6 +909,7 @@ export function connect(
 
   return {
     send: (intent) => sendClientIntent(runtime, intent),
+    dismissOrder: (id) => state.orders.dismiss(id),
     on: (event, handler) => addClientListener(runtime, event, handler),
     close: () => closeClient(runtime),
     reconnectNow: () => state.reconnector.now(),
@@ -1064,6 +1120,7 @@ function handleSocketMessage(
 function handleSocketClose(runtime: IClientRuntime, code?: number): void {
   runtime.state.socket = null;
   runtime.state.ready = false;
+
   // The replacement socket replays from the last applied cursor. Neither
   // an unfinished replay nor live traffic queued behind it has applied.
   runtime.state.replayBuffer = [];
@@ -1635,9 +1692,7 @@ function stopHeartbeat(runtime: IClientRuntime): void {
  *
  * Minted per send rather than per payload: two deliberate identical
  * commands are two commands, and giving them one id would have the
- * server refuse the second as a replay. Reusing an id across a RETRY of
- * the same attempt is the opposite case: `resendPendingIntents` sends the
- * held envelope again with its original id.
+ * server refuse the second as a replay. Status inquiries use the original id.
  */
 function mintIntentId(): string {
   if (
@@ -1685,6 +1740,12 @@ function sendClientIntent(
   // Remembered BEFORE the write, because a send that throws is exactly
   // the case this exists for: the command is pending either way, and
   // only a receipt says otherwise.
+  if (
+    parsed.data.kind === 'Intent' &&
+    !isLobbySetup(intent.kind) &&
+    !runtime.state.orders.remember(parsed.data)
+  )
+    return;
   runtime.state.pendingIntents.set(envelope.intentId, {
     envelope: parsed.data,
     awaitingPublication: false,
@@ -1698,12 +1759,8 @@ function sendClientIntent(
 }
 
 /**
- * Re-send everything still waiting for an answer, oldest first.
- *
- * Retry all writes once the replay window closes. Until then
- * the client is still being caught up, and a command sent into that
- * window races the very replay meant to tell it whether the command
- * already landed.
+ * Ask about battle orders by id. Only a host-confirmed commit waiting
+ * for publication can retry its exact envelope on a heartbeat.
  */
 function resendPendingIntents(
   runtime: IClientRuntime,
@@ -1711,10 +1768,47 @@ function resendPendingIntents(
 ): void {
   const socket = runtime.state.socket;
   if (socket === null) return;
+  const { orders, historyChanged } = runtime.state;
+  const tell = (item: ILastOrder) =>
+    emitClientEvent(runtime, 'lastOrder', item);
+  const ids = scope
+    ? orders.onHeartbeat((id) => {
+        settlePendingIntent(runtime.state, id);
+        orders.answer(id, { result: 'unconfirmed' }, tell);
+      })
+    : orders.recover(historyChanged, tell);
+  if (!scope) {
+    runtime.state.historyChanged = false;
+    // The join resumed any publication the old connection was waiting for.
+    // From this point even a lost answer can only trigger an inquiry.
+    for (const pending of runtime.state.pendingIntents.values())
+      pending.awaitingPublication = false;
+  }
+  for (const intentId of ids) {
+    try {
+      socket.send(
+        JSON.stringify({
+          kind: 'OrderInquiry',
+          matchId: runtime.matchId,
+          ts: nowIso(),
+          intentId,
+        }),
+      );
+    } catch (error) {
+      emitClientEvent(runtime, 'error', error);
+      return;
+    }
+  }
   for (const { envelope, awaitingPublication } of Array.from(
     runtime.state.pendingIntents.values(),
   )) {
     if (scope === 'committed' && !awaitingPublication) continue;
+    if (
+      envelope.kind === 'Intent' &&
+      !isLobbySetup(envelope.intent.kind) &&
+      !scope
+    )
+      continue;
     try {
       socket.send(JSON.stringify(envelope));
     } catch (e) {
