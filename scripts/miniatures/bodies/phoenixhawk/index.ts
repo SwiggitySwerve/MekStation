@@ -6,4 +6,12 @@ import list from './parts.json';
 export const phoenixHawk = sculptedBody(
   list,
   /^ct-(apron|back-(band|core)|belt|buckle|cheek|frame-(hip-joint|socket|waist)|groin|link|socket|tail|waist-(clip|high|low|mid))/,
+  [
+    'la-frame-hand-thumb1',
+    'ra-frame-hand-thumb1',
+    'ct-link-0-l',
+    'ct-link-0-r',
+    'ct-link-2-l',
+    'ct-link-2-r',
+  ],
 );

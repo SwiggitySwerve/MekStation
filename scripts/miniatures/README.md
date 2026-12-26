@@ -220,6 +220,8 @@ The Commando, Rifleman, Shadow Hawk and Spider build from code alone. [plates.ts
 3. Add it to `SCULPTED` in [sculptedBodies.ts](bodies/sculptedBodies.ts).
 4. Write `gallery/<mech>Cuts.ts` with `shellCuts` from [shellCuts.ts](gallery/shellCuts.ts), so that a lost section leaves in whole parts, and list it in [finalizeLimbCuts.ts](gallery/finalizeLimbCuts.ts).
 
+Use `useSourceOrigin: true` for a body built around its own waist axis. Check the converted board and studio bodies for loose fittings, including after each section loss. If simplification breaks a contact, pass the names of the affected parts as the third argument to `sculptedBody`. The converter keeps those complete parts and spends the remaining triangle budget on the rest of the body. Check the result at both sizes because the new allocation can affect other small parts.
+
 Tests of the real body read the STL from the folder in `MEKSTATION_MINIATURE_BODIES`, for example `<models repository>/bodies`. A missing or changed file there fails them. Without the variable they are skipped, or fail with `MEKSTATION_REQUIRE_MODELS=1`. Start the tests of a new body with `describeSoundBody` from [bodyFiles.test-support.ts](__tests__/bodyFiles.test-support.ts), which checks what holds for every body, and pin the number of its parts. `describeBodyLosses` from [bodyLosses.test-support.ts](__tests__/bodyLosses.test-support.ts) checks the section cuts: it needs the parts that leave with each section. A part's name starts with its section: `ct`, `lt`, `rt`, `hd`, `la`, `ra`, `ll` or `rl`.
 
 Download these prints yourself and pass their folder to the builder. They are never committed:

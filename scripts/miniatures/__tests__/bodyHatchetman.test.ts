@@ -93,6 +93,8 @@ describeBody('hatchetman', ({ parts }) => {
     const cheek = end('ra-hatchet-frame-cheek', [1, 0, 0]);
     expect(dot(arm, strike)).toBeCloseTo(1, 6);
     expect(dot(arm, cheek)).toBeCloseTo(0, 4);
+    const handle = end('ra-hatchet-frame-handle', unit([0, 0.77, 0.64]));
+    expect(dot(arm, handle)).toBeCloseTo(0, 4);
     const shaft = sub(
       centre('ra-hatchet-collar-top'),
       centre('ra-hatchet-frame-pommel'),
