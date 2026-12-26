@@ -1794,6 +1794,10 @@
       "missing: Medium Pulse Laser (Right Torso)"
     ]
   },
+  "vindicator-original": {
+    "vindicator-vnd-5l": ["withheld: Sword (Left Arm)"],
+    "vindicator-vnd-6l": ["withheld: Sword (Left Arm)"]
+  },
   "vulture-twin-pods": {
     "vulture-a": [
       "missing: SRM 6 (Clan) (Left Torso)",

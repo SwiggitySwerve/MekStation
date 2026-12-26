@@ -6,11 +6,22 @@ import {
 
 import { attachedGroups } from '../bodies/attach';
 import { bounds, type IBounds } from '../bodies/measure';
-import { add, dot, mul, toIndexed, unit, type Vec3 } from '../bodies/mesh';
+import {
+  add,
+  cross,
+  dot,
+  mul,
+  sub,
+  toIndexed,
+  unit,
+  type Mesh,
+  type Vec3,
+} from '../bodies/mesh';
 import { vindicator } from '../bodies/vindicator';
 import list from '../bodies/vindicator/parts.json';
 import { rayHits } from '../gallery/rayHits';
 import { describeBody, describeSoundBody } from './bodyFiles.test-support';
+import { VINDICATOR_JET } from './vindicatorJets.test-support';
 
 const names = vindicator.parts.map(([name]) => name);
 const painted = (material: M) =>
@@ -228,5 +239,23 @@ describeBody('vindicator', ({ parts }) => {
     const [first] = hits(add(mouth, mul(outward, 30)), mul(outward, -1));
     expect(first.name).toBe('ct-frame-jet');
     expect(first.far).toBeGreaterThan(30.5);
+  });
+
+  it('has its exhaust where the gun test looks for it', () => {
+    const { part, middle: at, half } = VINDICATOR_JET,
+      axis = unit(VINDICATOR_JET.axis);
+    const { mesh } = parts.find(({ name }) => name === part)!;
+    const faces = ([a, b, c]: Mesh[number]) =>
+      dot(unit(cross(sub(b, a), sub(c, a))), axis) > 0.999;
+    const mouth = mesh.filter(faces).flat();
+    expect(mouth.length).toBeGreaterThan(0);
+    const from = mouth.map((p) => sub(p, at));
+    const ways: Vec3[] = [[1, 0, 0], cross(axis, [1, 0, 0])];
+    for (const [i, way] of ways.entries()) {
+      const reach = from.map((p) => dot(p, way));
+      expect(Math.max(...reach)).toBeCloseTo(half[i], 2);
+      expect(Math.min(...reach)).toBeCloseTo(-half[i], 2);
+    }
+    expect(Math.max(...from.map((p) => dot(p, axis)))).toBeCloseTo(0, 2);
   });
 });

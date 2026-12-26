@@ -10492,5 +10492,31 @@
       }
     ],
     "default": "hornet-hnt-171"
+  },
+  {
+    "referenceId": "vindicator-vnd-1r",
+    "source": {
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "title": "Vindicator (original design)",
+      "author": "MekStation",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation; no outside model was used."
+    },
+    "treatment": {
+      "waist": 57.98,
+      "cockpit": [0, 4.6, 91.6, 6, -3.5],
+      "forward": "+y",
+      "pivot": [0, 0],
+      "useSourceOrigin": true
+    },
+    "models": [
+      {
+        "id": "vindicator-original",
+        "name": "Original",
+        "original": "vindicator.stl",
+        "sha256": "eae81d418158f9e3354f06b4337c84f2d5e95dc547702bbf68eb090201a97ada"
+      }
+    ],
+    "default": "vindicator-original"
   }
 ]

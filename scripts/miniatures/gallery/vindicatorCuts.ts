@@ -17,7 +17,7 @@ export const vindicatorCuts = shellCuts(
     switch (cut.section) {
       case S.HEAD:
         // The jaw hangs in front of the collar, as low as its upper edge.
-        return [above(85.4, 15, -20), above(84.5, 7, 2)];
+        return [above(85.4, 15, -20), above(84.5, 15, 0)];
       case S.LEFT_TORSO:
         // The dark waist joint stands out below the chest.
         return [out(-5, undefined, [60, 84.8]), out(-15)];

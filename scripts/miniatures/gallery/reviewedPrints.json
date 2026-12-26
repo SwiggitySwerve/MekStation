@@ -99,6 +99,11 @@
     ],
     "why": "The print names no version. The long right arm barrel comes off leaving a closed face, and of the two printed left arm lenses the upper socket gets a flat cap and the lower one an armor plate."
   },
+  "vindicator-vnd-1r": {
+    "sourceHash": "eae81d418158f9e3354f06b4337c84f2d5e95dc547702bbf68eb090201a97ada",
+    "notes": ["strip-unlabeled:vindicator-original", "strip-paired:0/4"],
+    "why": "The Vindicator is built without guns. Its arm housing, chest bay and head pod are empty and closed inside, so there is nothing to remove and no stub is left."
+  },
   "warhammer-whm-6r": {
     "sourceHash": "2fda68e083fcdf949bafea648491f999ea2ed0deb396b46a471e172b79df7e19",
     "notes": [

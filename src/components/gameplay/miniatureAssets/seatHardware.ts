@@ -100,7 +100,14 @@ export function seatHardware(
   sizing: IGunSizing,
   drawing: typeof drawGun = drawGun,
 ): ISeatHardware {
-  const built = arrangeSeat(seat, styles, level, sizing, drawing);
+  const { supportMaterial: material } = seat;
+  const arranged = arrangeSeat(seat, styles, level, sizing, drawing);
+  const built = material
+    ? {
+        ...arranged,
+        supports: arranged.supports.map((s) => ({ ...s, material })),
+      }
+    : arranged;
   if (styles.length !== 1) return built;
   const added: IMiniatureSurface[] = [];
   const plate = coverPlateSurface(seat, styles[0], sizing);
