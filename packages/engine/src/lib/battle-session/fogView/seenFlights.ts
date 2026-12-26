@@ -1,6 +1,8 @@
 import type { IHexCoordinate, IUnitGameState } from '@/types/gameplay';
 import type { IFlightState } from '@/utils/gameplay/aerospace/state';
 
+import { hexEquals } from '@/utils/gameplay/hexMath';
+
 /** What an audience sees of a battle right after an event. */
 export interface IFlightSight {
   readonly owns: (unitId: string) => boolean;
@@ -8,7 +10,7 @@ export interface IFlightSight {
 }
 
 interface ISeenFlight {
-  readonly turn: number;
+  readonly path: IFlightState['path'];
   /** For each hex of the flight, whether it was in sight. */
   readonly seen: readonly boolean[];
 }
@@ -16,10 +18,14 @@ interface ISeenFlight {
 const flightOf = (unit: IUnitGameState): IFlightState | undefined =>
   unit.combatState?.kind === 'aero' ? unit.combatState.state.flight : undefined;
 
+const samePath = (one: IFlightState['path'], other: IFlightState['path']) =>
+  one.length === other.length &&
+  one.every((hex, index) => hexEquals(hex, other[index]!));
+
 /**
- * The hexes of this turn's flights that one audience saw, judged once, by its
- * sight right after the move. A unit that moves up later in the turn does not
- * see where an aircraft had flown before.
+ * The hexes of each flight that one audience saw, judged once, by its sight
+ * right after the move. A unit that moves up later does not see where an
+ * aircraft had flown before, nor in later turns: a wreck keeps its last flight.
  */
 export class SeenFlights {
   private readonly flights = new Map<string, ISeenFlight>();
@@ -29,16 +35,18 @@ export class SeenFlights {
   /** Judges the flights that are new since the last event. */
   public after(
     units: Readonly<Record<string, IUnitGameState>>,
-    turn: number,
     { owns, seesHex }: IFlightSight,
   ): void {
     this.owns = owns;
     for (const unit of Object.values(units)) {
       const path = flightOf(unit)?.path ?? [];
+      const judged = this.flights.get(unit.id);
+      // The next flight may be the same: a spheroid can stay over one hex.
+      if (path.length === 0) this.flights.delete(unit.id);
       if (path.length === 0 || owns(unit.id)) continue;
-      if (this.flights.get(unit.id)?.turn === turn) continue;
+      if (judged && samePath(judged.path, path)) continue;
       const seen = path.map((hex) => seesHex(unit.id, hex));
-      this.flights.set(unit.id, { turn, seen });
+      this.flights.set(unit.id, { path, seen });
     }
   }
 

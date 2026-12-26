@@ -6,6 +6,7 @@
  */
 import type { IGameEvent } from '@/types/gameplay';
 
+import { GameEventType } from '@/types/gameplay';
 import { FOG_DETAILS, type FogDetail } from '@/types/gameplay/FogView';
 import { createUnitRevealedEvent } from '@/utils/gameplay/gameEvents/unitRevealed';
 
@@ -31,13 +32,17 @@ export function findsBetween(
   );
 }
 
-/** One log event for each find that `event` brought. */
-export const findEvents = (
-  { id, gameId, sequence, turn, phase, timestamp }: IGameEvent,
+/**
+ * One log event for each find that `event` brought. What the game master shows
+ * is no find, also of a unit in sight.
+ */
+export function findEvents(
+  { type, id, gameId, sequence, turn, phase, timestamp }: IGameEvent,
   before: SideKnowledge,
   now: SideKnowledge,
-): readonly IGameEvent[] =>
-  findsBetween(before, now).map((find) => ({
+): readonly IGameEvent[] {
+  if (type === GameEventType.UnitRevealed) return [];
+  return findsBetween(before, now).map((find) => ({
     ...createUnitRevealedEvent(gameId, sequence, turn, phase, {
       ...find,
       bySight: true,
@@ -45,3 +50,4 @@ export const findEvents = (
     id: `${id}:found:${find.unitId}`,
     timestamp,
   }));
+}

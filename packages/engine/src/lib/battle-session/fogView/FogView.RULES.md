@@ -34,7 +34,8 @@ tell that the other side has entries.
   that begins and ends with the unit in sight. A step once reached is kept. The
   host may set `fogDetail`, the last step a match allows.
 - The log of a side has a row for each step it reached by sight. The record has
-  no such event, so after the battle the rows are told again from it.
+  no such event, so after the battle the rows are told again from it. A step the
+  game master tells is none of these, also of a unit in sight.
 - A unit out of sight keeps the mark where it was last seen, as it was then.
   When that hex comes into sight and the unit is not there, the mark goes.
 - Who sees a carrier sees who rides in it, as far as the carrier is known; how
@@ -44,9 +45,10 @@ tell that the other side has entries.
   damage, nor its destruction. A wreck is learned of by seeing it.
 - An aircraft in sight shows its speed, its altitude and its turns. Its thrust,
   fuel and bombs are on the record sheet. Of the hexes it flew over a side is
-  told those that were in its sight, also when it knows the aircraft exactly:
-  it reckons its fire from the closest of these. While it is off the map it sees
-  nothing and is out of sight.
+  told those that were in its sight right after the flight, also when it knows
+  the aircraft exactly. Fire from the ground is reckoned, declared and resolved
+  from the closest of these (`flightsTold.ts`), the computer's too. While it is
+  off the map it sees nothing and is out of sight.
 - An own unit that is hit by an unseen one is told of its own damage, not of
   the attacker. The same goes for an own unit that an unseen searchlight lights
   up: its owner is told that it is lit, not by whom or from where.

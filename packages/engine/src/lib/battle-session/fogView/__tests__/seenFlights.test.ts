@@ -8,8 +8,15 @@ import {
   type IGameCreatedPayload,
   type IGameEvent,
   type IGameState,
+  type IHexCoordinate,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { unitsPassing } from '@/utils/gameplay/aerospace/flightAttack';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
+import {
+  sessionFireChoice,
+  sessionThroughFlight,
+} from '@/utils/gameplay/sessionThroughFlight';
 
 import {
   deviceView,
@@ -26,6 +33,7 @@ function event(
   sequence: number,
   type: GameEventType,
   payload: object,
+  turn = 1,
 ): IGameEvent {
   return {
     id: `${sequence}`,
@@ -33,7 +41,7 @@ function event(
     sequence,
     timestamp: '2026-12-26T00:00:00.000Z',
     type,
-    turn: 1,
+    turn,
     phase: GamePhase.Movement,
     payload: payload as IGameEvent['payload'],
   } as IGameEvent;
@@ -114,21 +122,105 @@ it('tells the other side only the hexes that were in sight', () => {
   expect(told?.facings).toEqual([4, 5, 0]);
 });
 
+/** The watching unit goes where the whole flight would be in sight. */
+const MOVES_UP = [
+  event(6, GameEventType.MovementDeclared, {
+    unitId: 'blue-1',
+    from: { q: 0, r: 5 },
+    to: { q: 0, r: 0 },
+    facing: 0,
+    movementType: 'walk',
+    mpUsed: 5,
+    heatGenerated: 0,
+  }),
+  event(7, GameEventType.MovementLocked, { unitId: 'blue-1' }),
+];
+
 it('does not tell the rest when the side moves up afterwards', () => {
-  const movedUp = [
+  const told = flightTold(GameSide.Player, [...flight(), ...MOVES_UP]);
+  expect(told?.path).toEqual(SEEN);
+});
+
+it('does not tell the rest in the turns after the aircraft is shot down', () => {
+  const told = flightTold(GameSide.Player, [
     ...flight(),
-    event(100, GameEventType.MovementDeclared, {
-      unitId: 'blue-1',
-      from: { q: 0, r: 5 },
-      to: { q: 0, r: 0 },
-      facing: 0,
-      movementType: 'walk',
-      mpUsed: 5,
-      heatGenerated: 0,
+    ...MOVES_UP,
+    event(8, GameEventType.UnitDestroyed, {
+      unitId: 'red-1',
+      cause: 'damage',
     }),
-    event(101, GameEventType.MovementLocked, { unitId: 'blue-1' }),
+    event(9, GameEventType.TurnStarted, {}, 2),
+  ]);
+  expect(told?.path).toEqual(SEEN);
+});
+
+/** The unit under the flight, further back than its side could see. */
+const UNDER_THE_FLIGHT = [
+  ...flight(),
+  event(6, GameEventType.MovementDeclared, {
+    unitId: 'blue-1',
+    from: { q: 0, r: 5 },
+    to: { q: 0, r: -12 },
+    facing: 0,
+    movementType: 'walk',
+    mpUsed: 5,
+    heatGenerated: 0,
+  }),
+  event(7, GameEventType.MovementLocked, { unitId: 'blue-1' }),
+];
+
+/** Where the battle shows the aircraft for a shot, and for its choice. */
+function shotAt(
+  events: readonly IGameEvent[],
+  session = hydrateGameSessionFromEvents(GAME, events),
+) {
+  const placed: (IHexCoordinate | undefined)[] = [
+    sessionFireChoice(session, 'blue-1').session.currentState.units['red-1']
+      ?.position,
   ];
-  expect(flightTold(GameSide.Player, movedUp)?.path).toEqual(SEEN);
+  sessionThroughFlight(session, 'blue-1', 'red-1', (shown) => {
+    placed.push(shown.currentState.units['red-1']?.position);
+    return shown;
+  });
+  return placed;
+}
+
+it('is shot at where the side saw it closest, as its device reckons', () => {
+  const { state } = deviceView(framesFor(GameSide.Player, UNDER_THE_FLIGHT));
+  const { units } = state as unknown as IGameState;
+  const reckoned = unitsPassing(units, 'blue-1', 'red-1')['red-1']?.position;
+  expect(reckoned).toEqual(SEEN[0]);
+  expect(shotAt(UNDER_THE_FLIGHT)).toEqual([reckoned, reckoned]);
+});
+
+it('is shot at by what the side saw since the battle was taken back', () => {
+  const before = hydrateGameSessionFromEvents(GAME, UNDER_THE_FLIGHT);
+  shotAt([], before);
+  // This time the unit goes first and sees the whole flight.
+  const [move, lock] = UNDER_THE_FLIGHT.slice(6);
+  const again = [...flight().slice(0, 4), move!, lock!, ...flight().slice(4)];
+  const { events, currentState } = hydrateGameSessionFromEvents(
+    GAME,
+    again.map((each, sequence) => ({
+      ...each,
+      sequence,
+      id: sequence < 4 ? each.id : `again-${sequence}`,
+    })),
+  );
+  const after = {
+    ...before,
+    currentState,
+    events: [before.events[0]!, ...events.slice(1)],
+  };
+  expect(shotAt([], after)).toEqual([PATH[0], PATH[0]]);
+});
+
+it('is shot at where it was closest when nothing is hidden', () => {
+  const [created, ...rest] = UNDER_THE_FLIGHT;
+  const opening = created?.payload as IGameCreatedPayload;
+  const config = { ...opening.config, fogOfWar: false };
+  const open = { ...created!, payload: { ...opening, config } };
+  expect(shotAt([open, ...rest])).toEqual([PATH[0], PATH[0]]);
 });
 
 it('tells the owner the whole flight', () => {

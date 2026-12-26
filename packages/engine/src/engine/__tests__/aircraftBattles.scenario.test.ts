@@ -7,6 +7,8 @@ import { recoverLocalBattleRandom } from '@/simulation/core/recoverLocalBattleRa
 import {
   GameEventType,
   GameSide,
+  type IAttackDeclaredPayload,
+  type IGameConfig,
   type IGameSession,
   type IHeatPayload,
   type IMovementDeclaredPayload,
@@ -30,12 +32,14 @@ function played(
   theirs: readonly IAdaptedUnit[],
   seed = 3,
   piloting = 5,
+  hidden?: Pick<IGameConfig, 'fogOfWar' | 'fogDetail'>,
 ): IGameSession {
   const session = new GameEngine({
     seed,
     mapRadius: 12,
     turnLimit: 10,
     sequencedTurns: true,
+    hidden,
   }).createInteractiveSession(
     [...ours],
     [...theirs],
@@ -82,6 +86,23 @@ it.each([
     force(opponent, GameSide.Opponent),
   );
   expect(session.events.map(({ type }) => type)).toContain(expected);
+  expectStoredAndRebuilt(session);
+});
+
+it('fires at aircraft in a battle with hidden information', () => {
+  const session = played(
+    force([STUKA, ATLAS], GameSide.Player),
+    force(['aerospace/Torrent Heavy Bomber', ATLAS], GameSide.Opponent),
+    1,
+    5,
+    { fogOfWar: true, fogDetail: 'exact' },
+  );
+  const shotsAt = session.events.flatMap(({ type, payload }) =>
+    type === GameEventType.AttackDeclared
+      ? [(payload as IAttackDeclaredPayload).targetId]
+      : [],
+  );
+  expect(shotsAt).toContain('opponent-0');
   expectStoredAndRebuilt(session);
 });
 

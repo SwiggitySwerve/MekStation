@@ -21,11 +21,17 @@ export function recordIsClosedTo(meta: IMatchMeta, playerId: string): boolean {
  * in the lobby nobody reads here; each is told their own over their connection.
  * A mission's request fingerprint is a plain hash of all units: whoever knows
  * their own side could test guesses about the enemy against it.
+ * The time of the last change moves with every recorded order. Every battle has
+ * orders that are sealed at first, so until the end it stays at the start.
  */
 export function matchMetaFor(
-  { sealedPicks: _sealed, ...meta }: IMatchMeta,
+  { sealedPicks: _sealed, ...stored }: IMatchMeta,
   playerId: string,
 ): IMatchMeta {
+  const meta =
+    stored.status === 'completed'
+      ? stored
+      : { ...stored, updatedAt: stored.createdAt };
   if (!recordIsClosed(meta) || !meta.unitBootstrap) return meta;
   const role = playerId === meta.hostPlayerId ? 'gm' : 'player';
   const access = fogAccess(meta, { principalId: playerId, role });
