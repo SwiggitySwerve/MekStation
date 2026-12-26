@@ -134,7 +134,7 @@ export function correctableBattles(
  * before the save carried them; that is taken out, also for a battle in
  * `gone`, as long as the campaign keeps the save with its result.
  */
-function salvageChange(
+export function salvageChange(
   db: Database.Database,
   { campaignId, body }: SerializedCampaign,
   save: ICampaignBattleSave,

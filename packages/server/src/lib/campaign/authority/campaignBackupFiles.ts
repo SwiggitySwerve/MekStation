@@ -66,10 +66,14 @@ export function writeCampaignBackup(
   return file;
 }
 
-/** The campaign's newest backup and its path, null without one. */
+/**
+ * The campaign's newest backup and its path, null without one. A damaged file
+ * throws, unless `skipDamaged` asks for the newest one that can be read.
+ */
 export function readNewestCampaignBackup(
   db: Database.Database,
   campaignId: string,
+  skipDamaged = false,
 ): { readonly file: string; readonly backup: ICampaignBackup } | null {
   const folder = backupFolder(db);
   if (!folder || !fs.existsSync(folder)) return null;
@@ -93,6 +97,7 @@ export function readNewestCampaignBackup(
         ),
       ) as ICampaignBackup;
     } catch {
+      if (skipDamaged) continue;
       throw new BattleCorrectionError(`The backup in ${file} is damaged.`);
     }
     // Two ids can share the shortened name.

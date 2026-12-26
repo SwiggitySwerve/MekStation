@@ -129,8 +129,12 @@ export function BattleCorrectionHistory({
             <KindLogRow
               key={correction.correctedAt}
               kind="byHand"
-              word="Restored"
-              text="The campaign went back to its backup"
+              word={correction.repairOf ? 'Repaired' : 'Restored'}
+              text={
+                correction.repairOf
+                  ? `This campaign was made from the last good save of the damaged ${correction.repairOf.name}`
+                  : 'The campaign went back to its backup'
+              }
               detail={
                 <span className="text-text-theme-secondary block text-xs">
                   {wentBack(

@@ -11,11 +11,16 @@
 import type Database from 'better-sqlite3';
 
 import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
+import type {
+  ICampaignAuthoritativeState,
+  ICampaignEvent,
+} from '@/types/campaign/CampaignSync';
 
 import {
   resolveCampaignAuthorityMode,
   type CampaignAuthorityMode,
 } from '@/lib/campaign/authority/campaignAuthorityMode';
+import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
 import {
   EVENT_JOURNAL_MAX_PAGE_SIZE,
   ROOT_EVENT_BRANCH_ID,
@@ -145,6 +150,53 @@ function checkStoredLog(
     }
     return { hasStream: revision > 0 };
   })();
+}
+
+/**
+ * The state the newest undamaged part of a log gives, up to the revision
+ * `through`: from its last snapshot, or from the first step, as far as every
+ * step after it is whole.
+ */
+export function readIntactJournalState(
+  db: Database.Database,
+  campaignId: string,
+  through = Number.MAX_SAFE_INTEGER,
+): ICampaignAuthoritativeState {
+  let usable: ICampaignEvent[] = [];
+  let part: ICampaignEvent[] | null = [];
+  let last = { revision: 0, digest: null as unknown };
+  let count: number;
+  do {
+    count = scanSQLiteStreamPage<ICampaignJournalEnvelope>(
+      db,
+      {
+        streamType: CAMPAIGN_STREAM_TYPE,
+        streamId: campaignId,
+        branchId: ROOT_EVENT_BRANCH_ID,
+        afterRevision: last.revision,
+        limit: EVENT_JOURNAL_MAX_PAGE_SIZE,
+      },
+      (row, _relations, hydrate) => {
+        const revision = Number(row.streamRevision);
+        const follows =
+          revision === last.revision + 1 &&
+          row.previousStreamEventDigest === last.digest;
+        last = { revision, digest: row.eventDigest };
+        if (revision > through) return;
+        let event: ICampaignEvent | null = null;
+        try {
+          event = hydrate().payload.campaignEvent;
+        } catch {
+          // What follows needs a snapshot to start from.
+        }
+        if (!event || !follows) part = null;
+        if (event?.type === 'CampaignSnapshotPublished') part = [event];
+        else if (event) part?.push(event);
+        if (part) usable = part;
+      },
+    );
+  } while (count === EVENT_JOURNAL_MAX_PAGE_SIZE && last.revision < through);
+  return replayCampaignEvents(campaignId, usable);
 }
 
 /** What is wrong with a log of `total` steps that still has `stored`. */

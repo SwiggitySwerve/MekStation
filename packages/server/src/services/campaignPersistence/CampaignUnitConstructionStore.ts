@@ -27,6 +27,7 @@ import type { AssignedDesignUnit } from '@/types/campaign/AssignedDesign';
 import type { RosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
+import { logger } from '@/utils/logger';
 
 export interface ICampaignUnitConstruction {
   readonly campaignId: string;
@@ -268,6 +269,28 @@ export function writeCampaignUnitConstruction(
       digest,
     );
   })();
+}
+
+/**
+ * Record the constructions a save kept, as rows of the table, for the campaign
+ * `campaignId` made from it. A row that fails its digest is left out: the unit
+ * then has no copy, as one from before copies were kept.
+ */
+export function copyCampaignUnitConstructions(
+  db: Database.Database,
+  rows: readonly unknown[],
+  campaignId: string,
+): void {
+  for (const row of rows as readonly IRow[]) {
+    let record: ICampaignUnitConstruction;
+    try {
+      record = toRecord(row);
+    } catch (error) {
+      logger.warn('[CampaignRepair] a kept design was damaged', error);
+      continue;
+    }
+    writeCampaignUnitConstruction(db, { ...record, campaignId });
+  }
 }
 
 /** Where a unit's built-in copy stays after a refit replaced it. */

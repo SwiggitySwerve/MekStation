@@ -108,6 +108,17 @@ describe.each([
     expect(screen.queryByText('Could Not Load the Campaign')).toBeNull();
   });
 
+  it('leads a damaged campaign to its repair and does not ask again', async () => {
+    answersWith(500, { error: 'corrupt', code: 'CAMPAIGN_DAMAGED' });
+    render(<Page />);
+    await settle();
+
+    expect(screen.getByTestId('damaged-campaign')).toBeInTheDocument();
+    expect(screen.queryByText('Could Not Load the Campaign')).toBeNull();
+    await settle(20_000);
+    expect(reads).toBe(1);
+  });
+
   it('leads a Solo campaign to its own page', async () => {
     answersWith(403, { error: 'solo', code: 'SOLO_CAMPAIGN' });
     render(<Page />);

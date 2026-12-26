@@ -390,7 +390,7 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows skipped campaign ids from the list-omissions header next to healthy cards', async () => {
+  it('leads to a damaged campaign by its name, next to healthy cards', async () => {
     const campaigns: ICampaignSummary[] = [
       {
         id: 'campaign-alpha',
@@ -414,7 +414,7 @@ describe('CampaignsListPage multi-campaign backend list', () => {
       },
     ];
     const omissionsHeader = encodeCampaignListOmissions([
-      { id: 'ghost-camp', reason: 'corrupt' },
+      { id: 'ghost/camp', name: 'Grüne Geister', reason: 'corrupt' },
     ]);
     (globalThis as unknown as { fetch: jest.Mock }).fetch = jest.fn(
       async () => ({
@@ -434,8 +434,10 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     expect(
       await screen.findByTestId('campaigns-list-omissions'),
     ).toBeInTheDocument();
-    expect(screen.getByText(/ghost-camp/)).toBeInTheDocument();
-    expect(screen.getByText(/unreadable record/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Grüne Geister' })).toHaveAttribute(
+      'href',
+      '/gameplay/campaigns/ghost%2Fcamp',
+    );
     expect(
       screen.getByTestId('campaign-card-campaign-alpha'),
     ).toBeInTheDocument();

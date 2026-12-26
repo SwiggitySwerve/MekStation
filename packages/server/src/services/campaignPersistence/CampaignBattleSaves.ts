@@ -210,6 +210,77 @@ export function readSaveBeforeBattle(
     : null;
 }
 
+/** The newest kept save that can be read, null without one. */
+export function readNewestBattleSave(
+  db: Database.Database,
+  campaignId: string,
+): ICampaignBattleSave | null {
+  const saves = db
+    .prepare(
+      `SELECT save FROM campaign_battle_saves
+        WHERE campaign_id = ? ORDER BY version DESC`,
+    )
+    .pluck()
+    .iterate(campaignId) as IterableIterator<Buffer>;
+  for (const save of saves) {
+    try {
+      return JSON.parse(
+        gunzipSync(save).toString('utf8'),
+      ) as ICampaignBattleSave;
+    } catch {
+      // An older one may be whole.
+    }
+  }
+  return null;
+}
+
+/** The battles that counted on the campaign from `version` on. */
+export function battlesCountedSince(
+  db: Database.Database,
+  campaignId: string,
+  version: number,
+): readonly string[] {
+  return db
+    .prepare(
+      `SELECT battle.value FROM campaign_battle_saves, json_each(battle_ids) AS battle
+        WHERE campaign_id = ? AND version >= ? ORDER BY version, battle.key`,
+    )
+    .pluck()
+    .all(campaignId, version) as string[];
+}
+
+/**
+ * The pilots of `campaignId` go on in `repairedId`: the experience they already
+ * brought home counts there too, and so do the battles in their records.
+ */
+export function movePilotsToRepair(
+  db: Database.Database,
+  campaignId: string,
+  repairedId: string,
+): void {
+  db.prepare(
+    `INSERT INTO pilot_campaign_xp (pilot_id, campaign_id, credited)
+     SELECT pilot_id, ?, credited FROM pilot_campaign_xp WHERE campaign_id = ?`,
+  ).run(repairedId, campaignId);
+  const save = db.prepare('UPDATE pilots SET battle_records = ? WHERE id = ?');
+  const pilots = db
+    .prepare(
+      `SELECT id, battle_records AS records FROM pilots
+        WHERE EXISTS (SELECT 1 FROM json_each(battle_records)
+                       WHERE json_extract(value, '$.campaignId') = ?)`,
+    )
+    .all(campaignId) as readonly { id: string; records: string }[];
+  for (const { id, records } of pilots) {
+    if (pilotHeldBySoloWorkspace(db, id)) continue;
+    const moved = (JSON.parse(records) as IPilotBattleRecord[]).map((entry) =>
+      entry.campaignId === campaignId
+        ? { ...entry, campaignId: repairedId }
+        : entry,
+    );
+    save.run(JSON.stringify(moved), id);
+  }
+}
+
 /** Drops the saves from `version` on: the campaign they belong to is gone. */
 export function dropBattleSaves(
   db: Database.Database,

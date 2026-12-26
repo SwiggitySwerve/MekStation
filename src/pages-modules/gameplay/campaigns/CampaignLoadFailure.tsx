@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 
 import type { IFailedLoadAnswer } from '@/stores/campaign/campaignSaveState.types';
 
+import { DamagedCampaignPage } from '@/components/campaign/CampaignRepair';
 import { isElectron } from '@/components/settings/useElectron';
 import { LoadingCards, PageError, PageLayout } from '@/components/ui';
 import { isLifecycleRefusalCode } from '@/lib/campaign/persistence/lifecycleReaderGate';
@@ -12,6 +13,7 @@ import {
 } from '@/lib/campaign/soloRoutes';
 import { CAMPAIGN_NOT_FOUND } from '@/stores/campaign/campaignSaveState';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { CAMPAIGN_DAMAGED_CODE } from '@/types/campaign/CampaignRepair';
 
 export interface CampaignLoadFailure {
   /** The server answered, and it does not have this campaign. */
@@ -21,6 +23,8 @@ export interface CampaignLoadFailure {
   readonly onRetry?: () => void;
   /** Where this campaign is shown instead. */
   readonly leadsTo?: string;
+  /** The campaign whose stored record is damaged. */
+  readonly damagedId?: string;
 }
 
 /** The answer that failed the last load, if the server gave one. */
@@ -30,8 +34,12 @@ export function useFailedLoad(): IFailedLoadAnswer | undefined {
   );
 }
 
-/** The same request gets the same answer: a 4xx, except 408 and 429. */
+/**
+ * The same request gets the same answer: a 4xx, except 408 and 429, or a
+ * damaged record.
+ */
 export function isFinalAnswer(answer: IFailedLoadAnswer | undefined): boolean {
+  if (answer?.code === CAMPAIGN_DAMAGED_CODE) return true;
   const status = answer?.status;
   return (
     status !== undefined &&
@@ -86,6 +94,8 @@ export function useCampaignLoadFailure(
           failedLoad?.code === SOLO_CAMPAIGN_CODE
             ? soloOperationsPath(campaignId)
             : undefined,
+        damagedId:
+          failedLoad?.code === CAMPAIGN_DAMAGED_CODE ? campaignId : undefined,
       });
       return;
     }
@@ -134,6 +144,8 @@ export function CampaignLoadFailurePage({
       </PageLayout>
     );
   }
+  if (failure.damagedId)
+    return <DamagedCampaignPage campaignId={failure.damagedId} />;
   return (
     <PageError
       title="Could Not Load the Campaign"

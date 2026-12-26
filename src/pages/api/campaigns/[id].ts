@@ -86,8 +86,8 @@ import {
 } from '@/lib/campaign/authority/campaignAuthority';
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
+import { checkCampaign } from '@/lib/campaign/authority/campaignRepair';
 import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
-import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
 import { lacksSharedLog } from '@/lib/campaign/authority/sharedLogForOldCampaign';
 import { shareCountedBattles } from '@/lib/campaign/battle/countedBattles';
 import { savedMoneyRefusal } from '@/lib/campaign/finances/savedMoneyRefusal';
@@ -118,6 +118,11 @@ import {
   trainSavedPilots,
 } from '@/services/pilots/trainSavedPilots';
 import { NO_SHARED_LOG_HEADER } from '@/types/campaign/CampaignBackup';
+import {
+  CAMPAIGN_DAMAGED_CODE,
+  CAMPAIGN_DAMAGED_HEADER,
+  type CampaignDamage,
+} from '@/types/campaign/CampaignRepair';
 
 /**
  * The typed stale-write refusal (umbrella 8.3/8.4). Carries the server's
@@ -140,7 +145,10 @@ const LIVE_COOP_SESSION_REASON = 'live-coop-session';
 
 type ErrorResponse =
   | { error: string }
-  | { error: string; code: typeof SOLO_CAMPAIGN_CODE }
+  | {
+      error: string;
+      code: typeof SOLO_CAMPAIGN_CODE | typeof CAMPAIGN_DAMAGED_CODE;
+    }
   | {
       error: string;
       kind: 'blocked';
@@ -156,6 +164,7 @@ type ErrorResponse =
       error: string;
       kind: 'failed';
       reason: typeof UNKNOWN_AUTHORITY_ROLE_REASON;
+      code?: typeof CAMPAIGN_DAMAGED_CODE;
     };
 
 /**
@@ -221,6 +230,15 @@ type TradeRefusal = {
   | { code: typeof MONEY_MISMATCH; reason: 'money-mismatch' }
   | { code: 'CAMPAIGN_NOT_CONVERGED' | 'SYSTEM_CLOSED'; reason: string }
 );
+
+/** What a page can still do with a campaign that takes no save. */
+const WRITE_REFUSED: Readonly<Record<CampaignDamage, string>> = {
+  record:
+    'New changes cannot be saved. Open it again from Campaigns to repair it.',
+  history:
+    'New changes cannot be saved. You can still open the campaign and repair it, and Export Data keeps it.',
+  newer: 'New changes cannot be saved here.',
+};
 
 /** The typed body of a `401`/`403` live-write refusal. */
 type LiveWriteRefusal = {
@@ -372,8 +390,12 @@ async function handler(
       if (result.kind === 'corrupt') {
         // Explicit, intentional error surface for a corrupt stored
         // payload — never an unhandled JSON.parse throw (audit W5.2).
-        // The row stays repairable via PUT with the correct baseVersion.
-        res.status(500).json({ error: 'stored campaign record is corrupt' });
+        // `/repair` offers the last good save; no PUT overwrites the row.
+        res.status(500).json({
+          error: 'stored campaign record is corrupt',
+          // The repair is this computer's, not a friend's at the home door.
+          ...(!isDoorGuest(req) && { code: CAMPAIGN_DAMAGED_CODE }),
+        });
         return;
       }
       if (result.kind === 'invalid_authority') {
@@ -383,8 +405,20 @@ async function handler(
           error: 'stored campaign authority is invalid',
           kind: 'failed',
           reason: result.reason,
+          ...(!isDoorGuest(req) && { code: CAMPAIGN_DAMAGED_CODE }),
         });
         return;
+      }
+      if (!isDoorGuest(req)) {
+        const { damage } = await checkCampaign(id);
+        if (damage?.damage === 'record') {
+          res.status(500).json({
+            error: damage.detail,
+            code: CAMPAIGN_DAMAGED_CODE,
+          });
+          return;
+        }
+        if (damage) res.setHeader(CAMPAIGN_DAMAGED_HEADER, damage.damage);
       }
       // A reader that cannot process the contracts in this record is not
       // handed them (S1b). The 404/500/422 answers above carry no body.
@@ -426,22 +460,14 @@ async function handler(
       // A campaign whose marker says journal but whose journal has no
       // stream must NOT take this write - accepting it would either start
       // a fresh log or silently fall back to snapshot authority the
-      // marker has already superseded. It blocks, truthfully.
-      const authority = await resolveCampaignAuthorityFromStores(
-        {
-          readMarker: readCampaignMigrationMarker,
-          journal: () =>
-            new SQLiteEventJournal(getSQLiteService().getDatabase(), () =>
-              new Date().toISOString(),
-            ),
-        },
-        id,
-      );
-      if (authority.kind === 'blocked') {
+      // marker has already superseded. It blocks, truthfully. So does one
+      // whose record is damaged or newer: it is never written over.
+      const { damage, hasLog } = await checkCampaign(id);
+      if (damage) {
         res.status(409).json({
-          error: `${authority.detail ?? "This campaign's history cannot be read."} New changes cannot be saved. You can still open the campaign, and Export Data keeps it.`,
+          error: `${damage.detail} ${WRITE_REFUSED[damage.damage]}`,
           kind: 'blocked',
-          reason: authority.reason,
+          reason: damage.reason,
         });
         return;
       }
@@ -588,12 +614,11 @@ async function handler(
       try {
         // Journal-native: checkpoint; a create under journal authority:
         // genesis; both with the row in the writer's one transaction.
-        const purpose =
-          authority.kind === 'journal'
-            ? 'checkpoint'
-            : body.baseVersion === 0 && isCampaignJournalAuthorityEnabled()
-              ? 'genesis'
-              : null;
+        const purpose = hasLog
+          ? 'checkpoint'
+          : body.baseVersion === 0 && isCampaignJournalAuthorityEnabled()
+            ? 'genesis'
+            : null;
         // Paid training takes its experience with the save or not at all, and
         // a day gives its pilots what they gained the same way.
         const writePilots = () => {

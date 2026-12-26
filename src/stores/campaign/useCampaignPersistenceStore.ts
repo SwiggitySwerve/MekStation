@@ -70,6 +70,7 @@ import {
   isSameCampaignContent,
   matchesFlushedCopy,
 } from './campaignFlushedCopy';
+import { noteCampaignBlocked, noteCampaignDamage } from './campaignRepair';
 import { snapshotCampaignRoster } from './campaignRosterStore.helpers';
 import {
   putCampaignSave,
@@ -833,7 +834,11 @@ async function putLiveCampaign(
   if (response.status === 409) {
     const body: unknown = await response.json();
     const blocked = readBlockedSave(body);
-    if (blocked) return { status: 'refused', refusal: blocked };
+    if (blocked) {
+      // The damage can have come since the page opened the campaign.
+      noteCampaignBlocked(envelope.campaignId);
+      return { status: 'refused', refusal: blocked };
+    }
     const { record, conflict } = readConflictBody(body);
     // Another window saved this very change first: nothing is left to choose.
     // One of the two may have dropped the unread copies already.
@@ -1421,6 +1426,7 @@ async function runLoad(
         armAutoSaveTimer(set, get);
         await updateLoadedCampaign();
         void addMissingSharedLog(id, response);
+        noteCampaignDamage(id, response);
         return true;
       }
       // Task 1.3: the cache is keyed, so "is this copy the same thing?"
@@ -1517,6 +1523,7 @@ async function runLoad(
       });
       if (current()) await updateLoadedCampaign();
       void addMissingSharedLog(id, response);
+      noteCampaignDamage(id, response);
       return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'load failed';

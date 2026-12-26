@@ -54,7 +54,6 @@ import {
   validateAssignmentClaims,
 } from './captureAssignedConstructions';
 import { activeSoloBattles } from './SoloBattleStore';
-import { hasSoloBinding } from './SoloCampaignStore';
 import { findSoloWorkspace, soloWorkspaceIds } from './SoloWorkspaceStore';
 
 export type CampaignSaveResult =
@@ -237,7 +236,7 @@ export const campaignRecordRow = {
   write(
     db: Database.Database,
     stored: SerializedCampaign,
-    origin: 'save' | 'legacy-adoption' | 'replica' = 'save',
+    origin: 'save' | 'legacy-adoption' | 'replica' | 'copy' = 'save',
   ): void {
     if (origin === 'save') {
       keepSaveBeforeBattle(db, stored);
@@ -375,15 +374,15 @@ export function deleteCampaign(id: string): CampaignDeleteResult {
  * List every stored campaign as a lightweight `ICampaignSummary`.
  * Corrupt JSON and unknown-authority rows are skipped so one bad
  * payload cannot kill the list or appear as a source. Skipped ids
- * are returned in `omitted` (id and reason only) so the API can
+ * are returned in `omitted` (id, name and reason only) so the API can
  * surface the gap without leaking the unreadable payload.
  */
 export function listCampaignSummaries(): ICampaignListResult {
   const db = getSQLiteService().getDatabase();
   const hostInstanceId = getOrCreateHostInstanceId(db);
   const rows = db
-    .prepare('SELECT id, payload FROM campaigns ORDER BY saved_at DESC')
-    .all() as Array<{ id: string; payload: string }>;
+    .prepare('SELECT id, name, payload FROM campaigns ORDER BY saved_at DESC')
+    .all() as Array<{ id: string; name: string; payload: string }>;
 
   const summaries: ICampaignSummary[] = [];
   const workspaces = rows.length ? soloWorkspaceIds(db) : new Set<string>();
@@ -397,7 +396,7 @@ export function listCampaignSummaries(): ICampaignListResult {
         '[CampaignPersistence] skipping corrupt campaign row in list',
         { id: row.id },
       );
-      omitted.push({ id: row.id, reason: 'corrupt' });
+      omitted.push({ id: row.id, name: row.name, reason: 'corrupt' });
       continue;
     }
     const hydrated = hydrateCampaignRecord(parsed, hostInstanceId);
@@ -406,7 +405,11 @@ export function listCampaignSummaries(): ICampaignListResult {
         '[CampaignPersistence] skipping unknown-authority campaign row in list',
         { id: row.id },
       );
-      omitted.push({ id: row.id, reason: 'invalid_authority' });
+      omitted.push({
+        id: row.id,
+        name: row.name,
+        reason: 'invalid_authority',
+      });
       continue;
     }
     const summary = toCampaignSummary(hydrated.record);
@@ -489,27 +492,24 @@ function prepareCampaignWrite(args: {
     return incomingGate;
   }
 
-  /** The incoming record as a new source on this host. */
-  const adopted = (): PreparedWrite => ({
-    kind: 'ok',
-    record: {
-      ...incoming.record,
-      instanceId: args.hostInstanceId,
-      authority: sourceCampaignAuthority(),
-    },
-  });
-
-  if (!args.row) return adopted();
+  if (!args.row) {
+    // A new source on this host.
+    return {
+      kind: 'ok',
+      record: {
+        ...incoming.record,
+        instanceId: args.hostInstanceId,
+        authority: sourceCampaignAuthority(),
+      },
+    };
+  }
 
   let storedJson: unknown;
   try {
     storedJson = JSON.parse(args.row.payload);
   } catch {
-    // An ordinary PUT can repair a legacy row, but it cannot reconstruct
-    // the server-owned selection or authority of an unreadable solo row.
-    if (hasSoloBinding(args.db, args.envelope.campaignId))
-      return { kind: 'failed', reason: UNKNOWN_AUTHORITY_ROLE_REASON };
-    return adopted();
+    // Never written over: a repair makes a new campaign (campaignRepair.ts).
+    return { kind: 'failed', reason: UNKNOWN_AUTHORITY_ROLE_REASON };
   }
 
   const stored = hydrateCampaignRecord(storedJson, args.hostInstanceId);

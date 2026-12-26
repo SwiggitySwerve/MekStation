@@ -1,15 +1,13 @@
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 /**
  * Campaigns List Page
  * Browse, search, and manage campaign configurations.
  */
-import { useState, useCallback, useEffect } from 'react';
+import { Fragment, useState, useCallback, useEffect } from 'react';
 import { useStore } from 'zustand';
 
-import type {
-  CampaignListOmissionReason,
-  ICampaignListOmission,
-} from '@/lib/campaign/persistence';
+import type { ICampaignListOmission } from '@/lib/campaign/persistence';
 import type { ICampaignSummary } from '@/types/campaign/SerializedCampaign';
 
 import { CampaignFact } from '@/components/campaign/CampaignRow';
@@ -161,23 +159,6 @@ function campaignToEntry(
 }
 
 /**
- * Operator-facing label for a skipped list row. Copy must not imply
- * the campaign is missing from the server.
- */
-function omissionReasonLabel(reason: CampaignListOmissionReason): string {
-  switch (reason) {
-    case 'corrupt':
-      return 'unreadable record';
-    case 'invalid_authority':
-      return 'unreadable authority';
-    default: {
-      const exhaustive: never = reason;
-      return exhaustive;
-    }
-  }
-}
-
-/**
  * Banner listing campaigns the server stored but could not project.
  * Healthy cards still render; this is the visible list-omission signal.
  */
@@ -189,19 +170,27 @@ function CampaignListOmissionsNotice({
   if (omitted.length === 0) {
     return null;
   }
-  const details = omitted
-    .map((entry) => `${entry.id} (${omissionReasonLabel(entry.reason)})`)
-    .join(', ');
   return (
     <Notice
       tone="warning"
       className="mb-4"
       data-testid="campaigns-list-omissions"
     >
-      {omitted.length} stored campaign{omitted.length === 1 ? '' : 's'} could
-      not be read and {omitted.length === 1 ? 'needs' : 'need'} repair:{' '}
-      {details}. {omitted.length === 1 ? 'It still exists' : 'They still exist'}{' '}
-      on the server.
+      {plural(omitted.length, 'damaged campaign')} cannot be read. Open{' '}
+      {omitted.length === 1 ? 'it' : 'one'} to repair it:{' '}
+      {omitted.map(({ id, name }, index) => (
+        <Fragment key={id}>
+          {index > 0 && ', '}
+          <Link
+            href={`/gameplay/campaigns/${encodeURIComponent(id)}`}
+            prefetch={false}
+            className="text-text-theme-primary font-semibold underline"
+          >
+            {name || 'Unnamed Campaign'}
+          </Link>
+        </Fragment>
+      ))}
+      .
     </Notice>
   );
 }

@@ -38,6 +38,7 @@ import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 
 import { campaignAvailabilitySentenceId } from './CampaignAvailabilityFooter';
 import { CampaignBackupNotice } from './CampaignBackupNotice';
+import { CampaignRepairNotice } from './CampaignRepair';
 import { CampaignSaveIndicator } from './CampaignSaveIndicator';
 import { CoopSessionEndedWatcher } from './coop/CoopSessionEndedWatcher';
 import { PrivateActWatcher } from './coop/PrivateActWatcher';
@@ -408,6 +409,7 @@ export function CampaignNavigation({
           <ModeAvailabilityNotice mode="coop" />
         </div>
       )}
+      <CampaignRepairNotice campaignId={campaignId} />
       {currentPage !== 'options' && (
         <CampaignBackupNotice campaignId={campaignId} />
       )}

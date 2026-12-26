@@ -12,6 +12,7 @@
  */
 import type {
   BattleWinner,
+  IBackupRestoreRecord,
   IBattleCorrection,
   IBattleCorrectionLoss,
   IBattleCorrectionRecord,
@@ -27,6 +28,7 @@ import type {
 import { MAX_WOUNDS } from '@/constants/PilotConstants';
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
 import { seatState } from '@/lib/campaign/personnel/vehicleCrew';
+import { resolveCampaignSeed } from '@/lib/campaign/utils/campaignRng';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import {
   CombatEndReason,
@@ -374,6 +376,27 @@ export function withOpenManifests(
   return { outcomes: open, manifests };
 }
 
+/** What waits in `saved` once `outcomes` wait again beside its own results. */
+function waitingAgain(
+  saved: SerializedCampaignBody,
+  outcomes: readonly IAppliedCombatOutcome[],
+): Pick<
+  SerializedCampaignBody,
+  'battleUnitManifests' | 'pendingBattleOutcomes'
+> {
+  const open = withOpenManifests(saved, outcomes);
+  const again = new Set(outcomes.map(({ matchId }) => matchId));
+  return {
+    battleUnitManifests: open.manifests,
+    pendingBattleOutcomes: [
+      ...open.outcomes,
+      ...(saved.pendingBattleOutcomes ?? []).filter(
+        ({ matchId }) => !again.has(matchId),
+      ),
+    ],
+  };
+}
+
 /**
  * The campaign to go on with: `saved`, with the corrected result and the
  * battles that counted together with it waiting to be applied. The co-op
@@ -412,21 +435,18 @@ export function campaignBeforeBattle(input: {
     lost,
   };
   const { coopSession: _session, ...body } = saved;
-  const waitingAgain = withOpenManifests(
-    saved,
-    again.map((outcome) => (outcome.matchId === matchId ? corrected : outcome)),
-  );
   return {
     ...body,
-    battleUnitManifests: waitingAgain.manifests,
+    ...waitingAgain(
+      saved,
+      again.map((outcome) =>
+        outcome.matchId === matchId ? corrected : outcome,
+      ),
+    ),
     ...(current.coopSession && { coopSession: current.coopSession }),
     processedBattleIds: [
       ...(saved.processedBattleIds ?? []),
       ...battlesGone(saved, current, counted),
-    ],
-    pendingBattleOutcomes: [
-      ...waitingAgain.outcomes,
-      ...waiting.filter((entry) => !counted.includes(entry.matchId)),
     ],
     battleCorrections: [...(current.battleCorrections ?? []), record],
   };
@@ -476,5 +496,81 @@ export function campaignFromBackup({
       ...(current.battleCorrections ?? []),
       { correctedAt: nowIso, lost: lossOfBackup(saved, current) },
     ],
+  };
+}
+
+/**
+ * The campaign a repair starts from the good save `saved` of the damaged
+ * `current`. The results that counted right after the save wait again. It has
+ * its own id, keeps the old dice and has no co-op session: a friend's copy of
+ * the damaged campaign can never be taken for this one.
+ */
+export function repairedCampaign({
+  saved,
+  current,
+  outcomes,
+  campaignId,
+  name,
+  nowIso,
+}: {
+  readonly saved: SerializedCampaignBody;
+  readonly current: SerializedCampaignBody;
+  readonly outcomes: readonly IAppliedCombatOutcome[];
+  readonly campaignId: string;
+  /** Of the damaged campaign. */
+  readonly name: string;
+  readonly nowIso: string;
+}): SerializedCampaignBody {
+  const again = outcomes.map((outcome) =>
+    countableOutcome(
+      outcome,
+      saved.pendingBattleOutcomes?.find(
+        ({ matchId }) => matchId === outcome.matchId,
+      ),
+    ),
+  );
+  const { coopSession: _session, ...body } = campaignFromBackup({
+    saved: { ...saved, ...waitingAgain(saved, again) },
+    current,
+    nowIso,
+  });
+  const repair: IBackupRestoreRecord = {
+    correctedAt: nowIso,
+    lost: lossOfRepair(saved, current, outcomes),
+    repairOf: { campaignId: saved.id, name },
+  };
+  const copy: SerializedCampaignBody = {
+    ...body,
+    name: name.endsWith(REPAIRED) ? name : `${name}${REPAIRED}`,
+    rngSeed: resolveCampaignSeed(saved),
+    battleCorrections: [...(current.battleCorrections ?? []), repair],
+  };
+  // The roster, its missions and the battles name the campaign they are of.
+  return {
+    ...(JSON.parse(JSON.stringify(copy), (key, value: unknown) =>
+      key === 'campaignId' && value === saved.id ? campaignId : value,
+    ) as SerializedCampaignBody),
+    battleCorrections: copy.battleCorrections,
+    id: campaignId,
+  };
+}
+
+const REPAIRED = ' (Repaired)';
+
+/** What a repair from `saved` takes away when `outcomes` wait again. */
+export function lossOfRepair(
+  saved: SerializedCampaignBody,
+  current: SerializedCampaignBody,
+  outcomes: readonly IAppliedCombatOutcome[],
+): IBattleCorrectionLoss {
+  const again = outcomes.map(({ matchId }) => matchId);
+  return {
+    ...battleCorrectionLoss(
+      saved,
+      current,
+      [...again, ...waitingIds(saved)],
+      '',
+    ),
+    recountedBattleIds: again,
   };
 }

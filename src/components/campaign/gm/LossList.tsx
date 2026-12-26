@@ -11,8 +11,14 @@ import { CampaignFactList } from '../CampaignFactList';
 /** What going back takes away: the first thing the question says. */
 export function LossList({
   lost,
+  recounted = 'Battles Of The Same Day, Counted Again',
+  knowsJoined = true,
 }: {
   readonly lost: IBattleCorrectionLoss;
+  /** The label of the battles that count again. */
+  readonly recounted?: string;
+  /** False when nobody can say what was bought or joined since. */
+  readonly knowsJoined?: boolean;
 }): React.ReactElement {
   const change = new Money(lost.balanceChange);
   const names = (label: string, list: readonly string[]) =>
@@ -33,7 +39,9 @@ export function LossList({
             />
           ),
         },
-        { label: 'Transactions Lost', value: lost.transactions },
+        ...(knowsJoined
+          ? [{ label: 'Transactions Lost', value: lost.transactions }]
+          : []),
         {
           label: 'Later Battles That No Longer Count',
           value: lost.battleIds.length,
@@ -41,7 +49,7 @@ export function LossList({
         ...(lost.recountedBattleIds.length > 0
           ? [
               {
-                label: 'Battles Of The Same Day, Counted Again',
+                label: recounted,
                 value: lost.recountedBattleIds.length,
               },
             ]

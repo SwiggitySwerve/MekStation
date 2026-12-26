@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { campaignRepairInfo } from '@/lib/campaign/authority/campaignRepair';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
@@ -324,11 +325,13 @@ it('preserves an unreadable solo snapshot instead of repairing it from an ordina
     body: { baseVersion: before.version, envelope: draft(id) },
   });
   await campaignRoute(req, res);
-  expect(res._getStatusCode()).toBe(422);
+  expect(res._getStatusCode()).toBe(409);
   expect(res._getJSONData()).toMatchObject({
-    kind: 'failed',
-    reason: 'unknown-authority-role',
+    kind: 'blocked',
+    reason: 'record-damaged',
   });
+  // Nor is it repaired as a campaign that is not Solo.
+  expect(await campaignRepairInfo(id)).toBeNull();
   expect(
     database()
       .prepare('SELECT payload, version FROM campaigns WHERE id=?')
