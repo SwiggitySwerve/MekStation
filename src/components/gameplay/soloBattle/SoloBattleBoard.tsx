@@ -58,6 +58,7 @@ import { HexMapDisplay } from '../HexMapDisplay/HexMapDisplay';
 import { physicalTargetHiddenPredicate } from '../PhysicalAttackPanel.visibility';
 import { ServerBattle } from '../serverBattle/ServerBattle';
 import { unitNames } from '../soloUnitDisplay';
+import { MovementBands } from '../turnSequence/MovementBandsLayer';
 import {
   activationOwner,
   buildSoloTokens,
@@ -80,7 +81,7 @@ import {
   UnitInspector,
   UnitRoster,
 } from './SoloBattlePanels';
-import { SoloMovementOverlay } from './soloMovementOverlay';
+import { useSoloMovementBands } from './soloMovementOverlay';
 import { SoloTurnPanel } from './SoloTurnPanel';
 import { useSoloBattlePlan } from './useSoloBattlePlan';
 
@@ -284,6 +285,12 @@ function LegacySoloBoard({
   // An aircraft in flight takes flight orders instead of a destination.
   const flightDraft = useGameplaySelector((state) => state.flightOrders);
   const flier = unitToFly(session, moverId, GameSide.Player, flightDraft);
+  const bands = useSoloMovementBands(
+    session,
+    movementByUnit,
+    grid,
+    flier ? null : moverId,
+  );
   const flightOrders = useFlightDraft(flier);
   const setFlightOrders = useGameplaySelector((state) => state.setFlightOrders);
   // The draft belongs to one activation, like the rest of this board's plan.
@@ -534,14 +541,10 @@ function LegacySoloBoard({
                 />
               </div>
             }
+            movementBands={bands}
             svgOverlayChildren={
               <>
-                <SoloMovementOverlay
-                  session={session}
-                  capabilities={movementByUnit}
-                  grid={grid}
-                  moverId={flier ? null : moverId}
-                />
+                <MovementBands cells={bands} />
                 <RunwayObstacleMark session={session} unit={flier} />
               </>
             }
