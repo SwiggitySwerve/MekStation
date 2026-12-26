@@ -9,6 +9,7 @@ import {
   type IIntentPayload,
 } from '@/types/multiplayer/Protocol';
 
+import { isPrivateVote } from './privateVote';
 import { isLobbySetup, MATCH_INTENT_KINDS } from './server/matchIntentKinds';
 
 const orderAnswerSchema = z.object({
@@ -241,10 +242,19 @@ export class OrderHistory {
 
   /** A locally saved refusal can be ready before an earlier answer arrives. */
   private reportReady(tell: (item: ILastOrder) => void): void {
+    // Waiting for a private answer must not delay somebody else's notices.
+    const waiting = new Set<string>();
     for (const item of this.orders) {
       const id = item.order.intentId!;
       if (!this.recovering.has(id) || this.reported.has(id)) continue;
-      if (this.awaiting.has(id) || !item.answer) break;
+      const { intent } = item.order;
+      const side = isPrivateVote(intent) ? intent.side : undefined;
+      if (side && waiting.has(side)) continue;
+      if (this.awaiting.has(id) || !item.answer) {
+        if (!side) break;
+        waiting.add(side);
+        continue;
+      }
       this.reported.add(id);
       tell(item);
     }

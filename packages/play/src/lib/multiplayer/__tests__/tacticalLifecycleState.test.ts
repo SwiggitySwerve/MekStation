@@ -11,6 +11,7 @@ import {
   deriveTacticalLifecyclePosture,
   MATCH_LOAD_FAILED_TEXTS,
   deriveTacticalWireFacts,
+  tacticalBoardLifecycle,
   projectionSignalFromServerError,
   type TacticalLifecycleProjectionSignal,
 } from '../tacticalLifecycleState';
@@ -78,6 +79,33 @@ describe('tactical lifecycle posture', () => {
         sealedChoiceAwaitingReveal: false,
       });
       expect(posture.message === MATCH_LOAD_FAILED_TEXTS.retrying).toBe(says);
+    },
+  );
+
+  it.each([
+    ['live', {}, 'behind'],
+    ['pending', { pendingIntentCount: 1 }, 'behind'],
+    ['reconnecting', { reconnectScheduled: true }, 'reconnecting'],
+    ['blocked', { blockedBySequenceCollision: true }, 'blocked'],
+    ['syncing', { recoveringFromGap: true }, 'syncing'],
+    ['behind', { loadFailed: 'retrying' }, 'behind'],
+  ] as const)(
+    'retains %s feedback during another side’s recovery',
+    (message, patch, gate) => {
+      const { feedback, tacticalLifecycle } = tacticalBoardLifecycle({
+        client: {
+          ...LIVE_CLIENT,
+          ready: false,
+          backgroundRecovery: true,
+          ...patch,
+        },
+        projectionSignal: null,
+        sealedChoiceAwaitingReveal: false,
+        finalizationLanded: false,
+      });
+      expect(feedback.state).toBe(message);
+      expect(tacticalLifecycle.state).toBe(gate);
+      expect(tacticalLifecycle.commandsEnabled).toBe(false);
     },
   );
 

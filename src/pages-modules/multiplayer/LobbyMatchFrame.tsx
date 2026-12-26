@@ -221,10 +221,10 @@ export function LobbyMatchHeader({
       )}
       {roomCode && (
         <span
-          aria-label={`Room code ${roomCode}`}
+          aria-label={`Local room code ${roomCode}`}
           className="text-text-theme-secondary ml-auto"
         >
-          Room Code{' '}
+          Local Room Code{' '}
           <span className="text-text-theme-primary font-mono font-semibold select-all">
             {roomCode}
           </span>

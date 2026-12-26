@@ -72,7 +72,8 @@ it.each<[ResultAuthority, readonly string[]]>([
   expect(screen.getByText(title, { selector: 'summary' })).toBeVisible();
   const hint = {
     alone: 'Record who met the objective. Concede ends the battle early.',
-    claim: 'The other side must agree to a win or draw.',
+    claim:
+      'You can propose on your own. The battle ends if one opponent accepts.',
     ruling: 'Your ruling ends the battle.',
   }[authority];
   const group = screen.getByRole('group', { name: 'Objective Result' });
@@ -148,19 +149,25 @@ it.each([
   },
 );
 
-it('describes an unanswered draw to its proposer', () => {
-  render(
-    <ResultProposalNotice
-      session={declareCustomResult(opened(), Player, 'draw')}
-      side={Player}
-      enabled
-      onAnswer={jest.fn()}
-    />,
-  );
-  expect(screen.getByTestId('result-proposal')).toHaveTextContent(
-    'You proposed a draw.',
-  );
-  expect(
-    screen.getByRole('button', { name: 'Withdraw Proposal' }),
-  ).toBeEnabled();
-});
+it.each([
+  ['draw', 'Your side proposed a draw.'],
+  [Player, 'Your side claimed victory.'],
+] as const)(
+  'describes an unanswered %s proposal to the proposing side',
+  (winner, message) => {
+    render(
+      <ResultProposalNotice
+        session={declareCustomResult(opened(), Player, winner)}
+        side={Player}
+        enabled
+        onAnswer={jest.fn()}
+      />,
+    );
+    expect(screen.getByTestId('result-proposal')).toHaveTextContent(
+      message + ' The battle ends if one opponent accepts.',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Withdraw Proposal' }),
+    ).toBeEnabled();
+  },
+);

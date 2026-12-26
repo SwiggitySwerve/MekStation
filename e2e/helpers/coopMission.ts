@@ -140,7 +140,13 @@ async function reviewRules(page: Page): Promise<void> {
   const review = page.getByRole('button', {
     name: 'I Have Reviewed These Rules',
   });
-  const reviewed = page.getByText('You reviewed these rules.');
+  const reviewed = page
+    .getByTestId('shared-battle-rules')
+    .locator('summary')
+    .filter({
+      hasText:
+        /You reviewed these rules\.|Every member has reviewed these rules\./,
+    });
   await expect(review.or(reviewed)).toBeVisible();
   if (await review.isVisible()) await review.click();
   await expect(reviewed).toBeVisible();

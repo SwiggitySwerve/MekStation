@@ -44,6 +44,8 @@ interface ICrewCommandInput {
   readonly playerId: string;
   readonly hostPlayerId: string | null | undefined;
   readonly gate: CommandAvailability;
+  /** A background refresh must not displace an existing teammate explanation. */
+  readonly backgroundRecovery: boolean;
   readonly away?: IAwayState | undefined;
   /** Seats whose player has no connection. */
   readonly disconnectedSlots?: readonly string[] | undefined;
@@ -83,6 +85,7 @@ export function useCrewCommand({
   playerId,
   hostPlayerId,
   gate,
+  backgroundRecovery,
   away,
   disconnectedSlots,
 }: ICrewCommandInput): ICrewCommand {
@@ -118,7 +121,7 @@ export function useCrewCommand({
       waitingFor,
       explained: refusal === COMMAND_RETURNS_REASON,
       gate:
-        gate.available && refusal && localSide !== null
+        (gate.available || backgroundRecovery) && refusal && localSide !== null
           ? { available: false, reason: refusal }
           : gate,
       // A mission has its own rule: only the host gives up, for everyone.
@@ -163,6 +166,7 @@ export function useCrewCommand({
     playerId,
     hostPlayerId,
     gate,
+    backgroundRecovery,
     away,
     disconnectedSlots,
   ]);

@@ -613,6 +613,130 @@ describe('useMultiplayerSession last order', () => {
   }
 
   it.each([
+    { kind: 'Concede', side: 'player', proposalOnly: true },
+    { kind: 'Concede', side: 'player', proposalNumber: 2 },
+    { kind: 'DeclineConcede', side: 'player', proposalNumber: 2 },
+  ] as const)(
+    'counts pending $kind only on its board alongside ordinary orders (case $#)',
+    (vote) => {
+      const alpha = buildEventLog(true);
+      const page = openPage(alpha.events);
+      const socket = page.sockets[0];
+      shareBoard(socket);
+      const count = () =>
+        page.result.current.clientLifecycle?.pendingIntentCount;
+      act(() => page.result.current.sendIntent(vote));
+      expect(count()).toBe(1);
+      act(() => page.result.current.sendIntent({ kind: 'AdvancePhase' }));
+      expect(count()).toBe(2);
+      passToBravo(socket, alpha);
+      expect(count()).toBe(1);
+      const [privateOrder, ordinary] = page.orders();
+      const ack = (id: string) =>
+        act(() =>
+          socket.emit({
+            kind: 'IntentAck',
+            ts,
+            matchId: 'match-1',
+            intentId: id,
+          }),
+        );
+      ack(ordinary.intentId!);
+      expect(count()).toBe(0);
+      const before = page.result.current.clientLifecycle;
+      ack(privateOrder.intentId!);
+      expect(page.result.current.clientLifecycle).toEqual(before);
+      expect(page.result.current.intentError).toBeNull();
+      page.unmount();
+    },
+  );
+
+  it.each([true, false])(
+    'keeps a private stale refusal on its own board and resyncs (owner: %s)',
+    (owner) => {
+      const alpha = buildEventLog(true);
+      const page = openPage(alpha.events);
+      const socket = page.sockets[0];
+      shareBoard(socket);
+      act(() =>
+        page.result.current.sendIntent({
+          kind: 'Concede',
+          side: 'player',
+          proposalOnly: true,
+        }),
+      );
+      const [order] = page.orders();
+      if (!owner) passToBravo(socket, alpha);
+      socket.sent.length = 0;
+      act(() =>
+        socket.emit({
+          kind: 'Error',
+          code: 'STALE_BRANCH',
+          reason: 'resync-to-active-head',
+          matchId: 'match-1',
+          ts,
+          intentId: order.intentId!,
+          recoveryAction: 'resync-to-active-head',
+        }),
+      );
+      expect(socket.sent.map((line) => JSON.parse(line).kind)).toEqual([
+        'SessionJoin',
+      ]);
+      expect(page.result.current.clientLifecycle).toMatchObject({
+        ready: false,
+        pendingIntentCount: 0,
+      });
+      if (owner) {
+        expect(page.result.current.projectionSignal).toMatchObject({
+          code: 'STALE_BRANCH',
+        });
+        expect(page.result.current.intentError).toMatchObject({
+          code: 'STALE_BRANCH',
+          side: 'player',
+        });
+      } else {
+        expect(page.result.current.projectionSignal).toBeNull();
+        expect(page.result.current.intentError).toBeNull();
+        expect(page.result.current.clientLifecycle?.backgroundRecovery).toBe(
+          true,
+        );
+      }
+      act(() => emitReplay(socket, []));
+      expect(page.result.current.projectionSignal).toBeNull();
+      expect(
+        page.result.current.clientLifecycle?.backgroundRecovery,
+      ).toBeUndefined();
+      expect(page.result.current.clientLifecycle?.ready).toBe(true);
+      expect(page.orders()).toEqual([]);
+      if (!owner) {
+        page.unmount();
+        const original = openPage(alpha.events);
+        shareBoard(original.sockets[0]);
+        expect(original.result.current.intentError).toMatchObject({
+          code: 'STALE_BRANCH',
+          side: 'player',
+        });
+        original.unmount();
+      } else page.unmount();
+    },
+  );
+
+  it('shows pending concessions only to a verified seatless mission host', () => {
+    for (const host of [undefined, 'pid_other', auth.playerId]) {
+      sessionStorage.clear();
+      const page = mountLifecycleSession(host);
+      act(() => {
+        emitReplay(page.sockets[0], buildEventLog().events);
+        page.result.current.sendIntent({ kind: 'Concede', side: 'player' });
+      });
+      expect(page.result.current.clientLifecycle?.pendingIntentCount).toBe(
+        host === auth.playerId ? 1 : 0,
+      );
+      page.unmount();
+    }
+  });
+
+  it.each([
     { kind: 'Concede', side: 'opponent', proposalOnly: true },
     { kind: 'DeclineConcede', side: 'opponent' },
   ] as const)(
@@ -662,6 +786,91 @@ describe('useMultiplayerSession last order', () => {
       back.unmount();
     },
   );
+
+  it('does not hold a public recovery notice behind the other team’s unanswered vote', () => {
+    const page = openPage();
+    act(() => {
+      page.result.current.sendIntent({
+        kind: 'DeclineConcede',
+        side: 'opponent',
+        proposalNumber: 1,
+      });
+      page.result.current.sendIntent({ kind: 'AdvancePhase' });
+    });
+    const [vote, ordinary] = page.orders();
+    page.unmount();
+    const alpha = buildEventLog(true);
+    const back = openPage(alpha.events);
+    const socket = back.sockets[0];
+    shareBoard(socket);
+    const accept = (intentId: string) =>
+      act(() =>
+        socket.emit({
+          kind: 'OrderStatus',
+          ts,
+          matchId: 'match-1',
+          intentId,
+          result: 'accepted',
+        }),
+      );
+    accept(ordinary.intentId!);
+    expect(back.result.current.intentError).toEqual({
+      kind: IntentNoticeKind.LastOrderAccepted,
+      order: 'End Phase',
+    });
+    act(() => back.result.current.clearIntentError());
+    accept(vote.intentId!);
+    expect(back.result.current.intentError).toBeNull();
+    passToBravo(socket, alpha);
+    expect(back.result.current.intentError).toMatchObject({
+      kind: IntentNoticeKind.LastOrderAccepted,
+      order: 'Decline Concession',
+      side: 'opponent',
+    });
+    back.unmount();
+  });
+
+  it('keeps the private publication pending for its owner during retries and hides it across the handoff', () => {
+    const alpha = buildEventLog(true);
+    const page = openPage(alpha.events);
+    const socket = page.sockets[0];
+    shareBoard(socket);
+    act(() =>
+      page.result.current.sendIntent({
+        kind: 'Concede',
+        side: 'player',
+        proposalNumber: 1,
+      }),
+    );
+    const [original] = page.orders();
+    act(() =>
+      socket.emit({
+        kind: 'Error',
+        code: 'STORE_FAILURE',
+        recoveryAction: 'retry-committed-order',
+        matchId: 'match-1',
+        ts,
+        intentId: original.intentId!,
+      }),
+    );
+    expect(page.result.current.clientLifecycle?.pendingIntentCount).toBe(1);
+    passToBravo(socket, alpha);
+    act(() => socket.emit({ kind: 'Heartbeat', matchId: 'match-1', ts }));
+    expect(page.orders()).toEqual([original, original]);
+    expect(page.result.current.clientLifecycle?.pendingIntentCount).toBe(0);
+    expect(page.result.current.intentError).toBeNull();
+    act(() =>
+      socket.emit({
+        kind: 'IntentAck',
+        matchId: 'match-1',
+        ts,
+        intentId: original.intentId!,
+      }),
+    );
+    act(() => socket.emit({ kind: 'Heartbeat', matchId: 'match-1', ts }));
+    expect(page.orders()).toHaveLength(2);
+    page.unmount();
+  });
 
   it('keeps a late live refusal with its original side and leaves public refusals visible', () => {
     const alpha = buildEventLog(true);

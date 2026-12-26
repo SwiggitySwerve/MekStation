@@ -110,14 +110,17 @@ export function HomeDoorPanel({
       {`Turning off also ends ${designs === 1 ? 'the link' : 'the links'} to ${designs} shared ${designs === 1 ? 'design' : 'designs'}.`}
     </span>
   );
+  const describesConnection = completed
+    ? connectionId
+    : `${connectionId} ${reasonId}`;
   const stop = (
     <Button
       className="shrink-0"
       aria-describedby={
         inBattle
           ? designs
-            ? `${connectionId} ${designsId}`
-            : connectionId
+            ? `${describesConnection} ${designsId}`
+            : describesConnection
           : undefined
       }
       onClick={() => void ask({ method: 'DELETE' })}
@@ -147,6 +150,8 @@ export function HomeDoorPanel({
         <Notice>{error}</Notice>
       </section>
     ) : null;
+  // While a substitute plays the control stays compact above the board.
+  const showGuidance = inBattle && !completed && (!friendAway || waiting);
   const address = homeAddress(addresses, picked);
   const pictured = isOpen && !inBattle;
 
@@ -155,7 +160,7 @@ export function HomeDoorPanel({
     : seatsFull && !status.open && !status.closedBecause && !error;
   const title = folded && inBattle ? 'Help Friends Rejoin' : 'Home Network';
   const guests = isOpen && (
-    <span className="min-w-0 [overflow-wrap:anywhere]">
+    <span className="block min-w-0 basis-full [overflow-wrap:anywhere]">
       {guestList(status.guests, playerIds)}
     </span>
   );
@@ -190,10 +195,10 @@ export function HomeDoorPanel({
               {stop}
             </div>
           )}
-          {waiting && (
+          {showGuidance && (
             <p className="basis-full">
-              Friends can rejoin on the same device. Share the address and code
-              only if they’re asked for them.
+              Friends rejoin in the same browser. Share the address and
+              invitation code only if asked.
             </p>
           )}
           <span className="min-w-0 [overflow-wrap:anywhere]">
@@ -213,6 +218,11 @@ export function HomeDoorPanel({
           {!inBattle && status.guests.length === 0 && (
             <span>
               {`If the address does not open on the other device, let MekStation (port ${status.port}) through this computer’s firewall.`}
+            </span>
+          )}
+          {inBattle && (
+            <span id={reasonId} className="basis-full">
+              Turning off disconnects guests using this address.
             </span>
           )}
           {!inBattle && stop}

@@ -111,10 +111,8 @@ export function SharedBattleRulesPanel({
                   Battle Rules · {formatChangeCount(summarized.changes.length)}
                 </span>
                 <span>
-                  <span>{REVIEWED}</span>{' '}
-                  {view.awaitingCount === 0
-                    ? 'So did everyone else.'
-                    : awaitingText(view.awaitingCount)}
+                  {view.awaitingCount > 0 && <span>{REVIEWED} </span>}
+                  {awaitingText(view.awaitingCount)}
                 </span>
               </span>
             ) : (

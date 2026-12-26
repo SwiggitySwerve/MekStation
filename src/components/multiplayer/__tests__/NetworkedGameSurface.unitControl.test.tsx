@@ -344,7 +344,7 @@ describe('two players on one side of a hosted match', () => {
     session: IGameSession = battle,
     pausedInfo: IMatchPausedInfo | null = null,
     away?: IAwayState,
-    spectator = false,
+    { spectator = false, backgroundRecovery = false } = {},
   ) {
     const page = (state = away) => (
       <NetworkedGameSurface
@@ -355,6 +355,18 @@ describe('two players on one side of a hosted match', () => {
         seats={seats}
         playerId={playerId}
         hostPlayerId="pid_dana"
+        clientLifecycle={
+          backgroundRecovery
+            ? {
+                ready: false,
+                backgroundRecovery,
+                pendingIntentCount: 0,
+                blockedBySequenceCollision: false,
+                reconnectScheduled: false,
+                recoveringFromGap: false,
+              }
+            : undefined
+        }
         status={pausedInfo ? 'paused' : 'ready'}
         pausedInfo={pausedInfo}
         closedInfo={null}
@@ -409,7 +421,7 @@ describe('two players on one side of a hosted match', () => {
   });
 
   it('never labels the board’s default side as a spectator’s own', () => {
-    show('pid_watcher', battle, null, undefined, true);
+    show('pid_watcher', battle, null, undefined, { spectator: true });
     expect(screen.getByTestId('compact-focus')).not.toHaveTextContent('You ·');
     openDetails();
     expect(screen.getByTestId('networked-surface-side')).not.toHaveTextContent(
@@ -423,23 +435,83 @@ describe('two players on one side of a hosted match', () => {
     expect(screen.queryByText('Waiting for Dana')).toBeNull();
   });
 
-  it('names the teammate whose unit is up and offers no orders for it', () => {
-    show('pid_bea');
-    expect(
-      screen
-        .getAllByRole('status')
-        .filter((each) => each.textContent === teammateActiveReason('Dana')),
-    ).toHaveLength(1);
-    expect(
-      screen.getAllByRole('button', { name: 'Waiting for Dana' })[0],
-    ).toBeDisabled();
-    expect(screen.queryByRole('button', { name: /pass/i })).toBeNull();
-  });
+  it.each([false, true])(
+    'keeps the active teammate’s explanation during background recovery (%s)',
+    (refreshing) => {
+      show('pid_bea', battle, null, undefined, {
+        backgroundRecovery: refreshing,
+      });
+      expect(screen.queryByText(/Catching up|orders are paused/i)).toBeNull();
+      expect(
+        screen.getAllByRole('button', { name: 'Waiting for Dana' })[0],
+      ).toHaveAccessibleDescription(teammateActiveReason('Dana'));
+      expect(
+        screen
+          .getAllByRole('status')
+          .filter((each) => each.textContent === teammateActiveReason('Dana')),
+      ).toHaveLength(1);
+      expect(
+        screen.getAllByRole('button', { name: 'Waiting for Dana' })[0],
+      ).toBeDisabled();
+      expect(screen.queryByRole('button', { name: /pass/i })).toBeNull();
+    },
+  );
 
   const openDetails = () => {
     fireEvent.click(screen.getByTestId('compact-menu'));
     fireEvent.click(screen.getByRole('button', { name: 'Match Details' }));
   };
+
+  it.each([
+    ['pid_dana', 'Host GM', 'You resolve orders', 'GM-private'],
+    ['pid_cal', 'Guest player', 'Host validates your orders', 'Public results'],
+  ])(
+    'shows %s their authority before result choices',
+    (player, role, path, access) => {
+      show(player, crewBattle('custom:Hold the bridge.'));
+      openDetails();
+      const details = within(screen.getByTestId('networked-surface-side'));
+      const authority = details.getByRole('group', {
+        name: 'Command authority',
+      });
+      for (const fact of [role, path, access]) {
+        expect(within(authority).getByText(fact)).toBeVisible();
+      }
+      expect(authority).toAppearBefore(details.getByTestId('declare-result'));
+      if (player === 'pid_cal') {
+        expect(details.queryByText('GM-private')).toBeNull();
+        expect(details.queryByText('GM Tools')).toBeNull();
+        expect(details.queryByTestId('networked-gm-correction')).toBeNull();
+        expect(
+          details.queryByTestId('networked-gm-rewind-controls'),
+        ).toBeNull();
+      }
+    },
+  );
+
+  it('keeps GM tools together after player actions and before routine sync', () => {
+    show('pid_dana');
+    openDetails();
+    const tools = screen.getByRole('group', { name: 'GM Tools' });
+    expect(screen.getByTestId('concede-button')).toAppearBefore(tools);
+    expect(
+      within(tools).getByRole('button', { name: 'Rewind Battle…' }),
+    ).toBeVisible();
+    expect(within(tools).getByText('Correct a Value')).toBeVisible();
+    expect(tools).toAppearBefore(
+      screen.getByTestId('tactical-lifecycle-state'),
+    );
+  });
+
+  it('marks Eject as a loss and asks before sending the order', () => {
+    show('pid_dana');
+    openDetails();
+    const eject = screen.getByRole('button', { name: 'Eject' });
+    expect(eject).toHaveClass(buttonClasses('danger'));
+    fireEvent.click(eject);
+    expect(screen.getByTestId('eject-button-cancel')).toHaveFocus();
+    expect(onSendGameIntent).not.toHaveBeenCalled();
+  });
 
   it('keeps one live synchronization message when Match Details opens', () => {
     show('pid_dana');

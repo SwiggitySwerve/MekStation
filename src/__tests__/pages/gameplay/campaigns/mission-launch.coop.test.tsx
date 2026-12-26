@@ -902,6 +902,9 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     const picker = screen.getByTestId('coop-participation-picker');
     const deploy = screen.getByTestId('participation-deploy');
     const hq = screen.getByTestId('participation-command-hq');
+    expect(picker.compareDocumentPosition(setting)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
     expect(picker).not.toHaveTextContent(/turn off hidden information/i);
     expect(picker).not.toHaveTextContent(/custom objective/i);
     expect(picker).toHaveTextContent(/the rules decide the result/i);
@@ -917,7 +920,9 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       /only the host in Command HQ can reveal units, correct mistakes and rewind the battle/i,
     );
     expect(
-      picker.compareDocumentPosition(screen.getByTestId('coop-launch-mission')),
+      setting.compareDocumentPosition(
+        screen.getByTestId('coop-launch-mission'),
+      ),
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(
       screen
@@ -2514,7 +2519,17 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
       expect(screen.getByTestId('coop-launch-battle')).toHaveTextContent(
         /If Refused.*Counts as Lost/,
       );
-      expect(screen.getByTestId('coop-launch-mission')).toBeVisible();
+      const launch = screen.getByTestId('coop-launch-mission');
+      expect(launch).toBeVisible();
+      const goal = screen.getByText('Destroy All');
+      expect(goal).toBeVisible();
+      expect(goal.compareDocumentPosition(launch)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      expect(launch).toHaveAccessibleDescription(/Goal.*Destroy All/);
+      expect(screen.getByTestId('coop-launch-battle')).not.toHaveTextContent(
+        'Goal',
+      );
     } finally {
       fetchRules.mockRestore();
     }
