@@ -7,7 +7,7 @@ import {
   DEVICE_WAIT_MS,
   deviceChallenge,
 } from '@/lib/multiplayer/homeDoorDevices';
-import { homeEntry } from '@/lib/multiplayer/homeDoorStatus';
+import { homeEntry, readHomeEntry } from '@/lib/multiplayer/homeDoorStatus';
 import { verifySignature } from '@/services/vault/IdentityService';
 
 import type { IDeviceRequests, DoorAdmission } from './homeDoorDevices';
@@ -39,6 +39,15 @@ const DEVICE = 'mekstation_home_device';
 const TICKET = 'mekstation_home_request';
 const TRY_LATER = 'Too many requests. Try again in two minutes.';
 const WAIT = '/door/wait';
+const WAIT_GAME = WAIT + '?game=';
+
+// A new listener has no record of the old ticket. Keep the guest's selection
+// in the wait URL, independently of the cookies used to collect a session.
+function waitTarget(url?: string): { matchId?: string } | null {
+  if (url === WAIT) return {};
+  if (!url?.startsWith(WAIT_GAME)) return null;
+  return readHomeEntry(url.slice(WAIT.length));
+}
 
 function cookie(name: string, value: string, age: number): string {
   return `${name}=${value}; Path=/door/; Max-Age=${age / 1000}; HttpOnly; SameSite=Strict`;
@@ -86,6 +95,7 @@ function answer(
   game: IDoorGame,
   result: DoorAdmission,
   browserSecret?: string,
+  returnMatchId?: string,
 ) {
   if (result.kind === 'joined')
     return redirect(res, doorGamePage(game), seatCookies(game, result.session));
@@ -97,10 +107,13 @@ function answer(
       '',
       browserSecret ? game.matchId : undefined,
     );
-  if (result.kind !== 'waiting') return writeRefusal(res);
+  if (result.kind !== 'waiting') return writeRefusal(res, returnMatchId);
   const { ticket, word } = result;
   if (!browserSecret) return writeJson(res, 202, { ticket, word });
-  redirect(res, WAIT, [
+  const location = returnMatchId
+    ? WAIT_GAME + encodeURIComponent(returnMatchId)
+    : WAIT;
+  redirect(res, location, [
     cookie(DEVICE, browserSecret, SESSION_AGE_MS),
     cookie(TICKET, ticket, DEVICE_WAIT_MS),
   ]);
@@ -108,7 +121,7 @@ function answer(
 
 export function deviceRoute(req: IncomingMessage): boolean {
   return req.method === 'GET'
-    ? req.url === WAIT
+    ? waitTarget(req.url) !== null
     : req.method === 'POST' &&
         [
           '/door/ask',
@@ -128,15 +141,18 @@ export async function deviceRequest(
   res: ServerResponse,
   address: string,
 ): Promise<void> {
-  if (req.url === WAIT) {
+  const wait = waitTarget(req.url);
+  if (wait) {
     const value = browser(req);
-    if (!value) return writeRefusal(res);
+    if (!value || (wait.matchId && wait.matchId !== game.matchId))
+      return writeRefusal(res, wait.matchId);
     const result = devices.check(
       cookieOf(req, TICKET) ?? '',
       'browser',
       digest(value),
     );
-    if (result.kind !== 'waiting') return answer(res, game, result);
+    if (result.kind !== 'waiting')
+      return answer(res, game, result, value, wait.matchId);
     return writePage(
       res,
       200,
@@ -200,5 +216,6 @@ export async function deviceRequest(
       displayName: name,
     }),
     value,
+    form.get('returnMatchId') ?? undefined,
   );
 }

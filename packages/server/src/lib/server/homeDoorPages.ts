@@ -6,6 +6,7 @@
 import type { ServerResponse } from 'node:http';
 
 import { RETURN_TO_GAME } from '@/lib/multiplayer/homeDoorGame';
+import { homeEntry } from '@/lib/multiplayer/homeDoorStatus';
 
 export const PAGE_HEADERS = {
   'Content-Type': 'text/html; charset=utf-8',
@@ -109,13 +110,16 @@ export function writeNoGame(res: ServerResponse): void {
   );
 }
 
-export function writeRefusal(res: ServerResponse): void {
+export function writeRefusal(
+  res: ServerResponse,
+  returnMatchId?: string,
+): void {
   writePage(
     res,
     403,
     `<h1>Not Available Here</h1>
 <p>Returning to a game? Open this link in the browser you joined with.</p>
 <p>If you still need access, ask the host for the code under Home Network.</p>
-<p><a href="/">Open the Game Page</a></p>`,
+<p><a href="${homeEntry(returnMatchId)}">Open the Game Page</a></p>`,
   );
 }
