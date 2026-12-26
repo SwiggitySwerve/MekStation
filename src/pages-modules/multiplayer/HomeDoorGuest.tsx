@@ -14,42 +14,35 @@ import {
   readCoopCampaignToken,
   storeCoopCampaignToken,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import { homeEntry } from '@/lib/multiplayer/homeDoorStatus';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { getCoopMatchId } from '@/types/campaign/CoopSession';
-import {
-  decodeTokenFromWire,
-  type IPlayerToken,
-} from '@/types/multiplayer/Player';
+import { RECONNECT_MAX_MS } from '@/types/multiplayer/Protocol';
+import { isValidUUID } from '@/utils/uuid';
 
 import { joinCoopCampaign } from '../gameplay/campaigns/joinCoopCampaign';
 import { BackToGame } from './BackToGame';
+import { guestSeat, type IGuestSeat } from './homeDoorIdentity';
+import { HomeDoorReturn, navigateHomeEntry } from './HomeDoorReturn';
 import { storeMultiplayerToken } from './multiplayerAuthTokenStore';
 
 /** A guest's token lives six hours; a new one is taken well before that. */
 const RENEW_MS = 60 * 60 * 1000;
 
-/** Who this guest is, and the game the door is open for. */
-interface IGuestSeat {
-  readonly wireToken: string;
-  readonly token: IPlayerToken;
-  readonly displayName: string;
-  readonly matchId: string;
-  readonly roomCode: string;
-  readonly campaignId?: string;
-}
-
-/** Ask the door for this guest's player and keep it where the pages read. */
-async function takeSeat(): Promise<IGuestSeat> {
-  const res = await fetch('/api/door/identity', { method: 'POST' });
-  if (!res.ok) throw new Error('refused');
-  const { token: wireToken, ...data } = (await res.json()) as Omit<
-    IGuestSeat,
-    'token' | 'wireToken'
-  > & { readonly token: string };
-  const token = decodeTokenFromWire(wireToken);
-  if (!token) throw new Error('malformed');
-  const seat = { ...data, wireToken, token };
-  const { matchId, roomCode, displayName } = seat;
+async function takeSeat(
+  signal: AbortSignal,
+  expectedMatch?: string,
+  expectedPlayer?: string,
+): Promise<IGuestSeat | null> {
+  const seat = await guestSeat(signal);
+  if (
+    !seat ||
+    signal.aborted ||
+    (expectedMatch && seat.matchId !== expectedMatch) ||
+    (expectedPlayer && seat.token.playerId !== expectedPlayer)
+  )
+    return null;
+  const { matchId, roomCode, displayName, wireToken, token } = seat;
   if (!seat.campaignId) {
     storeMultiplayerToken(roomCode, { wireToken, token, displayName }, matchId);
     return seat;
@@ -88,13 +81,29 @@ export function HomeDoorGuest({
   const router = useRouter();
   const store = useCampaignStore();
   const [seat, setSeat] = useState<IGuestSeat | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [problem, setProblem] = useState<'waiting' | 'refused' | null>(null);
+  const { game, roomCode } = router.query;
+  // Running battles replace the reusable room code with the match id.
+  const confirmed =
+    typeof game === 'string'
+      ? game
+      : typeof roomCode === 'string' && isValidUUID(roomCode)
+        ? roomCode
+        : undefined;
 
   useEffect(() => {
+    if (!router.isReady) return;
     const attempt = new AbortController();
     const { signal } = attempt;
+    let renewal: ReturnType<typeof setInterval> | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const enter = async (): Promise<void> => {
-      const taken = await takeSeat();
+      const taken = await takeSeat(signal, confirmed);
+      if (signal.aborted) return;
+      if (!taken) {
+        setProblem('refused');
+        return;
+      }
       const held = store.getState().campaign;
       const joined =
         held?.id === taken.campaignId &&
@@ -107,34 +116,63 @@ export function HomeDoorGuest({
           auth: taken,
           signal,
         });
-      if (!signal.aborted) setSeat(taken);
+      if (signal.aborted) return;
+      setProblem(null);
+      setSeat(taken);
+      // The host may later open a different battle on this address.
+      renewal = setInterval(
+        () =>
+          void takeSeat(signal, taken.matchId, taken.token.playerId).catch(
+            () => undefined,
+          ),
+        RENEW_MS,
+      );
     };
-    enter().catch(() => !signal.aborted && setFailed(true));
-    const renewal = setInterval(
-      () => void takeSeat().catch(() => undefined),
-      RENEW_MS,
-    );
+    const check = () => {
+      void enter().catch(() => {
+        if (signal.aborted) return;
+        // Retry only a known destination. A bare code can be reassigned.
+        if (!confirmed) return setProblem('refused');
+        setProblem('waiting');
+        retry = setTimeout(check, RECONNECT_MAX_MS);
+      });
+    };
+    check();
     return () => {
       attempt.abort();
+      clearTimeout(retry);
       clearInterval(renewal);
     };
-  }, [store]);
+  }, [store, router.isReady, confirmed]);
 
-  if (failed) {
-    return (
-      <Notice tone="warning" className="m-4" action={<BackToGame />}>
-        This computer could not get back into the game. Ask the host for the
-        address and a new code.
-      </Notice>
-    );
-  }
-  if (!seat || !router.isReady) {
+  // A restart can promote a lobby to a battle URL while the first read is in flight.
+  // Resolve the new page through the door. The old room's storage is unrelated.
+  const moved =
+    router.isReady &&
+    !problem &&
+    seat &&
+    !seat.campaignId &&
+    router.pathname === '/multiplayer/lobby/[roomCode]' &&
+    seat.matchId === confirmed &&
+    seat.roomCode !== roomCode;
+  useEffect(() => {
+    if (moved && confirmed) navigateHomeEntry(homeEntry(confirmed), 'replace');
+  }, [moved, confirmed]);
+
+  if (problem) return <HomeDoorReturn reason={problem} matchId={confirmed} />;
+  if (!seat || !router.isReady || (confirmed && seat.matchId !== confirmed)) {
     return <LoadingState message="Joining the game..." />;
   }
   if (!isGamePage(seat, router)) {
     return (
-      <Notice tone="info" className="m-4" action={<BackToGame />}>
-        From another computer you can only play the game you were invited to.
+      <Notice
+        tone="info"
+        className="m-4"
+        action={<BackToGame matchId={confirmed ?? seat.matchId} />}
+      >
+        {moved
+          ? 'Opening your battle…'
+          : 'From another computer you can only play the game you were invited to.'}
       </Notice>
     );
   }

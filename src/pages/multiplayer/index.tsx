@@ -74,6 +74,9 @@ export default function MultiplayerHubPage(): React.ReactElement {
   const [tokenState, setTokenState] = usePlayerSession();
   const [nameRevision, setNameRevision] = useState(0);
   const [editingName, setEditingName] = useState(false);
+  const [hasResume, setHasResume] = useState(false);
+  const hub = useRef<HTMLDivElement>(null);
+  const [hasReturn, setHasReturn] = useState(false);
   // A manual Join or Create may still be waiting when a rename signs us in again.
   const latest = useRef({ revision: 0, auth: tokenState });
   const remember = useCallback(
@@ -101,8 +104,38 @@ export default function MultiplayerHubPage(): React.ReactElement {
   const passwordField = useRef<HTMLInputElement>(null);
   /** The path of the lobby that is opening, if any. */
   const openingLobby = useRef<string | null>(null);
-  // A later Join supersedes the destination, but cannot undo a pending POST.
+  // The latest choice wins even if an earlier POST is still in flight.
   const destination = useRef(0);
+  const nextChoice = useCallback(() => ++destination.current, []);
+  // Next can start a route asynchronously. Count a link at activation and
+  // don't let its later routeChangeStart supersede a newer choice.
+  const expectedStarts = useRef(new Set<string>());
+  function followLink(path: string): void {
+    nextChoice();
+    expectedStarts.current.add(path);
+  }
+
+  async function pushChosenRoute(path: string): Promise<void> {
+    expectedStarts.current.add(path);
+    try {
+      await router.push(path);
+    } finally {
+      expectedStarts.current.delete(path);
+    }
+  }
+
+  useEffect(() => {
+    // Browser history and links outside the hub have no hub click handler.
+    function onStart(path: string): void {
+      if (!expectedStarts.current.delete(path)) nextChoice();
+    }
+    router.events?.on('routeChangeStart', onStart);
+    return () => {
+      router.events?.off('routeChangeStart', onStart);
+      nextChoice();
+    };
+  }, [nextChoice, router.events]);
+
   const [createdRoom, setCreatedRoom] = useState<{
     readonly code: string;
     readonly choice: number;
@@ -127,8 +160,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
     fn?: (auth: MultiplayerTokenState, choice: number) => Promise<void>,
   ): Promise<void> {
     if (busy[step]) return;
-    const choice =
-      step === 'auth' ? destination.current : ++destination.current;
+    const choice = step === 'auth' ? destination.current : nextChoice();
     setFailure(null);
     setBusy((steps) => ({ ...steps, [step]: true }));
     let failing: Step = step;
@@ -184,13 +216,29 @@ export default function MultiplayerHubPage(): React.ReactElement {
     };
     router.events.on('routeChangeError', onError);
     try {
-      await router.push(path);
+      await pushChosenRoute(path);
     } catch (error) {
       clearMultiplayerTokenCredential(roomCode);
       throw error;
     } finally {
       router.events.off('routeChangeError', onError);
       if (openingLobby.current === path) openingLobby.current = null;
+    }
+  }
+
+  // Reserve this choice on the click, before the home connection opens.
+  async function enterListedLobby(
+    roomCode: string,
+    prepare?: () => Promise<unknown>,
+  ): Promise<void> {
+    if (!tokenState) return;
+    const choice = nextChoice();
+    try {
+      if (prepare) await prepare();
+      if (choice === destination.current)
+        await openLobby(roomCode, currentAuth(tokenState));
+    } catch (error) {
+      if (choice === destination.current) throw error;
     }
   }
 
@@ -212,7 +260,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
     if (createdRoom) return;
     void withAuth('create', async (auth, choice) => {
       if (!hidesInformation(draft)) {
-        await router.push('/multiplayer/create');
+        await pushChosenRoute('/multiplayer/create');
         return;
       }
       const result = await createMatch(draft, auth);
@@ -252,11 +300,57 @@ export default function MultiplayerHubPage(): React.ReactElement {
     });
   }
 
+  const secondary = showSignIn || editingName || !!createdRoom;
+  // Keep the keyed panels mounted when a refresh moves a saved game first.
+  const browser = (
+    <Card
+      key="browser"
+      as="section"
+      className={hasResume ? 'md:col-span-2' : ''}
+    >
+      <MatchBrowser
+        wireToken={tokenState?.wireToken ?? null}
+        onJoinLobby={enterListedLobby}
+        onFollowLink={followLink}
+        onHasResume={setHasResume}
+        secondary={secondary}
+      />
+    </Card>
+  );
+  const localJoin = (
+    <section key="local">
+      <h2 id="join-match" tabIndex={-1} className={sectionHeading}>
+        Join on This Computer
+      </h2>
+      <JoinMatchForm
+        onSubmit={handleJoin}
+        busy={busy.join}
+        error={errorOf('join')}
+        secondary={secondary || hasResume || hasReturn}
+      />
+    </section>
+  );
+  const friendJoin = (
+    <section key="friend">
+      <h2 id="join-at-home" tabIndex={-1} className={sectionHeading}>
+        Join a Friend at Home
+      </h2>
+      <AwayGames
+        onHasReturn={setHasReturn}
+        // The saved game moves above the local join form. Leave the hub
+        // at its new starting point when the player returns from the game.
+        onJoined={() => hub.current?.scrollIntoView?.({ block: 'start' })}
+        secondary={secondary || hasResume}
+      />
+    </section>
+  );
+
   return (
-    <div className="mx-auto max-w-4xl px-4 pt-4 pb-8 md:pt-8">
+    <div ref={hub} className="mx-auto max-w-4xl px-4 pt-4 pb-8 md:pt-8">
       <header className="mb-4">
         <Link
           href="/"
+          onNavigate={() => followLink('/')}
           className="text-text-theme-secondary hover:text-accent mb-2 inline-flex min-h-8 items-center gap-2 text-sm transition-colors pointer-coarse:min-h-11"
         >
           <AppIcon name="arrow-left" size="inline" aria-hidden="true" />
@@ -271,6 +365,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 md:mb-5">
         {asksPassword === false && (
           <DeviceName
+            localProfile={hasReturn}
             onEditingChange={setEditingName}
             onRenamed={() => {
               latest.current = { revision: nameRevision + 1, auth: null };
@@ -305,6 +400,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
           action={
             <Link
               href="/settings#vault"
+              onNavigate={() => followLink('/settings#vault')}
               className="hover:text-accent underline"
             >
               Open Settings
@@ -328,6 +424,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
             take it off in{' '}
             <Link
               href="/settings#vault"
+              onNavigate={() => followLink('/settings#vault')}
               className="hover:text-accent underline"
             >
               Settings
@@ -366,29 +463,18 @@ export default function MultiplayerHubPage(): React.ReactElement {
         </Card>
       )}
 
-      <div className="grid items-start gap-6 md:grid-cols-2 md:grid-rows-[auto_1fr]">
-        <Card>
-          <section>
-            <h2 id="join-match" tabIndex={-1} className={sectionHeading}>
-              Join on This Computer
-            </h2>
-            <JoinMatchForm
-              onSubmit={handleJoin}
-              busy={busy.join}
-              error={errorOf('join')}
-              secondary={showSignIn || editingName || !!createdRoom}
-            />
-          </section>
-          <section className="border-border-theme-subtle mt-5 border-t pt-5">
-            <h2 id="join-at-home" tabIndex={-1} className={sectionHeading}>
-              Join a Friend at Home
-            </h2>
-            <AwayGames />
-          </section>
+      <div className="grid items-start gap-6 md:grid-cols-2">
+        {hasResume && browser}
+        <Card className="divide-border-theme-subtle divide-y [&>section:first-child]:pb-5 [&>section:last-child]:pt-5">
+          {hasReturn ? [friendJoin, localJoin] : [localJoin, friendJoin]}
         </Card>
         <Card
           as="section"
-          className="md:col-start-2 md:row-span-2 md:row-start-1"
+          className={
+            hasResume
+              ? 'md:col-start-2 md:row-span-2 md:row-start-2'
+              : 'md:col-start-2 md:row-span-3 md:row-start-1'
+          }
         >
           <h2 id="create-match" tabIndex={-1} className={sectionHeading}>
             {createdRoom ? 'Your Lobby' : 'Create Match'}
@@ -434,23 +520,12 @@ export default function MultiplayerHubPage(): React.ReactElement {
             </>
           )}
         </Card>
-        <div className="grid gap-6">
+        {!hasResume && browser}
+        {tokenState && (
           <Card as="section">
-            <MatchBrowser
-              wireToken={tokenState?.wireToken ?? null}
-              onJoinLobby={(roomCode) => {
-                if (!tokenState) return;
-                destination.current++;
-                void openLobby(roomCode, tokenState);
-              }}
-            />
+            <MatchHistory wireToken={tokenState.wireToken} />
           </Card>
-          {tokenState && (
-            <Card as="section">
-              <MatchHistory wireToken={tokenState.wireToken} />
-            </Card>
-          )}
-        </div>
+        )}
       </div>
     </div>
   );

@@ -133,7 +133,7 @@ export function SelectionSummary({
 const VIEWER_ROLE_LABELS: Readonly<Record<CommandScreenViewerRole, string>> = {
   'solo-player': 'Solo player',
   'owner-gm': 'Owner GM',
-  'host-gm': 'Host and Game Master',
+  'host-gm': 'Host',
   'guest-player': 'Guest player',
   spectator: 'Spectator',
 };
@@ -144,8 +144,10 @@ const VIEWER_ROLE_LABELS: Readonly<Record<CommandScreenViewerRole, string>> = {
  */
 export function NetworkedAuthorityStrip({
   projection,
+  completed = false,
 }: {
   readonly projection: ICommandAuthorityProjection;
+  readonly completed?: boolean;
 }): React.ReactElement {
   return (
     <div
@@ -154,7 +156,7 @@ export function NetworkedAuthorityStrip({
       data-command-path={projection.commandPath}
       role="group"
       aria-label="Command authority"
-      className="text-text-theme-secondary flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
+      className="text-text-theme-secondary flex flex-wrap items-center gap-x-3 gap-y-1 text-xs max-sm:!border-b-0 max-sm:!pb-0"
     >
       <span
         data-testid="network-command-authority-role"
@@ -162,15 +164,25 @@ export function NetworkedAuthorityStrip({
       >
         {VIEWER_ROLE_LABELS[projection.viewerRole] ?? 'Player'}
       </span>
-      <span data-testid="network-command-authority-summary" className="sr-only">
-        {projection.summary}
-      </span>
-      <span
-        data-testid="network-command-authority-path"
-        data-command-path={projection.commandPath}
-      >
-        {COMMAND_PATH_LABELS[projection.commandPath] ?? 'Orders unavailable'}
-      </span>
+      {completed ? (
+        <span>Battle complete</span>
+      ) : (
+        <>
+          <span
+            data-testid="network-command-authority-summary"
+            className="sr-only"
+          >
+            {projection.summary}
+          </span>
+          <span
+            data-testid="network-command-authority-path"
+            data-command-path={projection.commandPath}
+          >
+            {COMMAND_PATH_LABELS[projection.commandPath] ??
+              'Orders unavailable'}
+          </span>
+        </>
+      )}
       {projection.publicResultOnly && (
         <span
           data-testid="network-command-authority-public-only"
@@ -197,8 +209,8 @@ export function MatchGmTools({
   children,
 }: React.PropsWithChildren): React.ReactElement {
   return (
-    <fieldset className={styles.gmTools}>
-      <legend className="pr-2 text-sm font-medium text-violet-200">
+    <fieldset className={`${styles.gmTools} max-sm:!border-t-0 max-sm:!pt-0`}>
+      <legend className="sr-only text-sm font-medium text-violet-200 md:not-sr-only md:pr-2">
         GM Tools
       </legend>
       {children}

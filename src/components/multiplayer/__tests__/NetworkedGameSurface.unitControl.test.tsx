@@ -65,7 +65,10 @@ const unit = (id: string, name: string, side: GameSide) => ({
 });
 
 /** Movement, with one of the crew's units active. */
-function crewBattle(condition = 'elimination'): IGameSession {
+function crewBattle(
+  condition = 'elimination',
+  atInitiative = false,
+): IGameSession {
   const created = createGameSession(
     {
       // Rows two from the middle keep every unit inside a radius 4 board.
@@ -87,12 +90,10 @@ function crewBattle(condition = 'elimination'): IGameSession {
       createdAt: '2026-05-19T00:00:00.000Z',
     },
   );
+  const started = startGame(created, GameSide.Player);
+  if (atInitiative) return started;
   const dice = [6, 6, 1, 1];
-  const rolled = rollInitiative(
-    startGame(created, GameSide.Player),
-    undefined,
-    () => dice.shift()!,
-  );
+  const rolled = rollInitiative(started, undefined, () => dice.shift()!);
   return advancePhase(
     chooseFirstMover(rolled, GameSide.Player, GameSide.Player),
   );
@@ -377,10 +378,11 @@ describe('two players on one side of a hosted match', () => {
     session: IGameSession = battle,
     pausedInfo: IMatchPausedInfo | null = null,
     away?: IAwayState,
-    backgroundRecovery = false,
+    { spectator = false, backgroundRecovery = false } = {},
   ) {
     const page = (state = away) => (
       <NetworkedGameSurface
+        spectator={spectator}
         fitViewport
         mirrorSession={buildMirrorSession(session.events)}
         mirrorEvents={session.events}
@@ -425,6 +427,42 @@ describe('two players on one side of a hosted match', () => {
     expect(viewport).toHaveClass('grid', 'grid-rows-[auto_minmax(0,1fr)]');
   }
 
+  it.each([
+    ['pid_cal', 'Bravo', 'Alpha'],
+    ['pid_bea', 'Alpha', 'Bravo'],
+  ])(
+    'identifies only %s’s own side on the roster control even on Dana’s turn',
+    (id, own, other) => {
+      show(id);
+      const roster = screen.getByTestId('compact-focus');
+      expect(within(roster).getByText('You · ' + own)).toBeVisible();
+      expect(roster).toHaveAccessibleDescription('You · ' + own);
+      expect(roster).not.toHaveTextContent(other);
+      expect(roster).not.toHaveTextContent(/pid_|Dana|Bea|Cal/);
+      openDetails();
+      const details = within(screen.getByTestId('networked-surface-side'));
+      expect(details.getByText('You · ' + own)).toBeVisible();
+      expect(details.queryByText('You · ' + other)).toBeNull();
+    },
+  );
+
+  it('identifies a returning guest before the first roll, inside the Forces button', () => {
+    show('pid_cal', crewBattle('elimination', true));
+    const forces = screen.getByTestId('compact-focus');
+    expect(forces).toHaveAccessibleName('Forces, team roster');
+    expect(within(forces).getByText('You · Bravo')).toBeVisible();
+    expect(forces).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('never labels the board’s default side as a spectator’s own', () => {
+    show('pid_watcher', battle, null, undefined, { spectator: true });
+    expect(screen.getByTestId('compact-focus')).not.toHaveTextContent('You ·');
+    openDetails();
+    expect(screen.getByTestId('networked-surface-side')).not.toHaveTextContent(
+      'You ·',
+    );
+  });
+
   it('offers orders to the player whose unit is up', () => {
     show('pid_dana');
     expect(screen.queryByText(/commands the active unit/)).toBeNull();
@@ -434,7 +472,9 @@ describe('two players on one side of a hosted match', () => {
   it.each([false, true])(
     'keeps the active teammate’s explanation during background recovery (%s)',
     (refreshing) => {
-      show('pid_bea', battle, null, undefined, refreshing);
+      show('pid_bea', battle, null, undefined, {
+        backgroundRecovery: refreshing,
+      });
       expect(screen.queryByText(/Catching up|orders are paused/i)).toBeNull();
       expect(
         screen.getAllByRole('button', { name: 'Waiting for Dana' })[0],
@@ -457,7 +497,7 @@ describe('two players on one side of a hosted match', () => {
   };
 
   it.each([
-    ['pid_dana', 'Host and Game Master', 'You resolve orders', 'GM-private'],
+    ['pid_dana', 'Host', 'You resolve orders', 'GM-private'],
     ['pid_cal', 'Guest player', 'Host validates your orders', 'Public results'],
   ])(
     'shows %s their authority before result choices',
@@ -1021,6 +1061,9 @@ describe('two players on one side of a hosted match', () => {
       );
       openDetails();
       const mark = screen.getByRole('button', { name: 'Check on Bea' });
+      expect(
+        screen.getByRole('heading', { name: 'If a Player Stops Responding' }),
+      ).toAppearBefore(mark);
       expect(mark).toAppearBefore(screen.getByTestId('concede-button'));
       expect(mark).toAppearBefore(
         screen.getByTestId('networked-gm-rewind-preview-btn'),

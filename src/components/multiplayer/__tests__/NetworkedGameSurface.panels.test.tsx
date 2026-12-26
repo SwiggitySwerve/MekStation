@@ -11,6 +11,7 @@ import type { ICommandAuthorityProjection } from '@/types/command-screen';
 import type { IPlayerCommandResult } from '@/types/command-screen/CommandScreenTypes';
 
 import {
+  MatchGmTools,
   MAX_VISIBLE_COMMAND_RESULTS,
   NetworkedAuthorityStrip,
   NetworkedCommandResultFeed,
@@ -49,6 +50,23 @@ function result(index: number, status: IPlayerCommandResult['status']) {
     } as unknown as IPlayerCommandResult,
   };
 }
+
+it('names GM actions without adding a separate heading row on phones', () => {
+  render(
+    <MatchGmTools>
+      <button>Rewind Battle…</button>
+      <button>Correct a Value</button>
+    </MatchGmTools>,
+  );
+  const tools = screen.getByRole('group', { name: 'GM Tools' });
+  expect(within(tools).getByText('GM Tools')).toHaveClass('sr-only');
+  expect(
+    within(tools).getByRole('button', { name: 'Rewind Battle…' }),
+  ).toBeVisible();
+  expect(
+    within(tools).getByRole('button', { name: 'Correct a Value' }),
+  ).toBeVisible();
+});
 
 describe('NetworkedAuthorityStrip', () => {
   it('names the role and path in plain language, keeping raw tokens as attributes', () => {
@@ -105,6 +123,9 @@ describe('NetworkedAuthorityStrip', () => {
     expect(
       screen.getByTestId('network-command-authority-private'),
     ).toHaveTextContent('GM-private');
+    expect(
+      screen.getByTestId('network-command-authority-role'),
+    ).toHaveTextContent(/^Host$/);
     expect(
       screen.queryByTestId('network-command-authority-public-only'),
     ).not.toBeInTheDocument();

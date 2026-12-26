@@ -5,10 +5,13 @@ import React from 'react';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { ILobbyUpdated, IOwnPicks } from '@/types/multiplayer/Protocol';
 
+import { customUnitApiService } from '@/services/units/CustomUnitApiService';
+import { listQuickGameSavedDesigns } from '@/services/units/quickGameSavedDesigns';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { UnitPickSchema } from '@/types/multiplayer/UnitPick';
 import { IPilot, PilotStatus } from '@/types/pilot';
+import { isAtHomeDoor } from '@/utils/browserPage';
 
 import { LobbyPanel } from '../LobbyPanel';
 
@@ -26,10 +29,14 @@ jest.mock('@/services/units/CanonicalUnitService', () => ({
   }),
 }));
 jest.mock('@/services/units/CustomUnitApiService', () => ({
-  customUnitApiService: { list: async () => [] },
+  customUnitApiService: { list: jest.fn() },
 }));
 jest.mock('@/services/units/quickGameSavedDesigns', () => ({
-  listQuickGameSavedDesigns: async () => [],
+  listQuickGameSavedDesigns: jest.fn(),
+}));
+jest.mock('@/utils/browserPage', () => ({
+  ...jest.requireActual('@/utils/browserPage'),
+  isAtHomeDoor: jest.fn(),
 }));
 
 const ACE = {
@@ -62,6 +69,9 @@ const DUEL = [
 
 const realFetch = globalThis.fetch;
 beforeEach(() => {
+  jest.mocked(isAtHomeDoor).mockReturnValue(false);
+  jest.mocked(customUnitApiService.list).mockReset().mockResolvedValue([]);
+  jest.mocked(listQuickGameSavedDesigns).mockReset().mockResolvedValue([]);
   globalThis.fetch = jest.fn(async () => ({
     json: async () => ({ data: {} }),
   })) as unknown as typeof fetch;
@@ -142,6 +152,47 @@ it('lets a player choose for their own seat before Ready', async () => {
     unit: GRIFFIN,
   });
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+it('lets a home guest choose a stock unit without reading a personal library', async () => {
+  jest.mocked(isAtHomeDoor).mockReturnValue(true);
+  jest
+    .mocked(customUnitApiService.list)
+    .mockRejectedValue(new Error('No library'));
+  const onIntent = await open({ me: 'guest' });
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Bravo 1 Unit: Choose Unit' }),
+  );
+  const stock = await screen.findByRole('button', {
+    name: 'Choose Griffin GRF-1N',
+  });
+  expect(
+    screen.queryByText('Your saved designs could not be loaded.'),
+  ).toBeNull();
+  expect(customUnitApiService.list).not.toHaveBeenCalled();
+  expect(listQuickGameSavedDesigns).not.toHaveBeenCalled();
+  fireEvent.click(stock);
+  expect(onIntent).toHaveBeenCalledWith({
+    kind: 'PickUnit',
+    slotId: 'bravo-1',
+    unit: GRIFFIN,
+  });
+});
+
+it('warns when the local library fails and keeps stock choices available', async () => {
+  jest
+    .mocked(customUnitApiService.list)
+    .mockRejectedValue(new Error('Read failed'));
+  await open();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Alpha 1 Unit: Choose Unit' }),
+  );
+  expect(
+    await screen.findByText('Your saved designs could not be loaded.'),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Choose Griffin GRF-1N' }),
+  ).toBeEnabled();
 });
 
 it('names the own unit alone, and nothing of the others', async () => {

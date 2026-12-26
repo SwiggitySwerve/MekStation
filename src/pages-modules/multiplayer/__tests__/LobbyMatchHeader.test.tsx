@@ -6,19 +6,24 @@ import { LobbyMatchHeader } from '../LobbyMatchFrame';
 
 it('labels the room code in view and keeps the preview warning available', () => {
   render(<LobbyMatchHeader roomCode="J6UTTY" />);
-  expect(screen.getByLabelText('Local room code J6UTTY')).toHaveTextContent(
-    'Local Room Code J6UTTY',
-  );
+  const code = screen.getByRole('group', { name: 'Local room code J6UTTY' });
+  expect(code).toHaveTextContent('Local Room Code J6UTTY');
+  expect(code).toHaveAccessibleDescription('This computer only');
+  expect(code).toContainElement(screen.getByText('This computer only'));
+  expect(code).toHaveClass('basis-full');
   expect(
     screen.getByRole('link', { name: 'Back to Multiplayer' }),
   ).toHaveAttribute('href', '/multiplayer');
-  expect(
-    screen.getByText('Preview').closest('summary'),
-  ).toHaveAccessibleDescription(getModeNotice('hosted')!.sentence);
+  const summary = screen.getByText('Preview').closest('summary');
+  expect(summary).toHaveTextContent('Hosted Preview');
+  expect(summary).toHaveAccessibleDescription(
+    getModeNotice('hosted')!.sentence,
+  );
 });
 
 it('shows no room code to a watcher', () => {
   render(<LobbyMatchHeader />);
   expect(screen.queryByText(/Room Code/)).toBeNull();
+  expect(screen.queryByText('This computer only')).toBeNull();
   expect(screen.queryByLabelText(/Room code/)).toBeNull();
 });

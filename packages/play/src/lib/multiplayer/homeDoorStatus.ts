@@ -3,6 +3,9 @@
  * host's screen.
  */
 
+/** Time for the players to read the result and for a friend's copy to finish. */
+export const HOME_DOOR_LINGER_MINUTES = 10;
+
 export interface IHomeDoorGuestStatus {
   readonly displayName: string;
   readonly playerId: string;
@@ -33,11 +36,21 @@ export type IHomeDoorStatus =
     };
 
 /** The address to scan: the entry page with the code filled in. */
-export function scanLink(url: string, code: string): string {
-  return `${url}/?code=${code}`;
+export function scanLink(url: string, code: string, matchId?: string): string {
+  return `${url}/?code=${code}${matchId ? '&game=' + encodeURIComponent(matchId) : ''}`;
 }
 
-/** The code in the query of a `scanLink`, or null for any other query. */
-export function scannedCode(query: string): string | null {
-  return /^\?code=([A-Z0-9]{8})$/.exec(query)?.[1] ?? null;
+/** A return link names the guest's game even if the listener later changes. */
+export function homeEntry(matchId?: string): string {
+  return matchId ? '/?game=' + encodeURIComponent(matchId) : '/';
+}
+
+/** Older picture codes had no game. Never infer one from the guest's name. */
+export function readHomeEntry(
+  query: string,
+): { code?: string; matchId?: string } | null {
+  const scan = /^\?code=([A-Z0-9]{8})(?:&game=([\w-]+))?$/.exec(query);
+  if (scan) return { code: scan[1], matchId: scan[2] };
+  const matchId = /^\?game=([\w-]+)$/.exec(query)?.[1];
+  return matchId ? { matchId } : null;
 }

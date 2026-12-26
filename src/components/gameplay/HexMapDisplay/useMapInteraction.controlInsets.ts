@@ -6,6 +6,7 @@ import type {
 } from './useMapInteraction.gesturePreview';
 
 import {
+  measureFitFrame,
   measureFitInsets,
   measureLabelInsets,
   observeFitInsets,
@@ -69,16 +70,17 @@ export function useMapControlInsets(
     return observeFitInsets(root, () => {
       const rect = viewportRect();
       if (!rect || rect.width <= 0 || rect.height <= 0) return;
-      const next = measureFitInsets(root, rect);
+      const { insets: next, refitDetails } = measureFitFrame(root, rect);
+      const hold = holdFitInsets && !refitDetails;
       const labels = measureLabelInsets(root, rect, next);
       // Re-measure on close so transient boxes never trigger a second fit.
       setInsets((previous) => {
         const live = sameFitInsets(previous.live, labels)
           ? previous.live
           : labels;
-        const key = holdFitInsets ? previous.activation : frameKey(rect);
+        const key = hold ? previous.activation : frameKey(rect);
         const stable =
-          holdFitInsets ||
+          hold ||
           (key !== undefined && key === previous.activation) ||
           sameFitInsets(previous.stable, next)
             ? previous.stable
