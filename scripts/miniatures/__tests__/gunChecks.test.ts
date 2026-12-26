@@ -39,6 +39,14 @@ import { jetPaths, type IJet } from './jetPaths.test-support';
 import { hiddenMuzzles, hiddenShare } from './muzzleView.test-support';
 import { sectionArmor } from './sectionArmor.test-support';
 
+// The drawing itself, which one test replaces by a gun without any part.
+jest.mock('@/components/gameplay/miniatureAssets/seatHardware', () => {
+  const actual = jest.requireActual<{ seatHardware: typeof seatHardware }>(
+    '@/components/gameplay/miniatureAssets/seatHardware',
+  );
+  return { ...actual, seatHardware: jest.fn(actual.seatHardware) };
+});
+
 type Span = readonly [number, number];
 const part = (x: Span, y: Span, z: Span, group = G.Upper) =>
   surface(group, box(x, y, z));
@@ -156,13 +164,34 @@ describe('the guns of a loadout', () => {
         }),
       ),
     );
-    const drawn = fittedGuns(view(chest, customLoadouts));
-    expect(drawn.map(({ guns }) => guns.length)).toEqual([
-      ...Array<number>(17).fill(2),
-      3,
+    const arms = (['LEFT', 'RIGHT'] as const).map((side, i) =>
+      seat(side + 'arm', [i * 32 - 16, 1.5, 50], {
+        section: S[`${side}_FOREARM`],
+        location: L[`${side}_ARM`],
+      }),
+    );
+    const drawn = fittedGuns(view([...chest, ...arms], customLoadouts));
+    const list = drawn.map(({ id, guns }) => {
+      const places = guns.map(({ seat: at }) => `${at.location} ${at.facing}`);
+      return [id.split(' ')[0], ...places.sort()].join(', ');
+    });
+    const { LEFT_TORSO, RIGHT_TORSO, LEFT_ARM, RIGHT_ARM, CENTER_TORSO } = L;
+    expect(list).toEqual([
+      ...Array<string>(17).fill(
+        `chest, ${LEFT_TORSO} ${FRONT}, ${RIGHT_TORSO} ${FRONT}`,
+      ),
+      ...Array<string>(17).fill(
+        `arms, ${LEFT_ARM} ${FRONT}, ${RIGHT_ARM} ${FRONT}`,
+      ),
+      `rear, ${CENTER_TORSO} ${REAR}, ${LEFT_TORSO} ${REAR}, ${RIGHT_TORSO} ${REAR}`,
     ]);
-    const styles = drawn.flatMap(({ guns }) => guns.map((g) => g.style));
-    expect(new Set(styles).size).toBe(18);
+    for (const at of [L.LEFT_ARM, L.LEFT_TORSO]) {
+      const guns = drawn.flatMap((d) => d.guns);
+      const racks = guns.filter(
+        (g) => g.seat.location === at && g.seat.facing === FRONT,
+      );
+      expect(new Set(racks.map((g) => g.style)).size).toBe(17);
+    }
   });
 
   it.each([
@@ -177,6 +206,23 @@ describe('the guns of a loadout', () => {
     const options = view([FREE], loadouts);
     for (const check of [fittedGuns, coveredWindows, hiddenMuzzles])
       expect(() => check(options)).toThrow(message);
+  });
+});
+
+/** A surface without a single triangle, which nothing can see. */
+const VOID: IMiniatureSurface = { ...ARM, positions: [], indices: [] };
+
+describe('a gun which draws nothing', () => {
+  it.each([
+    ['no surface', []],
+    ['a surface without triangles', [VOID]],
+  ])('stops every check when it has %s', (_, nothing) => {
+    for (const check of [fittedGuns, coveredWindows, hiddenMuzzles]) {
+      jest
+        .mocked(seatHardware)
+        .mockReturnValueOnce({ supports: [ARM], weapons: [nothing] });
+      expect(() => check(view([FREE]))).toThrow('stock draws nothing on free');
+    }
   });
 });
 
@@ -349,9 +395,10 @@ describe('the muzzles', () => {
     const [{ guns }] = fittedGuns(view([FREE], LRM));
     const gun = { ...guns[0], surfaces: speck };
     expect(() => hiddenShare(gun, BODY)).toThrow('No muzzle to see on free');
-    expect(() => hiddenMuzzles({ ...view([FREE]), surfaces: [] })).toThrow(
-      'plain has no body',
-    );
+    for (const surfaces of [[], [VOID]])
+      expect(() => hiddenMuzzles({ ...view([FREE]), surfaces })).toThrow(
+        'plain has no body',
+      );
   });
 });
 
@@ -425,7 +472,9 @@ describe('the bracket of a gun', () => {
     const share = (s: ISeatHardpoint) =>
       heldShares(
         s,
-        seatHardware(s, ['laser.s2'], MountLevel.Board, { tonnage: 50 }),
+        seatHardware(s, ['laser.s2'], MountLevel.Board, {
+          tonnage: 50,
+        }),
         armor,
       );
     expect(share(at(0.6))).toEqual([1]);
@@ -467,10 +516,13 @@ describe('the bracket of a gun', () => {
     expect(heldShares(FREE, hardware, armor)).toEqual([1, 0]);
   });
 
-  it('has to be there', () => {
-    expect(() =>
-      heldShares(FREE, { supports: [], weapons: [] }, armor),
-    ).toThrow('No hardware on free');
+  it('has to be there, and to carry a gun', () => {
+    for (const supports of [[], [plate(1.5)]])
+      for (const weapons of [[], [[]], [[VOID]], [tall, [VOID]]])
+        expect(() => heldShares(FREE, { supports, weapons }, armor)).toThrow(
+          'No gun on free',
+        );
+    expect(() => held([VOID])).toThrow('A part without a rear face');
   });
 });
 
@@ -507,7 +559,10 @@ describe('the way out of a jet', () => {
 
   it('has to be there', () => {
     expect(() => jetPaths([], BODY)).toThrow('No jets to keep clear');
-    expect(() => blocked([])).toThrow('No hardware to look for in the jets');
+    for (const nothing of [[], [VOID]])
+      expect(() => blocked(nothing)).toThrow(
+        'No hardware to look for in the jets',
+      );
     expect(() => jetPaths([{ ...JET, half: [0, 1] }], BODY)).toThrow(
       'left jet has no size',
     );
