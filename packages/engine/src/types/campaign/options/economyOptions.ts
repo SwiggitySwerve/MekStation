@@ -218,6 +218,13 @@ const ECONOMY: readonly ICampaignOptionMeta[] = [
   toggle('payForUnits', 'Pay For Units', 'Buying a unit costs money.'),
   toggle('payForRecruitment', 'Pay For Hiring', 'Hiring a person costs money.'),
   toggle('payForTransport', 'Pay For Travel', 'A journey costs money.'),
+  // One switch for TransportCostCalculations.java and the employer's transport
+  // pay; MekHQ has none for either.
+  toggle(
+    'realJourneyCosts',
+    'Real Journey Costs',
+    'A journey costs what the ships for all units and people cost, often millions. In return, an employer pays for each jump when you sign, by the transport terms. Contracts offered before you turn this on keep the old price.',
+  ),
   // 917-925.
   number(
     'contractBasePayMultiplier',

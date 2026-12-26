@@ -6,6 +6,19 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 
 type RosterStatus = Pick<ICampaignRosterEntry, 'status' | 'departureReason'>;
 
+/** A status inside a sentence; its label is `PILOT_STATUS_LABEL`. */
+export const PILOT_STATUS_WORDS: Readonly<Record<CampaignPilotStatus, string>> =
+  {
+    [CampaignPilotStatus.Active]: 'active',
+    [CampaignPilotStatus.Wounded]: 'wounded',
+    [CampaignPilotStatus.Critical]: 'critically wounded',
+    [CampaignPilotStatus.OnLeave]: 'on leave',
+    [CampaignPilotStatus.MIA]: 'missing in action',
+    [CampaignPilotStatus.KIA]: 'killed in action',
+    [CampaignPilotStatus.Retired]: 'retired',
+    [CampaignPilotStatus.Deserted]: 'deserted',
+  };
+
 /** Permanent injuries persist after a pilot is cleared for duty.
  */
 export function canReturnToDuty(

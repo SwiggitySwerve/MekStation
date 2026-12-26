@@ -33,6 +33,7 @@ import {
 } from './contractSelection';
 import { fixedEnemy } from './contractSides';
 import { contractFieldsFromTerms, rollContractTerms } from './contractTerms';
+import { hasRealJourneys } from './journeyOption';
 
 const FOLLOW_UP_ODDS = 0.5;
 const FOLLOW_UP_PAY = 1.1;
@@ -116,6 +117,11 @@ export function generateFollowupContract(
       durationDays,
     }),
     ...terms,
+    // The work is where the company already is, so no employer pays a journey.
+    ...('terms' in terms &&
+      hasRealJourneys(campaign.options) && {
+        terms: { ...terms.terms, journeyPay: 0 },
+      }),
     ...(atbType && { atbContractType: atbType }),
     followUpOf: completed.id,
     // Also against another enemy: rating one needs the star map.

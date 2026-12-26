@@ -61,6 +61,8 @@ export interface IStarmapTravelPreview {
   readonly employerShare?: number;
   readonly dailyCosts: Money;
   readonly projectedFunds: Money;
+  /** The least cash at the departure or the end of any day on the way. */
+  readonly lowestFunds?: Money;
   readonly deadlineWarnings: readonly IStarmapDeadlineWarning[];
   /** Running contracts here that start over once the company is back. */
   readonly contractsLeft?: readonly string[];

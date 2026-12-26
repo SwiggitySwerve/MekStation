@@ -2,9 +2,10 @@
  * Bargains over one contract offer. Moves are tried here and only saved with
  * Agree to Terms; haggling is one saved attempt.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 
 import { Button, Dialog, IconButton, Notice } from '@/components/ui';
@@ -32,7 +33,10 @@ import {
   type IContractHaggle,
   type IContractTerms,
 } from '@/types/campaign/contracts/contractTerms';
+import { Money } from '@/types/campaign/Money';
 import { plural } from '@/utils/formatting/plural';
+
+import { OfferJourney } from './OfferJourney';
 
 const TERM: Record<
   ContractTerm,
@@ -77,11 +81,14 @@ function haggleResult({
 
 export function NegotiateDialog({
   campaignId,
+  campaign,
   offer,
   terms,
   onClose,
 }: {
   readonly campaignId: string;
+  /** For the cost of the journey, where the offer pays for one. */
+  readonly campaign?: ICampaign;
   readonly offer: IContract;
   readonly terms: IContractTerms;
   readonly onClose: () => void;
@@ -94,7 +101,13 @@ export function NegotiateDialog({
   const { inHand, freeOn } = stepsInHand(terms, steps, free);
   const noHaggle = haggleRefusal({ ...terms, agreed: steps }, negotiator);
   const noException = exceptionRefusal({ ...terms, agreed: steps }, negotiator);
-  const fields = contractFieldsFromTerms({ ...terms, agreed: steps });
+  const agreed = useMemo<IContract>(
+    () => ({
+      ...offer,
+      ...contractFieldsFromTerms({ ...terms, agreed: steps }),
+    }),
+    [offer, terms, steps],
+  );
 
   const move = (term: ContractTerm, direction: 1 | -1): void => {
     const next = moveTerm(terms, steps, term, direction, free);
@@ -172,7 +185,11 @@ export function NegotiateDialog({
             >
               <div className="min-w-0">
                 <p className="text-text-theme-primary font-medium">{label}</p>
-                <p className="text-text-theme-secondary text-xs">{help}</p>
+                <p className="text-text-theme-secondary text-xs">
+                  {term === 'transport' && terms.journeyPay !== undefined
+                    ? `The share of ${new Money(terms.journeyPay).format()} the employer pays when you sign, whatever the journey costs.`
+                    : help}
+                </p>
                 {locked && (
                   <p className="text-text-theme-primary text-xs font-semibold">
                     Non-Negotiable
@@ -230,16 +247,17 @@ export function NegotiateDialog({
         <span className="text-text-theme-secondary">
           Base pay:{' '}
           <strong className="text-text-theme-primary">
-            {fields.paymentTerms.basePayment.format()}
+            {agreed.paymentTerms.basePayment.format()}
           </strong>
         </span>
-        {contractPayTotals(fields).map(({ label, value }) => (
+        {contractPayTotals(agreed).map(({ label, value }) => (
           <span key={label} className="text-text-theme-secondary">
             {label}:{' '}
             <strong className="text-text-theme-primary">{value}</strong>
           </span>
         ))}
       </div>
+      {campaign && <OfferJourney campaign={campaign} offer={agreed} />}
       <Notice className="mt-2">{refusal}</Notice>
       <div className="border-border-theme mt-4 border-t pt-3">
         <div className="flex flex-wrap gap-2">

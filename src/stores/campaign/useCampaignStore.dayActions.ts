@@ -41,7 +41,11 @@ import {
 import { inHostClockTurn } from './hostClockTurn';
 import { isPromiseLike } from './maybePromise';
 import { finishOwedDays } from './owedDayCommit';
-import { daysNeedStarMap, withStarMap } from './withStarMap';
+import {
+  daysNeedStarMap,
+  loadBattleValuesForDays,
+  withStarMap,
+} from './withStarMap';
 
 /**
  * Run `run` as the only clock-moving action (day advance, multi-day advance,
@@ -108,7 +112,8 @@ function advanceDayAction(
  * these days' training, ageing and awards for good. `withoutPilotRecords` is
  * the player's choice to go on all the same: it loads nothing, and a queued
  * battle stays queued. The designs the wrecks are named and priced by load at
- * the same time (outcomesAwaitingSalvage). A co-op campaign's save moves the
+ * the same time (outcomesAwaitingSalvage), and so do the Battle Values that new
+ * offers pay journeys by. A co-op campaign's save moves the
  * shared clock (advanceCoopDay); a host whose socket is not up then warns that
  * guests may need to refetch.
  * Days that need the star map (daysNeedStarMap) load it first. A campaign
@@ -131,15 +136,10 @@ function advanceOneDay(
     });
     return null;
   }
-  if (
-    !isStarMapLoaded() &&
-    daysNeedStarMap(
-      campaign,
-      Array.from({ length: advance.days }, (_, index) =>
-        addCampaignDays(campaign.currentDate, index),
-      ),
-    )
-  ) {
+  const days = Array.from({ length: advance.days }, (_, index) =>
+    addCampaignDays(campaign.currentDate, index),
+  );
+  if (!isStarMapLoaded() && daysNeedStarMap(campaign, days)) {
     return withStarMap(null, () =>
       get().campaign?.id === campaign.id
         ? advanceOneDay(set, get, advance, withoutPilotRecords)
@@ -152,6 +152,7 @@ function advanceOneDay(
       ? null
       : loadPilotVaultForDays(campaign, campaignDayStores),
     loadWreckDesigns(outcomesAwaitingSalvage(campaign, queued)),
+    loadBattleValuesForDays(campaign, days),
   ].filter((load) => load !== null);
   if (loads.length > 0) {
     return Promise.all(loads).then(() => {

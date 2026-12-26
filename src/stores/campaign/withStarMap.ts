@@ -1,4 +1,5 @@
 import { toast } from '@/components/shared/Toast';
+import { loadCompanyBattleValues } from '@/lib/campaign/contracts/companyScale';
 import { contractStartsNeedStarMap } from '@/lib/campaign/contracts/contractArrival';
 import { standingChangesHousingCost } from '@/lib/campaign/factionStanding/housingStanding';
 import { turnoverNeedsStarMap } from '@/lib/campaign/homeFaction';
@@ -12,6 +13,8 @@ import { isStarMapLoaded, loadStarMap } from '@/lib/starmap/starMap';
 import { ICampaign } from '@/types/campaign/Campaign';
 
 import type { MaybePromise } from './useCampaignStore.types';
+
+import { campaignDayStores } from './campaignDayStores';
 
 /**
  * Whether the work of any of `days` needs the star map: finding parts by the
@@ -40,6 +43,21 @@ export function daysNeedStarMap(
     )
   );
 }
+
+/**
+ * Reads the Battle Values a refresh of the contract market on any of `days`
+ * offers journey money by; null when nothing is to be read.
+ */
+export const loadBattleValuesForDays = (
+  campaign: ICampaign,
+  days: readonly Date[],
+): Promise<void> | null =>
+  days.some((day) => refreshesContractMarket(campaign, day))
+    ? loadCompanyBattleValues(
+        campaign,
+        campaignDayStores.roster.getState().units,
+      )
+    : null;
 
 /**
  * Runs `run` once the star map is there: at once when it is already loaded.

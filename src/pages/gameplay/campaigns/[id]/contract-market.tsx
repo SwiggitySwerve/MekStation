@@ -6,7 +6,7 @@
  * a campaign has no market state yet.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
@@ -17,6 +17,7 @@ import { useStarMap } from '@/components/campaign/useStarMap';
 import { Notice } from '@/components/ui';
 import { selectVisibleContractOffers } from '@/lib/campaign/campaignCommandSelectors';
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
+import { loadCompanyBattleValues } from '@/lib/campaign/contracts/companyScale';
 import { campaignDay } from '@/lib/campaign/contracts/contractBattles';
 import { contractUnderOptions } from '@/lib/campaign/contracts/contractTerms';
 import {
@@ -67,6 +68,8 @@ export default function ContractMarketPage(): React.ReactElement {
   const loadStatus = useCampaignLoadStatus();
   const [busyOfferId, setBusyOfferId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  // Goes up once the Battle Values new offers pay journeys by are there.
+  const [valuesRead, setValuesRead] = useState(0);
   const [negotiatingId, setNegotiatingId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -83,6 +86,17 @@ export default function ContractMarketPage(): React.ReactElement {
       shellCampaign.options.contractMarketMethod === 'none'
     )
       return;
+    const values = loadCompanyBattleValues(
+      shellCampaign,
+      useCampaignRosterStore.getState().units,
+    );
+    if (values) {
+      let isCurrent = true;
+      void values.then(() => isCurrent && setValuesRead((count) => count + 1));
+      return () => {
+        isCurrent = false;
+      };
+    }
     const offers = generateAtBContracts(
       shellCampaign,
       undefined,
@@ -102,15 +116,21 @@ export default function ContractMarketPage(): React.ReactElement {
         drawnOn: campaignDay(shellCampaign.currentDate),
       },
     } as Partial<ICampaign>);
-  }, [isClient, shellCampaign, store, dayAdvanceInFlight, map]);
+  }, [isClient, shellCampaign, store, dayAdvanceInFlight, map, valuesRead]);
 
+  const offers = useMemo(
+    () =>
+      shellCampaign
+        ? selectVisibleContractOffers(shellCampaign).map((offer) =>
+            contractUnderOptions(shellCampaign.options, offer),
+          )
+        : [],
+    [shellCampaign],
+  );
   const pendingPage = renderPendingCampaignPage(shell, CONTRACT_MARKET_LOADING);
   if (pendingPage) return pendingPage;
 
   const campaign = getLoadedCampaign(shell);
-  const offers = selectVisibleContractOffers(campaign).map((offer) =>
-    contractUnderOptions(campaign.options, offer),
-  );
   const negotiating = offers.find(({ id }) => id === negotiatingId);
   const frame = {
     title: 'Contract Market',
@@ -223,6 +243,7 @@ export default function ContractMarketPage(): React.ReactElement {
           // Haggling makes a new offer, so the moves start from it again.
           key={`${negotiating.id}-${negotiating.terms.haggle ? 'haggled' : 'new'}`}
           campaignId={campaign.id}
+          campaign={campaign}
           offer={negotiating}
           terms={negotiating.terms}
           onClose={() => setNegotiatingId(null)}

@@ -100,6 +100,8 @@ export interface IAuthoritativeContractOffer {
   readonly employerFactionId: string;
   /** The offer is in the market's `declinedOfferIds`. */
   readonly declined: boolean;
+  /** What the employer pays at signing for the journey, if anything. */
+  readonly journeyPay?: number;
   /** The contract's end date, when it has one. */
   readonly endDate?: string;
   /** The authority's campaign date; required to judge a dated offer. */
@@ -315,7 +317,18 @@ export function validateCampaignIntent(
       };
       return {
         ok: true,
-        events: [mk('ContractAccepted', { contract })],
+        events: [
+          mk('ContractAccepted', { contract }),
+          ...(offer.journeyPay
+            ? [
+                mk('FundsChanged', {
+                  delta: offer.journeyPay,
+                  reason: `Journey money at the signing of ${offer.name}`,
+                  balance: state.balance + offer.journeyPay,
+                }),
+              ]
+            : []),
+        ],
       };
     }
 

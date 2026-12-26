@@ -13,11 +13,11 @@ test.describe('Campaign wizard force reconciliation', () => {
     });
 
     try {
-      await expect(page.getByTestId('force-snapshot-mech-count')).toHaveText(
-        '1 mech',
+      await expect(page.getByTestId('force-snapshot-unit-count')).toHaveText(
+        '1 unit',
       );
 
-      await page.getByTestId('force-snapshot-mech-count').click();
+      await page.getByTestId('force-snapshot-unit-count').click();
       await expect(page).toHaveURL(
         new RegExp(`/gameplay/campaigns/${campaign.campaignId}/forces$`),
       );

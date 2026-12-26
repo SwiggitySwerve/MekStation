@@ -102,7 +102,7 @@ describe('dashboard force snapshot roster counts', () => {
       [makePilot()],
     );
 
-    expect(snapshot.mechCount).toBe(1);
+    expect(snapshot.unitCount).toBe(1);
     expect(snapshot.pilotCount).toBe(1);
   });
 });

@@ -33,6 +33,7 @@ import {
   appendCampaignGenesis,
   authoritativeStateFromSerializedCampaign,
 } from '@/lib/campaign/authority/campaignSourceGenesis';
+import { authoritativeContractOfferOf } from '@/lib/campaign/markets/authoritativeOffers';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
 import {
@@ -363,13 +364,7 @@ export function marketOf(
       const offer = contracts.find((one) => one.id === contractId);
       return offer === undefined
         ? null
-        : {
-            contractId: offer.id,
-            name: offer.name,
-            employerFactionId: offer.employerId,
-            declined: false,
-            campaignDate: NOW,
-          };
+        : authoritativeContractOfferOf(offer, [], NOW);
     },
     personnelOffer: (offerId) => {
       const offer = offers.find((one) => one.id === offerId);

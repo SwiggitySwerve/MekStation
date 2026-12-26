@@ -304,6 +304,46 @@ describe('accepted contract materializes into the source record', () => {
     ).toStrictEqual([remaining.id]);
   });
 
+  it("(a5) books the employer's money for the journey once, in the ledger, the balance and the journal", async () => {
+    const steps = { pay: 7, support: 5, transport: 7, salvage: 9, command: 7 };
+    const stored: IContract = {
+      ...offer(STORED_ID),
+      // 50% of three jumps from a hiring hall.
+      terms: {
+        offered: steps,
+        agreed: steps,
+        fullPay: 1_250_000,
+        journeyPay: 3_000_000,
+      },
+    };
+    seedSourceRecord({
+      missions: [],
+      contractMarket: { offers: [stored], declinedOfferIds: [] },
+    });
+    const result = await run(acceptContract(STORED_ID), 'cmd-accept');
+    expect(result.kind).toBe('committed');
+
+    const { finances } = JSON.parse(
+      readRow(getSQLiteService().getDatabase()).payload,
+    ).body as SerializedCampaign['body'];
+    expect(finances.balance).toBe(2_500_000);
+    expect(finances.transactions).toStrictEqual([
+      expect.objectContaining({
+        id: `tx-journey-pay-${STORED_ID}`,
+        type: 'contract_payment',
+        amount: 1_500_000,
+      }),
+    ]);
+    const events = await readCampaignJournalEvents(journal, CAMPAIGN_ID);
+    expect(replayCampaignEvents(CAMPAIGN_ID, events).balance).toBe(2_500_000);
+    expect(events.filter(({ type }) => type === 'FundsChanged')).toHaveLength(
+      1,
+    );
+
+    const again = await run(acceptContract(STORED_ID), 'cmd-again');
+    expect(again.kind).not.toBe('committed');
+  });
+
   it('(a3) starts the contract on the day the company can be there, as the browser does', async () => {
     const stored = {
       ...offer(STORED_ID),
