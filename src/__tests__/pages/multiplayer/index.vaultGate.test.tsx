@@ -435,7 +435,7 @@ describe('MultiplayerHubPage without a password', () => {
       'POST /api/multiplayer/auth/token',
     ]);
   });
-  it('keeps renaming secondary and cancels without submitting a new name', async () => {
+  it('cancels without submitting a new name', async () => {
     render(<MultiplayerHubPage />);
     await screen.findByTestId('match-history');
     asked.length = 0;
@@ -447,7 +447,6 @@ describe('MultiplayerHubPage without a password', () => {
     expect(cancel).toHaveAttribute('type', 'button');
     const save = screen.getByRole('button', { name: 'Save Name' });
     expect(save).toHaveAttribute('type', 'submit');
-    expect(save).not.toHaveClass('bg-accent');
     fireEvent.click(cancel);
     expect(screen.getByRole('button', { name: 'Change Name' })).toHaveFocus();
     expect(asked).toEqual([]);

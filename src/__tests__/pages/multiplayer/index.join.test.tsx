@@ -47,6 +47,22 @@ it('identifies the source of each code and keeps both entries while moving betwe
   expect(screen.getByLabelText('Code')).toHaveValue('ABCD EFGH');
 });
 
+it('makes saving the only primary action while editing the device name', () => {
+  const { container } = renderHub();
+  const primary = () => [...container.querySelectorAll('button.bg-accent')];
+  fireEvent.click(screen.getByRole('button', { name: 'Change Name' }));
+  expect(primary()).toEqual([
+    screen.getByRole('button', { name: 'Save Name' }),
+  ]);
+  expect(
+    screen.getByLabelText('Name on This Device'),
+  ).toHaveAccessibleDescription(/default name.*names you typed/i);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(primary()).toEqual([
+    screen.getByRole('button', { name: 'Join Match' }),
+  ]);
+});
+
 it.each([false, true])(
   'highlights only the next step when asksPassword is %s',
   (locked) => {

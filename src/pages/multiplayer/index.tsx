@@ -73,6 +73,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
   const router = useRouter();
   const [tokenState, setTokenState] = usePlayerSession();
   const [nameRevision, setNameRevision] = useState(0);
+  const [editingName, setEditingName] = useState(false);
   // A manual Join or Create may still be waiting when a rename signs us in again.
   const latest = useRef({ revision: 0, auth: tokenState });
   const remember = useCallback(
@@ -270,6 +271,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 md:mb-5">
         {asksPassword === false && (
           <DeviceName
+            onEditingChange={setEditingName}
             onRenamed={() => {
               latest.current = { revision: nameRevision + 1, auth: null };
               setTokenState(null);
@@ -374,7 +376,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
               onSubmit={handleJoin}
               busy={busy.join}
               error={errorOf('join')}
-              secondary={showSignIn || !!createdRoom}
+              secondary={showSignIn || editingName || !!createdRoom}
             />
           </section>
           <section className="border-border-theme-subtle mt-5 border-t pt-5">
@@ -402,7 +404,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
               </p>
               <Notice>{errorOf('create')}</Notice>
               <Button
-                variant={showSignIn ? 'secondary' : 'primary'}
+                variant={showSignIn || editingName ? 'secondary' : 'primary'}
                 fullWidth
                 aria-describedby="created-room"
                 disabled={waitingForSignIn || busy.create}
