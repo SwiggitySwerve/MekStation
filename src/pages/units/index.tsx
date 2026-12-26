@@ -115,7 +115,7 @@ export default function CustomUnitsListPage(): React.ReactElement {
   const [currentPage, setCurrentPage] = useState(1);
   const [viewMode, setViewMode] = useState<ViewMode>('table');
   const [showFilters, setShowFilters] = useState(false);
-  const [filters, setFilters] = useAddressFilters(EMPTY_FILTERS);
+  const [filters, setFilters] = useAddressFilters(EMPTY_FILTERS, '/units');
   const [selectedIds, setSelectedIds] = useState(NO_SELECTION);
   /** The designs of the chosen folder view; null shows all of them. */
   const [folderIds, setFolderIds] = useState<ReadonlySet<string> | null>(null);

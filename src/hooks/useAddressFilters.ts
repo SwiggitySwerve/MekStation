@@ -19,13 +19,25 @@ function filtersOf<T extends Filters<T>>(query: Query, empty: T): T {
   return found;
 }
 
+/** Each list's address with its filters, by the address without them. */
+const lastAddresses = new Map<string, string>();
+
+/**
+ * The address of a list with the filters it was last left with, for a link that
+ * leads back to it. After a full page load it is the plain address again.
+ */
+export const lastListAddress = (list: string): string =>
+  lastAddresses.get(list) ?? list;
+
 /**
  * The filters of a list, kept in the page address, so going back to the list
  * finds them again. The keys of `empty` belong to the filters; the rest of the
- * address stays as it is. `empty` must be the same object on every render.
+ * address stays as it is. `empty` must be the same object on every render, and
+ * `list` is the address of the list without filters, for `lastListAddress`.
  */
 export function useAddressFilters<T extends Filters<T>>(
   empty: T,
+  list: string,
 ): [T, Dispatch<SetStateAction<T>>] {
   const router = useRouter();
   const { isReady, query } = router;
@@ -53,6 +65,14 @@ export function useAddressFilters<T extends Filters<T>>(
       scroll: false,
     });
   }, [read, query, filters, empty, router]);
+
+  useEffect(() => {
+    if (!read) return;
+    const set = keysOf(empty).filter((key) => filters[key]);
+    const search = new URLSearchParams(set.map((key) => [key, filters[key]]));
+    const join = list.includes('?') ? '&' : '?';
+    lastAddresses.set(list, set.length > 0 ? `${list}${join}${search}` : list);
+  }, [read, filters, empty, list]);
 
   return [filters, setFilters];
 }

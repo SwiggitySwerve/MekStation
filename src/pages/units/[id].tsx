@@ -27,6 +27,7 @@ import {
   VersionHistoryOutcome,
   VersionHistoryViewNotice,
 } from '@/components/units/VersionHistoryViewNotice';
+import { lastListAddress } from '@/hooks/useAddressFilters';
 import { buildDesignCompareHref } from '@/pages-modules/compare/designCompareRoute';
 import {
   parseUnitFields,
@@ -135,6 +136,7 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
     };
   }, [id]);
 
+  const listHref = lastListAddress('/units');
   const currentHref = `/units/${encodeURIComponent(id)}`;
   /** Shows the newest saved version, on the page's plain address. */
   const reloadAfterRestore = async () => {
@@ -158,7 +160,7 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
       <PageError
         title="Error Loading Unit"
         message={noAnswer}
-        backLink="/units"
+        backLink={listHref}
         backLabel="Back to My Units"
       />
     );
@@ -173,7 +175,7 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
       <PageError
         title="Unit Not Found"
         message={error ?? NOT_IN_LIBRARY}
-        backLink="/units"
+        backLink={listHref}
         backLabel="Back to My Units"
       />
     );
@@ -189,7 +191,7 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
 
   const breadcrumbs = [
     { label: 'Home', href: '/' },
-    { label: 'My Units', href: '/units' },
+    { label: 'My Units', href: listHref },
     { label: unitName },
   ];
 
@@ -221,7 +223,7 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
           </div>
         )
       }
-      backLink="/units"
+      backLink={listHref}
       backLabel="Back to My Units"
       breadcrumbs={breadcrumbs}
     >

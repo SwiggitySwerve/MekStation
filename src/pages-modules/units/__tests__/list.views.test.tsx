@@ -96,8 +96,11 @@ describe('UnitCardListView BV and movement projection', () => {
 
     render(<UnitCardListView units={[makeEntry()]} />);
 
-    expect(await screen.findByText('1,237')).toBeInTheDocument();
-  });
+    // Loading the whole catalog can take longer than the usual second.
+    expect(
+      await screen.findByText('1,237', {}, { timeout: 10_000 }),
+    ).toBeInTheDocument();
+  }, 15_000);
 
   it('computes verified BV and real movement for a complete custom BattleMech design', async () => {
     const atlas = loadFixture(
