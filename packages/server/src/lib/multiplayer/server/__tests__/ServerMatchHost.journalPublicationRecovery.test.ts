@@ -23,11 +23,11 @@ import { MembershipSourceUnavailableError } from '@/lib/multiplayer/server/autho
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { GameEventType } from '@/types/gameplay';
 import { HEARTBEAT_INTERVAL_MS } from '@/types/multiplayer/Protocol';
-
-import type { ISentIntent } from './warmReconnectWire.test-helpers';
+import { logger } from '@/utils/logger';
 
 import * as opponent from '../CoopOpponentDriver';
 import { recoverActiveMatches } from '../MatchRecovery';
+import { CrewBattle, CREW_MATCH } from './coopUnitControl.test-helpers';
 import { historyOf, joinObserver } from './generationRecovery.test-helpers';
 import { createHostedTurnDriver } from './hostedRecoveryTurn.test-helpers';
 import {
@@ -40,6 +40,7 @@ import {
 } from './recoveryDuel.test-helpers';
 import {
   installWarmReconnectEnvironment,
+  installWarmReconnectTimers,
   untilHostIdle,
 } from './warmReconnectEnvironment.test-helpers';
 import {
@@ -51,6 +52,10 @@ import {
   seatHost,
 } from './warmReconnectMatch.test-helpers';
 import { journalRevision } from './warmReconnectStorage.test-helpers';
+import {
+  createWarmReconnectWire,
+  type ISentIntent,
+} from './warmReconnectWire.test-helpers';
 
 // Keep the production driver. Copy SWC's read-only exports so the test can
 // observe when a healed command gives the opponent another turn.
@@ -70,16 +75,86 @@ installWarmReconnectEnvironment();
 
 jest.setTimeout(60000);
 
+it('keeps the final team vote private and pending across a reconnect during a journal outage', async () => {
+  installWarmReconnectTimers();
+  const battle = await CrewBattle.open({
+    teams: true,
+    authority: true,
+    neverJoined: ['rival'],
+  });
+  const { store, host } = battle;
+  const voter = createWarmReconnectWire(host, {
+    matchId: CREW_MATCH,
+    playerId: 'rival',
+    token: 'test-guest-token',
+  });
+  try {
+    await voter.join();
+    expect(
+      await battle.order('guest', {
+        kind: 'Concede',
+        side: 'opponent',
+        proposalOnly: true,
+      }),
+    ).toEqual([]);
+    const original = issueLostOrder(voter, 'Concede');
+    const forward = (order: ISentIntent) =>
+      host.handleIntent(order, voter.latest().connectionKey, 'rival', 'socket');
+    const warning = jest.spyOn(logger, 'warn');
+    const offline = jest
+      .spyOn(store, 'isCapabilityDbAvailable')
+      .mockReturnValue(false);
+    try {
+      expect(await forward(original)).toMatchObject([
+        {
+          code: 'STORE_FAILURE',
+          recoveryAction: 'retry-committed-order',
+          intentId: original.intentId,
+        },
+      ]);
+      voter.drop();
+      await untilHostIdle(host);
+      await voter.resume();
+    } finally {
+      offline.mockRestore();
+    }
+    expect(JSON.stringify(warning.mock.calls)).not.toContain(original.intentId);
+    expect(voter.client.lifecycle().pendingIntentCount).toBe(1);
+    expect(voter.sentIntents()).toEqual([original]);
+    const saved = await store.getEvents(CREW_MATCH);
+    expect(saved.at(-1)?.type).toBe(GameEventType.GameEnded);
+    jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+    expect(voter.sentIntents()).toEqual([original, original]);
+    await forward(voter.sentIntents()[1]);
+    expect(voter.client.lifecycle().pendingIntentCount).toBe(0);
+    expect(await store.getEvents(CREW_MATCH)).toEqual(saved);
+    expect(host.getSessionForTests().events).toHaveLength(saved.length);
+    expect(journalRevision(CREW_MATCH)).toBe(saved.length);
+    expect((await store.getMatchMeta(CREW_MATCH)).status).toBe('completed');
+  } finally {
+    voter.close();
+    await untilHostIdle(host);
+    jest.useRealTimers();
+    await battle.dispose();
+    jest.restoreAllMocks();
+  }
+});
+
 describe('ServerMatchHost stream generation across rewinds', () => {
-  it.each([false, true])(
-    'retains a committed order on the live client until the journal returns (replacement = %s)',
-    async (replace) => {
+  it.each([
+    ['AdvancePhase', false],
+    ['AdvancePhase', true],
+    ['Concede', false],
+    ['Concede', true],
+  ] as const)(
+    'retains a committed %s on the live client until the journal returns (replacement = %s)',
+    async (kind, replace) => {
       await withDuel(async ({ files, host, targetRevision, openGuest }) => {
         const store = files.store();
         if (replace) await commitRewind(store, host, targetRevision);
         const guest = await openGuest();
         const before = await store.getEvents(MATCH_ID);
-        const original = issueLostOrder(guest, 'AdvancePhase');
+        const original = issueLostOrder(guest, kind);
         const forward = (order: ISentIntent) =>
           host.handleIntent(order, guest.latest().connectionKey, GUEST);
         const offline = jest
@@ -127,6 +202,11 @@ describe('ServerMatchHost stream generation across rewinds', () => {
         expect(await counts(store, host)).toEqual(agreeing(committed.length));
         jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
         expect(guest.sentIntents()).toHaveLength(3);
+        if (kind === 'Concede') {
+          expect(committed.at(-1)?.type).toBe(GameEventType.GameEnded);
+          expect((await store.getMatchMeta(MATCH_ID)).status).toBe('completed');
+          return;
+        }
         await createHostedTurnDriver(MATCH_ID).step(host, 'after-live-heal');
         const advanced = await store.getEvents(MATCH_ID);
         expect(advanced.length).toBeGreaterThan(committed.length);

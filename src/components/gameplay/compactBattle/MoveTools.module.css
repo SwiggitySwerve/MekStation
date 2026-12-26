@@ -107,6 +107,16 @@ section.strip[data-battle-panel='orders'] {
     bottom: max(var(--edge), env(safe-area-inset-bottom));
   }
 }
+@container battle (width >= 820px) and (orientation: landscape) {
+  /* Facing and the opening Move or Pass action occupy four tool slots,
+     including the separate Pass button on desktop. */
+  section.strip[data-battle-panel='orders']:has(
+      [data-composer-next-step='plot-or-stay']
+    ) {
+    --order-rows: 4;
+    --pass-space: 0px;
+  }
+}
 section[data-battle-panel='checks']:has(.checks) {
   left: auto;
   right: calc(var(--panel-right) + 48px);

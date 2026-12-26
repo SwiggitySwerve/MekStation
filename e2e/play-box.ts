@@ -182,6 +182,7 @@ async function run() {
   if (process.env.PLAY_BOX_DELAY_A === '1') delayGuestA();
   if (hidden) await playHidden(players, record);
   else {
+    const earlyReturn = scenario === 'grace-return';
     const standIn = ['standin', 'link90', 'link300'].includes(scenario);
     async function resumeHost(before: ReturnType<typeof record>) {
       const lobby = host.url();
@@ -243,19 +244,54 @@ async function run() {
       console.log('PROOF both guests resumed, no code, device host', device);
     }
     async function disconnectGuest(before: ReturnType<typeof record>) {
+      const pause = host.getByTestId('match-pause-overlay');
+      const opponentPause = phone.getByTestId('match-pause-overlay');
+      const choices = pause.getByRole('button', { name: /For Robin$/ });
+      const takeOver = pause.getByRole('button', {
+        name: 'Take Over For Robin',
+        exact: true,
+      });
       const started = performance.now();
+      let noticed = 0;
       connect(false);
       try {
-        if (scenario === 'link10')
+        if (scenario === 'link10') {
           await new Promise((r) => setTimeout(r, 10000));
-        else {
-          await expect(host.getByTestId('match-pause-overlay')).toBeVisible({
-            timeout: 120000,
-          });
+          await expect(pause).toHaveCount(0);
+        } else {
+          await pause.waitFor({ state: 'visible', timeout: 120000 });
+          noticed = performance.now();
           console.log(
             'PROOF host noticed after ms',
-            Math.round(performance.now() - started),
+            Math.round(noticed - started),
           );
+          await expect(pause).toContainText(
+            'Robin lost the connection. After 20 seconds, you can choose a substitute or keep waiting.',
+          );
+          await expect(choices).toHaveCount(0);
+          await expect(opponentPause).toBeVisible();
+          await expect(
+            opponentPause.getByRole('button', { name: /For Robin$/ }),
+          ).toHaveCount(0);
+          expect(record()).toEqual(before);
+        }
+        if (standIn) {
+          // The server clock starts on socket loss, before the pause can render.
+          // awayWaits.test.ts checks the exact boundary on a controlled clock.
+          await choices.first().waitFor({ state: 'visible', timeout: 40000 });
+          const offered = performance.now();
+          console.log(
+            'PROOF first substitute choice after visible pause ms',
+            Math.round(offered - noticed),
+          );
+          expect(offered - noticed).toBeGreaterThanOrEqual(19000);
+          await expect(takeOver).toBeEnabled();
+          await expect(
+            pause.getByRole('button', {
+              name: 'Let The Computer Play For Robin',
+              exact: true,
+            }),
+          ).toBeEnabled();
           const duration =
             scenario === 'link90' ? 90000 : scenario === 'link300' ? 300000 : 0;
           await new Promise((r) =>
@@ -265,21 +301,31 @@ async function run() {
             ),
           );
           expect(record()).toEqual(before);
-          await host
-            .getByRole('button', { name: 'Take Over For Robin' })
-            .click();
+          await expect(pause).toBeVisible();
+          await expect(opponentPause).toBeVisible();
+          await expect(
+            opponentPause.getByRole('button', { name: /For Robin$/ }),
+          ).toHaveCount(0);
+          await takeOver.click();
           await expect(host.getByTestId('unit-control-notice')).toContainText(
-            'Robin is away',
+            'Robin is away. You now command',
+          );
+          await expect(host.getByTestId('unit-control-notice')).toContainText(
+            'until the next phase after they return.',
           );
           await expect(pass(host)).toBeEnabled();
         }
         if (standIn) {
           const changes = record().slice(before.length);
           expect(changes).toHaveLength(2);
+          expect(new Set(changes.map((e) => e.actorId)).size).toBe(2);
+          expect(record().slice(0, before.length)).toEqual(before);
           for (const change of changes)
             expect(change).toMatchObject({
               type: 'unit_control_changed',
+              phase: 'movement',
               payload: {
+                unitId: change.actorId,
                 reason: 'owner-disconnected',
                 ownerPlayerId: original[2].occupant.playerId,
                 controllerPlayerId: original[0].occupant.playerId,
@@ -294,12 +340,35 @@ async function run() {
       } finally {
         connect(true);
       }
+      if (earlyReturn) {
+        // A fresh connection avoids waiting for the old TCP retransmission timer.
+        const url = game.url();
+        const response = await game.reload({
+          waitUntil: 'domcontentloaded',
+          timeout: 15000,
+        });
+        expect(response?.status()).toBe(200);
+        expect(game.url()).toBe(url);
+        await expect(pause).toHaveCount(0, { timeout: 15000 });
+        const elapsed = performance.now() - noticed;
+        expect(elapsed).toBeLessThan(20000);
+        await expect(opponentPause).toHaveCount(0);
+        await expect(pass(game)).toBeEnabled();
+        expect(record()).toEqual(before);
+        expect(seats(match.matchId)).toEqual(original);
+        console.log(
+          'PROOF resumed in grace without a substitute ms',
+          Math.round(elapsed),
+        );
+      }
       if (standIn) {
         await expect(game.getByTestId('unit-control-notice')).toContainText(
-          'You take over again',
+          /You regain .+ and .+ next phase\./,
           { timeout: 60000 },
         );
         await expect(pass(game)).toHaveCount(0);
+        await expect(pass(host)).toBeEnabled();
+        expect(record().slice(before.length)).toHaveLength(2);
       }
     }
     let interrupted = false;
@@ -338,7 +407,7 @@ async function run() {
           before.map((e) => e.id),
         );
         if (scenario === 'restart' || requireResume) await resumeHost(before);
-        if (scenario === 'link10' || standIn) {
+        if (scenario === 'link10' || earlyReturn || standIn) {
           await disconnectGuest(before);
           if (standIn) continue;
         }
@@ -378,42 +447,49 @@ async function run() {
       if (next.choosing) {
         await waitForActivationChange(pending, () => pendingUnits(actor));
       } else await waitForTurnUpdate(players, phase, label);
-      if (
-        interrupted &&
-        record().some(
-          (e) =>
-            e.type === 'phase_changed' && e.payload.fromPhase === 'movement',
-        )
-      ) {
+      const phaseEvents = interrupted ? record() : [];
+      const boundary = phaseEvents.findIndex(
+        (e) => e.type === 'phase_changed' && e.payload.fromPhase === 'movement',
+      );
+      if (boundary >= 0) {
         if (standIn) {
           await expect(game.getByTestId('unit-control-notice')).toContainText(
             'Welcome back. You command',
             { timeout: 20000 },
           );
-          const changes = record().filter(
-            (e) => e.type === 'unit_control_changed',
-          );
+          const rows = record();
+          const changes = rows.filter((e) => e.type === 'unit_control_changed');
           expect(changes).toHaveLength(4);
           const taken = changes
             .slice(0, 2)
             .map((e) => e.actorId)
             .sort();
           const returned = changes.slice(2);
+          expect(boundary).toBeGreaterThan(0);
+          expect(rows[boundary].payload.toPhase).toBe('weapon_attack');
+          expect(rows.slice(boundary + 1, boundary + 3)).toEqual(returned);
           expect(returned.map((e) => e.actorId).sort()).toEqual(taken);
-          for (const change of returned)
+          for (const change of returned) {
+            expect(change.phase).toBe('weapon_attack');
             expect(change.payload).toMatchObject({
+              unitId: change.actorId,
               reason: 'owner-returned',
               ownerPlayerId: original[2].occupant.playerId,
               controllerPlayerId: original[2].occupant.playerId,
             });
+          }
           console.log('PROOF handed back', returned);
         }
+        if (earlyReturn || scenario === 'link10')
+          expect(
+            phaseEvents.filter((e) => e.type === 'unit_control_changed'),
+          ).toHaveLength(0);
         if (other) {
           expect(other.record()).toEqual(untouched);
           expect(seats(other.match.matchId)).toEqual(other.original);
           console.log('PROOF other battle unchanged');
         }
-        const locks = record().filter((e) => e.type === 'movement_locked');
+        const locks = phaseEvents.filter((e) => e.type === 'movement_locked');
         expect(locks).toHaveLength(6);
         expect(new Set(locks.map((e) => e.actorId)).size).toBe(6);
         expect(seats(match.matchId)).toEqual(original);

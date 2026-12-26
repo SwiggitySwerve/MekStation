@@ -224,10 +224,13 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
     <BattleSurface.Provider
       value={{
         ...surface,
+        dismissDetails: panel === 'details' ? dismiss : undefined,
         ...shots,
         hud,
         desktop: !compact,
         gmTools: view.shellMode === 'gm',
+        spectating:
+          !!view.serverBattle?.watching && !view.serverBattle.detailsAction,
         serverMode: view.serverBattle?.mode,
         finished: finished
           ? { sideNames: view.serverBattle?.sideNames }

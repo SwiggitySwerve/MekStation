@@ -1459,7 +1459,7 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
   });
 
   it.each(['teammate', 'opponent'])(
-    'puts one rejoin control with the %s wait, ahead of the substitute choice',
+    'puts one rejoin control with the %s wait, after the substitute choice',
     async (role) => {
       const server = global.fetch;
       global.fetch = jest.fn(async (input: RequestInfo | URL) =>
@@ -1493,7 +1493,7 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
       expect(overlay).toContainElement(door);
       expect(screen.getAllByTestId('home-door-control')).toHaveLength(1);
       expect(overlay).toHaveTextContent(
-        /Waiting for Guest to come back.*Help Friends Rejoin.*Let The Computer Play For Guest/,
+        /Waiting for Guest to come back.*Let The Computer Play For Guest.*Help Friends Rejoin/,
       );
       if (role === 'teammate')
         expect(
@@ -1502,12 +1502,14 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
       expect(overlay).toHaveTextContent(
         'Guest regains control next phase after returning.',
       );
-      expect(overlay).toHaveTextContent('Battle controls are paused');
+      expect(overlay).toHaveAccessibleName('Match Paused');
       expect(overlay).not.toHaveTextContent('Controls are disabled');
       expect(overlay).toHaveTextContent(/no time limit.*nobody loses/);
-      expect([...overlay.querySelectorAll('button.bg-accent')]).toEqual([
-        within(door).getByRole('button', { name: 'Let Friends Back In' }),
-      ]);
+      const reopen = within(door).getByRole('button', {
+        name: 'Let Friends Back In',
+      });
+      expect(reopen).toBeVisible();
+      expect(reopen).not.toHaveClass('bg-accent');
     },
   );
 

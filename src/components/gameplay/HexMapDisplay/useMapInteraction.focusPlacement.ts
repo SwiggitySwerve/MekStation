@@ -50,18 +50,55 @@ export function cameraHexCenter(
   return layers.tabletop ? { x: p.x, y: p.y - layers.tabletop.lift(hex) } : p;
 }
 
+export function isDestination(hex: ICameraFitHex): boolean {
+  return hex.fitRole === CameraFitRole.Destination;
+}
+
+const controlClearance = (scale: number) => HEX_SIZE * scale + 3;
+
+function clearsControls(
+  x: number,
+  y: number,
+  pad: number,
+  insets: readonly ViewportFrame[],
+): boolean {
+  return insets.every(
+    (r) =>
+      r.width <= 0 ||
+      r.height <= 0 ||
+      x + pad < r.x ||
+      x - pad > r.x + r.width ||
+      y + pad < r.y ||
+      y - pad > r.y + r.height,
+  );
+}
+
 export function clipsDestination(
   destinations: readonly IHexCoordinate[],
   layers: CameraLayerProjection,
   visible: ViewportFrame,
+  {
+    viewport,
+    insets = [],
+  }: {
+    readonly viewport: { readonly width: number };
+    readonly insets?: readonly ViewportFrame[];
+  },
 ): boolean {
+  const scale = viewport.width / visible.width;
   return destinations.some((hex) => {
     const { x, y } = cameraHexCenter(hex, layers);
     return (
       x < visible.x + HEX_SIZE ||
       x > visible.x + visible.width - HEX_SIZE ||
       y < visible.y + HEX_SIZE ||
-      y > visible.y + visible.height - HEX_SIZE
+      y > visible.y + visible.height - HEX_SIZE ||
+      !clearsControls(
+        (x - visible.x) * scale,
+        (y - visible.y) * scale,
+        controlClearance(scale),
+        insets,
+      )
     );
   });
 }
@@ -122,19 +159,11 @@ export function focusPlacement({
     Math.abs(preferred.y) <= roomY
   )
     offsets.unshift(preferred);
-  const pad = Math.max(minimumClearance, HEX_SIZE * scale + 3);
+  const pad = Math.max(minimumClearance, controlClearance(scale));
   const clear = (offset: CameraPoint) => (point: CameraPoint) => {
     const x = viewport.width / 2 + (point.x - centerX) * scale + offset.x;
     const y = viewport.height / 2 + (point.y - centerY) * scale + offset.y;
-    return insets.every(
-      (r) =>
-        r.width <= 0 ||
-        r.height <= 0 ||
-        x + pad < r.x ||
-        x - pad > r.x + r.width ||
-        y + pad < r.y ||
-        y - pad > r.y + r.height,
-    );
+    return clearsControls(x, y, pad, insets);
   };
   return (
     offsets.find(

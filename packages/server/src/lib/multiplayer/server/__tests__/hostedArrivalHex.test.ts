@@ -104,7 +104,7 @@ it('takes the order from the player of the unit, or who stands in', async () => 
   expect(refusals(await battle.pass('ally', 'unit-ally'))).toHaveLength(1);
   expect(battle.state.reinforcements?.['unit-ally']).not.toHaveProperty('hex');
 
-  await battle.drop('ally');
+  await battle.away('ally');
   const takeOver = { kind: 'TakeOver', slotId: 'alpha-2' } as const;
   expect(refusals(await battle.order('host', takeOver))).toEqual([]);
   expect(await send('host')).toEqual([]);
