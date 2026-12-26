@@ -313,8 +313,8 @@ export interface IMechToken extends IUnitTokenBase {
   /** Is this a Land-Air 'Mech? Feeds sprite selection. */
   readonly isLAM?: boolean;
   /**
-   * Per-location armor+structure state for the tabletop damage pip ring and
-   * the smoke over destroyed locations. When absent, neither is drawn.
+   * Per-location armor+structure state for the damage pip ring and the smoke
+   * over destroyed locations. When absent, neither is drawn.
    */
   readonly armorPipState?: ArmorPipState;
 }

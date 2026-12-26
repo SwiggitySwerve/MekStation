@@ -7,9 +7,9 @@
  *   - quad:           6 pip groups → Head, CT, Front-Left, Front-Right,
  *                      Rear-Left, Rear-Right.
  *
- * The pips ride a hexagonal track inside the unit's own flat-top hex. The
- * vertical axis stays clear: the head sits at 1 and the centre torso at 7
- * o'clock.
+ * The pips ride a hexagonal track inside the unit's own flat-top hex, and the
+ * vertical axis stays clear: the side marker owns 12 o'clock and the
+ * designation owns 6 o'clock, so the head sits at 1 and the centre torso at 7.
  *
  * Each pip group is ONE dot; state controls fill/outline/pattern. This
  * keeps the ring legible at 80% hex diameter (~64px total) where 3 sub-
@@ -79,8 +79,9 @@ function onPipTrack(clockDeg: number): { x: number; y: number } {
 /**
  * Biped pip positions, clockwise from the head. Limbs and torsos are mirrored
  * pairs at 2/10, 3/9 and 4/8 o'clock; the head (1 o'clock) and centre torso
- * (7 o'clock) step off the vertical axis. The ring's <g> scales these viewBox
- * units to token-local units by `MECH_SPRITE_VIEWBOX_SCALE`.
+ * (7 o'clock) step off the vertical axis to clear the side marker and the
+ * designation. The ring's <g> scales these viewBox units to token-local units
+ * by `MECH_SPRITE_VIEWBOX_SCALE`.
  */
 const BIPED_POSITIONS: Readonly<
   Record<BipedPipLocation, { x: number; y: number }>

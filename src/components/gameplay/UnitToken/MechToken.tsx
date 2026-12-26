@@ -7,8 +7,8 @@
  *   - `MechSprite` — resolves the right archetype × weight silhouette,
  *     rotates it to match `token.facing`, applies side tint + selection ring
  *     + colorblind-safe shape overlay.
- *   - `ArmorPipRing` — in tabletop mode only, draws 6 or 8 pip dots around
- *     the miniature that encode per-location armor / structure state.
+ *   - `ArmorPipRing` — draws 6 or 8 pip dots around the unit that encode
+ *     per-location armor / structure state, where the token carries it.
  *
  * We preserve the existing Phase-1 contract: this component emits
  * token-local SVG children inside the parent `<g transform="translate(x,y)">`,
@@ -168,7 +168,7 @@ export const MechToken = React.memo(function MechToken({
         />
       )}
 
-      {/* Under the sprite, so it never hides the silhouette. */}
+      {/* Under the pips and sprite, so it never hides armour state. */}
       {!tabletop && !isDestroyed && (
         <FrontMarker
           points={tokenFrontPoints(HEX_SIZE * 0.88, HEX_SIZE * 0.55)}
@@ -176,10 +176,10 @@ export const MechToken = React.memo(function MechToken({
         />
       )}
 
-      {/* Armor pip ring — painted under the miniature, so it sits above the
-          dots. Only tabletop draws it, and only for a token that carries
-          damage data. */}
-      {tabletop && token.armorPipState !== undefined && (
+      {/* Armor pip ring — painted under the unit, so the unit sits above the
+          dots. A token without damage data gets none: a ring would claim an
+          undamaged unit that nothing reported. */}
+      {token.armorPipState !== undefined && (
         <ArmorPipRing state={token.armorPipState} patternKey={token.unitId} />
       )}
 
@@ -193,6 +193,7 @@ export const MechToken = React.memo(function MechToken({
         <>
           {/* Main silhouette (+ selection ring + colorblind shape overlay). */}
           <MechSprite token={token} isSelected={token.isSelected} />
+          {/* On the sprite and inside the pips, so it hides no armour. */}
           {!isDestroyed && token.secondaryFacing !== undefined && (
             <TorsoMarker
               tip={HEX_SIZE * 0.62}
@@ -224,7 +225,8 @@ export const MechToken = React.memo(function MechToken({
  */
 function renderDesignation(designation: string): React.ReactElement {
   const fontSize = 10;
-  // Squeeze long designations into the central 24 map units.
+  // Reserve the central 24 map units for the letters. The halo then clears
+  // the centre-torso pip at seven o'clock.
   const textLength =
     designation.length >= 3
       ? Math.min(HEX_SIZE * 0.6, designation.length * fontSize * 0.75)

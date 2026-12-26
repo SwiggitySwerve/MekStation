@@ -1,7 +1,7 @@
 /**
- * Tabletop armour pips show only projected damage data. The live map adapter
- * (`unitStateToToken`) supplies no `armorPipState`, so its tokens draw no ring.
- * Supplied states draw exactly on tabletop; the flat map draws none.
+ * Armour pips show only projected damage data, in every map view. The live map
+ * adapter (`unitStateToToken`) supplies no `armorPipState`, so its tokens draw
+ * no ring; a supplied state draws exactly.
  */
 
 import { render } from '@testing-library/react';
@@ -154,11 +154,21 @@ describe('MechToken tabletop armour pips', () => {
     expect(states.every((s) => s === 'full')).toBe(true);
   });
 
-  it('draws no pip ring outside tabletop, supplied state or not', () => {
-    for (const armorPipState of [undefined, SUPPLIED_STATE]) {
-      const c = draw(false, { ...liveAdapterToken(), armorPipState });
-      expect(c.querySelector('[data-testid="mech-sprite"]')).not.toBeNull();
-      expect(c.querySelector('[data-pip-state]')).toBeNull();
-    }
+  it('draws a ring on the flat map only for a token with a state', () => {
+    const token = liveAdapterToken();
+    const without = draw(false, token);
+    expect(without.querySelector('[data-testid="mech-sprite"]')).not.toBeNull();
+    expect(without.querySelector('[data-testid="armor-pip-ring"]')).toBeNull();
+
+    const damaged = draw(false, { ...token, armorPipState: SUPPLIED_STATE });
+    expect(pipStates(damaged)).toEqual({
+      head: 'full',
+      centerTorso: 'partial',
+      leftTorso: 'structure',
+      rightTorso: 'destroyed',
+      leftArm: 'full',
+      rightArm: 'partial',
+      rightLeg: 'full',
+    });
   });
 });
