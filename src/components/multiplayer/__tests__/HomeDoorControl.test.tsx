@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
+import { HOME_DOOR_LINGER_MINUTES } from '@/lib/multiplayer/homeDoorStatus';
+
 import { HomeDoorControl } from '../HomeDoorControl';
 import { HomeNetworkSelect } from '../HomeNetworkSelect';
 
@@ -199,7 +201,9 @@ it('asks which network when there are several, then shows the code', async () =>
       body: JSON.stringify({ address: '192.168.1.20', matchId: 'match-1' }),
     }),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Turn Off' }));
+  const stop = screen.getByRole('button', { name: 'Turn Off' });
+  expect(stop).not.toHaveClass('text-danger');
+  fireEvent.click(stop);
   await waitFor(() =>
     expect(screen.queryByText('ABCD EFGH')).not.toBeInTheDocument(),
   );
@@ -251,6 +255,7 @@ it.each([true, false])(
     expect(panel).toHaveTextContent(
       /same browser.*share the address and invitation code only if asked/i,
     );
+    expect(panel).toHaveTextContent(/local room code.*only on this computer/i);
     expect(screen.getByText('Address')).toHaveTextContent(openState.status.url);
     expect(screen.getByText('Invitation Code')).toHaveTextContent('ABCD EFGH');
     const guests = screen.getByText(
@@ -258,8 +263,12 @@ it.each([true, false])(
     );
     expect(guests).toHaveClass('basis-full');
     const stop = screen.getByRole('button', { name: 'Turn Off' });
+    expect(stop).toHaveClass('text-danger', 'bg-transparent');
     expect(stop).toHaveAccessibleDescription(
       /disconnects guests using this address/i,
+    );
+    expect(screen.getByText(/turning off disconnects/i)).toAppearBefore(
+      screen.getByText(/share the address and invitation code/i),
     );
     fireEvent.click(stop);
     await waitFor(() =>
@@ -352,22 +361,20 @@ describe('while the board waits for a friend', () => {
 
   it('keeps the shared network and new code instructions with the selected address', async () => {
     render(waiting());
-    const help = await screen.findByText('Help Friends Rejoin');
+    await screen.findByRole('heading', { name: 'Help Friends Rejoin' });
     const start = screen.getByRole('button', { name: 'Let Friends Back In' });
     expect(start).toBeVisible();
     expect(start).toBeDisabled();
     expect(start).toHaveAccessibleDescription(/network.*friends.*new code/i);
-    expect(screen.getByText('Home Network')).toBeVisible();
+    expect(screen.getByText('Home Network Closed')).toBeVisible();
+    expect(start.closest('details')).toBeNull();
+    expect(screen.getByText(/reopen .*network/i)).toAppearBefore(start);
     fireEvent.change(screen.getByRole('combobox', { name: 'Network' }), {
       target: { value: addresses[1]!.address },
     });
     expect(start).toBeEnabled();
     expect(start).toHaveClass('bg-accent');
     expect(start).toHaveAccessibleDescription(/friends.*network.*new code/i);
-    fireEvent.click(help);
-    expect(start).not.toBeVisible();
-    expect(screen.getByText('Home Network Closed')).toBeVisible();
-    fireEvent.click(help);
     expect(screen.getByLabelText('Network')).toHaveValue(addresses[1]!.address);
     fireEvent.click(start);
     expect(await screen.findByText('ABCD EFGH')).toBeVisible();
@@ -399,7 +406,27 @@ describe('while the board waits for a friend', () => {
     expect(start).toBeEnabled();
     expect(start).toHaveAccessibleDescription(/new code/);
     expect(screen.getByText(/192.168.1.20/)).toBeVisible();
+    expect(start.closest('details')).toBeNull();
+    expect(screen.getByText(/reopen .*network/i)).toAppearBefore(start);
     expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
+  it('warns that reopening will close the other game’s connection before the host acts', async () => {
+    current = {
+      addresses: addresses.slice(0, 1),
+      status: { ...openState.status, matchId: 'match-2' },
+    };
+    render(waiting());
+    const start = await screen.findByRole('button', {
+      name: 'Let Friends Back In',
+    });
+    expect(screen.getByText('Closed for This Game')).toBeVisible();
+    expect(screen.queryByText('Home Network Closed')).toBeNull();
+    const warning = screen.getByText(/still open for another game/i);
+    expect(warning).toBeVisible();
+    expect(warning).toAppearBefore(start);
+    expect(start).toHaveAccessibleDescription(/closes it there.*new code/i);
+    expect(screen.queryByText(openState.status.url)).toBeNull();
   });
 
   it('explains a missing address without offering a code', async () => {
@@ -459,14 +486,16 @@ it('while only designs are shared still offers to let a friend join', async () =
 it('tells the host when the connection closes with Turn Off beside it', async () => {
   current = openState;
   render(control({ status: 'completed' }));
-  expect(await screen.findByText(/closes by itself/i)).toBeVisible();
-  expect(screen.getByText('Still open.')).toBeVisible();
-  const stop = screen.getByRole('button', { name: 'Turn Off' });
-  expect(stop).toHaveAccessibleDescription(/still open.*closes by itself/i);
+  const stop = await screen.findByRole('button', { name: 'Turn Off' });
+  expect(screen.getByText('Home network is open.')).toBeVisible();
+  expect(stop).toHaveClass('text-danger', 'bg-transparent');
+  expect(stop).toHaveAccessibleDescription(
+    `Home network is open. Guest access closes automatically about ${HOME_DOOR_LINGER_MINUTES} minutes after the battle ends. Turn Off closes it now.`,
+  );
   expect(screen.queryByText('ABCD EFGH')).not.toBeInTheDocument();
   fireEvent.click(stop);
   await waitFor(() => expect(stop).not.toBeInTheDocument());
-  expect(screen.queryByText('Still open.')).toBeNull();
+  expect(screen.queryByText('Home network is open.')).toBeNull();
   expect(fetchMock).toHaveBeenCalledWith(
     '/api/multiplayer/home-door',
     expect.objectContaining({ method: 'DELETE' }),
@@ -485,6 +514,6 @@ it('distinguishes automatic closure from turning off shared designs after the ba
   expect(
     await screen.findByRole('button', { name: 'Turn Off' }),
   ).toHaveAccessibleDescription(
-    /shared designs stay available.*turning off also ends the link to 1 shared design/i,
+    `Home network is open. Battle access closes automatically about ${HOME_DOOR_LINGER_MINUTES} minutes after the battle ends. Shared designs stay available. Turning off also ends the link to 1 shared design.`,
   );
 });

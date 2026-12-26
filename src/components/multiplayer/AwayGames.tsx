@@ -36,117 +36,30 @@ const PRIORITY: Record<AwayGameState, number> = {
   finished: 3,
 };
 
-function gameStatus(state: AwayGameState): React.ReactElement {
-  switch (state) {
-    case 'following':
-      return (
-        <p className="text-emerald-400">
-          <LogSign icon="network" word="Connected." title="Connected" /> No code
-          needed.
-        </p>
-      );
-    case 'needs-code':
-      return (
-        <Notice tone="warning" title="Invitation Needed">
-          Ask the host for a new Home Network code for this game.
-        </Notice>
-      );
-    case 'away':
-      return (
-        <Notice tone="info" title="Waiting for the Host">
-          Your friend’s computer isn’t answering. Trying again automatically.
-        </Notice>
-      );
-    case 'finished':
-      return (
-        <p className="text-text-theme-secondary">
-          <LogSign icon="check-circle" word="Finished." title="Finished" /> The
-          battle is in your Replay Library.
-        </p>
-      );
-  }
-}
-
-interface ISavedGameProps {
-  readonly game: IAwayGame;
-  readonly primary: boolean;
-  readonly multiple: boolean;
-  readonly selectedId?: string;
-  readonly busy: boolean;
-  readonly onReturn: () => void;
-  readonly opening: boolean;
-  readonly error: string | null;
-}
-
-function SavedGame(props: ISavedGameProps): React.ReactElement {
-  const { game, multiple, selectedId } = props;
-  const description = useId();
-  const { state, savedBattles } = game;
-  const joined = new Date(game.joinedAt);
-  const enteringCode = selectedId === game.matchId && state === 'needs-code';
-  const action = state === 'following' ? 'Open the Game' : 'Enter Code';
-  const seat = state === 'following' ? 'as' : 'for';
-  return (
-    <li
-      data-testid={`away-game-${game.matchId}`}
-      className="space-y-2 py-3 [overflow-wrap:anywhere] first:pt-0 last:pb-0"
-    >
-      <div id={description} className="space-y-1">
-        <h3 className="text-text-theme-primary text-base font-semibold">
-          {state === 'finished' ? 'Played' : selectedId ? 'Saved' : 'Return'} as{' '}
-          {game.displayName}
-        </h3>
-        <p className="text-text-theme-secondary">
-          <KindSign kind={game.kind} /> Host at {game.address}
-        </p>
-        {multiple && Number.isFinite(joined.getTime()) && (
-          <p className="text-text-theme-secondary">
-            Joined{' '}
-            <time dateTime={game.joinedAt}>{joinTime.format(joined)}</time>
-          </p>
-        )}
-        {!enteringCode && gameStatus(state)}
-      </div>
-      {state !== 'finished' && savedBattles > 0 && (
-        <p className="text-text-theme-secondary">
-          {savedBattles} {savedBattles === 1 ? 'battle is' : 'battles are'} in
-          your Replay Library.
-        </p>
-      )}
-      {game.notice && (
-        <p className="text-text-theme-secondary">{game.notice}</p>
-      )}
-      {game.campaignKeptAt && (
-        <Link
-          prefetch={false}
-          href={`/multiplayer/joined/${encodeURIComponent(game.matchId)}`}
-          className={buttonClasses('secondary') + ' w-full'}
-          aria-describedby={description}
-        >
-          Read the Campaign
-        </Link>
-      )}
-      <Notice tone="warning">{props.error}</Notice>
-      {!enteringCode && (state === 'following' || state === 'needs-code') && (
-        <Button
-          className="scroll-mb-24"
-          type="button"
-          variant={props.primary ? 'primary' : 'secondary'}
-          fullWidth
-          disabled={props.busy}
-          aria-describedby={description}
-          onClick={props.onReturn}
-        >
-          {props.opening
-            ? 'Opening…'
-            : multiple
-              ? `${action} ${seat} ${game.displayName}`
-              : action}
-        </Button>
-      )}
-    </li>
-  );
-}
+const status: Record<AwayGameState, React.ReactElement> = {
+  following: (
+    <p className="text-emerald-400">
+      <LogSign icon="network" word="Connected." title="Connected" /> No code
+      needed.
+    </p>
+  ),
+  'needs-code': (
+    <Notice tone="warning" title="Invitation Needed">
+      Ask the host for a new Home Network code for this game.
+    </Notice>
+  ),
+  away: (
+    <Notice tone="info" title="Waiting for the Host">
+      Your friend’s computer isn’t answering. Trying again automatically.
+    </Notice>
+  ),
+  finished: (
+    <p className="text-text-theme-secondary">
+      <LogSign icon="check-circle" word="Finished." title="Finished" /> The
+      battle is in your Replay Library.
+    </p>
+  ),
+};
 
 async function ask<T>(body?: object): Promise<T> {
   const res = await fetch(URL_PATH, {
@@ -197,6 +110,7 @@ export function AwayGames({
   const form = { name: playName(deviceName), ...typed };
   const [returning, setReturning] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [retried, setRetried] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async (): Promise<void> => {
@@ -252,6 +166,7 @@ export function AwayGames({
         code: '',
         returnMatchId: game.matchId,
       });
+      setRetried(false);
       setEntry(game);
     }
   }
@@ -270,18 +185,33 @@ export function AwayGames({
   const formError = games.some((game) => game.matchId === returning)
     ? null
     : error;
-  const mismatch = formError === DIFFERENT_GAME ? selected : null;
-  const retry = mismatch ? `Retry as ${mismatch.displayName}` : null;
-  const result = formError ? 'home-error home-result' : 'home-result';
+  const mismatch = selected && formError === DIFFERENT_GAME;
+  const warning = retried ? 'Still a Different Game' : 'Check the Game';
+  const advice = form.code.trim()
+    ? 'Change the code only if the host gives you another.'
+    : 'Enter the current Home Network code.';
+  const source = selected
+    ? 'Check the address and use the host’s current Home Network code.'
+    : 'Use the address and code from Home Network on your friend’s computer.';
+  const progress = retried ? 'Retrying…' : 'Joining…';
+  const joinLabel = selected
+    ? `${mismatch ? 'Retry' : 'Join Game'} as ${form.name.trim() || selected.displayName}`
+    : 'Join Game';
+  const result = formError
+    ? 'home-error home-source home-result'
+    : 'home-result';
   const multiple = active > 1;
   const folded = hasReturn && !entry && !formError;
-  const title = selected
-    ? `Return as ${selected.displayName}`
-    : entry === 'different'
-      ? 'Join a Different Game'
-      : undefined;
+  const fresh =
+    entry === 'different' ? 'Join With Another Invitation' : undefined;
+  const title = selected ? `Return as ${selected.displayName}` : fresh;
   const savedFirst = hasReturn && !title;
+  const columns = title ? 'grid-cols-2' : 'lg:grid-cols-2';
+  const checkName = fresh && 'Check your name.';
   const ready = form.address.trim() && form.name.trim() && form.code.trim();
+  const required = form.address.trim()
+    ? 'Code is required.'
+    : 'Address and code are required.';
   const joinPrimary = hasReturn && !secondary && !mismatch && Boolean(ready);
 
   useEffect(() => {
@@ -301,28 +231,101 @@ export function AwayGames({
     setEntry('different');
   }
 
-  const saved = games.length > 0 && (
+  // A refreshed game may be playable again. Keep its live status and action.
+  const current =
+    games.find((game) => game.matchId === selected?.matchId) ?? selected;
+  const editing = current?.state === 'needs-code' ? current : null;
+  const others = games.filter((game) => game.matchId !== editing?.matchId);
+  const listId = useId();
+  const primary = savedFirst && !multiple && !secondary && !joinPrimary;
+  function savedGame(game: IAwayGame, index?: number): React.ReactElement {
+    const description = `${listId}-${index ?? 'selected'}`;
+    const inForm = game === editing;
+    const sameGame = returning === game.matchId;
+    const { state, savedBattles } = game;
+    const joined = new Date(game.joinedAt);
+    const Row = inForm ? 'div' : 'li';
+    const open = state === 'following';
+    const action = open ? 'Open the Game' : 'Enter Code';
+    const seat = open ? 'as' : 'for';
+    const label =
+      multiple || title ? `${action} ${seat} ${game.displayName}` : action;
+    const actionButton = !inForm && (open || state === 'needs-code') && (
+      <Button
+        className="scroll-mb-24"
+        type="button"
+        variant={primary ? 'primary' : 'secondary'}
+        fullWidth
+        disabled={busy}
+        aria-describedby={description}
+        onClick={() => returnTo(game)}
+      >
+        {busy && sameGame ? 'Opening…' : label}
+      </Button>
+    );
+    return (
+      <Row
+        key={game.matchId}
+        data-testid={`away-game-${game.matchId}`}
+        className={inForm ? 'space-y-1' : 'space-y-2 py-3 first:pt-0 last:pb-0'}
+      >
+        <Notice tone="warning">{sameGame && error}</Notice>
+        {title && actionButton}
+        <div id={description} className="space-y-1">
+          {!inForm && !(title && actionButton) && (
+            <h3 className="text-text-theme-primary text-base font-semibold">
+              {state === 'finished' ? 'Played' : title ? 'Saved' : 'Return'} as{' '}
+              {game.displayName}
+            </h3>
+          )}
+          <p>
+            <KindSign kind={game.kind} /> Host at {game.address}
+          </p>
+          {(multiple || inForm) && Number.isFinite(joined.getTime()) && (
+            <p>
+              Joined{' '}
+              <time dateTime={game.joinedAt}>{joinTime.format(joined)}</time>
+            </p>
+          )}
+          {!inForm && status[state]}
+        </div>
+        {state !== 'finished' && savedBattles > 0 && (
+          <p>
+            {savedBattles} {savedBattles === 1 ? 'battle is' : 'battles are'} in
+            your Replay Library.
+          </p>
+        )}
+        {game.notice && <p>{game.notice}</p>}
+        {game.campaignKeptAt && (
+          <Link
+            prefetch={false}
+            href={`/multiplayer/joined/${encodeURIComponent(game.matchId)}`}
+            className={buttonClasses('secondary') + ' w-full'}
+            aria-describedby={description}
+          >
+            Read the Campaign
+          </Link>
+        )}
+        {!title && actionButton}
+      </Row>
+    );
+  }
+
+  const saved = others.length > 0 && (
     <>
+      {title && (
+        <h3 className="border-border-theme-subtle text-text-theme-primary mt-2 border-t pt-2 text-base font-semibold">
+          Saved Games
+        </h3>
+      )}
       <ul
-        className="divide-border-theme-subtle my-4 divide-y text-sm"
+        className="divide-border-theme-subtle mt-2 mb-3 divide-y"
         aria-label="Games You Joined"
       >
-        {games.map((game) => (
-          <SavedGame
-            key={game.matchId}
-            game={game}
-            multiple={multiple}
-            selectedId={selected?.matchId}
-            primary={savedFirst && !multiple && !secondary && !joinPrimary}
-            busy={busy}
-            opening={busy && returning === game.matchId}
-            error={returning === game.matchId ? error : null}
-            onReturn={() => returnTo(game)}
-          />
-        ))}
+        {others.map(savedGame)}
       </ul>
       {games[0]?.state === 'following' && (
-        <p className="text-text-theme-secondary mb-3 text-sm">
+        <p className="mb-3">
           A copy of each battle is kept here once it is over.
         </p>
       )}
@@ -330,40 +333,33 @@ export function AwayGames({
   );
 
   return (
-    <div data-testid="away-games">
+    <div
+      data-testid="away-games"
+      className="text-text-theme-secondary text-sm [overflow-wrap:anywhere]"
+    >
       {savedFirst && saved}
-      <div
-        hidden={folded}
-        ref={panel}
-        className="scroll-mt-24 space-y-3 [overflow-wrap:anywhere]"
-      >
+      <div hidden={folded} ref={panel} className="scroll-mt-24 space-y-2">
         {title && (
-          <h3 className="text-text-theme-primary text-base font-semibold">
+          <h3 className="text-text-theme-primary text-lg font-semibold">
             {title}
           </h3>
         )}
+        {editing && savedGame(editing)}
         {formError && (
-          <Notice
-            tone="warning"
-            title={mismatch ? 'Check the Game' : undefined}
-          >
-            <span id="home-error">
-              {formError}
-              {mismatch && ' Retry when the host confirms.'}
-            </span>
+          <Notice tone="warning" title={mismatch ? warning : undefined}>
+            <span id="home-error">{formError}</span>
           </Notice>
         )}
-        <p id="home-source" className="text-text-theme-secondary text-sm">
-          {entry === 'different' && 'Check your name before joining. '}
-          {selected
-            ? 'Check the address and enter the new Home Network code for this game.'
-            : 'Use the address and code from Home Network on your friend’s computer.'}
+        <p id="home-source">
+          {mismatch && <strong>Retry when the host confirms. </strong>}
+          {mismatch ? advice : source}
         </p>
         <form
-          className="space-y-3"
+          className="space-y-2"
           aria-label={title}
           onSubmit={(event) => {
             event.preventDefault();
+            setRetried(Boolean(mismatch));
             void run(async () => {
               const { game } = await ask<{ game: IAwayGame }>(form);
               if (form.returnMatchId && game.matchId !== form.returnMatchId)
@@ -382,22 +378,26 @@ export function AwayGames({
             maxLength={60}
             {...field('address')}
           />
-          <div className="grid gap-4 lg:grid-cols-2 lg:gap-3">
+          <div className={`grid gap-3 ${columns}`}>
             <Input
               ref={codeField}
               label="Code"
               aria-describedby="home-source"
-              placeholder="Example: ABCD EFGH"
+              placeholder={title ? 'ABCD EFGH' : 'Example: ABCD EFGH'}
               maxLength={16}
               {...field('code')}
             />
             <Input
               label="Your Name"
+              description={checkName}
               maxLength={DISPLAY_NAME_MAX_LENGTH}
               {...field('name')}
             />
           </div>
           <p id="home-result" className="text-text-theme-secondary text-sm">
+            {title &&
+              !ready &&
+              (form.name.trim() ? required : 'All fields are required.')}{' '}
             The game opens in your browser.
             {games[0]?.state !== 'following' &&
               ' A copy of each battle stays here.'}
@@ -409,7 +409,7 @@ export function AwayGames({
             fullWidth
             disabled={busy}
           >
-            {busy && !returning ? 'Joining…' : (retry ?? 'Join Game')}
+            {busy && !returning ? progress : joinLabel}
           </Button>
         </form>
       </div>
@@ -422,7 +422,7 @@ export function AwayGames({
           disabled={busy}
           onClick={switchGame}
         >
-          Join a Different Game
+          Join a Different Game by Invitation
         </Button>
       )}
       {!savedFirst && saved}
