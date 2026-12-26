@@ -196,6 +196,16 @@
 .battle[data-shooting] .serviceNotice {
   top: calc(max(var(--edge), env(safe-area-inset-top)) + 9.25rem);
 }
+/* Keep a result decision within reach, clear of the controls below it. */
+@container battle (orientation: portrait) and (min-height: 700px) {
+  .battle:not([data-panel])
+    .serviceNotice:has([data-testid='result-proposal']) {
+    top: auto;
+    bottom: calc(
+      max(var(--edge), env(safe-area-inset-bottom)) + 4 * var(--tool-step)
+    );
+  }
+}
 .serviceNotice > * {
   pointer-events: auto;
 }
@@ -456,10 +466,11 @@
     0 2px 6px #0004,
     0 1px 0 #fff1 inset;
 }
+/* Menu actions use Button's mouse and touch sizes. Battle orders keep 44px. */
 .row button,
 .header button,
 .choice button,
-.panel button {
+.panel button:not(:where([data-match-action], [data-match-actions] *)) {
   min-height: 44px;
   min-width: 44px;
 }
@@ -716,6 +727,52 @@ section.panel[data-battle-panel='orders'] {
 @container battle (width < 480px) and (orientation: portrait) {
   .panel {
     max-height: min(50cqh, var(--panel-room));
+  }
+}
+/* Keep an expanded decision beside the map on desktop and below it on tall
+   phones. A floating panel would cover the zoom controls or the units.
+   With the decision closed the field remains the only in-flow child. */
+@media (min-width: 960px) {
+  .battle[data-panel='details'] {
+    flex-direction: row;
+  }
+}
+.panel[data-battle-panel='details']:has(
+    [data-testid='declare-result'][open],
+    [data-testid='concede-button'][aria-expanded='true']
+  ) {
+  @container battle (width >= 960px) {
+    position: relative;
+    order: -1;
+    flex: none;
+    left: auto;
+    bottom: auto;
+    align-self: flex-end;
+    margin: var(--panel-top) var(--edge) var(--panel-bottom) var(--panel-left);
+  }
+  /* Leave both columns of map tools clear on short landscape screens. */
+  @container battle (480px <= width < 960px) {
+    right: var(--panel-right);
+    margin-inline: auto;
+  }
+  @container battle (width < 480px) and (height >= 800px) {
+    position: relative;
+    flex: none;
+    width: auto;
+    left: auto;
+    bottom: auto;
+    margin: 0 var(--panel-right) max(var(--edge), env(safe-area-inset-bottom))
+      var(--panel-left);
+    /* Keep the map key and the two rows of orders below the camera. */
+    max-height: min(
+      var(--panel-room),
+      58cqh,
+      calc(
+        100cqh - max(var(--edge), env(safe-area-inset-top)) - 2 *
+          max(var(--edge), env(safe-area-inset-bottom)) - 7 * var(--tool-step) -
+          8px
+      )
+    );
   }
 }
 .panel[data-battle-panel='team'] {
@@ -2130,9 +2187,16 @@ section.panel .teamList svg {
 .battle[data-testid='desktop-battle'] {
   --unit-name-width: clamp(148px, 18cqw, 14rem);
 }
-.battle[data-testid='desktop-battle'] .controls .row .status {
-  /* The pill's text is in px. */
-  max-width: max(15rem, 240px);
+/* A wide touch screen can still use the compact controls. */
+@container battle (min-width: 380px) {
+  .controls .row:not(:has(.pending)) .status {
+    max-width: min(100cqw - 128px, max(15rem, 240px));
+  }
+}
+@container battle (min-width: 480px) {
+  .controls .row .status {
+    max-width: max(15rem, 240px);
+  }
 }
 .battle[data-testid='desktop-battle'] .controls .row .unit {
   max-width: min(24rem, 50cqw - 10px);

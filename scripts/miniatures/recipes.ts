@@ -226,6 +226,7 @@ export function modelTreatment(
     height: Math.min(54, 44 + tonnage * 0.1),
     radius,
     ...(sculpted && {
+      keepFaces: sculpted.keepFaces,
       vertexFinishes: (mesh, remap) => partFinishes(sculpted, mesh, remap),
     }),
   };

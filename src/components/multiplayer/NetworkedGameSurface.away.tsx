@@ -105,6 +105,7 @@ function MarkAwayButton({
     <Button
       type="button"
       variant="secondary"
+      data-match-action
       onClick={() => props.onAway?.({ kind: 'MarkAway', slotId: seat.slotId })}
     >
       Mark {playerLabel(seat.occupant)} as Away
@@ -115,12 +116,9 @@ function MarkAwayButton({
 /** One awaited player: who decides, their answers, and this player's choice. */
 function AwaitedPlayer({
   seat,
-  leading,
   ...props
 }: IAwayProps & {
   readonly seat: IMatchSeat;
-  /** Whether its first button is the one yellow button of the screen. */
-  readonly leading: boolean;
 }): React.ReactElement {
   const { seats, playerId, onAway } = props;
   const { deciders, votes, decides, own, unanswered } = questionAbout(
@@ -166,15 +164,11 @@ function AwaitedPlayer({
           .filter(
             (standIn) => standIn !== own?.standIn || unanswered.length === 0,
           )
-          .map((standIn, index) => (
+          .map((standIn) => (
             <Button
               key={standIn}
               type="button"
-              variant={
-                leading && index === 0 && standIn === playerId
-                  ? 'primary'
-                  : 'secondary'
-              }
+              variant="secondary"
               onClick={() =>
                 onAway(
                   standIn === COMPUTER_CONTROLLER
@@ -228,18 +222,13 @@ export function AwaitedPlayers({
   return (
     <>
       <AwayNotices {...props} />
-      {asked.map((seat, index) => (
-        <AwaitedPlayer
-          key={seat.slotId}
-          {...props}
-          seat={seat}
-          leading={index === 0}
-        />
+      {asked.map((seat) => (
+        <AwaitedPlayer key={seat.slotId} {...props} seat={seat} />
       ))}
       {asked.length > 0 && (
-        <p className="text-text-theme-muted my-3 max-w-sm text-xs">
-          They get their units back at the start of the next phase after they
-          return.
+        <p className="text-text-theme-secondary my-3 max-w-sm text-sm text-balance [overflow-wrap:anywhere]">
+          {asked.length === 1 ? playerLabel(asked[0].occupant) : 'Each player'}{' '}
+          regains control next phase after returning.
         </p>
       )}
     </>

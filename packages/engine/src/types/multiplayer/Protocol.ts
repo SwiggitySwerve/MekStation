@@ -55,6 +55,7 @@ import {
 } from './CampaignGrantProtocol';
 import { MatchSeatSchema } from './Lobby';
 import { MATCH_STATUSES } from './MatchStatus';
+import { PlayerRefSchema } from './Player';
 import { UnitPickSchema } from './UnitPick';
 
 export {
@@ -418,6 +419,11 @@ export const GmCorrectionIntentSchema = z.object({
 /** A custom objective's result (`objectives/customVictory.ts`). */
 export const DeclareResultIntentSchema = z.object({
   kind: z.literal('DeclareResult'),
+  /** True answers a claim, false offers a draw. Older guests omit this flag. */
+  answer: z.boolean().optional(),
+  /** For agreement, count this side's offers of this result. For a null
+   * winner, count all public proposals because the order names no result. */
+  proposalNumber: z.number().int().positive().optional(),
   /** The side answering. Absent: a game master's ruling, or one person alone. */
   side: z.enum(['player', 'opponent']).optional(),
   /** Null refuses the other side's claim or takes back one's own. */
@@ -1187,6 +1193,23 @@ export type IAwayState = z.infer<typeof AwayStateSchema>;
  * `InteractiveSession` yet but still need to render the lobby grid, so
  * this envelope is intentionally separate from `Event`.
  */
+/** Who does what in the battle, as the server judges it before the start. */
+const MatchRolesSchema = z.object({
+  /** Who may show a side a hidden unit by hand. */
+  reveals: z.array(PlayerRefSchema),
+  /** Who may take the battle back, and so leads it. Nobody: the app referees. */
+  goesBack: z.array(PlayerRefSchema),
+  /** Set when the secrets are on the computer of somebody who plays. */
+  secrets: z.object({ computerOf: PlayerRefSchema }).optional(),
+  /** Who can settle this objective once the seats are filled. */
+  result: z.enum(['rules', 'host', 'agreement']).optional(),
+  /** Why this setup needs a change before the host can launch. */
+  launchRefusal: z.string().optional(),
+  /** Only this computer keeps the running battle. */
+  onlyCopyOn: PlayerRefSchema.optional(),
+});
+export type IMatchRoles = z.infer<typeof MatchRolesSchema>;
+
 export const LobbyUpdatedSchema = z.object({
   kind: z.literal('LobbyUpdated'),
   matchId: matchIdSchema,
@@ -1219,6 +1242,8 @@ export const LobbyUpdatedSchema = z.object({
        * and that they did, goes only to them (`OwnPicks`).
        */
       choosesUnits: z.literal(true).optional(),
+      /** Absent in co-op play. */
+      roles: MatchRolesSchema.optional(),
       /** How many units one player may bring. Absent: one. */
       unitsPerPlayer: z.number().int().positive().optional(),
     })

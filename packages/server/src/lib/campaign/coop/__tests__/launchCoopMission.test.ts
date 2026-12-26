@@ -318,6 +318,25 @@ describe('launchCoopMission - authenticated shared mission creation', () => {
     }).toEqual(sent);
   });
 
+  it('shows the host how to correct an undecidable mission before creating an encounter', async () => {
+    const error = 'Stay in Command HQ or turn off hidden information.';
+    missionFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      json: async () => ({ code: 'COOP_MISSION_NEEDS_GAME_MASTER', error }),
+    } as Response);
+    const local = fakeService();
+    expect(
+      await launchCoopMission(
+        BASE_ENCOUNTER,
+        hostDeploy(),
+        local.service,
+        launchAdmission(),
+      ),
+    ).toMatchObject({ ok: false, error });
+    expect(local.created).toEqual([]);
+  });
+
   it('refuses a stale-head 409 before creating a local encounter', async () => {
     missionFetch.mockResolvedValueOnce({
       ok: false,
