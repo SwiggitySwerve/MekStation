@@ -39,6 +39,7 @@ import type { IEventHistoryEffectiveHead } from '@/lib/events/journal/EventHisto
  */
 import type { StreamRebuildRefusal } from '@/lib/events/journal/EventHistoryCommandAdmission';
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
+import type { IRefusalContext } from '@/lib/multiplayer/server/intentRefusal';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
@@ -73,8 +74,7 @@ export type LiveBranchAdmissionCode =
 
 const ACCEPTED_FOR_GM_REVIEW = 'accepted-for-gm-review' as const;
 
-export interface IBranchAdmissionHost {
-  readonly matchId: string;
+export interface IBranchAdmissionHost extends IRefusalContext {
   readonly store: IMatchStore;
   readonly sendRefusal: (message: IServerMessage) => void;
   /** Null = host still serves the root/baseline live-path identity. */
@@ -204,12 +204,7 @@ export function refuseDuringHistoryRebuild(
     return refuse(ctx, envelope, 'MATCH_QUARANTINED');
   }
   if (rebuilding === null) return null;
-  const err = errorMessage(
-    ctx.matchId,
-    rebuilding.code,
-    rebuilding.action,
-    envelope,
-  );
+  const err = errorMessage(ctx, rebuilding.code, rebuilding.action, envelope);
   ctx.sendRefusal(err);
   return [err];
 }
@@ -257,12 +252,7 @@ function refuse(
   activeHead?: { readonly branchId: string; readonly revision: number },
 ): readonly IServerMessage[] {
   const err: Extract<IServerMessage, { kind: 'Error' }> = {
-    ...errorMessage(
-      ctx.matchId,
-      code,
-      LIVE_BRANCH_ADMISSION_PHRASING[code],
-      envelope,
-    ),
+    ...errorMessage(ctx, code, LIVE_BRANCH_ADMISSION_PHRASING[code], envelope),
     ...(activeHead != null && !ctx.privateHead
       ? { conflictHead: activeHead }
       : {}),
@@ -279,7 +269,7 @@ function answerAcceptedForGmReview(
   // derives no event and keeps its existing private response.
   // Private-record write is not wired from this host (non-claim).
   const err = errorMessage(
-    ctx.matchId,
+    ctx,
     'INVALID_INTENT',
     ACCEPTED_FOR_GM_REVIEW,
     envelope,

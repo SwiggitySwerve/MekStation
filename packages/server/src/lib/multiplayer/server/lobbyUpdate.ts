@@ -1,5 +1,6 @@
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
+import type { IPlayerRef } from '@/types/multiplayer/Player';
 import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
@@ -14,6 +15,7 @@ import { terrainSummary } from '@/utils/gameplay/terrainSummary';
 import type { IPlayerPresence } from './playerPresence';
 
 import { disconnectedSlots } from './lobby/lobbyPresence';
+import { matchRoles } from './lobby/matchRoles';
 import { picksUnitsInLobby } from './lobby/sealedPicks';
 
 /**
@@ -24,6 +26,7 @@ import { picksUnitsInLobby } from './lobby/sealedPicks';
 function matchSetup(
   meta: IMatchMeta,
   { currentState, units }: IGameSession,
+  playerRefs: ReadonlyMap<string, IPlayerRef>,
 ): ILobbyUpdated['match'] {
   const { config, seats } = meta;
   return {
@@ -44,6 +47,7 @@ function matchSetup(
         describeBattleConditions(config.environmentalConditions),
       hiddenInformationSummary(config),
     ].filter((label) => label !== undefined),
+    roles: matchRoles(meta, playerRefs),
     ...(config.fogOfWar && { hiddenInformation: true as const }),
     ...(picksUnitsInLobby(meta) && { choosesUnits: true as const }),
     ...(config.unitsPerPlayer && { unitsPerPlayer: config.unitsPerPlayer }),
@@ -98,6 +102,7 @@ export function lobbyUpdate(
   meta: IMatchMeta,
   session: IGameSession,
   presence: IPlayerPresence,
+  playerRefs: ReadonlyMap<string, IPlayerRef>,
   intentId?: string,
 ): ILobbyUpdated {
   const lost = disconnectedSlots(meta, presence.isConnected);
@@ -111,7 +116,9 @@ export function lobbyUpdate(
     status: meta.status,
     hostPlayerId: meta.hostPlayerId,
     ...(meta.firstHost && { firstHostPlayerId: meta.firstHost.playerId }),
-    ...(meta.status === 'lobby' && { match: matchSetup(meta, session) }),
+    ...(meta.status === 'lobby' && {
+      match: matchSetup(meta, session, playerRefs),
+    }),
     ...(lost.length > 0 && { disconnectedSlots: lost }),
     ...(away && { away }),
   };

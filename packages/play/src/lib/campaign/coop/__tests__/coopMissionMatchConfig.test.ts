@@ -5,6 +5,7 @@
 import {
   coopMissionEncounterSettings,
   coopMissionMatchConfig,
+  customMissionObjective,
   type ICoopMissionMatchConfig,
 } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import {
@@ -39,6 +40,19 @@ const PAGE: IEncounter = {
   createdAt: '2026-12-24T00:00:00.000Z',
   updatedAt: '2026-12-24T00:00:00.000Z',
 };
+
+it('shows the same custom objective that the match uses, even without a description', () => {
+  expect(customMissionObjective(PAGE.victoryConditions)).toBeUndefined();
+  expect(coopMissionMatchConfig(PAGE)).not.toHaveProperty('customObjective');
+  for (const description of ['', 'Hold the bridge.']) {
+    const objective = { type: VictoryConditionType.Custom, description };
+    const victoryConditions = [...PAGE.victoryConditions, objective];
+    expect(customMissionObjective(victoryConditions)).toEqual(objective);
+    expect(
+      coopMissionMatchConfig({ ...PAGE, victoryConditions }).customObjective,
+    ).toBe(description);
+  }
+});
 
 const PLAIN: ICoopMissionMatchConfig = {
   mapRadius: 8,

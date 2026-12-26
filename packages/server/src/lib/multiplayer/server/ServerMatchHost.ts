@@ -1452,7 +1452,12 @@ export class ServerMatchHost {
 
   /** The lobby as every member sees it now. */
   private lobbyNow(meta: IMatchMeta) {
-    return lobbyUpdate(meta, this.session.getSession(), this.presence);
+    return lobbyUpdate(
+      meta,
+      this.session.getSession(),
+      this.presence,
+      this.playerRefs,
+    );
   }
 
   /** Tells everybody that a seated player's connection is lost or back. */

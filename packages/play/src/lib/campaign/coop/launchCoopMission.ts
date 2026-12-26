@@ -290,9 +290,10 @@ export async function launchCoopMission(
     }
     const { response, reply } = created;
     if (!response.ok) {
-      // Only the server knows which unit it is, so its own words are shown.
+      // These refusals explain how the host can correct the setup.
       if (
-        reply.code === 'COOP_MISSION_DESIGN_UNAVAILABLE' &&
+        (reply.code === 'COOP_MISSION_DESIGN_UNAVAILABLE' ||
+          reply.code === 'COOP_MISSION_NEEDS_GAME_MASTER') &&
         typeof reply.error === 'string'
       )
         return { ok: false, error: reply.error };

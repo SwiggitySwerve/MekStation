@@ -2,6 +2,7 @@ import type {
   IMatchStore,
   IPublicationOutboxStore,
 } from '@/lib/multiplayer/server/IMatchStore';
+import type { IRefusalContext } from '@/lib/multiplayer/server/intentRefusal';
 import type {
   IMatchCommandBatch,
   MatchBatchAppendResult,
@@ -46,8 +47,7 @@ export interface ICommitThenPublishResult {
 }
 
 /** Dependencies of `commitThenPublish`. */
-export interface ICommitThenPublishDeps {
-  readonly matchId: string;
+export interface ICommitThenPublishDeps extends IRefusalContext {
   readonly events: readonly IGameEvent[];
   readonly intentId?: string;
   readonly intent?: IIntent['intent'];
@@ -128,7 +128,7 @@ export async function commitThenPublish(
   } catch (error) {
     if (!(error instanceof UnreadableStoredEventError)) throw error;
     const refusal = intentRefusalMessage(
-      input.matchId,
+      input,
       'INTERNAL_ERROR',
       error.message,
       input,
@@ -172,7 +172,7 @@ export async function commitThenPublish(
       await deps.appendEvent(event);
     } catch (e) {
       const err = intentRefusalMessage(
-        deps.matchId,
+        deps,
         'STORE_FAILURE',
         e instanceof Error ? e.message : 'Store append failed',
         deps,
@@ -286,7 +286,7 @@ async function commitBatchThenPublishFromRows(
     });
   } catch (e) {
     const err = intentRefusalMessage(
-      deps.matchId,
+      deps,
       'STORE_FAILURE',
       e instanceof Error ? e.message : 'Store append failed',
       deps,
@@ -300,7 +300,7 @@ async function commitBatchThenPublishFromRows(
   }
   if (result.kind === 'integrity-conflict' && result.superseded) {
     const err = intentRefusalMessage(
-      deps.matchId,
+      deps,
       'STALE_BRANCH',
       'superseded-command',
       deps,
@@ -309,12 +309,7 @@ async function commitBatchThenPublishFromRows(
     return { committed: false, messages: [err] };
   }
   if (result.kind !== 'committed') {
-    const err = intentRefusalMessage(
-      deps.matchId,
-      'STORE_FAILURE',
-      result.kind,
-      deps,
-    );
+    const err = intentRefusalMessage(deps, 'STORE_FAILURE', result.kind, deps);
     deps.sendRefusal(err);
     await deps.closeMatch();
     return { committed: false, messages: [err] };

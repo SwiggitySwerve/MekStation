@@ -135,6 +135,7 @@ export function buildReplayContext(
     maybeResume: host.maybeResume,
     pauseSnapshot: host.pauseSnapshot,
     presence: host.presence,
+    playerRefs: host.playerRefs,
     viewerResolver: host.viewerResolver,
     deliveryCursors: host.deliveryCursors,
     fogFrames: host.fogFrames,

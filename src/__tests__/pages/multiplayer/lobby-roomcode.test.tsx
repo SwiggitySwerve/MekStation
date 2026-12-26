@@ -361,12 +361,12 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     render(<LobbyPage />);
     await unlockVault();
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Lobby Actions' }),
-    );
+    const code = await screen.findByRole('button', { name: 'Room Code' });
+    expect(code).toBeVisible();
     expect(screen.queryByTestId('room-code')).toBeNull();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Room Code' }));
+    fireEvent.click(code);
     const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveAccessibleName('Join on This Computer');
     expect(within(dialog).getByTestId('room-code')).toHaveTextContent('ROOM01');
     expect(dialog).toHaveTextContent(
       'It works only on this computer. A friend on another device joins with the code under Home Network.',

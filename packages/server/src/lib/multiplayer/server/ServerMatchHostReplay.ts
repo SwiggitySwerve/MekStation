@@ -10,6 +10,7 @@ import type {
   IGameEvent,
   IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
+import type { IPlayerRef } from '@/types/multiplayer/Player';
 import type {
   IMatchPaused,
   IServerMessage,
@@ -87,6 +88,7 @@ export interface IServerMatchHostReplayContext {
   /** M-H3: the current pause snapshot, or null when the match runs. */
   readonly pauseSnapshot: () => IMatchPaused | null;
   readonly presence: IPlayerPresence;
+  readonly playerRefs: ReadonlyMap<string, IPlayerRef>;
   readonly viewerResolver: AuthorizedViewerResolver;
   readonly deliveryCursors: ViewerDeliveryCursors;
   readonly fogFrames: FogFrames;
@@ -501,7 +503,12 @@ function sendLobbyBaseline(
   meta: IMatchMeta,
 ): boolean {
   const session = ctx.session.getSession();
-  const { away: told, ...lobby } = lobbyUpdate(meta, session, ctx.presence);
+  const { away: told, ...lobby } = lobbyUpdate(
+    meta,
+    session,
+    ctx.presence,
+    ctx.playerRefs,
+  );
   const away = awayFor(told, lobby.seats, session.units, viewer.principalId);
   const update = { ...lobby, ...(away && { away }) };
   const guarded = MATCH_WIRE_PUBLICATION_BOUNDARY.guardBaseline(viewer, update);

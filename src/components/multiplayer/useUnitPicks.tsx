@@ -36,12 +36,14 @@ export function useUnitPicks({
   battleSideOf,
   picks,
   onIntent,
+  blocked,
 }: {
   /** The seats the caller chooses for: their own, or the computer's. */
   readonly seats: readonly IMatchSeat[];
   readonly battleSideOf: (seat: IMatchSeat) => GameSide | undefined;
   readonly picks: IOwnPicks | null;
   readonly onIntent: (intent: IIntentPayload) => void;
+  readonly blocked: boolean;
 }): IUnitPicks {
   const [open, setOpen] = useState<{
     readonly slotId: string;
@@ -145,7 +147,7 @@ export function useUnitPicks({
             <UnitButton
               label={`${nameOf(each)} Unit`}
               name={chosen ? units.unitName(chosen.unitRef) : 'Choose Unit'}
-              primary={!chosen && isOwn}
+              primary={!blocked && !chosen && isOwn}
               onClick={() => setOpen({ slotId, what: 'unit' })}
             />
           </div>

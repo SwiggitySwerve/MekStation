@@ -49,13 +49,13 @@ export function journalPersistenceFailure(
   const err =
     committed && envelope.intentId
       ? committedOrderPendingMessage(
-          ctx.matchId,
+          ctx,
           envelope.intentId,
           reason,
           committed.retryable,
           envelope.intent,
         )
-      : errorMessage(ctx.matchId, 'STORE_FAILURE', reason, envelope);
+      : errorMessage(ctx, 'STORE_FAILURE', reason, envelope);
   ctx.sendRefusal(err);
   return finishJournalCommand(
     journal,
@@ -107,7 +107,7 @@ export async function adoptCommittedBatch(
       digestCommandPostState(replacement.getSession()) === expectedDigest;
     if (rebuilt) journal.replaceSession(replacement);
     const err = errorMessage(
-      ctx.matchId,
+      ctx,
       'INTERNAL_ERROR',
       'projection-divergence',
       envelope,

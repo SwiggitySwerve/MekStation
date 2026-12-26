@@ -386,6 +386,7 @@ export async function handleAwayIntent(
     counted?.meta ?? stored.meta,
     ctx.session.getSession(),
     ctx.presence,
+    ctx.playerRefs,
     intentId,
   );
   ctx.broadcast(update);

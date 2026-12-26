@@ -1,6 +1,6 @@
+import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { ICommandRejectionAuditPort } from '@/lib/multiplayer/server/audit/CommandRejectionAudit';
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
-import type { IGameConfig } from '@/types/gameplay/GameSessionInterfaces';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 /** Hosted intent refusal wording and server-only diagnostics.
  */
@@ -45,18 +45,36 @@ export const SETTLING_REFUSAL = {
 
 export type IntentRefusal = Extract<IServerMessage, { kind: 'Error' }>;
 
+/**
+ * A host can count even anonymous warnings. Pass the host context through
+ * every command gate, including journal retries and publication. A bare id
+ * is for transport errors and lobby callers that already checked the record.
+ */
+export interface IRefusalContext {
+  readonly matchId: string;
+  readonly session?: Pick<InteractiveSession, 'getSession'>;
+}
+
+function mayLog(source: IRefusalContext | string): boolean {
+  return (
+    typeof source === 'string' ||
+    !hidesInformation(source.session?.getSession().config)
+  );
+}
+
 /** The match already owns this command. Keep its receipt private and
  * distinguish pending publication from a request the store rejected. */
 export function committedOrderPendingMessage(
-  matchId: string,
+  source: IRefusalContext,
   intentId: string,
   diagnostic: string,
   retryable: boolean,
   intent?: IIntent['intent'],
 ): IntentRefusal {
+  const { matchId } = source;
   // On rejoin the host has a receipt without its original payload. It
   // cannot tell whether that command was a private vote.
-  if (intent && !isPrivateVote(intent))
+  if (mayLog(source) && intent && !isPrivateVote(intent))
     logger.warn('[multiplayer] committed order awaiting publication', {
       matchId,
       intentId,
@@ -77,26 +95,22 @@ export function committedOrderPendingMessage(
   };
 }
 
-/**
- * Why the engine refused an order, for the log. The hosting player can read
- * the log and the reason can name units and hexes, so a battle with hidden
- * information leaves it out.
- */
-export const engineRefusal = (error: unknown, config: IGameConfig): string =>
-  error instanceof Error && !hidesInformation(config)
-    ? error.message
-    : 'Engine rejected intent';
+export const engineRefusal = (error: unknown): string =>
+  error instanceof Error ? error.message : 'Engine rejected intent';
 
 export function intentRefusalMessage(
-  matchId: string,
+  source: string | IRefusalContext,
   code: IErrorCode,
-  diagnostic: string,
+  diagnostic: string | undefined,
   command?: string | Partial<Pick<IIntent, 'intentId' | 'intent'>>,
 ): IntentRefusal {
+  const matchId = typeof source === 'string' ? source : source.matchId;
   const intentId = typeof command === 'string' ? command : command?.intentId;
   if (
-    typeof command !== 'object' ||
-    (command.intent && !isPrivateVote(command.intent))
+    diagnostic !== undefined &&
+    mayLog(source) &&
+    (typeof command !== 'object' ||
+      (command.intent && !isPrivateVote(command.intent)))
   )
     logger.warn('[multiplayer] intent refused', {
       matchId,
@@ -129,8 +143,7 @@ export function intentRefusalMessage(
  * an internal error.
  */
 export function rejectAuditedIntent(
-  ctx: {
-    readonly matchId: string;
+  ctx: IRefusalContext & {
     readonly commandRejectionAudit?: ICommandRejectionAuditPort;
     readonly sendRefusal: (message: IServerMessage) => void;
   },
@@ -149,7 +162,7 @@ export function rejectAuditedIntent(
     occurredAt: nowIso(),
   });
   const err = {
-    ...intentRefusalMessage(ctx.matchId, code, reason, envelope),
+    ...intentRefusalMessage(ctx, code, reason, envelope),
     ...(shown === undefined ? {} : { reason: shown }),
   };
   ctx.sendRefusal(err);

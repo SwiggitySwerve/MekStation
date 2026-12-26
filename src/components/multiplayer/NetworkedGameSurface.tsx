@@ -818,7 +818,6 @@ function NetworkedBattle({
     seats,
     mission: !!unitOwners,
     enabled: !paused && !crew.offline,
-    concedesAlone: crew.concession.kind === 'alone',
     onSend: onSendGameIntent,
   });
   const orders = (menuHost?: HTMLElement | null, detailsOnly = false) => (
@@ -902,7 +901,9 @@ function NetworkedBattle({
       {canRewind && (
         <NetworkedGmRewindControls rewind={rewind} paused={paused} />
       )}
-      {playsAsHost && !paused && results.ruling}
+      {(playsAsHost || (runsBattle && !crew.leadsMission)) &&
+        !paused &&
+        results.ruling}
       {(playsAsHost || (runsBattle && !completed)) && (
         <NetworkedGmCorrection
           session={mirrorSession}

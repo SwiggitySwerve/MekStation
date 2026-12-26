@@ -44,6 +44,27 @@ describe('CoopParticipationPicker — choice', () => {
 });
 
 describe('CoopParticipationPicker — launch-blocking warning', () => {
+  it('explains the hidden custom objective restriction only for that objective', () => {
+    const props = {
+      playerName: 'Host',
+      hostHiddenInformation: 'identified',
+      value: 'command-hq' as const,
+      onChange: jest.fn(),
+    };
+    const { rerender } = render(
+      <CoopParticipationPicker {...props} customObjective />,
+    );
+    const picker = screen.getByTestId('coop-participation-picker');
+    expect(picker).toHaveTextContent(
+      /custom objective.*stay in Command HQ or turn off hidden information/i,
+    );
+    expect(screen.getByTestId('participation-command-hq')).toHaveTextContent(
+      /decide the result/i,
+    );
+    rerender(<CoopParticipationPicker {...props} customObjective={false} />);
+    expect(picker).not.toHaveTextContent(/custom objective/i);
+  });
+
   it('warns when both players chose command-hq', () => {
     render(
       <CoopParticipationPicker

@@ -341,6 +341,7 @@ it('associates the in-row mobile preview badge with the sentence below primary c
     '[aria-describedby="campaign-root-campaign-availability"]',
   );
   expect(badge).toHaveTextContent('Preview');
+  expect(screen.getByTestId('coop-session-badge')).toHaveClass('text-xs');
   expect(
     screen
       .getByRole('button', { name: 'Primary action' })
