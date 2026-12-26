@@ -7,6 +7,7 @@ export { takeOffLocation } from './finalize';
 export { criticalRollTargetOf } from './helpers';
 export {
   applyPilotDamage,
+  consciousnessOptions,
   consciousnessTargetForHits,
   resolvePilotConsciousnessCheck,
   resolvePilotWakeUpCheck,

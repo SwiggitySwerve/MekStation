@@ -26,6 +26,7 @@ import type {
 } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
+import { battlePlace } from '@/components/gameplay/battleLog/rewindLogRow';
 import { Button, Input, Select } from '@/components/ui';
 import { GmCombatRewindNotSentError } from '@/lib/multiplayer/client/commitGmCombatRewind';
 import { trapFocus } from '@/utils/accessibility';
@@ -35,7 +36,7 @@ import type {
   IGmRewindArm,
 } from './gmRewindPreviewPhrasing';
 
-import { rewindPointPlace, rewindPointTurns } from './gmRewindPointLabels';
+import { rewindPointTurns } from './gmRewindPointLabels';
 import { RewindPreviewBody } from './GmRewindPreviewDialog.body';
 import {
   describeCommitUnknown,
@@ -152,7 +153,7 @@ export function GmRewindPreviewDialog({
     outcome?.kind === 'preview'
       ? points.find(({ revision }) => revision === outcome.targetRevision)
       : undefined;
-  const place = previewed ? rewindPointPlace(previewed) : 'an earlier point';
+  const place = previewed ? battlePlace(previewed) : 'an earlier point';
   const turns = useMemo(
     () => rewindPointTurns(points, events),
     [points, events],

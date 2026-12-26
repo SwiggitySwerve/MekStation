@@ -37,7 +37,7 @@ import type {
 
 import { criticalRollModifier } from './criticalHitResolution/criticalRollModifier';
 import { PILOT_DEATH_WOUND_THRESHOLD } from './damage/constants';
-import { resolvePilotConsciousnessCheck } from './damage/pilot';
+import { coreRollIn, resolvePilotConsciousnessCheck } from './damage/pilot';
 import { infernoTriples, isInfernoShot } from './damage/targetHeat';
 import { roll2d6 } from './diceTypes';
 import {
@@ -187,6 +187,7 @@ function emitPilotHit(
       turn: output.turn,
       unitId: input.targetId,
       pilotConscious: live.pilotConscious,
+      coreRoll: coreRollIn(input.targetState, output.phase),
     },
   );
   output.emit(

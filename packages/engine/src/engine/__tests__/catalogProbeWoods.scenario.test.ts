@@ -6,27 +6,15 @@
  */
 import type {
   IAttackDeclaredPayload,
-  IAttackIntentState,
-  IGameEvent,
   IGameState,
   IHexCoordinate,
-  IWeaponStatus,
 } from '@/types/gameplay';
 
-import { projectComposerAssignments } from '@/lib/battle-session/planning/attackForecast';
 import { getSPADefinition, isOfferedSPA } from '@/lib/spa';
-import { withAttackSight } from '@/simulation/ai/AIAttackSight';
-import { estimateAIAttackToHit } from '@/simulation/ai/AITargetToHitEstimate';
-import { BotPlayer } from '@/simulation/ai/BotPlayer';
-import { SeededRandom } from '@/simulation/core';
-import { runWeaponAttackForUnit } from '@/simulation/runner/__tests__/unitWeaponFire';
-import { createWeaponAttackManifestResolver } from '@/simulation/runner/phases/weaponAttackManifest';
 import { GameEventType, TerrainType } from '@/types/gameplay';
 import { probeRange } from '@/utils/gameplay/electronicWarfare/probe';
-import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
-import { probeWoodsRelief } from '@/utils/gameplay/toHit/probeRelief';
+import { probeRelief } from '@/utils/gameplay/toHit/probeRelief';
 
-import { toAIUnitState } from '../GameEngine.helpers';
 import {
   catalogBattle,
   type CatalogUnitFile,
@@ -34,6 +22,12 @@ import {
   type ICatalogBattleSetting,
 } from './catalogBattle';
 import { payloads, plain, unit } from './catalogQuirks.test-helpers';
+import {
+  estimate,
+  forecast,
+  laserOf,
+  simulated,
+} from './catalogShotNumbers.test-helpers';
 
 /** Improved Sensors and no probe; Inner Sphere. */
 const QUIRK = 'Ostsol OTL-4D';
@@ -83,9 +77,6 @@ function battleWith(
     woods,
   });
 }
-
-const laserOf = (battle: ICatalogBattle) =>
-  battle.attacker.weapons.find(({ id }) => id.includes('medium-laser'))!;
 
 /** The number and the probe line a player's declaration records. */
 function declared(battle: ICatalogBattle) {
@@ -195,7 +186,7 @@ function relief(
   for (const [id, position] of Object.entries(at)) {
     units[id] = { ...units[id], position };
   }
-  return probeWoodsRelief({
+  return probeRelief({
     state: change({ ...state, units }),
     attackerId: 'attacker',
     targetId: 'target',
@@ -203,7 +194,7 @@ function relief(
       { coord: { q: 0, r: 0 }, terrain: TerrainType.LightWoods, modifier: 1 },
     ],
     targetTerrain: [],
-  })?.name;
+  })[0]?.name;
 }
 
 const NEAR = { q: 0, r: 2 };
@@ -254,96 +245,6 @@ describe('a C3 network', () => {
     expect(linked({ q: 2, r: -2 }, { q: 7, r: 0 })).toBeUndefined();
   });
 });
-
-/** The composer's number for the same laser, before it is declared. */
-function forecast(battle: ICatalogBattle): number | undefined {
-  const weapon = laserOf(battle);
-  const { forecasts } = projectComposerAssignments(
-    {
-      attackerId: 'attacker',
-      focusedTargetId: 'target',
-      composedTwist: null,
-      assignments: [{ weaponId: weapon.id, targetId: 'target' }],
-    } as unknown as IAttackIntentState,
-    {
-      active: true,
-      attackerId: 'attacker',
-      unit: stateOf(battle).units.attacker,
-      weapons: [
-        {
-          ...weapon,
-          ranges: {
-            short: weapon.shortRange,
-            medium: weapon.mediumRange,
-            long: weapon.longRange,
-          },
-        } as unknown as IWeaponStatus,
-      ],
-      session: battle.session.getSession(),
-      grid: battle.session.getGrid(),
-      gunnery: 4,
-      heatDissipation: 10,
-      movementHeat: 0,
-    },
-  );
-  return forecasts.get(weapon.id)?.finalToHit;
-}
-
-/** The number the computer player plans with. */
-function estimate(battle: ICatalogBattle): number {
-  const live = battle.session.getSession();
-  const grid = createRecoveredGridFromSession(live)!;
-  const [shooter, target] = (['attacker', 'target'] as const).map((id) =>
-    toAIUnitState(
-      live.currentState.units[id],
-      (id === 'attacker' ? battle.attacker : battle.target).weapons,
-      4,
-    ),
-  );
-  const seeing = withAttackSight(shooter, [target], grid, {
-    currentState: live.currentState,
-    events: live.events,
-    optionalRules: live.config.optionalRules,
-  });
-  return estimateAIAttackToHit(seeing, target, {
-    weapon: laserOf(battle),
-    grid,
-  }).finalToHit;
-}
-
-/** The number the simulator declares for the same shot. */
-function simulated(battle: ICatalogBattle): number {
-  const { session, attacker } = battle;
-  const live = session.getSession();
-  const events: IGameEvent[] = [];
-  const bot = new BotPlayer(new SeededRandom(1));
-  bot.playAttackPhase = () => ({
-    type: GameEventType.AttackDeclared,
-    payload: {
-      attackerId: 'attacker',
-      targetId: 'target',
-      weapons: [laserOf(battle).id],
-    },
-  });
-  runWeaponAttackForUnit({
-    unitId: 'attacker',
-    events,
-    gameId: live.id,
-    grid: createRecoveredGridFromSession(live),
-    currentState: live.currentState,
-    botPlayer: bot,
-    allAIUnits: [
-      toAIUnitState(live.currentState.units.attacker, attacker.weapons, 4),
-    ],
-    d6Roller: () => 3,
-    weaponsByUnit: new Map([['attacker', attacker.weapons]]),
-    getOrSeedManifest: createWeaponAttackManifestResolver(new Map()),
-  });
-  return (
-    events.find(({ type }) => type === GameEventType.AttackDeclared)!
-      .payload as IAttackDeclaredPayload
-  ).toHitNumber;
-}
 
 describe('one number for the shot', () => {
   it.each([

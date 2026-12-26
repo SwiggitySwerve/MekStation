@@ -223,10 +223,11 @@ export function applyMovementEvent(
 /** The runner's phases bring their own critical slots. */
 export function buildDamageState(
   unit: IUnitGameState,
+  phase: GamePhase,
   attackerPosition?: IHexCoordinate,
 ): IUnitDamageState {
   return {
-    ...buildDamageStateWithoutCriticals(unit, attackerPosition),
+    ...buildDamageStateWithoutCriticals(unit, phase, attackerPosition),
     destructionCause: unit.destructionCause,
   };
 }

@@ -36,10 +36,20 @@ it('names the enemy by its faction where the encounter has one', () => {
   expect(encounterForceName(encounter, 'opponent')).toBe('House Liao');
 });
 
+it('leaves out the encounter that tells one enemy force from another', () => {
+  const encounter = named(
+    `${MISSION}: Base Attack`,
+    `Gray Dawn ${MISSION} Company`,
+    `House Liao (${MISSION}: Base Attack)`,
+  );
+  expect(encounterForceName(encounter, 'opponent')).toBe('House Liao');
+  expect(encounterForceName(encounter, 'player')).toBe('Gray Dawn');
+});
+
 it('keeps every name a player gave', () => {
-  const encounter = named('Ridge Skirmish', 'Fire Lance', 'Red OpFor');
+  const encounter = named('Ridge Skirmish', 'Fire Lance', 'Reds (North)');
   expect(encounterForceName(encounter, 'player')).toBe('Fire Lance');
-  expect(encounterForceName(encounter, 'opponent')).toBe('Red OpFor');
+  expect(encounterForceName(encounter, 'opponent')).toBe('Reds (North)');
   expect(
     encounterForceName({ name: 'Ridge Skirmish' }, 'player'),
   ).toBeUndefined();

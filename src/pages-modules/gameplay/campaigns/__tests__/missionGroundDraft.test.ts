@@ -23,7 +23,7 @@ const board = {
 describe('the ground kept for a co-op battle', () => {
   beforeEach(() => sessionStorage.clear());
 
-  it.each([{ terrain: TerrainPreset.HeavyWoods }, { board }])(
+  it.each([{ terrain: TerrainPreset.HeavyWoods, mapNumber: 7 }, { board }])(
     'comes back for its own battle only',
     (ground) => {
       saveMissionGround(battle, ground);

@@ -269,6 +269,7 @@ it('tells a guest the setup and the unit each seat starts with', async () => {
   );
   await openLobby('2v2', 'alpha-1', roster, {
     terrain: TerrainPreset.HeavyWoods,
+    mapNumber: 7,
     customObjective: 'Reach the bridge',
     optionalRules: ['quirks_off'],
     environmentalConditions: battleConditions({ light: 'night' }),
@@ -288,6 +289,8 @@ it('tells a guest the setup and the unit each seat starts with', async () => {
   const setup = last?.kind === 'LobbyUpdated' ? last.match : undefined;
   expect(setup).toEqual({
     mapRadius: 8,
+    terrain: TerrainPreset.HeavyWoods,
+    mapNumber: 7,
     goal: 'Custom Objective · 5\u00a0Turns',
     rules: [
       'Heavy Woods Terrain',

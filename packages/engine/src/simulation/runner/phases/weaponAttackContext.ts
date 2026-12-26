@@ -8,6 +8,7 @@ import {
 } from '@/types/gameplay';
 import { applyDestroyedArtemisFcsToWeapons } from '@/utils/gameplay/fireControlLoss';
 import { canFireInSameHex } from '@/utils/gameplay/infantry/ranged';
+import { clearingTakesAttacks } from '@/utils/gameplay/movement/jamClearingMove';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
@@ -21,7 +22,7 @@ export function isInactiveWeaponPhaseUnit(
   unit: IGameState['units'][string] | undefined,
 ): boolean {
   return (
-    !unit || unit.clearingJams === true || !getUnitOperability(unit).canAct
+    !unit || clearingTakesAttacks(unit) || !getUnitOperability(unit).canAct
   );
 }
 

@@ -7,7 +7,7 @@
 import type { NextRouter } from 'next/router';
 
 import '@/lib/p2p/localBattleHost';
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IAdaptedUnit } from '@/engine/types';
@@ -25,11 +25,19 @@ import {
   VictoryConditionType,
   type IEncounter,
 } from '@/types/encounter';
-import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
+import {
+  Facing,
+  GameSide,
+  LockState,
+  MovementType,
+  type IHexCoordinate,
+} from '@/types/gameplay';
 import { battleSeedSchema } from '@/types/gameplay/BattleLimits';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { validateBattleFlags } from '@/utils/gameplay/houseRules';
 import { forcedWithdrawalApplies } from '@/utils/gameplay/morale';
 import {
@@ -63,6 +71,7 @@ jest.mock('@/engine/InteractiveSession.persistence', () => ({
 }));
 
 import { usePreBattleSkirmish } from '@/pages-modules/gameplay/encounters/usePreBattleSkirmish';
+import { useSkirmishStarts } from '@/pages-modules/gameplay/encounters/useSkirmishStarts';
 
 function mockAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
   const structure = {
@@ -98,6 +107,16 @@ function mockAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
     runMP: 6,
     jumpMP: 0,
     tonnage: 65,
+    ...(id.startsWith('vehicles:') && {
+      unitType: UnitType.VEHICLE,
+      motionType: GroundMotionType.TRACKED,
+      vehicleInit: {
+        motionType: GroundMotionType.TRACKED,
+        originalCruiseMP: 4,
+        armor: {},
+        structure: {},
+      },
+    }),
   };
 }
 
@@ -157,6 +176,12 @@ async function attemptLaunch(options: {
   readonly conditions?: IEncounter['mapConfig']['conditions'];
   readonly minefieldSetting?: IEncounter['mapConfig']['minefields'];
   readonly board?: IEncounter['mapConfig']['board'];
+  readonly mapNumber?: number;
+  readonly map?: Pick<
+    IEncounter['mapConfig'],
+    'radius' | 'terrain' | 'mapNumber'
+  >;
+  readonly players?: ISkirmishLaunchConfig['player']['units'];
 }) {
   mockScaffolds.length = 0;
   const base = makeEncounter(options.optionalRules ?? []);
@@ -167,6 +192,8 @@ async function attemptLaunch(options: {
       conditions: options.conditions,
       minefields: options.minefieldSetting,
       board: options.board,
+      mapNumber: options.mapNumber,
+      ...options.map,
     },
     ...(options.victoryConditions && {
       victoryConditions: options.victoryConditions,
@@ -187,6 +214,7 @@ async function attemptLaunch(options: {
   await act(async () =>
     result.current.launchSkirmish({
       ...launcherConfig(encounter),
+      ...(options.players && { player: { units: options.players } }),
       minefields: options.minefields,
     }),
   );
@@ -201,6 +229,12 @@ async function launch(options: {
   readonly conditions?: IEncounter['mapConfig']['conditions'];
   readonly minefieldSetting?: IEncounter['mapConfig']['minefields'];
   readonly board?: IEncounter['mapConfig']['board'];
+  readonly mapNumber?: number;
+  readonly map?: Pick<
+    IEncounter['mapConfig'],
+    'radius' | 'terrain' | 'mapNumber'
+  >;
+  readonly players?: ISkirmishLaunchConfig['player']['units'];
 }): Promise<{ live: IGameSession; scaffold: IGameSession }> {
   const { setInteractiveSession, showToast } = await attemptLaunch(options);
   expect(showToast).not.toHaveBeenCalledWith(
@@ -276,15 +310,18 @@ describe('skirmish launch opening', () => {
     expect(plain.live.currentState.minefields).toBeUndefined();
   });
 
-  it('records the launched grid terrain on both openings', async () => {
-    const { live, scaffold } = await launch({ seedOverride: 5 });
-    const expected = seedHexTerrainFromGrid(
-      createGridFromTerrainPreset(8, TerrainPreset.Rough),
-    );
-    expect(expected.length).toBeGreaterThan(0);
-    expect(opening(live).hexTerrain).toEqual(expected);
-    expect(opening(scaffold).hexTerrain).toEqual(expected);
-  });
+  it.each([undefined, 7])(
+    'records the launched grid terrain of map %s on both openings',
+    async (mapNumber) => {
+      const { live, scaffold } = await launch({ seedOverride: 5, mapNumber });
+      const expected = seedHexTerrainFromGrid(
+        createGridFromTerrainPreset(8, TerrainPreset.Rough, mapNumber),
+      );
+      expect(expected.length).toBeGreaterThan(0);
+      expect(opening(live).hexTerrain).toEqual(expected);
+      expect(opening(scaffold).hexTerrain).toEqual(expected);
+    },
+  );
 
   it('fights on the loaded board instead of the preset, and records it', async () => {
     const board = {
@@ -396,5 +433,60 @@ describe('skirmish launch opening', () => {
     expect(scaffold.config.houseRules).toEqual(STANDALONE_HOUSE_RULES);
     expect(scaffold.config.mapRadius).toBe(live.config.mapRadius);
     expect(live.config.campaignId ?? null).toBeNull();
+  });
+});
+
+describe('the start hexes the map preview marks', () => {
+  const tanks = ['vehicles:a', 'vehicles:b'].map(selection);
+  const places = (
+    units: readonly { side: GameSide; position: IHexCoordinate }[],
+  ) => units.map(({ side, position: { q, r } }) => `${side} ${q},${r}`).sort();
+  const preview = async (
+    player: ISkirmishLaunchConfig['player']['units'],
+    opponent: ISkirmishLaunchConfig['player']['units'],
+  ) => {
+    const { result } = renderHook(() => useSkirmishStarts(player, opponent, 2));
+    const before = result.current;
+    if (player.length + opponent.length > 0)
+      await waitFor(() => expect(result.current).not.toBe(before));
+    return result.current;
+  };
+
+  it('are those of the battle, also for a tank that had to move', async () => {
+    const mission = { kind: 'convoy', attacker: 'opponent' } as const;
+    const opponents = [selection('marauder-mad-3r')];
+    const startsOn = await preview(tanks, opponents);
+
+    for (const mapNumber of [4, 15, 16]) {
+      const map = { radius: 12, terrain: TerrainPreset.HeavyWoods, mapNumber };
+      const { live } = await launch({
+        seedOverride: 5,
+        map,
+        players: tanks,
+        victoryConditions: [{ type: VictoryConditionType.Mission, mission }],
+      });
+      expect(opening(live).config.deployRow).toBe(11);
+      expect(
+        places(startsOn(createEncounterGrid({ ...map, mission }), mission)),
+      ).toEqual(places(Object.values(live.currentState.units)));
+      expect(opening(live).units.some(({ startHex }) => startHex)).toBe(true);
+    }
+  });
+
+  it('are those of two units a side until one is picked', async () => {
+    const grid = createEncounterGrid({ radius: 8 });
+    const starts = async (players: typeof tanks) =>
+      places((await preview(players, []))(grid, undefined));
+    expect(await starts([])).toEqual([
+      'opponent -1,-5',
+      'opponent -2,-5',
+      'player -1,5',
+      'player -2,5',
+    ]);
+    expect(await starts(tanks.slice(0, 1))).toEqual([
+      'opponent -1,-5',
+      'opponent -2,-5',
+      'player -2,5',
+    ]);
   });
 });

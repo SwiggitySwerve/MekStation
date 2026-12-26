@@ -17,6 +17,7 @@ import {
   resolveCombatLineOfSightContext,
   type ICombatLineOfSightContext,
 } from './combatProjection.los';
+import { usesCoreC3UnderEcm } from './coreRules';
 import { calculateEnvironmentalModifiers } from './environmentalModifiers';
 import { calculateOccupiedLOS } from './lineOfSight.occupied';
 import { hasPlaytest3Rule } from './optionalRuleKeys';
@@ -107,7 +108,8 @@ export function buildC3TargetingOptions({
     ? { units: combatState.units, targetId }
     : undefined;
   // MegaMek 48fcb2f64, TWRulesC3.java:91 and CoreRulesC3.java:101.
-  if (!hasPlaytest3Rule(optionalRules)) {
+  const sightNeeded = hasPlaytest3Rule(optionalRules);
+  if (!sightNeeded && !usesCoreC3UnderEcm(optionalRules)) {
     return endpoints;
   }
 
@@ -123,7 +125,7 @@ export function buildC3TargetingOptions({
       : undefined);
   return {
     ...endpoints,
-    requireSpotterTargetLineOfSight: true,
+    requireSpotterTargetLineOfSight: sightNeeded,
     spotterHasTargetLineOfSight: (spotter: IC3NetworkUnit) =>
       resolvedLosContext
         ? calculateOccupiedLOS(

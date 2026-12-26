@@ -794,3 +794,30 @@ describe('last-known facing on the SVG board', () => {
     expect(screen.queryByTestId('last-observed-wedge-enemy')).toBeNull();
   });
 });
+
+it('marks a crew out only once nobody of it stayed awake', () => {
+  const roll = (
+    turn: number,
+    crewRole: string,
+    awake: boolean,
+  ): IGameEvent => ({
+    ...gameEvent(
+      `roll-${turn}-${crewRole}`,
+      GameEventType.ConsciousnessRolled,
+      {
+        unitId: 'enemy',
+        targetNumber: 3,
+        roll: awake ? 8 : 2,
+        awake,
+        crewRole,
+      },
+    ),
+    turn,
+  });
+  const out = (...events: IGameEvent[]) =>
+    projectEvents('enemy', events, { visibleToViewer: true }).unconscious;
+  const first = [roll(1, 'Pilot', true), roll(1, 'Gunner', false)];
+  expect(out(...first)).toBe(false);
+  expect(out(...first, roll(2, 'Pilot', false))).toBe(true);
+  expect(out(roll(1, 'Pilot', false), roll(1, 'Gunner', false))).toBe(true);
+});

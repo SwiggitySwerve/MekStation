@@ -8,6 +8,7 @@ import type {
   IMotiveDamagedPayload,
   IPilotHitPayload,
   IPilotWakeUpRolledPayload,
+  IConsciousnessRolledPayload,
   IShutdownCheckPayload,
   IStartupAttemptPayload,
   IUnitDestroyedPayload,
@@ -73,6 +74,8 @@ export function projectEvents(
   let critCount = 0;
   let pilotHitCount = 0;
   let unconscious = false;
+  let stayedAwake = false;
+  let rolledAt = '';
   let killed = false;
   let destroyed = false;
   const damageEntries: DamageFloaterEntry[] = [];
@@ -124,6 +127,16 @@ export function projectEvents(
       case GameEventType.PilotWakeUpRolled: {
         const p = event.payload as IPilotWakeUpRolledPayload;
         if (p.unitId === unitId && p.awake) unconscious = false;
+        break;
+      }
+      case GameEventType.ConsciousnessRolled: {
+        const p = event.payload as IConsciousnessRolledPayload;
+        if (p.unitId !== unitId) break;
+        // Everybody awake in a crew rolls; one who stays awake keeps it going.
+        const when = `${event.turn} ${event.phase}`;
+        stayedAwake = p.awake || (when === rolledAt && stayedAwake);
+        rolledAt = when;
+        unconscious = !stayedAwake;
         break;
       }
       case GameEventType.UnitDestroyed: {

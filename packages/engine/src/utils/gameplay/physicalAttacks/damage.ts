@@ -3,6 +3,7 @@ import type { IFormula } from '@/types/equipment/VariableEquipment';
 import { formulaEvaluator } from '@/services/equipment/FormulaEvaluator';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import physicalWeaponFormulas from '@/types/equipment/physicalWeaponFormulas.json';
+import { usesCoreShieldBlows } from '@/utils/gameplay/coreRules';
 import { hasReinforcedLegs } from '@/utils/gameplay/quirkModifiers';
 import { getMeleeSpecialistDamageBonus } from '@/utils/gameplay/spaModifiers';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
@@ -21,7 +22,10 @@ import {
   type JumpJetAttackSelectedLeg,
 } from './jumpJetAttackEligibility';
 import { kickActuatorDestroyed } from './kickLeg';
-import { selectedArmActuatorDown } from './restrictionLimbValidationHelpers';
+import {
+  selectedArmActuatorDown,
+  selectedArmLocation,
+} from './restrictionLimbValidationHelpers';
 import { spikeChargeDamage } from './spikes';
 import { getThrashAttackDamageForWeight } from './thrashEligibility';
 import {
@@ -96,6 +100,13 @@ export function isTwoHandedZweihanderAttack(
 function twoHandedZweihanderDamageBonus(input: IPhysicalAttackInput): number {
   if (!isTwoHandedZweihanderAttack(input)) return 0;
   return Math.floor(input.attackerTonnage / PUNCH_DAMAGE_DIVISOR);
+}
+
+/** Counted before actuators and TSM (PunchAttackAction.java:402-425). */
+function shieldPunchDamage(input: IPhysicalAttackInput): number {
+  return usesCoreShieldBlows(input.optionalRules)
+    ? (input.shieldPunchBonus?.[selectedArmLocation(input)] ?? 0)
+    : 0;
 }
 
 /** A hand weapon TSM strengthens: its damage, two hands included, then TSM. */
@@ -243,6 +254,7 @@ export function calculatePunchDamage(input: IPhysicalAttackInput): number {
     (selectedPunchArmHasClaw(input)
       ? handWeaponBaseDamage('claw', input.attackerTonnage)
       : Math.ceil(input.attackerTonnage / PUNCH_DAMAGE_DIVISOR)) +
+    shieldPunchDamage(input) +
     twoHandedZweihanderDamageBonus(input);
   let multiplier = tsmMultiplier(input);
   if (selectedArmActuatorDown(input, ActuatorType.UPPER_ARM)) multiplier /= 2;

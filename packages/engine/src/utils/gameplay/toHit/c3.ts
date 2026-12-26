@@ -79,7 +79,11 @@ export function selectC3RangeBracket({
       !isBetterBracket(
         c3Result.bestBracket,
         bestSelection.effectiveRangeBracket,
-      )
+      ) &&
+      // At the same bracket a clear spotter is worth more than a jammed one.
+      (c3Result.bestBracket !== bestSelection.effectiveRangeBracket ||
+        !bestSelection.c3Result.underEcm ||
+        c3Result.underEcm)
     ) {
       continue;
     }
@@ -132,7 +136,7 @@ export function calculateVolleyToHit(
 function buildBaseToHitInput(
   input: ICalculateToHitInput,
   effectiveBracket: RangeBracket,
-  c3BenefitApplied: boolean,
+  { benefitApplied, underEcm }: IC3TargetingResult,
 ): ICalculateToHitInput {
   return {
     attacker: input.attacker,
@@ -141,7 +145,8 @@ function buildBaseToHitInput(
     rangeBracket: effectiveBracket,
     range: input.range,
     minRange: input.minRange,
-    c3BenefitApplied,
+    c3BenefitApplied: benefitApplied,
+    ...(underEcm && { c3UnderEcm: true }),
     directRangeBracket: input.rangeBracket,
     ...(input.weaponId !== undefined ? { weaponId: input.weaponId } : {}),
     ...(input.semiGuidedTagContext !== undefined
@@ -188,7 +193,7 @@ export function calculateToHitWithC3Result(
     : input.rangeBracket;
 
   const baseCalc = calculateToHit(
-    buildBaseToHitInput(input, effectiveBracket, c3Result.benefitApplied),
+    buildBaseToHitInput(input, effectiveBracket, c3Result),
   );
 
   if (!c3Result.benefitApplied) {

@@ -26,3 +26,9 @@ it.each([
     `C3: spotter spotter-1 at ${text} improves to short range`,
   );
 });
+
+it('says when enemy ECM halves the bonus', () => {
+  expect(formatCombatC3Label({ ...c3Hex(3), c3UnderEcm: true })).toBe(
+    'C3: spotter spotter-1 at 3 hexes improves to short range, halved by enemy ECM',
+  );
+});

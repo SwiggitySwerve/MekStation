@@ -27,6 +27,10 @@ import type { ISalvageAllocation } from '@/types/campaign/Salvage';
 
 import { isRosterPilotDeparted } from '@/lib/campaign/personnel/statusRules';
 import {
+  ammoBinAmmo,
+  ammoBinPlace,
+} from '@/lib/campaign/repair/partDisplayName';
+import {
   inWorkOrder,
   isActiveRepairTicket,
 } from '@/lib/campaign/repair/repairTicketLifecycle';
@@ -49,8 +53,9 @@ export function projectRepairBay(
       ticketId: ticket.ticketId,
       unitId: ticket.unitId,
       kind: ticket.kind,
-      location: ticket.location ?? null,
-      ...(ticket.componentName && { componentName: ticket.componentName }),
+      location: ticket.location ?? ammoBinPlace(ticket.ammoBinId ?? '') ?? null,
+      componentName:
+        ticket.componentName ?? ammoBinAmmo(ticket.ammoBinId ?? ''),
       ...(ticket.kind === 'structure' &&
         isTrooperLocation(ticket.location ?? '') && {
           replacements: ticket.pointsToRestore,

@@ -14,6 +14,7 @@ import {
   type IPilotHitPayload,
   type ITransferDamagePayload,
   type IUnitGameState,
+  GamePhase,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
@@ -128,6 +129,7 @@ function run(options: {
   const cause = emitProtoMechAttackHit(input, protoState(options.target), {
     gameId: 'game',
     turn: 1,
+    phase: GamePhase.WeaponAttack,
     history: [],
     get nextSequence() {
       return events.length;
@@ -295,6 +297,7 @@ describe('emitProtoMechAttackHit — hit table', () => {
         {
           gameId: 'game',
           turn: 1,
+          phase: GamePhase.WeaponAttack,
           history: [],
           nextSequence: 0,
           emit: (event) => {

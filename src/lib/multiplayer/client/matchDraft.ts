@@ -10,6 +10,7 @@ import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
 import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import { TerrainPreset, type IImportedBoard } from '@/types/encounter';
+import { mapNumberSchema } from '@/types/gameplay/BattleLimits';
 import { defaultSeats, HOSTED_LAYOUTS } from '@/types/multiplayer/Lobby';
 import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 
@@ -37,6 +38,7 @@ const draftSchema = z.object({
   mapRadius: z.number(),
   /** Absent is open ground. */
   terrain: z.enum(TerrainPreset).optional(),
+  mapNumber: mapNumberSchema.optional(),
   /** A loaded board; its size and ground replace the two above. */
   board: importedBoardSchema.optional(),
   turnLimit: z.number(),
@@ -62,6 +64,7 @@ export interface IMatchDraft {
   readonly displayName: string | null;
   readonly mapRadius: number;
   readonly terrain?: TerrainPreset;
+  readonly mapNumber?: number;
   readonly board?: IImportedBoard;
   readonly turnLimit: number;
   readonly optionalRules: readonly string[];

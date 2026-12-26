@@ -88,7 +88,7 @@ function browserSearchParam(name: string): string | null {
 
 /** What the host fights on instead of the ground the weather gives. */
 export type MissionGround =
-  | { readonly terrain: TerrainPreset }
+  | { readonly terrain: TerrainPreset; readonly mapNumber?: number }
   | { readonly board: IImportedBoard };
 
 /** The map of a mission: the battle's own, with the host's ground if chosen. */
