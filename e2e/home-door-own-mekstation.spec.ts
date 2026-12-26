@@ -29,7 +29,12 @@ import {
   pass,
   seedIdentity,
 } from './helpers/gmTwoPlayerMatchFlow';
-import { closeDoor, openDoor, picture } from './helpers/homeDoor';
+import {
+  closeDoor,
+  fillHomeAddress,
+  openDoor,
+  picture,
+} from './helpers/homeDoor';
 import { OWN_SERVER, startOwnServer } from './helpers/ownServer';
 import { resumeSeatAfterRestart } from './helpers/serverRestartEvidence';
 import { closeBattlePanel, openBattleDetails } from './helpers/sharedBattle';
@@ -38,7 +43,7 @@ const PASSWORD = 'HomeDoorPassword123!';
 
 async function joinFromHome(friend: Page, door: { url: string; code: string }) {
   const join = friend.getByTestId('away-games');
-  await join.getByLabel('Address').fill(door.url);
+  await fillHomeAddress(join, door.url);
   await join.getByLabel('Code').fill(door.code);
   await join.getByLabel('Your Name').fill('Robin');
   const [game] = await Promise.all([
