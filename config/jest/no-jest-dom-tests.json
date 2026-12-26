@@ -2355,6 +2355,7 @@
   "packages/play/src/lib/interventions/__tests__/GmTacticalCommandPreviewAdapter.test.ts",
   "packages/play/src/lib/interventions/__tests__/GmTimeCascadeCosts.test.ts",
   "packages/play/src/lib/interventions/__tests__/GmTimeCascadeInterventionImplementer.test.ts",
+  "packages/play/src/lib/interventions/__tests__/GmTimeJumpEffects.test.ts",
   "packages/play/src/lib/interventions/__tests__/InterventionLedger.test.ts",
   "packages/play/src/lib/multiplayer/__tests__/RecordedBattleReaders.test.ts",
   "packages/play/src/lib/multiplayer/__tests__/ReplaySurfaceGate.test.ts",

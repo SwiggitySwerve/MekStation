@@ -1,6 +1,31 @@
 import { render, screen } from '@testing-library/react';
 
-import { ActiveContractCard } from '../CampaignDashboardSummaryCards';
+import {
+  ActiveContractCard,
+  ForceCounts,
+} from '../CampaignDashboardSummaryCards';
+
+it.each([
+  [1, '1 unit'],
+  [4, '4 units'],
+])('counts %s of any kind as units', (unitCount, text) => {
+  render(
+    <ForceCounts
+      campaignId="campaign-1"
+      snapshot={{
+        unitCount,
+        pilotCount: 4,
+        injuredPilotCount: 1,
+        repairQueueDepth: 0,
+        unitsInRepair: 0,
+      }}
+    />,
+  );
+  expect(screen.getByRole('link', { name: text })).toHaveAttribute(
+    'href',
+    '/gameplay/campaigns/campaign-1/forces',
+  );
+});
 
 it('shows how many of the contract battles were fought', () => {
   render(

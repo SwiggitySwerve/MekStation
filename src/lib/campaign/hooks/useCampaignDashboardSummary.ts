@@ -53,7 +53,7 @@ import { plural } from '@/utils/formatting/plural';
  * sub-route; the card owns the rendering, the hook owns the numbers.
  */
 export interface IForceSnapshotSummary {
-  readonly mechCount: number;
+  readonly unitCount: number;
   readonly pilotCount: number;
   readonly injuredPilotCount: number;
   /** Open repair tickets. */
@@ -210,7 +210,7 @@ export function extractForceSnapshot(
 ): IForceSnapshotSummary {
   if (!campaign) {
     return {
-      mechCount: 0,
+      unitCount: 0,
       pilotCount: 0,
       injuredPilotCount: 0,
       repairQueueDepth: 0,
@@ -226,7 +226,7 @@ export function extractForceSnapshot(
     extended.repairBay?.tickets ??
     [];
   return {
-    mechCount: rootForce ? getAllUnits(rootForce, campaign.forces).length : 0,
+    unitCount: rootForce ? getAllUnits(rootForce, campaign.forces).length : 0,
     pilotCount: rosterPilots.length,
     injuredPilotCount: rosterPilots.filter(isRosterPilotRecovering).length,
     repairQueueDepth: openTickets.length,
