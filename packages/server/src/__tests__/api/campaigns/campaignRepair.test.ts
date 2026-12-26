@@ -45,6 +45,7 @@ import repairHandler from '@/pages/api/campaigns/[id]/repair';
 import sharedHandler from '@/pages/api/campaigns/[id]/shared-log';
 import pilotHandler from '@/pages/api/pilots/[id]';
 import trainHandler from '@/pages/api/pilots/[id]/improve-gunnery';
+import pilotTraining from '@/pages/api/pilots/[id]/improve-piloting';
 import rosterHandler from '@/pages/api/pilots/campaign-roster';
 import {
   campaignSaveNow,
@@ -2415,6 +2416,93 @@ describe('recounting a repaired battle after correction', () => {
     expect(original()).toEqual(source);
     expect(career()).toEqual(expected);
   });
+
+  describe.each(['gunnery', 'piloting'] as const)(
+    'paid %s before the original correction',
+    (skill) => {
+      it.each([0, 1, 2])(
+        'remembers the purchase through %i zero-point copies',
+        async (copies) => {
+          const gun = skill === 'gunnery';
+          const service = getPilotService();
+          const { cost } = gun
+            ? service.canImproveGunnery(vaultPilot())
+            : service.canImprovePiloting(vaultPilot());
+          if (cost === null) throw new Error('No training');
+          getPilotRepository().addXp(pilotId, cost - 1);
+          await put({ ...first().body, battleUnitManifests: launch() });
+          await settle(ID, won());
+          expect(
+            (
+              await call(
+                gun ? trainHandler : pilotTraining,
+                'POST',
+                { purchaseId: 'first-skill' },
+                pilotId,
+              )
+            ).status,
+          ).toBe(200);
+          applyCampaignPilotRecords(db(), {
+            campaignId: 'outside',
+            pilots: [{ pilotId, earned: 1, unspent: 1 }],
+          });
+          const expected = career();
+          await settle(ID, await correct(ID, matchId, 6));
+          let id = ID;
+          for (let i = 0; i < copies; i++) {
+            cutOff(id);
+            const before = stored(id);
+            const copy = await repair(id);
+            await settle(copy.campaignId, copy.body.pendingBattleOutcomes![0]!);
+            expect(stored(id)).toEqual(before);
+            id = copy.campaignId;
+          }
+          expect(career()).toEqual(expected);
+          await settle(id, await correct(id, matchId, 1));
+          const restored = career();
+          await count(wounded('later'), id);
+          expect(vaultPilot().skills[skill]).toBe(gun ? 3 : 4);
+          expect([restored, career()]).toEqual([
+            expected,
+            { ...expected, xp: 2, total: cost + 2 },
+          ]);
+        },
+      );
+    },
+  );
+
+  it.each([false, true])(
+    'reopens an older save after deleting a later recount (spent first award %s)',
+    async (spent) => {
+      await put(first().body);
+      await count(wounded('battle-1'));
+      if (spent) {
+        expect(getPilotRepository().spendXp(pilotId, 1).success).toBe(true);
+        applyCampaignPilotRecords(db(), {
+          campaignId: 'between',
+          pilots: [{ pilotId, earned: 1, unspent: 1 }],
+        });
+      }
+      await count(wounded('battle-2'));
+      cutOff();
+      const latest = await repair();
+      await count(latest.body.pendingBattleOutcomes![0]!, latest.campaignId);
+      expect(
+        (await call(idHandler, 'DELETE', undefined, latest.campaignId)).status,
+      ).toBe(204);
+      damageNewest('authority');
+      applyCampaignPilotRecords(db(), {
+        campaignId: 'outside',
+        pilots: [{ pilotId, earned: 1, unspent: 1 }],
+      });
+      const before = stored();
+      expect((await look())?.save?.version).toBe(1);
+      const older = await repair();
+      await count(older.body.pendingBattleOutcomes![0]!, older.campaignId);
+      expect(stored()).toEqual(before);
+      expect(career()).toMatchObject({ xp: 2, total: spent ? 3 : 2 });
+    },
+  );
 
   describe.each(['correction', 'fallback'])('shared pilot after %s', (mode) => {
     it.each([

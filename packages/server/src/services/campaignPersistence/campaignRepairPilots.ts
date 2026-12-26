@@ -9,7 +9,10 @@
  */
 import type Database from 'better-sqlite3';
 
-import type { ICampaignRepairOrigin } from '@/lib/campaign/authority/campaignCutoverMarker';
+import type {
+  ICampaignRepairOrigin,
+  ICampaignCutoverMarker,
+} from '@/lib/campaign/authority/campaignCutoverMarker';
 import type { IRepairSave } from '@/types/campaign/CampaignRepair';
 import type {
   SerializedCampaign,
@@ -19,6 +22,7 @@ import type {
 import { pilotHeldBySoloWorkspace } from '@/api-routes/legacySoloWorkspaceGuard';
 import {
   type IXpRange,
+  appendPilotPayment,
   planPilotXpReversal,
   reversedXp,
   UncertainPilotCredit,
@@ -141,21 +145,45 @@ function sameRecount(
 }
 
 /** Follow corrections through deleted copies, stopping before later play. */
-function previousRecount(db: Database.Database, origin: ICampaignRepairOrigin) {
+function previousRecount(
+  db: Database.Database,
+  origin: ICampaignRepairOrigin,
+  lost: readonly string[],
+) {
   let previous: string | undefined;
-  for (const copy of campaignRepairLine(
-    db,
-    origin.campaignId,
-    origin.version,
-  )) {
-    if (!sameRecount(origin.waiting, copy.waiting)) {
+  let group = origin.waiting;
+  let olderSave = false;
+  let payments: ICampaignCutoverMarker['pilotXpPayments'];
+  for (const copy of campaignRepairLine(db, origin.campaignId)) {
+    if (!previous && copy.version !== origin.version) {
+      // The newer save may have become unreadable since the last repair.
+      // Its counted results are now among the losses. Their replacement
+      // payments follow the prefix still owned by the original campaign.
+      if (
+        !Number.isSafeInteger(copy.version) ||
+        (copy.waiting !== undefined && !Array.isArray(copy.waiting))
+      )
+        throw new UncertainPilotCredit();
+      if (
+        copy.version < origin.version ||
+        !copy.waiting?.length ||
+        !copy.waiting.every((id) => lost.includes(id))
+      )
+        break;
+      olderSave = true;
+      group = copy.waiting;
+      const source = readCampaignMigrationMarker(origin.campaignId, db);
+      if (source.kind !== 'ok') throw new UncertainPilotCredit();
+      payments = source.marker.pilotXpPayments;
+    }
+    if (!sameRecount(group, copy.waiting)) {
       if (previous) break;
-      if (origin.waiting?.length || copy.waiting?.length)
+      if (group?.length || copy.waiting?.length)
         throw new UncertainPilotCredit();
     }
     previous = copy.campaignId;
   }
-  return previous;
+  return { previous, olderSave, payments };
 }
 
 /** Reading the plan is safe during preview. Commit only in the journal transaction. */
@@ -167,12 +195,20 @@ export function planRepairPilots(
   savedPilots: ICampaignBattleSave['pilots'],
 ) {
   const prepaid = new Map<string, number>();
-  const previous = previousRecount(db, origin);
+  const loss = body.battleCorrections?.at(-1)?.lost;
+  const { previous, olderSave, payments } = previousRecount(
+    db,
+    origin,
+    loss?.battleIds ?? [],
+  );
   const prior = readCampaignMigrationMarker(previous ?? origin.campaignId, db);
   const priorOrigin = prior.kind === 'ok' ? prior.marker.repairOf : undefined;
   // A damaged copy can itself be the source. Its purchase survives a
   // zero-point correction only for the result that is being reopened.
-  const shared = previous || sameRecount(origin.waiting, priorOrigin?.waiting);
+  const repeating = previous && !olderSave;
+  const shared =
+    repeating ||
+    (!previous && sameRecount(origin.waiting, priorOrigin?.waiting));
   const spent = { ...repairSpending(shared ? priorOrigin : undefined) };
   const counted = previous ? priorOrigin?.earned : undefined;
   const credits = db
@@ -198,7 +234,6 @@ export function planRepairPilots(
     ranges: readonly IXpRange[];
     kept?: number;
   }[] = [];
-  const loss = body.battleCorrections?.at(-1)?.lost;
   const lost = JSON.stringify(loss?.battleIds ?? []);
   const lostBattle = db.prepare(`
     SELECT 1 FROM pilots, json_each(battle_records) AS battle
@@ -215,24 +250,31 @@ export function planRepairPilots(
     const paid = spent[pilotId] ?? 0;
     let kept = Math.max(paid, award);
     let ranges: readonly IXpRange[] = [];
-    if (previous ? counted && origin.waiting?.length : source !== 'record') {
+    if (repeating ? counted && origin.waiting?.length : source !== 'record') {
       // A pilot hired after the fallback is absent from its roster. Only a
       // battle actually lost here can take credit from an absent pilot.
       if (
         !Object.hasOwn(roster, pilotId) &&
-        (previous || !lostBattle.get(pilotId, origin.campaignId, lost))
+        (repeating || !lostBattle.get(pilotId, origin.campaignId, lost))
       )
         continue;
       const retained = Math.max(paid, roster[pilotId] ?? 0);
+      let grants = payments?.[pilotId];
+      const suffix =
+        prior.kind === 'ok'
+          ? prior.marker.pilotXpPayments?.[pilotId]
+          : undefined;
+      if (grants && suffix) {
+        for (const payment of suffix)
+          grants = appendPilotPayment(grants, payment);
+      } else grants ??= suffix;
       ranges = planPilotXpReversal(
         xp,
         total,
         award,
         retained,
         pilotsAtSave.get(pilotId),
-        prior.kind === 'ok'
-          ? prior.marker.pilotXpPayments?.[pilotId]
-          : undefined,
+        grants,
         pilotReversals(db, pilotId),
       );
       // A receipt can precede both the battle record and the campaign
@@ -244,9 +286,13 @@ export function planRepairPilots(
       kept = inherited
         ? Math.max(paid, award - reversedXp(ranges))
         : Math.min(award, retained);
-      // A purchase may have been made just before deletion. This award
-      // was already confirmed by a recount on the previous copy.
-      if (counted && kept > retained) spent[pilotId] = kept;
+      // An ordinary correction can leave a paid receipt above a zero
+      // award. When no later result was lost, all that spent credit belongs
+      // to the waiting group, even before its first recount on a copy.
+      const confirmed =
+        (repeating && counted) ||
+        (origin.waiting?.length && !loss?.battleIds.length);
+      if (confirmed && kept > retained) spent[pilotId] = kept;
     }
     if (Object.hasOwn(roster, pilotId)) {
       changes.push({ pilotId, ranges, kept });

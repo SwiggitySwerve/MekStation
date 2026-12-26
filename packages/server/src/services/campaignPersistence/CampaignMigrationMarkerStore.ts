@@ -70,23 +70,18 @@ export function writeCampaignMigrationMarker(
  * marker and XP receipt both survive. Only the first edge refers to the
  * original save version. Later versions belong to their own campaigns.
  */
-export function* campaignRepairLine(
-  db: Database.Database,
-  campaignId: string,
-  version?: number,
-) {
+export function* campaignRepairLine(db: Database.Database, campaignId: string) {
   const next = db.prepare(`
     SELECT m.rowid AS position, m.campaign_id AS campaignId, c.name, m.payload
       FROM campaign_authority_migration m
       LEFT JOIN campaigns c ON c.id = m.campaign_id
      WHERE m.rowid > @position
        AND json_extract(CASE WHEN json_valid(m.payload) THEN m.payload END, '$.repairOf.campaignId') = @campaignId
-       AND (@version IS NULL OR json_extract(CASE WHEN json_valid(m.payload) THEN m.payload END, '$.repairOf.version') = @version)
      ORDER BY m.rowid DESC LIMIT 1
   `);
   let position = 0;
   for (;;) {
-    const row = next.get({ campaignId, position, version: version ?? null }) as
+    const row = next.get({ campaignId, position }) as
       | {
           position: number;
           campaignId: string;
@@ -95,15 +90,16 @@ export function* campaignRepairLine(
         }
       | undefined;
     if (!row) return;
+    const origin = (JSON.parse(row.payload) as ICampaignCutoverMarker)
+      .repairOf!;
     yield {
       campaignId: row.campaignId,
       name: row.name,
-      waiting: (JSON.parse(row.payload) as ICampaignCutoverMarker).repairOf
-        ?.waiting,
+      waiting: origin.waiting,
+      version: origin.version,
     };
     campaignId = row.campaignId;
     position = row.position;
-    version = undefined;
   }
 }
 
