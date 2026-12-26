@@ -70,11 +70,13 @@ export interface IDoorGuests {
     displayName: string,
     returningSession?: string,
   ): Promise<{ session: string; guest: IDoorGuest } | null>;
-  /** Admit a new lobby guest from an approved device. */
+  /** Only an uncollected place on this device can be reissued on a retry. */
   grant(
     displayName: string,
     deviceId: string,
+    delivery: 'pickup' | 'direct',
   ): Promise<{ session: string; guest: IDoorGuest } | null>;
+  collect(session: string, playerId: string): boolean;
   /** Suspend the old session until the match commits the replacement or refuses it. */
   move(
     playerId: string,
@@ -133,7 +135,10 @@ export function createDoorGuests({
   const codeDigest = digest(code);
   const wrongByAddress = new Map<string, number>();
   let wrongInAll = 0;
-  const sessions = new Map<string, { guest: IDoorGuest; until: number }>();
+  const sessions = new Map<
+    string,
+    { guest: IDoorGuest; until: number; unclaimedFor?: string }
+  >();
   const moving = new Set<string>();
   /** One pass for each session: a newer one replaces it. */
   const passes = new Map<string, { digest: Buffer; until: number }>();
@@ -160,6 +165,7 @@ export function createDoorGuests({
     session: string,
     identity: Omit<IKeptGuest, 'sessionDigest'>,
     until: number,
+    unclaimedFor?: string,
   ) {
     const { playerId, displayName, publicKey, privateKey } = identity;
     const guest = {
@@ -171,7 +177,7 @@ export function createDoorGuests({
         'base64url',
       ),
     };
-    sessions.set(session, { guest, until });
+    sessions.set(session, { guest, until, unclaimedFor });
     return guest;
   }
 
@@ -207,6 +213,7 @@ export function createDoorGuests({
     displayName: string,
     kept?: IKeptGuest,
     deviceId?: string,
+    delivery?: 'pickup' | 'direct',
   ) {
     if (!hasRoom(kept?.playerId)) return null;
     const { playerId, publicKey, privateKey } = kept ?? newIdentity();
@@ -218,6 +225,7 @@ export function createDoorGuests({
       session,
       identity,
       Date.parse(joined) + SESSION_AGE_MS,
+      delivery === 'pickup' ? deviceId : undefined,
     );
     // The match host names the seat from this store, which keeps the first
     // name it was given until the profile is updated.
@@ -244,8 +252,24 @@ export function createDoorGuests({
       return issue(displayName, keptGuest(returningSession));
     },
 
-    grant(displayName, deviceId) {
-      return issue(displayName, undefined, deviceId);
+    grant(displayName, deviceId, delivery) {
+      // An expired pickup ticket cannot be used again. A new request from
+      // the approved device can still use its uncollected lobby or campaign
+      // place. Never choose a player by name or replace a collected place.
+      expire();
+      const pending = Array.from(sessions).find(
+        ([, entry]) => entry.unclaimedFor === deviceId,
+      );
+      const kept = pending && keptGuest(pending[0]);
+      return issue(displayName, kept, deviceId, delivery);
+    },
+
+    collect(session, playerId) {
+      expire();
+      const entry = sessions.get(session);
+      if (entry?.guest.playerId !== playerId) return false;
+      delete entry.unclaimedFor;
+      return true;
     },
 
     async move(playerId, approveDevice, record) {

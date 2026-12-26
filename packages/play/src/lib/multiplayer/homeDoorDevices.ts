@@ -6,7 +6,8 @@ export const DEVICE_WAIT_MS = DEVICE_REQUEST_MS + DEVICE_PICKUP_MS;
 
 /** Decline, timeout and a missed pickup have the same public reply. */
 export const DEVICE_APPROVAL_UNCONFIRMED =
-  'We couldn’t confirm approval. Choose Ask to Join again. A code only works in an open lobby.';
+  'We couldn’t confirm approval. Choose Ask to Join again. A code works for an open lobby or a campaign.';
+export const GUEST_LIST_FULL = 'No more players can join.';
 export const DEVICE_TRY_LATER = 'Too many requests. Try again in two minutes.';
 
 export function deviceChallenge(

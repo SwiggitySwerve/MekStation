@@ -2,6 +2,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { TokenIssueBodySchema } from '@/lib/api/securitySchemas';
+import { GUEST_LIST_FULL } from '@/lib/multiplayer/homeDoorDevices';
 import {
   ASK_TO_JOIN,
   BATTLE_STARTED,
@@ -143,7 +144,7 @@ export async function join(
     // The right code identified this battle, even on a first visit to /.
     return writeEntryPage(res, 409, BATTLE_STARTED, '', game.matchId);
   const admitted = await guests.admit(name, earlier);
-  if (!admitted) return retry(429, 'No more players can join.');
+  if (!admitted) return retry(429, GUEST_LIST_FULL);
   sendToGame(res, game, admitted.session);
 }
 

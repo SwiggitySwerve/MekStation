@@ -453,7 +453,15 @@ describe('asking the host to allow this device', () => {
     await expect(door.check(waiting.ticket)).resolves.toMatchObject({
       kind: 'refused',
       message:
-        'We couldn’t confirm approval. Choose Ask to Join again. A code only works in an open lobby.',
+        'We couldn’t confirm approval. Choose Ask to Join again. A code works for an open lobby or a campaign.',
+    });
+  });
+
+  it('distinguishes a full guest list from a temporary request limit', async () => {
+    answer = reply(503);
+    await expect(client().request(proof)).resolves.toMatchObject({
+      kind: 'refused',
+      message: 'No more players can join.',
     });
   });
 

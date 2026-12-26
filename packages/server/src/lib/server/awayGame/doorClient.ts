@@ -17,6 +17,7 @@ import { lifecycleRulesRequestHeaders } from '@/lib/campaign/persistence/lifecyc
 import {
   DEVICE_APPROVAL_UNCONFIRMED,
   DEVICE_TRY_LATER,
+  GUEST_LIST_FULL,
   HOME_RECORD_FEATURE,
   HOME_RECORD_FEATURE_HEADER,
 } from '@/lib/multiplayer/homeDoorDevices';
@@ -63,6 +64,7 @@ const PROBLEMS = {
   'not-joined': 'We couldn’t confirm access to this game.',
   unconfirmed: DEVICE_APPROVAL_UNCONFIRMED,
   busy: DEVICE_TRY_LATER,
+  full: GUEST_LIST_FULL,
   'not-a-door': 'That address did not answer like a MekStation home door.',
   unreachable:
     'The host could not be reached. Check the address, that their home network connection is on, and that their firewall lets MekStation through.',
@@ -264,6 +266,8 @@ export function createDoorClient(options: IDoorClientOptions): IDoorClient {
     if ('kind' in answer) return answer;
     if (answer.status === 403) return refused('unconfirmed');
     if (answer.status === 429) return refused('busy');
+    if (answer.status === 503 && path === '/door/request')
+      return refused('full');
     return answer;
   }
 

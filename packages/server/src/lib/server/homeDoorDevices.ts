@@ -16,6 +16,7 @@ import type {
 import {
   DEVICE_REQUEST_MS,
   DEVICE_PICKUP_MS,
+  GUEST_LIST_FULL,
 } from '@/lib/multiplayer/homeDoorDevices';
 import { duplicateNumbers } from '@/lib/multiplayer/homeDoorStatus';
 import { playerLabel } from '@/lib/multiplayer/playerLabel';
@@ -78,7 +79,7 @@ interface IRequest extends IVisit {
 export type DoorAdmission =
   | { readonly kind: 'joined'; readonly session: string }
   | { readonly kind: 'waiting'; readonly ticket: string; readonly word: string }
-  | { readonly kind: 'refused' | 'busy' };
+  | { readonly kind: 'refused' | 'busy' | 'full' };
 
 const secret = () => randomBytes(32).toString('base64url');
 
@@ -212,7 +213,7 @@ export function createDeviceRequests(
         },
         (commit) => host.recordDeviceChange(playerId, { alreadyBound, commit }),
       );
-      if (!session) return unavailable('No more players can join.');
+      if (!session) return unavailable(GUEST_LIST_FULL);
       if (prior) requests.delete(prior.ticket);
       return grant(entry, session, playerId);
     }
@@ -222,8 +223,8 @@ export function createDeviceRequests(
     const device = known ?? book.allow(kind, proof, displayName);
     let granted = false;
     try {
-      const result = await guests.grant(displayName, device.deviceId);
-      if (!result) return unavailable('No more players can join.');
+      const result = await guests.grant(displayName, device.deviceId, 'pickup');
+      if (!result) return unavailable(GUEST_LIST_FULL);
       const decision = grant(entry, result.session, result.guest.playerId);
       granted = decision.ok;
       return decision;
@@ -273,10 +274,14 @@ export function createDeviceRequests(
       if (!current() || meta.status === 'completed') return { kind: 'refused' };
       const known = book.device(visit.kind, visit.proof);
       if (known && (meta.status === 'lobby' || game.campaignId)) {
-        const granted = await guests.grant(visit.displayName, known.deviceId);
+        const granted = await guests.grant(
+          visit.displayName,
+          known.deviceId,
+          'direct',
+        );
         return granted
           ? { kind: 'joined', session: granted.session }
-          : { kind: 'busy' };
+          : { kind: 'full' };
       }
       if (requests.size >= 8) return { kind: 'busy' };
       const used = new Set(
@@ -312,7 +317,7 @@ export function createDeviceRequests(
         return { kind: 'waiting', ticket, word: entry.shown.word };
       requests.delete(ticket);
       const { session, playerId } = entry.grant;
-      return guests.returning(session) === playerId
+      return guests.collect(session, playerId)
         ? { kind: 'joined', session }
         : { kind: 'refused' };
     },

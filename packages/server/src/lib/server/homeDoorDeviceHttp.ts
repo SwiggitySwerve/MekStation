@@ -5,6 +5,7 @@ import { createHash, randomBytes } from 'node:crypto';
 
 import {
   DEVICE_TRY_LATER,
+  GUEST_LIST_FULL,
   DEVICE_WAIT_MS,
   deviceChallenge,
 } from '@/lib/multiplayer/homeDoorDevices';
@@ -87,11 +88,11 @@ function answer(
   returnMatchId?: string,
 ) {
   if (result.kind === 'joined') return sendToGame(res, game, result.session);
-  if (result.kind === 'busy')
+  if (result.kind === 'busy' || result.kind === 'full')
     return writeEntryPage(
       res,
-      429,
-      DEVICE_TRY_LATER,
+      result.kind === 'full' ? 503 : 429,
+      result.kind === 'full' ? GUEST_LIST_FULL : DEVICE_TRY_LATER,
       '',
       browserSecret ? game.matchId : undefined,
     );

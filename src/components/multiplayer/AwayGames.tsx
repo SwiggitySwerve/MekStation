@@ -21,6 +21,7 @@ import { parseDoorAddress } from '@/lib/multiplayer/doorAddress';
 import {
   DEVICE_APPROVAL_UNCONFIRMED,
   DEVICE_TRY_LATER,
+  GUEST_LIST_FULL,
   DEVICE_WAIT_MS,
 } from '@/lib/multiplayer/homeDoorDevices';
 import { DIFFERENT_GAME } from '@/lib/multiplayer/homeDoorGame';
@@ -346,7 +347,9 @@ export function AwayGames({
       : 'Enter the current Home Network code.';
   const retryAsk = canAsk && mismatch && !form.code.trim();
   const requestProblem =
-    formError === DEVICE_APPROVAL_UNCONFIRMED || formError === DEVICE_TRY_LATER;
+    formError === DEVICE_APPROVAL_UNCONFIRMED ||
+    formError === DEVICE_TRY_LATER ||
+    formError === GUEST_LIST_FULL;
   const codeFirst = Boolean(formError && !mismatch && !requestProblem);
   const source = selected
     ? 'Check the address under Home Network on the host’s screen.'
