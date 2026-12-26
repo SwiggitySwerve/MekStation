@@ -1,0 +1,369 @@
+/**
+ * Nobody loses a hosted battle because they are away. It waits without a time,
+ * a teammate or the computer plays only by decision, and the player has their
+ * units back from the next phase (owner decision, 25 December 2026).
+ */
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
+
+import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
+import { emptySpectatorSeat } from '@/types/multiplayer/Lobby';
+
+import {
+  CREW_MATCH,
+  CrewBattle,
+  crewSocket,
+  refusals,
+  type ICrewOptions,
+} from './coopUnitControl.test-helpers';
+
+// The browser match log does not exist on the server.
+jest.mock('@/lib/p2p/matchLogStorage', () => {
+  const actual = jest.requireActual<typeof import('@/lib/p2p/matchLogStorage')>(
+    '@/lib/p2p/matchLogStorage',
+  );
+  return {
+    ...actual,
+    matchLogStorage: {
+      ...actual.matchLogStorage,
+      appendEvent: jest.fn(async () => undefined),
+    },
+  };
+});
+
+let battle: CrewBattle;
+
+async function open(options: ICrewOptions): Promise<void> {
+  battle = await CrewBattle.open(options);
+  jest.useFakeTimers({
+    doNotFake: [
+      'Date',
+      'hrtime',
+      'nextTick',
+      'performance',
+      'queueMicrotask',
+      'setImmediate',
+      'clearImmediate',
+      'setInterval',
+      'clearInterval',
+    ],
+  });
+}
+
+afterEach(async () => {
+  jest.useRealTimers();
+  await battle.dispose();
+  jest.restoreAllMocks();
+});
+
+/** `gm` hosts the two-against-two battle from a watcher's seat. */
+const LED: ICrewOptions = {
+  teams: true,
+  separateGm: true,
+  meta: (meta: IMatchMeta) => ({
+    ...meta,
+    playerIds: ['gm', ...meta.playerIds],
+    seats: [
+      ...meta.seats!,
+      {
+        ...emptySpectatorSeat(1),
+        occupant: { playerId: 'gm', displayName: 'gm' },
+      },
+    ],
+  }),
+};
+
+type FrameOf<K extends IServerMessage['kind']> = Extract<
+  IServerMessage,
+  { kind: K }
+>;
+const last = <K extends IServerMessage['kind']>(playerId: string, kind: K) =>
+  battle.sockets
+    .get(playerId)!
+    .frames.filter((frame): frame is FrameOf<K> => frame.kind === kind)
+    .at(-1);
+
+const order = async (by: string, intent: IIntent['intent']) =>
+  refusals(await battle.order(by, intent));
+const computer = (by: string, slotId: string) =>
+  order(by, { kind: 'MarkSeatAi', slotId });
+const markAway = (by: string, slotId: string) =>
+  order(by, { kind: 'MarkAway', slotId });
+const waits = () => battle.host.isPausedForReconnect();
+const REFUSED = [expect.stringContaining('INVALID_INTENT')];
+
+/** Who plays the unit, and how often that changed. */
+const changes = async (unitId: string) =>
+  (await battle.controlChanges())
+    .filter((change) => (change as { unitId: string }).unitId === unitId)
+    .map(
+      (change) => (change as { controllerPlayerId: string }).controllerPlayerId,
+    );
+
+describe('the battle waits without a time', () => {
+  it.each([
+    ['a lost connection', false],
+    ['a server restart', true],
+  ])('for a rival after %s', async (_what, restart) => {
+    await open({ versus: true });
+    await battle.drop('guest');
+    if (restart) {
+      await battle.restartByBootSweep();
+      await battle.join('host');
+    }
+    for (let minutes = 0; minutes < 30; minutes += 1)
+      await battle.graceExpires();
+    expect(await battle.ended()).toBe(false);
+    expect(waits()).toBe(true);
+    const paused = last('host', 'MatchPaused');
+    expect(paused).toMatchObject({ pendingSlots: ['bravo-1'] });
+    expect(paused).not.toHaveProperty('graceRemainingMs');
+    await battle.join('guest');
+    expect(waits()).toBe(false);
+  });
+
+  it('also for a whole side, and names who is still missing', async () => {
+    await open({ teams: true });
+    await battle.lose('guest');
+    await battle.lose('rival');
+    expect(await battle.ended()).toBe(false);
+    expect(await battle.controlChanges()).toEqual([]);
+    expect(last('host', 'MatchPaused')?.pendingSlots).toEqual([
+      'bravo-1',
+      'bravo-2',
+    ]);
+    await battle.join('rival');
+    expect(last('host', 'MatchPaused')?.pendingSlots).toEqual(['bravo-1']);
+  });
+
+  it('for a game master who only leads, and nobody replaces them', async () => {
+    await open(LED);
+    await battle.lose('gm');
+    expect(waits()).toBe(true);
+    expect(last('guest', 'MatchPaused')?.pendingSlots).toEqual(['spectator-1']);
+    expect((await battle.store.getMatchMeta(CREW_MATCH)).hostPlayerId).toBe(
+      'gm',
+    );
+    await battle.restart();
+    for (const player of ['host', 'ally', 'guest', 'rival'])
+      await battle.join(player);
+    expect(waits()).toBe(true);
+    await battle.join('gm');
+    expect(waits()).toBe(false);
+  });
+
+  it('lets nobody make the missing side lose', async () => {
+    await open({ versus: true });
+    await battle.drop('guest');
+    expect(await order('host', { kind: 'ForfeitMatch' })).toEqual(REFUSED);
+    expect(await battle.ended()).toBe(false);
+  });
+
+  it('but a player may still concede', async () => {
+    await open({ versus: true });
+    await battle.drop('guest');
+    expect(await order('host', { kind: 'Concede', side: 'player' })).toEqual(
+      [],
+    );
+    expect(battle.state.result).toMatchObject({ winner: 'opponent' });
+    expect(waits()).toBe(false);
+    expect(last('host', 'MatchResumed')).toBeDefined();
+  });
+});
+
+describe('who decides who plays meanwhile', () => {
+  it('the only other player, who gets only the computer', async () => {
+    await open({ versus: true });
+    await battle.untilActive('unit-guest');
+    await battle.drop('guest');
+    expect(
+      await order('host', { kind: 'TakeOver', slotId: 'bravo-1' }),
+    ).toEqual(REFUSED);
+    expect(await computer('host', 'bravo-1')).toEqual([]);
+    expect(await changes('unit-guest')).toEqual(['computer']);
+    expect(waits()).toBe(false);
+    // The computer has given the order that was due, and the seat stays.
+    expect(battle.activeUnitId).not.toBe('unit-guest');
+    expect(
+      (await battle.store.getMatchMeta(CREW_MATCH)).seats?.[1],
+    ).toMatchObject({ kind: 'human', occupant: { playerId: 'guest' } });
+  });
+
+  it('confirms the order to its sender, and to nobody else', async () => {
+    await open({ versus: true });
+    await battle.drop('guest');
+    const sender = crewSocket();
+    await battle.host.admitSocket(sender, 'host', 'host-connection');
+    expect(await computer('host', 'bravo-1')).toEqual([]);
+    expect(sender.kinds()).toContain('IntentAck');
+    expect(last('host', 'IntentAck')).toBeUndefined();
+  });
+
+  it('the teammate, not the host of the other side', async () => {
+    await open({ teams: true });
+    await battle.drop('rival');
+    expect(await computer('host', 'bravo-2')).toEqual(REFUSED);
+    expect(await changes('unit-rival')).toEqual([]);
+    expect(
+      await order('guest', { kind: 'TakeOver', slotId: 'bravo-2' }),
+    ).toEqual([]);
+    expect(await changes('unit-rival')).toEqual(['guest']);
+  });
+
+  it('without a teammate everybody else together, and all see who agreed', async () => {
+    await open({ teams: true });
+    await battle.drop('guest');
+    await battle.drop('rival');
+    expect(await computer('host', 'bravo-1')).toEqual([]);
+    expect(await changes('unit-guest')).toEqual([]);
+    expect(waits()).toBe(true);
+    expect(last('ally', 'LobbyUpdated')?.away?.votes).toEqual([
+      { slotId: 'bravo-1', by: 'host', standIn: 'computer' },
+    ]);
+    expect(await computer('ally', 'bravo-1')).toEqual([]);
+    expect(await changes('unit-guest')).toEqual(['computer']);
+    expect(last('ally', 'MatchPaused')?.pendingSlots).toEqual(['bravo-2']);
+  });
+
+  it('forgets an answer when the player was back in between', async () => {
+    await open({ teams: true });
+    await battle.drop('guest');
+    await battle.drop('rival');
+    await computer('host', 'bravo-1');
+    await battle.join('guest');
+    await battle.drop('guest');
+    await computer('ally', 'bravo-1');
+    expect(await changes('unit-guest')).toEqual([]);
+  });
+
+  it('the game master alone, who names a teammate of that side', async () => {
+    await open(LED);
+    await battle.drop('rival');
+    expect(
+      await order('guest', { kind: 'TakeOver', slotId: 'bravo-2' }),
+    ).toEqual(REFUSED);
+    for (const playerId of ['host', 'gm'])
+      expect(
+        await order('gm', { kind: 'TakeOver', slotId: 'bravo-2', playerId }),
+      ).toEqual(REFUSED);
+    expect(
+      await order('gm', {
+        kind: 'TakeOver',
+        slotId: 'bravo-2',
+        playerId: 'guest',
+      }),
+    ).toEqual([]);
+    expect(await changes('unit-rival')).toEqual(['guest']);
+  });
+
+  it('plays on with the computer alone until a player is back', async () => {
+    await open({ ...LED, turnLimit: 40 });
+    jest.useRealTimers();
+    for (const [player, slotId] of [
+      ['host', 'alpha-1'],
+      ['ally', 'alpha-2'],
+      ['guest', 'bravo-1'],
+      ['rival', 'bravo-2'],
+    ]) {
+      await battle.drop(player);
+      if (player === 'rival') await battle.join('host');
+      expect(await computer('gm', slotId)).toEqual([]);
+    }
+    for (let step = 0; step < 400; step += 1) {
+      if ((await changes('unit-host')).length > 1) break;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await battle.idle();
+    }
+    expect(await changes('unit-host')).toEqual(['computer', 'host']);
+  });
+});
+
+describe('the player is back', () => {
+  it('commands again from the next phase, after every dropout, once', async () => {
+    await open({ versus: true });
+    for (const round of [1, 2]) {
+      await battle.untilActive('unit-guest');
+      await battle.drop('guest');
+      await computer('host', 'bravo-1');
+      await battle.join('guest');
+      expect(await changes('unit-guest')).toHaveLength(2 * round - 1);
+      await battle.nextPhase('host');
+      expect((await changes('unit-guest')).slice(-2)).toEqual([
+        'computer',
+        'guest',
+      ]);
+      await battle.untilActive('unit-guest');
+      expect(refusals(await battle.pass('guest', 'unit-guest'))).toEqual([]);
+      expect(await changes('unit-guest')).toHaveLength(2 * round);
+    }
+  });
+
+  it('also when the server restarted while the computer played', async () => {
+    await open({ versus: true });
+    await battle.untilActive('unit-guest');
+    await battle.drop('guest');
+    await computer('host', 'bravo-1');
+    await battle.restart();
+    await battle.join('host');
+    expect(waits()).toBe(false);
+    await battle.join('guest');
+    await battle.nextPhase('host');
+    expect(await changes('unit-guest')).toEqual(['computer', 'guest']);
+  });
+});
+
+describe('a player who is connected but asleep', () => {
+  it('is marked by who decides, and any order of theirs ends it', async () => {
+    await open({ teams: true });
+    await battle.untilActive('unit-guest');
+    expect(await markAway('host', 'bravo-1')).toEqual(REFUSED);
+    expect(await markAway('guest', 'bravo-1')).toEqual(REFUSED);
+    expect(waits()).toBe(false);
+    expect(await markAway('rival', 'bravo-1')).toEqual([]);
+    expect(last('guest', 'MatchPaused')?.pendingSlots).toEqual(['bravo-1']);
+    expect(last('host', 'LobbyUpdated')?.away?.marked).toEqual(['guest']);
+    expect(refusals(await battle.pass('guest', 'unit-guest'))).toEqual([]);
+    expect(waits()).toBe(false);
+    expect(last('host', 'LobbyUpdated')?.away).toBeUndefined();
+  });
+
+  it('stays marked through a new connection and a restart, until one press', async () => {
+    await open({ versus: true });
+    await battle.untilActive('unit-guest');
+    await markAway('host', 'bravo-1');
+    await computer('host', 'bravo-1');
+    await battle.drop('guest');
+    await battle.join('guest');
+    await battle.nextPhase('host');
+    await battle.restart();
+    await battle.join('host');
+    await battle.join('guest');
+    expect(await changes('unit-guest')).toEqual(['computer']);
+    expect(waits()).toBe(false);
+    expect(await order('guest', { kind: 'EndAway' })).toEqual([]);
+    await battle.nextPhase('host');
+    expect(await changes('unit-guest')).toEqual(['computer', 'guest']);
+  });
+});
+
+it('hides the unit, not the change, from the other side of a hidden battle', async () => {
+  await open({
+    versus: true,
+    mapRadius: 20,
+    meta: (meta) => ({
+      ...meta,
+      config: { ...meta.config, fogOfWar: true },
+      unitBootstrap: meta.unitBootstrap?.map((unit) => ({
+        ...unit,
+        startHex: { q: unit.side === 'player' ? -18 : 18, r: 0 },
+      })),
+    }),
+  });
+  await battle.drop('guest');
+  expect(await computer('host', 'bravo-1')).toEqual([]);
+  const told = JSON.stringify(
+    battle.sockets.get('host')!.frames.filter(({ kind }) => kind === 'Event'),
+  );
+  expect(told).toContain('given-to-computer');
+  expect(told).not.toContain('unit-guest');
+});

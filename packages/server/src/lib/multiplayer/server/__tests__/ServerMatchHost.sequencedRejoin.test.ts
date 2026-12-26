@@ -116,14 +116,14 @@ async function dropAndRejoin(
   host.detachSocket(dropped);
   await flushDrop();
   expect(host.isPausedForReconnect()).toBe(true);
-  expect(host.getPendingPeersForTests().map((peer) => peer.playerId)).toEqual([
-    playerId,
+  expect(host.getAwaitedSlotsForTests()).toEqual([
+    playerId === 'pA' ? 'alpha-1' : 'bravo-1',
   ]);
   await whilePaused();
   const before = dropped.sent.length;
   const rejoined = await coldJoin(host, MATCH_ID, playerId);
   expect(host.isPausedForReconnect()).toBe(false);
-  expect(host.getPendingPeersForTests()).toEqual([]);
+  expect(host.getAwaitedSlotsForTests()).toEqual([]);
   sockets.set(playerId, rejoined);
   // The dead socket is never written to again.
   expect(dropped.sent.length).toBe(before);
@@ -552,8 +552,8 @@ async function dropAndResumeFromCursor(
   host.detachSocket(dropped);
   await flushDrop();
   expect(host.isPausedForReconnect()).toBe(true);
-  expect(host.getPendingPeersForTests().map((peer) => peer.playerId)).toEqual([
-    playerId,
+  expect(host.getAwaitedSlotsForTests()).toEqual([
+    playerId === 'pA' ? 'alpha-1' : 'bravo-1',
   ]);
   await whilePaused();
   const before = dropped.sent.length;
@@ -570,7 +570,7 @@ async function dropAndResumeFromCursor(
   );
   await flushDrop();
   expect(host.isPausedForReconnect()).toBe(false);
-  expect(host.getPendingPeersForTests()).toEqual([]);
+  expect(host.getAwaitedSlotsForTests()).toEqual([]);
   sockets.set(playerId, resumed);
   expect(dropped.sent.length).toBe(before);
 

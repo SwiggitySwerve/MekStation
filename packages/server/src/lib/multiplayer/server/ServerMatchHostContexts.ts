@@ -23,10 +23,7 @@ import type {
 } from '@/lib/multiplayer/server/ServerMatchHostIntent';
 import type { IServerMatchHostLobbyContext } from '@/lib/multiplayer/server/ServerMatchHostLobbyIntents';
 import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
-import type {
-  GameSide,
-  IGameEvent,
-} from '@/types/gameplay/GameSessionInterfaces';
+import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 import type {
   IEventMessage,
@@ -65,15 +62,13 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly safeSend: (socket: IMatchSocket, message: IServerMessage) => void;
   readonly closeMatch: () => Promise<void>;
   readonly maybeResume: () => boolean;
-  /** Co-op missions: a teammate takes over instead of a concession. */
-  readonly takeOverUnits: (playerId: string) => readonly GameSide[] | null;
-  readonly leaveFreeForAll: (sides: readonly GameSide[]) => boolean;
-  readonly takeOverSeat: IServerMatchHostLobbyContext['takeOverSeat'];
-  readonly noteSeatReplaced: IServerMatchHostLobbyContext['noteSeatReplaced'];
+  readonly takeOverUnits: IServerMatchHostReconnectContext['takeOverUnits'];
+  readonly takeOverMissionUnits: IServerMatchHostLobbyContext['takeOverMissionUnits'];
+  readonly handOver: IServerMatchHostLobbyContext['handOver'];
+  readonly refreshWait: IServerMatchHostLobbyContext['refreshWait'];
+  readonly awaitedSlots: IServerMatchHostLobbyContext['awaitedSlots'];
   readonly commitConcession: IServerMatchHostLobbyContext['commitConcession'];
   readonly prepareBattle: IServerMatchHostLobbyContext['prepareBattle'];
-  readonly queueTimeout: IServerMatchHostReconnectContext['queueTimeout'];
-  readonly unattendedSlots: readonly string[];
   readonly isConnected: IServerMatchHostLobbyContext['isConnected'];
   readonly tryPublishOutcome: () => void;
   /** M-H3: current pause snapshot across every cause (live, not captured). */
@@ -106,8 +101,7 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
 
 /**
  * Build the reconnect-lifecycle context: the bits
- * `maybeMarkPlayerPending` / `maybeResume` and the grace-timeout
- * handler need to pause/resume a match and drive the engine.
+ * `maybeMarkPlayerPending` needs to pause a match.
  */
 export function buildReconnectContext(
   host: IServerMatchHostInternals,
@@ -115,24 +109,11 @@ export function buildReconnectContext(
   return {
     matchId: host.matchId,
     store: host.store,
-    session: host.session,
     pendingPeers: host.pendingPeers,
-    closed: host.closed,
-    isPaused: host.isPaused,
     setPaused: host.setPaused,
     broadcast: host.broadcast,
-    broadcastEvent: host.broadcastEvent,
-    closeMatch: host.closeMatch,
-    installFreshCapture: host.installFreshCapture,
-    drainNewEvents: host.drainNewEvents,
-    stampRollsOnNewEvents: host.stampRollsOnNewEvents,
-    tryPublishOutcome: host.tryPublishOutcome,
     pauseSnapshot: host.pauseSnapshot,
     takeOverUnits: host.takeOverUnits,
-    commitConcession: host.commitConcession,
-    queueTimeout: host.queueTimeout,
-    isConnected: host.isConnected,
-    leaveFreeForAll: host.leaveFreeForAll,
   };
 }
 
@@ -219,11 +200,12 @@ export function buildLobbyContext(
     sendRefusal: host.sendRefusal,
     broadcastEvent: host.broadcastEvent,
     maybeResume: host.maybeResume,
-    takeOverSeat: host.takeOverSeat,
-    noteSeatReplaced: host.noteSeatReplaced,
+    takeOverMissionUnits: host.takeOverMissionUnits,
+    handOver: host.handOver,
+    refreshWait: host.refreshWait,
+    awaitedSlots: host.awaitedSlots,
     commitConcession: host.commitConcession,
     prepareBattle: host.prepareBattle,
-    unattendedSlots: host.unattendedSlots,
     isConnected: host.isConnected,
     installFreshCapture: host.installFreshCapture,
     drainNewEvents: host.drainNewEvents,

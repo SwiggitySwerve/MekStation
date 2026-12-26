@@ -32,7 +32,6 @@ import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 import { DurableMatchStore } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
-import { loseRival } from './missingRival.test-helpers';
 
 const MATCH_ID = 'match-completed-guard';
 
@@ -105,9 +104,9 @@ describe('completed-match intent guard', () => {
   afterEach(() => resetSQLiteService());
 
   it.each(['memory', 'sqlite'] as const)(
-    '%s persists completion for a natural win, concede, and host forfeit without republishing',
+    '%s persists completion for a natural win and a concession without republishing',
     async (adapter) => {
-      for (const ending of ['win', 'concede', 'forfeit'] as const) {
+      for (const ending of ['win', 'concede'] as const) {
         freshJournal();
         const store =
           adapter === 'sqlite'
@@ -116,20 +115,15 @@ describe('completed-match intent guard', () => {
         _resetCombatOutcomeBus();
         const published = jest.fn();
         const stop = subscribeToCombatOutcome(published);
-        // A rival is waited for only while units of theirs are in the battle.
-        const host = await completedHost(store, ending === 'forfeit');
+        const host = await completedHost(store);
         try {
-          if (ending === 'forfeit')
-            await loseRival(store, host, MATCH_ID, 'p1');
           const command = intent(ending);
           const frames = await host.handleIntent({
             ...command,
             intent:
               ending === 'concede'
                 ? { kind: 'Concede', side: GameSide.Player }
-                : ending === 'forfeit'
-                  ? { kind: 'ForfeitMatch' }
-                  : command.intent,
+                : command.intent,
           });
           expect(frames.some((frame) => frame.kind === 'Error')).toBe(false);
           expect((await store.getEvents(MATCH_ID)).at(-1)?.type).toBe(

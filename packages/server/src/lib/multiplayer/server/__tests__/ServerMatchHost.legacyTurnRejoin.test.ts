@@ -179,7 +179,7 @@ describe('legacy (unsequenced) hosted battle rejoin during movement', () => {
     const rejoined = await coldJoin(host, MATCH_ID, dropperSeat);
     sockets.set(dropperSeat, rejoined);
     expect(host.isPausedForReconnect()).toBe(false);
-    expect(host.getPendingPeersForTests()).toEqual([]);
+    expect(host.getAwaitedSlotsForTests()).toEqual([]);
     expect(dropped.sent.length).toBe(beforeDead);
 
     // Delivered history: the rejoin replay is exactly a fresh replay for

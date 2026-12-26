@@ -205,14 +205,23 @@ function overrideContext(patch: Partial<IServerMatchHostIntentContext>) {
     .mockImplementation((host) => ({ ...build(host), ...patch }));
 }
 /** A forfeit needs a missing rival: the battle waits for seat `bravo-1`. */
-function forfeitDue(arrange?: (session: InteractiveSession) => void) {
+/** The match is a co-op mission, which its host may give up. */
+function forfeitDue(
+  store: InMemoryMatchStore,
+  arrange?: (session: InteractiveSession) => void,
+) {
   const build = jest.requireActual<
     typeof import('@/lib/multiplayer/server/ServerMatchHostContexts')
   >('../ServerMatchHostContexts').buildLobbyContext;
   jest.spyOn(contexts, 'buildLobbyContext').mockImplementation((host) => {
     arrange?.(host.session);
-    return { ...build(host), unattendedSlots: ['bravo-1'] };
+    return build(host);
   });
+  const read = store.getMatchMeta.bind(store);
+  jest.spyOn(store, 'getMatchMeta').mockImplementation(async (matchId) => ({
+    ...(await read(matchId)),
+    coopMission: {} as never,
+  }));
 }
 function journal(): IJournalAuthorityHostHandle {
   return {
@@ -599,9 +608,9 @@ const cases: Case[] = [
   {
     name: 'forfeit engine exception',
     code: 'INVALID_INTENT',
-    prepare: (_, i) => {
+    prepare: ({ store }, i) => {
       i.intent = { kind: 'ForfeitMatch' };
-      forfeitDue();
+      forfeitDue(store);
       jest.mocked(decisions.decideCommandBatch).mockImplementation(() => {
         throw new Error(RAW);
       });
@@ -612,7 +621,7 @@ const cases: Case[] = [
     code: 'STORE_FAILURE',
     prepare: ({ store }, i) => {
       i.intent = { kind: 'ForfeitMatch' };
-      forfeitDue();
+      forfeitDue(store);
       jest.spyOn(store, 'appendCommandBatch').mockRejectedValue(new Error(RAW));
     },
   },
@@ -620,9 +629,9 @@ const cases: Case[] = [
     name: 'unjournaled forfeit engine exception',
     code: 'INVALID_INTENT',
     unjournaled: true,
-    prepare: (_, i) => {
+    prepare: ({ store }, i) => {
       i.intent = { kind: 'ForfeitMatch' };
-      forfeitDue((session) => {
+      forfeitDue(store, (session) => {
         jest.spyOn(session, 'concede').mockImplementation(() => {
           throw new Error(RAW);
         });
@@ -635,7 +644,7 @@ const cases: Case[] = [
     unjournaled: true,
     prepare: ({ store }, i) => {
       i.intent = { kind: 'ForfeitMatch' };
-      forfeitDue();
+      forfeitDue(store);
       jest.spyOn(store, 'appendEvent').mockRejectedValue(new Error(RAW));
     },
   },

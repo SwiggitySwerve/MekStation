@@ -173,6 +173,8 @@ export class CrewBattle {
   private dir = '';
   private orders = 0;
   private owners = OWNERS;
+  /** Players on both sides: the side that won the initiative chooses. */
+  private rivals = false;
   /**
    * A recovered host rolls the server's private dice. They are seeded here like
    * those of the first host, or chance could end a battle after a restart.
@@ -215,6 +217,7 @@ export class CrewBattle {
       throw new Error('fixture unit creation failed');
     const unitRef = created.data.id;
     if (options.teams) this.owners = TEAM_OWNERS;
+    this.rivals = Boolean(options.teams || options.versus);
     const deploying = options.teams
       ? Object.values(TEAM_OWNERS)
       : options.versus
@@ -426,7 +429,7 @@ export class CrewBattle {
     await this.passUntil(() => this.activeUnitId === null);
     const winner = pendingInitiativeWinner(this.host.getSessionForTests());
     const chooser =
-      winner === null || this.owners === OWNERS
+      winner === null || !this.rivals
         ? by
         : this.commander(winner === 'player' ? 'unit-host' : 'unit-guest');
     const errors = refusals(

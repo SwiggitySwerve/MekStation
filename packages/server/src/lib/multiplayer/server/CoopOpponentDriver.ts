@@ -13,10 +13,12 @@ import {
 import { intentRefusalMessage as errorMessage } from '@/lib/multiplayer/server/intentRefusal';
 import { isLivePathBranchId } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import {
-  battleSidesOfSeats,
-  unitsOfSeats,
-} from '@/lib/multiplayer/server/sideAssignments';
+  fieldCommands,
+  matchUnitOwners,
+  unitCommander,
+} from '@/lib/multiplayer/unitCommand';
 import {
+  COMPUTER_CONTROLLER,
   GamePhase,
   GameSide,
   GameStatus,
@@ -25,6 +27,7 @@ import {
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 import { isComputerPlayed } from '@/utils/gameplay/computerPlayed';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionCore';
+import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { logger } from '@/utils/logger';
 
@@ -44,8 +47,8 @@ interface IServerPlayedForces {
 
 /**
  * A co-op mission gives the server the whole opponent side and the employer's
- * units beside the players. A hosted lobby
- * gives it the units of the computer seats.
+ * units beside the players. A hosted lobby gives it the units of the computer
+ * seats, and those of players for whom the computer stands in.
  */
 function serverPlayedForces(
   meta: IMatchMeta,
@@ -62,23 +65,18 @@ function serverPlayedForces(
     };
   }
   const seats = (meta.seats ?? []).filter(isPlayingSeat);
-  if (!seats.some((seat) => seat.kind === 'ai')) return null;
-  const battleSides = battleSidesOfSeats(seats, session.units);
-  const owned = unitsOfSeats(seats, session.units);
+  const owners = matchUnitOwners(meta, session.units);
+  const field = battleUnits(session.currentState);
   const units = new Set(
-    seats.flatMap((seat) =>
-      seat.kind === 'ai'
-        ? (owned.get(seat.slotId) ?? []).map((unit) => unit.id)
-        : [],
-    ),
+    Array.from(owners.keys()).filter((unitId) => {
+      const commander = unitCommander(owners, field, unitId);
+      return commander === null || commander === COMPUTER_CONTROLLER;
+    }),
   );
-  const sides = new Set<GameSide>();
-  for (const side of battleSides.values()) {
-    const sideSeats = seats.filter(
-      (seat) => battleSides.get(seat.side) === side,
-    );
-    if (sideSeats.every((seat) => seat.kind === 'ai')) sides.add(side);
-  }
+  if (units.size === 0) return null;
+  const sides = new Set(session.units.map(({ side }) => side));
+  for (const { side, commander } of fieldCommands(owners, field))
+    if (commander !== COMPUTER_CONTROLLER) sides.delete(side as GameSide);
   return {
     participants: seats.flatMap((seat) =>
       seat.occupant ? [seat.occupant.playerId] : [],

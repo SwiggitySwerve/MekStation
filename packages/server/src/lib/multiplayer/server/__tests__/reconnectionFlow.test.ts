@@ -153,10 +153,7 @@ describe('Reconnection Flow (Wave 4)', () => {
     await flushDrop();
 
     expect(host.isPausedForReconnect()).toBe(true);
-    const pending = host.getPendingPeersForTests();
-    expect(pending.length).toBe(1);
-    expect(pending[0].playerId).toBe('pid_opp');
-    expect(pending[0].slotId).toBe('bravo-1');
+    expect(host.getAwaitedSlotsForTests()).toEqual(['bravo-1']);
 
     // MatchPaused went out to the remaining socket (host).
     const pausedMsgs = hostSock.sent.filter(
@@ -166,10 +163,9 @@ describe('Reconnection Flow (Wave 4)', () => {
     if (pausedMsgs[0].parsed.kind === 'MatchPaused') {
       expect(pausedMsgs[0].parsed.pendingSlots).toEqual(['bravo-1']);
       expect(pausedMsgs[0].parsed.reason).toBe('peer-pending');
-      expect(pausedMsgs[0].parsed.graceRemainingMs).toBeGreaterThan(0);
-      expect(pausedMsgs[0].parsed.pendingExpiresAtMs).toBeGreaterThan(
-        Date.now(),
-      );
+      // It waits without a time.
+      expect(pausedMsgs[0].parsed.graceRemainingMs).toBeUndefined();
+      expect(pausedMsgs[0].parsed.pendingExpiresAtMs).toBeUndefined();
     }
   });
 
@@ -223,7 +219,7 @@ describe('Reconnection Flow (Wave 4)', () => {
     );
     expect(resumedOnHost.length).toBeGreaterThan(0);
     expect(host.isPausedForReconnect()).toBe(false);
-    expect(host.getPendingPeersForTests().length).toBe(0);
+    expect(host.getAwaitedSlotsForTests().length).toBe(0);
 
     oppSock2.clear();
     const afterResume = await host.handleIntent({
@@ -239,7 +235,7 @@ describe('Reconnection Flow (Wave 4)', () => {
     );
   });
 
-  it('host MarkSeatAi clears the pending seat and broadcasts MatchResumed', async () => {
+  it('MarkSeatAi ends the wait, keeps the seat and broadcasts MatchResumed', async () => {
     const { host, matchId, store } = await makeActiveHost();
     const hostSock = makeSocket();
     const oppSock = makeSocket();
@@ -253,7 +249,7 @@ describe('Reconnection Flow (Wave 4)', () => {
       kind: 'Intent',
       matchId,
       ts: nowIso(),
-      playerId: 'pid_host', // must be host
+      playerId: 'pid_host',
       intent: { kind: 'MarkSeatAi', slotId: 'bravo-1' },
     };
     const out = await host.handleIntent(markAi);
@@ -266,42 +262,13 @@ describe('Reconnection Flow (Wave 4)', () => {
     const resumed = hostSock.sent.find((s) => s.parsed.kind === 'MatchResumed');
     expect(resumed).toBeDefined();
 
-    // Seat is now AI in the persisted meta.
+    // The seat is still its player's.
     const meta = await store.getMatchMeta(matchId);
     const seat = (meta.seats ?? []).find((s) => s.slotId === 'bravo-1');
-    expect(seat?.kind).toBe('ai');
-    expect(host.isPausedForReconnect()).toBe(false);
-  });
-
-  it('MarkSeatAi still converts the pending seat when a concurrent write forces a retry', async () => {
-    const { host, matchId, store } = await makeActiveHost();
-    const hostSock = makeSocket();
-    const oppSock = makeSocket();
-    host.attachSocket(hostSock, 'pid_host');
-    host.attachSocket(oppSock, 'pid_opp');
-    host.detachSocket(oppSock);
-    await flushDrop();
-    // Re-deriving after the conflict must still find the pending entry, so
-    // the handler may only clear it once the seat write has been applied.
-    const race = raceMetaWrites(store, matchId, (fresh) => ({
-      layout: fresh.layout,
-    }));
-
-    const out = await host.handleIntent({
-      kind: 'Intent',
-      matchId,
-      ts: nowIso(),
-      playerId: 'pid_host',
-      intent: { kind: 'MarkSeatAi', slotId: 'bravo-1' },
+    expect(seat).toMatchObject({
+      kind: 'human',
+      occupant: { playerId: 'pid_opp' },
     });
-
-    expect(race.fired()).toBe(1);
-    expect(out.map((frame) => frame.kind)).toContain('LobbyUpdated');
-    const seat = (await store.getMatchMeta(matchId)).seats?.find(
-      (s) => s.slotId === 'bravo-1',
-    );
-    expect(seat?.kind).toBe('ai');
-    expect(host.getPendingPeersForTests()).toHaveLength(0);
     expect(host.isPausedForReconnect()).toBe(false);
   });
 
@@ -347,7 +314,7 @@ describe('Reconnection Flow (Wave 4)', () => {
         status: scenario === 'completed' ? 'completed' : 'active',
       });
       const before = await store.getMatchMeta(matchId);
-      const pending = host.getPendingPeersForTests();
+      const pending = host.getAwaitedSlotsForTests();
       const events = await store.getEvents(matchId);
       expect(
         await host.handleIntent({
@@ -375,12 +342,12 @@ describe('Reconnection Flow (Wave 4)', () => {
       ]);
       expect(await store.getMatchMeta(matchId)).toEqual(before);
       expect(await store.getEvents(matchId)).toEqual(events);
-      expect(host.getPendingPeersForTests()).toEqual(pending);
+      expect(host.getAwaitedSlotsForTests()).toEqual(pending);
       await host.closeMatch();
     },
   );
 
-  it('MarkSeatAi from a non-host is rejected with AUTH_REJECTED', async () => {
+  it('MarkSeatAi for a seat nobody waits for is refused', async () => {
     const { host, matchId } = await makeActiveHost();
     const hostSock = makeSocket();
     host.attachSocket(hostSock, 'pid_host');
@@ -389,43 +356,18 @@ describe('Reconnection Flow (Wave 4)', () => {
       kind: 'Intent',
       matchId,
       ts: nowIso(),
-      playerId: 'pid_opp', // not host
+      playerId: 'pid_opp',
       intent: { kind: 'MarkSeatAi', slotId: 'alpha-1' },
     };
     const out = await host.handleIntent(badIntent);
     const err = out.find((b) => b.kind === 'Error');
     expect(err).toBeDefined();
     if (err && err.kind === 'Error') {
-      expect(err.code).toBe('AUTH_REJECTED');
+      expect(err.code).toBe('INVALID_INTENT');
     }
   });
 
-  it('ForfeitMatch (host-only) concedes and produces a GameEnded event', async () => {
-    const { host, matchId, store } = await makeActiveHost();
-    const hostSock = makeSocket();
-    const oppSock = makeSocket();
-    host.attachSocket(hostSock, 'pid_host');
-    host.attachSocket(oppSock, 'pid_opp');
-    host.detachSocket(oppSock);
-    await flushDrop();
-
-    const forfeit: IIntent = {
-      kind: 'Intent',
-      matchId,
-      ts: nowIso(),
-      playerId: 'pid_host',
-      intent: { kind: 'ForfeitMatch' },
-    };
-    const out = await host.handleIntent(forfeit);
-    // At least one Event envelope should carry a GameEnded.
-    const eventEnvs = out.filter((b) => b.kind === 'Event');
-    expect(eventEnvs.length).toBeGreaterThan(0);
-
-    const events = await store.getEvents(matchId);
-    expect(events.some((e) => e.type === GameEventType.GameEnded)).toBe(true);
-  });
-
-  it('closeMatch clears all pending grace timers', async () => {
+  it('closeMatch clears every wait', async () => {
     const { host } = await makeActiveHost();
     const hostSock = makeSocket();
     const oppSock = makeSocket();
@@ -433,54 +375,11 @@ describe('Reconnection Flow (Wave 4)', () => {
     host.attachSocket(oppSock, 'pid_opp');
     host.detachSocket(oppSock);
     await flushDrop();
-    expect(host.getPendingPeersForTests().length).toBe(1);
+    expect(host.getAwaitedSlotsForTests().length).toBe(1);
 
     await host.closeMatch();
-    expect(host.getPendingPeersForTests().length).toBe(0);
+    expect(host.getAwaitedSlotsForTests().length).toBe(0);
     expect(host.isClosed()).toBe(true);
-  });
-
-  it('grace timeout completes the match cleanly via concede, never the legacy abort', async () => {
-    jest.useFakeTimers();
-    jest.setSystemTime(1_000);
-    try {
-      const { host, store, matchId } = await makeActiveHost();
-      const hostSock = makeSocket();
-      const oppSock = makeSocket();
-      host.attachSocket(hostSock, 'pid_host');
-      host.attachSocket(oppSock, 'pid_opp');
-
-      host.detachSocket(oppSock);
-      await flushDrop();
-      expect(host.isPausedForReconnect()).toBe(true);
-
-      jest.advanceTimersByTime(RECONNECT_GRACE_MS);
-      await flushDrop();
-
-      // harden-multiplayer-transport (M2) design D5: grace expiry now
-      // completes the match cleanly through the normal outcome path —
-      // the timed-out player's side is conceded — and NEVER via the
-      // legacy `reason: 'aborted'` abort. The opponent timed out, so
-      // their side is conceded and the player side wins.
-      const events = await store.getEvents(matchId);
-      const ended = events.find((e) => e.type === GameEventType.GameEnded);
-      expect(ended).toBeDefined();
-      expect((ended?.payload as { reason?: string }).reason).not.toBe(
-        'aborted',
-      );
-      expect(ended?.payload).toMatchObject({ reason: 'concede' });
-      const meta = await store.getMatchMeta(matchId);
-      expect(meta.status).toBe('completed');
-      expect(host.isClosed()).toBe(true);
-      expect(host.isPausedForReconnect()).toBe(false);
-      expect(host.getPendingPeersForTests()).toHaveLength(0);
-      expect(hostSock.sent.some((s) => s.parsed.kind === 'SeatTimedOut')).toBe(
-        true,
-      );
-      expect(hostSock.sent.some((s) => s.parsed.kind === 'Close')).toBe(true);
-    } finally {
-      jest.useRealTimers();
-    }
   });
 
   it('does not pause on drop if match is still in lobby', async () => {
@@ -524,7 +423,7 @@ describe('Reconnection Flow (Wave 4)', () => {
     await flushDrop();
 
     expect(host.isPausedForReconnect()).toBe(false);
-    expect(host.getPendingPeersForTests().length).toBe(0);
+    expect(host.getAwaitedSlotsForTests().length).toBe(0);
   });
 });
 
@@ -595,7 +494,7 @@ describe('M-H3 pause snapshots and forfeit exits', () => {
     await host.closeMatch();
   });
 
-  it('broadcasts MatchResumed when the host forfeits a paused match', async () => {
+  it('broadcasts MatchResumed when a player concedes a paused match', async () => {
     const { host, matchId, hostSock } = await pausedForOpponent();
     hostSock.clear();
     await host.handleIntent({
@@ -603,7 +502,7 @@ describe('M-H3 pause snapshots and forfeit exits', () => {
       matchId,
       ts: nowIso(),
       playerId: 'pid_host',
-      intent: { kind: 'ForfeitMatch' },
+      intent: { kind: 'Concede', side: 'player' },
     });
     expect(kindsOf(hostSock)).toContain('MatchResumed');
     expect(host.isPausedForReconnect()).toBe(false);

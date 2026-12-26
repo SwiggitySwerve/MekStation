@@ -167,10 +167,14 @@ async function launchThenDrop(
   await accept({ kind: 'LaunchMatch' });
   for (const socket of sockets) host!.detachSocket(socket);
   for (let step = 0; step < 100; step += 1) {
-    if (host!.getPendingPeersForTests().length === guests.length) return;
+    if (
+      host!.isPausedForReconnect() &&
+      host!.getAwaitedSlotsForTests().length === guests.length
+    )
+      return;
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
-  throw new Error('the dropped players never became pending');
+  throw new Error('the battle never waited for the dropped players');
 }
 
 async function lockedUnits(): Promise<ReadonlySet<string | undefined>> {

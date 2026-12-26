@@ -56,8 +56,8 @@ function matchSetup(
 }
 
 /**
- * The lobby as every member sees it now: the setup until the launch, and the
- * seats whose player lost the connection.
+ * The lobby as every member sees it now: the setup until the launch, the
+ * seats whose player lost the connection, and who counts as away.
  */
 export function lobbyUpdate(
   meta: IMatchMeta,
@@ -77,5 +77,6 @@ export function lobbyUpdate(
     ...(meta.firstHost && { firstHostPlayerId: meta.firstHost.playerId }),
     ...(meta.status === 'lobby' && { match: matchSetup(meta, session) }),
     ...(lost.length > 0 && { disconnectedSlots: lost }),
+    ...(meta.away && { away: meta.away }),
   };
 }

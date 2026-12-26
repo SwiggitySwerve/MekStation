@@ -84,6 +84,16 @@ const ledByWatcher = (fogOfWar: boolean): ICrewOptions => ({
   }),
 });
 
+/** Gives seats to the computer for good, as battles from before 26 December. */
+const computerKeeps = async (...slotIds: readonly string[]) =>
+  battle.store.updateMatchMeta(CREW_MATCH, {
+    seats: (await meta()).seats!.map((seat) =>
+      slotIds.includes(seat.slotId)
+        ? { ...seat, kind: 'ai', occupant: null, aiProfile: 'basic' }
+        : seat,
+    ),
+  });
+
 describe('the first host of a hosted match', () => {
   it('gets the role back by returning in time, and all are told why', async () => {
     await open({ teams: true });
@@ -212,8 +222,7 @@ describe('the first host of a hosted match', () => {
         }),
       });
       await battle.drop('host');
-      const giveAway = { kind: 'MarkSeatAi', slotId: 'alpha-1' } as const;
-      expect(refusals(await battle.order('guest', giveAway))).toEqual([]);
+      await computerKeeps('alpha-1');
       // What the page of somebody who comes to watch writes.
       const { seats = [] } = await meta();
       await battle.store.updateMatchMeta(CREW_MATCH, {
@@ -240,7 +249,7 @@ describe('the first host of a hosted match', () => {
   it('keeps a watching game master in the match until they return', async () => {
     await open(ledByWatcher(false));
     await battle.drop('gm');
-    expect(await hostNow()).toBe('host');
+    expect(await hostNow()).toBe('gm');
     await battle.restartByBootSweep();
     await battle.join('gm');
     expect(await hostNow()).toBe('gm');
@@ -292,8 +301,7 @@ describe('a first host with several seats', () => {
     await battle.drop('host');
     const standIn = { kind: 'TakeOver', slotId: kept } as const;
     expect(refusals(await battle.order('guest', standIn))).toEqual([]);
-    const giveAway = { kind: 'MarkSeatAi', slotId: given } as const;
-    expect(refusals(await battle.order(await hostNow(), giveAway))).toEqual([]);
+    await computerKeeps(given);
     expect(await seatsOf('host')).toEqual([kept]);
   };
 
@@ -340,8 +348,7 @@ describe('a first host with several seats', () => {
 
   it('gets nothing back by watching once the computer has both', async () => {
     await twoSides();
-    const giveAway = { kind: 'MarkSeatAi', slotId: 'alpha-1' } as const;
-    expect(refusals(await battle.order('guest', giveAway))).toEqual([]);
+    await computerKeeps('alpha-1', 'charlie-1');
     expect(await seatsOf('host')).toEqual([]);
     await battle.store.updateMatchMeta(CREW_MATCH, {
       seats: addSpectatorSeat((await meta()).seats!, {

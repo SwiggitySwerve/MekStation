@@ -299,10 +299,12 @@ describe.each([true, false])('taking over, journal=%s', (authority) => {
     expect(accepted(await battle.pass('ally', 'unit-ally'))).toBe(true);
   });
 
-  it('a teammate stands in after the reconnect time on either side', async () => {
+  it('a teammate stands in on either side, not before they say so', async () => {
     await open({ authority });
     await battle.untilActive('unit-rival');
     await battle.lose('rival');
+    expect(await changes()).toEqual([]);
+    expect(accepted(await takeOver('guest', 'bravo-2'))).toBe(true);
     expect(await changes()).toEqual([
       change('unit-rival', 'rival', 'guest', 'owner-disconnected'),
     ]);
@@ -318,6 +320,7 @@ describe.each([true, false])('taking over, journal=%s', (authority) => {
     expect((await battle.store.getMatchMeta(CREW_MATCH)).hostPlayerId).toBe(
       'ally',
     );
+    expect(accepted(await takeOver('ally', 'alpha-1'))).toBe(true);
     expect(await changes()).toEqual([
       change('unit-host', 'host', 'ally', 'owner-disconnected'),
     ]);
@@ -364,7 +367,7 @@ describe('when nobody may take over', () => {
     ['a connected teammate', 'host', 'alpha-2', undefined],
     ['the own seat', 'host', 'alpha-1', 'ally'],
     ['a rival who dropped', 'host', 'bravo-1', 'guest'],
-    ['a teammate, asked by someone else', 'guest', 'bravo-2', 'rival'],
+    ['a teammate, asked by the other side', 'host', 'bravo-2', 'rival'],
     ['a seat that does not exist', 'host', 'delta-9', 'ally'],
   ])('refuses %s', async (_what, by, slotId, dropped) => {
     await open();
@@ -390,29 +393,14 @@ describe('when nobody may take over', () => {
     expect(battle.host.isPausedForReconnect()).toBe(true);
   });
 
-  it('a side whose last player is gone concedes', async () => {
+  it('a teammate who returns stands in for the one who did not', async () => {
     await open();
     await battle.drop('guest');
-    jest.advanceTimersByTime(30_000);
-    await battle.drop('rival');
-    jest.advanceTimersByTime(30_000);
-    await battle.idle();
-    // `rival` may still come back, so `guest` alone decides nothing.
+    await battle.lose('rival');
     expect(await battle.ended()).toBe(false);
-    expect(battle.host.isPausedForReconnect()).toBe(true);
-    jest.advanceTimersByTime(30_000);
-    await battle.idle();
-    expect(await battle.ended()).toBe(true);
-    expect(battle.state.result).toMatchObject({ winner: 'player' });
-  });
-
-  it('a teammate who returns in time stands in for the one who did not', async () => {
-    await open();
-    await battle.drop('guest');
-    jest.advanceTimersByTime(30_000);
-    await battle.drop('rival');
-    jest.advanceTimersByTime(30_000);
     await battle.join('rival');
+    expect(battle.host.isPausedForReconnect()).toBe(true);
+    expect(accepted(await takeOver('rival', 'bravo-1'))).toBe(true);
     expect(await changes()).toEqual([
       change('unit-guest', 'guest', 'rival', 'owner-disconnected'),
     ]);
@@ -428,19 +416,17 @@ describe('when nobody may take over', () => {
     const { hostPlayerId } = await battle.store.getMatchMeta(CREW_MATCH);
     expect(hostPlayerId).toBe('guest');
 
-    await battle.order(hostPlayerId, { kind: 'MarkSeatAi', slotId: 'alpha-1' });
+    // Nobody of that side is there, so both of the other decide. The seat of
+    // the stand-in means every unit they commanded.
     const paused = battle.sockets
       .get('guest')!
       .frames.filter((frame) => frame.kind === 'MatchPaused');
-    expect(paused.at(-1)).toMatchObject({ pendingSlots: ['alpha-2'] });
-    expect(
-      accepted(
-        await battle.order(hostPlayerId, {
-          kind: 'MarkSeatAi',
-          slotId: 'alpha-2',
-        }),
-      ),
-    ).toBe(true);
+    expect(paused.at(-1)).toMatchObject({ pendingSlots: ['alpha-1'] });
+    for (const by of ['guest', 'rival']) {
+      expect(battle.host.isPausedForReconnect()).toBe(true);
+      const intent = { kind: 'MarkSeatAi', slotId: 'alpha-1' } as const;
+      expect(accepted(await battle.order(by, intent))).toBe(true);
+    }
     expect(battle.host.isPausedForReconnect()).toBe(false);
     expect(battle.activeUnitId).not.toBe('unit-host');
     expect(await changes()).toEqual([
@@ -510,14 +496,14 @@ describe('matches stored before the rule', () => {
     expect(accepted(await battle.pass('ally', 'unit-ally'))).toBe(true);
   });
 
-  it('a player who stays away after a restart is replaced', async () => {
+  it('a player who stays away after a restart can be replaced', async () => {
     await open();
     await battle.untilActive('unit-ally');
     await battle.restart();
     for (const playerId of ['host', 'guest', 'rival'])
       await battle.join(playerId);
     expect(battle.host.isPausedForReconnect()).toBe(true);
-    await battle.graceExpires();
+    await takeOver('host', 'alpha-2');
     expect(await changes()).toEqual([ALLY_TO_HOST]);
   });
 });

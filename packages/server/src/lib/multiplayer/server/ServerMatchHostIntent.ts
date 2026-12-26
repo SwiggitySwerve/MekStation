@@ -74,6 +74,7 @@ import { hostsAsWatcher, leadsFoggedMatch } from './fogFrames';
 import { awaitsLaunch } from './lobby/lobbyPresence';
 import { markMatchCompleted } from './matchCompletion';
 import { admitMatchIntent } from './matchIntentIdentity';
+import { isAwayIntent } from './ServerMatchHostAway';
 import { decideCommandBatch } from './ServerMatchHostDecision';
 import { stampIntentIdOnNewEvents } from './ServerMatchHostEvents';
 import {
@@ -389,7 +390,11 @@ export async function handleIntent(
     );
   }
 
-  if (ctx.isPaused) {
+  // Giving up needs nobody else. A mission is given up by `ForfeitMatch`.
+  const givesUp =
+    envelope.intent.kind === 'Concede' &&
+    !(await ctx.store.getMatchMeta(ctx.matchId)).coopMission;
+  if (ctx.isPaused && !givesUp) {
     return rejectCommand(
       ctx,
       envelope,
@@ -787,8 +792,8 @@ function otherSideCanAnswer(
 
 /**
  * Reject an intent that originates from a
- * `kind: 'spectator'` seat, except that a host who watches may reveal a unit
- * and correct the battle.
+ * `kind: 'spectator'` seat, except that a host who watches may reveal a unit,
+ * correct the battle and decide about players who are away.
  * Returns the broadcast `Error` list when the
  * envelope's `playerId` occupies a spectator seat, or `null` when the
  * player is a participant (or seat metadata is unavailable, in which
@@ -810,7 +815,8 @@ async function rejectSpectatorIntent(
     // Whether it may be done in this battle is asked with the order's kind.
     mayRule =
       (envelope.intent.kind === 'RevealUnit' ||
-        envelope.intent.kind === 'GmCorrection') &&
+        envelope.intent.kind === 'GmCorrection' ||
+        isAwayIntent(envelope.intent)) &&
       hostsAsWatcher(meta, envelope.playerId);
   } catch {
     // No seat metadata — cannot classify the player. Fall through to
