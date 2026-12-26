@@ -33,8 +33,17 @@ import {
   movementChipKeepouts,
   type ILabelMovementSource,
 } from '../labelKeepouts';
-import { rectsOverlap, type ILabelRect } from '../labelLayout';
+import {
+  rectsOverlap,
+  type ILabelRect,
+  layoutTabletopScene,
+  LabelDetail,
+  type ILabelLayoutItem,
+} from '../labelLayout';
+import { leaderSpans, rectsIntersect, rectInside } from '../labelSlots';
 import { TabletopLabels } from '../TabletopLabels';
+import { tabletopLabelModelBounds } from '../TabletopLabels.modelBounds';
+import { tabletopSpacing } from '../tabletopSpacing';
 
 const projection = createTabletopProjection(
   hexesInRange({ q: 0, r: 0 }, 4),
@@ -669,3 +678,155 @@ it.each([
     }
   },
 );
+
+// The takeover starts on the rim. When the presence check arrives the
+// opposing Atlas can be surrounded by several rows of destination prices.
+describe.each([390, 1440])('full Locust range at %i px', (width) => {
+  const phone = width === 390;
+  const rotationStep = phone ? 0 : 1;
+  const board = hexesInRange({ q: 0, r: 0 }, 5);
+  const map = createTabletopProjection(board, new Map(), rotationStep);
+  it.each([{ q: 3, r: -5 }, ...hexesInRange({ q: 3, r: -2 }, 2)])(
+    'keeps all four names connected with Atlas at $q,$r',
+    (position) => {
+      const takeover = position.r === -5;
+      const scale = phone ? 390 / 688 : takeover ? 1.009 : 1.055;
+      const height = phone ? (takeover ? 732 : 766) : takeover ? 816 : 850;
+      const viewport = {
+        x: phone ? -195 : -725,
+        y: -height / 2,
+        width,
+        height,
+      };
+      const units = [
+        mech({
+          unitId: 'Atlas',
+          weightClass: WeightClass.ASSAULT,
+          position: { q: -2, r: 5 },
+        }),
+        mech({
+          unitId: 'Locust',
+          weightClass: WeightClass.LIGHT,
+          position: { q: -1, r: 5 },
+        }),
+        mech({
+          unitId: 'Marauder',
+          weightClass: WeightClass.HEAVY,
+          position: { q: 2, r: -5 },
+          facing: Facing.South,
+        }),
+        mech({
+          unitId: 'enemy',
+          weightClass: WeightClass.ASSAULT,
+          position,
+          facing: Facing.South,
+        }),
+      ];
+      const occupied = new Set(units.map((u) => coordToKey(u.position)));
+      const prices = board
+        .filter((h) => !occupied.has(coordToKey(h)))
+        .map((h) => walk(h, hexDistance(h, units[1].position) + 1));
+      const costs = movementChipKeepouts(
+        units.map((u) => u.position),
+        lookupOf(prices),
+        map.screen,
+        scale,
+        { rotationStep, occupied, protectTaps: true },
+      );
+      expect(costs).toHaveLength(174);
+      const spacing = tabletopSpacing(units, map, new Map());
+      const items: ILabelLayoutItem[] = units.map((u, i) => {
+        const at = map.screen(u.position);
+        return {
+          id: u.unitId,
+          anchor: {
+            x: (at.x + (spacing.get(u.unitId) ?? 0)) * scale,
+            y: at.y * scale,
+          },
+          model: tabletopLabelModelBounds(u, rotationStep),
+          priority: i === 1 ? 0 : 4,
+          interactive: i < 2,
+          protectCosts: true,
+          namesAllowed: true,
+          fullText: i === 3 ? 'Atlas' : u.unitId,
+          shortText: 'A',
+        };
+      });
+      // Advances of the rendered 11px and 13px names.
+      const widths: Record<string, number[]> = {
+        Atlas: [27, 32],
+        Locust: [37, 43],
+        Marauder: [50, 59],
+      };
+      const { placements, modelRects } = layoutTabletopScene(items, {
+        scale,
+        viewport,
+        keepouts: costs,
+        nearbyNames: true,
+        requireClearNames: true,
+        measureText: (text, plate) =>
+          widths[text]?.[plate.fontPx === 11 ? 0 : 1] ?? 7,
+      });
+      // Measured +1 to +4 badge centres relative to the origin of each board.
+      const marks = phone
+        ? [
+            [-165, 95],
+            [165, 95],
+            [-34, -155],
+            [0, -170],
+          ]
+        : takeover
+          ? [
+              [-149, 44],
+              [-29, -7],
+              [91, -93],
+              [270, -153],
+            ]
+          : [
+              [-159, 13],
+              [-31, -42],
+              [95, -97],
+              [285, -153],
+            ];
+      const masks = marks.map(([x, y]) => ({
+        x: x - 11.22,
+        y: y - 6.6,
+        width: 22.44,
+        height: 13.2,
+      }));
+      expect(placements).toHaveLength(4);
+      const friendly = placements.find((p) => p.id === 'Atlas')!.rect;
+      const locust = placements.find((p) => p.id === 'Locust')!.rect;
+      if (phone) expect(friendly.x + friendly.width + 2).toBeLessThan(locust.x);
+      for (const tag of placements) {
+        const box = modelRects.get(tag.id)!;
+        expect(rectInside(box, viewport)).toBe(true);
+        const blocked = [
+          ...costs,
+          ...masks,
+          ...placements
+            .filter((p) => p !== tag)
+            .flatMap((p) =>
+              p.leader ? [p.rect, ...leaderSpans(p.leader)] : [p.rect],
+            ),
+          ...Array.from(modelRects.values()).filter((r) => r !== box),
+        ];
+        expect([tag.id, tag.detail, tag.overlapped]).toEqual([
+          tag.id,
+          LabelDetail.Full,
+          false,
+        ]);
+        expect(rectInside(tag.rect, viewport)).toBe(true);
+        expect(blocked.filter((b) => rectsOverlap(tag.rect, b))).toEqual([]);
+        if (tag.leader) {
+          for (const leg of leaderSpans(tag.leader))
+            expect(blocked.filter((b) => rectsIntersect(leg, b))).toEqual([]);
+        } else {
+          expect(Math.abs(box.y - tag.rect.y - tag.rect.height)).toBeLessThan(
+            6,
+          );
+        }
+      }
+    },
+  );
+});

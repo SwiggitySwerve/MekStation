@@ -137,26 +137,32 @@ export function leaderFor(
   return { from: { x: cx, y: cy }, to: head };
 }
 
-/** Drop a line to the feet, or turn at the shoulder to run between
- * columns of movement prices. Keep the endpoint off the plate corners. */
-export function belowLeader(
+/** Run the connector between columns of movement prices. For distant
+ * labels start at the heading well, then try both sides of it. Search in
+ * plate coordinates so fractional screen positions never skip a corner. */
+export function verticalLeader(
   rect: ILabelRect,
   anchor: ILabelPoint,
   model: IModelBox,
   obstacles: readonly ILabelRect[],
 ): ILabelPlacement['leader'] {
-  const left = rect.x + SIDE_GAP;
-  const right = rect.x + rect.width - SIDE_GAP;
+  const below = rect.y > anchor.y;
+  const edge = below ? rect.y : rect.y + rect.height;
+  const right = rect.width - SIDE_GAP;
   const side = rect.x + rect.width / 2 >= anchor.x ? 1 : -1;
-  const start = Math.max(left, Math.min(right, anchor.x));
+  const start =
+    Math.abs(edge - anchor.y) > rect.height * 2
+      ? rect.height / 2
+      : Math.max(SIDE_GAP, Math.min(right, anchor.x - rect.x));
   for (let step = 0; step < rect.width; step += 2) {
-    for (const x of [start + side * step, start - side * step]) {
-      if (x < left || x > right) continue;
-      const from = { x, y: rect.y };
+    for (const offset of [start + side * step, start - side * step]) {
+      if (offset < SIDE_GAP || offset > right) continue;
+      const x = rect.x + offset;
+      const from = { x, y: edge };
       const dx = x - anchor.x;
       const to =
-        dx === 0
-          ? { x, y: anchor.y + model.bottom * 0.7 }
+        Math.abs(dx) < 1
+          ? { x, y: anchor.y + (below ? model.bottom : model.top) * 0.7 }
           : {
               x:
                 anchor.x +
