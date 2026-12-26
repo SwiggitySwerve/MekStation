@@ -787,7 +787,11 @@ section.panel[data-battle-panel='orders'] {
 }
 /* The host’s extra GM actions need a dock at the end of play. Keep the
    shorter guest sheet floating so concession keeps the board in frame. */
-.battle:is(:not([data-finished]), :has([data-viewer-role='host-gm']))
+.battle[data-finished]
+  > .panel[data-battle-panel='details']:has(
+    [data-testid='networked-surface-side'] [data-viewer-role='host-gm']
+  ),
+.battle:not([data-finished])
   > .panel[data-battle-panel='details']:has(
     [data-testid='networked-surface-side']
   ) {
