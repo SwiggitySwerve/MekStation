@@ -266,6 +266,19 @@ describe('creating a campaign', () => {
     expect(onRoster()[2].id).toBe(b.id);
   });
 
+  it('enters a pilot again whom another window deleted before the retry', async () => {
+    jest
+      .mocked(ensureCampaignUnitMaxStates)
+      .mockRejectedValueOnce(new Error('Preparation failed'));
+    await create(['a', 'b']);
+    getPilotRepository().delete(stored()[1].id);
+
+    await create(['b', 'a']);
+    expect(succeeded()).toBe(true);
+    expect(stored()).toHaveLength(2);
+    expect(onRoster()).toEqual(stored());
+  });
+
   it.each([
     ['delete', 'DELETE', ['b']],
     ['rename', 'PUT', ['b', 'a']],

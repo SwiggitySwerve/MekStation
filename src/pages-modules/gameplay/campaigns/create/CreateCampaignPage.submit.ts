@@ -109,15 +109,16 @@ function normalizePilotNamesForSubmit(
   }));
 }
 
-/** Fails when the server refused a change and still has the pilot as before. */
+/** False when the pilot is gone; fails when the server refused the change. */
 async function changeEntered(
   { name, vaultPilotId }: RegisteredSelectedPilot,
   change: Promise<boolean>,
-): Promise<void> {
-  if (await change) return;
+): Promise<boolean> {
+  if (await change) return true;
   const { error, pilots } = usePilotStore.getState();
   if (pilots.some(({ id }) => id === vaultPilotId))
     throw new Error(error ?? `Failed to change ${name} in the pilot vault.`);
+  return false;
 }
 
 /**
@@ -142,9 +143,12 @@ async function registerWizardPilots(
     });
   for (const pilot of registeredPilots()) {
     const { id, name, vaultPilotId } = pilot;
-    if (entered.get(id)?.name !== name)
-      await changeEntered(pilot, updatePilot(vaultPilotId, { name }));
-    entered.set(id, pilot);
+    if (
+      entered.get(id)?.name === name ||
+      (await changeEntered(pilot, updatePilot(vaultPilotId, { name })))
+    )
+      entered.set(id, pilot);
+    else entered.delete(id);
   }
 
   const added = selectedPilots.filter(({ id }) => !entered.has(id));
