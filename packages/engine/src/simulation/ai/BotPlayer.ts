@@ -148,7 +148,8 @@ export class BotPlayer implements IAIPlayer {
    * computer player has forced withdrawal on by default and heads for the
    * nearest edge (48fcb2f64, BehaviorSettings.java:157-163,
    * ForcedWithdrawalTracker). It holds for the rest of the battle: the caller
-   * adds the event to the log before the unit moves or fires.
+   * adds the event to the log before the unit moves or fires. An enemy's air
+   * support also leaves when it has done its part (`airSupport.ts`).
    */
   evaluateRetreat(
     unit: IRetreatCandidate,
@@ -160,7 +161,7 @@ export class BotPlayer implements IAIPlayer {
     if (!sessionUnit) return null;
     const reason = isUnitCrippled(sessionUnit)
       ? 'crippled'
-      : airSupportIsOver(currentState, sessionUnit)
+      : airSupportIsOver(config, currentState, sessionUnit)
         ? 'air_support_over'
         : undefined;
     if (!reason) return null;

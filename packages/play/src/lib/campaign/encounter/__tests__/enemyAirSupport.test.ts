@@ -7,10 +7,15 @@ import {
 } from '@/constants/scenario/rats/factionForces';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { UnitTypeCategory } from '@/types/scenario';
 
 import { selectBattleOpponents } from '../battleOpponents';
-import { bringsAirSupport, drawAirSupport } from '../enemyAirSupport';
+import {
+  bringsAirSupport,
+  drawAirSupport,
+  missionOptionalRules,
+} from '../enemyAirSupport';
 
 beforeAll(() =>
   Promise.all([loadStarMap(), loadRatedForces(), loadAircraftForces()]),
@@ -31,6 +36,17 @@ it('comes to the share of the contract battles that the campaign asks for', () =
   expect(share(100)).toBe(100);
   // A mission without a battle has no page that could warn the player.
   expect(bringsAirSupport(undefined, { enemyAirSupport: 100 })).toBe(false);
+});
+
+it('tells the battle that its enemy has air support', () => {
+  const rules = (enemyAirSupport: number, battle?: { id: string }) =>
+    missionOptionalRules(battle, {
+      ...createDefaultCampaignOptions(),
+      enemyAirSupport,
+    });
+  expect(rules(100, battles[0])).toContain('enemy_air_support');
+  expect(rules(0, battles[0])).not.toContain('enemy_air_support');
+  expect(rules(100)).not.toContain('enemy_air_support');
 });
 
 const fighter = (id: string, bv: number): IRATEntry => ({

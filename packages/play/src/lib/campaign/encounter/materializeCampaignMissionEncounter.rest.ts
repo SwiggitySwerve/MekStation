@@ -33,13 +33,12 @@ import { loadStarMap } from '@/lib/starmap/starMap';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
 import { type ForceType, getForceTypeName } from '@/types/force';
-import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
 import { enemyEquipmentOf, selectBattleOpponents } from './battleOpponents';
 import { battleSetup, missionMapRadius } from './buildEncounterFromScenario';
-import { bringsAirSupport } from './enemyAirSupport';
+import { bringsAirSupport, missionOptionalRules } from './enemyAirSupport';
 import { enemyLancesOf } from './enemyLances';
 import {
   type ApiFailurePayload,
@@ -203,7 +202,7 @@ export async function createConfiguredEncounter({
         ...(Object.keys(arrivals).length > 0 && { arrivals }),
       },
       victoryConditions,
-      optionalRules: campaignOptionalRules(campaign.options),
+      optionalRules: missionOptionalRules(battle, campaign.options),
     }),
   });
   const patched = await readApiJson<ApiFailurePayload>(
