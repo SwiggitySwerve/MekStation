@@ -11,6 +11,7 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterfaces';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
+import type { IAwayState } from '@/types/multiplayer/Protocol';
 
 import {
   commandsAnyUnit,
@@ -131,6 +132,7 @@ export function UnitControlNotice({
   playerId,
   hostPlayerId,
   unitName,
+  away,
 }: {
   readonly session: IGameSession;
   readonly owners: UnitOwners;
@@ -138,6 +140,7 @@ export function UnitControlNotice({
   readonly playerId: string;
   readonly hostPlayerId: string | null | undefined;
   readonly unitName: (unitId: string) => string;
+  readonly away?: IAwayState | undefined;
 }): ReactElement {
   const notices = unitControlNotices({
     session,
@@ -146,6 +149,7 @@ export function UnitControlNotice({
     playerId,
     hostPlayerId,
     unitName,
+    markedAway: away?.marked.includes(playerId),
   });
   // The live region stays mounted, so a sentence that arrives is announced.
   return (

@@ -96,6 +96,13 @@ import {
   NETWORKED_ACTION_REFUSAL_ID,
   networkedOrderAvailability,
 } from './NetworkedGameSurface.actionContext';
+import {
+  AwaitedPlayers,
+  AwayNotices,
+  MarkAwayList,
+  useBackByAnyAction,
+  type IAwayProps,
+} from './NetworkedGameSurface.away';
 import { markBoardSelection } from './NetworkedGameSurface.boardMarks';
 import { ConcedeControl } from './NetworkedGameSurface.concede';
 import { NetworkedGmCorrection } from './NetworkedGameSurface.gmCorrection';
@@ -115,7 +122,7 @@ import {
   MatchClosedPanel,
   MatchLoadingState,
   MatchPauseOverlay,
-  AwaitedSeatActions,
+  MissionTakeOver,
   SpectatorIndicator,
 } from './NetworkedGameSurface.overlays';
 import {
@@ -187,10 +194,10 @@ export interface INetworkedGameSurfaceProps {
   /** Forward a player action to the server (D3). */
   readonly onSendGameIntent: (intent: IGameIntent) => boolean;
   readonly hostPlayerId?: string | null;
-  /** Command an awaited teammate's unit; only the host sees it. */
-  readonly onTakeOver?: (slotId: string) => void;
-  /** Hand an awaited player's seat to the computer; only the host sees it. */
-  readonly onMarkSeatAi?: (slotId: string) => void;
+  /** Sends a decision about a player who is away, or the way back from it. */
+  readonly onAway?: IAwayProps['onAway'];
+  readonly away?: IAwayProps['away'];
+  readonly disconnectedSlots?: IAwayProps['disconnectedSlots'];
   /** Tell the other side about a unit; only a host without a side sees it. */
   readonly onRevealUnit?: (
     unitId: string,
@@ -318,8 +325,9 @@ function NetworkedBattle({
   onClearIntentError,
   onSendGameIntent,
   hostPlayerId,
-  onTakeOver,
-  onMarkSeatAi,
+  onAway,
+  away,
+  disconnectedSlots,
   onRevealUnit,
   clientLifecycle = LIVE_CLIENT_LIFECYCLE,
   projectionSignal = null,
@@ -417,6 +425,16 @@ function NetworkedBattle({
           : 'The match connection is unavailable. Reconnect to issue orders.',
     } as const;
   }, [tacticalLifecycle, alternating, status]);
+  const awayProps: IAwayProps = {
+    seats,
+    playerId,
+    hostPlayerId: resolvedHostPlayerId ?? '',
+    away,
+    disconnectedSlots,
+    // A mission has its own rule: its host takes over from anybody at once.
+    onAway: unitOwners ? undefined : onAway,
+  };
+  useBackByAnyAction(awayProps);
   const crew = useCrewCommand({
     session: mirrorSession,
     missionOwners: unitOwners,
@@ -621,27 +639,50 @@ function NetworkedBattle({
       ? intentError.reason
       : undefined;
   const pauseOverlay = pauseNotice && (
-    <MatchPauseOverlay info={pauseNotice} seats={seats}>
+    <MatchPauseOverlay
+      info={pauseNotice}
+      seats={seats}
+      markedPlayerId={away?.marked.includes(playerId) ? playerId : undefined}
+    >
       {hostNews && (
         <Notice tone="info" className="mt-2">
           {hostNews}
         </Notice>
       )}
-      {hostPlayerId === playerId && (
-        <AwaitedSeatActions
-          seats={seats}
-          pendingSlots={pauseNotice.pendingSlots}
-          hostPlayerId={playerId}
-          onTakeOver={onTakeOver}
-          onMarkSeatAi={onMarkSeatAi}
-          mission={
-            unitOwners && {
-              owners: unitOwners,
-              units: state.units,
-              unitName: (unitId) => unitNames.get(unitId)?.full ?? 'a unit',
-            }
-          }
-        />
+      {unitOwners ? (
+        onAway &&
+        hostPlayerId === playerId && (
+          <MissionTakeOver
+            pendingSlots={pauseNotice.pendingSlots}
+            hostPlayerId={playerId}
+            onTakeOver={(slotId) => onAway({ kind: 'TakeOver', slotId })}
+            owners={unitOwners}
+            units={state.units}
+            unitName={(unitId) => unitNames.get(unitId)?.full ?? 'a unit'}
+          />
+        )
+      ) : (
+        <>
+          <AwaitedPlayers
+            {...awayProps}
+            pendingSlots={pauseNotice.pendingSlots}
+          />
+          {localSide !== null && !crew.concedeRefusal && (
+            <ConcedeControl
+              enabled={!crew.offline}
+              authorityKey={`${mirrorSession.id}:${localSide}`}
+              sideName={shared ? freeForAllName(shared.side) : undefined}
+              onConcede={() =>
+                onSendGameIntent(
+                  concedeIntent(
+                    mirrorSession.sideOwners?.[localSide] ?? localSide,
+                    { side: localSide },
+                  ),
+                )
+              }
+            />
+          )}
+        </>
       )}
       {roomHeader}
     </MatchPauseOverlay>
@@ -696,14 +737,18 @@ function NetworkedBattle({
     />
   );
   const crewNotice = crew.owners.size > 0 && (
-    <UnitControlNotice
-      session={mirrorSession}
-      owners={crew.owners}
-      seats={seats}
-      playerId={spectator ? '' : playerId}
-      hostPlayerId={resolvedHostPlayerId}
-      unitName={(unitId) => unitNames.get(unitId)?.full ?? 'a unit'}
-    />
+    <>
+      {!paused && <AwayNotices {...awayProps} />}
+      <UnitControlNotice
+        session={mirrorSession}
+        owners={crew.owners}
+        seats={seats}
+        playerId={spectator ? '' : playerId}
+        hostPlayerId={resolvedHostPlayerId}
+        unitName={(unitId) => unitNames.get(unitId)?.full ?? 'a unit'}
+        away={away}
+      />
+    </>
   );
   const results = networkedResultControls({
     session: mirrorSession,
@@ -806,6 +851,8 @@ function NetworkedBattle({
           }
         />
       )}
+
+      {!completed && !paused && <MarkAwayList {...awayProps} />}
 
       <NetworkedCommandResultFeed results={commandResults} />
     </>

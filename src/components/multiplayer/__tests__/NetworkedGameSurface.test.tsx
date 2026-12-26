@@ -443,7 +443,7 @@ describe('NetworkedGameSurface — lifecycle', () => {
     });
     const overlay = screen.getByTestId('match-pause-overlay');
     expect(overlay).toHaveTextContent('Waiting for the GM to return.');
-    expect(overlay).toHaveTextContent('Waiting for Guest to reconnect.');
+    expect(overlay).toHaveTextContent('Waiting for Guest to come back.');
     expect(screen.getByTestId('match-pause-countdown')).toHaveTextContent(
       '30s',
     );
