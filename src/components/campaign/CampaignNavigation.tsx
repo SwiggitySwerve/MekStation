@@ -38,6 +38,7 @@ import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 
 import { campaignAvailabilitySentenceId } from './CampaignAvailabilityFooter';
 import { CampaignBackupNotice } from './CampaignBackupNotice';
+import { CampaignRepairNotice } from './CampaignRepair';
 import { CampaignSaveIndicator } from './CampaignSaveIndicator';
 import { CoopSessionEndedWatcher } from './coop/CoopSessionEndedWatcher';
 import { PrivateActWatcher } from './coop/PrivateActWatcher';
@@ -70,6 +71,8 @@ export type CampaignPageId =
 interface CampaignNavigationProps {
   campaignId: string;
   currentPage: CampaignPageId;
+  /** Only the dashboard manages the live original. */
+  deleteOriginal?: () => Promise<void>;
   /** The page has no tab of its own and stands below `currentPage`. */
   belowCurrentPage?: boolean;
   /** Show the complete co-op preview warning before the mission choices. */
@@ -92,6 +95,7 @@ interface NavTab {
 export function CampaignNavigation({
   campaignId,
   currentPage,
+  deleteOriginal,
   belowCurrentPage = false,
   missionLaunch = false,
   coopSession,
@@ -313,6 +317,7 @@ export function CampaignNavigation({
           }
         >
           <CampaignSaveIndicator
+            withRecoveryNotice
             campaignId={campaignId}
             className="min-h-[44px] md:pointer-fine:min-h-6"
           />
@@ -323,6 +328,10 @@ export function CampaignNavigation({
       {coopSession && (
         <CoopCredentialRenewal matchId={getCoopMatchId(coopSession)} />
       )}
+      <CampaignRepairNotice
+        campaignId={campaignId}
+        deleteOriginal={canUseGmLedger ? deleteOriginal : undefined}
+      />
       <nav
         className="relative flex flex-wrap items-center gap-1 pb-2 max-sm:gap-2 max-sm:pb-0"
         role="navigation"

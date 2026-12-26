@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 /**
  * Campaigns List Page
@@ -6,12 +7,10 @@ import { useRouter } from 'next/router';
 import { useState, useCallback, useEffect } from 'react';
 import { useStore } from 'zustand';
 
-import type {
-  CampaignListOmissionReason,
-  ICampaignListOmission,
-} from '@/lib/campaign/persistence';
+import type { ICampaignListOmission } from '@/lib/campaign/persistence';
 import type { ICampaignSummary } from '@/types/campaign/SerializedCampaign';
 
+import { CampaignDeletionNotice } from '@/components/campaign/CampaignDeletionNotice';
 import { CampaignFact } from '@/components/campaign/CampaignRow';
 import { plural } from '@/components/gameplay/soloDesk/roster/soloRosterModel';
 import {
@@ -29,6 +28,7 @@ import { factionName } from '@/lib/campaign/factionName';
 import { readCampaignListOmissionsFromResponse } from '@/lib/campaign/persistence';
 import { soloOperationsPath } from '@/lib/campaign/soloRoutes';
 import { CampaignCoopEntryPanel } from '@/pages-modules/gameplay/campaigns/CampaignCoopEntryPanel';
+import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -63,6 +63,9 @@ function CampaignCard({
   onClick,
   onAdopt,
 }: CampaignCardProps): React.ReactElement {
+  const readOnly = useCampaignDamageStore(
+    ({ damaged }) => !!damaged[campaign.id],
+  );
   // Per PR4 of `wire-iperson-hard-cutover`: roster store is the canonical
   // personnel source - no legacy `campaign.personnel.size` fallback.
   // The roster store holds only the open campaign; no other count is known.
@@ -73,14 +76,15 @@ function CampaignCard({
   );
   return (
     <Card
-      className="hover:border-accent/50 group h-full cursor-pointer transition-all"
+      className="hover:border-border-theme-strong flex h-full cursor-pointer flex-col transition-colors"
       onClick={onClick}
       data-testid={`campaign-card-${campaign.id}`}
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-text-theme-primary group-hover:text-accent text-base font-semibold transition-colors">
+        <h2 className="text-text-theme-primary min-w-0 text-base font-semibold [overflow-wrap:anywhere]">
           {campaign.name}
         </h2>
+        {readOnly && <Badge variant="warning">Read Only</Badge>}
         {campaign.solo && <Badge variant="amber">Solo Campaign Battles</Badge>}
       </div>
 
@@ -108,7 +112,7 @@ function CampaignCard({
         </Notice>
       )}
 
-      <div className="text-text-theme-secondary flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      <div className="text-text-theme-secondary mt-auto flex flex-wrap gap-x-4 gap-y-1 text-sm">
         <CampaignFact icon="calendar" word="Date">
           {formatCampaignDate(campaign.currentDate)}
         </CampaignFact>
@@ -128,6 +132,14 @@ function CampaignCard({
           <span>{plural(campaign.missionsCount, 'Mission')}</span>
         )}
       </div>
+      <Button
+        variant="ghost"
+        className="mt-2 self-start"
+        aria-label={`${readOnly ? 'Check Save' : 'Open'} — ${campaign.name}`}
+        rightIcon={<AppIcon name="arrow-right" size="inline" />}
+      >
+        {readOnly ? 'Check Save' : 'Open'}
+      </Button>
     </Card>
   );
 }
@@ -161,25 +173,9 @@ function campaignToEntry(
 }
 
 /**
- * Operator-facing label for a skipped list row. Copy must not imply
- * the campaign is missing from the server.
- */
-function omissionReasonLabel(reason: CampaignListOmissionReason): string {
-  switch (reason) {
-    case 'corrupt':
-      return 'unreadable record';
-    case 'invalid_authority':
-      return 'unreadable authority';
-    default: {
-      const exhaustive: never = reason;
-      return exhaustive;
-    }
-  }
-}
-
-/**
  * Banner listing campaigns the server stored but could not project.
- * Healthy cards still render; this is the visible list-omission signal.
+ * Healthy cards still render. An omitted record may simply need an update.
+ * @spec docs/OWNER-DECISIONS.md#shared-history-and-repair
  */
 function CampaignListOmissionsNotice({
   omitted,
@@ -189,19 +185,36 @@ function CampaignListOmissionsNotice({
   if (omitted.length === 0) {
     return null;
   }
-  const details = omitted
-    .map((entry) => `${entry.id} (${omissionReasonLabel(entry.reason)})`)
-    .join(', ');
   return (
     <Notice
       tone="warning"
       className="mb-4"
       data-testid="campaigns-list-omissions"
+      action={
+        <ul className="grid w-full gap-2 xl:grid-cols-2">
+          {omitted.map(({ id, name }) => (
+            <li key={id}>
+              <Link
+                href={`/gameplay/campaigns/${encodeURIComponent(id)}`}
+                prefetch={false}
+                aria-label={name || 'Unnamed Campaign'}
+                className="border-border-theme-strong/60 hover:bg-surface-raised flex h-full min-h-11 items-center justify-between gap-2 rounded-md border px-2 py-1 md:pointer-fine:min-h-8"
+              >
+                <span className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">
+                  {name || 'Unnamed Campaign'}
+                </span>
+                <span className="flex shrink-0 items-center gap-1">
+                  Check Save <AppIcon name="arrow-right" size="inline" />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      }
     >
-      {omitted.length} stored campaign{omitted.length === 1 ? '' : 's'} could
-      not be read and {omitted.length === 1 ? 'needs' : 'need'} repair:{' '}
-      {details}. {omitted.length === 1 ? 'It still exists' : 'They still exist'}{' '}
-      on the server.
+      <h2 className="text-base font-semibold">
+        Needs Attention ({omitted.length})
+      </h2>
     </Notice>
   );
 }
@@ -217,8 +230,11 @@ export default function CampaignsListPage(): React.ReactElement {
   const campaign = useStore(store, (s) => s.campaign);
   const rehydratedCampaignId = useStore(store, (s) => s.rehydratedCampaignId);
   const [campaignSummaries, setCampaignSummaries] = useState<
-    readonly ICampaignSummary[]
-  >([]);
+    readonly ICampaignSummary[] | null
+  >(null);
+  const blocked = useCampaignDamageStore(({ damaged }) =>
+    campaign ? !!damaged[campaign.id] : false,
+  );
   const [campaignListError, setCampaignListError] = useState<string | null>(
     null,
   );
@@ -227,15 +243,19 @@ export default function CampaignsListPage(): React.ReactElement {
   >([]);
   const [isClient, setIsClient] = useState(false);
   const [listRetryToken, setListRetryToken] = useState(0);
-  const summaryEntries = campaignSummaries.map(summaryToEntry);
+  const summaryEntries = (campaignSummaries ?? []).map(summaryToEntry);
   const hasStoreOnlyCampaign =
     campaign &&
-    !campaignSummaries.some((summary) => summary.id === campaign.id);
+    !campaignSummaries?.some((summary) => summary.id === campaign.id) &&
+    !campaignListOmissions.some(({ id }) => id === campaign.id);
   // The D8 offer surface: a campaign the browser rehydrated from storage
   // that the server's list does not contain. A campaign created this
   // session is also store-only for a moment, but it is new rather than
   // legacy and must keep its ordinary first save.
   const storeOnlyIsLegacy =
+    campaignSummaries !== null &&
+    !campaignListError &&
+    !blocked &&
     hasStoreOnlyCampaign === true &&
     campaign !== null &&
     rehydratedCampaignId === campaign.id;
@@ -267,7 +287,6 @@ export default function CampaignsListPage(): React.ReactElement {
         }
       } catch (error) {
         if (!cancelled) {
-          setCampaignListOmissions([]);
           setCampaignListError(
             error instanceof Error ? error.message : 'failed to load campaigns',
           );
@@ -301,7 +320,13 @@ export default function CampaignsListPage(): React.ReactElement {
     [router, store],
   );
 
-  if (!isClient) {
+  if (
+    !isClient ||
+    (campaignSummaries === null &&
+      !campaignListError &&
+      campaign &&
+      rehydratedCampaignId === campaign.id)
+  ) {
     return (
       <PageLayout
         title="Campaigns"
@@ -320,7 +345,10 @@ export default function CampaignsListPage(): React.ReactElement {
   const newCampaign = (
     <Button
       variant={
-        campaignListError && campaigns.length === 0 ? 'secondary' : 'primary'
+        (campaignListError && campaigns.length === 0) ||
+        campaignListOmissions.length
+          ? 'secondary'
+          : 'primary'
       }
       onClick={handleCreateCampaign}
       data-testid="create-campaign-btn"
@@ -335,6 +363,8 @@ export default function CampaignsListPage(): React.ReactElement {
       title="Campaigns"
       subtitle="Go on with a campaign, or start a new one."
       maxWidth="wide"
+      backLink="/gameplay"
+      backLabel="Back to Gameplay"
       headerContent={isEmpty ? undefined : newCampaign}
     >
       {/* Beside the list where there is room: a long list never hides it. */}
@@ -350,6 +380,7 @@ export default function CampaignsListPage(): React.ReactElement {
             </Notice>
           )}
 
+          <CampaignDeletionNotice />
           <CampaignListOmissionsNotice omitted={campaignListOmissions} />
 
           {campaignListError && campaigns.length === 0 ? (
