@@ -26,6 +26,8 @@ import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterf
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 
+import type { LobbySideNames } from './sideLook';
+
 /**
  * Intent-first map surface (tactical-movement-intent-composer, phase 3). Drives
  * the map's Waypoint Layer, pop affordance, and last-waypoint Facing Picker.
@@ -74,6 +76,8 @@ export interface IServerBattleControls {
   readonly viewerId?: string;
   /** Who commands a unit of this side that is not this player's to order. */
   readonly commandedBy?: (unitId: string) => string | undefined;
+  /** The lobby's names for the sides, to say who won. */
+  readonly sideNames?: LobbySideNames;
   readonly paused?: boolean;
   /** Where the game master last went back to, for the battle log. */
   readonly wentBackTo?: IWentBackTo | null;
