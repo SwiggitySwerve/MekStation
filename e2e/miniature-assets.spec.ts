@@ -18,7 +18,11 @@ import {
   expectNonBlankRender,
   measureRenderedContrast,
 } from './helpers/layout';
-import { battlePanel, mapTools } from './helpers/sharedBattle';
+import {
+  battlePanel,
+  declineActivation,
+  mapTools,
+} from './helpers/sharedBattle';
 
 // Let the missing-file test intercept the real first request even when the
 // app installs its offline service worker during hydration.
@@ -362,9 +366,7 @@ test('Quick Game keeps the selected stock design and displays its chosen miniatu
   // unit the activation order puts first.
   await beginPlayerMovement(page);
   if ((await activeUnitId(page)) !== argus.id) {
-    await page
-      .getByRole('button', { name: 'Pass Activation', exact: true })
-      .click();
+    await declineActivation(page).click();
   }
   await expect
     .poll(() => activeUnitId(page), { timeout: 30_000 })

@@ -76,10 +76,8 @@ const overlaps = (a: IBox, b: IBox) =>
   a.y < b.y + b.height &&
   b.y < a.y + a.height;
 
-const passButton = (page: Page) =>
-  page
-    .getByTestId('compact-pass')
-    .getByRole('button', { name: 'Pass Activation', exact: true });
+const holdButton = (page: Page) =>
+  page.getByTestId('compact-hold').getByRole('button', { name: /^Hold/ });
 
 const activeUnit = (page: Page) =>
   page.evaluate(
@@ -163,7 +161,7 @@ async function expectIconOnly(button: Locator) {
   ).toBe(true);
 }
 
-/** With Orders closed, the drafted run keeps one forecast, its heading, Pass
+/** With Orders closed, the drafted run keeps one forecast, its heading
  * and a single commit on the bottom edge. Each takes the pointer, none covers
  * another and the commit sits in the corner as it does on a phone. */
 async function checkEdgeOrder(page: Page) {
@@ -188,7 +186,6 @@ async function checkEdgeOrder(page: Page) {
     lock,
     orders,
     page.getByTestId('facing-picker-trigger'),
-    passButton(page),
   ]) {
     await expect(control).toBeInViewport({ ratio: 1 });
     await control.click({ trial: true, timeout: 2500 });
@@ -278,8 +275,8 @@ test('the active mover sees its range, pending gait and locked route without res
   await expect(orders).toContainText(/plot or stay/i);
   await expect(page.getByTestId('movement-bands')).toBeVisible();
   await page.screenshot({ path: info.outputPath('locked-run.png') });
-  // A wide screen keeps Pass on the board next to Orders.
-  await passButton(page).click();
+  // A wide screen keeps Hold on the board next to Orders.
+  await holdButton(page).click();
   await expect(page.getByTestId('sp-advance-phase-button')).toBeEnabled();
   await expect(page.getByTestId('movement-bands')).toHaveCount(0);
   await expect(
@@ -471,7 +468,6 @@ test('keeps every phone edge control and its camera and record panels over a ful
     ].map((id) => page.getByTestId(id)),
     page.getByRole('button', { name: 'Previous ally' }),
     page.getByRole('button', { name: 'Next ally' }),
-    passButton(page),
   ]) {
     await expect(action).toBeInViewport({ ratio: 1 });
     await action.click({ trial: true, timeout: 2500 });
@@ -1010,13 +1006,13 @@ test('a mouse moves, turns, passes, scrolls the weapon wheel, twists, aims on th
       mover,
     ),
   ).toEqual({ q, r: r - 1 });
-  // A wide screen passes each remaining activation from the board.
+  // A wide screen holds each remaining unit from the board.
   await expect.poll(() => activeUnit(page)).not.toBe(mover);
-  const pass = passButton(page);
+  const hold = holdButton(page);
   for (let activation = 0; activation < 3; activation++) {
-    await expect(pass).toBeEnabled();
+    await expect(hold).toBeEnabled();
     const actor = await activeUnit(page);
-    await pass.click();
+    await hold.click();
     await expect.poll(() => activeUnit(page)).not.toBe(actor);
   }
   await completePhase(page, 'Lock Movement');
@@ -1043,14 +1039,14 @@ test('a mouse moves, turns, passes, scrolls the weapon wheel, twists, aims on th
   const straight = page.getByTestId('twist-option-none');
   await expect(twist.getByRole('radio')).toHaveCount(3);
   await page.screenshot({ path: info.outputPath('wide-shooting.png') });
-  await expect(pass).toHaveCount(0);
-  const hold = page.getByRole('button', { name: 'Hold Fire' });
-  const skip = await hold.boundingBox();
+  await expect(hold).toHaveCount(0);
+  const holdFire = page.getByRole('button', { name: 'Hold Fire' });
+  const skip = await holdFire.boundingBox();
   const commit = await fire.boundingBox();
   expect(skip).not.toBeNull();
   expect(commit).not.toBeNull();
   expect(overlaps(skip!, commit!)).toBe(false);
-  await hold.click({ trial: true });
+  await holdFire.click({ trial: true });
   await left.click();
   await expect(left).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByTestId('torso-glyph-left')).toHaveAttribute(
@@ -1099,7 +1095,7 @@ test('a mouse moves, turns, passes, scrolls the weapon wheel, twists, aims on th
   );
   await expect(fire).toHaveText('Fire 1');
   await expect(hold).toHaveCount(0);
-  await expect(pass).toHaveCount(0);
+  await expect(page.getByTestId('compact-pass')).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Undo last shot' }),
   ).toBeEnabled();

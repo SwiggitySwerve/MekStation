@@ -1210,14 +1210,9 @@ for (const sizes of [
         .soft(await view.getAttribute('viewBox'), 'Map closed at ' + width)
         .toBe(camera);
       expect(await draft(page)).toEqual(before);
-      // Only a wide window keeps Pass on the board beside Orders.
-      const pass = page
-        .getByTestId('compact-pass')
-        .getByRole('button', { name: 'Pass Activation', exact: true });
-      if (wide) {
-        await expect(pass).toBeInViewport({ ratio: 1 });
-        await pass.tap({ trial: true });
-      } else await expect(pass).toHaveCount(0);
+      // With a route planned neither Hold nor Pass would keep it.
+      for (const id of ['compact-hold', 'compact-pass'])
+        await expect(page.getByTestId(id)).toHaveCount(0);
     }
   });
 }
@@ -3213,16 +3208,9 @@ test('a tablet inspection stays open across the breakpoint without changing the 
   ).toHaveCount(2);
   await page.keyboard.press('Escape');
   await expect(name).toBeFocused();
-  // Pass stays on the board at this width and leaves it on the tablet.
-  const pass = page
-    .getByTestId('compact-pass')
-    .getByRole('button', { name: 'Pass Activation', exact: true });
-  await expect(pass).toBeInViewport({ ratio: 1 });
-  await pass.tap({ trial: true });
   expect(await draft(page)).toEqual(staged);
   await page.setViewportSize(viewport(768, 1024));
   await checkMap(page);
-  await expect(pass).toHaveCount(0);
   expect(await draft(page)).toEqual(staged);
 });
 

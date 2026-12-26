@@ -62,15 +62,16 @@ function useGivesWay(
   useLayoutEffect(() => {
     const svg = svgRef.current;
     if (!svg || !drawn) return;
+    const battle = key.current?.closest('[data-battle-root]');
     let timer = 0;
     const look = (): void => {
       const list = key.current;
       if (!list) return;
       const own = list.getBoundingClientRect();
-      const controls = list.closest('[data-testid="compact-controls"]');
       const covers = [
         ...svg.querySelectorAll([UNIT, PRICE, THRESHOLD].join()),
-        ...(controls?.querySelectorAll('button') ?? []),
+        // The controls beside the key and an open panel.
+        ...(battle?.querySelectorAll('button') ?? []),
       ].some((item) => meet(own, item.getBoundingClientRect()));
       list.style.visibility = covers ? 'hidden' : '';
     };
@@ -82,7 +83,6 @@ function useGivesWay(
     const moved = new MutationObserver(later);
     moved.observe(svg, { attributeFilter: ['viewBox'] });
     // An opened panel brings buttons of its own.
-    const battle = key.current?.closest('[data-battle-root]');
     if (battle) moved.observe(battle, { attributeFilter: ['data-panel'] });
     const size =
       typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(later);

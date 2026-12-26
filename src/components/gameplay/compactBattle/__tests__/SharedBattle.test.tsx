@@ -152,9 +152,20 @@ it.each([390, 1440])(
     expect(orders.querySelector('[data-icon-name="route"]')).toBeVisible();
     expect(orders).toHaveClass('startMove', 'primaryMove');
     expect(screen.getByRole('button', { name: 'Shut Down' })).toBeEnabled();
-    if (phone) expect(pass()).toBeNull();
-    else expect(pass()).toBeEnabled();
+    expect(pass()).toBeNull();
+    const closed = () =>
+      screen.queryByTestId('compact-hold')?.querySelector('button');
+    if (phone) expect(closed()).toBeUndefined();
+    else {
+      // The closed row of a wide board has the same order as the tools.
+      expect(closed()).toHaveTextContent('Hold');
+      expect(closed()).toHaveAttribute(
+        'title',
+        expect.stringMatching(/^Hold Position · \S/),
+      );
+    }
     fireEvent.click(orders);
+    expect(closed()).toBeUndefined();
     if (phone) {
       expect(orders).not.toHaveClass('primaryMove');
       // The quick tools hold Hold, so this button only names Move.
@@ -192,6 +203,27 @@ it.each([390, 1440])(
     });
   },
 );
+
+it('sends Hold, not Pass, from the closed row of a wide board', () => {
+  size(1440, 900);
+  const peer = hosted(reach(GamePhase.Movement));
+  render(<NetworkedGameSurface {...peer} />);
+  fireEvent.click(
+    within(screen.getByTestId('compact-hold')).getByRole('button'),
+  );
+  expect(peer.onSendGameIntent).toHaveBeenCalledTimes(1);
+  expect(
+    toServerIntent(
+      (
+        peer.onSendGameIntent.mock.calls[0] as unknown[]
+      )[0] as import('@/types/gameplay').IGameIntent,
+    ),
+  ).toMatchObject({
+    kind: 'Move',
+    unitId: playerId,
+    movementType: MovementType.Stationary,
+  });
+});
 
 it('offers a stuck unit only Pass and says why', () => {
   const battle = reach(GamePhase.Movement);
@@ -278,9 +310,16 @@ it('names the one player it waits for, and follows a seat move', () => {
   expect(waiting()).toHaveAccessibleName('Waiting for Cal');
   rerender(board('Eve'));
   expect(waiting()).toHaveTextContent('Eve’s Turn');
-  // Cut as one text, so no gap opens before the word it belongs to.
+  // Cut as one text, so no gap opens before the word it belongs to. The style
+  // sheet hides one part on a narrow board and the other on a wide one.
+  const without = (part: string) => {
+    const copy = waiting().cloneNode(true) as HTMLElement;
+    copy.querySelectorAll(part).forEach((node) => node.remove());
+    return copy.textContent;
+  };
   rerender(board('Alexandria Featherstonehaugh'));
-  expect(waiting()).toHaveTextContent('Alexandri…’s Turn');
+  expect(without('.wideName')).toBe('Alexandri…’s Turn');
+  expect(without('.narrowCut')).toBe('Alexandria Featherstonehaugh’s Turn');
   expect(waiting()).toHaveAccessibleName(
     'Waiting for Alexandria Featherstonehaugh',
   );

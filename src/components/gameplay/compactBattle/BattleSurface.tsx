@@ -38,6 +38,8 @@ export interface IBattleSurface extends IBattleShots {
   readonly toggleTurning?: () => void;
   /** The editable forecast on the board already describes Lock In. */
   readonly directSummaryId?: string;
+  /** The unit Hold keeps in place, while that button stands on the board. */
+  readonly holdFor?: string;
   readonly feedback?: HTMLElement | null;
   readonly checks?: HTMLElement | null;
   /** Below what the service says, so neither notice covers the other. */

@@ -90,7 +90,8 @@ function commandsActiveUnit({
 /**
  * Whether Pass stands in the bottom row, where the open movement tools leave
  * it room. The firing wheel owns Hold Fire and Undo. Show Pass as a fallback
- * when the actor cannot shoot, and for movement and melee on desktop.
+ * when the actor cannot shoot, and on desktop for melee and for a unit that
+ * Hold cannot keep where it is.
  */
 export function passStandsInRow({
   view,
@@ -98,17 +99,17 @@ export function passStandsInRow({
   choosing,
   shooting,
   passOnly,
-  holdOffered,
+  holds,
 }: {
   readonly view: IGameplayLayoutViewProps;
   readonly desktop: boolean;
   readonly choosing: boolean;
   readonly shooting: boolean;
   readonly passOnly: boolean;
-  /** The open movement tools offer Hold, which does the same. */
-  readonly holdOffered: boolean;
+  /** The unit stays with Hold, on the board or in the movement tools. */
+  readonly holds: boolean;
 }): boolean {
-  if (choosing || shooting || holdOffered) return false;
+  if (choosing || shooting || holds) return false;
   return (
     desktop ||
     (view.session.currentState.phase === GamePhase.WeaponAttack &&
@@ -117,20 +118,43 @@ export function passStandsInRow({
   );
 }
 
-/** The first `room` letters. The button's own name has the whole text. */
-function shortened(name: string, room: number): string {
+/** The letters of a name that a narrow and a wide board have room for. */
+const NAME_ROOM = { narrow: 10, wide: 28 };
+
+/**
+ * A long name cut as one text; the style sheet shows the part that only a wide
+ * board has room for. The button's own name has the whole text.
+ */
+function ShortenedName({
+  name,
+}: {
+  readonly name: string;
+}): React.ReactElement {
   const letters = Array.from(name);
-  if (letters.length <= room) return name;
-  return `${letters
-    .slice(0, room - 1)
+  if (letters.length <= NAME_ROOM.narrow) return <>{name}</>;
+  const start = letters
+    .slice(0, NAME_ROOM.narrow - 1)
     .join('')
-    .trimEnd()}…`;
+    .trimEnd();
+  const whole = letters.length <= NAME_ROOM.wide;
+  const shown = whole
+    ? name
+    : letters
+        .slice(0, NAME_ROOM.wide - 1)
+        .join('')
+        .trimEnd();
+  return (
+    <>
+      {start}
+      <span className={styles.wideName}>{shown.slice(start.length)}</span>
+      <span className={whole ? styles.narrowCut : undefined}>…</span>
+    </>
+  );
 }
 
 // The roster can be looking at a different unit. Only name an active
 // teammate's visible unit here, never an opposing order or hidden contact.
 function HostedTurn({ view }: { readonly view: IGameplayLayoutViewProps }) {
-  const wide = useBattleSurface()?.desktop === true;
   const { activeUnitId: id, activeSide } = view.phaseQueueProjection;
   const commander =
     id && activeSide === view.playerSide && view.commandedBy(id);
@@ -138,9 +162,7 @@ function HostedTurn({ view }: { readonly view: IGameplayLayoutViewProps }) {
     const opponent = view.serverBattle?.opponentName;
     return (
       <span className={styles.opponentTurn}>
-        {opponent
-          ? shortened(opponent, wide ? 18 : 10) + '’s Turn'
-          : 'Opponent’s Turn'}
+        {opponent ? <ShortenedName name={opponent} /> : 'Opponent'}’s Turn
       </span>
     );
   }
@@ -166,6 +188,7 @@ export function BattleControls({
   history,
   passOnly,
   passBeside,
+  holdHost,
   passControl,
   decision,
   commitHost,
@@ -179,6 +202,8 @@ export function BattleControls({
   readonly passOnly: string | undefined;
   /** Pass stands in the bottom row (`passStandsInRow`). */
   readonly passBeside: boolean;
+  /** Where the movement tools put their Hold button while they are closed. */
+  readonly holdHost?: BattlePanelHost;
   readonly passControl?: TacticalTurnRailProps['passControl'];
   readonly decision: MovementDecision;
   readonly facingHost: BattlePanelHost;
@@ -215,11 +240,9 @@ export function BattleControls({
   const checks = moving ? decision.rollCount : 0;
   const warningLabel = `Review ${checks} piloting roll${checks === 1 ? '' : 's'}`;
   const toolsOpen = panel === 'orders' && !surface?.turning;
-  const passNote =
-    passOnly ??
-    (startMove && toolsOpen && passControl?.stay === 'both'
-      ? 'Stays Up'
-      : undefined);
+  // One of the two lands the unit, the other keeps it in the air.
+  const either = moving && passControl?.stay === 'both';
+  const passNote = passOnly ?? (either ? 'Stays Up' : undefined);
   return (
     <div
       className={styles.controls}
@@ -299,6 +322,16 @@ export function BattleControls({
           className={styles.facing}
           data-map-fit-inset
         />
+        {holdHost && (
+          <div
+            data-map-fit-inset
+            data-testid="compact-hold"
+            className={styles.passTurn}
+          >
+            {either && <small>Lands</small>}
+            <div ref={holdHost} />
+          </div>
+        )}
         {passBeside && passControl && (
           <div
             data-map-fit-inset
@@ -386,13 +419,16 @@ export function BattleControls({
                   {startMove ? (
                     <span>
                       Move
-                      {passControl && !passBeside && !toolsOpen && (
-                        <span className={styles.orStay}>
-                          {passControl.stay === 'pass'
-                            ? ' or Pass'
-                            : ' or Hold'}
-                        </span>
-                      )}
+                      {passControl &&
+                        !passBeside &&
+                        !holdHost &&
+                        !toolsOpen && (
+                          <span className={styles.orStay}>
+                            {passControl.stay === 'pass'
+                              ? ' or Pass'
+                              : ' or Hold'}
+                          </span>
+                        )}
                     </span>
                   ) : (
                     hosted && (

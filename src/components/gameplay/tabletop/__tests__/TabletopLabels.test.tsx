@@ -88,6 +88,20 @@ describe('TabletopLabels', () => {
       expect(screen.queryByTestId('unit-prone-tag-g')).toBeNull();
     });
 
+    it('gives the word its room on the plate', () => {
+      const plate = (id: string) =>
+        Number(label(id).querySelector('rect')!.getAttribute('width'));
+      renderLabels([
+        lying('g', 0),
+        { ...lying('s', 3), isProne: false } as IUnitToken,
+      ]);
+      const [prone, standing] = ['g', 's'].map((id) => label(id).textContent!);
+      expect(prone).toContain(' Prone');
+      expect(standing).not.toContain('Prone');
+      // Six more letters, each at least a third of the text's height wide.
+      expect(plate('g') - plate('s')).toBeGreaterThan(6 * 4);
+    });
+
     // The aim takes the name label away and shows the name at the top edge.
     const aimAt = (id: string, tokens: readonly IUnitToken[]) => {
       const aim = { intent: { focusedTargetId: id } };

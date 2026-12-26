@@ -385,7 +385,13 @@ export function BudgetResolver({
             aria-label={lockInLabel}
             // A round button shows only the first word of a long name
             // (CompactBattle.module.css); the tooltip has all of it.
-            title={effortStops ? lockInLabel : undefined}
+            title={
+              surface?.holdFor && stationaryLockIn
+                ? `Hold Position · ${surface.holdFor}`
+                : effortStops
+                  ? lockInLabel
+                  : undefined
+            }
             // Override the global button fade. A newly enabled commit must
             // show its actionable state on the same frame as the chosen mode.
             className={`focus-visible:ring-tactical-primary focus-visible:ring-offset-tactical-surface ml-auto inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md border px-4 text-sm !font-semibold !transition-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none pointer-fine:min-h-10 ${

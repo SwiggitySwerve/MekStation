@@ -36,12 +36,13 @@ const movementTools = [
 export function BattlePanelContent({
   game,
   panels,
-  direct,
+  commitOutside,
   moveStep,
   passReason,
   roster,
 }: IBattleControlsProps & {
-  readonly direct: boolean;
+  /** The commit stands on the board, not in this panel. */
+  readonly commitOutside: boolean;
   readonly moveStep?: ComposerNextStep;
   readonly passReason: string | null | undefined;
   readonly roster: React.ReactNode;
@@ -367,7 +368,7 @@ export function BattlePanelContent({
           (movement && !holding && moveStep !== 'lock-in')
         }
         className={`${styles.commit} ${move.commit}`}
-        ref={direct ? undefined : panels.setCommit}
+        ref={commitOutside ? undefined : panels.setCommit}
       >
         {/* What the Hold button beside it does. */}
         {movement && holding && (

@@ -685,20 +685,25 @@
     max-width: 11.75rem;
   }
 }
-/* With a notice under the board the words stand beside the unit's own orders:
-   over the unit bar those would reach up into the camera buttons. */
-@container battle (orientation: landscape) and (height < 345px) and (width >= 640px) {
-  .crew:has(> .systems:not([hidden]) button) > .captions {
-    position: absolute;
-    bottom: 50px;
-    left: 6rem;
+/* A short board has no height for the words over the unit bar, the unit's own
+   orders and its warnings under the camera buttons, nor has a board on its side
+   for a second row of orders. They stand beside that column, so that no tap
+   meets two buttons. */
+@container battle (orientation: landscape) and (height < 345px) {
+  .controls .crew > :is(.effectsRow, .systems, .captions) {
+    margin-left: 52px;
   }
-  .crew:has(> .systems:not([hidden]) button) > .captions > .marks {
-    bottom: 100%;
-    left: 3px;
+}
+@container battle (orientation: landscape) and (height < 500px) {
+  .controls .crew:has(> .systems > :nth-child(2)) > .effectsRow,
+  .controls .crew:has(> .systems > :nth-child(2)) > .systems {
+    margin-left: 52px;
   }
-  .crew:has(> .captions) > .systems {
-    margin-bottom: 8px;
+}
+@container battle (orientation: portrait) and (height < 840px) {
+  .battle[data-panel='details'] .crew > .effectsRow,
+  .battle[data-panel='details'] .crew > .systems {
+    margin-left: 52px;
   }
 }
 .controls .markKey {
@@ -792,6 +797,9 @@
   padding-inline: 8px;
   border-radius: 12px;
   background: var(--tool-glass);
+}
+.controls .bottom .passTurn [data-long-name] {
+  display: none;
 }
 .controls .bottom .passTurn button {
   margin: 0;
@@ -1684,6 +1692,16 @@ section.panel[data-battle-panel='orders'] {
     white-space: nowrap;
   }
 }
+@container battle (width < 760px) {
+  .wideName {
+    display: none;
+  }
+}
+@container battle (width >= 760px) {
+  .narrowCut {
+    display: none;
+  }
+}
 /* Where both words do not fit beside the map turns, Move alone is shown. */
 @container battle (width < 380px) {
   .orStay {
@@ -2023,6 +2041,18 @@ section.panel[data-battle-panel='roster'] {
      from stands below them. */
   .body [data-testid='networked-surface-side'] > :first-child {
     order: 1;
+  }
+}
+/* A smaller board has no room for both there: the result steps aside. */
+@container battle (orientation: landscape) and (width < 48rem) and (height < 540px) {
+  .battle[data-finished][data-panel='details'] .serviceNotice {
+    left: auto;
+    right: var(--notice-inset);
+    transform: none;
+    width: 11.5rem;
+  }
+  .battle[data-finished] > .panel[data-battle-panel='details'] {
+    max-width: calc(100cqw - var(--panel-left) - var(--notice-inset) - 12rem);
   }
 }
 /* On a short board four turns and both morale meters would land on the

@@ -74,6 +74,7 @@ const EDGE_CONTROLS = [
 /** Present only for some phases or units. Checked whenever they show. */
 const OPTIONAL_EDGE_CONTROLS = [
   'compact-unit',
+  'compact-hold',
   'compact-pass',
   'compact-orders',
 ] as const;

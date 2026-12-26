@@ -365,6 +365,7 @@ describe('the marks of the battle map', () => {
         if (this.getAttribute('data-testid') === 'map-mark-key') return box(0);
         if (this.getAttribute('data-testid') === 'unit-token-actor')
           return box(unitAt);
+        if (this.getAttribute('data-testid') === 'panel-button') return box(0);
         return new DOMRect(0, 0, 0, 0);
       });
     render(board([walk]));
@@ -383,6 +384,20 @@ describe('the marks of the battle map', () => {
     await flush();
     act(() => jest.advanceTimersByTime(200));
     expect(key).not.toBeVisible();
+    // Neither does it lie under a button of the panel itself.
+    unitAt = 200;
+    const more = document.createElement('button');
+    more.dataset.testid = 'panel-button';
+    marks.append(more);
+    marks.dataset.panel = 'details';
+    await flush();
+    act(() => jest.advanceTimersByTime(200));
+    expect(key).not.toBeVisible();
+    more.remove();
+    delete marks.dataset.panel;
+    await flush();
+    act(() => jest.advanceTimersByTime(200));
+    expect(key).toBeVisible();
     jest.useRealTimers();
   });
 });

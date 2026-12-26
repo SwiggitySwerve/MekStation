@@ -209,9 +209,7 @@ export function MatchGmTools({
   children,
 }: React.PropsWithChildren): React.ReactElement {
   return (
-    <fieldset
-      className={`${styles.gmTools} max-sm:-mt-1.5 max-sm:!border-t-0 max-sm:!pt-0`}
-    >
+    <fieldset className={`${styles.gmTools} max-sm:!pt-2`}>
       <legend className="pr-2 text-sm font-medium text-violet-200 max-sm:leading-4">
         GM Tools
       </legend>
