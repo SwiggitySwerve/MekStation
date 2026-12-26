@@ -174,6 +174,9 @@ export function BattleControls({
   const shooting = surface?.shooting;
   const summaryId = surface?.directSummaryId;
   const shots = surface?.volley?.shots.length ?? 0;
+  const closingShots = !!surface?.finished && panel === 'log';
+  const reviewLabel =
+    surface?.finished && shots === 1 ? '1 Shot' : `${shots} Shots`;
   const local = commandsActiveUnit(view);
   const trigger = battlePanelTrigger(panel, show);
   const firingPhase = state.phase === GamePhase.WeaponAttack;
@@ -242,10 +245,25 @@ export function BattleControls({
             className={styles.review}
             {...trigger('log')}
             aria-controls="compact-shot-results"
-            aria-label={`Review ${shots} shots`}
+            aria-label={
+              closingShots ? undefined : `Review ${reviewLabel.toLowerCase()}`
+            }
           >
-            <AppIcon name={panel === 'log' ? 'close' : 'list'} size="inline" />
-            {shots}
+            {surface?.finished ? (
+              closingShots ? (
+                'Close Shots'
+              ) : (
+                reviewLabel
+              )
+            ) : (
+              <>
+                <AppIcon
+                  name={panel === 'log' ? 'close' : 'list'}
+                  size="inline"
+                />
+                {shots}
+              </>
+            )}
           </button>
         )}
         <div
