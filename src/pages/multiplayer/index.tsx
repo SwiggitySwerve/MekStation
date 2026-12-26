@@ -11,7 +11,7 @@
  */
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 
@@ -22,6 +22,7 @@ import { MatchBrowser } from '@/components/multiplayer/MatchBrowser';
 import { MatchHistory } from '@/components/multiplayer/MatchHistory';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { AppIcon, Button, Card, Input, Notice } from '@/components/ui';
+import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 import { DeviceName } from '@/components/vault/DeviceName';
 import {
   updateMatchDraft,
@@ -50,6 +51,14 @@ import { readJson, sendRequest } from '@/utils/loadJson';
 
 type Step = 'auth' | 'create' | 'join';
 
+const shortcuts = [
+  { id: 'join-match', label: 'Room Code' },
+  { id: 'join-at-home', label: 'Address and Code' },
+  { id: 'create-match', label: 'Create Match' },
+];
+const sectionHeading =
+  'text-text-theme-primary mb-3 scroll-mt-6 text-lg font-semibold';
+
 // =============================================================================
 // Page
 // =============================================================================
@@ -58,12 +67,28 @@ export default function MultiplayerHubPage(): React.ReactElement {
   const router = useRouter();
   const [tokenState, setTokenState] = usePlayerSession();
   const [nameRevision, setNameRevision] = useState(0);
+  // A manual Join or Create may still be waiting when a rename signs us in again.
+  const latest = useRef({ revision: 0, auth: tokenState });
+  const remember = useCallback(
+    (auth: MultiplayerTokenState) => {
+      latest.current.auth = auth;
+      setTokenState(auth);
+    },
+    [setTokenState],
+  );
+  function currentAuth(auth: MultiplayerTokenState): MultiplayerTokenState {
+    if (latest.current.revision === nameRevision) return auth;
+    if (!latest.current.auth)
+      throw new Error('Your name changed. Try again when you are signed in.');
+    return latest.current.auth;
+  }
   const { asksPassword, problem } = useDeviceSignIn(
     tokenState === null,
-    setTokenState,
+    remember,
     nameRevision,
   );
   const lacksPassword = useIdentitySelector((state) => state.lacksPassword);
+  const showSignIn = asksPassword === true && !lacksPassword && !tokenState;
   const draft = useMatchDraft();
   const [password, setPassword] = useState<string>('');
   const passwordField = useRef<HTMLInputElement>(null);
@@ -96,7 +121,8 @@ export default function MultiplayerHubPage(): React.ReactElement {
           password ||
             (await ensureNoPassword('Enter your vault password first.')),
         );
-        setTokenState(auth);
+        auth = currentAuth(auth);
+        remember(auth);
         failing = step;
       }
       await fn?.(auth);
@@ -172,16 +198,16 @@ export default function MultiplayerHubPage(): React.ReactElement {
       // identifier; the lobby page resolves it again via the same
       // endpoint to fetch matchId).
       await readJson(failed, res);
-      void openLobby(roomCode, auth);
+      void openLobby(roomCode, currentAuth(auth));
     });
   }
 
   return (
     <div className="mx-auto max-w-4xl px-4 pt-4 pb-8 md:pt-8">
-      <header className="mb-6">
+      <header className="mb-4">
         <Link
           href="/"
-          className="text-text-theme-secondary hover:text-accent mb-4 inline-flex min-h-8 items-center gap-2 text-sm transition-colors pointer-coarse:min-h-11"
+          className="text-text-theme-secondary hover:text-accent mb-2 inline-flex min-h-8 items-center gap-2 text-sm transition-colors pointer-coarse:min-h-11"
         >
           <AppIcon name="arrow-left" size="inline" aria-hidden="true" />
           Back to Dashboard
@@ -192,15 +218,31 @@ export default function MultiplayerHubPage(): React.ReactElement {
         <ModeAvailabilityNotice mode="hosted" />
       </header>
 
-      {asksPassword === false && (
-        <DeviceName
-          className="mb-6"
-          onRenamed={() => {
-            setTokenState(null);
-            setNameRevision((value) => value + 1);
-          }}
-        />
-      )}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 md:mb-5">
+        {asksPassword === false && (
+          <DeviceName
+            onRenamed={() => {
+              latest.current = { revision: nameRevision + 1, auth: null };
+              setTokenState(null);
+              setNameRevision(latest.current.revision);
+            }}
+          />
+        )}
+        <nav
+          aria-label="Multiplayer"
+          className="flex w-full flex-wrap items-center justify-between gap-x-4 md:w-auto md:gap-x-6"
+        >
+          {shortcuts.map(({ id, label }) => (
+            <a
+              key={id}
+              href={`#${id}`}
+              className={`${CONTROL_HEIGHT} text-text-theme-primary decoration-border-theme-strong hover:text-accent inline-flex items-center text-sm font-medium underline underline-offset-4`}
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
+      </div>
       {!asksPassword && !tokenState && (
         <Notice className="mb-6">{errorOf('auth') ?? problem}</Notice>
       )}
@@ -221,7 +263,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
           {PASSWORD_NEEDED}
         </Notice>
       )}
-      {asksPassword && !lacksPassword && !tokenState && (
+      {showSignIn && (
         <Card as="section" className="mb-6">
           <h2 className="text-text-theme-primary mb-3 text-lg font-semibold">
             Sign In
@@ -273,25 +315,36 @@ export default function MultiplayerHubPage(): React.ReactElement {
         </Card>
       )}
 
-      {/* On a phone Create comes before the longer parts. */}
-      <div className="grid items-start gap-6 md:grid-cols-2 md:grid-rows-[auto_auto_1fr]">
-        <Card as="section">
-          <h2 className="text-text-theme-primary mb-4 text-lg font-semibold">
-            Join Match
-          </h2>
-          <JoinMatchForm
-            onSubmit={handleJoin}
-            busy={busy === 'join'}
-            error={errorOf('join')}
-          />
+      <div className="grid items-start gap-6 md:grid-cols-2 md:grid-rows-[auto_1fr]">
+        <Card>
+          <section>
+            <h2 id="join-match" tabIndex={-1} className={sectionHeading}>
+              Join Match
+            </h2>
+            <JoinMatchForm
+              onSubmit={handleJoin}
+              busy={busy === 'join'}
+              error={errorOf('join')}
+              secondary={showSignIn}
+            />
+          </section>
+          <section className="border-border-theme-subtle mt-5 border-t pt-5">
+            <h2 id="join-at-home" tabIndex={-1} className={sectionHeading}>
+              Join a Friend at Home
+            </h2>
+            <AwayGames />
+          </section>
         </Card>
         <Card
           as="section"
-          className="md:col-start-2 md:row-span-3 md:row-start-1"
+          className="md:col-start-2 md:row-span-2 md:row-start-1"
         >
-          <h2 className="text-text-theme-primary mb-4 text-lg font-semibold">
+          <h2 id="create-match" tabIndex={-1} className={sectionHeading}>
             Create Match
           </h2>
+          <p className="text-text-theme-secondary mb-4 text-sm">
+            Set the rules, then invite players to your lobby.
+          </p>
           <CreateMatchForm
             draft={draft}
             onChange={updateMatchDraft}
@@ -304,20 +357,14 @@ export default function MultiplayerHubPage(): React.ReactElement {
                 const result = await createMatch(draft, auth);
                 if ('refused' in result)
                   throw new Error('The server refused this match.');
-                await openLobby(result.roomCode, auth);
+                await openLobby(result.roomCode, currentAuth(auth));
               })
             }
             busy={busy === 'create'}
             error={errorOf('create')}
             defaultName={tokenState?.displayName}
-            secondary={asksPassword === true && !tokenState}
+            secondary
           />
-        </Card>
-        <Card as="section">
-          <h2 className="text-text-theme-primary mb-4 text-lg font-semibold">
-            Join a Friend at Home
-          </h2>
-          <AwayGames />
         </Card>
         <div className="grid gap-6">
           <Card as="section">

@@ -31,6 +31,7 @@ let waiting: boolean;
 const posted: unknown[] = [];
 
 beforeEach(() => {
+  useIdentityStore.setState(useIdentityStore.getInitialState(), true);
   games = [];
   waiting = false;
   useIdentityStore.setState({
@@ -233,3 +234,31 @@ it('sends a device password only to start approval, then stops polling on cancel
     jest.useRealTimers();
   }
 });
+
+it.each([
+  ['R'.repeat(65), 'R'.repeat(64)],
+  ['A'.repeat(63) + '🚀', 'A'.repeat(63)],
+])(
+  'uses a compatible play name at home without changing %s',
+  async (displayName, expected) => {
+    useIdentityStore.setState({
+      hasIdentity: true,
+      publicIdentity: { displayName, friendCode: 'ABCD', publicKey: 'AAA' },
+      asksPassword: true,
+    });
+    render(<AwayGames />);
+    fireEvent.change(screen.getByLabelText('Address'), {
+      target: { value: game.address },
+    });
+    fireEvent.change(screen.getByLabelText('Code'), {
+      target: { value: '12345678' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Join Game' }));
+    await waitFor(() => expect(window.open).toHaveBeenCalled());
+    expect(posted[0]).toMatchObject({ name: expected });
+    expect(screen.getByLabelText('Your Name')).toHaveValue(expected);
+    expect(useIdentityStore.getState().publicIdentity?.displayName).toBe(
+      displayName,
+    );
+  },
+);

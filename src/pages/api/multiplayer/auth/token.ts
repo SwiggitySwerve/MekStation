@@ -35,7 +35,7 @@ import { applySecurityHeaders, parseBody } from '@/lib/api/security';
 import { TokenIssueBodySchema } from '@/lib/api/securitySchemas';
 import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
-import { DISPLAY_NAME_MAX_LENGTH } from '@/services/vault/identityLimits';
+import { playName } from '@/services/vault/identityLimits';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
 // =============================================================================
@@ -98,13 +98,7 @@ export default async function handler(
     const token = await issuePlayerToken(identity, { ttlMs: ttl });
     const { playerId, expiresAt } = token;
 
-    // Vault names can be longer than play allows. Keep the full name in the vault.
-    const finalDisplayName =
-      displayName ??
-      identity.displayName
-        .slice(0, DISPLAY_NAME_MAX_LENGTH)
-        .replace(/[\uD800-\uDBFF]$/, '')
-        .trimEnd();
+    const finalDisplayName = displayName ?? playName(identity.displayName);
     // Other players see this name on the seat and in the co-op player list.
     const players = getDefaultPlayerStore();
     await players.getOrCreatePlayer({

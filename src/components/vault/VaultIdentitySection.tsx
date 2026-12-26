@@ -24,6 +24,9 @@ import { DeviceName } from './DeviceName';
 // Sub-components
 // =============================================================================
 
+const vaultGroupClasses =
+  'bg-surface-deep/50 border-border-theme-subtle rounded-lg border p-3';
+
 /** Gives the identity a password. */
 function SetPasswordForm({
   onClose,
@@ -99,6 +102,7 @@ function TakePasswordOffForm({
 }: {
   readonly onClose: () => void;
 }): React.ReactElement {
+  const warningId = useId();
   const reasonId = useId();
   const [password, setPassword] = useState('');
   const changePassword = useIdentitySelector((state) => state.changePassword);
@@ -113,28 +117,47 @@ function TakePasswordOffForm({
           if (changed) onClose();
         });
       }}
-      className="space-y-4"
+      className={`${vaultGroupClasses} space-y-2`}
       aria-label="Take Password Off"
     >
-      <p id={reasonId} className="text-text-theme-secondary text-sm">
-        Enter your current password to remove it. Set one again before using an
-        older version so it can open your identity.
-      </p>
+      <div>
+        <h2 className="text-text-theme-primary text-base font-semibold">
+          Remove Password?
+        </h2>
+        <div
+          id={warningId}
+          className="text-text-theme-secondary space-y-1 text-sm"
+        >
+          <p>Anyone on this computer could play as you.</p>
+          <p>
+            Older versions need a password to open your identity. Set one again
+            before switching back.
+          </p>
+        </div>
+      </div>
       <Notice>{error}</Notice>
-      <Input
-        type="password"
-        label="Current Password"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        autoComplete="current-password"
-        autoFocus
-      />
+      <div>
+        <Input
+          type="password"
+          label="Current Password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="current-password"
+          aria-describedby={warningId}
+          autoFocus
+        />
+        <p id={reasonId} className="text-text-theme-secondary mt-1 text-xs">
+          Enter your current password to confirm.
+        </p>
+      </div>
       <div className="flex justify-end gap-2">
-        <Button onClick={onClose}>Cancel</Button>
+        <Button type="button" variant="ghost" onClick={onClose}>
+          Cancel
+        </Button>
         <Button
           type="submit"
-          variant="primary"
-          aria-describedby={reasonId}
+          variant="danger"
+          aria-describedby={`${reasonId} ${warningId}`}
           disabled={!password}
           isLoading={loading}
         >
@@ -167,7 +190,10 @@ function PasswordChoice(): React.ReactElement {
           ? 'MekStation asks for your password when you play or share with others.'
           : 'You need no password. Anybody who uses MekStation on this computer can play as you, or replace a co-op seat set up here.'}
       </p>
-      <Button onClick={() => setOpen(true)}>
+      <Button
+        variant={asksPassword ? 'danger' : 'secondary'}
+        onClick={() => setOpen(true)}
+      >
         {asksPassword ? 'Take Password Off' : 'Set a Password'}
       </Button>
     </div>
@@ -249,7 +275,7 @@ function FriendCode({ code }: { readonly code: string }): React.ReactElement {
   }, [code]);
 
   return (
-    <div className="bg-surface-deep/50 border-border-theme-subtle rounded-lg border p-3">
+    <div className={vaultGroupClasses}>
       <div className="text-text-theme-secondary mb-1 text-xs">
         Your Friend Code
       </div>

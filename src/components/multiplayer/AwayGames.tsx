@@ -20,7 +20,10 @@ import { LogSign } from '@/components/ui/Log';
 import { KindSign } from '@/components/ui/LogKind';
 import { parseDoorAddress } from '@/lib/multiplayer/doorAddress';
 import { DEVICE_REQUEST_MS } from '@/lib/multiplayer/homeDoorDevices';
-import { DISPLAY_NAME_MAX_LENGTH } from '@/services/vault/identityLimits';
+import {
+  DISPLAY_NAME_MAX_LENGTH,
+  playName,
+} from '@/services/vault/identityLimits';
 import {
   ensureNoPassword,
   useIdentitySelector,
@@ -94,7 +97,7 @@ export function AwayGames(): React.ReactElement {
     readonly code: string;
     readonly name?: string;
   }>({ address: '', code: '' });
-  const form = { name: deviceName, ...typed };
+  const form = { name: playName(deviceName), ...typed };
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState<IWaitingForHost | null>(null);
   const [password, setPassword] = useState('');
@@ -209,9 +212,9 @@ export function AwayGames(): React.ReactElement {
 
   return (
     <div data-testid="away-games">
-      <p className="text-text-theme-secondary mb-3 text-sm">
-        Enter the address on your friend’s screen. Ask to join or use their
-        code. A copy of each finished battle stays here.
+      <p id="home-source" className="text-text-theme-secondary mb-4 text-sm">
+        Find the address and code under Home Network on your friend’s computer.
+        Enter the address to ask to join without a code.
       </p>
       {waiting ? (
         <div className="space-y-3">
@@ -243,15 +246,28 @@ export function AwayGames(): React.ReactElement {
         >
           <Input
             label="Address"
+            aria-describedby="home-source"
             placeholder="Example: 192.168.1.20:3816"
             maxLength={60}
             {...field('address')}
           />
-          <Input
-            label="Your Name"
-            maxLength={DISPLAY_NAME_MAX_LENGTH}
-            {...field('name')}
-          />
+          <div className="grid gap-4 lg:grid-cols-2 lg:gap-3">
+            <Input
+              label="Code"
+              aria-describedby="home-source"
+              placeholder="Example: ABCD EFGH"
+              maxLength={16}
+              {...field('code')}
+            />
+            <Input
+              label="Your Name"
+              maxLength={DISPLAY_NAME_MAX_LENGTH}
+              {...field('name')}
+            />
+          </div>
+          <p id="home-result" className="text-text-theme-secondary text-sm">
+            The game opens in your browser. A copy of each battle stays here.
+          </p>
           {canAsk && asksPassword && (
             <Input
               variant="compact"
@@ -268,13 +284,18 @@ export function AwayGames(): React.ReactElement {
               type="button"
               fullWidth
               disabled={busy}
+              aria-describedby="home-result"
               onClick={() => void run(requestSeat)}
             >
               Ask to Join
             </Button>
           )}
-          <Input label="Code" maxLength={16} {...field('code')} />
-          <Button type="submit" fullWidth disabled={busy}>
+          <Button
+            type="submit"
+            aria-describedby="home-result"
+            fullWidth
+            disabled={busy}
+          >
             {busy ? 'Joining…' : 'Join Game'}
           </Button>
         </form>

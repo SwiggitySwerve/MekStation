@@ -1,7 +1,14 @@
 /** The identity of this device in Settings: its name and its password. */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import React from 'react';
 
+import { buttonClasses } from '@/components/ui';
 import { VaultIdentitySection } from '@/components/vault/VaultIdentitySection';
 import { useIdentityStore } from '@/stores/useIdentityStore';
 
@@ -80,6 +87,37 @@ it('sets a password only typed twice alike, after the warning', async () => {
   expect(JSON.parse(request.mock.calls[2]?.[1]?.body as string)).toEqual({
     newPassword: 'password123',
   });
+});
+
+it('groups the risks with the current password and lets the player cancel without removing it', () => {
+  useIdentityStore.setState({ asksPassword: true });
+  render(<VaultIdentitySection />);
+  press('Take Password Off');
+  const form = within(screen.getByRole('form', { name: 'Take Password Off' }));
+  expect(form.getByRole('heading', { name: 'Remove Password?' })).toBeVisible();
+  const field = form.getByLabelText('Current Password');
+  expect(field).toHaveFocus();
+  expect(field).toHaveAccessibleDescription(
+    /play as you.*older versions.*set one again/i,
+  );
+  const confirm = form.getByRole('button', { name: 'Take Password Off' });
+  expect(confirm).toBeDisabled();
+  expect(confirm).toHaveAccessibleDescription(/enter your current password/i);
+  expect(form.getByText(/enter your current password/i)).toBeVisible();
+
+  type('Current Password', 'password123');
+  expect(confirm).toBeEnabled();
+  expect(confirm).toHaveClass(buttonClasses('danger'));
+  const cancel = form.getByRole('button', { name: 'Cancel' });
+  expect(cancel).toHaveClass(buttonClasses('ghost'));
+  fireEvent.click(cancel);
+  expect(request).not.toHaveBeenCalled();
+  expect(screen.queryByLabelText('Current Password')).toBeNull();
+  expect(
+    screen.getByRole('button', { name: 'Take Password Off' }),
+  ).toBeVisible();
+  press('Take Password Off');
+  expect(screen.getByLabelText('Current Password')).toHaveValue('');
 });
 
 it('takes the password off only with the current one', async () => {
