@@ -1730,22 +1730,9 @@ section.panel[data-battle-panel='roster'] {
     transform: translate(-50%, -50%);
   }
 }
-/* On a short, narrow board the units sit under opposite corners of
-   the open roster and result. Keep the meters in one row above the
-   lower unit and anchor the result below the upper unit. */
+/* With the list open, the result sits below the upper unit on a short
+   board. A narrower board already offers Back to Result instead. */
 @container battle (width >= 450px) and (height < 400px) {
-  .battle[data-finished] .roster [data-testid='morale-indicator'] {
-    column-gap: 46px;
-  }
-  .battle[data-finished] .roster .moraleCaption {
-    width: fit-content;
-    margin: -20px auto 0;
-    line-height: 20px;
-  }
-  .battle[data-finished] .roster [data-testid='battle-goal-full'] {
-    margin: 1px 6px 5px;
-    text-align: center;
-  }
   .battle[data-panel='roster'] .serviceNotice:has(> [data-battle-result]) {
     top: auto;
     bottom: var(--notice-inset);
@@ -1878,8 +1865,21 @@ section.panel[data-battle-panel='roster'] {
   margin: 0 5px;
   grid-template-columns: 1fr 1fr;
 }
-.moraleCaption {
+/* Keep the finished roster above the first occupied hex. The two meters
+   flank their caption in one row, leaving the 44px unit buttons intact. */
+.battle[data-finished] .roster [data-testid='morale-indicator'] {
+  column-gap: 46px;
+  height: 18px;
+}
+.battle[data-finished] .roster [data-testid='battle-goal-full'] {
+  margin: 0 6px 3px;
+  line-height: 14px;
   text-align: center;
+}
+.moraleCaption {
+  width: fit-content;
+  margin: -18px auto 0;
+  line-height: 18px;
   font-size: 12px;
   color: var(--tactical-text-secondary);
 }

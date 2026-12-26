@@ -24,13 +24,18 @@ import {
 
 const DESKTOP = { width: 1440, height: 900 };
 
-async function expectClearUnitNames(page: Page, overlay?: Locator) {
+async function fullUnitNames(page: Page) {
   const labels = page.getByTestId('tabletop-label');
   await expect(labels).toHaveCount(2);
   await expect(
     page.locator('[data-testid="tabletop-label"][data-detail="full"]'),
     'Full names at ' + page.viewportSize()!.width,
   ).toHaveCount(2);
+  return labels.locator(':scope > g > rect:first-of-type');
+}
+
+async function expectClearUnitNames(page: Page, overlay?: Locator) {
+  const names = await fullUnitNames(page);
   await expect(async () => {
     await expectNoOverlap(
       [
@@ -38,12 +43,80 @@ async function expectClearUnitNames(page: Page, overlay?: Locator) {
         ...(overlay ? [{ label: 'Open panel', locator: overlay }] : []),
         ...[0, 1].map((i) => ({
           label: 'Unit ' + i,
-          locator: labels.nth(i).locator(':scope > g > rect').first(),
+          locator: names.nth(i),
         })),
       ],
       'Map names',
     );
   }).toPass({ timeout: 2000 });
+}
+
+// A resize can paint a clear frame before the map refits and the name tags
+// move. Wait for the whole layout to settle before checking clearance.
+async function expectClearRoster(
+  page: Page,
+  panel: Locator,
+  resultVisible = true,
+) {
+  const result = page.getByTestId('match-result');
+  const models = page.getByTestId('tabletop-mech');
+  const names = await fullUnitNames(page);
+  await expect(models).toHaveCount(2);
+  await expect(names).toHaveCount(2);
+  await expect(result).toBeVisible({ visible: resultVisible });
+  const overlays = [
+    { label: 'Turn Order', locator: panel },
+    ...(resultVisible ? [{ label: 'Result', locator: result }] : []),
+  ];
+  const targets = [...overlays.map(({ locator }) => locator), models, names];
+  let last = '';
+  let stable = 0;
+  await expect
+    .poll(
+      async () => {
+        const boxes = await Promise.all(
+          targets.map((locator) =>
+            locator.evaluateAll((nodes) =>
+              nodes.map((node) => node.getBoundingClientRect().toJSON()),
+            ),
+          ),
+        );
+        const current = JSON.stringify(boxes);
+        stable = current === last ? stable + 1 : 0;
+        last = current;
+        return stable;
+      },
+      { intervals: [100], timeout: 5000 },
+    )
+    .toBeGreaterThanOrEqual(3);
+
+  for (const [label, items] of [
+    ['Unit', models],
+    ['Name', names],
+  ] as const) {
+    await expectNoOverlap(
+      [
+        ...overlays,
+        { label: label + ' 1', locator: items.first() },
+        { label: label + ' 2', locator: items.last() },
+      ],
+      'Finished roster at ' + page.viewportSize()!.width,
+    );
+  }
+  await expectNoOverlap(
+    [
+      {
+        label: 'Morale',
+        locator: panel.getByText('Morale', { exact: true }),
+      },
+      { label: 'Alpha', locator: panel.getByTestId('morale-row-player') },
+      { label: 'Bravo', locator: panel.getByTestId('morale-row-opponent') },
+    ],
+    'Roster morale',
+  );
+  await expect(panel.getByTestId('battle-goal-full')).toBeInViewport({
+    ratio: 1,
+  });
 }
 
 async function checkRoster(
@@ -72,7 +145,7 @@ async function checkRoster(
   await battlePhase(page)[activate]();
   await expect(ally).toHaveAccessibleName(new RegExp(unit));
   await expectReadableRoster(page);
-  await expectClearUnitNames(page, panel);
+  await expectClearRoster(page, panel);
   await expect(panel.getByText('Morale', { exact: true })).toBeVisible();
   await expect(panel).not.toContainText('Battle complete.');
   const unitId = (await ally.getAttribute('data-testid'))!.slice(
@@ -358,39 +431,12 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
         (el) => getComputedStyle(el, '::after').borderRightWidth,
       ),
     ).not.toBe('0px');
+    await expectClearRoster(page, panel);
     if (width >= 450 && page.viewportSize()!.height < 400) {
-      const models = page.getByTestId('tabletop-mech');
-      await expect(models).toHaveCount(2);
-      await expectClearUnitNames(page, panel);
-      await expect(async () => {
-        await expectNoOverlap(
-          [
-            { label: 'Turn Order', locator: panel },
-            { label: 'Result', locator: result },
-            { label: 'Unit 1', locator: models.first() },
-            { label: 'Unit 2', locator: models.last() },
-          ],
-          'Short landscape roster at ' + width,
-        );
-      }).toPass({ timeout: 1000 });
-      await expectNoOverlap(
-        [
-          {
-            label: 'Morale',
-            locator: panel.getByText('Morale', { exact: true }),
-          },
-          { label: 'Alpha', locator: panel.getByTestId('morale-row-player') },
-          { label: 'Bravo', locator: panel.getByTestId('morale-row-opponent') },
-        ],
-        'Roster morale',
-      );
       const left = (await panel.boundingBox())!;
       expect(
         (await result.boundingBox())!.x - left.x - left.width,
       ).toBeGreaterThanOrEqual(8);
-      await expect(panel.getByTestId('battle-goal-full')).toBeInViewport({
-        ratio: 1,
-      });
       await result
         .getByRole('link', { name: 'Watch Replay' })
         .tap({ trial: true });
@@ -532,6 +578,7 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
   await expect(battlePhase(guest).getByText('Back to Result')).toBeVisible({
     timeout: 1000,
   });
+  await expectClearRoster(guest, panel, false);
   await guest.screenshot({ path: info.outputPath('narrow-roster.png') });
   await battlePhase(guest).tap();
   await replay.tap({ trial: true });
