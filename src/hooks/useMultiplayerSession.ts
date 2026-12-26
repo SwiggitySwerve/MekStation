@@ -49,6 +49,7 @@ import type {
   IIntentPayload,
   ILobbyUpdated,
   IOwnPicks,
+  IWentBackTo,
   MatchPauseReason,
 } from '@/types/multiplayer/Protocol';
 
@@ -59,8 +60,9 @@ import {
 } from '@/lib/multiplayer/mirrorMatchSession';
 import { REPLAY_FIDELITY_RELOAD_REASON } from '@/types/gameplay/ReplayFidelityVersion';
 
+import type { IntentNoticeKind } from './multiplayerNotices';
+
 import {
-  type IntentNoticeKind,
   connectMultiplayerSession,
   resetMultiplayerConnectionState,
 } from './useMultiplayerSession.helpers';
@@ -83,7 +85,7 @@ export type MultiplayerStatus =
   | 'reload-required' // terminal unsupported reader; reload before joining
   | 'error'; // connection-level failure
 
-export { IntentNoticeKind } from './useMultiplayerSession.helpers';
+export { IntentNoticeKind } from './multiplayerNotices';
 
 export interface IMultiplayerError {
   /**
@@ -151,6 +153,8 @@ export interface IUseMultiplayerSessionResult {
    * to `HexMapDisplay` for animations and effect overlays.
    */
   readonly mirrorEvents: readonly IGameEvent[];
+  /** Where the game master last went back to; null when they never did. */
+  readonly wentBackTo: IWentBackTo | null;
   /**
    * Typed per-event gate evidence when live catch-up is blocked by the
    * replay pipeline (replay-safety PR 19B); null while healthy/pending.
@@ -227,6 +231,7 @@ export function useMultiplayerSession(
   const [intentError, setIntentError] = useState<IMultiplayerError | null>(
     null,
   );
+  const [wentBackTo, setWentBackTo] = useState<IWentBackTo | null>(null);
   const [pausedInfo, setPausedInfo] = useState<IMatchPausedInfo | null>(null);
   const [closedInfo, setClosedInfo] = useState<IMatchClosedInfo | null>(null);
   const [offersReconnect, setOffersReconnect] = useState(false);
@@ -262,6 +267,7 @@ export function useMultiplayerSession(
       setMirrorLog,
       setOffersReconnect,
       setProjectionSignal,
+      setWentBackTo,
     });
 
     return connectMultiplayerSession({
@@ -283,6 +289,7 @@ export function useMultiplayerSession(
       setPausedInfo,
       setProjectionSignal,
       setStatus,
+      setWentBackTo,
       url,
     });
 
@@ -368,6 +375,7 @@ export function useMultiplayerSession(
     lastSeq,
     mirrorSession,
     mirrorEvents,
+    wentBackTo,
     mirrorBlocked,
     sendGameIntent,
     intentError,

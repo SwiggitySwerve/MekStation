@@ -90,6 +90,7 @@ export interface INativeAttackHit {
 export interface INativeHitEventWriter {
   readonly gameId: string;
   readonly turn: number;
+  readonly phase: GamePhase;
   readonly nextSequence: number;
   /** The battle before this damage. */
   readonly history: readonly IGameEvent[];
@@ -117,6 +118,7 @@ export function buildNativeDamageBatch(
   const output: INativeHitEventWriter = {
     gameId,
     turn,
+    phase: input.phase,
     history,
     get nextSequence() {
       return history.length + events.length;

@@ -23,6 +23,7 @@ import {
   type ICriticalHitResolvedPayload,
   type IDamageAppliedPayload,
   type IGameEvent,
+  GamePhase,
 } from '@/types/gameplay';
 import { buildCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
@@ -139,7 +140,7 @@ it('explodes a gun that carries explosion damage of its own, as a Gauss rifle do
   const events: IGameEvent[] = [];
   const target = scenario.state.units['opponent-1'];
   const damageResult: IResolveDamageResult = {
-    state: buildDamageState(target),
+    state: buildDamageState(target, GamePhase.WeaponAttack),
     result: {
       locationDamages: [],
       criticalHits: [],

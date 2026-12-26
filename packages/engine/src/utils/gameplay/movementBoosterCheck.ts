@@ -389,6 +389,7 @@ function hitSlot<Log extends ICombatLog>(
     unitId,
     choice.location,
     unit.componentDamage ?? buildDefaultComponentDamageState(),
+    { optionalRules: session.config.optionalRules },
   ).events;
   const { phase, turn } = session.currentState;
   return appendCritInducedAmmoExplosionEvents({

@@ -1,9 +1,3 @@
-/**
- * A torso has one structure behind two arcs of armor. When it is destroyed,
- * from either side, both arcs are gone and a later hit on either goes on to
- * the center torso, keeping its side (MegaMek 48fcb2f64a1b
- * Entity.java:13881-13886, Mek.java:3153-3160).
- */
 import type {
   CombatLocation,
   IGameCreatedPayload,
@@ -15,6 +9,13 @@ import {
   applyDamageResultToState,
   buildDamageState,
 } from '@/simulation/runner/SimulationRunnerState';
+/**
+ * A torso has one structure behind two arcs of armor. When it is destroyed,
+ * from either side, both arcs are gone and a later hit on either goes on to
+ * the center torso, keeping its side (MegaMek 48fcb2f64a1b
+ * Entity.java:13881-13886, Mek.java:3153-3160).
+ */
+import { GamePhase } from '@/types/gameplay';
 import { resolveDamage, resolveInternalDamage } from '@/utils/gameplay/damage';
 import { createDamageAppliedEvent } from '@/utils/gameplay/gameEvents';
 import { deriveState } from '@/utils/gameplay/gameState';
@@ -41,7 +42,7 @@ const lethal = (unit: IUnitGameState, location: CombatLocation) =>
 /** What a hit for 10 on `location` does to the unit, place by place. */
 function nextHit(unit: IUnitGameState, location: CombatLocation) {
   return resolveDamage(
-    buildDamageState(unit),
+    buildDamageState(unit, GamePhase.WeaponAttack),
     location,
     10,
     () => 3,
@@ -57,7 +58,7 @@ function lostInBattle(location: CombatLocation): IUnitGameState {
   const session = battle();
   const unit = session.getState().units.target;
   const { result } = resolveDamage(
-    buildDamageState(unit),
+    buildDamageState(unit, GamePhase.WeaponAttack),
     location,
     lethal(unit, location),
     () => 3,
@@ -85,7 +86,7 @@ function lostInRunner(location: CombatLocation): IUnitGameState {
   const state: IGameState = battle().getState();
   const unit = state.units.target;
   const { state: damaged, result } = resolveDamage(
-    buildDamageState(unit),
+    buildDamageState(unit, GamePhase.WeaponAttack),
     location,
     lethal(unit, location),
     () => 3,
@@ -115,7 +116,7 @@ describe.each(CASES)('%s destroyed', (lost, otherArc, inward, arm) => {
   it('takes both arcs within one volley', () => {
     const { target } = battle().getState().units;
     const { state } = resolveDamage(
-      buildDamageState(target),
+      buildDamageState(target, GamePhase.WeaponAttack),
       lost,
       lethal(target, lost),
       () => 3,
@@ -133,7 +134,7 @@ describe.each(CASES)('%s destroyed', (lost, otherArc, inward, arm) => {
     const { target } = battle().getState().units;
     const front = lost.replace('_rear', '') as 'left_torso' | 'right_torso';
     const { state } = resolveInternalDamage(
-      buildDamageState(target),
+      buildDamageState(target, GamePhase.WeaponAttack),
       lost,
       target.structure[front],
       () => 3,

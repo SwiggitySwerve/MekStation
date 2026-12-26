@@ -15,6 +15,7 @@ import {
   TerrainPreset,
   SCENARIO_TEMPLATES,
 } from '@/types/encounter';
+import { mapNumberSchema } from '@/types/gameplay/BattleLimits';
 import {
   arrivalTurnsSchema,
   startAboardSchema,
@@ -159,6 +160,7 @@ export function buildEncounterUpdateParts(
     params.push(
       JSON.stringify({
         ...mapConfig,
+        mapNumber: mapNumberSchema.optional().parse(mapConfig.mapNumber),
         ...(minefields && {
           minefields: minefieldSettingSchema.parse(minefields),
         }),

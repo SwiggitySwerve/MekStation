@@ -6,6 +6,7 @@ import type {
   IHeatPayload,
   IPilotHitPayload,
   IPilotWakeUpRolledPayload,
+  IConsciousnessRolledPayload,
   IUnitDestroyedPayload,
   IUnitGameState,
 } from '@/types/gameplay';
@@ -22,7 +23,12 @@ import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 
 import { clearAttackLinks } from '../attackLinks';
-import { withCrewHit, wokenPilot, woundsAfterHit } from '../crewSeats';
+import {
+  withCrewHit,
+  withCrewSeats,
+  wokenPilot,
+  woundsAfterHit,
+} from '../crewSeats';
 import { markCriticalSlotManifestEntryDestroyed } from '../criticalHitResolution/manifest';
 import { addCowlDamage } from '../damage/cowl';
 import { withMountJam } from '../directionalTorsoMounts';
@@ -234,6 +240,32 @@ export function applyPilotWakeUpRolled(
     ...state,
     units: { ...state.units, [unitId]: wokenPilot(unit, crewRole) },
   };
+}
+
+export function applyConsciousnessRolled(
+  state: IGameState,
+  { unitId, awake, crewRole, edgePointsRemaining }: IConsciousnessRolledPayload,
+): IGameState {
+  const unit = state.units[unitId];
+  if (!unit) return state;
+  const after = awake
+    ? unit
+    : crewRole
+      ? withCrewSeats(unit, [crewRole], 'unconscious')
+      : { ...unit, pilotConscious: false };
+  return clearAttackLinks(
+    {
+      ...state,
+      units: {
+        ...state.units,
+        [unitId]: {
+          ...after,
+          edgePointsRemaining: edgePointsRemaining ?? unit.edgePointsRemaining,
+        },
+      },
+    },
+    unitId,
+  );
 }
 
 export function applyUnitDestroyed(

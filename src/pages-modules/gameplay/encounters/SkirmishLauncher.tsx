@@ -16,6 +16,8 @@ import {
   getSkirmishConfigError,
 } from '@/utils/gameplay/preBattleSessionBuilder';
 
+import { useSkirmishStarts } from './useSkirmishStarts';
+
 const BV_IMBALANCE_WARNING_THRESHOLD = 0.2;
 
 /**
@@ -41,6 +43,8 @@ interface SkirmishLauncherProps {
   isLaunching?: boolean;
   /** A setting is still being saved: a battle would start with the old one. */
   isSaving?: boolean;
+  /** Fights on another map of the same terrain. */
+  onNewMap: (mapNumber: number) => void;
 }
 
 /**
@@ -67,6 +71,7 @@ export function SkirmishLauncher({
   onLaunch,
   isLaunching = false,
   isSaving = false,
+  onNewMap,
 }: SkirmishLauncherProps): React.ReactElement {
   const config: ISkirmishLaunchConfig = {
     encounterId,
@@ -76,6 +81,11 @@ export function SkirmishLauncher({
     opponent: { units: opponentUnits },
   };
 
+  const startsOn = useSkirmishStarts(
+    playerUnits,
+    opponentUnits,
+    SLOTS_PER_SIDE,
+  );
   const validationError = getSkirmishConfigError(config);
   const bv = computeBvTotals(config);
   const showBvWarning =
@@ -138,8 +148,11 @@ export function SkirmishLauncher({
       <DeploymentZonePreview
         radius={mapConfig.radius}
         preset={mapConfig.terrain}
+        mapNumber={mapConfig.mapNumber}
         board={mapConfig.board}
-        unitsPerSide={SLOTS_PER_SIDE}
+        onNewMap={onNewMap}
+        disabled={isLaunching}
+        startsOn={startsOn}
         mission={mission}
       />
 

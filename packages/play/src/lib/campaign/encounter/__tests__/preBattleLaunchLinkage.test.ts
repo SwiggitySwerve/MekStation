@@ -69,6 +69,27 @@ describe('buildPreBattleLaunchLinkage', () => {
     });
   });
 
+  it('leaves the encounter, which the replay names, out of the forces', () => {
+    const encounter = makeEncounter();
+    const { encounterMeta } = buildPreBattleLaunchLinkage({
+      encounter: {
+        ...encounter,
+        playerForce: {
+          ...encounter.playerForce!,
+          forceName: 'Gray Dawn Border Clash Lance',
+        },
+        opponentForce: {
+          ...encounter.opponentForce!,
+          forceName: 'House Liao (Border Clash)',
+        },
+      },
+    });
+    expect(encounterMeta).toMatchObject({
+      playerForceSummary: 'Gray Dawn (4200 BV, 4 units)',
+      opponentSummary: 'House Liao (4100 BV, 4 units)',
+    });
+  });
+
   it('falls back to campaign route query for dashboard-generated missions', () => {
     const linkage = buildPreBattleLaunchLinkage({
       encounter: makeEncounter(),

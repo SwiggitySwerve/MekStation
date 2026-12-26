@@ -12,6 +12,7 @@ import {
   MovementType,
   type CombatLocation,
   type IAttackDeclaredPayload,
+  GamePhase,
 } from '@/types/gameplay';
 import { shieldOrderId } from '@/types/gameplay/GameSessionStatusEvents';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
@@ -188,7 +189,7 @@ function struck(
 ) {
   const unit = holding(mode).state();
   const { result } = resolveDamage(
-    buildDamageStateFromUnit(unit),
+    buildDamageStateFromUnit(unit, GamePhase.WeaponAttack),
     location,
     damage,
     () => 1,
@@ -229,7 +230,7 @@ describe('damage against a medium shield', () => {
   it('takes nothing off a hit that names no blow or shot', () => {
     const unit = holding('active').state();
     const { result } = resolveDamage(
-      buildDamageStateFromUnit(unit),
+      buildDamageStateFromUnit(unit, GamePhase.WeaponAttack),
       'right_torso',
       10,
     );
@@ -261,7 +262,7 @@ describe('damage against a medium shield', () => {
     expect(unit.shieldDamage).toEqual({ right_arm: 1 });
     expect(shieldCapacity(unit, armShields(unit)[0])).toBe(17);
 
-    const damage = buildDamageState(unit);
+    const damage = buildDamageState(unit, GamePhase.WeaponAttack);
     const { result, state: after } = resolveDamage(
       damage,
       'right_torso',

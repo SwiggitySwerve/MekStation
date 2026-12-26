@@ -30,8 +30,9 @@ export function closeQuarters(
   attacker: string,
   target: string,
   setting?: ICatalogBattleSetting,
+  optionalRules: readonly string[] = [],
 ) {
-  const battle = catalogBattle(attacker, 1, target, [], setting);
+  const battle = catalogBattle(attacker, 1, target, optionalRules, setting);
   const { session } = battle;
   while (session.getSession().currentState.phase !== GamePhase.PhysicalAttack) {
     session.advancePhase();
@@ -88,8 +89,9 @@ export function duel(
   attacker: string,
   target = ATLAS,
   setting?: ICatalogBattleSetting,
+  optionalRules?: readonly string[],
 ): MeleeBattle {
-  const battle = closeQuarters(attacker, target, setting);
+  const battle = closeQuarters(attacker, target, setting, optionalRules);
   for (const id of ['target', 'attacker']) {
     hasMoved(battle.session, id, MovementType.Stationary, 0);
   }

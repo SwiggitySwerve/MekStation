@@ -143,6 +143,7 @@ export async function prepareEncounterBattle({
       grid: createEncounterGrid({
         radius: mapRadius,
         terrain: mapConfig?.terrain,
+        mapNumber: mapConfig?.mapNumber,
         board: mapConfig?.board,
         mission: recordedMission(gameConfig?.victoryConditions),
       }),

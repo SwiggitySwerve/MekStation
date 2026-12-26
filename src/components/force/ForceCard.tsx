@@ -107,7 +107,7 @@ export function ForceCard({
       className="relative h-full"
     >
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <h3 className="text-text-theme-primary truncate font-semibold">
+        <h3 className="text-text-theme-primary min-w-0 font-semibold [overflow-wrap:anywhere]">
           {href ? (
             // The link's ::after covers the card, so a click anywhere on it
             // follows the link and the focus ring goes round the card.

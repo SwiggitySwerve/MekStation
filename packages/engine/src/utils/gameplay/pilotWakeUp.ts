@@ -3,6 +3,7 @@
  * battle and the simulator (MegaMek 48fcb2f64a1b, TWGameManager.java:19171-19222).
  */
 import type {
+  IConsciousnessRolledPayload,
   IGameEvent,
   IGameSession,
   IPilotHitPayload,
@@ -36,6 +37,11 @@ function knockedOutThisTurn(
   for (let i = events.length - 1; i >= 0; i--) {
     const event = itemAt(events, i);
     if (event.turn !== turn) break;
+    if (event.type === GameEventType.ConsciousnessRolled) {
+      const rolled = event.payload as IConsciousnessRolledPayload;
+      if (rolled.unitId === unitId && !rolled.awake && rolled.crewRole === role)
+        return true;
+    }
     if (event.type !== GameEventType.PilotHit) continue;
     const hit = event.payload as IPilotHitPayload;
     if (

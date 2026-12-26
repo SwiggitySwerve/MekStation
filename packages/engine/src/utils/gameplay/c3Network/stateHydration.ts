@@ -137,27 +137,41 @@ export function hydrateC3NetworkStateFromGameState(
   state: IGameState,
   manifestsByUnit?: ReadonlyMap<string, CriticalSlotManifest>,
 ): IC3NetworkState | undefined {
-  const c3State = state.c3Network;
-  if (!c3State) return undefined;
-
+  if (!state.c3Network) return undefined;
   const ew = electronicWarfareFromUnits(state.units);
+  const networks = networksUnder(state, ew, manifestsByUnit);
+  return {
+    networks,
+    ...(state.coreC3UnderEcm && {
+      withoutEcm: networksUnder(state, undefined, manifestsByUnit),
+    }),
+  };
+}
+
+/** The networks that work under this ECM; under none at all without it. */
+function networksUnder(
+  state: IGameState,
+  ew: IElectronicWarfareState | undefined,
+  manifestsByUnit: ReadonlyMap<string, CriticalSlotManifest> | undefined,
+): readonly IC3Network[] {
   const manifestOf = (entityId: string) =>
     manifestsByUnit?.get(entityId) ??
     state.units[entityId]?.criticalSlotManifest;
   const computersOf = (entityId: string) =>
     c3MasterComputers(state.units[entityId]!, manifestOf(entityId));
-  const hydrated = c3State.networks.map(
+  const hydrated = (state.c3Network?.networks ?? []).map(
     (network): IC3Network => ({
       ...network,
       members: network.members.map((member): IC3NetworkUnit => {
         const unit = state.units[member.entityId];
         const position = unit?.position ?? member.position;
-        const against = ecmAgainst(ew, member, unit);
+        const against = ew && ecmAgainst(ew, member, unit);
         const current = { ...member, position, iNarcPods: unit?.iNarcPods };
         const cutFrom = network.members
           .filter((other) => {
             const end = state.units[other.entityId]?.position ?? other.position;
             return (
+              against &&
               other !== member &&
               isLineUnderECM(
                 position,
@@ -184,7 +198,10 @@ export function hydrateC3NetworkStateFromGameState(
             ) &&
             !isStealthArmorActive(unit),
           ecmDisrupted:
-            resolveC3ECMDisruption([current], against).get(member.entityId) ??
+            (against &&
+              resolveC3ECMDisruption([current], against).get(
+                member.entityId,
+              )) ??
             false,
           ...(cutFrom.length > 0 && { cutFrom }),
         };
@@ -194,5 +211,5 @@ export function hydrateC3NetworkStateFromGameState(
 
   return pruneInactiveC3Networks({
     networks: hydrated.map((network) => cutByLostLinks(network, computersOf)),
-  });
+  }).networks;
 }

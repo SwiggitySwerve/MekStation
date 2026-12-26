@@ -13,6 +13,7 @@ import type {
 import type {
   IMatchPaused,
   IServerMessage,
+  IWentBackTo,
 } from '@/types/multiplayer/Protocol';
 
 import { rulesFingerprint } from '@/constants/appVersion';
@@ -95,6 +96,8 @@ export interface IServerMatchHostReplayContext {
   /** Scoped to the authorized join. Never included in the recorded events. */
   readonly streamGeneration?: string;
   readonly replacesStream?: boolean;
+  /** The last rewind of the battle, told to every viewer alike. */
+  readonly wentBackTo?: IWentBackTo;
   /**
    * Last applied authority sequence on journal-backed or rewound hosts.
    * A legacy host with no rewind reads the store without a ceiling.
@@ -188,6 +191,7 @@ export async function sendReplay(
               ? { streamGeneration: ctx.streamGeneration }
               : {}),
             ...(ctx.replacesStream ? { replacesStream: true as const } : {}),
+            ...(ctx.wentBackTo ? { wentBackTo: ctx.wentBackTo } : {}),
           }
         : start,
     );
