@@ -46,6 +46,8 @@ interface ContinuityProof {
     readonly victoryConditions?: readonly string[];
     readonly optionalRules?: readonly string[];
   } | null;
+  /** The rough hexes of the recorded opening, named as the preview does. */
+  readonly roughHexes: readonly string[];
   readonly pendingBattleOutcomes: readonly {
     readonly matchId: string;
     readonly contractId: string;
@@ -384,6 +386,14 @@ async function getContinuityProof(page: Page): Promise<ContinuityProof> {
               session: {
                 id: string;
                 config: ContinuityProof['config'];
+                events: Array<{
+                  payload: {
+                    hexTerrain?: Array<{
+                      coordinate: { q: number; r: number };
+                      features: Array<{ type: string }>;
+                    }>;
+                  };
+                }>;
               } | null;
             };
           };
@@ -395,6 +405,10 @@ async function getContinuityProof(page: Page): Promise<ContinuityProof> {
     return {
       sessionId: session?.id ?? null,
       config: session?.config ?? null,
+      roughHexes: (session?.events[0]?.payload.hexTerrain ?? [])
+        .filter(({ features }) => features.some(({ type }) => type === 'rough'))
+        .map(({ coordinate: { q, r } }) => `hex-${q}-${r}`)
+        .sort(),
       pendingBattleOutcomes:
         campaign?.pendingBattleOutcomes.map((outcome) => ({
           matchId: outcome.matchId,
@@ -1116,6 +1130,17 @@ test.describe('encounter-combat campaign continuity', () => {
       );
       await expect(page.getByTestId('map-info-card')).toContainText('25x25');
       await expect(page.getByTestId('map-info-card')).toContainText('Rough');
+      await page.locator('summary', { hasText: /^Map$/ }).click();
+      const roughOnMap = page.locator('[data-terrain="rough"]');
+      const drawnRough = async () =>
+        roughOnMap.evaluateAll((hexes) =>
+          hexes.map((hex) => hex.getAttribute('data-testid')).sort(),
+        );
+      const usualMap = await drawnRough();
+      await page.getByRole('button', { name: 'New Map' }).click();
+      await expect.poll(drawnRough).not.toEqual(usualMap);
+      const chosenMap = await drawnRough();
+      expect(chosenMap.length).toBeGreaterThan(0);
       await expect(page.getByTestId('scenario-rules-editor')).toBeVisible();
       await page
         .getByTestId('victory-condition-select')
@@ -1163,6 +1188,8 @@ test.describe('encounter-combat campaign continuity', () => {
         victoryConditions: ['cripple_force:65', 'turn_limit:10'],
         optionalRules: ['tacops_los1'],
       });
+      // The battle is fought on the map that was shown.
+      expect(launched.roughHexes).toEqual(chosenMap);
       expect(launched.pendingBattleOutcomes).not.toContainEqual(
         expect.objectContaining({ matchId: launched.sessionId }),
       );

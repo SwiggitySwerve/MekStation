@@ -330,6 +330,9 @@ export function buildWeaponAttackShotContext(options: {
     target: options.targetNow,
     semiGuidedTagContext,
     currentState: options.currentState,
+    ...(isIndirectFire && {
+      lineFrom: lineOfSight.indirectFireResolution?.spotterId ?? null,
+    }),
     manifestsByUnit: options.manifestsByUnit,
   });
 

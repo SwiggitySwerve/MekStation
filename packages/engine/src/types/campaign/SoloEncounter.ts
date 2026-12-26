@@ -14,6 +14,7 @@ import {
   battleRadiusSchema,
   battleSeedSchema,
   battleTurnLimitSchema,
+  mapNumberSchema,
 } from '@/types/gameplay/BattleLimits';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 import { encounterMissionSchema } from '@/utils/gameplay/objectives/missionCondition';
@@ -60,6 +61,7 @@ export const soloBattleSettingsSchema = z.object({
   mapConfig: z.object({
     radius: battleRadiusSchema,
     terrain: z.enum(TerrainPreset),
+    mapNumber: mapNumberSchema.optional(),
     playerDeploymentZone: z.literal('south'),
     opponentDeploymentZone: z.literal('north'),
     conditions: environmentalConditionsSchema.optional(),

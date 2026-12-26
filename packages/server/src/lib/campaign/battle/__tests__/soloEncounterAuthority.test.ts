@@ -25,8 +25,13 @@ import {
   VictoryConditionType,
 } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay';
+import { stripedGround } from '@/utils/gameplay/__tests__/stripedGround.test-helpers';
 import { isInBounds } from '@/utils/gameplay/hexGrid';
-import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
+import { presetGround } from '@/utils/gameplay/presetGround';
+import {
+  createEncounterGrid,
+  createRecoveredGridFromSession,
+} from '@/utils/gameplay/sessionTerrain';
 
 import {
   commitSoloAction,
@@ -42,6 +47,13 @@ import {
   setupSolo,
   withSoloDatabase,
 } from './soloFixture';
+
+jest.mock('@/utils/gameplay/presetGround', () => {
+  const actual = jest.requireActual<
+    typeof import('@/utils/gameplay/presetGround')
+  >('@/utils/gameplay/presetGround');
+  return { presetGround: jest.fn(actual.presetGround) };
+});
 
 withSoloDatabase();
 const database = () => getSQLiteService().getDatabase();
@@ -292,6 +304,39 @@ it('deploys both opponents inside a small duel map and preserves the same positi
   expect(loadSoloBattle(access, session.id).session.currentState.units).toEqual(
     session.currentState.units,
   );
+});
+
+it('keeps the map a battle opened with when the ready-made terrain is drawn anew', async () => {
+  const { access, selection } = setupSolo('snapshot');
+  const service = getEncounterService();
+  const { mapConfig } = service.getEncounter(selection.encounterId)!;
+  const ground = {
+    radius: 5,
+    terrain: TerrainPreset.HeavyWoods,
+    mapNumber: 7,
+  };
+  service.updateEncounter(selection.encounterId, {
+    mapConfig: { ...mapConfig, ...ground },
+  });
+  jest.mocked(presetGround).mockImplementation(stripedGround);
+  const old = createEncounterGrid(ground).hexes;
+  const { request } = previewSoloEncounter(access, selection);
+  const { session } = await launchSoloEncounter(access, {
+    ...request,
+    launchId: 'old-map',
+  });
+  jest
+    .mocked(presetGround)
+    .mockImplementation(
+      jest.requireActual<typeof import('@/utils/gameplay/presetGround')>(
+        '@/utils/gameplay/presetGround',
+      ).presetGround,
+    );
+  expect(createEncounterGrid(ground).hexes).not.toEqual(old);
+
+  restart();
+  const battle = loadSoloBattle(access, session.id);
+  expect(createRecoveredGridFromSession(battle.session).hexes).toEqual(old);
 });
 
 it.each(['snapshot', 'journal'] as const)(

@@ -44,7 +44,7 @@ import {
   popUpMineFireModes,
   popUpMineModeLabel,
 } from './battlearmor/popUpMines';
-import { isFlamer } from './damage/targetHeat';
+import { heatsAndDamages, isFlamer } from './damage/targetHeat';
 import { iNarcFireModes, isINarcBeaconWeapon } from './designatorMarkers';
 import { applyDestroyedArtemisFcsToWeapons } from './fireControlLoss';
 import { workingMachineGunArray } from './machineGunArrays';
@@ -74,7 +74,10 @@ export function weaponFireModes(
   weaponName?: string,
   unit?: LiveWeaponLegalityUnitState,
 ): readonly WeaponFireMode[] {
-  if (isFlamer(weaponId, weaponName)) return ['Direct', 'Heat'];
+  if (isFlamer(weaponId, weaponName))
+    return heatsAndDamages(unit, weaponId, weaponName)
+      ? []
+      : ['Direct', 'Heat'];
   if (workingRiscPulseModule(unit, weaponId)) return ['Direct', 'Pulse'];
   const mines = popUpMineFireModes(weaponId, weaponName, usableAmmo(unit));
   if (mines) return mines;

@@ -149,6 +149,8 @@ export interface IMapConfiguration {
   readonly radius: number;
   /** Terrain preset */
   readonly terrain: TerrainPreset;
+  /** Another map of the same terrain. Absent: the first map of that terrain. */
+  readonly mapNumber?: number;
   /** Player deployment zone (edge hexes) */
   readonly playerDeploymentZone: 'north' | 'south' | 'east' | 'west';
   /** Opponent deployment zone (opposite of player) */
@@ -460,8 +462,10 @@ export function validateEncounter(
     if (vc.type === VictoryConditionType.Custom && !vc.description?.trim()) {
       errors.push('Describe the custom objective');
     }
+    // A convoy gets away or it does not (`battleSetup` gives it no limit).
     if (
       vc.type === VictoryConditionType.Mission &&
+      vc.mission?.kind !== 'convoy' &&
       !encounter.victoryConditions.some(
         ({ type }) => type === VictoryConditionType.TurnLimit,
       )

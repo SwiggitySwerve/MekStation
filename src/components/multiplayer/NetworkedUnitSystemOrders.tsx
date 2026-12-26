@@ -10,7 +10,7 @@ import {
   clearWeaponJamOrder,
   detonationAmountFor,
   stealthArmorOrder,
-  UNIT_ORDER_TEXT,
+  unitOrderText,
   weaponJamOrdersFor,
 } from '@/components/gameplay/unitSystemOrders';
 import { Button } from '@/components/ui/Button';
@@ -168,7 +168,10 @@ export function UnitSystemOrders({
         ))}
       </ChargeList>
       {availableUnitOrders(session, id).map((order) => {
-        const { label, detail } = UNIT_ORDER_TEXT[order];
+        const { label, detail } = unitOrderText(
+          order,
+          session.currentState.units[id]?.coreJamClearing,
+        );
         return (
           <ConfirmedOrder
             key={order}

@@ -44,6 +44,7 @@ import {
   type IServerMessage,
   type IIntentPayload,
   type IReplayEnd,
+  type IWentBackTo,
   nowIso,
 } from '@/types/multiplayer/Protocol';
 import { readClientBattleOpening } from '@/utils/gameplay/battleOpening';
@@ -65,7 +66,16 @@ export type IClientEventName =
   | 'close' // connection terminated (either side)
   | 'reconnect' // reconnection attempt scheduled
   | 'lifecycle' // public transport/delivery snapshot changed
+  | 'wentBackTo' // the last rewind, named at the start of each replay
   | 'streamReplaced'; // a replay replaces every event applied so far
+
+/** What `streamReplaced` tells. */
+export interface IStreamReplaced {
+  readonly matchId: string;
+  readonly clearedPendingIntentCount: number;
+  /** Present when a rewind this page had not heard of was the cause. */
+  readonly wentBackTo?: IWentBackTo;
+}
 
 export type IClientEventHandler = (payload: unknown) => void;
 
@@ -172,6 +182,8 @@ interface IClientState {
   >;
   /** Which server history the applied delivery numbers and orders name. */
   streamGeneration?: string;
+  /** When the last rewind this page knows of happened. */
+  wentBackAt?: string;
   replayBuffer: IQueuedInboundEvent[];
   /**
    * Identity and projection digest of recently applied DELIVERY
@@ -310,6 +322,13 @@ const SERVER_MESSAGE_HANDLERS: Record<
         state.appliedIdentities.size > 0 ||
         state.pendingIntents.size > 0);
     state.streamGeneration = start.streamGeneration;
+    const { wentBackTo } = start;
+    // Hidden information replaces a stream without a rewind, so only another
+    // time says that the battle went back since this page last heard.
+    const wentBack =
+      wentBackTo !== undefined && wentBackTo.at !== state.wentBackAt;
+    state.wentBackAt = wentBackTo?.at;
+    if (wentBackTo) emit('wentBackTo', wentBackTo);
     if (start.replacesStream === true || changedGeneration) {
       forgetAppliedStream(state);
       const clearedPendingIntentCount = sameGeneration
@@ -319,7 +338,8 @@ const SERVER_MESSAGE_HANDLERS: Record<
       emit('streamReplaced', {
         matchId: start.matchId,
         clearedPendingIntentCount,
-      });
+        ...(wentBack ? { wentBackTo } : {}),
+      } satisfies IStreamReplaced);
     }
     state.replayBuffer = [];
     state.ready = false;

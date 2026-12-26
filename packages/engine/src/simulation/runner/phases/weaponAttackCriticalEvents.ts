@@ -132,6 +132,7 @@ function psrTriggeredPayload(
       : {}),
     // Preserve canonical reason codes from the critical-hit pipeline.
     ...(p.reasonCode !== undefined ? { reasonCode: p.reasonCode } : {}),
+    ...(p.actuatorLeg !== undefined ? { actuatorLeg: p.actuatorLeg } : {}),
   };
 }
 
