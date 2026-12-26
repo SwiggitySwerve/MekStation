@@ -13,10 +13,6 @@ import type { IContract } from '@/types/campaign/Mission';
 
 import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
 import {
-  fieldedUnitTable,
-  fieldedVehicleTable,
-} from '@/lib/campaign/factionUnitTables';
-import {
   readCampaign,
   saveCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
@@ -32,6 +28,7 @@ import {
 } from './coopMissionCreate.fixture';
 import {
   CreatedSchema,
+  drawnBV,
   type IRevisionFixture,
   launchedUnits,
   openRevisionFixture,
@@ -243,17 +240,9 @@ it('sizes the enemy without the units that arrive later', async () => {
     const enemies = [...units.values()].filter(
       ({ side }) => side === GameSide.Opponent,
     );
-    const table = [fieldedUnitTable, fieldedVehicleTable].flatMap(
-      (of) => of('Kurita', 3025).entries,
-    );
     await fixture!.close();
     fixture = undefined;
-    return enemies.reduce(
-      (sum, { unitRef }) =>
-        sum +
-        (table.find(({ sourceUnitId }) => sourceUnitId === unitRef)?.bv ?? NaN),
-      0,
-    );
+    return drawnBV(enemies, 'Kurita', 3025);
   };
   // Atlas AS7-D 1,897 and Marauder MAD-3R 1,363.
   const [alone, both] = [await strength(true), await strength(false)];
