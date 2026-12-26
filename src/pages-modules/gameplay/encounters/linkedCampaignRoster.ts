@@ -3,12 +3,17 @@ import type { IResolvedLaunchCampaign } from '@/lib/campaign/encounter/preBattle
 import type { IForce } from '@/types/force';
 
 import { openCampaignForBattle } from '@/stores/campaign/openCampaignForBattle';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
+
+import { OpenCampaignConflict } from './openCampaignConflict';
 
 /**
  * The roster of the campaign this launch is linked to, so roster-linked
  * slots fight as their assigned revision. The campaign is opened first if
- * another one is open; if that fails, `null` makes those slots refuse.
+ * another one is open; if that fails, `null` makes those slots refuse. Throws
+ * when the open one has changes in a save conflict, which the player settles.
  */
 export async function linkedCampaignRoster(
   resolved: IResolvedLaunchCampaign,
@@ -19,7 +24,16 @@ export async function linkedCampaignRoster(
   if (resolved.conflict) return null;
   const { campaignId } = resolved;
   if (!campaignId) return undefined;
-  return (await openCampaignForBattle(campaignId))
-    ? useCampaignRosterStore.getState().units
-    : null;
+  if (await openCampaignForBattle(campaignId))
+    return useCampaignRosterStore.getState().units;
+  const { campaign } = getCampaignStore().getState();
+  const { saveState, dirty } = useCampaignPersistenceStore.getState();
+  if (
+    campaign &&
+    campaign.id !== campaignId &&
+    saveState === 'conflict' &&
+    dirty
+  )
+    throw new OpenCampaignConflict(campaign);
+  return null;
 }

@@ -4,6 +4,10 @@ import { isPendingWriteConflict } from '@/stores/campaign/campaignSaveState';
 
 export const CAMPAIGN_SAVE_CARD_ID = 'campaign-save-status';
 
+/** Where the player settles what a campaign's save could not. */
+export const campaignSaveHref = (campaignId: string): string =>
+  `/gameplay/campaigns/${campaignId}#${CAMPAIGN_SAVE_CARD_ID}`;
+
 /**
  * The ONE badge for the copy's state. Unsaved edits outrank `saved`, so a copy
  * that still owes the server work can never read Saved (the reducer holds the
