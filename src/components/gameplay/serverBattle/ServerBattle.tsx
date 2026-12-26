@@ -15,7 +15,7 @@ import type {
 import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
 import {
-  hasPhaseQueue,
+  hasPendingActivation,
   projectActiveUnitId,
 } from '@/hooks/gameplay/phaseQueueProjection';
 import { BattleDraftContext } from '@/stores/useGameplayStore';
@@ -30,7 +30,6 @@ import {
 } from '@/types/gameplay';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
 import { weaponsNow } from '@/utils/gameplay/aerospace/podWeapons';
-import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
 import { orderedAltitudeDirection } from '@/utils/gameplay/movement/altitudeOrder';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { orderedStealthArmorOn } from '@/utils/gameplay/stealthArmorSwitch';
@@ -83,10 +82,7 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
   const state = session.currentState;
   const winner = pendingInitiativeWinner(session);
   const active = state.status === GameStatus.Active;
-  // Under fog the side still has a turn even when its unit cannot be named.
-  // Rolling initiative is a separate command, outside the activation queue.
-  const activationPending =
-    hasPhaseQueue(state.phase) && !canAdvancePhase(session);
+  const activationPending = hasPendingActivation(session);
   const expected = projectActiveUnitId(session);
   const inSync = expected === activeUnitId;
   const actor =
