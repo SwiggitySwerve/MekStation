@@ -829,6 +829,7 @@ function NetworkedBattle({
       code={intentError.code}
       reason={intentError.reason}
       order={intentError.order}
+      completed={completed}
       gmTools={runsBattle && !completed}
       onDismiss={onClearIntentError}
     />
