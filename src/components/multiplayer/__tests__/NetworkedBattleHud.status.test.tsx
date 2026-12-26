@@ -29,6 +29,7 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import { sequencedMovement } from '@/components/gameplay/turnSequence/__tests__/turnWindow.test-helpers';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { createPlayerDeviceChangedEvent } from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
   createGameSession,
@@ -176,6 +177,25 @@ function describedBy(control: HTMLElement): string | null {
     ? null
     : (document.getElementById(id)?.textContent ?? null);
 }
+
+it.each([false, true])(
+  'shows the device note outside the menu, also on pause (%s)',
+  (paused) => {
+    const session = movementSession();
+    const note = createPlayerDeviceChangedEvent(session, 'Bea');
+    render(
+      hud(paused ? serverPause : {}, {
+        ...session,
+        events: [...session.events, note],
+      }),
+    );
+    const text = screen.getByText('Bea switched devices.');
+    expect(isVisuallyHidden(text)).toBe(false);
+    expect(text.closest('[inert]')).toBeNull();
+    expect(text.closest('[role="status"]')).not.toBeNull();
+    expect(menu()).not.toContainElement(text);
+  },
+);
 
 describe('NetworkedBattleHud — healthy live match', () => {
   it('shows no status band but keeps the live region and the menu sentence', () => {

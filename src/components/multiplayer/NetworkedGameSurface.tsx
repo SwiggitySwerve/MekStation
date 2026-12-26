@@ -40,6 +40,7 @@ import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 import { BattleEventAnnouncer } from '@/components/gameplay/BattleEventAnnouncer';
 import { BattleSidesProvider } from '@/components/gameplay/battleSidesContext';
 import { KeptLogContext } from '@/components/gameplay/effects/pastEvents';
+import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { PhaseBanner } from '@/components/gameplay/PhaseBanner';
 import { ServerBattle } from '@/components/gameplay/serverBattle/ServerBattle';
@@ -77,6 +78,7 @@ import {
   localSideFromSeats,
 } from '@/lib/multiplayer/turnOwnership';
 import {
+  GameEventType,
   canLocalPeerControlSide,
   GameSide,
   GameStatus,
@@ -490,6 +492,25 @@ function NetworkedBattle({
     mirrorSession?.currentState,
   );
   const hexMapState = known ?? recorded;
+  // A transfer stays on the board through this phase, even across a pause
+  // or reconnect. The delivered log keeps it after that.
+  const deviceNews = useMemo(() => {
+    const state = mirrorSession?.currentState;
+    if (!state) return null;
+    const changes = mirrorEvents.filter(
+      (event) =>
+        event.type === GameEventType.PlayerDeviceChanged &&
+        event.turn === state.turn &&
+        event.phase === state.phase,
+    );
+    return (
+      changes.length > 0 && (
+        <Notice tone="info">
+          {changes.map((event) => `${formatEvent(event).text}.`).join(' ')}
+        </Notice>
+      )
+    );
+  }, [mirrorEvents, mirrorSession]);
   const commandResults = useMemo(
     () => extractPlayerSafeCommandResults(mirrorEvents),
     [mirrorEvents],
@@ -658,6 +679,7 @@ function NetworkedBattle({
       seats={seats}
       markedPlayerId={away?.marked.includes(playerId) ? playerId : undefined}
     >
+      {deviceNews}
       {hostNews && (
         <Notice tone="info" className="mt-2">
           {hostNews}
@@ -744,7 +766,7 @@ function NetworkedBattle({
     crew.gate === commandGate
       ? turnInstruction(state, localSide)
       : undefined;
-  const error = intentError && !hostNews && (
+  const errorToast = intentError && !hostNews && (
     <IntentErrorToast
       kind={intentError.kind}
       code={intentError.code}
@@ -752,6 +774,15 @@ function NetworkedBattle({
       onDismiss={onClearIntentError}
     />
   );
+  const boardNotices =
+    !pauseNotice && deviceNews ? (
+      <>
+        {deviceNews}
+        {errorToast}
+      </>
+    ) : (
+      errorToast
+    );
   const crewNotice = crew.owners.size > 0 && (
     <>
       {!paused && <AwayNotices {...awayProps} />}
@@ -990,7 +1021,7 @@ function NetworkedBattle({
                     {gate.reason}
                   </p>
                 )}
-                {error}
+                {boardNotices}
               </>
             }
           />
@@ -1021,7 +1052,7 @@ function NetworkedBattle({
       }
       lifecycle={tacticalLifecycle}
       onReconnect={onReconnect}
-      error={error}
+      error={boardNotices}
       header={pauseNotice ? null : roomHeader}
       details={details}
       review={review}
@@ -1126,7 +1157,7 @@ function NetworkedBattle({
               onReconnect={onReconnect}
             />
             {crewNotice}
-            {error}
+            {boardNotices}
             <div className="flex flex-wrap items-center justify-between gap-3">
               {orders()}
             </div>

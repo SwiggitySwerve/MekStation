@@ -12,6 +12,8 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { z } from 'zod';
+
 import type { IHomeDoor } from '@/lib/server/homeDoorRegistry';
 
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
@@ -21,13 +23,31 @@ import { mayOpenHomeDoor } from '@/lib/multiplayer/homeDoorGame';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
+import { awayGuests } from '@/lib/server/homeDoorDevices';
 import { getHomeDoor } from '@/lib/server/homeDoorRegistry';
 
 const CO_OP_MISSION_REFUSAL =
   'Let a friend join from the campaign page; its battles are included.';
 
-function state(door: IHomeDoor) {
-  return { addresses: door.addresses(), status: door.status() };
+const id = z.string().min(1).max(200);
+const decision = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('allow'),
+    requestId: id,
+    playerId: id.optional(),
+  }),
+  z.strictObject({ action: z.literal('decline'), requestId: id }),
+  z.strictObject({ action: z.literal('forget'), deviceId: id }),
+]);
+
+async function state(door: IHomeDoor) {
+  const status = door.status();
+  const addresses = door.addresses();
+  if (!status.open || !status.requests?.length) return { addresses, status };
+  return {
+    addresses,
+    status: { ...status, awayPlayers: await awayGuests(status.matchId) },
+  };
 }
 
 /** Open the door for the game whose host, or first host, is asking. */
@@ -41,17 +61,20 @@ async function open(
     res.status(401).json({ error: 'Sign in as the host again.' });
     return;
   }
-  const { address, matchId, resume } = (req.body ?? {}) as Record<
-    string,
-    unknown
-  >;
+  const { matchId, ...input } = (req.body ?? {}) as Record<string, unknown>;
+  const { address, resume } = input;
+  const device = 'action' in input ? decision.safeParse(input) : null;
+  if (device && !device.success) {
+    res.status(400).json({ error: 'Name the device or request.' });
+    return;
+  }
   const network =
     resume === true && address === undefined
       ? { resume: true as const }
       : resume === undefined && typeof address === 'string'
         ? { address }
         : null;
-  if (!network || typeof matchId !== 'string' || !matchId) {
+  if ((!network && !device) || typeof matchId !== 'string' || !matchId) {
     res.status(400).json({ error: 'Name the network and the battle.' });
     return;
   }
@@ -78,6 +101,19 @@ async function open(
     res.status(409).json({ error: CO_OP_MISSION_REFUSAL });
     return;
   }
+  if (device?.success) {
+    const outcome = await door.decide(matchId, device.data);
+    if (!outcome.ok) {
+      res.status(409).json({ error: outcome.error });
+      return;
+    }
+    res.status(200).json(await state(door));
+    return;
+  }
+  if (!network) {
+    res.status(400).json({ error: 'Name the network and the battle.' });
+    return;
+  }
   if (resume && (meta.status !== 'active' || meta.coopCampaign)) {
     res.status(409).json({ error: 'Only a running battle can be resumed.' });
     return;
@@ -93,7 +129,7 @@ async function open(
     res.status(409).json({ error: opened.error });
     return;
   }
-  res.status(200).json(state(door));
+  res.status(200).json(await state(door));
 }
 
 export default async function handler(
@@ -111,5 +147,5 @@ export default async function handler(
   }
   if (req.method === 'POST') return open(door, req, res);
   if (req.method === 'DELETE') await door.close();
-  res.status(200).json(state(door));
+  res.status(200).json(await state(door));
 }

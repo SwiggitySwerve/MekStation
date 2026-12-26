@@ -17,6 +17,28 @@ export interface ISharedDesign {
   readonly url: string;
 }
 
+export type HomeDoorDeviceAction =
+  | {
+      readonly action: 'allow';
+      readonly requestId: string;
+      readonly playerId?: string;
+    }
+  | { readonly action: 'decline'; readonly requestId: string }
+  | { readonly action: 'forget'; readonly deviceId: string };
+
+export interface IHomeDoorRequest {
+  readonly requestId: string;
+  readonly displayName: string;
+  readonly word: string;
+  readonly kind: 'browser' | 'mekstation';
+}
+
+export interface IHomeDoorDevice {
+  readonly deviceId: string;
+  readonly displayName: string;
+  readonly kind: 'browser' | 'mekstation';
+}
+
 export type IHomeDoorStatus =
   | { readonly open: false; readonly closedBecause?: string }
   | {
@@ -29,6 +51,12 @@ export type IHomeDoorStatus =
       readonly matchId: string;
       readonly roomCode: string;
       readonly guests: readonly IHomeDoorGuestStatus[];
+      readonly requests?: readonly IHomeDoorRequest[];
+      readonly devices?: readonly IHomeDoorDevice[];
+      readonly awayPlayers?: readonly Pick<
+        IHomeDoorGuestStatus,
+        'playerId' | 'displayName'
+      >[];
       readonly designs: readonly ISharedDesign[];
     };
 

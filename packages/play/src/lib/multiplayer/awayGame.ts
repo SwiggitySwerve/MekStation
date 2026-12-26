@@ -28,3 +28,11 @@ export interface IAwayGame {
   /** Why a copy is missing or may differ, in plain words. */
   readonly notice: string | null;
 }
+
+/** A local handle for checking the host's decision. The ticket stays on this computer's server. */
+export interface IWaitingForHost {
+  readonly requestId: string;
+  readonly word: string;
+}
+
+export type AwayAdmission = { readonly game: IAwayGame } | IWaitingForHost;

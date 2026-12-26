@@ -19,6 +19,23 @@ interface IEntry {
   readonly guests: IDoorGuests;
 }
 
+export async function readDoorForm(
+  req: IncomingMessage,
+): Promise<URLSearchParams | null> {
+  const type = req.headers['content-type'] ?? '';
+  const body = type.startsWith('application/x-www-form-urlencoded')
+    ? await readBody(req)
+    : null;
+  return body === null ? null : new URLSearchParams(body);
+}
+
+export function doorName(form: URLSearchParams): string | undefined {
+  const name = TokenIssueBodySchema.shape.displayName.safeParse(
+    form.get('name') ?? '',
+  );
+  return name.success ? name.data : undefined;
+}
+
 export async function join(
   { game, guests }: IEntry,
   req: IncomingMessage,
@@ -26,19 +43,13 @@ export async function join(
   address: string,
   close: (reason: string) => Promise<void>,
 ): Promise<void> {
-  const type = req.headers['content-type'] ?? '';
-  const body = type.startsWith('application/x-www-form-urlencoded')
-    ? await readBody(req)
-    : null;
-  if (body === null) {
+  const form = await readDoorForm(req);
+  if (!form) {
     res.setHeader('Connection', 'close');
     return writeRefusal(res);
   }
-  const form = new URLSearchParams(body);
-  const name = TokenIssueBodySchema.shape.displayName.safeParse(
-    form.get('name') ?? '',
-  );
-  if (!name.success || name.data === undefined)
+  const name = doorName(form);
+  if (!name)
     return writeEntryPage(res, 400, 'Type a name of up to 64 characters.');
   const verdict = guests.tryCode(form.get('code') ?? '', address);
   if (verdict === 'close-door') {
@@ -53,7 +64,7 @@ export async function join(
   const earlier = sessionOf(req, game);
   if (!(await mayEnterGame(game, guests.returning(earlier))))
     return writeEntryPage(res, 409, BATTLE_STARTED);
-  const admitted = await guests.admit(name.data, earlier);
+  const admitted = await guests.admit(name, earlier);
   if (!admitted) return writeEntryPage(res, 429, 'No more players can join.');
   redirect(res, doorGamePage(game), seatCookies(game, admitted.session));
 }

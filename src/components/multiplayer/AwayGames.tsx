@@ -7,16 +7,28 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
-import type { AwayGameState, IAwayGame } from '@/lib/multiplayer/awayGame';
+import type {
+  AwayAdmission,
+  AwayGameState,
+  IAwayGame,
+  IWaitingForHost,
+} from '@/lib/multiplayer/awayGame';
 
 import { Button, buttonClasses, Input, Notice } from '@/components/ui';
 import { type AppIconName } from '@/components/ui/AppIcon';
 import { LogSign } from '@/components/ui/Log';
 import { KindSign } from '@/components/ui/LogKind';
-import { useIdentitySelector } from '@/stores/useIdentityStore';
+import { parseDoorAddress } from '@/lib/multiplayer/doorAddress';
+import { DEVICE_REQUEST_MS } from '@/lib/multiplayer/homeDoorDevices';
+import { DISPLAY_NAME_MAX_LENGTH } from '@/services/vault/identityLimits';
+import {
+  ensureNoPassword,
+  useIdentitySelector,
+} from '@/stores/useIdentityStore';
 
 const URL_PATH = '/api/multiplayer/away-games';
 const REFRESH_MS = 5000;
+const CHECK_MS = 2000;
 const SHOWN = 5;
 
 /** The states one word says are drawn as an icon before the sentence. */
@@ -51,9 +63,10 @@ function GameState({ game }: { readonly game: IAwayGame }): React.ReactElement {
   );
 }
 
-async function ask<T>(body?: object): Promise<T> {
+async function ask<T>(body?: object, signal?: AbortSignal): Promise<T> {
   const res = await fetch(URL_PATH, {
     cache: 'no-store',
+    signal,
     ...(body && {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -63,6 +76,11 @@ async function ask<T>(body?: object): Promise<T> {
   const data = (await res.json()) as T & { readonly error?: string };
   if (!res.ok) throw new Error(data.error ?? 'That did not work.');
   return data;
+}
+
+async function openGame(matchId: string, signal?: AbortSignal): Promise<void> {
+  const { url } = await ask<{ url: string }>({ matchId }, signal);
+  if (!signal?.aborted) window.open(url, '_blank', 'noopener');
 }
 
 export function AwayGames(): React.ReactElement {
@@ -78,6 +96,16 @@ export function AwayGames(): React.ReactElement {
   }>({ address: '', code: '' });
   const form = { name: deviceName, ...typed };
   const [busy, setBusy] = useState(false);
+  const [waiting, setWaiting] = useState<IWaitingForHost | null>(null);
+  const [password, setPassword] = useState('');
+  const asksPassword = useIdentitySelector((state) => state.asksPassword);
+  const hasIdentity = useIdentitySelector((state) => state.hasIdentity);
+  const lacksPassword = useIdentitySelector((state) => state.lacksPassword);
+  const canAsk =
+    !lacksPassword &&
+    parseDoorAddress(form.address) !== null &&
+    form.name.trim().length > 0 &&
+    form.name.trim().length <= DISPLAY_NAME_MAX_LENGTH;
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async (): Promise<void> => {
@@ -108,10 +136,67 @@ export function AwayGames(): React.ReactElement {
     }
   }
 
-  async function openGame(matchId: string): Promise<void> {
-    const { url } = await ask<{ url: string }>({ matchId });
-    window.open(url, '_blank', 'noopener');
+  async function requestSeat(): Promise<void> {
+    if (!hasIdentity)
+      await ensureNoPassword('Enter your vault password first.');
+    setPassword('');
+    const result = await ask<AwayAdmission>({
+      action: 'ask',
+      address: form.address,
+      name: form.name,
+      password: password || undefined,
+    });
+    setForm({ ...typed, code: '' });
+    if ('game' in result) await openGame(result.game.matchId);
+    else setWaiting(result);
   }
+
+  useEffect(() => {
+    if (!waiting) return;
+    const { requestId } = waiting;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer: ReturnType<typeof setTimeout>;
+    const timeout = setTimeout(() => {
+      controller.abort();
+      setWaiting(null);
+      setError('The request timed out. Ask again or use the code.');
+    }, DEVICE_REQUEST_MS);
+
+    async function check(): Promise<void> {
+      try {
+        const reply = await ask<AwayAdmission>(
+          { action: 'check', requestId },
+          signal,
+        );
+        if (signal.aborted) return;
+        if (!('game' in reply)) {
+          timer = setTimeout(() => void check(), CHECK_MS);
+          return;
+        }
+        await openGame(reply.game.matchId, signal);
+        if (!signal.aborted) {
+          setWaiting(null);
+          void refresh();
+        }
+      } catch (reason) {
+        if (signal.aborted) return;
+        setWaiting(null);
+        setError(
+          reason instanceof Error
+            ? reason.message
+            : 'Try joining with the code.',
+        );
+      }
+    }
+
+    timer = setTimeout(() => void check(), CHECK_MS);
+    return () => {
+      clearTimeout(timeout);
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [waiting, refresh]);
 
   const field = (key: keyof typeof form) => ({
     variant: 'compact' as const,
@@ -125,33 +210,75 @@ export function AwayGames(): React.ReactElement {
   return (
     <div data-testid="away-games">
       <p className="text-text-theme-secondary mb-3 text-sm">
-        Your friend turns on Home Network and reads out the address and the
-        code. The game opens in your browser, and a copy of each battle stays
-        here.
+        Enter the address on your friend’s screen. Ask to join or use their
+        code. A copy of each finished battle stays here.
       </p>
-      <form
-        className="space-y-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void run(async () => {
-            const { game } = await ask<{ game: IAwayGame }>(form);
-            setForm({ ...typed, code: '' });
-            await openGame(game.matchId);
-          });
-        }}
-      >
-        <Input
-          label="Address"
-          placeholder="Example: 192.168.1.20:3816"
-          maxLength={60}
-          {...field('address')}
-        />
-        <Input label="Code" maxLength={16} {...field('code')} />
-        <Input label="Your Name" maxLength={64} {...field('name')} />
-        <Button type="submit" fullWidth disabled={busy}>
-          {busy ? 'Joining…' : 'Join Game'}
-        </Button>
-      </form>
+      {waiting ? (
+        <div className="space-y-3">
+          <p role="status" className="text-text-theme-primary text-sm">
+            Waiting for the host. Check that both screens show{' '}
+            <strong data-testid="away-check-word">{waiting.word}</strong> before
+            the host presses Allow.
+          </p>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => setWaiting(null)}
+          >
+            Cancel
+          </Button>
+        </div>
+      ) : (
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(async () => {
+              setPassword('');
+              const { game } = await ask<{ game: IAwayGame }>(form);
+              setForm({ ...typed, code: '' });
+              await openGame(game.matchId);
+            });
+          }}
+        >
+          <Input
+            label="Address"
+            placeholder="Example: 192.168.1.20:3816"
+            maxLength={60}
+            {...field('address')}
+          />
+          <Input
+            label="Your Name"
+            maxLength={DISPLAY_NAME_MAX_LENGTH}
+            {...field('name')}
+          />
+          {canAsk && asksPassword && (
+            <Input
+              variant="compact"
+              type="password"
+              autoComplete="current-password"
+              label="Device Password"
+              description="Your vault password stays on this computer. Joining with a code needs no password."
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+          )}
+          {canAsk && (
+            <Button
+              type="button"
+              fullWidth
+              disabled={busy}
+              onClick={() => void run(requestSeat)}
+            >
+              Ask to Join
+            </Button>
+          )}
+          <Input label="Code" maxLength={16} {...field('code')} />
+          <Button type="submit" fullWidth disabled={busy}>
+            {busy ? 'Joining…' : 'Join Game'}
+          </Button>
+        </form>
+      )}
       <Notice tone="warning" className="mt-3">
         {error}
       </Notice>

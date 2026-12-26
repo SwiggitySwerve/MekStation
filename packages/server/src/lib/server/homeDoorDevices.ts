@@ -1,0 +1,306 @@
+/** @spec docs/OPEN-WORK.md R2, R5 — approval lasts across games, seats do not. */
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
+
+import type {
+  HomeDoorDeviceAction,
+  IHomeDoorRequest,
+  IHomeDoorDevice,
+} from '@/lib/multiplayer/homeDoorStatus';
+import type {
+  HomeDeviceKind,
+  IHomeGuestBook,
+  IMatchMeta,
+} from '@/lib/multiplayer/server/IMatchStore';
+
+import { DEVICE_REQUEST_MS } from '@/lib/multiplayer/homeDoorDevices';
+import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
+import { getMatchHostRegistry } from '@/lib/multiplayer/server/MatchHostRegistry';
+import { logger } from '@/utils/logger';
+
+import type { IDoorGuests } from './homeDoorGuests';
+import type { IDoorGame } from './homeDoorPolicy';
+import type { IHomeDoor } from './homeDoorRegistry';
+
+const WORDS = [
+  'Apple',
+  'Birch',
+  'Cloud',
+  'Drum',
+  'Earth',
+  'Flame',
+  'Grape',
+  'Horse',
+  'Island',
+  'Jade',
+  'Kite',
+  'Lake',
+  'Moon',
+  'North',
+  'Ocean',
+  'Pine',
+  'Quartz',
+  'River',
+  'Stone',
+  'Tiger',
+  'Umbrella',
+  'Valley',
+  'Wind',
+  'Zebra',
+];
+const EXPIRED = 'That request has ended. Ask your friend to try again.';
+const unavailable = (error = EXPIRED) => ({ ok: false as const, error });
+const allowed = { ok: true as const };
+
+interface IVisit {
+  readonly kind: HomeDeviceKind;
+  readonly proof: string;
+  readonly displayName: string;
+}
+interface IRequest extends IVisit {
+  readonly shown: IHomeDoorRequest;
+  readonly until: number;
+  readonly ticket: string;
+  grant?: { readonly session: string; readonly playerId: string };
+}
+
+export type DoorAdmission =
+  | { readonly kind: 'joined'; readonly session: string }
+  | { readonly kind: 'waiting'; readonly ticket: string; readonly word: string }
+  | { readonly kind: 'refused' | 'busy' };
+
+const secret = () => randomBytes(32).toString('base64url');
+
+/** Only an absent human guest. Neither host, local seats nor former players qualify. */
+function eligible(meta: IMatchMeta, book: IHomeGuestBook) {
+  const host = getMatchHostRegistry().get(meta.matchId);
+  if (
+    !host ||
+    meta.status !== 'active' ||
+    meta.coopCampaign ||
+    meta.coopMission
+  )
+    return [];
+  return (meta.seats ?? []).flatMap(({ kind, occupant }) => {
+    if (kind !== 'human' || !occupant) return [];
+    const { playerId, displayName } = occupant;
+    return playerId !== meta.hostPlayerId &&
+      playerId !== meta.firstHost?.playerId &&
+      book.holds(meta.matchId, playerId) &&
+      !host.isPlayerConnected(playerId)
+      ? [{ playerId, displayName }]
+      : [];
+  });
+}
+
+export async function awayGuests(
+  matchId: string,
+): Promise<readonly { playerId: string; displayName: string }[]> {
+  const store = getDefaultMatchStore();
+  return store.homeGuests
+    ? eligible(await store.getMatchMeta(matchId), store.homeGuests)
+    : [];
+}
+
+/** All challenges and unclaimed grants die with this listener. No check word is a credential. */
+export function createDeviceRequests(
+  game: IDoorGame,
+  guests: IDoorGuests,
+  book: IHomeGuestBook,
+  current: () => boolean,
+): IDeviceRequests {
+  const { matchId } = game;
+  const requests = new Map<string, IRequest>();
+  const challenges = new Map<string, { name: string; until: number }>();
+  const arrivals: { address: string; until: number }[] = [];
+  let deciding = false;
+  function expire() {
+    const now = Date.now();
+    for (const [ticket, entry] of requests)
+      if (now >= entry.until) requests.delete(ticket);
+    for (const [nonce, entry] of challenges)
+      if (now >= entry.until) challenges.delete(nonce);
+    while (arrivals.length && arrivals[0]!.until <= now) arrivals.shift();
+  }
+
+  function forget(deviceId: string) {
+    if (!book.devices().some((device) => device.deviceId === deviceId))
+      return unavailable('This device has already been forgotten.');
+    for (const [ticket, entry] of requests)
+      if (book.device(entry.kind, entry.proof)?.deviceId === deviceId)
+        requests.delete(ticket);
+    for (const ended of book.forget(deviceId))
+      if (ended.matchId === matchId) guests.revoke(ended.playerId);
+    return allowed;
+  }
+
+  async function approve(entry: IRequest, playerId?: string) {
+    await book.prepareDevices();
+    const meta = await getDefaultMatchStore().getMatchMeta(matchId);
+    expire();
+    if (!current() || requests.get(entry.ticket) !== entry)
+      return unavailable();
+    const host = getMatchHostRegistry().get(matchId);
+    if (playerId) {
+      if (
+        !eligible(meta, book).some((seat) => seat.playerId === playerId) ||
+        [...requests.values()].some(
+          (request) => request.grant?.playerId === playerId,
+        )
+      )
+        return unavailable(
+          'That player is no longer away. Choose an away guest.',
+        );
+    } else if (meta.status !== 'lobby' && !game.campaignId) {
+      return unavailable('Choose the away guest who is changing devices.');
+    }
+    if (meta.status === 'completed') return unavailable();
+    const { kind, proof, displayName } = entry;
+    const known = book.device(kind, proof);
+    const device = known ?? book.allow(kind, proof, displayName);
+    let granted = false;
+    try {
+      // grant rotates the digest, drops passes and closes old transports
+      // synchronously. No ticket can collect the new session until the note commits.
+      const result = await guests.grant(displayName, device.deviceId, playerId);
+      if (!result) return unavailable('No more players can join.');
+      if (playerId && host) await host.recordDeviceChange(playerId);
+      if (!current() || requests.get(entry.ticket) !== entry)
+        return unavailable();
+      entry.grant = {
+        session: result.session,
+        playerId: result.guest.playerId,
+      };
+      granted = true;
+      return allowed;
+    } finally {
+      if (!granted && !known) forget(device.deviceId);
+    }
+  }
+
+  return {
+    status() {
+      expire();
+      return {
+        requests: [...requests.values()]
+          .filter((entry) => !entry.grant)
+          .map((entry) => entry.shown),
+        devices: book.devices(),
+      };
+    },
+    /** Counts both browser requests and signed challenges, before verification. */
+    admitRequest(address: string) {
+      expire();
+      if (
+        arrivals.length >= 64 ||
+        arrivals.filter((entry) => entry.address === address).length >= 12
+      )
+        return false;
+      arrivals.push({ address, until: Date.now() + DEVICE_REQUEST_MS });
+      return true;
+    },
+    challenge(name: string) {
+      const nonce = secret();
+      challenges.set(nonce, { name, until: Date.now() + DEVICE_REQUEST_MS });
+      return { nonce, matchId };
+    },
+    consume(nonce: string, name: string) {
+      expire();
+      const pending = challenges.get(nonce);
+      challenges.delete(nonce);
+      return pending?.name === name;
+    },
+    knowsBrowser(proof: string) {
+      return !!book.device('browser', proof);
+    },
+    async request(visit: IVisit): Promise<DoorAdmission> {
+      const meta = await getDefaultMatchStore().getMatchMeta(matchId);
+      expire();
+      if (!current() || meta.status === 'completed') return { kind: 'refused' };
+      const known = book.device(visit.kind, visit.proof);
+      if (known && (meta.status === 'lobby' || game.campaignId)) {
+        const granted = await guests.grant(visit.displayName, known.deviceId);
+        return granted
+          ? { kind: 'joined', session: granted.session }
+          : { kind: 'busy' };
+      }
+      if (requests.size >= 8) return { kind: 'busy' };
+      const used = new Set(
+        [...requests.values()].map((entry) => entry.shown.word),
+      );
+      const words = WORDS.filter((word) => !used.has(word));
+      const word = words[randomInt(words.length)]!;
+      const ticket = secret();
+      const shown = {
+        requestId: randomUUID(),
+        kind: visit.kind,
+        displayName: visit.displayName,
+        word,
+      };
+      requests.set(ticket, {
+        ...visit,
+        shown,
+        ticket,
+        until: Date.now() + DEVICE_REQUEST_MS,
+      });
+      return { kind: 'waiting', ticket, word };
+    },
+    check(ticket: string, kind: HomeDeviceKind, proof?: string): DoorAdmission {
+      expire();
+      const entry = requests.get(ticket);
+      if (
+        !entry ||
+        entry.kind !== kind ||
+        (kind === 'browser' && entry.proof !== proof)
+      )
+        return { kind: 'refused' };
+      if (!entry.grant)
+        return { kind: 'waiting', ticket, word: entry.shown.word };
+      requests.delete(ticket);
+      const { session, playerId } = entry.grant;
+      return guests.returning(session) === playerId
+        ? { kind: 'joined', session }
+        : { kind: 'refused' };
+    },
+    async decide(
+      action: HomeDoorDeviceAction,
+    ): ReturnType<IHomeDoor['decide']> {
+      if (deciding)
+        return unavailable(
+          'Another device request is being handled. Try again.',
+        );
+      deciding = true;
+      try {
+        expire();
+        if (action.action === 'forget') return forget(action.deviceId);
+        const entry = [...requests.values()].find(
+          (r) => r.shown.requestId === action.requestId,
+        );
+        if (!entry || entry.grant) return unavailable();
+        if (action.action === 'decline') {
+          requests.delete(entry.ticket);
+          return allowed;
+        }
+        return await approve(entry, action.playerId);
+      } catch (error) {
+        logger.error('[home-door] device decision failed', error);
+        return unavailable('The device change could not be saved. Try again.');
+      } finally {
+        deciding = false;
+      }
+    },
+  };
+}
+
+export interface IDeviceRequests {
+  status(): {
+    requests: readonly IHomeDoorRequest[];
+    devices: readonly IHomeDoorDevice[];
+  };
+  admitRequest(address: string): boolean;
+  challenge(name: string): { nonce: string; matchId: string };
+  consume(nonce: string, name: string): boolean;
+  knowsBrowser(proof: string): boolean;
+  request(visit: IVisit): Promise<DoorAdmission>;
+  check(ticket: string, kind: HomeDeviceKind, proof?: string): DoorAdmission;
+  decide(action: HomeDoorDeviceAction): ReturnType<IHomeDoor['decide']>;
+}

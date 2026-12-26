@@ -1,4 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 
 import { HomeDoorControl } from '../HomeDoorControl';
 import { HomeNetworkSelect } from '../HomeNetworkSelect';
@@ -279,4 +286,185 @@ it('tells the host when the connection closes with Turn Off beside it', async ()
   expect(await screen.findByText(/closes by itself/i)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Turn Off' })).toBeEnabled();
   expect(screen.queryByText('ABCD EFGH')).not.toBeInTheDocument();
+});
+
+describe('allowing a device at home', () => {
+  const request = {
+    requestId: 'req-bea',
+    displayName: 'Bea',
+    kind: 'browser',
+    word: 'Maple',
+  };
+  const away = { playerId: 'pid_robin', displayName: 'Robin' };
+  function door(changes: Record<string, unknown> = {}) {
+    current = {
+      addresses,
+      status: {
+        ...openState.status,
+        requests: [request],
+        devices: [],
+        awayPlayers: [away],
+        ...changes,
+      },
+    };
+  }
+  function action() {
+    const posts = fetchMock.mock.calls.filter(
+      ([, init]) => init?.method === 'POST',
+    );
+    expect(posts).toHaveLength(1);
+    const [url, init] = posts[0]!;
+    expect(url).toBe('/api/multiplayer/home-door');
+    expect(init?.headers).toEqual({
+      Authorization: 'Bearer wire',
+      'Content-Type': 'application/json',
+    });
+    return JSON.parse(String(init?.body));
+  }
+  const allow = () => screen.getByRole('button', { name: 'Allow' });
+
+  it('compares the word and admits a new lobby player in one press', async () => {
+    door();
+    render(control());
+    const row = await screen.findByTestId('home-door-request');
+    expect(row).toHaveTextContent('Bea');
+    expect(row).toHaveTextContent('Browser');
+    expect(within(row).getByTestId('home-door-check-word')).toHaveTextContent(
+      /^Maple$/,
+    );
+    expect(screen.getByText(/both screens/)).toBeVisible();
+    expect(allow()).toBeEnabled();
+    fireEvent.click(allow());
+    await waitFor(() => expect(row).not.toBeInTheDocument());
+    expect(action()).toEqual({
+      matchId: 'match-1',
+      action: 'allow',
+      requestId: 'req-bea',
+    });
+  });
+
+  it('requires an explicit choice even for one away player and sends only their id', async () => {
+    door({
+      guests: [
+        { ...away, connected: false },
+        { displayName: 'Local', playerId: 'pid_local', connected: false },
+      ],
+    });
+    render(control({ status: 'active', friendAway: true }));
+    const select = await screen.findByRole('combobox', { name: 'Away Player' });
+    expect(select).toHaveValue('');
+    expect(
+      screen.getAllByRole('option').map((option) => option.textContent),
+    ).toEqual(['Choose Away Player', 'Robin']);
+    expect(allow()).toBeDisabled();
+    fireEvent.change(select, { target: { value: away.playerId } });
+    expect(allow()).toBeEnabled();
+    expect(screen.getByText(/old device/)).toBeVisible();
+    fireEvent.click(allow());
+    await waitFor(() => expect(select).not.toBeInTheDocument());
+    expect(action()).toEqual({
+      matchId: 'match-1',
+      action: 'allow',
+      requestId: request.requestId,
+      playerId: away.playerId,
+    });
+  });
+
+  it('can decline a request without a seat, even when everyone is here', async () => {
+    door({ awayPlayers: [] });
+    render(control({ status: 'active' }));
+    const decline = await screen.findByRole('button', { name: 'Decline' });
+    expect(allow()).toBeDisabled();
+    expect(screen.getByText(/No guest is away/)).toBeVisible();
+    fireEvent.click(decline);
+    await waitFor(() => expect(decline).not.toBeInTheDocument());
+    expect(action()).toEqual({
+      matchId: 'match-1',
+      action: 'decline',
+      requestId: 'req-bea',
+    });
+  });
+
+  it('drops a choice as soon as the player returns and keeps other requests separate', async () => {
+    jest.useFakeTimers();
+    try {
+      const requests = [
+        request,
+        { ...request, requestId: 'req-other', word: 'Elm' },
+      ];
+      door({ requests });
+      render(control({ status: 'active', friendAway: true }));
+      const [first, second] = await screen.findAllByTestId('home-door-request');
+      fireEvent.change(within(first!).getByRole('combobox'), {
+        target: { value: away.playerId },
+      });
+      const yes = within(first!).getByRole('button', { name: 'Allow' });
+      expect(yes).toBeEnabled();
+      expect(
+        within(second!).getByRole('button', { name: 'Allow' }),
+      ).toBeDisabled();
+      door({ requests, awayPlayers: [] });
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(2100);
+      });
+      expect(yes).toBeDisabled();
+      door({ requests });
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(2100);
+      });
+      expect(yes).toBeDisabled();
+      expect(within(first!).getByRole('combobox')).toHaveValue('');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('forgets the chosen device even when two devices have the same name', async () => {
+    door({
+      requests: [],
+      devices: [
+        { deviceId: 'browser1', kind: 'browser', displayName: 'Bea' },
+        { deviceId: 'app2', kind: 'mekstation', displayName: 'Bea' },
+      ],
+    });
+    render(control());
+    fireEvent.click(await screen.findByText('Remembered Devices'));
+    const device = screen
+      .getAllByTestId('home-door-device')
+      .find((row) => row.textContent?.includes('MekStation'))!;
+    expect(screen.getByText(/disconnects/)).toBeVisible();
+    fireEvent.click(within(device).getByRole('button', { name: 'Forget' }));
+    await waitFor(() => expect(device).not.toBeInTheDocument());
+    expect(action()).toEqual({
+      matchId: 'match-1',
+      action: 'forget',
+      deviceId: 'app2',
+    });
+  });
+
+  it('keeps the request and explains when the server refuses it', async () => {
+    door();
+    render(control());
+    await screen.findByTestId('home-door-request');
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({ error: 'The player has already returned.' }),
+    });
+    fireEvent.click(allow());
+    expect(
+      await screen.findByText('The player has already returned.'),
+    ).toBeVisible();
+    expect(allow()).toBeEnabled();
+  });
+
+  it('does not show another game’s requests or remembered devices', async () => {
+    door({
+      matchId: 'match-2',
+      devices: [{ deviceId: 'app2', kind: 'mekstation', displayName: 'Bea' }],
+    });
+    render(control());
+    await screen.findByText(/still open for another game/);
+    expect(screen.queryByTestId('home-door-request')).toBeNull();
+    expect(screen.queryByText('Remembered Devices')).toBeNull();
+  });
 });

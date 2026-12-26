@@ -11,10 +11,12 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import { Button, Notice } from '@/components/ui';
 import {
   scanLink,
+  type HomeDoorDeviceAction,
   type IHomeDoorGuestStatus,
 } from '@/lib/multiplayer/homeDoorStatus';
 import { isAtHomeDoor } from '@/utils/browserPage';
 
+import { HomeDoorDevices } from './HomeDoorDevices';
 import { HomeNetworkSelect, homeAddress } from './HomeNetworkSelect';
 import { PictureCode } from './PictureCode';
 import { useHomeDoor } from './useHomeDoor';
@@ -111,6 +113,15 @@ export function HomeDoorPanel({
         <Notice>{error}</Notice>
       </section>
     ) : null;
+  const post = (action: { address: string } | HomeDoorDeviceAction) =>
+    ask({
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${auth.wireToken}`,
+      },
+      body: JSON.stringify({ ...action, matchId }),
+    });
   const address = homeAddress(addresses, picked);
   const pictured = isOpen && !inBattle;
 
@@ -118,7 +129,7 @@ export function HomeDoorPanel({
     <section
       data-testid="home-door-control"
       aria-label="Home Network"
-      className={`border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${inBattle ? 'px-2 py-1' : 'mb-4 rounded-lg p-3'} ${pictured ? 'sm:flex sm:items-start sm:justify-between sm:gap-4' : ''}`}
+      className={`border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${inBattle ? 'max-h-[45dvh] overflow-y-auto overscroll-contain px-2 py-1' : 'mb-4 rounded-lg p-3'} ${pictured ? 'sm:flex sm:items-start sm:justify-between sm:gap-4' : ''}`}
     >
       <div className="min-w-0">
         {/* While a friend is away the row stands above the board, else in the
@@ -130,7 +141,10 @@ export function HomeDoorPanel({
         )}
         {!inBattle && (
           <p className="mb-2">
-            Only people on your home network who have the code can join.
+            Only people on your home network can join.
+            {isOpen &&
+              status.requests &&
+              ' They can ask to join or use the code.'}
           </p>
         )}
         {isOpen ? (
@@ -186,20 +200,18 @@ export function HomeDoorPanel({
             />
             <Button
               disabled={address === ''}
-              onClick={() =>
-                void ask({
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${auth.wireToken}`,
-                  },
-                  body: JSON.stringify({ address, matchId }),
-                })
-              }
+              onClick={() => void post({ address })}
             >
               {inBattle ? 'Let Friends Back In' : 'Let a Friend Join'}
             </Button>
           </div>
+        )}
+        {isOpen && (
+          <HomeDoorDevices
+            status={status}
+            inBattle={inBattle}
+            onDecide={post}
+          />
         )}
         <Notice className="mt-2">
           {error ?? (status.open ? undefined : status.closedBecause)}

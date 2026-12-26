@@ -1,6 +1,7 @@
 import {
   GameEventType,
   type GamePhase,
+  type IGameSession,
   type IGameEvent,
   type IUnitControlChangedPayload,
 } from '@/types/gameplay';
@@ -29,5 +30,22 @@ export function createUnitControlChangedEvent(
       payload.unitId,
     ),
     payload,
+  };
+}
+
+/** A public change of device, with no unit, player id or device details. */
+export function createPlayerDeviceChangedEvent(
+  { id, events, currentState }: IGameSession,
+  displayName: string,
+): IGameEvent {
+  return {
+    ...createEventBase(
+      id,
+      events.length,
+      GameEventType.PlayerDeviceChanged,
+      currentState.turn,
+      currentState.phase,
+    ),
+    payload: { displayName },
   };
 }

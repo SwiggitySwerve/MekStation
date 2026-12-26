@@ -48,12 +48,13 @@ export function writeEntryPage(
     res,
     status,
     `<h1>Join a Game</h1>
-<p>${code ? 'The code is filled in. Type your name to join.' : 'Ask the host for the code on their screen.'}</p>
+<p>${code ? 'The code is filled in. Type your name to join.' : 'Type your name, then ask to join or enter the host’s code.'}</p>
 ${problem ? `<p class="problem" role="alert">${problem}</p>` : ''}
 <form method="post" action="/door">
 <label for="code">Code</label><input id="code" name="code" autocomplete="off" autocapitalize="characters" required maxlength="16"${code && ` value="${code}"`}>
 <label for="name">Your Name</label><input id="name" name="name" autocomplete="nickname" required maxlength="64">
 <button type="submit">Join Game</button>
+<button type="submit" formaction="/door/ask" formnovalidate>Ask to Join</button>
 </form>
 <p>Came before? Use the same browser and you keep your place.</p>`,
   );

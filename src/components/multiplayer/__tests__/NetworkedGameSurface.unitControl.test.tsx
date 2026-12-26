@@ -25,7 +25,11 @@ import {
   teammateActiveReason,
 } from '@/lib/multiplayer/unitControlNotice';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionInterfaces';
-import { createUnitControlChangedEvent } from '@/utils/gameplay/gameEvents';
+import {
+  createPhaseChangedEvent,
+  createPlayerDeviceChangedEvent,
+  createUnitControlChangedEvent,
+} from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
   appendEvent,
@@ -162,6 +166,30 @@ const notice = () => screen.getByTestId('unit-control-notice');
 describe('co-op unit control on the battle screen', () => {
   const battle = crewBattle();
   const taken = control(battle, 'pid_host', 'owner-disconnected');
+
+  it('shows a device change on the hosted board until the next phase', () => {
+    const changed = appendEvent(
+      battle,
+      createPlayerDeviceChangedEvent(battle, 'Bea'),
+    );
+    renderFor('pid_host', changed);
+    expect(screen.getByText('Bea switched devices.')).toBeVisible();
+    cleanup();
+    renderFor(
+      'pid_host',
+      appendEvent(
+        changed,
+        createPhaseChangedEvent(
+          changed.id,
+          changed.events.length,
+          changed.currentState.turn,
+          GamePhase.Movement,
+          GamePhase.WeaponAttack,
+        ),
+      ),
+    );
+    expect(screen.queryByText('Bea switched devices.')).toBeNull();
+  });
 
   it('starts with one of the crew active and nothing to announce', () => {
     expect(battle.currentState.phase).toBe(GamePhase.Movement);

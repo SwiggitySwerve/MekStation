@@ -1,6 +1,14 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 
 import type { IAwayGame } from '@/lib/multiplayer/awayGame';
+
+import { useIdentityStore } from '@/stores/useIdentityStore';
 
 import { AwayGames } from '../AwayGames';
 
@@ -19,19 +27,34 @@ const URL_OF_GAME = 'http://192.168.1.20:3816/door/enter?pass=x';
 
 let games: IAwayGame[];
 let refusal: string | null;
+let waiting: boolean;
 const posted: unknown[] = [];
 
 beforeEach(() => {
   games = [];
+  waiting = false;
+  useIdentityStore.setState({
+    hasIdentity: true,
+    asksPassword: false,
+    lacksPassword: false,
+  });
   refusal = null;
   posted.length = 0;
   window.open = jest.fn();
   global.fetch = jest.fn(async (_url: string, init?: RequestInit) => {
     if (init?.method !== 'POST')
       return { ok: true, json: async () => ({ games }) };
-    const body = JSON.parse(String(init.body)) as { matchId?: string };
+    const body = JSON.parse(String(init.body)) as {
+      matchId?: string;
+      action?: string;
+    };
     posted.push(body);
     if (refusal) return { ok: false, json: async () => ({ error: refusal }) };
+    if (waiting && body.action)
+      return {
+        ok: true,
+        json: async () => ({ requestId: 'id', word: 'Cedar' }),
+      };
     if (body.matchId)
       return { ok: true, json: async () => ({ url: URL_OF_GAME }) };
     games = [game];
@@ -98,4 +121,115 @@ it('offers to open only a game that answers', async () => {
   expect(screen.getByText(/2 battles are in your Replay/)).toBeVisible();
   expect(screen.getByText(/Ask the host to let you back in/)).toBeVisible();
   expect(screen.getByText('May differ.')).toBeVisible();
+});
+
+function askToJoin(): void {
+  const address = screen.getByLabelText('Address');
+  fireEvent.change(screen.getByLabelText('Your Name'), {
+    target: { value: 'Robin' },
+  });
+  fireEvent.change(address, { target: { value: '8.8.8.8' } });
+  expect(screen.queryByRole('button', { name: 'Ask to Join' })).toBeNull();
+  fireEvent.change(address, { target: { value: '192.168.1.20' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Ask to Join' }));
+}
+
+it('shows the check word until Allowed, then opens the game without a code', async () => {
+  jest.useFakeTimers();
+  try {
+    waiting = true;
+    render(<AwayGames />);
+    askToJoin();
+    expect(await screen.findByTestId('away-check-word')).toHaveTextContent(
+      'Cedar',
+    );
+    expect(window.open).not.toHaveBeenCalled();
+    waiting = false;
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(3000);
+    });
+    expect(window.open).toHaveBeenCalledWith(URL_OF_GAME, '_blank', 'noopener');
+    expect(posted).toEqual([
+      { action: 'ask', name: 'Robin', address: '192.168.1.20' },
+      { action: 'check', requestId: 'id' },
+      { matchId: 'match-1' },
+    ]);
+    expect(screen.queryByText('Cedar')).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it('opens a remembered device immediately and keeps the code option when refused', async () => {
+  refusal = 'Ask the host to let you back in.';
+  render(<AwayGames />);
+  askToJoin();
+  expect(await screen.findByText(refusal)).toBeVisible();
+  expect(screen.getByLabelText('Code')).toBeVisible();
+  refusal = null;
+  askToJoin();
+  await waitFor(() => expect(window.open).toHaveBeenCalledTimes(1));
+});
+
+it('stops asking after two minutes and leaves the code form available', async () => {
+  jest.useFakeTimers();
+  try {
+    waiting = true;
+    render(<AwayGames />);
+    askToJoin();
+    await screen.findByTestId('away-check-word');
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(120_001);
+    });
+    expect(screen.queryByTestId('away-check-word')).toBeNull();
+    const count = posted.length;
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(10_000);
+    });
+    expect(posted).toHaveLength(count);
+    expect(screen.getByLabelText('Code')).toBeVisible();
+    expect(window.open).not.toHaveBeenCalled();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it('sends a device password only to start approval, then stops polling on cancel', async () => {
+  jest.useFakeTimers();
+  try {
+    waiting = true;
+    useIdentityStore.setState({ asksPassword: true });
+    render(<AwayGames />);
+    fireEvent.change(screen.getByLabelText('Address'), {
+      target: { value: '192.168.1.20' },
+    });
+    fireEvent.change(screen.getByLabelText('Your Name'), {
+      target: { value: 'Robin' },
+    });
+    fireEvent.change(screen.getByLabelText('Device Password'), {
+      target: { value: 'local-password' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask to Join' }));
+    await screen.findByTestId('away-check-word');
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2500);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(10_000);
+    });
+    expect(posted).toEqual([
+      {
+        action: 'ask',
+        address: '192.168.1.20',
+        name: 'Robin',
+        password: 'local-password',
+      },
+      { action: 'check', requestId: 'id' },
+    ]);
+    expect(screen.getByLabelText('Device Password')).toHaveValue('');
+    expect(window.open).not.toHaveBeenCalled();
+  } finally {
+    jest.useRealTimers();
+  }
 });

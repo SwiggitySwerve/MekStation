@@ -1,0 +1,170 @@
+/** Device requests are answered by the listener, never forwarded to the app. */
+import type { IncomingMessage, ServerResponse } from 'node:http';
+
+import { createHash, randomBytes } from 'node:crypto';
+
+import {
+  DEVICE_REQUEST_MS,
+  deviceChallenge,
+} from '@/lib/multiplayer/homeDoorDevices';
+import { verifySignature } from '@/services/vault/IdentityService';
+
+import type { IDeviceRequests, DoorAdmission } from './homeDoorDevices';
+
+import { cookieOf, seatCookies, SESSION_AGE_MS } from './homeDoorCookies';
+import { readDoorForm, doorName } from './homeDoorEntry';
+import { redirect, writeJson } from './homeDoorHttp';
+import { writeEntryPage, writePage, writeRefusal } from './homeDoorPages';
+import { doorGamePage, type IDoorGame } from './homeDoorPolicy';
+
+const DEVICE = 'mekstation_home_device';
+const TICKET = 'mekstation_home_request';
+const WAIT = '/door/wait';
+
+function cookie(name: string, value: string, age: number): string {
+  return `${name}=${value}; Path=/door/; Max-Age=${age / 1000}; HttpOnly; SameSite=Strict`;
+}
+const digest = (secret: string) =>
+  createHash('sha256').update(secret).digest('hex');
+
+function browser(req: IncomingMessage) {
+  const value = cookieOf(req, DEVICE);
+  return value && /^[\w-]{43}$/.test(value) ? value : undefined;
+}
+
+function raw(value: string, length: number) {
+  const bytes = Buffer.from(value, 'base64');
+  return bytes.length === length && bytes.toString('base64') === value
+    ? new Uint8Array(bytes)
+    : null;
+}
+
+async function verify(
+  devices: IDeviceRequests,
+  game: IDoorGame,
+  authority: string,
+  form: URLSearchParams,
+  name: string,
+) {
+  const nonce = form.get('nonce') ?? '';
+  if (!devices.consume(nonce, name)) return null;
+  const key = form.get('publicKey') ?? '';
+  const bytes = raw(key, 32);
+  const signature = raw(form.get('signature') ?? '', 64);
+  if (!signature || !bytes) return null;
+  const message = deviceChallenge(nonce, authority, game.matchId, name);
+  return (await verifySignature(
+    new TextEncoder().encode(message),
+    signature,
+    bytes,
+  ).catch(() => false))
+    ? key
+    : null;
+}
+
+function answer(
+  res: ServerResponse,
+  game: IDoorGame,
+  result: DoorAdmission,
+  browserSecret?: string,
+) {
+  if (result.kind === 'joined')
+    return redirect(res, doorGamePage(game), seatCookies(game, result.session));
+  if (result.kind === 'busy')
+    return writeEntryPage(
+      res,
+      429,
+      'Too many requests. Try again in two minutes.',
+    );
+  if (result.kind !== 'waiting') return writeRefusal(res);
+  const { ticket, word } = result;
+  if (!browserSecret) return writeJson(res, 202, { ticket, word });
+  redirect(res, WAIT, [
+    cookie(DEVICE, browserSecret, SESSION_AGE_MS),
+    cookie(TICKET, ticket, DEVICE_REQUEST_MS),
+  ]);
+}
+
+export function deviceRoute(req: IncomingMessage): boolean {
+  return req.method === 'GET'
+    ? req.url === WAIT
+    : req.method === 'POST' &&
+        [
+          '/door/ask',
+          '/door/challenge',
+          '/door/request',
+          '/door/check',
+        ].includes(req.url ?? '');
+}
+
+export async function deviceRequest(
+  { devices, game }: { devices: IDeviceRequests; game: IDoorGame },
+  req: IncomingMessage,
+  res: ServerResponse,
+  address: string,
+): Promise<void> {
+  if (req.url === WAIT) {
+    const value = browser(req);
+    if (!value) return writeRefusal(res);
+    const result = devices.check(
+      cookieOf(req, TICKET) ?? '',
+      'browser',
+      digest(value),
+    );
+    if (result.kind !== 'waiting') return answer(res, game, result);
+    return writePage(
+      res,
+      200,
+      `<meta http-equiv="refresh" content="2">
+<h1>Waiting for the Host</h1>
+<p>Check word <strong>${result.word}</strong></p>
+<p>Tell the host this word. Ask them to press Allow if it matches.</p>
+<p><a style="color:#67e8f9" href="/">Enter Code</a></p>`,
+    );
+  }
+  const form = await readDoorForm(req);
+  if (!form) return writeRefusal(res);
+  if (req.url === '/door/check')
+    return answer(
+      res,
+      game,
+      devices.check(form.get('ticket') ?? '', 'mekstation'),
+    );
+  if (req.url !== '/door/request' && !devices.admitRequest(address))
+    return writeEntryPage(
+      res,
+      429,
+      'Too many requests. Try again in two minutes.',
+    );
+  const name = doorName(form);
+  if (!name)
+    return writeEntryPage(res, 400, 'Type a name of up to 64 characters.');
+  if (req.url === '/door/challenge')
+    return writeJson(res, 200, devices.challenge(name));
+  if (req.url === '/door/request') {
+    // Host already matched the listener's exact bound address and port.
+    const proof = await verify(devices, game, req.headers.host!, form, name);
+    if (!proof) return writeRefusal(res);
+    return answer(
+      res,
+      game,
+      await devices.request({ kind: 'mekstation', proof, displayName: name }),
+    );
+  }
+  const earlier = browser(req);
+  // Never promote a caller-chosen secret into a remembered credential.
+  const value =
+    earlier && devices.knowsBrowser(digest(earlier))
+      ? earlier
+      : randomBytes(32).toString('base64url');
+  return answer(
+    res,
+    game,
+    await devices.request({
+      kind: 'browser',
+      proof: digest(value),
+      displayName: name,
+    }),
+    value,
+  );
+}

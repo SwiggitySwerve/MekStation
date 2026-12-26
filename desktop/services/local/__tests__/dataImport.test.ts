@@ -99,6 +99,8 @@ describe('data import', () => {
       INSERT INTO mp_device_signing_key VALUES (1, 'key of ${name}');
       CREATE TABLE mp_home_guests (match_id TEXT, player_id TEXT, private_key TEXT, PRIMARY KEY (match_id, player_id));
       INSERT INTO mp_home_guests VALUES ('${unit}-match', 'pid_friend', 'guest of ${name}');
+      CREATE TABLE mp_home_devices (device_id TEXT PRIMARY KEY, proof TEXT);
+      INSERT INTO mp_home_devices VALUES ('friend', 'proof of ${name}');
       CREATE TABLE mp_away_games (match_id TEXT PRIMARY KEY, session TEXT);
       INSERT INTO mp_away_games VALUES ('away-${name}', 'seat of ${name}'); PRAGMA user_version = 1;`,
     );
@@ -167,6 +169,12 @@ describe('data import', () => {
       'SELECT session FROM mp_away_games',
     );
 
+  const devices = (userData: string) =>
+    query(
+      path.join(userData, 'matches', 'multiplayer-matches.db'),
+      'SELECT proof FROM mp_home_devices',
+    );
+
   const guestKeys = (userData: string) =>
     query(
       path.join(userData, 'matches', 'multiplayer-matches.db'),
@@ -214,6 +222,7 @@ describe('data import', () => {
     expect(signIn(empty)).toEqual([{ hash: null }]);
     expect(signingKey(empty)).toEqual([]);
     expect(guestKeys(empty)).toEqual([]);
+    expect(devices(empty)).toEqual([]);
     expect(awaySeats(empty)).toEqual([{ session: '' }]);
   });
 
@@ -233,6 +242,7 @@ describe('data import', () => {
     expect(signingKey(mine)).toEqual([{ key: 'key of mine' }]);
     // The imported data does not hold the game that friend joined.
     expect(guestKeys(mine)).toEqual([]);
+    expect(devices(mine)).toEqual([{ proof: 'proof of mine' }]);
     await expect(
       fs.access(path.join(mine, 'data', 'units', 'locust.mtf')),
     ).rejects.toThrow();
@@ -248,6 +258,35 @@ describe('data import', () => {
     await swapIn(mine, journal);
     expect(units(mine)).toEqual([{ id: 'atlas' }]);
     expect(units(path.join(mine, 'previous-data'))).toEqual([{ id: 'locust' }]);
+  });
+
+  it('keeps only local grants when restoring a version before remembered devices', async () => {
+    const from = await profile('from', 'atlas', 'secret');
+    const sources = await sourcesOf(from);
+    const older = new DatabaseSync(sources.databases.matches);
+    older.exec('DROP TABLE mp_home_devices');
+    older.close();
+    await exportUserData(sources, zip);
+    const mine = await profile('mine', 'locust', 'secret');
+    await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });
+    await swapIn(mine, await journalFor(mine));
+    expect(devices(mine)).toEqual([{ proof: 'proof of mine' }]);
+  });
+
+  it('refuses a database with a device grant before installing it', async () => {
+    const from = await profile('from', 'atlas', 'secret');
+    const sources = await sourcesOf(from);
+    await writeZip(zip, {
+      ...BASICS,
+      'databases/multiplayer-matches.db': await fs.readFile(
+        sources.databases.matches,
+      ),
+    });
+    const mine = await profile('mine', 'locust', 'secret');
+    await expect(
+      stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion }),
+    ).rejects.toThrow(/device/i);
+    expect(devices(mine)).toEqual([{ proof: 'proof of mine' }]);
   });
 
   /** A replay library holding these files, each with its owner's name. */
@@ -352,6 +391,7 @@ describe('data import', () => {
     await swapIn(mine, await journalFor(mine));
 
     expect(guestKeys(mine)).toEqual([]);
+    expect(devices(mine)).toEqual([{ proof: 'proof of mine' }]);
     expect(signingKey(mine)).toEqual([{ key: 'key of mine' }]);
   });
 

@@ -31,6 +31,8 @@ export function attachLateHomeDoor(load: () => Promise<unknown>): void {
         address,
       })),
     status: () => real()?.status() ?? { open: false },
+    decide: async (matchId, action) =>
+      real()?.decide(matchId, action) ?? NOT_LOADED,
     open: async (input) => (await loaded())?.open(input) ?? NOT_LOADED,
     share: async (design, address) =>
       (await loaded())?.share(design, address) ?? NOT_LOADED,

@@ -267,6 +267,7 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   [GameEventType.ForcedWithdrawalTriggered]: provenance({ time: ['turn'] }),
 
   // Combat co-op unit control.
+  [GameEventType.PlayerDeviceChanged]: NONE,
   [GameEventType.UnitControlChanged]: NONE,
   [GameEventType.UnitRevealed]: NONE,
 

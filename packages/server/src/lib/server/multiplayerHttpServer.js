@@ -363,7 +363,8 @@ async function startMultiplayerHttpServer({
       multiplayerRuntime.attachHomeDoor?.({
         port: HOME_DOOR_PORT,
         handleRequest: (req, res) => answer(req, res, parseRequestUrl(req.url)),
-        acceptSocket: (req, socket, head, matchId, token) => {
+        acceptSocket: (req, socket, head, matchId, token, sessionCurrent) => {
+          req._mpSessionCurrent = sessionCurrent;
           configureMpUpgradeSocket(socket);
           const url = parseRequestUrl(req.url);
           attachVerifiedMpUpgrade(req, socket, head, url, matchId, token);
@@ -577,6 +578,7 @@ async function startMultiplayerHttpServer({
             socket: ws,
             matchId,
             verifiedPlayerId,
+            sessionCurrent: req._mpSessionCurrent,
             ...(diceSeed != null ? { diceSeed } : {}),
             logger: console,
           });
@@ -718,7 +720,12 @@ async function startMultiplayerHttpServer({
       channel === 'campaign'
         ? { kind: 'campaign-session', id: matchId }
         : { kind: 'match', id: matchId };
-    const verification = verifyWireToken(token, Date.now(), expectedScope);
+    const verification = verifyWireToken(
+      token,
+      Date.now(),
+      expectedScope,
+      req._mpSessionCurrent,
+    );
     // eslint-disable-next-line no-console
     console.log(
       `[mp-socket] upgrade verification result matchId=${matchId} ok=${verification.ok}${
@@ -759,6 +766,10 @@ async function startMultiplayerHttpServer({
       .catch(() => {})
       .then(() => {
         socket.off('error', dropSocket);
+        if (req._mpSessionCurrent && !req._mpSessionCurrent()) {
+          rejectUpgrade(socket, '403 Forbidden');
+          return;
+        }
         wss.handleUpgrade(req, socket, head, (ws) => {
           wss.emit('connection', ws, req);
         });

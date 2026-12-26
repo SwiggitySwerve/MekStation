@@ -23,6 +23,7 @@ import {
 } from '@/types/gameplay';
 import {
   createGameEndedEvent,
+  createPlayerDeviceChangedEvent,
   createPSRTriggeredEvent,
   createMoraleShiftedEvent,
   createInitiativeOrderSetEvent,
@@ -116,6 +117,19 @@ const matchCount = () =>
   screen.getByTestId('event-log-search-count').textContent;
 
 describe('NetworkedBattleHistory', () => {
+  it('records the same public notice for a watcher under fog', () => {
+    const session = startSession(true);
+    const note = createPlayerDeviceChangedEvent(session, 'Bea');
+    render(
+      <NetworkedBattleHistory
+        session={session}
+        events={[...session.events, note]}
+      />,
+    );
+    fireEvent.click(trigger());
+    expect(rowsText()).toContain('Bea switched devices');
+  });
+
   it('renders an icon-only, collapsed trigger that opens its own drawer', () => {
     const { session, delivered } = fixture(true);
     render(

@@ -66,6 +66,7 @@ export interface IBindMultiplayerSocketConnectionDeps {
   socket: IWireMatchSocket;
   matchId: string;
   verifiedPlayerId: string;
+  sessionCurrent?: () => boolean;
   diceSeed?: number;
   connectionKey?: string;
   registry?:
@@ -102,6 +103,7 @@ export async function bindMultiplayerSocketConnection({
   socket,
   matchId,
   verifiedPlayerId,
+  sessionCurrent,
   diceSeed,
   connectionKey = nextConnectionKey(matchId, verifiedPlayerId),
   registry = getMatchHostRegistry(),
@@ -122,6 +124,7 @@ export async function bindMultiplayerSocketConnection({
           host,
           matchId,
           verifiedPlayerId,
+          sessionCurrent,
           connectionKey,
           cleanup,
           finishJoin,
@@ -191,6 +194,11 @@ export async function bindMultiplayerSocketConnection({
     host.releaseConnection(connectionKey);
     return null;
   }
+  if (sessionCurrent && !sessionCurrent()) {
+    cleanup();
+    socket.close(1008, 'session-ended');
+    return null;
+  }
   const finishJoin = (): void => {
     clearTimeout(joinDeadline);
     joinDeadline = undefined;
@@ -219,6 +227,7 @@ interface IHandleInboundDeps {
   host: HostLike;
   matchId: string;
   verifiedPlayerId: string;
+  sessionCurrent?: () => boolean;
   connectionKey: string;
   cleanup: () => void;
   finishJoin: () => void;
@@ -231,11 +240,17 @@ async function handleInbound({
   host,
   matchId,
   verifiedPlayerId,
+  sessionCurrent,
   connectionKey,
   cleanup,
   finishJoin,
   logger,
 }: IHandleInboundDeps): Promise<void> {
+  if (sessionCurrent && !sessionCurrent()) {
+    cleanup();
+    socket.close(1008, 'session-ended');
+    return;
+  }
   host.noteInbound(socket);
 
   const parsedJson = parseJsonPayload(data);
@@ -297,6 +312,7 @@ async function handleInbound({
       host,
       matchId,
       verifiedPlayerId,
+      sessionCurrent,
       connectionKey,
       cleanup,
       finishJoin,
@@ -324,6 +340,7 @@ async function dispatchEnvelope({
   host,
   matchId,
   verifiedPlayerId,
+  sessionCurrent,
   connectionKey,
   cleanup,
   finishJoin,
@@ -387,7 +404,9 @@ async function dispatchEnvelope({
         connectionKey,
         verifiedPlayerId,
         'socket',
+        sessionCurrent,
       );
+      if (sessionCurrent && !sessionCurrent()) return;
       // The hosting player can read this log, so in a battle with hidden
       // information it does not say what the other side does.
       logger.log(

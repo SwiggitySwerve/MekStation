@@ -7,6 +7,8 @@
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 
+import { sign, generateKeyPairSync } from 'node:crypto';
+import { once } from 'node:events';
 import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { connect } from 'node:net';
@@ -14,6 +16,12 @@ import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
 
+import {
+  deviceChallenge,
+  DEVICE_REQUEST_MS,
+  HOME_RECORD_FEATURE_HEADER,
+  HOME_RECORD_FEATURE,
+} from '@/lib/multiplayer/homeDoorDevices';
 import { warmReconnectMeta } from '@/lib/multiplayer/server/__tests__/warmReconnectMatch.test-helpers';
 import { verifyPlayerToken } from '@/lib/multiplayer/server/auth';
 import {
@@ -21,7 +29,9 @@ import {
   getDefaultMatchStore,
 } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
+import { getMatchHostRegistry } from '@/lib/multiplayer/server/MatchHostRegistry';
 import { credentialProtocols } from '@/lib/multiplayer/socketCredentialProtocol';
+import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { decodeTokenFromWire } from '@/types/multiplayer/Player';
 
 import { createHomeDoor, type IHomeDoor } from '../homeDoor';
@@ -760,4 +770,291 @@ describe('when the game is over', () => {
     const page = await send(port, 'GET', '/', { Cookie: cookie });
     expect(page.body).toContain('No Game to Join');
   });
+});
+
+describe('Allow on the home network', () => {
+  const host = {
+    isPlayerConnected: jest.fn(() => false),
+    recordDeviceChange: jest.fn(async (_id: string) => undefined),
+  };
+  const matchId = BATTLE.matchId;
+  let port: number;
+  const post = (path: string, fields: Record<string, string>, Cookie = '') =>
+    send(
+      port,
+      'POST',
+      '/door/' + path,
+      { 'Content-Type': 'application/x-www-form-urlencoded', Cookie },
+      new URLSearchParams(fields).toString(),
+    );
+  const cookies = (reply: IReply) =>
+    reply.headers['set-cookie']?.map((c) => c.split(';')[0]).join('; ') ?? '';
+  const status = () => {
+    const result = door.status();
+    if (!result.open) throw new Error('closed');
+    return result;
+  };
+  async function ask(name: string, cookie = '') {
+    const reply = await post('ask', { name }, cookie);
+    expect(reply.status).toBe(303);
+    expect(reply.headers.location).toBe('/door/wait');
+    const Cookie = cookies(reply);
+    const waiting = await send(port, 'GET', '/door/wait', { Cookie });
+    expect(waiting.status).toBe(200);
+    const request = status().requests?.find((r) => r.displayName === name);
+    if (!request) throw new Error('missing request');
+    expect(waiting.body).toContain(`<strong>${request.word}</strong>`);
+    expect(JSON.stringify(status())).not.toContain(
+      Cookie.split(';')[0].split('=')[1],
+    );
+    return { Cookie, requestId: request.requestId };
+  }
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    await getDefaultMatchStore().createMatch({
+      ...warmReconnectMeta,
+      ...BATTLE,
+      status: 'lobby',
+    });
+    ({ port } = await open());
+    jest.spyOn(getMatchHostRegistry(), 'get').mockReturnValue(host as never);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('shows the same check word, grants once, and Forget ends both the connection and the kept session', async () => {
+    expect((await send(port, 'GET', '/')).body).toContain('Ask to Join');
+    const { Cookie, requestId } = await ask('Bea');
+    expect(
+      (await send(port, 'POST', '/api/door/identity', { Cookie })).status,
+    ).toBe(403);
+    expect((await post('check', { ticket: requestId })).status).toBe(403);
+    expect(
+      (await door.decide('another', { action: 'allow', requestId })).ok,
+    ).toBe(false);
+    expect(
+      (await door.decide(matchId, { action: 'allow', requestId })).ok,
+    ).toBe(true);
+    expect(
+      (await door.decide(matchId, { action: 'allow', requestId })).ok,
+    ).toBe(false);
+    const admitted = await send(port, 'GET', '/door/wait', { Cookie });
+    expect(admitted.status).toBe(303);
+    const held = cookies(admitted);
+    const { token } = await identity(port, held);
+    const ws = new WebSocket(
+      `ws://127.0.0.1:${port}/api/multiplayer/socket?matchId=${matchId}`,
+      [...credentialProtocols(token)],
+      { headers: { Cookie: held } },
+    );
+    await once(ws, 'open');
+    const closed = once(ws, 'close');
+    const deviceId = status().devices![0].deviceId;
+    expect(await door.decide(matchId, { action: 'forget', deviceId })).toEqual({
+      ok: true,
+    });
+    await closed;
+    expect(
+      (await send(port, 'POST', '/api/door/identity', { Cookie: held })).status,
+    ).toBe(403);
+    expect(status().devices).toEqual([]);
+    expect((await post('ask', { name: 'Bea' }, Cookie)).headers.location).toBe(
+      '/door/wait',
+    );
+  });
+
+  it('rejects declined, expired and cross-origin requests, and bounds unapproved arrivals', async () => {
+    const a = await ask('Bea');
+    const b = await ask('Sam');
+    expect(new Set(status().requests?.map((r) => r.word)).size).toBe(2);
+    expect(
+      (
+        await door.decide(matchId, {
+          action: 'decline',
+          requestId: a.requestId,
+        })
+      ).ok,
+    ).toBe(true);
+    expect(
+      (await send(port, 'GET', '/door/wait', { Cookie: a.Cookie })).status,
+    ).toBe(403);
+    expect(
+      (
+        await send(
+          port,
+          'POST',
+          '/door/ask',
+          {
+            Origin: 'http://elsewhere.example',
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          'name=Sam',
+        )
+      ).status,
+    ).toBe(403);
+    for (let i = 0; i < 12; i++) await post('ask', { name: 'New' + i });
+    expect((await post('ask', { name: 'One more' })).status).toBe(429);
+    expect(status().requests!.length).toBeLessThanOrEqual(8);
+    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + DEVICE_REQUEST_MS);
+    expect(status().requests).toEqual([]);
+    expect(
+      (await door.decide(matchId, { action: 'allow', requestId: b.requestId }))
+        .ok,
+    ).toBe(false);
+  });
+
+  it('moves only an away guest, retires its passes, cookie and token before releasing the replacement', async () => {
+    const held = await session(port, status().code, 'Robin');
+    const { playerId, token } = await identity(port, held);
+    const pass = JSON.parse(
+      (await send(port, 'POST', '/api/door/pass', { Cookie: held })).body,
+    ).pass;
+    await getDefaultMatchStore().updateMatchMeta(matchId, {
+      status: 'active',
+      roomCode: null,
+      seats: warmReconnectMeta.seats?.map((s, i) =>
+        i === 1 ? { ...s, occupant: { playerId, displayName: 'Robin' } } : s,
+      ),
+    });
+    const { Cookie, requestId } = await ask('Other name');
+    const move = (id?: string) =>
+      door.decide(matchId, { action: 'allow', requestId, playerId: id });
+    for (const id of [undefined, 'stranger', warmReconnectMeta.hostPlayerId])
+      expect((await move(id)).ok).toBe(false);
+    host.isPlayerConnected.mockReturnValueOnce(true);
+    expect((await move(playerId)).ok).toBe(false);
+    expect((await identity(port, held)).playerId).toBe(playerId);
+    const path = '/api/multiplayer/socket?matchId=' + matchId;
+    // A transport that has already detached from the match can still be closing.
+    const ws = new WebSocket(
+      `ws://127.0.0.1:${port}${path}`,
+      [...credentialProtocols(token)],
+      { headers: { Cookie: held } },
+    );
+    await once(ws, 'open');
+    const closed = once(ws, 'close');
+    host.recordDeviceChange.mockImplementationOnce(async () => {
+      await closed;
+      expect(
+        (await send(port, 'POST', '/api/door/identity', { Cookie: held }))
+          .status,
+      ).toBe(403);
+      expect((await send(port, 'GET', '/door/enter?pass=' + pass)).status).toBe(
+        403,
+      );
+      expect((await send(port, 'GET', '/door/wait', { Cookie })).status).toBe(
+        200,
+      );
+    });
+    expect(await move(playerId)).toEqual({ ok: true });
+    expect(host.recordDeviceChange).toHaveBeenCalledWith(playerId);
+    const granted = await send(port, 'GET', '/door/wait', { Cookie });
+    const replacement = cookies(granted);
+    const current = await identity(port, replacement);
+    expect(current).toMatchObject({ playerId, displayName: 'Robin' });
+    expect(await socket(port, path, held, token)).toBe(403);
+    expect(await socket(port, path, replacement, token)).toBe(401);
+    expect(await socket(port, path, replacement, current.token)).toBe('open');
+    ({ port } = await open());
+    expect(
+      (await send(port, 'POST', '/api/door/identity', { Cookie: held })).status,
+    ).toBe(403);
+    expect((await identity(port, replacement)).playerId).toBe(playerId);
+  });
+
+  it('checks a fresh signature bound to the name, home address and game before remembering a MekStation', async () => {
+    const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+    const key = publicKey
+      .export({ type: 'spki', format: 'der' })
+      .subarray(-32)
+      .toString('base64');
+    const name = 'Sam';
+    async function signRequest(
+      authority = '127.0.0.1:' + port,
+      game = matchId,
+      who = name,
+    ) {
+      const response = await post('challenge', { name });
+      expect(response.status).toBe(200);
+      const { nonce } = JSON.parse(response.body);
+      const signature = sign(
+        null,
+        Buffer.from(deviceChallenge(nonce, authority, game, who)),
+        privateKey,
+      ).toString('base64');
+      return { nonce, publicKey: key, name, signature };
+    }
+    for (const fields of [
+      await signRequest('elsewhere'),
+      await signRequest(undefined, 'other'),
+      await signRequest(undefined, undefined, 'Bea'),
+    ]) {
+      expect((await post('request', fields)).status).toBe(403);
+    }
+    const signed = await signRequest();
+    const sent = await post('request', signed);
+    expect(sent.status).toBe(202);
+    expect((await post('request', signed)).status).toBe(403);
+    const { ticket, word } = JSON.parse(sent.body);
+    const request = status().requests![0];
+    expect(request).toMatchObject({
+      word,
+      kind: 'mekstation',
+      displayName: name,
+    });
+    expect(JSON.stringify(status())).not.toContain(ticket);
+    expect((await post('check', { ticket })).status).toBe(202);
+    expect(
+      (
+        await door.decide(matchId, {
+          action: 'allow',
+          requestId: request.requestId,
+        })
+      ).ok,
+    ).toBe(true);
+    const granted = await post('check', { ticket });
+    expect(granted.status).toBe(303);
+    expect((await post('check', { ticket })).status).toBe(403);
+    expect((await identity(port, cookies(granted))).displayName).toBe(name);
+    const another = await signRequest();
+    expect((await post('request', another)).status).toBe(303);
+    expect(status().requests).toEqual([]);
+  });
+});
+
+it('asks an older MekStation to update before the first page of a completed record with a later device note', async () => {
+  const { port, code } = await open();
+  const Cookie = await session(port, code);
+  const store = getDefaultMatchStore();
+  const hidden = {
+    kind: 'refused',
+    reason: 'hidden-information',
+    sequence: null,
+    message: 'Not available.',
+  };
+  const page = { kind: 'copy', finished: true, entries: [], more: true };
+  const record = jest.fn().mockReturnValueOnce(hidden).mockReturnValue(page);
+  store.matchRecordPage = record;
+  const events = jest
+    .spyOn(store, 'getEvents')
+    .mockResolvedValue([{ type: GameEventType.PlayerDeviceChanged }] as never);
+  const get = async (feature?: string) =>
+    JSON.parse(
+      (
+        await send(port, 'GET', '/api/door/record/match-1/0', {
+          Cookie,
+          ...(feature ? { [HOME_RECORD_FEATURE_HEADER]: feature } : {}),
+        })
+      ).body,
+    );
+  expect(await get()).toEqual(hidden);
+  expect(events).not.toHaveBeenCalled();
+  expect(await get()).toEqual({
+    kind: 'refused',
+    reason: 'other-record',
+    sequence: null,
+    message: 'Update MekStation to keep this battle.',
+  });
+  expect(await get(HOME_RECORD_FEATURE)).toEqual(page);
+  events.mockResolvedValue([]);
+  expect(await get()).toEqual(page);
 });
