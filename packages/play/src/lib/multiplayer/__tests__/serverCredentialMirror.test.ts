@@ -79,8 +79,9 @@ describe('server credential mirror', () => {
     expect(serverSource).toContain(
       "channel === 'campaign'\n        ? { kind: 'campaign-session', id: matchId }\n        : { kind: 'match', id: matchId }",
     );
-    expect(serverSource).toContain(
-      'verifyWireToken(token, Date.now(), expectedScope)',
+    // The session check follows the scope as a fourth argument.
+    expect(serverSource).toMatch(
+      /verifyWireToken\(\s*token,\s*Date\.now\(\),\s*expectedScope,\s*req\._mpSessionCurrent,?\s*\)/,
     );
   });
 });
