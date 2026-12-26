@@ -30,7 +30,7 @@ export const PAGE_HEADERS = {
 // A seat request yields only to a completed, expanded lobby form.
 const OUTLINED = `:is(
   form:invalid button:not([formaction]),
-  form #code:valid ~ button[formaction],
+  form:valid button[formaction],
   form #name:invalid ~ button[formaction],
   button[formaction]:has(+ details[open] form:valid),
   .alternative a
@@ -48,25 +48,29 @@ form label:has(+ #name:invalid){color:#fbbf24}
 input::placeholder{color:#a2acb3;opacity:1}
 input + .problem{margin-top:.5rem}
 strong{color:#f6f4ed}
-main:has(> a:last-child){margin-top:22svh}
-details,form + .returning,a + .returning,.alternative{margin-top:1.5rem;padding-top:1rem;border-top:1px solid #394249}
+main:has(> .choice){margin-top:22svh}
+details,a + .returning,.alternative{margin-top:1.5rem;padding-top:1rem;border-top:1px solid #394249}
 .returning,.alternative{font-size:.875rem}
+button + .returning{margin-top:.5rem}
 .word{margin:1.5rem 0;text-align:center}
 .word strong{display:block;font-size:2.5rem;line-height:1.2;color:#fbbf24}
 label{display:block;margin:1rem 0 .25rem;font-size:.875rem;font-weight:500}
 input,button,a{box-sizing:border-box;width:100%;min-height:44px;padding:4px 12px;border:1px solid transparent;border-radius:6px}
 @media (min-width:768px) and (pointer:fine){input,button,a{min-height:32px}summary{line-height:32px}}
 input{font:inherit;line-height:1.25;border-color:#87929a;background:#14181a;color:inherit}
-/* Keep the editable eight-character value intact. The divider sits halfway
-   through the tracking after the fourth character of an untouched scan. */
-#code[value]{font-family:ui-monospace,monospace;letter-spacing:.25em}
-#code[value]:valid:not(:focus){background-image:linear-gradient(#87929a,#87929a);background-origin:content-box;background-position:calc(4ch + .875em) center;background-size:1px 1em;background-repeat:no-repeat}
-#code[value]:user-valid:not(:focus){background-image:none}
+/* Only show the grouped scan before editing. The input owns the raw value. */
+.scan{display:grid}
+.scan > *{grid-area:1/1;font-family:ui-monospace,monospace}
+.scan span{display:none}
+.scan input:valid:not(:focus,:user-valid,:autofill) + span{display:flex;align-items:center;pointer-events:none;margin:1px;padding:0 12px;background:#14181a;border-radius:5px;position:relative}
 button,a{display:flex;align-items:center;justify-content:center;margin-top:1.25rem;font:500 .875rem/1.25rem system-ui,sans-serif;text-align:center;text-decoration:none;background:#fbbf24;color:#07121c;cursor:pointer}
 button:hover,a:hover{background:#f59e0b}
 form button + button,.alternative a{margin-top:.5rem}
 ${OUTLINED}{background:transparent;border-color:#87929a;color:inherit}
 ${OUTLINED}:hover{background:#14181a}
+/* Outline the intended route until both required fields are complete. */
+#entry:has(#name:invalid):has(#code:invalid:not([aria-invalid])) button[formaction],
+#entry:has(#name:invalid):has(#code:valid,#code.retry) button:not([formaction]){border-color:#fbbf24;color:#fbbf24}
 #name:valid + .required{display:none}
 input:focus,:focus-visible{outline:2px solid #f6f4ed;outline-offset:2px}`;
 
@@ -82,7 +86,7 @@ export function writePage(
 }
 
 // A first visit and a return without a usable seat can show the same page.
-const RETURN_HELP = `<p class="returning"><strong>Returning?</strong> If your seat didn’t open, use the device that controls it or choose Ask to Join to request a move.</p>`;
+const RETURN_HELP = `<p id="returning" class="returning"><strong>Returning?</strong> Use the device with your seat or choose Ask to Join to request a move.</p>`;
 
 /**
  * The code form. `problem` is one of the door's own sentences; `code` comes
@@ -96,33 +100,45 @@ export function writeEntryPage(
   returnMatchId?: string,
 ): void {
   const started = problem === BATTLE_STARTED;
-  const alert = problem
-    ? `<p id="problem" role="alert"${started ? '' : ' class="problem"'}>${problem}</p>`
-    : '';
   const codeError = status === 401;
+  // A closed door also returns 401. Only suggest a correction for a wrong code.
+  const retryCode = codeError && problem === 'That code is not right.';
+  const alert = problem
+    ? `<p id="problem" role="alert"${started ? '' : ' class="problem"'}>${problem}${retryCode ? ' Check all 8 characters.' : ''}</p>`
+    : '';
   const focusName = !problem && !codeError;
   const codeAttributes = code ? `value="${code}"` : 'placeholder="XXXX XXXX"';
   const codeHint = code
     ? 'Code filled from your invitation.'
-    : codeError
-      ? 'Check the 8-character invitation code on the host’s Home Network panel.'
-      : 'From Home Network.';
+    : 'From the host’s Home Network panel.';
   // Keep one name and match selection for both submissions. During a battle
   // the request stays visible while the lobby code is behind the disclosure.
+  const nameHint = code
+    ? 'Enter your name to join.'
+    : retryCode
+      ? 'Enter your name and code to retry.'
+      : '';
   const nameField = `<label for="name">Your Name</label>
-<input id="name" name="name" form="entry" autocomplete="nickname" required maxlength="64"${focusName ? ' autofocus' : ''}${code ? ' aria-describedby="required"' : ''}>
-${code ? '<p id="required" class="hint required">Enter your name to join.</p>' : ''}`;
-  const ask = `<button type="submit" form="entry" formaction="${ASK_TO_JOIN}" formnovalidate>${started ? 'Request My Seat' : 'Ask to Join'}</button>`;
+<input id="name" name="name" form="entry" autocomplete="nickname" required maxlength="64"${focusName ? ' autofocus' : ''}${nameHint ? ' aria-describedby="required"' : ''}>
+${nameHint ? `<p id="required" class="hint required">${nameHint}</p>` : ''}`;
+  const introduction =
+    !problem && !code
+      ? '<p id="intro">Enter your name. Use an invitation code or ask the host.</p>'
+      : '';
+  const ask = `<button type="submit" form="entry" formaction="${ASK_TO_JOIN}" formnovalidate${started ? '' : ` aria-describedby="${introduction ? 'intro ' : ''}returning"`}>${started ? 'Request My Seat' : 'Ask to Join'}</button>`;
+  const input = `<input id="code" name="code"${retryCode ? ' class="retry"' : ''} autocomplete="off" autocapitalize="characters" required maxlength="16" ${codeAttributes} aria-describedby="${codeError ? 'problem ' : ''}code-hint"${codeError ? ' aria-invalid="true" autofocus' : ''}>`;
+  const codeField = code
+    ? `<span class="scan">${input}<span aria-hidden="true">${code.slice(0, 4)} ${code.slice(4)}</span></span>`
+    : input;
   const form = `<form method="post" action="${returnMatchId ? RETURN_TO_GAME : '/door'}" id="entry"${problem && !started ? ' aria-describedby="problem"' : ''}>
 ${returnMatchId ? `<input type="hidden" name="returnMatchId" value="${encodeURIComponent(returnMatchId)}">` : ''}
-${started || codeError ? '' : nameField}
+${started ? '' : nameField}
 <label for="code">Invitation Code</label>
-<input id="code" name="code" autocomplete="off" autocapitalize="characters" required maxlength="16" ${codeAttributes} aria-describedby="${codeError ? 'problem ' : ''}code-hint"${codeError ? ' aria-invalid="true" autofocus' : ''}>
+${codeField}
 ${codeError ? alert : ''}
 <p id="code-hint" class="hint">${codeHint}${started || code ? '' : ' Leave blank for Ask to Join.'}</p>
-${codeError ? nameField : ''}
-<button type="submit">${started ? 'Join Open Lobby' : 'Join Game With Code'}</button>
-${started ? '' : ask}
+<button type="submit"${nameHint ? ' aria-describedby="required"' : ''}>${started ? 'Join Open Lobby' : 'Join Game With Code'}</button>
+${started ? '' : ask + RETURN_HELP}
 </form>`;
   if (started) {
     return writePage(
@@ -138,19 +154,13 @@ ${ask}
 ${form}</details>`,
     );
   }
-  const introduction =
-    !problem && !code
-      ? `<p>Enter your name. Use an invitation code or ask the host.</p>
-${RETURN_HELP}`
-      : '';
   writePage(
     res,
     status,
     `<h1>Join a Game</h1>
 ${codeError ? '' : alert}
 ${introduction}
-${form}
-${introduction ? '' : RETURN_HELP}`,
+${form}`,
   );
 }
 
@@ -182,9 +192,12 @@ export function writeBookmarkChoice(
     res,
     status,
     `<h1>Check the Battle</h1>
-<p>Ask the host to confirm which battle is open. If it’s a different battle, close this page and ask for a new link.</p>
-<p><strong>Continue only if the host confirms this is your battle.</strong></p>
-<a href="${confirmedPage}">Open the Current Game</a>`,
+<p><strong>Confirm the battle with the host.</strong></p>
+<p>Different battle or unsure? Close this tab and ask for a new link.</p>
+<div class="alternative choice">
+<p>Continue only if it matches.</p>
+<a href="${confirmedPage}">Open the Current Game</a>
+</div>`,
   );
 }
 

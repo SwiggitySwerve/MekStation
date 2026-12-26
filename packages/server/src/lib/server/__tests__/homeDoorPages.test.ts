@@ -33,8 +33,11 @@ function expectPrimary(action: Element): void {
   expect(style.color).toBe('rgb(7, 18, 28)');
 }
 
+const codeAction = 'button:not([formaction])';
+const askAction = 'button[formaction]';
+
 function expectIncomplete(form: HTMLFormElement): void {
-  const submit = form.querySelector('button:not([formaction])')!;
+  const submit = form.querySelector(codeAction)!;
   expect(form.checkValidity()).toBe(false);
   expect(submit).toBeEnabled();
   expect(getComputedStyle(submit).backgroundColor).toBe('rgba(0, 0, 0, 0)');
@@ -49,7 +52,12 @@ it('gives the code form a touch-sized primary action without changing submission
   const code = form.querySelector<HTMLInputElement>('#code')!;
   expect(code.value).toBe('ABCD1234');
   expect(getComputedStyle(code).fontFamily).toMatch(/monospace/);
-  expect(getComputedStyle(code).backgroundPosition).toContain('4ch');
+  const preview = code.nextElementSibling!;
+  expect(preview).toHaveAttribute('aria-hidden', 'true');
+  expect(preview).toHaveTextContent(/^ABCD 1234$/);
+  expect(getComputedStyle(preview).display).toBe('flex');
+  expect(getComputedStyle(preview).pointerEvents).toBe('none');
+  expect(code).toHaveAccessibleName('Invitation Code');
   expect(form.querySelectorAll('[name="code"]')).toHaveLength(1);
   expect(getComputedStyle(form.querySelector('label[for="name"]')!).color).toBe(
     'rgb(251, 191, 36)',
@@ -68,6 +76,8 @@ it('gives the code form a touch-sized primary action without changing submission
   );
   const submit = form.querySelector('button[type="submit"]')!;
   expectIncomplete(form);
+  expect(getComputedStyle(submit).borderColor).toBe('rgb(251, 191, 36)');
+  expect(submit).toHaveAccessibleDescription(/Enter your name/);
   form.querySelector('input[name="name"]')!.setAttribute('value', 'Robin');
   expect(form.checkValidity()).toBe(true);
   expect(getComputedStyle(form.querySelector('#required')!).display).toBe(
@@ -77,19 +87,33 @@ it('gives the code form a touch-sized primary action without changing submission
   expect(
     getComputedStyle(form.querySelector('label[for="name"]')!).color,
   ).not.toBe('rgb(251, 191, 36)');
-  expect(
-    getComputedStyle(form.querySelector('button[formaction]')!).backgroundColor,
-  ).toBe('rgba(0, 0, 0, 0)');
+  expect(getComputedStyle(form.querySelector(askAction)!).backgroundColor).toBe(
+    'rgba(0, 0, 0, 0)',
+  );
 });
 
-it('explains both paths before the fields and offers recovery without guessing why', () => {
+it('uses only the editable field when a guest clears the scanned invitation', () => {
+  show((res) => writeEntryPage(res, 200, '', 'ABCD1234', 'battle-A'));
+  const form = document.querySelector('form')!;
+  const code = form.querySelector<HTMLInputElement>('#code')!;
+  form.querySelector('#name')!.setAttribute('value', 'Robin');
+  code.focus();
+  expect(getComputedStyle(code.nextElementSibling!).display).toBe('none');
+  code.setAttribute('value', '');
+  code.blur();
+  expect(getComputedStyle(code.nextElementSibling!).display).toBe('none');
+  expect(new FormData(form).get('code')).toBe('');
+  expect(new FormData(form).get('returnMatchId')).toBe('battle-A');
+  expectIncomplete(form);
+  expectPrimary(form.querySelector(askAction)!);
+});
+
+it('puts the name first and ties conditional seat help to Ask to Join', () => {
   show((res) => writeEntryPage(res, 200));
   expect(document.querySelector('main')!.textContent).toMatch(
-    /Enter your name[\s\S]+invitation code[\s\S]+ask the host[\s\S]+Returning\?[\s\S]+Your Name[\s\S]+Invitation Code/,
+    /Enter your name[\s\S]+invitation code[\s\S]+ask the host[\s\S]+Your Name[\s\S]+Invitation Code[\s\S]+Ask to Join[\s\S]+Returning\?/,
   );
-  expect(document.body).toHaveTextContent(
-    /if your seat didn’t open.*device that controls it/i,
-  );
+  expect(document.body).toHaveTextContent(/Returning.*device with your seat/i);
   expect(document.body).toHaveTextContent(/Ask to Join to request a move/i);
   expect(document.body).not.toHaveTextContent(
     /browser you joined with|switched devices|revoked/i,
@@ -111,12 +135,20 @@ it('explains both paths before the fields and offers recovery without guessing w
   );
 });
 
-it('puts seat recovery before the form even when the game is selected', () => {
+it('points to a name-only request without inferring who holds the selected seat', () => {
   show((res) => writeEntryPage(res, 200, '', '', 'battle-A'));
   const form = document.querySelector('form')!;
-  expect(form.previousElementSibling).toHaveTextContent(
+  const ask = form.querySelector(askAction)!;
+  expect(ask.nextElementSibling).toHaveTextContent(
     /Returning.*Ask to Join.*request a move/i,
   );
+  expect(ask).toHaveAccessibleDescription(
+    /name.*Returning.*device with your seat/i,
+  );
+  expect(getComputedStyle(ask).borderColor).toBe('rgb(251, 191, 36)');
+  expect(getComputedStyle(ask).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+  const join = form.querySelector(codeAction)!;
+  expect(getComputedStyle(join).borderColor).not.toBe('rgb(251, 191, 36)');
   expect(new FormData(form).get('returnMatchId')).toBe('battle-A');
   expect(form).toHaveAttribute('action', '/door/return');
   expect(document.body).not.toHaveTextContent(
@@ -168,38 +200,44 @@ it('explains a stopped wait without attributing a decline or losing the game', (
     /declined|expired|switched devices|browser you joined with/i,
   );
   expect(document.querySelector('meta[http-equiv="refresh"]')).toBeNull();
-  expect(document.querySelector('a')).toHaveAccessibleName(
-    'Back to Join Options',
-  );
-  expect(document.querySelector('a')).toHaveAttribute(
-    'href',
-    '/?game=battle-A',
-  );
-});
-
-it('helps a guest check a bookmark before going ahead', () => {
-  expect(show((res) => writeBookmarkChoice(res, confirmed))).toBe(409);
-  expect(document.querySelector('h1')?.textContent).toBe('Check the Battle');
-  expect(document.querySelector('meta[http-equiv="refresh"], form')).toBeNull();
-  expect(document.querySelectorAll('a')).toHaveLength(1);
-  expect(document.querySelector('h1 + p')).toHaveTextContent(
-    /^Ask the host to confirm/i,
-  );
-  expect(document.body.textContent).toMatch(/different battle[\s\S]+new link/);
-  expect(document.querySelector('a')?.previousElementSibling).toHaveTextContent(
-    /only if the host confirms/i,
-  );
-  expect(document.querySelector('a')?.textContent).toBe(
-    'Open the Current Game',
-  );
+  const link = document.querySelector('a');
+  expect(link).toHaveAccessibleName('Back to Join Options');
+  expect(link).toHaveAttribute('href', '/?game=battle-A');
 });
 
 it.each([
-  [
-    'bookmark choice',
-    (res: ServerResponse) => writeBookmarkChoice(res, confirmed),
-    confirmed,
-  ],
+  [undefined, confirmed],
+  [403, '/?game=battle-A'],
+  [412, '/?game=battle-B'],
+] as const)(
+  'offers one explicit choice and a quiet exit for %s → %s',
+  (status, target) => {
+    const result = show((res) => writeBookmarkChoice(res, target, status));
+    expect(result).toBe(status ?? 409);
+    expect(document.querySelector('h1')?.textContent).toBe('Check the Battle');
+    expect(
+      document.querySelector('meta[http-equiv="refresh"], form, [autofocus]'),
+    ).toBeNull();
+    expect(document.querySelectorAll('a')).toHaveLength(1);
+    expect(document.querySelector('h1 + p')).toHaveTextContent(
+      /^Confirm the battle with the host\.$/,
+    );
+    expect(document.body.textContent?.match(/confirm/gi)).toHaveLength(1);
+    expect(document.body).toHaveTextContent(
+      /different battle.*unsure.*close this tab.*new link/i,
+    );
+    const link = document.querySelector('a')!;
+    expect(link.previousElementSibling).toHaveTextContent(
+      /only if it matches/i,
+    );
+    expect(link).toHaveAccessibleName('Open the Current Game');
+    expect(link).toHaveAttribute('href', target);
+    expect(getComputedStyle(link).minHeight).toBe('44px');
+    expect(getComputedStyle(link).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+  },
+);
+
+it.each([
   ['refusal', writeRefusal, '/'],
   ['welcome', writeWayIn, '/'],
 ] as const)(
@@ -231,21 +269,27 @@ it('puts a rejected code beside its correction and preserves the selected game',
   const alert = document.querySelector('[role="alert"]')!;
   const code = document.querySelector('#code')!;
   expect(code.nextElementSibling).toBe(alert);
-  expect(document.querySelector('main p')).toBe(alert);
+  expect(
+    document.querySelector('form input:not([type="hidden"])'),
+  ).toHaveAccessibleName('Your Name');
+  expect(alert).toHaveTextContent(/That code is not right.*8 characters/i);
   expect(alert.nextElementSibling).toHaveTextContent(
-    /Check.*8-character invitation code.*host.*Home Network/i,
+    /host.*Home Network.*Leave blank/i,
   );
-  expect(alert.nextElementSibling).toHaveTextContent(/Home Network/);
   expectIncomplete(document.querySelector('form')!);
   expect(code).toHaveAttribute('aria-invalid', 'true');
   expect(code).toHaveAttribute('autofocus');
   expect(document.querySelectorAll('[autofocus]')).toHaveLength(1);
   const form = document.querySelector('form')!;
-  const ask = form.querySelector('button[formaction]')!;
+  const ask = form.querySelector(askAction)!;
+  const retry = form.querySelector(codeAction)!;
+  expect(getComputedStyle(retry).borderColor).toBe('rgb(251, 191, 36)');
+  expect(retry).toHaveAccessibleDescription(/name.*code/i);
+  expect(getComputedStyle(ask).borderColor).not.toBe('rgb(251, 191, 36)');
   form.querySelector('#name')!.setAttribute('value', 'Robin');
   expectPrimary(ask);
   code.setAttribute('value', 'ABCD1234');
-  expectPrimary(form.querySelector('button:not([formaction])')!);
+  expectPrimary(form.querySelector(codeAction)!);
   expect(getComputedStyle(ask).backgroundColor).toBe('rgba(0, 0, 0, 0)');
   expect(code).toHaveAccessibleDescription(
     /That code is not right.*Home Network/,
@@ -255,11 +299,21 @@ it('puts a rejected code beside its correction and preserves the selected game',
     '/door/return',
   );
   expect(document.querySelector('form')).toHaveAccessibleDescription(
-    'That code is not right.',
+    /That code is not right.*8 characters/i,
   );
   expect(document.querySelector('input[name="returnMatchId"]')).toHaveValue(
     'a',
   );
+});
+
+it('keeps the closed-door notice distinct from a fixable invitation', () => {
+  const closed = 'The door is now closed. Ask the host.';
+  show((res) => writeEntryPage(res, 401, closed, '', 'battle-A'));
+  expect(document.querySelector('[role="alert"]')?.textContent).toBe(closed);
+  expect(document.body).not.toHaveTextContent(/to retry|check all 8/i);
+  expect(document.querySelector('form')).toHaveAccessibleDescription(closed);
+  const join = document.querySelector(codeAction)!;
+  expect(getComputedStyle(join).borderColor).not.toBe('rgb(251, 191, 36)');
 });
 
 it('leads with a retry problem without repeating the normal invitation instructions', () => {
@@ -301,9 +355,7 @@ it.each([undefined, 'a'])(
     );
     const form = document.querySelector('form')!;
     expect(form.closest('details:not([open])')).not.toBeNull();
-    expect(form.querySelector('button:not([formaction])')).toHaveTextContent(
-      'Join Open Lobby',
-    );
+    expect(form.querySelector(codeAction)).toHaveTextContent('Join Open Lobby');
     expectIncomplete(form);
     expect(form.querySelector('[autofocus]')).toBeNull();
     expect(form.getAttribute('action')).toBe(match ? '/door/return' : '/door');
@@ -323,7 +375,7 @@ it.each([undefined, 'a'])(
     expect(name).toHaveAccessibleName('Your Name');
     name.value = 'Robin';
     expect(new FormData(form).get('name')).toBe('Robin');
-    const lobby = form.querySelector('button:not([formaction])')!;
+    const lobby = form.querySelector(codeAction)!;
     const details = document.querySelector('details')!;
     details.open = true;
     expectPrimary(ask);
@@ -349,7 +401,7 @@ it('allows a name-only request for the same game as the code form', () => {
   );
   const form = ask.closest('form')!;
   expect(getComputedStyle(ask).backgroundColor).not.toBe('rgb(251, 191, 36)');
-  const join = form.querySelector('button:not([formaction])')!;
+  const join = form.querySelector(codeAction)!;
   expect(join).toHaveAccessibleName('Join Game With Code');
   const code = form.querySelector<HTMLInputElement>('#code')!;
   form.querySelector<HTMLInputElement>('#name')!.setAttribute('value', 'Robin');
