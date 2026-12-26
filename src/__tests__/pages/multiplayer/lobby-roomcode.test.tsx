@@ -407,11 +407,27 @@ describe('Multiplayer lobby page — surface swap on status', () => {
         return real(...args);
       }) as typeof fetch;
       render(<LobbyPage />);
-      await screen.findByText(/Your identity could not be read/);
+      const message =
+        'Your identity could not be read. Check that MekStation is running.';
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(message);
+      const retry = screen.getByRole('button', { name: 'Try Again' });
+      expect(alert.compareDocumentPosition(retry)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      expect(retry).toHaveAccessibleDescription(message);
       expect(screen.queryByLabelText('Vault Password')).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Connect to Lobby' }),
+      ).toBeNull();
+      expect(screen.getByText('Preview')).toBeVisible();
+      await act(async () => fireEvent.click(retry));
+      expect(screen.getByRole('alert')).toHaveTextContent(message);
+      expect(mints()).toBe(0);
       global.fetch = real;
-      fireEvent.click(screen.getByRole('button', { name: 'Connect to Lobby' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
       await screen.findByTestId('match-setup');
+      expect(mints()).toBe(1);
     });
     it('can retry after a restored sign-in is refused before the password setting is known', async () => {
       rememberSignIn();

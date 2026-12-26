@@ -11,7 +11,13 @@
  */
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useCallback, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
 
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 
@@ -94,6 +100,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
   const passwordField = useRef<HTMLInputElement>(null);
   /** The path of the lobby that is opening, if any. */
   const openingLobby = useRef<string | null>(null);
+  const [createdRoom, setCreatedRoom] = useState<string | null>(null);
   const [busy, setBusy] = useState<Step | null>(null);
   const [failure, setFailure] = useState<{
     readonly step: Step;
@@ -101,6 +108,9 @@ export default function MultiplayerHubPage(): React.ReactElement {
   } | null>(null);
   const errorOf = (step: Step): string | null =>
     failure?.step === step ? failure.reason : null;
+
+  const waitingForSignIn =
+    !tokenState && !asksPassword && !problem && !errorOf('auth');
 
   /**
    * Runs a step, signing in first when needed. A failure is shown at the step
@@ -173,6 +183,33 @@ export default function MultiplayerHubPage(): React.ReactElement {
     }
   }
 
+  // Creation and a rename's replacement sign-in can finish in either order.
+  // Once the server has created a room, retry only sign-in or navigation.
+  function enterCreatedLobby(roomCode: string): void {
+    void withAuth(
+      'create',
+      tokenState ? (auth) => openLobby(roomCode, auth) : undefined,
+    );
+  }
+  const enterWhenReady = useEffectEvent(enterCreatedLobby);
+  useEffect(() => {
+    if (createdRoom && tokenState) enterWhenReady(createdRoom);
+  }, [createdRoom, tokenState]);
+
+  function handleCreate(): void {
+    if (busy === 'create' || createdRoom) return;
+    void withAuth('create', async (auth) => {
+      if (!hidesInformation(draft)) {
+        await router.push('/multiplayer/create');
+        return;
+      }
+      const result = await createMatch(draft, auth);
+      if ('refused' in result)
+        throw new Error('The server refused this match.');
+      setCreatedRoom(result.roomCode);
+    });
+  }
+
   /**
    * Submit handler for Join. Resolves the code to a matchId via the
    * invite endpoint and routes to the lobby. Resolution failures
@@ -238,7 +275,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
               href={`#${id}`}
               className={`${CONTROL_HEIGHT} text-text-theme-primary decoration-border-theme-strong hover:text-accent inline-flex items-center text-sm font-medium underline underline-offset-4`}
             >
-              {label}
+              {createdRoom && id === 'create-match' ? 'Your Lobby' : label}
             </a>
           ))}
         </nav>
@@ -319,13 +356,13 @@ export default function MultiplayerHubPage(): React.ReactElement {
         <Card>
           <section>
             <h2 id="join-match" tabIndex={-1} className={sectionHeading}>
-              Join Match
+              Join on This Computer
             </h2>
             <JoinMatchForm
               onSubmit={handleJoin}
               busy={busy === 'join'}
               error={errorOf('join')}
-              secondary={showSignIn}
+              secondary={showSignIn || !!createdRoom}
             />
           </section>
           <section className="border-border-theme-subtle mt-5 border-t pt-5">
@@ -340,31 +377,47 @@ export default function MultiplayerHubPage(): React.ReactElement {
           className="md:col-start-2 md:row-span-2 md:row-start-1"
         >
           <h2 id="create-match" tabIndex={-1} className={sectionHeading}>
-            Create Match
+            {createdRoom ? 'Your Lobby' : 'Create Match'}
           </h2>
-          <p className="text-text-theme-secondary mb-4 text-sm">
-            Set the rules, then invite players to your lobby.
-          </p>
-          <CreateMatchForm
-            draft={draft}
-            onChange={updateMatchDraft}
-            onSubmit={() =>
-              void withAuth('create', async (auth) => {
-                if (!hidesInformation(draft)) {
-                  await router.push('/multiplayer/create');
-                  return;
-                }
-                const result = await createMatch(draft, auth);
-                if ('refused' in result)
-                  throw new Error('The server refused this match.');
-                await openLobby(result.roomCode, currentAuth(auth));
-              })
-            }
-            busy={busy === 'create'}
-            error={errorOf('create')}
-            defaultName={tokenState?.displayName}
-            secondary
-          />
+          {createdRoom ? (
+            <div className="space-y-4">
+              <p
+                id="created-room"
+                className="text-text-theme-secondary text-sm"
+              >
+                Your match is ready. Room code <strong>{createdRoom}</strong>.
+              </p>
+              <Notice>{errorOf('create')}</Notice>
+              <Button
+                variant={showSignIn ? 'secondary' : 'primary'}
+                fullWidth
+                aria-describedby="created-room"
+                disabled={waitingForSignIn || busy === 'create'}
+                onClick={() => enterCreatedLobby(createdRoom)}
+              >
+                {waitingForSignIn
+                  ? 'Signing In…'
+                  : busy === 'create'
+                    ? 'Opening…'
+                    : 'Open Lobby'}
+              </Button>
+            </div>
+          ) : (
+            <>
+              <p className="text-text-theme-secondary mb-4 text-sm">
+                Set the rules, then invite players to your lobby.
+              </p>
+              <CreateMatchForm
+                draft={draft}
+                onChange={updateMatchDraft}
+                onSubmit={handleCreate}
+                busy={busy === 'create'}
+                error={errorOf('create')}
+                defaultName={tokenState?.displayName}
+                secondary
+              />
+            </>
+          )}
         </Card>
         <div className="grid gap-6">
           <Card as="section">

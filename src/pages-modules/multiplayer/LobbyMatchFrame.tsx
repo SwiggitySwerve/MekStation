@@ -66,6 +66,7 @@ export function MatchSignIn({
   asksPassword,
   reason,
   action,
+  retryIdentity,
   problem,
   onSignIn,
 }: {
@@ -76,6 +77,8 @@ export function MatchSignIn({
   /** Why a password is asked for. */
   readonly reason: string;
   readonly action: string;
+  /** The lobby could not check whether this player has a password. */
+  readonly retryIdentity?: boolean;
   readonly problem: string | null;
   /** Its failure is shown here. */
   readonly onSignIn: (password: string) => Promise<void>;
@@ -85,7 +88,9 @@ export function MatchSignIn({
   const [failure, setFailure] = useState<string | null>(null);
   const reasonId = useId();
   const showPassword = asksPassword && !lacksPassword;
-  const describedBy = showPassword ? reasonId : undefined;
+  const issue = failure ?? problem;
+  const describedBy =
+    showPassword || (retryIdentity && issue) ? reasonId : undefined;
   return (
     <div className="text-text-theme-primary mx-auto max-w-md px-4 pt-4 pb-8 md:pt-8">
       <MatchPageHeader title={title}>{children}</MatchPageHeader>
@@ -114,6 +119,13 @@ export function MatchSignIn({
             </p>
           </>
         )}
+        {retryIdentity && issue && (
+          <Notice>
+            <span id={reasonId}>
+              {issue.replace(/, then try again\.$/, '.')}
+            </span>
+          </Notice>
+        )}
         <Button
           type="submit"
           aria-describedby={describedBy}
@@ -122,9 +134,9 @@ export function MatchSignIn({
           className="mt-4"
           disabled={showPassword && !password}
         >
-          {action}
+          {retryIdentity ? 'Try Again' : action}
         </Button>
-        <Notice className="mt-2">{failure ?? problem}</Notice>
+        {!retryIdentity && <Notice className="mt-2">{issue}</Notice>}
       </form>
     </div>
   );

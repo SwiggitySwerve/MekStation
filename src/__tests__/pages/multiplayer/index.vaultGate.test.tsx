@@ -241,6 +241,108 @@ describe('MultiplayerHubPage without a password', () => {
     },
   );
 
+  describe('a rename while creating a hidden match', () => {
+    const create = 'POST /api/multiplayer/matches';
+    const signIn = 'POST /api/multiplayer/auth/token';
+    const renamed = { token: 'new', playerId: 'p1', displayName: 'Rook' };
+    const creates = () => asked.filter((request) => request === create);
+
+    beforeEach(() => {
+      router.push.mockClear();
+      window.sessionStorage.clear();
+      updateMatchDraft({ ...NEW_MATCH_DRAFT, hiddenInformation: 'identified' });
+      answers[create] = [201, { roomCode: 'ROOM02', matchId: 'match-a' }];
+    });
+    afterEach(() => {
+      act(() => updateMatchDraft({ hiddenInformation: undefined }));
+      window.sessionStorage.clear();
+    });
+
+    async function startBoth(refuseSignIn = false) {
+      render(<MultiplayerHubPage />);
+      await screen.findByTestId('match-history');
+      const post = Promise.withResolvers<void>();
+      const token = Promise.withResolvers<void>();
+      const real = global.fetch;
+      global.fetch = jest.fn(async (...args: Parameters<typeof fetch>) => {
+        const response = await real(...args);
+        if (args[0] === '/api/multiplayer/matches') await post.promise;
+        if (args[0] === '/api/multiplayer/auth/token') await token.promise;
+        return response;
+      }) as typeof fetch;
+      fireEvent.click(screen.getByText('Submit Form'));
+      await waitFor(() => expect(creates()).toHaveLength(1));
+      answers['GET /api/vault/identity'] = [
+        200,
+        {
+          hasIdentity: true,
+          publicIdentity: { ...PUBLIC, displayName: 'Rook' },
+          hasPassword: false,
+        },
+      ];
+      answers[signIn] = refuseSignIn
+        ? [503, { error: 'Service unavailable' }]
+        : [200, renamed];
+      fireEvent.click(screen.getByRole('button', { name: 'Change Name' }));
+      fireEvent.change(screen.getByLabelText('Your Name'), {
+        target: { value: 'Rook' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save Name' }));
+      await waitFor(() =>
+        expect(asked.filter((request) => request === signIn)).toHaveLength(2),
+      );
+      return { post, token };
+    }
+
+    it.each(['post', 'token'] as const)(
+      'opens the created lobby once as the renamed player when the %s arrives first',
+      async (first) => {
+        const requests = await startBoth();
+        await act(async () => requests[first].resolve());
+        expect(router.push).not.toHaveBeenCalled();
+        if (first === 'post') {
+          expect(screen.getByText(/ROOM02/)).toBeVisible();
+          expect(screen.queryByText('Submit Form')).toBeNull();
+          expect(
+            screen.queryByRole('button', { name: 'Open Lobby' }),
+          ).toBeNull();
+        }
+        await act(async () =>
+          requests[first === 'post' ? 'token' : 'post'].resolve(),
+        );
+        expect(router.push).toHaveBeenCalledTimes(1);
+        expect(router.push).toHaveBeenCalledWith(LOBBY);
+        expect(readMultiplayerToken('ROOM02')?.state).toMatchObject({
+          displayName: 'Rook',
+          wireToken: 'new',
+        });
+        expect(creates()).toHaveLength(1);
+      },
+    );
+
+    it('retries sign-in and navigation without creating another match', async () => {
+      const { post, token } = await startBoth(true);
+      await act(async () => post.resolve());
+      await act(async () => token.resolve());
+      await screen.findByText(/Service unavailable/);
+      expect(router.push).not.toHaveBeenCalled();
+      expect(screen.queryByText('Submit Form')).toBeNull();
+      expect(screen.getByText(/ROOM02/)).toBeVisible();
+      const open = () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Open Lobby' }));
+      await act(async () => open());
+      expect(router.push).not.toHaveBeenCalled();
+      answers[signIn] = [200, renamed];
+      router.push.mockRejectedValueOnce(new Error('Navigation failed'));
+      await act(async () => open());
+      await screen.findByText(/Navigation failed/);
+      await act(async () => open());
+      expect(router.push.mock.calls).toEqual([[LOBBY], [LOBBY]]);
+      expect(creates()).toHaveLength(1);
+      expect(readMultiplayerToken('ROOM02')?.state.wireToken).toBe('new');
+    });
+  });
+
   it('refreshes a cached password prompt on focus after removal elsewhere', async () => {
     protectIdentity();
     answers['GET /api/vault/identity'] = [
@@ -258,6 +360,24 @@ describe('MultiplayerHubPage without a password', () => {
       'POST /api/multiplayer/auth/token',
     ]);
   });
+  it('keeps renaming secondary and cancels without submitting a new name', async () => {
+    render(<MultiplayerHubPage />);
+    await screen.findByTestId('match-history');
+    asked.length = 0;
+    fireEvent.click(screen.getByRole('button', { name: 'Change Name' }));
+    fireEvent.change(screen.getByLabelText('Your Name'), {
+      target: { value: 'Discard this name' },
+    });
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(cancel).toHaveAttribute('type', 'button');
+    const save = screen.getByRole('button', { name: 'Save Name' });
+    expect(save).toHaveAttribute('type', 'submit');
+    expect(save).not.toHaveClass('bg-accent');
+    fireEvent.click(cancel);
+    expect(screen.getByRole('button', { name: 'Change Name' })).toHaveFocus();
+    expect(asked).toEqual([]);
+  });
+
   it('signs in again under a new name', async () => {
     render(<MultiplayerHubPage />);
     await screen.findByTestId('match-history');
@@ -411,7 +531,7 @@ describe('MultiplayerHubPage vault gate', () => {
       fogDetail: 'identified',
     });
     expect(body.unitBootstrap).toBeUndefined();
-    updateMatchDraft({ hiddenInformation: undefined });
+    act(() => updateMatchDraft({ hiddenInformation: undefined }));
   });
 
   it.each([
