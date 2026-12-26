@@ -9,6 +9,7 @@ import { atlasDishCuts } from './atlasDishCuts';
 import { clintHipCrownCuts } from './clintHipCrownCuts';
 import { cyclopsCuts } from './cyclopsCuts';
 import { dervishTorsoCuts } from './dervishTorsoCuts';
+import { hunchbackArmSeats, hunchbackCuts } from './hunchbackCuts';
 import { jagermechTorsoCuts } from './jagermechTorsoCuts';
 import { jagermechWaistTrim } from './jagermechWaistTrim';
 import { jennerArmCuts } from './jennerArmCuts';
@@ -69,10 +70,11 @@ export function finalizeLimbCuts(
     jagermechWaistTrim,
     dervishTorsoCuts,
     cyclopsCuts,
+    hunchbackCuts,
   ])
     cuts = adjust(table.chassisId, surfaces, cuts);
   if (cuts === original) return { table, sectionIssues, adjustedCuts };
-  const final = { ...table, sectionCuts: cuts };
+  const final = hunchbackArmSeats({ ...table, sectionCuts: cuts });
   const changed = new Set(adjustedCuts);
   for (const cut of cuts) if (!original.includes(cut)) changed.add(cut.section);
   for (const cut of original) if (!cuts.includes(cut)) changed.add(cut.section);

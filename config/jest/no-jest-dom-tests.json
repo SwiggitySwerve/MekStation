@@ -3102,6 +3102,7 @@
   "scripts/miniatures/__tests__/galleryHermesIIHardware.test.ts",
   "scripts/miniatures/__tests__/galleryHipAndCrest.test.ts",
   "scripts/miniatures/__tests__/galleryHipTops.test.ts",
+  "scripts/miniatures/__tests__/galleryHunchbackGuns.test.ts",
   "scripts/miniatures/__tests__/galleryInputs.test.ts",
   "scripts/miniatures/__tests__/galleryInsetArrays.test.ts",
   "scripts/miniatures/__tests__/galleryInsetRacks.test.ts",

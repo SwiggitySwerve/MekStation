@@ -51,6 +51,11 @@
     ],
     "why": "The four wrist guns come off leaving recesses with closed backs, and the torso launchers have nothing to remove because the print shows their doors closed."
   },
+  "hunchback-hbk-4g": {
+    "sourceHash": "c2dfeb8e297ecb29e6b83df501f9710d7361e28cca7e7c3da98b293abf071ed8",
+    "notes": ["strip-unlabeled:hunchback-original", "strip-paired:0/4"],
+    "why": "The Hunchback is built without guns. The cannon housing and both forearm trays end in flat closed faces, so there is no barrel to remove."
+  },
   "jagermech-jm6-s": {
     "sourceHash": "e0143843e027020120e3c31262db4f57f4c93ea54db325c37439e75ae62eead9",
     "notes": [

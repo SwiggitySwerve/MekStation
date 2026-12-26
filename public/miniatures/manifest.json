@@ -1227,6 +1227,13 @@
       "listing": "https://www.thingiverse.com/thing:3967995",
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "note": "Daniel Graham (Dridge) describes this Hornet as a scratch build in Microsoft 3D Builder. Converted from the complete 10 mm print."
+    },
+    "hunchback-original": {
+      "title": "Hunchback (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model built in code for MekStation."
     }
   },
   "bodies": [
@@ -8405,6 +8412,59 @@
           "thumbnail": {
             "sha256": "587536447053a29beb51ba1cf20d963953bf577672a2614db13213dd2ef78688",
             "bytes": 14570
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "hunchback-hbk-4g",
+      "chassis": "Hunchback",
+      "tonnage": 50,
+      "variantIds": [
+        "hunchback-c",
+        "hunchback-hbk-4g",
+        "hunchback-hbk-4h",
+        "hunchback-hbk-4j",
+        "hunchback-hbk-4n",
+        "hunchback-hbk-4p",
+        "hunchback-hbk-4sp",
+        "hunchback-hbk-5h",
+        "hunchback-hbk-5m",
+        "hunchback-hbk-5n",
+        "hunchback-hbk-5p",
+        "hunchback-hbk-5s",
+        "hunchback-hbk-5sg",
+        "hunchback-hbk-5ss",
+        "hunchback-hbk-6n",
+        "hunchback-hbk-6p",
+        "hunchback-hbk-6s",
+        "hunchback-hbk-7r",
+        "hunchback-hbk-7s",
+        "hunchback-hbk-7x-4",
+        "hunchback-hbk-lgn-pin-anastasia",
+        "hunchback-hbk-lgn-pin-drizella"
+      ],
+      "defaultModel": "hunchback-original",
+      "models": [
+        {
+          "id": "hunchback-original",
+          "name": "Original",
+          "source": "hunchback-original",
+          "original": "Hunchback-HBK-4G.stl",
+          "sourceHash": "c2dfeb8e297ecb29e6b83df501f9710d7361e28cca7e7c3da98b293abf071ed8",
+          "board": {
+            "sha256": "7fbd087faa06dda38bac51574b71e153c45b370145cf166f5a881b9127d9af7e",
+            "bytes": 455964,
+            "triangles": 8854
+          },
+          "studio": {
+            "sha256": "7e7721421b2a32182b8577036383e487ad1d421b0010c87ed97e01b151fb257c",
+            "bytes": 1514120,
+            "triangles": 42128
+          },
+          "thumbnail": {
+            "sha256": "e63f17f3ee8e5c9ddefb7ae88dec996d63816dd1c01e866c6313af6aedc7928d",
+            "bytes": 13662
           }
         }
       ]

@@ -187,6 +187,7 @@
   "scripts/miniatures/__tests__/galleryHeldWeapon.test.ts": 1030,
   "scripts/miniatures/__tests__/galleryHermesIIHardware.test.ts": 19360,
   "scripts/miniatures/__tests__/galleryHipTops.test.ts": 4810,
+  "scripts/miniatures/__tests__/galleryHunchbackGuns.test.ts": 31000,
   "scripts/miniatures/__tests__/galleryInputs.test.ts": 1790,
   "scripts/miniatures/__tests__/galleryInsetRacks.test.ts": 870,
   "scripts/miniatures/__tests__/galleryJagermechGuns.test.ts": 8400,

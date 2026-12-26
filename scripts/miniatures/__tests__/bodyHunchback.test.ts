@@ -52,7 +52,22 @@ describe('Hunchback body', () => {
   it('carries the housing on its right and scope, slots and drum on its left', () => {
     for (const { name, mesh: of } of parts) {
       const side = /^r[tal]-/.test(name) ? 1 : /^l[tal]-/.test(name) ? -1 : 0;
-      if (side) expect(middle(of)[0] * side).toBeGreaterThan(0);
+      if (side) expect([name, middle(of)[0] * side > 0]).toEqual([name, true]);
+    }
+    // Each one-sided part exists once, on this side, and has no twin.
+    for (const [name, twin, side] of [
+      ['rt-mouth', 'lt-mouth', 1],
+      ['rt-face', 'lt-face', 1],
+      ['rt-jacket-mid', 'lt-jacket-mid', 1],
+      ['rt-chin', 'lt-chin', 1],
+      ['lt-drum-2', 'rt-drum-2', -1],
+      ['lt-drum-cap', 'rt-drum-cap', -1],
+      ['lt-slot', 'rt-slot', -1],
+      ['hd-ear-plate', '', -1],
+      ['hd-scope', '', -1],
+    ] as const) {
+      expect([name, middle(meshOf(name))[0] * side > 5]).toEqual([name, true]);
+      expect(parts.filter((part) => part.name === twin)).toEqual([]);
     }
     const housing = middle(meshOf('rt-jacket-mid'));
     expect(housing[0]).toBeGreaterThan(14);
@@ -149,8 +164,19 @@ describe('Hunchback body', () => {
       expect(distance(hip, knee)).toBeCloseTo(23.4, 6);
       expect(distance(knee, ankle)).toBeCloseTo(23.4, 6);
     }
-    // The right foot leads.
-    expect(stance(1).ankle[1] - stance(-1).ankle[1]).toBeGreaterThan(30);
+  });
+
+  it('leads with the right foot and turns the hips at most ten degrees', () => {
+    const lead = middle(meshOf('rl-sole'))[1] - middle(meshOf('ll-sole'))[1];
+    expect(lead).toBeGreaterThan(35);
+    expect(lead).toBeLessThan(38);
+    // The turn, measured between the two round hip rings of the pelvis.
+    const right = middle(meshOf('ct-hip-ring-0'));
+    const left = middle(meshOf('ct-hip-ring-1'));
+    const turn =
+      (Math.atan2(right[1] - left[1], right[0] - left[0]) * 180) / Math.PI;
+    expect(Math.abs(turn)).toBeGreaterThan(3);
+    expect(Math.abs(turn)).toBeLessThanOrEqual(10);
   });
 
   it('has closed shells joined into a single body after STL rounding', () => {
