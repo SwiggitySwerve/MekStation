@@ -18,8 +18,6 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { HOME_DOOR_LINGER_MINUTES } from '@/lib/multiplayer/homeDoorStatus';
-
 import { openSqliteEvidenceReader } from './fixtures/sqliteEvidenceReader';
 import { createMatch } from './helpers/createMatch';
 import {
@@ -330,7 +328,7 @@ async function restartBattle(
     // The friend's own MekStation also finds the host again and keeps the end.
     await finishAndKeepCopy(game, join, match.matchId);
     await expect(control).toContainText(
-      `Guest access closes automatically about ${HOME_DOOR_LINGER_MINUTES} minutes after the battle ends. Turn Off closes it now.`,
+      'Guest access closes automatically about 10 minutes after the battle ends. Turn Off closes it now.',
     );
     await expect(
       control.getByRole('button', { name: 'Turn Off' }),
