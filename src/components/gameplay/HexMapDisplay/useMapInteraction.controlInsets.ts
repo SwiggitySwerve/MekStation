@@ -1,4 +1,10 @@
-import { useCallback, useLayoutEffect, useState } from 'react';
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 
 import type {
   MapGesturePreview,
@@ -37,20 +43,27 @@ export function useMapControlInsets(
     cameraLayerRef,
     viewportRect,
     viewportSize,
+    measureViewport,
+    onViewportRef,
   }: Pick<
     MapGesturePreview,
     'cameraLayerRef' | 'viewportRect' | 'viewportSize'
-  >,
+  > &
+    Partial<Pick<MapGesturePreview, 'measureViewport' | 'onViewportRef'>>,
   hasPositions: boolean,
   {
     trackControls,
     holdFitInsets,
     fitActivation: activation,
   }: IControlInsetOptions,
+  refit?: RefObject<() => void>,
 ): {
   readonly controlInsets?: readonly ViewportFrame[];
-  readonly fitInsets?: readonly ViewportFrame[];
+  /** The space the camera keeps clear, as last measured. */
+  readonly fitInsets: () => readonly ViewportFrame[] | undefined;
   readonly insetsForFit: (rect: ViewportRect) => readonly ViewportFrame[];
+  /** Measures now, for a camera about to be fitted. */
+  readonly measureControls: () => void;
 } {
   const track = hasPositions && trackControls;
   // The ranked contacts and the roll breakdown occupy the same edge.
@@ -62,60 +75,79 @@ export function useMapControlInsets(
     [activation],
   );
   const [insets, setInsets] = useState<IControlInsets>({});
+  // The measurement runs ahead of the draw it causes, and the camera is
+  // fitted to it at once. The names then see both in the same draw.
+  const latest = useRef(insets);
   const controlInsets = track ? insets.live : undefined;
-  const fitInsets = track ? insets.stable : undefined;
+  const fitInsets = useCallback(
+    () => (track ? latest.current.stable : undefined),
+    [track],
+  );
+  const measureRef = useRef<(() => void) | null>(null);
+  const measureControls = useCallback(() => measureRef.current?.(), []);
   useLayoutEffect(() => {
     const root = cameraLayerRef.current?.parentElement;
     if (!root || !track) return;
-    return observeFitInsets(root, () => {
+    const measure = () => {
       const rect = viewportRect();
       if (!rect || rect.width <= 0 || rect.height <= 0) return;
       const { insets: next, refitDetails } = measureFitFrame(root, rect);
       const hold = holdFitInsets && !refitDetails;
       const labels = measureLabelInsets(root, rect, next);
       // Re-measure on close so transient boxes never trigger a second fit.
-      setInsets((previous) => {
-        const live = sameFitInsets(previous.live, labels)
-          ? previous.live
-          : labels;
-        const key = hold ? previous.activation : frameKey(rect);
-        const stable =
-          hold ||
-          (key !== undefined && key === previous.activation) ||
-          sameFitInsets(previous.stable, next)
-            ? previous.stable
-            : next;
-        return key === previous.activation &&
-          live === previous.live &&
-          stable === previous.stable
-          ? previous
-          : { live, stable, activation: key };
-      });
-    });
+      const previous = latest.current;
+      const live = sameFitInsets(previous.live, labels)
+        ? previous.live
+        : labels;
+      const key = hold ? previous.activation : frameKey(rect);
+      const stable =
+        hold ||
+        (key !== undefined && key === previous.activation) ||
+        sameFitInsets(previous.stable, next)
+          ? previous.stable
+          : next;
+      measureViewport?.();
+      if (
+        key === previous.activation &&
+        live === previous.live &&
+        stable === previous.stable
+      )
+        return;
+      latest.current = { live, stable, activation: key };
+      setInsets(latest.current);
+      refit?.current();
+    };
+    measureRef.current = measure;
+    if (onViewportRef) onViewportRef.current = measure;
+    const stop = observeFitInsets(root, measure);
+    return () => {
+      stop();
+      measureRef.current = null;
+      if (onViewportRef) onViewportRef.current = null;
+    };
   }, [
     cameraLayerRef,
     track,
     holdFitInsets,
     viewportRect,
     viewportSize,
+    measureViewport,
+    onViewportRef,
+    refit,
     frameKey,
   ]);
 
   const insetsForFit = useCallback(
-    (rect: ViewportRect) =>
-      fitInsets &&
-      (holdFitInsets ||
-        (activation !== undefined && insets.activation === frameKey(rect)))
-        ? fitInsets
-        : measureFitInsets(cameraLayerRef.current?.parentElement, rect),
-    [
-      cameraLayerRef,
-      fitInsets,
-      holdFitInsets,
-      activation,
-      frameKey,
-      insets.activation,
-    ],
+    (rect: ViewportRect) => {
+      const stable = fitInsets();
+      return stable &&
+        (holdFitInsets ||
+          (activation !== undefined &&
+            latest.current.activation === frameKey(rect)))
+        ? stable
+        : measureFitInsets(cameraLayerRef.current?.parentElement, rect);
+    },
+    [cameraLayerRef, fitInsets, holdFitInsets, activation, frameKey],
   );
-  return { controlInsets, fitInsets, insetsForFit };
+  return { controlInsets, fitInsets, insetsForFit, measureControls };
 }

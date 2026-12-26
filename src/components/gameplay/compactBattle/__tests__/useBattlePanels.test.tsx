@@ -72,6 +72,7 @@ function Harness({ v }: { v: IGameplayLayoutViewProps }) {
           />
         )}
       </section>
+      <div data-testid="outside" onClick={p.dismiss} />
       <span data-testid="focused">{p.surface.focusedId}</span>
       <span data-testid="active">{p.surface.activeId}</span>
     </>
@@ -133,6 +134,59 @@ describe('useBattlePanels activation changes', () => {
     fireEvent.click(screen.getByText('Team'));
     act(() => rerender(<Harness v={view('a2')} />));
     expect(panel()).toHaveAttribute('data-battle-panel', 'team');
+  });
+});
+
+// Focus returns one frame after the panel closes.
+describe('useBattlePanels focus after closing', () => {
+  let frames: FrameRequestCallback[];
+  const nextFrame = () => act(() => frames.splice(0).forEach((run) => run(0)));
+  beforeEach(() => {
+    frames = [];
+    jest
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((run) => frames.push(run));
+  });
+
+  it('leaves the focus where the player moved it before that frame', () => {
+    openUnitSheet();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    screen.getByText('Elsewhere').focus();
+    nextFrame();
+    expect(screen.getByText('Elsewhere')).toHaveFocus();
+  });
+
+  it('leaves the focus in a panel opened before that frame', () => {
+    openUnitSheet();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    screen.getByText('Team').focus();
+    fireEvent.click(screen.getByText('Team'));
+    nextFrame();
+    expect(panel()).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it.each<[string, (user: ReturnType<typeof userEvent.setup>) => unknown]>([
+    ['Escape', (user) => user.keyboard('{Escape}')],
+    ['the close button', (user) => user.click(screen.getByText('Close'))],
+    ['a tap outside', (user) => user.click(screen.getByTestId('outside'))],
+  ])('returns it to the button after %s', async (_, close) => {
+    openUnitSheet();
+    await close(userEvent.setup());
+    expect(panel()).not.toHaveAttribute('data-battle-panel');
+    nextFrame();
+    expect(screen.getByText('Unit')).toHaveFocus();
+  });
+
+  it('returns it when the focused element goes with the panel', () => {
+    render(<Harness v={view('a1')} />);
+    fireEvent.click(screen.getByText('Team'));
+    const ally = screen.getByRole('button', { name: /^Focus on Marauder/ });
+    ally.focus();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(ally).not.toBeInTheDocument();
+    expect(document.body).toHaveFocus();
+    nextFrame();
+    expect(screen.getByText('Team')).toHaveFocus();
   });
 });
 

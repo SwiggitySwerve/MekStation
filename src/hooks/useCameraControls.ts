@@ -40,10 +40,6 @@ const ZOOM_KEYSTROKE_FACTOR = 1.1;
 import { HEX_WIDTH } from '@/constants/hexMap';
 
 export interface CameraControls {
-  /** Read-only current zoom. */
-  readonly zoom: number;
-  /** Read-only current pan. */
-  readonly pan: { readonly x: number; readonly y: number };
   /** Pan by a screen-space delta. Clamps to map bounds. */
   readonly panBy: (dx: number, dy: number) => void;
   /** Pan by exactly one hex-width in a direction. */
@@ -64,7 +60,7 @@ export interface CameraControls {
  * its interaction state in — this hook is host-agnostic.
  */
 export function useCameraControls(
-  interaction: MapInteractionState,
+  interaction: Pick<MapInteractionState, 'panBy' | 'zoomBy' | 'centerOn'>,
 ): CameraControls {
   const prefersReducedMotion = usePrefersReducedMotion();
 
@@ -112,22 +108,12 @@ export function useCameraControls(
 
   return useMemo<CameraControls>(
     () => ({
-      zoom: interaction.zoom,
-      pan: interaction.pan,
       panBy,
       panByHex,
       zoomIn,
       zoomOut,
       centerOn,
     }),
-    [
-      interaction.zoom,
-      interaction.pan,
-      panBy,
-      panByHex,
-      zoomIn,
-      zoomOut,
-      centerOn,
-    ],
+    [panBy, panByHex, zoomIn, zoomOut, centerOn],
   );
 }

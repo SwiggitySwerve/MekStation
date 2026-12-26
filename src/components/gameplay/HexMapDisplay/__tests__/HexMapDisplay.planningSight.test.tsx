@@ -81,7 +81,6 @@ describe('Sight while plotting a move', () => {
         {...props}
         waypoints={{
           legs: [leg],
-          zoom: 1,
           routeTotal: { mode: MovementType.Run, mp: 3, facing },
         }}
       />

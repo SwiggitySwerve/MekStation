@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 
 import type {
   IGameState,
@@ -30,6 +30,7 @@ import { ConcedeButton } from './ConcedeButton';
 import { DeclareResultControl } from './DeclareResultControl';
 import { FoggedContactPanel } from './FoggedContactPanel';
 import { HotkeyHelpOverlay, HotkeyHintBadge } from './help/HotkeyHelpOverlay';
+import { MapCameraContext } from './HexMapDisplay/TabletopContext';
 import { Minimap } from './minimap/Minimap';
 import { pilotDisplayName } from './pilotDisplayName';
 import { RecordSheetDisplay } from './RecordSheetDisplay';
@@ -124,10 +125,6 @@ interface MapOverlayChildrenProps {
   readonly mapTools?: React.ReactNode;
   readonly mapRadius: number;
   readonly tokens: Parameters<typeof Minimap>[0]['tokens'];
-  readonly camera: {
-    readonly zoom: number;
-    readonly pan: { readonly x: number; readonly y: number };
-  };
   readonly onCenterAt: (world: { x: number; y: number }) => void;
   readonly onDragPan: (worldDelta: { x: number; y: number }) => void;
   readonly minimapVisible: boolean;
@@ -141,7 +138,6 @@ export function MapOverlayChildren({
   mapTools,
   mapRadius,
   tokens,
-  camera,
   onCenterAt,
   onDragPan,
   minimapVisible,
@@ -150,6 +146,7 @@ export function MapOverlayChildren({
   onCloseHelp,
 }: MapOverlayChildrenProps): React.ReactElement {
   const compact = useBattleSurface() !== null;
+  const camera = useContext(MapCameraContext);
   return (
     <>
       {showTray && (

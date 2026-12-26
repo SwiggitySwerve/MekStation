@@ -24,8 +24,6 @@ import {
 
 function makeCamera(): CameraControls {
   return {
-    zoom: 1,
-    pan: { x: 0, y: 0 },
     panBy: jest.fn(),
     panByHex: jest.fn(),
     zoomIn: jest.fn(),
