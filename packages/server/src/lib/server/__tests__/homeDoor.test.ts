@@ -40,6 +40,7 @@ const LOOPBACK = {
   netmask: '255.0.0.0',
 };
 const BATTLE = { matchId: 'match-1', roomCode: 'ABC234' };
+const CONFIRMED = '/multiplayer/lobby/ABC234?game=match-1';
 
 interface IReply {
   status: number;
@@ -232,8 +233,12 @@ describe('home door opening', () => {
     const back = await send(reopened.port, 'GET', '/multiplayer/lobby/ABC234', {
       Cookie: cookie,
     });
-    expect(back.status).toBe(200);
-    expect(served).toEqual(['GET /multiplayer/lobby/ABC234']);
+    expect(back.status).toBe(303);
+    expect(back.headers.location).toBe(CONFIRMED);
+    expect(
+      (await send(reopened.port, 'GET', CONFIRMED, { Cookie: cookie })).status,
+    ).toBe(200);
+    expect(served).toEqual(['GET ' + CONFIRMED]);
   });
 });
 
@@ -362,7 +367,7 @@ describe('home door without a session', () => {
     expect((await send(port, 'GET', link, away)).status).toBe(403);
     const cookie = await session(port, code);
     const again = await send(port, 'GET', link, { Cookie: cookie });
-    expect(again.headers.location).toBe('/multiplayer/lobby/ABC234');
+    expect(again.headers.location).toBe(CONFIRMED);
   });
 
   it('checks Host, Origin and fetch site before anything else', async () => {
@@ -398,7 +403,7 @@ describe('home door code', () => {
     const { port, code } = await open();
     const reply = await join(port, `${code.slice(0, 4)} ${code.slice(4)}`);
     expect(reply.status).toBe(303);
-    expect(reply.headers.location).toBe('/multiplayer/lobby/ABC234');
+    expect(reply.headers.location).toBe(CONFIRMED);
     const [cookie] = reply.headers['set-cookie'] ?? [];
     expect(cookie).toMatch(
       /^mekstation_door_session_match-1=[\w-]{43}; Path=\/; Max-Age=5184000; HttpOnly; SameSite=Strict$/,
@@ -532,9 +537,7 @@ describe('home door session', () => {
       'x-mekstation-door-guest': 'camp-9',
       'x-mekstation-lifecycle-rules': '2',
     };
-    expect(
-      (await send(port, 'GET', '/multiplayer/lobby/ABC234', headers)).status,
-    ).toBe(200);
+    expect((await send(port, 'GET', CONFIRMED, headers)).status).toBe(200);
     // Only the page's campaign rules and the door's own mark are left, and the
     // app is asked by this computer.
     expect(Object.keys(seenHeaders).filter((k) => k.startsWith('x-'))).toEqual([
@@ -549,9 +552,9 @@ describe('home door session', () => {
       '/gameplay/campaigns',
     ])
       expect((await send(port, 'GET', path, headers)).status).toBe(403);
-    expect(served).toEqual(['GET /multiplayer/lobby/ABC234']);
+    expect(served).toEqual(['GET ' + CONFIRMED]);
     const home = await send(port, 'GET', '/multiplayer', headers);
-    expect(home.headers.location).toBe('/multiplayer/lobby/ABC234');
+    expect(home.headers.location).toBe(CONFIRMED);
   });
 
   it('takes only the guest’s own socket for this battle', async () => {
