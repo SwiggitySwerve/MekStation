@@ -211,6 +211,12 @@ Outcomes are not carried over onto a moved row.
 
 ## Failed day and travel outcome preservation
 
+The host confirms an unanswered day and releases its pilot awards with the
+same check in [matchesSavedDay](dayAdvanceSnapshot.ts). The campaign ID,
+campaign date and update timestamp must all match the attempted save. The
+previous day can have the same timestamp when both writes ran in a millisecond.
+A blocked journal requires a healthy read before another save can succeed.
+
 `campaignBattleOutcomeState.restoreBattleOutcomeState` owns the three-way
 battle-ledger rollback. Its baseline is the snapshot, its attempted pending
 queue is the last campaign recorded by `recordStoredCampaign`, and its live

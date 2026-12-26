@@ -59,6 +59,15 @@ import {
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
+/** A rejected advance can share its timestamp with the previous day. */
+export function matchesSavedDay(live: ICampaign, sent: ICampaign): boolean {
+  return (
+    live.id === sent.id &&
+    live.currentDate.getTime() === sent.currentDate.getTime() &&
+    live.updatedAt === sent.updatedAt
+  );
+}
+
 export interface IDayAdvanceSnapshot {
   readonly campaign: ICampaign;
   readonly pendingBattleOutcomes: ICombatOutcome[];

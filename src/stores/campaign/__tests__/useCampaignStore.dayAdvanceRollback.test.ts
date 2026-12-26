@@ -861,6 +861,15 @@ describe('K13 an authoritative rejection rolls the day back', () => {
     current: record,
   });
 
+  const blocked = () => ({
+    status: 409,
+    body: {
+      error: 'campaign authority is blocked',
+      kind: 'blocked',
+      reason: 'journal-stream-missing',
+    },
+  });
+
   const rejections: ReadonlyArray<
     readonly [
       string,
@@ -881,17 +890,7 @@ describe('K13 an authoritative rejection rolls the day back', () => {
         body: conflictBody('live-coop-session', world.server.record),
       }),
     ],
-    [
-      'blocked campaign authority (409 blocked)',
-      () => ({
-        status: 409,
-        body: {
-          error: 'campaign authority is blocked',
-          kind: 'blocked',
-          reason: 'journal-stream-missing',
-        },
-      }),
-    ],
+    ['blocked campaign authority (409 blocked)', blocked],
     [
       'a replica instance (403 refused, no code)',
       () => ({
@@ -950,6 +949,19 @@ describe('K13 an authoritative rejection rolls the day back', () => {
       expect(world.store.getState().dayAdvanceInFlight).toBe(false);
 
       world.server.putMode = 'ok';
+      if (respond === blocked) {
+        // A blocked journal stays read-only until the server confirms a
+        // healthy copy. Retrying beforehand must not send a second PUT.
+        const requests = jest.mocked(global.fetch).mock.calls.length;
+        expect(await world.store.getState().advanceDay()).toBeNull();
+        expect(global.fetch).toHaveBeenCalledTimes(requests);
+        expect(currentPilot().xp).toBe(0);
+        expect(usePilotStore.getState().pilots[0].awards).toHaveLength(0);
+        expect(world.store.getState().processedBattleIds).toEqual([]);
+        expect(
+          await useCampaignPersistenceStore.getState().loadCampaign(world.id),
+        ).toBe(true);
+      }
       const retry = await world.store.getState().advanceDay();
 
       expect(retry).not.toBeNull();
@@ -958,6 +970,24 @@ describe('K13 an authoritative rejection rolls the day back', () => {
       expect(world.store.getState().processedBattleIds).toEqual(['m-1']);
     },
   );
+
+  it('rejects an earlier campaign day with the same save timestamp and keeps its awards out of the vault', async () => {
+    jest.useFakeTimers({ now: new Date('2026-01-01T00:00:00Z') });
+    const world = await buildWorld(true);
+    const before = observe(world);
+    world.server.putMode = 'fail';
+    const report = await world.store.getState().advanceDay();
+    expect(report).toBeNull();
+    expect(world.store.getState().campaign!.currentDate).toEqual(
+      before.campaign!.currentDate,
+    );
+    expect(currentPilot().xp).toBe(0);
+    expect(usePilotStore.getState().pilots[0].awards).toHaveLength(0);
+    world.server.putMode = 'ok';
+    expect(await world.store.getState().advanceDay()).not.toBeNull();
+    expect(currentPilot().xp).toBe(10);
+    expect(usePilotStore.getState().pilots[0].awards).toHaveLength(1);
+  });
 
   it('(R11b) after a rejection the campaign is not left marked as unsaved', async () => {
     const world = await buildWorld(true);

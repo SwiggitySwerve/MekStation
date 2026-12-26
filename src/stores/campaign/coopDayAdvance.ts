@@ -31,7 +31,10 @@ import {
 } from './campaignDayCommit';
 import { computeDays } from './campaignDayCompute';
 import { MAKE_ROOM, whatIsKept } from './campaignStorageFull';
-import { captureDayAdvanceSnapshot } from './dayAdvanceSnapshot';
+import {
+  captureDayAdvanceSnapshot,
+  matchesSavedDay,
+} from './dayAdvanceSnapshot';
 import { toastDayAlreadyAdvanced } from './hostClockTurn';
 import { readPilotsAfterLostDay } from './lostDayAwards';
 import { finishOwedDays } from './owedDayCommit';
@@ -163,8 +166,7 @@ async function saveDay(
     keepQueuedOutcomes(set, get, sent.id, queued);
   }
   const live = get().campaign;
-  if (live?.id === sent.id && live.updatedAt === sent.updatedAt)
-    return { committed: true };
+  if (live && matchesSavedDay(live, sent)) return { committed: true };
   failed(
     result.isConflict
       ? { kind: 'conflict' }
