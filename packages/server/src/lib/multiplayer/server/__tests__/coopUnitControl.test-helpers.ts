@@ -23,6 +23,7 @@ import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventH
 import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
+import { fieldCommands, matchUnitOwners } from '@/lib/multiplayer/unitCommand';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -34,6 +35,7 @@ import {
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { makeTempFolder } from '@/test-utils/tempFolders';
 import {
+  COMPUTER_CONTROLLER,
   GameEventType,
   type GamePhase,
 } from '@/types/gameplay/GameSessionInterfaces';
@@ -424,6 +426,16 @@ export class CrewBattle {
   commander = (unitId: string): string =>
     this.state.units[unitId].controllerPlayerId ?? this.owners[unitId];
 
+  /** The players who command a unit of the side on the field. */
+  private async commandersOf(side: string): Promise<readonly string[]> {
+    const meta = await this.store.getMatchMeta(CREW_MATCH);
+    const { units } = this.host.getSessionForTests();
+    return fieldCommands(matchUnitOwners(meta, units), this.state.units)
+      .filter((unit) => unit.side === side)
+      .map(({ commander }) => commander)
+      .filter((commander) => commander !== COMPUTER_CONTROLLER);
+  }
+
   /** Pass through the current phase and enter the next one. */
   async nextPhase(by: string): Promise<void> {
     await this.passUntil(() => this.activeUnitId === null);
@@ -431,7 +443,9 @@ export class CrewBattle {
     const chooser =
       winner === null || !this.rivals
         ? by
-        : this.commander(winner === 'player' ? 'unit-host' : 'unit-guest');
+        : ((await this.commandersOf(winner))[0] ??
+          // A match without seats names no owner.
+          this.commander(winner === 'player' ? 'unit-host' : 'unit-guest'));
     const errors = refusals(
       await this.order(chooser, {
         kind: 'AdvancePhase',

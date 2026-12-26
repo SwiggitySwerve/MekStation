@@ -8,7 +8,10 @@ import type {
 import { objectiveConfig } from '@/components/multiplayer/matchObjective';
 import { battleConditions } from '@/constants/scenario/battleConditions';
 import {
+  hostSeats,
   type IMatchDraft,
+  playedUnits,
+  seatLayout,
   seatPlayer,
 } from '@/lib/multiplayer/client/matchDraft';
 import { TerrainPreset } from '@/types/encounter';
@@ -54,6 +57,7 @@ export function matchConfigOf(draft: IMatchDraft): IMatchConfig {
     ...(optionalRules.length > 0 ? { optionalRules } : {}),
     ...objectiveConfig(draft),
     ...(minefields ? { minefields } : {}),
+    ...(playedUnits(draft) > 1 && { unitsPerPlayer: playedUnits(draft) }),
     // Nothing is sent when the host chose nothing.
     ...(Object.keys(conditions).length > 0
       ? { environmentalConditions: battleConditions(conditions) }
@@ -63,22 +67,18 @@ export function matchConfigOf(draft: IMatchDraft): IMatchConfig {
 
 /**
  * The seats played here and by the computer. Nothing for the usual match, in
- * which the host has the first seat and every other is an invitation.
+ * which the host has the first seats and every other is an invitation.
  */
 function seatChoices(draft: IMatchDraft): {
   readonly hostSlots?: readonly string[];
   readonly aiSlots?: readonly string[];
 } {
-  const slots = defaultSeats(draft.layout).map(({ slotId }) => slotId);
+  const slots = defaultSeats(seatLayout(draft)).map(({ slotId }) => slotId);
   const playedBy = (player: string) =>
     slots.filter((slotId) => seatPlayer(draft, slotId) === player);
   const hostSlots = playedBy('here');
   const aiSlots = playedBy('computer');
-  if (
-    aiSlots.length === 0 &&
-    hostSlots.length === 1 &&
-    hostSlots[0] === slots[0]
-  )
+  if (aiSlots.length === 0 && hostSlots.join() === hostSeats(draft).join())
     return {};
   return { hostSlots, ...(aiSlots.length > 0 && { aiSlots }) };
 }
@@ -101,7 +101,7 @@ export async function createMatch(
     },
     body: JSON.stringify({
       config: matchConfigOf(draft),
-      layout: draft.layout,
+      layout: seatLayout(draft),
       displayName: draft.displayName ?? session.displayName,
       unitBootstrap: units,
       ...(units && seatChoices(draft)),

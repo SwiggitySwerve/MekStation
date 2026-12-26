@@ -35,7 +35,6 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
 - **R4, partly.** "Resume Battle" brings a hosted battle back after a restart or a week, and everybody who played gets the same seat without a new code, phones included.
 - **R5, missing.** When the host presses Allow, a new device takes over a seat, the old device's connection, token and waiting orders end, and everybody sees a note that is also in the history.
 - **R6, missing.** A latecomer whom the host allows watches what both sides know or takes a unit that the computer or an absent player holds; no units are added during a battle.
-- **R7, missing.** The host sets the units per player, one by default, 1 against 2 starts, and every unit has the right owner.
 - **R8, missing.** Before the start everybody sees who leads and who may reveal, go back and command.
 - **R9, partly.** After a reload a player sees what became of their last order, and nothing happens twice.
 - **R10, partly.** A friend who missed the end can fetch the finished battle later; today the home connection closes ten minutes after the end.

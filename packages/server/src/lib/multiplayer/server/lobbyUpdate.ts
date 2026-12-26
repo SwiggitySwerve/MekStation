@@ -12,7 +12,7 @@ import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 import { terrainSummary } from '@/utils/gameplay/terrainSummary';
 
 import { disconnectedSlots } from './lobby/lobbyPresence';
-import { pickedSlots, picksUnitsInLobby } from './lobby/sealedPicks';
+import { picksUnitsInLobby } from './lobby/sealedPicks';
 
 /**
  * What the host set up, for the lobby. The goal and the units come from the
@@ -43,7 +43,8 @@ function matchSetup(
       hiddenInformationSummary(config),
     ].filter((label) => label !== undefined),
     ...(config.fogOfWar && { hiddenInformation: true as const }),
-    ...(picksUnitsInLobby(meta) && { pickedSlots: pickedSlots(meta) }),
+    ...(picksUnitsInLobby(meta) && { choosesUnits: true as const }),
+    ...(config.unitsPerPlayer && { unitsPerPlayer: config.unitsPerPlayer }),
     units: config.fogOfWar
       ? {}
       : Object.fromEntries(

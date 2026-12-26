@@ -17,6 +17,7 @@ import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import {
   defaultSeats,
   hasTwoSides,
+  MAX_SIDE_SEATS,
   seatLayoutSpec,
   TeamLayoutSchema,
 } from '@/types/multiplayer/Lobby';
@@ -144,6 +145,7 @@ const MatchConfigSchema = z
     optionalRules: z.array(z.string().trim().min(1).max(80)).max(32).optional(),
     environmentalConditions: environmentalConditionsSchema.optional(),
     minefields: minefieldSettingSchema.optional(),
+    unitsPerPlayer: z.number().int().min(1).max(MAX_SIDE_SEATS).optional(),
     contractId: OptionalEntityIdSchema,
     scenarioId: OptionalEntityIdSchema,
     encounterId: OptionalEntityIdSchema,
@@ -324,6 +326,17 @@ export const CreateMultiplayerMatchBodySchema =
       {
         message: 'An objective needs exactly two sides',
         path: ['config'],
+      },
+    )
+    .refine(
+      ({ layout, config, coopCampaign }) =>
+        (config.unitsPerPlayer ?? 1) === 1 ||
+        (layout !== undefined &&
+          hasTwoSides(layout) &&
+          coopCampaign === undefined),
+      {
+        message: 'Several units for each player need two sides',
+        path: ['config', 'unitsPerPlayer'],
       },
     );
 

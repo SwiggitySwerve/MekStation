@@ -249,15 +249,16 @@ test('each side and a watcher learn of the enemy only by finding it', async ({
     await guest.page.keyboard.press('Escape');
     await chooseUnit(host.page, 'Alpha 1', 'Warhammer WHM-6R');
     await chooseUnit(guest.page, 'Bravo 1', 'BattleMaster BLR-1G');
+    await ready(host.page, 'alpha-1');
+    await ready(guest.page, 'bravo-1');
+    // Nothing on the enemy's seat tells of a unit.
     for (const [seat, enemy] of [
       [host, 'bravo-1'],
       [guest, 'alpha-1'],
     ] as const)
       await expect(
         seat.page.locator(`[data-slot-id="${enemy}"]`),
-      ).toContainText('Unit Chosen');
-    await ready(host.page, 'alpha-1');
-    await ready(guest.page, 'bravo-1');
+      ).not.toContainText(/unit|chosen/i);
     await both(host.page, 'lobby-host');
     await both(guest.page, 'lobby-guest');
 

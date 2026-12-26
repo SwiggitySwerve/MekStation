@@ -695,11 +695,9 @@ export default function LobbyPage(): React.ReactElement {
             session.sendIntent(intent);
           }}
           onLeave={() => {
-            const ownSeat = lobbySeats.find(
-              (seat) => seat.occupant?.playerId === playerId,
-            );
-            if (ownSeat)
-              session.sendIntent({ kind: 'LeaveSeat', slotId: ownSeat.slotId });
+            for (const { slotId, occupant } of lobbySeats)
+              if (occupant?.playerId === playerId)
+                session.sendIntent({ kind: 'LeaveSeat', slotId });
             void router.push('/multiplayer');
           }}
         />
