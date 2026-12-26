@@ -154,6 +154,32 @@ describe('phase damage PSR ownership', () => {
     ).toHaveLength(1);
   });
 
+  // MegaMek 48fcb2f64 TWGameManager.java:17885: +1 whatever the damage, and
+  // the same +1 whether the hit itself or the end of the phase asks.
+  it.each([20, 40, 60])('makes the check one harder at %i damage', (sum) => {
+    const hit = laserHit(damage(weaponPhase(), 'target', sum - 5));
+    const swept = checkAndQueueDamagePSRs(damage(weaponPhase(), 'target', sum));
+    // Crossed by the laser at 20; past that the end of the phase asks.
+    for (const asked of [checkAndQueueDamagePSRs(hit), swept]) {
+      expect(thresholds(asked)).toHaveLength(1);
+      expect(thresholds(asked)[0].payload).toMatchObject({
+        additionalModifier: 1,
+        triggerSource: PSRTrigger.PhaseDamage20Plus,
+      });
+      // Piloting 5 needs a 6, so a 5 falls.
+      const rolled = resolvePendingPSRs(asked, () => createDiceRoll(2, 3));
+      const resolved = rolled.events.find(
+        (event) => event.type === GameEventType.PSRResolved,
+      );
+      expect(resolved?.payload).toMatchObject({
+        targetNumber: 6,
+        modifiers: 1,
+        passed: false,
+      });
+      expect(rolled.currentState.units.target.prone).toBe(true);
+    }
+  });
+
   // TWGameManager.java:17851-17855.
   it('asks a dual cockpit pilot at 30 damage, not at 20', () => {
     const dual = { crewType: 'DUAL' } as const;
