@@ -44,8 +44,10 @@ import {
 import { chipSize } from './labelMetrics';
 import { labelMarkerFootprint, rectsOverlap } from './labelReserve';
 import {
+  belowLeader,
   leaderFor,
   leaderMeets,
+  leaderSpans,
   modelBox,
   offsetRect,
   rectInside,
@@ -192,12 +194,13 @@ export function layoutTabletopScene(
     reservedChips.delete(item.id);
     const footprint = (rect: ILabelRect): ILabelRect =>
       item.marked ? labelMarkerFootprint(rect) : rect;
+    const otherModels = Array.from(modelRects.values()).filter(
+      (box) => box !== modelRects.get(item.id),
+    );
     const blocked = (rect: ILabelRect, detail: LabelDetail): boolean => {
       const covers = footprint(rect);
       if (occupied.some((o) => rectsOverlap(o, covers))) return true;
-      for (const [id, box] of Array.from(modelRects)) {
-        if (id !== item.id && rectsOverlap(box, rect)) return true;
-      }
+      if (otherModels.some((box) => rectsOverlap(box, rect))) return true;
       if (detail !== LabelDetail.Arrow) {
         for (const chipRect of Array.from(reservedChips.values())) {
           if (rectsOverlap(chipRect, rect)) return true;
@@ -207,10 +210,15 @@ export function layoutTabletopScene(
     };
     const fits = (rect: ILabelRect, detail: LabelDetail): boolean =>
       shows(footprint(rect)) && !blocked(rect, detail);
-    /** Leader back to the model, dropped where it would strike a chip. */
+    const leaderObstacles = metrics.nearbyNames
+      ? [...keepouts, ...occupied, ...otherModels]
+      : keepouts;
     const leaderTo = (slot: LabelSlot, rect: ILabelRect) => {
+      if (metrics.nearbyNames && slot === LabelSlot.Below) {
+        return belowLeader(rect, item.anchor, model, leaderObstacles);
+      }
       const leader = leaderFor(slot, rect, item.anchor, model);
-      return leader && leaderMeets(leader, keepouts) ? null : leader;
+      return leader && leaderMeets(leader, leaderObstacles) ? null : leader;
     };
     const meetsKeepout = (rect: ILabelRect): boolean => {
       const covers = footprint(rect);
@@ -289,7 +297,16 @@ export function layoutTabletopScene(
       };
     }
     placed.push(placement);
-    occupied.push(footprint(placement.rect));
+    const cover = footprint(placement.rect);
+    // Leave room for the selected outline between adjacent live names.
+    occupied.push(
+      metrics.nearbyNames && item.interactive
+        ? { ...cover, x: cover.x - 2, width: cover.width + 4 }
+        : cover,
+    );
+    if (metrics.nearbyNames && placement.leader) {
+      occupied.push(...leaderSpans(placement.leader));
+    }
   }
 
   return { placements: [...placed].reverse(), modelRects };

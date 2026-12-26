@@ -137,20 +137,63 @@ export function leaderFor(
   return { from: { x: cx, y: cy }, to: head };
 }
 
-/**
- * True when the leader's span meets any rect. Leaders run level or plumb, so
- * the span is the segment; a slanted one is judged by its bounding box,
- * which only errs towards dropping it.
- */
+/** Drop a line to the feet, or turn at the shoulder to run between
+ * columns of movement prices. Keep the endpoint off the plate corners. */
+export function belowLeader(
+  rect: ILabelRect,
+  anchor: ILabelPoint,
+  model: IModelBox,
+  obstacles: readonly ILabelRect[],
+): ILabelPlacement['leader'] {
+  const left = rect.x + SIDE_GAP;
+  const right = rect.x + rect.width - SIDE_GAP;
+  const side = rect.x + rect.width / 2 >= anchor.x ? 1 : -1;
+  const start = Math.max(left, Math.min(right, anchor.x));
+  for (let step = 0; step < rect.width; step += 2) {
+    for (const x of [start + side * step, start - side * step]) {
+      if (x < left || x > right) continue;
+      const from = { x, y: rect.y };
+      const dx = x - anchor.x;
+      const to =
+        dx === 0
+          ? { x, y: anchor.y + model.bottom * 0.7 }
+          : {
+              x:
+                anchor.x +
+                Math.sign(dx) * Math.min(Math.abs(dx), model.halfWidth * 0.8),
+              y: anchor.y,
+            };
+      const bend = { x, y: to.y };
+      const leader = { from, bend, to };
+      if (!leaderMeets(leader, obstacles)) return leader;
+    }
+  }
+  return null;
+}
+
+/** Reserve each leg separately so the empty inside of a bend stays free. */
+export function leaderSpans({
+  from,
+  bend,
+  to,
+}: NonNullable<ILabelPlacement['leader']>): ILabelRect[] {
+  // The outlined live connector is 3.5px wide. Plain lines keep their
+  // original centre-line collision test.
+  const pad = bend ? 2 : 0;
+  const span = (a: ILabelPoint, b: ILabelPoint) => ({
+    x: Math.min(a.x, b.x) - pad,
+    y: Math.min(a.y, b.y) - pad,
+    width: Math.abs(a.x - b.x) + pad * 2,
+    height: Math.abs(a.y - b.y) + pad * 2,
+  });
+  return bend ? [span(from, bend), span(bend, to)] : [span(from, to)];
+}
+
 export function leaderMeets(
   leader: NonNullable<ILabelPlacement['leader']>,
   rects: readonly ILabelRect[],
 ): boolean {
-  const span = {
-    x: Math.min(leader.from.x, leader.to.x),
-    y: Math.min(leader.from.y, leader.to.y),
-    width: Math.abs(leader.to.x - leader.from.x),
-    height: Math.abs(leader.to.y - leader.from.y),
-  };
-  return rects.some((r) => rectsIntersect(span, r));
+  return leaderSpans(leader).some((span) =>
+    rects.some((r) => rectsIntersect(span, r)),
+  );
 }

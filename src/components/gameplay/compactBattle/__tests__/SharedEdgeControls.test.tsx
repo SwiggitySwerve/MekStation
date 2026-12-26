@@ -6,7 +6,7 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import { GamePhase, GameSide } from '@/types/gameplay';
+import { Facing, GamePhase, GameSide, TokenUnitType } from '@/types/gameplay';
 
 import type { IGameplayLayoutViewProps } from '../../GameplayLayout.render';
 import type { IBattleSurface } from '../BattleSurface';
@@ -293,4 +293,72 @@ it('distinguishes viewing a visible unit from commanding it without naming hidde
   expect(focus).not.toHaveTextContent('Viewing');
   rerender(chip(null, true));
   expect(focus).toHaveAccessibleName('Forces, team roster');
+});
+
+it('matches the viewed Atlas to its public map side and counts only visible teammates', () => {
+  const base = view(true);
+  const units = ['a', 'e', 'z'].map((id) => ({
+    ...base.session.units[0],
+    id,
+    name: NAMES.a,
+    side: id === 'e' ? GameSide.Opponent : GameSide.Player,
+  }));
+  const chip = (focusedId: string, reveal = false) => {
+    const tokens: IGameplayLayoutViewProps['tokens'] = units.map(
+      ({ id, side, name }) => ({
+        unitType: TokenUnitType.Mech,
+        position: { q: 0, r: 0 },
+        facing: Facing.North,
+        isSelected: false,
+        isValidTarget: false,
+        isDestroyed: false,
+        unitId: id,
+        name,
+        side,
+        designation: 'AS7-D',
+        fogStatus: id === 'z' && !reveal ? 'lastKnown' : 'visible',
+      }),
+    );
+    return (
+      <BattleSurface.Provider
+        value={{ ...surface(false), serverMode: 'hosted', focusedId }}
+      >
+        <BattleUnitChip
+          view={{
+            ...base,
+            tokens,
+            session: { ...base.session, units },
+            eventActorLookup: { a: NAMES.a, e: NAMES.a, z: NAMES.a },
+            isHiddenFromViewer: (id) => id === 'z' && !reveal,
+          }}
+          panel={null}
+          show={jest.fn()}
+        />
+      </BattleSurface.Provider>
+    );
+  };
+  const { rerender } = render(chip('e'));
+  const focus = screen.getByTestId('compact-focus');
+  expect(focus.querySelector('strong')).toHaveTextContent(/^Atlas$/);
+  expect(focus.querySelector('strong')).toHaveAttribute(
+    'data-side',
+    GameSide.Opponent,
+  );
+  expect(focus).toHaveAccessibleName(
+    'Viewing Atlas AS7-D, opposing, team roster',
+  );
+  rerender(chip('a'));
+  expect(focus.querySelector('strong')).toHaveTextContent(/^Atlas$/);
+  expect(focus.querySelector('strong')).toHaveAttribute(
+    'data-side',
+    GameSide.Player,
+  );
+  expect(focus).toHaveAccessibleName(
+    'Viewing Atlas AS7-D, allied, team roster',
+  );
+  rerender(chip('a', true));
+  expect(focus.querySelector('strong')).toHaveTextContent(/^Atlas 1$/);
+  rerender(chip('z'));
+  expect(focus).toHaveAccessibleName('Forces, team roster');
+  expect(focus.querySelector('[data-side]')).toBeNull();
 });

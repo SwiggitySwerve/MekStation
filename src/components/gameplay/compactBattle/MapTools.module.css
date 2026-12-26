@@ -26,7 +26,7 @@
   z-index: 20;
   display: flex;
   pointer-events: none;
-  gap: calc(var(--tool-step) - 44px);
+  gap: calc(var(--map-step) - 44px);
 }
 .lens:empty {
   display: none;
@@ -89,7 +89,7 @@
   top: var(--tool-top);
   right: 0;
   display: grid;
-  row-gap: calc(var(--tool-step) - 44px);
+  row-gap: calc(var(--map-step) - 44px);
 }
 .parents .history {
   position: absolute;
@@ -232,6 +232,17 @@ section.flyout[data-battle-panel] {
   outline: 2px solid currentColor;
   outline-offset: -2px;
 }
+/* Paint the entire touch target, including the transparent mouse rim. */
+@media (pointer: coarse), (max-width: 599.98px) {
+  .lens button,
+  .spin button,
+  .parents button {
+    border-width: 0;
+  }
+  .spin [data-testid='isometric-rotation-controls'] {
+    gap: 8px;
+  }
+}
 @media (hover: hover) {
   .lens button:enabled:hover,
   .spin button:enabled:hover,
@@ -300,13 +311,13 @@ section.flyout[data-battle-panel] {
 @container battle (orientation:portrait) {
   .parents .history {
     right: 0;
-    top: calc(var(--tool-rows) * var(--tool-step) + 4px);
+    top: calc(var(--tool-rows) * var(--map-step) + 4px);
   }
   section.flyout[data-battle-panel] {
     right: var(--panel-right);
     top: calc(
       max(var(--edge), env(safe-area-inset-top)) + var(--tool-rows) *
-        var(--tool-step) + 4px
+        var(--map-step) + 4px
     );
     width: 44px;
     height: max-content;
@@ -334,9 +345,7 @@ section.flyout[data-battle-panel] {
     left: auto;
     top: 0;
     width: min(15rem, 100cqw - 117px);
-    max-height: calc(
-      100cqh - var(--panel-bottom) - 4 * var(--tool-step) - 24px
-    );
+    max-height: calc(100cqh - var(--panel-bottom) - 4 * var(--map-step) - 24px);
   }
 }
 /* Reserve both long edges for enemies and mounts on a short phone.

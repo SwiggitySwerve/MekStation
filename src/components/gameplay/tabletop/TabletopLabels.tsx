@@ -64,7 +64,13 @@ import {
   TabletopHeadingTag,
   tabletopSideColor,
 } from './TabletopLabels.headingTag';
-import { SideGlyph, TargetMarker, TARGET_FILL } from './TabletopLabels.markers';
+import {
+  LabelLeader,
+  PLATE_FILL,
+  SideGlyph,
+  TargetMarker,
+  TARGET_FILL,
+} from './TabletopLabels.markers';
 import { tabletopLabelModelBounds } from './TabletopLabels.modelBounds';
 import { SELECTION_COLOR } from './TabletopMech.base';
 import { miniatureTransform } from './tabletopSpacing';
@@ -98,7 +104,6 @@ export interface ITabletopLabelsProps {
   readonly publishFootprints?: boolean;
 }
 
-const PLATE_FILL = 'rgba(7, 12, 16, 0.9)';
 const TEXT_FILL = 'var(--tactical-text-strong, #f1f6f8)';
 
 export { tabletopLabelPriority } from './labelLayout';
@@ -187,16 +192,7 @@ function TabletopTag({
     >
       <title>{interactive ? action + ' ' + label : label}</title>
       {leader && (
-        <line
-          data-testid="tabletop-label-leader"
-          x1={leader.from.x - anchor.x}
-          y1={leader.from.y - anchor.y}
-          x2={leader.to.x - anchor.x}
-          y2={leader.to.y - anchor.y}
-          stroke={PLATE_FILL}
-          strokeWidth={1.7}
-          strokeLinecap="round"
-        />
+        <LabelLeader leader={leader} anchor={anchor} side={token.side} />
       )}
       <g transform={`translate(${x} ${y})`}>
         {text !== null && plate !== null && (

@@ -179,6 +179,9 @@ it('announces whose turn it is and keeps the phase action unavailable while wait
   const waiting = screen.getByTestId('sp-advance-phase-button');
   expect(waiting).toBeDisabled();
   expect(waiting).toHaveAccessibleName('Waiting for opponent');
+  expect(within(waiting).getByText('Opponent’s Turn')).toHaveClass(
+    'opponentTurn',
+  );
   expect(waiting.closest('[role="status"]')).toHaveTextContent(
     'Opponent’s Turn',
   );

@@ -2,6 +2,7 @@
   --edge: 8px;
   --tactical-warning: var(--warning);
   --tool-step: 46px;
+  --map-step: var(--tool-step);
   --tool-top: 0px;
   --tool-rows: 4;
   --order-rows: 2;
@@ -9,7 +10,7 @@
   --shot-group-width: 136px;
   --zoom-rows: 3;
   --camera-space: calc(
-    var(--zoom-rows) * var(--tool-step) + var(--fullscreen-space, 0px)
+    var(--zoom-rows) * var(--map-step) + var(--fullscreen-space, 0px)
   );
   --unit-name-width: clamp(132px, 36cqw, 148px);
   --panel-left: max(var(--edge), env(safe-area-inset-left));
@@ -164,7 +165,14 @@
   --zoom-rows: 0;
 }
 .battle[data-fullscreen-available] {
-  --fullscreen-space: var(--tool-step);
+  --fullscreen-space: var(--map-step);
+}
+/* The camera and map columns share a pitch. Keep order controls unchanged. */
+@media (orientation: portrait) and (max-width: 599.98px),
+  (orientation: portrait) and (pointer: coarse) {
+  .battle {
+    --map-step: 52px;
+  }
 }
 @media (max-width: 339px) {
   .battle {
@@ -1420,6 +1428,17 @@ section.panel[data-battle-panel='orders'] {
   }
 }
 
+/* Give the opponent status the clock's space on narrow phones. A named
+   teammate can still use both lines. */
+@container battle (orientation: portrait) and (380px <= width < 420px) {
+  .advance button:has(.opponentTurn) > svg {
+    display: none;
+  }
+  .opponentTurn {
+    white-space: nowrap;
+  }
+}
+
 /* Keep the paired map turns between the two thumb groups. */
 @container battle (orientation: landscape) and (width < 606px) {
   .battle[data-shooting] .controls .unit .unitFocus {
@@ -1837,6 +1856,7 @@ section.panel[data-battle-panel='roster'] {
 }
 /* The viewer's force comes first. Its mark and morale keep the map's
    side colour and shape, regardless of which player opened Turn Order. */
+.unitFocus strong:where([data-side='player'], [data-side='opponent'])::before,
 .sheetIdentity b:where([data-side='player'], [data-side='opponent'])::before,
 .roster [data-side]::before {
   content: '';
@@ -1846,6 +1866,12 @@ section.panel[data-battle-panel='roster'] {
   border-radius: 50%;
   background: var(--side-color, var(--tactical-allied));
 }
+.unitFocus strong[data-side]::before {
+  display: inline-block;
+  margin-inline: 0 5px;
+  vertical-align: 1px;
+}
+.unitFocus strong[data-side='opponent']::before,
 .sheetIdentity b[data-side='opponent']::before,
 .roster [data-side='opponent']::before {
   background: var(--tactical-opposing);

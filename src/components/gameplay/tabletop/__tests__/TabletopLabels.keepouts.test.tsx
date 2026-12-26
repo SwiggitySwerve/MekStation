@@ -12,6 +12,7 @@ import {
   createTabletopProjection,
   tabletopFrontNeighbour,
 } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import { WeightClass } from '@/types/enums/WeightClass';
 import {
   Facing,
   GameSide,
@@ -221,12 +222,14 @@ describe('tabletop tags keep off compact movement cost chips', () => {
       const units = [
         mech({
           unitId: 'atlas',
+          weightClass: WeightClass.ASSAULT,
           name: 'Atlas AS7-D',
           position: { q: -2, r: 5 },
           isSelected: actor === 'atlas',
         }),
         mech({
           unitId: 'locust',
+          weightClass: WeightClass.LIGHT,
           name: 'Locust LCT-1V',
           position: { q: -1, r: 5 },
           isSelected: actor === 'locust',
@@ -269,6 +272,15 @@ describe('tabletop tags keep off compact movement cost chips', () => {
         scale,
         { rotationStep: 0, occupied: new Set(), protectTaps: true },
       );
+      if (actor === 'locust') {
+        const atlas = tagRect(container, units[0], scale);
+        const locust = tagRect(container, units[1], scale);
+        expect(atlas.x + atlas.width + 2).toBeLessThan(locust.x);
+        expect(atlas.y).toBeLessThan(locust.y);
+        expect(
+          container.querySelectorAll('[data-testid="tabletop-label-leader"]'),
+        ).toHaveLength(2);
+      }
       for (const unit of units) {
         expect(
           getByTestId('unit-focus-label-' + unit.unitId),
@@ -567,6 +579,93 @@ it.each([
       );
       expect(blocked.filter((other) => rectsOverlap(other, rect))).toEqual([]);
       blocked.push(rect);
+    }
+  },
+);
+
+// The red Atlas stands two rows inside a full movement range. W6 blocks
+// the direct line to its plate on both the portrait and rotated wide board.
+it.each([
+  [390 / 688, { q: 3, r: 0 }, -34, -6],
+  [1.055, { q: 0, r: 3 }, -38, 12],
+] as const)(
+  'joins the displaced Atlas to its own token around prices at scale %p',
+  (scale, position, dx, dy) => {
+    const unit = mech({
+      unitId: 'enemy',
+      weightClass: WeightClass.ASSAULT,
+      name: 'Atlas AS7-D',
+      side: GameSide.Opponent,
+      position,
+      facing: Facing.South,
+    });
+    const lookup = lookupOf(
+      hexesInRange({ q: 0, r: 0 }, 5)
+        .filter((hex) => coordToKey(hex) !== coordToKey(position))
+        .map((hex) => walk(hex, 6)),
+    );
+    const surface = {
+      serverMode: 'hosted',
+      movementActor: 'locust',
+      canFocus: () => false,
+    } as unknown as IBattleSurface;
+    const at = projection.screen(position);
+    // A nearby modifier closes one of the lanes around the price.
+    const modifier = {
+      x: at.x * scale + dx,
+      y: at.y * scale + dy,
+      width: 21,
+      height: 12,
+    };
+    const { container, getByTestId } = render(
+      <BattleSurface.Provider value={surface}>
+        <svg>
+          <TabletopLabels
+            overlayKeepouts={[modifier]}
+            tokens={[unit]}
+            projection={projection}
+            scale={scale}
+            movementLookup={lookup}
+            visibleRect={{ x: -344, y: -600, width: 688, height: 1200 }}
+          />
+        </svg>
+      </BattleSurface.Provider>,
+    );
+    const plate = tagRect(container, unit, scale);
+    expect(container.querySelector('text')).toHaveTextContent('Atlas');
+    const leader = getByTestId('tabletop-label-leader');
+    const points = leader
+      .getAttribute('points')!
+      .split(' ')
+      .map((pair) => {
+        const [x, y] = pair.split(',').map(Number);
+        return { x: x + at.x * scale, y: y + at.y * scale };
+      });
+    expect(points[0].y).toBeCloseTo(plate.y);
+    expect(points[0].x).toBeGreaterThan(plate.x);
+    expect(points[0].x).toBeLessThan(plate.x + plate.width);
+    const end = points.at(-1)!;
+    expect(Math.hypot(end.x - at.x * scale, end.y - at.y * scale)).toBeLessThan(
+      27 * scale,
+    );
+    const costs = movementChipKeepouts(
+      [position],
+      lookup,
+      projection.screen,
+      scale,
+      { rotationStep: 0, occupied: new Set(), protectTaps: true },
+    );
+    costs.push(modifier);
+    expect(costs.filter((c) => rectsOverlap(c, plate))).toEqual([]);
+    for (const [i, a] of points.slice(0, -1).entries()) {
+      const b = points[i + 1];
+      const span = {
+        x: Math.min(a.x, b.x) - 1,
+        y: Math.min(a.y, b.y) - 1,
+        width: Math.abs(a.x - b.x) + 2,
+        height: Math.abs(a.y - b.y) + 2,
+      };
+      expect(costs.filter((c) => rectsOverlap(c, span))).toEqual([]);
     }
   },
 );
