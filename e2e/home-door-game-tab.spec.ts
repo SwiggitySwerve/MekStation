@@ -108,6 +108,11 @@ test('the game opens after a slow Allow and a slow return, once each', async ({}
   const open = form().getByRole('button', { name: 'Open as Robin' });
   const other = 'Join a Different Game by Invitation';
   const inTab = form().getByText(/already open in another tab/);
+  await friend.evaluate(() => {
+    window.addEventListener('message', ({ data }) => {
+      if (data === 'from the game page') document.title = data;
+    });
+  });
   for (const route of ['Open as Robin', 'Ask to Join', 'Join With Code']) {
     if (route !== 'Open as Robin') {
       await form().getByRole('button', { name: other }).click();
@@ -122,15 +127,14 @@ test('the game opens after a slow Allow and a slow return, once each', async ({}
     await tab.evaluate(() => {
       sessionStorage.removeItem('source');
       window.addEventListener('message', ({ data, source }) => {
-        if (data?.type === 'mekstation:open-game')
-          sessionStorage.setItem(
-            'source',
-            source === null ||
-              ((source as Window).parent === source &&
-                (source as Window).opener === null)
-              ? 'leads nowhere'
-              : 'leads on',
-          );
+        if (data?.type !== 'mekstation:open-game') return;
+        const { parent, opener } = source as Window;
+        for (const found of [source as Window, parent, opener as Window | null])
+          found?.postMessage('from the game page', '*');
+        sessionStorage.setItem(
+          'source',
+          parent === source && opener === null ? 'leads nowhere' : 'leads on',
+        );
       });
     });
     await form().getByRole('button', { name: route }).click();
@@ -144,6 +148,7 @@ test('the game opens after a slow Allow and a slow return, once each', async ({}
     expect(await tab.evaluate(() => sessionStorage.getItem('source'))).toBe(
       'leads nowhere',
     );
+    expect(await friend.title()).not.toBe('from the game page');
   }
   await picture(friend, info, 'game-tab-already-open', open);
 
