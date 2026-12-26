@@ -28,11 +28,13 @@ import {
   LockState,
   MovementType,
   PSRTrigger,
+  TerrainType,
 } from '@/types/gameplay';
 import { DEFAULT_ENVIRONMENTAL_CONDITIONS } from '@/utils/gameplay/environmentalModifiers';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
+import { deriveReachableHexes } from '@/utils/gameplay/movement/reachableEnvelope';
 
 const LOCUST = 'battlemechs/1-age-of-war/standard/Locust LCT-1V';
 /** Both leg structures are hurt, and 20 damage comes together. */
@@ -40,10 +42,12 @@ const FIELD: IRepresentedMinefieldState = {
   type: 'conventional',
   damagePerLeg: 10,
 };
-/** Goes off; neither leg takes a critical hit. */
-const BLAST = [6, 6, 1, 1, 1, 1];
-/** Two rolls passed, or the first failed. A player's die reads a pair. */
-const UP = [6, 6, 6, 6, 6, 6, 6, 6];
+/** One critical hit on the foot of a leg, which asks for a roll. */
+const FOOT = [4, 4, 1, 4];
+/** Goes off; the left foot is hit and the right leg takes no critical hit. */
+const BLAST = [6, 6, ...FOOT, 1, 1];
+/** The roll passed, or failed. A player's die reads a pair. */
+const UP = [6, 6, 6, 6];
 const DOWN = [1, 1, 1, 1];
 /** Hurts both leg structures, and leaves them standing after a fall. */
 const LIGHTER: IRepresentedMinefieldState = { ...FIELD, damagePerLeg: 9 };
@@ -254,6 +258,52 @@ it('lets a vehicle act again too, unless the mine stopped it', () => {
   });
 });
 
+/** A tank runs over a mine two hexes on, with road from `roadFrom` to the end
+ * but not in `gap`, and says what the road is worth to it then. */
+function overTheMineOnRoad(roadFrom: number, gap?: number) {
+  const { go, mover, battle, session } = scene({
+    unit: 'vehicles/Demolisher Heavy Tank (Defensive)',
+    at: 2,
+    field: { type: 'conventional', density: 5, damagePerLeg: 0 },
+    setting: (hex) => ({
+      terrain: Array.from({ length: 7 - roadFrom }, (_, i) => i + roadFrom)
+        .filter((hexes) => hexes !== gap)
+        .map((hexes) => ({
+          ...hex(hexes),
+          features: [{ type: TerrainType.Road, level: 1 }],
+        })),
+    }),
+  });
+  // The mine goes off, hits the front and leaves the tracks whole.
+  const [stop] = stops(go(3, [6, 6, 3, 3, 1, 1], MovementType.Run));
+  const reach = deriveReachableHexes(
+    mover(),
+    MovementType.Run,
+    battle.session.getGrid(),
+    battle.session.getMovementCapability('attacker')!,
+  )
+    .filter(({ reachable }) => reachable)
+    .map(({ mpCost }) => mpCost);
+  return { stop, mover, session, flank: Math.max(...reach) };
+}
+
+it.each([
+  ['keeps the road bonus it earned at the start', 0, undefined, false],
+  ['keeps it when it left the road in between', 0, 2, false],
+  ['gets none on a road it came to later', 1, undefined, true],
+])('a vehicle %s', (_what, roadFrom, gap, lost) => {
+  const { stop, mover, session, flank } = overTheMineOnRoad(roadFrom, gap);
+  expect(stop).toMatchObject({ cause: 'mine' });
+  expect(stop?.roadBonusLost).toBe(lost || undefined);
+  expect(mover().roadBonusLost).toBe(lost || undefined);
+  // It flanks 5; what it spent before the mine is counted in.
+  expect(flank).toBe(lost ? 5 : 6);
+  const { events, id } = session();
+  expect(deriveState(id, events).units.attacker.roadBonusLost).toBe(
+    lost || undefined,
+  );
+});
+
 it('makes another unit a vibrabomb catches roll at once too', () => {
   // The Atlas stands on it; a Locust next door sets it off.
   const { go, mover, session } = scene({
@@ -261,19 +311,20 @@ it('makes another unit a vibrabomb catches roll at once too', () => {
     field: { type: 'vibrabomb', density: 45, setting: 10, damagePerLeg: 0 },
   });
 
-  const events = go(5);
+  // Nine blows of five on one leg; the last one reaches the foot.
+  const events = go(5, [...Array<number>(9).fill(3), ...FOOT]);
 
   const rolls = of(events, GameEventType.PSRResolved);
   expect(rolls.length).toBeGreaterThan(0);
   for (const { payload } of rolls)
     expect(payload).toMatchObject({
       unitId: 'target',
-      reasonCode: PSRTrigger.LegDamage,
+      reasonCode: PSRTrigger.FootActuatorHit,
     });
   expect(
     session()
       .currentState.units.target.pendingPSRs?.map((psr) => psr.reasonCode)
-      .filter((code) => code === PSRTrigger.LegDamage),
+      .filter((code) => code === PSRTrigger.FootActuatorHit),
   ).toEqual([]);
   // It went off on the last step, so the Locust is done.
   expect(mover().lockState).toBe(LockState.Locked);
@@ -301,11 +352,11 @@ describe('the roll for extreme gravity', () => {
       at: 4,
       setting: () => half,
     });
-    const events = go(4, [6, 6, ...ones]);
+    const events = go(4, [6, 6, ...FOOT, ...ones]);
 
     expect(codes(events).slice(0, 2)).toEqual([
       PSRTrigger.ExtremeGravity,
-      PSRTrigger.LegDamage,
+      PSRTrigger.FootActuatorHit,
     ]);
     expect(at(events, GameEventType.MinefieldChanged)).toBeGreaterThan(-1);
     expect(
@@ -345,7 +396,7 @@ it('keeps the order of a battle recorded before', () => {
     lockState: LockState.Locked,
   });
   expect(mover().pendingPSRs?.map((psr) => psr.reasonCode)).toEqual(
-    expect.arrayContaining([PSRTrigger.LegDamage]),
+    expect.arrayContaining([PSRTrigger.FootActuatorHit]),
   );
 });
 
@@ -498,7 +549,7 @@ it('has both try again after a failed stand, with the MP it cost gone', () => {
   const sixes = (count: number) => Array<number>(count).fill(6);
   const { played, simulated } = bothDrivers(
     made,
-    [...DOWN, ...sixes(12), 1, 1, 1, 1],
+    [...DOWN, ...sixes(14), 1, 1, 1, 1],
     { seed: 2, simulated: [1, 1, ...sixes(7), 1, 1] },
   );
 

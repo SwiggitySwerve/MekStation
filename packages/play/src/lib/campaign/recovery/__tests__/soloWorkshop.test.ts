@@ -396,9 +396,12 @@ describe('soloWorkshopOrders', () => {
         cost: 7500,
       },
     ]);
-    expect(service.workshop!.repairQueue!.map((t) => t.status)).toEqual([
-      'completed',
-      'completed',
+    // One job for the location does the work of both.
+    expect(
+      service.workshop!.repairQueue!.map((t) => [t.status, t.pointsToRestore]),
+    ).toEqual([
+      ['completed', 12],
+      ['cancelled', 7],
     ]);
     expect(
       service.workshop!.unitCombatStates.atlas.currentArmorPerLocation,

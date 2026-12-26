@@ -53,6 +53,7 @@ const MESSAGE_KINDS: readonly (readonly [
   [/^Monthly (?:food and housing|food|housing) costs/, 'food'],
   [/^Taxes \(/, 'tax'],
   [/^Loan payment missed: /, 'loan', 'failed'],
+  [/^Defaulted on a loan of /, 'loan', 'failed'],
   [
     /^(?:Spent [\d,.]+ C-|Daily (?:costs|salaries|maintenance)|Travel fees|Loan (?:re)?payment|Monthly)/,
     'moneyOut',
@@ -100,6 +101,7 @@ const MESSAGE_KINDS: readonly (readonly [
   [/^Could not restock /, 'warning'],
   [/^Repair completed for /, 'repair', 'done'],
   [/^Repair blocked for /, 'repair', 'failed'],
+  [/^Repairs of .+: \d+ jobs joined into \d+$/, 'repair'],
   [/^Maintenance check of [^:]+: rolled \d/, 'maintenance'],
   [/^Maintenance (?:raised|lowered) the quality of /, 'maintenance'],
   [/^No technician had time to maintain /, 'maintenance'],
@@ -215,6 +217,7 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [/^Taxes (?=\()/, 'tax'],
     [/^Travel fees: /, 'travel'],
     [/^Loan payment missed: /, 'loan'],
+    [/^Defaulted on a loan of (?=\d)/, 'loan', 'defaulted:'],
     [/(?<=^Loan payment missed: .+) for the loan of /, undefined, ' of loan '],
     [/^Loan (?:re)?payment(?::? |$)/, 'loan'],
     [/^Loan disbursement: /, 'loan'],
@@ -296,6 +299,7 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [/^Restocked /, 'restocked'],
     [/^Could not restock /, 'warning', 'not restocked:'],
     [/^Repair (?:completed|blocked) for /, 'repair'],
+    [/^Repairs of (?=.+: \d+ jobs joined into \d+$)/, 'repair'],
     [/^Maintenance check of (?=[^:]+: rolled \d)/, 'maintenance'],
     [/(?<=^Maintenance check of [^:]+): rolled (?=\d)/, 'roll'],
     [/(?<=^Maintenance check of [^:]+: rolled \d+), needed (?=\d)/, 'target'],
@@ -323,7 +327,7 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
       'quality',
     ],
     [
-      /(?<=^Maintenance (?:check of .*; quality (?:rose|fell)|(?:raised|lowered) the quality of .+) from [A-F]) to (?=[A-F]\.)/,
+      /(?<=^Maintenance (?:check of .*; quality (?:rose|fell)|(?:raised|lowered) the quality of .+) from [A-F]|^No technician had time to maintain .+\. Maintenance (?:raised|lowered) the quality of .+ from [A-F]) to (?=[A-F]\.)/,
       undefined,
       ' →',
     ],
@@ -334,9 +338,25 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     ],
     [/^No technician had time to maintain /, 'maintenance'],
     [
-      /(?<=^No technician had time to maintain .+)\.$/,
+      // What came of it can follow in the same line; a name can hold a period.
+      /(?<=^No technician had time to maintain (?:(?!\. (?:Maintenance (?:raised|lowered)|A bad maintenance check) ).)+)\.(?=$| (?:Maintenance (?:raised|lowered)|A bad maintenance check) )/,
       'failed',
       'no technician time',
+    ],
+    [
+      /(?<=^No technician had time to maintain .+\.) Maintenance raised the quality of .+ from (?=[A-F] to [A-F]\.)/,
+      'better',
+      'quality',
+    ],
+    [
+      /(?<=^No technician had time to maintain .+\.) Maintenance lowered the quality of .+ from (?=[A-F] to [A-F]\.)/,
+      'worse',
+      'quality',
+    ],
+    [
+      /(?<=^No technician had time to maintain .+\.) A bad maintenance check damaged .+: /,
+      'damaged',
+      'bad maintenance ·',
     ],
     [/^A bad maintenance check damaged /, 'damaged', 'bad maintenance ·'],
     [/^Refit to /, 'refit'],

@@ -11,6 +11,7 @@ import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { ISoloRecoveryStock } from '@/types/campaign/SoloRecovery';
+import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import { partIdFor } from '@/lib/campaign/partIdentity';
@@ -22,7 +23,9 @@ import {
   takeFromCounts,
 } from '@/lib/campaign/partsInventory';
 import { repairProgressProcessor } from '@/lib/campaign/processors/repairProgressProcessor';
+import { torsoToRebuildFirst } from '@/lib/campaign/repair/blownOffLimb';
 import { needsBesideSpares } from '@/lib/campaign/repair/partsNeeded';
+import { unitLocationDisplayLabel } from '@/lib/campaign/repair/repairLabels';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { supplyPrice } from '@/lib/campaign/repair/supplyPrice';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
@@ -80,11 +83,24 @@ export function soloWorkshopOrders(
               design,
               t.kind === 'ammo' ? 'reload' : 'repair',
               t.label,
-              [t],
+              [afterTorso(t, state)],
             ),
           );
     return [service, ...singles];
   });
+}
+
+/** The target, refused while the side torso its arm hangs on is destroyed. */
+function afterTorso(target: ITarget, state: IUnitCombatState): ITarget {
+  const [torso] = target.tickets.flatMap(
+    (ticket) => torsoToRebuildFirst(state, ticket) ?? [],
+  );
+  return torso && !target.blocked
+    ? {
+        ...target,
+        blocked: `${unitLocationDisplayLabel(torso)} has to be rebuilt first.`,
+      }
+    : target;
 }
 
 function quote(

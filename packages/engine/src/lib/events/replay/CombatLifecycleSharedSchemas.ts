@@ -327,8 +327,14 @@ const ammoConstructionInitSchema = z
         'armor-piercing',
         'artemis-capable',
         'artemis-v-capable',
+        'fragmentation',
+        'inferno',
         'narc-capable',
+        'precision',
         'semi-guided',
+        'swarm',
+        'tandem-charge',
+        'thunder',
       ])
       .optional(),
   })
@@ -400,6 +406,8 @@ const aerospaceInitSchema = z
       .optional(),
     dogfightWith: z.string().optional(),
     spheroid: z.literal(true).optional(),
+    vstol: z.literal(true).optional(),
+    stol: z.literal(true).optional(),
   })
   .strict();
 
@@ -605,6 +613,7 @@ const protoMechInitSchema = z
     hasMyomerBooster: z.literal(true).optional(),
     hasPartialWing: z.literal(true).optional(),
     meleeSystem: z.enum(['standard', 'quad']).optional(),
+    dischargeArmor: z.literal(true).optional(),
   })
   .strict();
 
@@ -692,6 +701,7 @@ const vehicleInitSchema = z
     structure: z.partialRecord(vehicleArmorLocationKeySchema, finiteNumber),
     altitude: finiteNumber.optional(),
     armoredMotiveSystem: z.literal(true).optional(),
+    thinArmor: z.literal(true).optional(),
     hasCase: z.literal(true).optional(),
     criticalAvailability: vehicleCriticalAvailabilityProfileSchema.optional(),
   })
@@ -751,6 +761,10 @@ export const gameUnitSchema = z
     hasIndustrialTSM: z.boolean().optional(),
     hasIndustrialStructure: z.boolean().optional(),
     standsWithoutHeat: z.boolean().optional(),
+    structureTypeByLocation: z
+      .record(z.string(), z.enum(['composite', 'reinforced']))
+      .optional(),
+    unlikeLegsModifier: finiteNumber.optional(),
     nonFusionEngine: z.boolean().optional(),
     hasMASC: z.boolean().optional(),
     hasSupercharger: z.boolean().optional(),
@@ -807,6 +821,7 @@ export const gameUnitSchema = z
             'trooper',
             'support',
           ]),
+          trooper: z.string().optional(),
           damagePerTrooper: finiteNumber.optional(),
           burst: z.boolean().optional(),
           prostheticDamage: finiteNumber.optional(),
@@ -836,6 +851,7 @@ export const gameUnitSchema = z
     hasBlueShield: z.boolean().optional(),
     hasRadicalHeatSinks: z.boolean().optional(),
     hasSearchlight: z.boolean().optional(),
+    airSeal: z.enum(['harjel', 'none']).optional(),
     terrainGear: z
       .array(z.enum(['bulldozer', 'cycle', 'amphibious']))
       .optional(),
@@ -861,6 +877,9 @@ export const gameUnitSchema = z
     capacitorWeaponIds: z.array(z.string()).optional(),
     ecmSuites: z.array(ecmSuiteMountSchema).optional(),
     activeProbes: z.array(activeProbeMountSchema).optional(),
+    mineDispensers: z
+      .array(z.object({ location: z.string(), loads: finiteNumber }).strict())
+      .optional(),
     conversionMode: z
       .union([movementConversionModeSchema, finiteNumber])
       .optional(),

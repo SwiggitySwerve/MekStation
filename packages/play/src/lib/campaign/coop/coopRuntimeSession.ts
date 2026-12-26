@@ -19,6 +19,7 @@ import type {
   GuestProposalResult,
   IGuestProposal,
 } from '@/types/campaign/CoopCampaign';
+import type { MissionHostChoices } from '@/types/multiplayer/Protocol';
 
 import { buildCampaignAuthoritativeState } from '@/lib/campaign/coop/campaignAuthoritativeState';
 import {
@@ -236,11 +237,11 @@ function sessionClosed(proposalId: string): GuestProposalResult {
 
 // Participation broadcast
 
-export interface ICoopParticipationRecord extends IMissionForceChosenPayload {
+/** The host's record also holds what they chose for the battle. */
+export interface ICoopParticipationRecord
+  extends IMissionForceChosenPayload, MissionHostChoices {
   readonly matchId: string;
   readonly role: 'host' | 'guest';
-  /** On the host's record: the ground they chose, in words. */
-  readonly ground?: string;
 }
 
 type ParticipationListener = (

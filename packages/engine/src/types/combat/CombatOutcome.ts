@@ -130,9 +130,13 @@ export interface IUnitCombatDelta {
   readonly finalStatus: UnitFinalStatus;
   /** Armor remaining per location at end of combat. */
   readonly armorRemaining: Readonly<Record<string, number>>;
-  /** Internal structure remaining per location at end of combat. */
+  /**
+   * Internal structure remaining per location at end of combat. A limb that was
+   * blown off whole keeps its armor and structure here, though it is on
+   * `destroyedLocations`; results from before that say 0.
+   */
   readonly internalsRemaining: Readonly<Record<string, number>>;
-  /** Locations whose internals reached zero. */
+  /** Locations destroyed or blown off. */
   readonly destroyedLocations: readonly string[];
   /** Component IDs / names destroyed by criticals (engine, gyro, weapons, ...). */
   readonly destroyedComponents: readonly string[];
@@ -216,6 +220,12 @@ export interface ICombatOutcome {
    * outcomes, which are valued from the battle value estimate.
    */
   readonly opponentNewPrices?: Readonly<Record<string, IUnitNewPrice>>;
+  /**
+   * Set when the browser's stored event log could not be read: `report.log` is
+   * empty because the log is missing, not because nothing happened. This is the
+   * stored text, kept as it was (`waitingLogs.ts`).
+   */
+  readonly unreadableLog?: string;
 }
 
 /**

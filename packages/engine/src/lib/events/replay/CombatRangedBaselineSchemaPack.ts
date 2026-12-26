@@ -27,6 +27,7 @@ import {
   CALLED_SHOTS_DIRECTIONS,
 } from '@/types/gameplay/CombatLocationTypes';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
+import { ARTILLERY_ROUNDS } from '@/types/gameplay/GameSessionHexAttackEvents';
 import { FiringArc } from '@/types/gameplay/HexGridInterfaces';
 import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
 
@@ -83,16 +84,22 @@ const weaponAttackDataSchema = z
     weaponId: z.string(),
     weaponName: z.string(),
     damage: finiteNumber,
+    attackValues: z
+      .tuple([finiteNumber, finiteNumber, finiteNumber, finiteNumber])
+      .readonly()
+      .optional(),
     heat: finiteNumber,
     shortRange: finiteNumber.optional(),
     mediumRange: finiteNumber.optional(),
     mode: z.enum(WEAPON_FIRE_MODES).optional(),
+    onlyLegs: z.literal(true).optional(),
     aimedLocation: z.enum(AIMED_LOCATIONS).optional(),
     calledShotDirection: z.enum(CALLED_SHOTS_DIRECTIONS).optional(),
     rangeBracket: z.enum(['short', 'medium', 'long', 'extreme']).optional(),
     toHitNumber: finiteNumber.nullable().optional(),
     landsTurn: finiteNumber.optional(),
     homing: z.literal(true).optional(),
+    round: z.enum(ARTILLERY_ROUNDS).optional(),
     homingTargetId: z.string().optional(),
     flakTargetId: z.string().optional(),
     modifiers: z.array(toHitModifierSchema).optional(),
@@ -186,7 +193,7 @@ const amsInterceptionPublicSchema = z
     attackerId: z.string(),
     incomingWeaponId: z.string(),
     amsWeaponId: z.string(),
-    resolution: z.enum(['cluster-table', 'single-missile']),
+    resolution: z.enum(['cluster-table', 'single-missile', 'attack-value']),
     incomingProjectiles: finiteNumber,
     projectilesIntercepted: finiteNumber,
     projectilesRemaining: finiteNumber,
@@ -340,6 +347,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       landed: hexCoordinateSchema.optional(),
       firedTurn: finiteNumber.optional(),
       homing: z.object({ targetId: z.string().optional() }).strict().optional(),
+      round: z.enum(ARTILLERY_ROUNDS).optional(),
       flak: z
         .object({
           targetId: z.string(),

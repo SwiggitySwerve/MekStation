@@ -20,11 +20,12 @@ import { entryAt } from '@/utils/indexed';
 import { isBombing } from './aerospace/bombs';
 import { isApolloGuided } from './apolloGuidance';
 import { isSupportShot } from './artillery/artillerySupport';
-import { artilleryWeapon, shellOfShot } from './artillery/artilleryWeapons';
+import { artilleryWeapon } from './artillery/artilleryWeapons';
 import { landingHex } from './artillery/blast';
 import { artilleryBlastEvents } from './artillery/blastDamage';
 import { flakAt } from './artillery/flak';
 import { HOMING_SPLASH } from './artillery/homing';
+import { blastOfShot } from './artillery/rounds';
 import {
   landArtillery,
   landHomingRounds,
@@ -50,6 +51,7 @@ import { loseChargedPpcOnTwo } from './equipmentSwitch';
 import { struckInGroupsEvents } from './fallOnUnit';
 import { calculateFiringArc } from './firingArc';
 import { isFoliage } from './foliage';
+import { fragmentationHexFactor } from './fragmentation';
 import {
   createAmmoConsumedEvent,
   createTerrainChangedEvent,
@@ -62,6 +64,7 @@ import { queueHeavyGaussRecoil } from './heavyGaussRecoil';
 import { drawHexShotAmmo, drawsInfernos } from './hexAttack';
 import {
   ignitionNumber,
+  laySmoke,
   lightHex,
   rollAccidentalIgnition,
   rollIgnition,
@@ -75,6 +78,7 @@ import {
 } from './hexTarget';
 import { dropThroughIce } from './iceBreak';
 import { clearMinesByBlast } from './minefields/blastClearing';
+import { layMines } from './minefields/scatteredMines';
 import { missileHitModifier } from './missileGuidance';
 import { rollSkillCheck, hasGunneryAptitude } from './naturalAptitude';
 import { effectiveSessionGrid } from './sessionTerrain';
@@ -302,7 +306,12 @@ function resolveHexShot<Log extends ICombatLog>(
           board?.hexes.get(coordToKey(hex)),
         ),
         diceRoller,
-      }) * (inferno && targetKind !== 'building' ? 2 : 1);
+      }) *
+      (inferno && targetKind !== 'building' ? 2 : 1) *
+      fragmentationHexFactor(
+        attacker.ammoState?.[drawn?.[0]?.event.binId ?? ''],
+        targetKind,
+      );
   // A hit meant to light the hex and an inferno start a fire
   // (TWGameManager.java:7458-7490). So may, by accident, a shot to clear a hex
   // with a building in it (WeaponHandler.java:1887-1894); a strafing run clears
@@ -361,6 +370,7 @@ function resolveHexShot<Log extends ICombatLog>(
       damage,
       heat: spends ? shot.heat : 0,
       shotsFired: 1,
+      ...(shot.round && { round: shot.round }),
       ...(landed && { landed }),
       ...(flyer && { flak: flakAt(flyer) }),
       ...(ignition?.roll === undefined ? {} : { ignitionRoll: ignition.roll }),
@@ -428,6 +438,14 @@ export function resolveLandedShells<Log extends ICombatLog>(
     const { landed, weaponId, weaponName, attackerId } = payload;
     const shell = landed && artilleryWeapon(weaponId, weaponName);
     if (!shell) return board;
+    if (payload.round === 'fascam')
+      return layMines(board, [landed], {
+        density: shell.damage,
+        sourceUnitId: attackerId,
+        grid,
+      });
+    if (payload.round === 'smoke')
+      return laySmoke(board, landed, attackerId, grid);
     const struck = payload.homing && payload.hit && payload.homing.targetId;
     const direct = struck
       ? homingHitEvents(board, attackerId, struck, payload.damage, {
@@ -440,9 +458,10 @@ export function resolveLandedShells<Log extends ICombatLog>(
       {
         shell: payload.homing
           ? HOMING_SPLASH
-          : shellOfShot(shell, payload.damage),
+          : blastOfShot(shell, payload.damage, payload.round),
         center: landed,
         sourceId: attackerId,
+        round: payload.round,
         ...(struck && { spares: struck }),
         ...(payload.flak && { flak: payload.flak }),
       },

@@ -10,7 +10,6 @@ import type { IPilotSpaSummary } from '@/types/gameplay';
 
 import type { RecordSheetLocationProjection } from './recordSheetLiveFacts';
 
-import { getStatusColor } from './recordSheet.helpers';
 import { LocationStatusRow } from './RecordSheetPanels.locations';
 import {
   locationGrid,
@@ -18,6 +17,7 @@ import {
   SHEET_NUMBER,
   SHEET_TONE,
 } from './RecordSheetPanels.styles';
+import { RemainingPoints } from './RemainingPoints';
 
 /**
  * Small-caps section label with the amber accent tick. An optional
@@ -130,11 +130,7 @@ export function LocationRows({
         data-testid="structural-integrity"
       >
         <span>Structural Integrity</span>
-        <span
-          className={`${SHEET_NUMBER} ${getStatusColor(integrity.current, integrity.max)}`}
-        >
-          {integrity.current}/{integrity.max}
-        </span>
+        <RemainingPoints current={integrity.current} max={integrity.max} />
       </p>
     </>
   );

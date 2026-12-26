@@ -111,7 +111,10 @@ export function StructureTabChassisSection({
               options={configurationOptions}
               onChange={handleConfigurationChange}
             />
-            <StructureTabFrankenMek readOnly={readOnly} />
+            <StructureTabFrankenMek
+              readOnly={readOnly}
+              structures={filteredOptions.structures}
+            />
           </div>
         </section>
 

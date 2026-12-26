@@ -289,6 +289,7 @@ export function buildSoloEnrollment(
     initializePersonnelMarket({
       ...created,
       id,
+      activePreset: enrollment.selectedPreset,
       ...(description ? { description } : {}),
       forces: new Map([[force.id, force]]),
       unitMaxStates,

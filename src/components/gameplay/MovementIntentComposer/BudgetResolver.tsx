@@ -1,16 +1,15 @@
 /**
- * BudgetResolver (change `tactical-movement-intent-composer`, phase 4,
- * tactical-movement-intent capability, task 4.4).
+ * BudgetResolver
  *
  * Presents every Movement Budget that affords the composed intent, each with
- * its consequence lines (heat generated per `movement-system`, attacker to-hit
+ * its consequence lines (heat generated, attacker to-hit
  * modifier). The resolver NEVER auto-selects a mode — not even the cheapest —
  * because heat can be a strategic resource (TSM); mode choice is an explicit
  * player click that sets the pending mode, and an explicit Lock-In button
  * commits the whole composed sequence atomically. When exactly one budget
  * affords the intent it renders as Forced Mode (a single option that STILL
  * requires the explicit Lock-In). All heat / to-hit values originate from the
- * phase-1 `selectBudgetOptions` selector — no UI-local math.
+ * `selectBudgetOptions` selector — no UI-local math.
  *
  * Each option also states the mode's defensive evasion and own-attack cost,
  * and any piloting roll its route forecasts is listed under the modes (with
@@ -48,7 +47,7 @@ import { MovementSpeed } from './MovementSpeed';
 import { useEffortStops } from './useEffortStops';
 
 export interface BudgetResolverProps {
-  /** The affordable budgets (Live Intersection's affordable set). */
+  /** The affordable budgets. */
   readonly affordableBudgets: readonly IBudgetOption[];
   /** The player's currently-highlighted mode (null until they pick one). */
   readonly pendingMode: MovementType | null;
@@ -141,7 +140,14 @@ function BudgetOptionRow({
               }`
         }
       >
-        {compact && <MovementSpeed budget={budget} />}
+        {compact && (
+          <>
+            <MovementSpeed budget={budget} />
+            <span data-button-word aria-hidden="true">
+              {MOVEMENT_TYPE_LABEL[budget.mode]}
+            </span>
+          </>
+        )}
         <span
           className={
             compact ? 'sr-only' : 'flex items-center gap-1.5 font-semibold'
@@ -371,8 +377,8 @@ export function BudgetResolver({
             aria-disabled={lockInDisabled}
             aria-describedby={lockInDescribedBy}
             aria-label={lockInLabel}
-            // Where the board has room only for a round button, its name is
-            // left out (MoveTools.module.css, CompactBattle.module.css).
+            // A round button shows only the first word of a long name
+            // (CompactBattle.module.css); the tooltip has all of it.
             title={effortStops ? lockInLabel : undefined}
             // Override the global button fade. A newly enabled commit must
             // show its actionable state on the same frame as the chosen mode.
@@ -389,7 +395,13 @@ export function BudgetResolver({
               />
             )}
             <span data-commit-name>
-              {stationaryLockIn ? 'Hold Position' : 'Lock In'}
+              {stationaryLockIn ? (
+                <>
+                  Hold<span data-long-name> Position</span>
+                </>
+              ) : (
+                'Lock In'
+              )}
             </span>
           </button>
         </BattleOutlet>
@@ -401,8 +413,7 @@ export function BudgetResolver({
           selected={effortStops ? pendingMode : null}
         />
       </BattleOutlet>
-      {/* The enablement hint sits directly under Lock In and describes it
-          (re-audit VD-03/UXF-03). */}
+      {/* The enablement hint sits directly under Lock In and describes it. */}
       {visibleHint && (
         <span
           id={hintId}

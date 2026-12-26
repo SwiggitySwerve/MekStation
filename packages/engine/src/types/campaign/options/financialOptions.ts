@@ -211,6 +211,15 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     step: 1,
     defaultValue: defaults.maxLoanPercent,
   },
+  loanLimits: {
+    key: 'loanLimits',
+    group: OptionGroupId.Financial,
+    label: 'Loan Limits',
+    description:
+      'Lenders look at the average experience of the people and at what the company owns. That sets the lowest interest, the longest term and the largest loan. Loans already taken keep their terms.',
+    type: 'boolean',
+    defaultValue: defaults.loanLimits ?? false,
+  },
   defaultLoanRate: {
     key: 'defaultLoanRate',
     group: OptionGroupId.Financial,

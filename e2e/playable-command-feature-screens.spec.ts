@@ -390,7 +390,7 @@ async function captureMissionReadinessScreens(
       'No refit order will be created',
     );
     await expect(page.getByTestId('campaign-refit-context')).toContainText(
-      '3025-01-03',
+      '1/3/3025',
     );
     await expect(page.getByTestId('campaign-refit-context')).toContainText(
       'Campaign refit limits',
@@ -582,7 +582,7 @@ async function captureTacticalCommandScreen(
   await openOrders(page);
   if (await more.isVisible()) await more.click();
   await panel
-    .getByRole('button', { name: 'Movement cost', exact: true })
+    .getByRole('button', { name: 'Movement Cost', exact: true })
     .click();
   await expect(posture).toBeHidden();
   await expect(cost).toBeVisible();

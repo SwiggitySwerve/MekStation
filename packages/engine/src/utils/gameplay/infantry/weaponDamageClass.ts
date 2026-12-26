@@ -6,9 +6,9 @@
  * (WeaponType.java:819, pinned 48fcb2f64). Here it is read from the weapon's
  * name, so the rules below are matched against catalog names.
  *
- * Ammunition that changes the class or the damage (flechette, fragmentation,
- * inferno) is not handled: a battle's ammo bins carry no munition of those
- * kinds, so none can be fired.
+ * Ammunition is not read here. Infernos and fragmentation missiles have their
+ * own rules (`gameSessionSmallUnitResolution.ts`, `fragmentation.ts`); a
+ * flechette round counts as a standard one.
  */
 
 import { weaponTypeText } from '../weaponTypeText';

@@ -5,6 +5,7 @@ import {
 } from '@/types/gameplay';
 import { torsoStructureMirror } from '@/types/gameplay/CombatLocationHelpers';
 
+import type { ICriticalRollTarget } from '../criticalHitResolution/criticalRollModifier';
 import type { IUnitDamageState, RearArmorLocation } from './types';
 
 import { getArmForSideTorso } from '../torsoLoss';
@@ -64,4 +65,23 @@ export function getRearArmorLocation(
   }
 
   return getFrontCombatLocation(location) as RearArmorLocation;
+}
+
+/** The unit as a critical roll reads it, with each torso's rear armor. */
+export function criticalRollTargetOf(
+  state: IUnitDamageState,
+): ICriticalRollTarget {
+  const { rearArmor } = state;
+  return {
+    unitQuirks: state.unitQuirks,
+    hasIndustrialStructure: state.hasIndustrialStructure,
+    structureTypeByLocation: state.structureTypeByLocation,
+    armorTypeByLocation: state.armorTypeByLocation,
+    armor: {
+      ...state.armor,
+      center_torso_rear: rearArmor.center_torso,
+      left_torso_rear: rearArmor.left_torso,
+      right_torso_rear: rearArmor.right_torso,
+    },
+  };
 }

@@ -3,6 +3,7 @@ import {
   act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from '@testing-library/react';
@@ -14,6 +15,8 @@ import type { IUnitValidationResult } from '@/types/validation/UnitValidationInt
 import type { UnitState } from '@/unit-editor/unitState';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
+import { useUnitValidation } from '@/hooks/useUnitValidation';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { navigateToCampaignCustomizerReturn } from '@/lib/campaign/customizer/campaignCustomizerNavigation';
 import {
   buildCampaignEditorUnitState,
@@ -167,6 +170,7 @@ describe('CampaignRefitCommandBar', () => {
       barred: [],
       onTheWay: [],
       toBuy: [],
+      leftOver: [],
       limits: [],
     });
     mockCommitRefitOrder.mockReset().mockResolvedValue({
@@ -219,7 +223,7 @@ describe('CampaignRefitCommandBar', () => {
       '1 change to this unit',
     );
     expect(screen.getByTestId('campaign-refit-context')).toHaveTextContent(
-      '3025-01-03',
+      formatCampaignDate('3025-01-03'),
     );
     expect(screen.getByTestId('campaign-refit-context')).toHaveTextContent(
       'Campaign refit limits',
@@ -278,6 +282,7 @@ describe('CampaignRefitCommandBar', () => {
       barred: [],
       onTheWay: [],
       toBuy: [],
+      leftOver: [],
       limits: [],
       target,
     };
@@ -293,11 +298,30 @@ describe('CampaignRefitCommandBar', () => {
       barred: [],
       onTheWay: [],
       toBuy: [{ partId: 'ppc', value: 85_000 }],
+      leftOver: [],
       limits: [],
     });
     renderCommandBar({ changed: true });
     expect(screen.getByTestId('campaign-refit-delivery')).toHaveTextContent(
       'Work starts when the parts you buy have arrived.',
+    );
+  });
+
+  it('says what whole lots leave over for the stores', () => {
+    jest.mocked(quoteRefit).mockReturnValue({
+      price: 50_000,
+      fromStores: [],
+      barred: [],
+      onTheWay: [],
+      toBuy: [{ partId: 'armor', value: 50_000 }],
+      leftOver: [
+        { partId: 'standard-armor', partName: 'Armor Points', quantity: 72 },
+      ],
+      limits: [],
+    });
+    renderCommandBar({ changed: true });
+    expect(screen.getByTestId('campaign-refit-left-over')).toHaveTextContent(
+      'Armor and ammunition are bought in whole lots. Left over for your stores: 72 × Armor Points.',
     );
   });
 
@@ -308,6 +332,7 @@ describe('CampaignRefitCommandBar', () => {
       barred: ['ER PPC', 'LB 10-X AC'],
       onTheWay: [],
       toBuy: [{ partId: 'er-ppc', value: 85_000 }],
+      leftOver: [],
       limits: [],
     });
     renderCommandBar({ changed: true });
@@ -325,6 +350,7 @@ describe('CampaignRefitCommandBar', () => {
       barred: [],
       onTheWay: [{ partId: 'ppc', name: 'PPC', quantity: 2 }],
       toBuy: [],
+      leftOver: [],
       limits: [],
     });
     renderCommandBar({ changed: true });
@@ -349,6 +375,7 @@ describe('CampaignRefitCommandBar', () => {
       barred: [],
       onTheWay: [],
       toBuy: [],
+      leftOver: [],
       limits: [],
       refusal,
     });
@@ -368,6 +395,7 @@ describe('CampaignRefitCommandBar', () => {
       barred: [],
       onTheWay: [],
       toBuy: [],
+      leftOver: [],
       limits: [limit],
       refusal: limit,
     });
@@ -390,6 +418,41 @@ describe('CampaignRefitCommandBar', () => {
     expect(onTabChange).toHaveBeenCalledWith('criticals');
   });
 
+  it('orders a target whose parts are newer than its year', async () => {
+    await getEquipmentRegistry().initialize();
+    const patch = {
+      year: 2500,
+      internalStructureType: InternalStructureType.ENDO_COMPOSITE,
+    };
+    const { store } = renderCommandBar({ changed: true, patch });
+    const { result: editor } = renderHook(
+      () => useUnitValidation({ debounceMs: 0 }).result,
+      {
+        wrapper: ({ children }) => (
+          <UnitStoreContext.Provider value={store}>
+            {children}
+          </UnitStoreContext.Provider>
+        ),
+      },
+    );
+    const years = editor.current?.results.find(
+      ({ ruleId }) => ruleId === 'VAL-BM-011',
+    );
+    expect(years?.warnings.map(({ message }) => message)).toContain(
+      'Endo-Composite exists from 3067, this design is from 2500',
+    );
+    cleanup();
+
+    renderCommandBar({
+      changed: true,
+      patch,
+      issues: { ...editor.current!, results: [years!] },
+    });
+    expect(screen.queryByText('Blocked Target')).toBeNull();
+    fireEvent.click(screen.getByTestId('campaign-refit-save'));
+    await waitFor(() => expect(mockCommitRefitOrder).toHaveBeenCalledTimes(1));
+  });
+
   it('names the parts that come from stores', () => {
     renderCommandBar({ changed: true });
     expect(screen.queryByTestId('campaign-refit-stores')).toBeNull();
@@ -403,6 +466,7 @@ describe('CampaignRefitCommandBar', () => {
         { partId: 'medium-laser', name: 'Medium Laser', quantity: 1 },
         { partId: 'heat-sink', name: 'Heat Sink', quantity: 2 },
       ],
+      leftOver: [],
       limits: [],
     });
     renderCommandBar({ changed: true });
@@ -592,6 +656,7 @@ describe('CampaignRefitCommandBar loadout changes', () => {
         barred: [],
         onTheWay: [],
         toBuy: [],
+        leftOver: [],
         limits: [],
       }));
     mockCommitRefitOrder

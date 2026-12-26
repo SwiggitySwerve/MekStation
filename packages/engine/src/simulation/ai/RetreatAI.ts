@@ -69,6 +69,9 @@ export function resolveEdge(
   return edges[0];
 }
 
+/** What a retreating unit scores for a step toward its edge. */
+export const RETREAT_STEP = 1000;
+
 /**
  * Per task 4: scoring weight when a retreating unit evaluates a move.
  * Pure helper — caller composes with the rest of MoveAI's scoring.
@@ -89,7 +92,7 @@ export function scoreRetreatMove(opts: {
   isJumpMove: boolean;
 }): number {
   const progress = opts.previousDistanceToEdge - opts.newDistanceToEdge;
-  let score = progress * 1000;
+  let score = progress * RETREAT_STEP;
   if (opts.endingFacingTowardEdge) score += 200;
   if (opts.isJumpMove) score -= 50;
   return score;

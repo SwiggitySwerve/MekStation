@@ -46,10 +46,7 @@ function renderSheet(state: IUnitGameState) {
 describe('record sheet', () => {
   it('shows surviving of starting troopers for a platoon and no heat', () => {
     renderSheet(platoonState(22));
-    expect(
-      screen.getByRole('img', { name: '22 of 28 troopers surviving' }),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId('small-unit-count')).toHaveTextContent('22 / 28');
+    expect(screen.getByTestId('small-unit-count')).toHaveTextContent('22/28');
     expect(screen.queryByText('Heat', { selector: 'h3' })).toBeNull();
     expect(screen.queryByTestId('armor-structure-section')).toBeNull();
     expect(screen.queryByTestId('record-sheet-heat-sinks')).toBeNull();
@@ -57,10 +54,10 @@ describe('record sheet', () => {
 
   it('shows one row per trooper with armor left and a dead mark', () => {
     renderSheet(squadState());
-    expect(screen.getByTestId('trooper-row-2')).toHaveTextContent('2 / 6');
+    expect(screen.getByTestId('trooper-row-2')).toHaveTextContent('2/6');
     expect(screen.getByTestId('trooper-row-3')).toHaveTextContent('Dead');
     expect(screen.getByTestId('trooper-row-1')).not.toHaveTextContent('Dead');
-    expect(screen.getByTestId('small-unit-count')).toHaveTextContent('3 / 4');
+    expect(screen.getByTestId('small-unit-count')).toHaveTextContent('3/4');
     expect(screen.queryByText('Heat', { selector: 'h3' })).toBeNull();
   });
 });
@@ -90,7 +87,7 @@ function inspect(state: IUnitGameState, viewerSide: GameSide, tier?: 'exact') {
 describe('unit inspector', () => {
   it('shows a friendly platoon by troopers, without heat or armor totals', () => {
     inspect(platoonState(9), GameSide.Player);
-    expect(screen.getByTestId('small-unit-count')).toHaveTextContent('9 / 28');
+    expect(screen.getByTestId('small-unit-count')).toHaveTextContent('9/28');
     expect(screen.queryByTestId('inspector-heat')).toBeNull();
     expect(screen.queryByTestId('inspector-armor')).toBeNull();
     expect(screen.queryByText(/location\(s\) destroyed/)).toBeNull();

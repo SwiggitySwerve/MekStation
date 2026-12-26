@@ -40,22 +40,24 @@ export function shortUnitLabels(
     // configuration ends the chassis, so a callsign can span several words.
     if (words.length > 1 && /^\d+$/.test(words.at(-1)!)) words.pop();
     const last = words.at(-1)!;
-    // "(Sappers 2315+)": the end of a longer bracket is no model.
-    const inBracket = /^[^(]*\)$/.test(last);
+    // "(LBX10)", "(Sappers 2315+)": what stands in brackets is no model.
     const hasModel =
       words.length > 1 &&
-      !inBracket &&
-      (/^(?:\(?prime\)?|[a-z])$/i.test(last) || /\d/.test(last));
+      (/^(?:\(?prime\)?|[a-z])$/i.test(last) ||
+        (/\d/.test(last) && !last.endsWith(')')));
     const model = hasModel ? words.pop()! : '';
     const chassis = words.join(' ');
     const suffix = /-[a-z\d]{1,3}$/i.exec(chassis)?.[0];
+    // A cut name ends before its brackets.
+    const stem = chassis.replace(/\s+\(.*$/, '');
     return {
       id,
       chassis,
+      stem,
       model: model.length > 1 ? model : '',
       short: suffix
         ? chassis.slice(0, 4) + suffix
-        : leadingWords(chassis, limit) || chassis.slice(0, 7),
+        : leadingWords(stem, limit) || stem.slice(0, 7),
     };
   });
   for (const field of ['chassis', 'model', 'short'] as const) {
@@ -90,12 +92,12 @@ export function shortUnitLabels(
       (sideOf.get(a.id) ?? 0) - (sideOf.get(b.id) ?? 0) ||
       (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
-  for (const { id, chassis } of counted) {
+  for (const { id, stem: name } of counted) {
     if (labels.has(id)) continue;
     // Leave room for the ordinal even on checked cells with a long name.
     // A pill has room for longer whole words than a rail cell.
-    const words = surface === 'pill' ? leadingWords(chassis, limit - 2) : '';
-    const stem = words || chassis.slice(0, 5).trimEnd();
+    const words = surface === 'pill' ? leadingWords(name, limit - 2) : '';
+    const stem = words || name.slice(0, 5).trimEnd();
     const key = stem.toLowerCase();
     const ordinal = (ordinals.get(key) ?? 0) + 1;
     ordinals.set(key, ordinal);

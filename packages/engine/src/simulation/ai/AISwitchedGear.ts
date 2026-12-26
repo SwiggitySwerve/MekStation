@@ -8,6 +8,7 @@ import {
   vibrobladeOrderId,
 } from '@/types/gameplay/GameSessionStatusEvents';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
 import { ARM_FLIP_ORDER_ID } from '@/utils/gameplay/armFlip';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
@@ -267,7 +268,7 @@ function guidanceBonus(
 ): number {
   return weapons.reduce((sum, weapon) => {
     const bin = findAvailableAmmoBin(
-      entryAt(known.units, shooterId).ammoState ?? {},
+      usableAmmo(entryAt(known.units, shooterId)) ?? {},
       selectedAmmoWeaponType(weapon),
       weapon.id,
     );

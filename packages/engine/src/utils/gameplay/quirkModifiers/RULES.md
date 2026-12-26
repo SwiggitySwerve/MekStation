@@ -85,26 +85,26 @@ check does not invent another physical damage amount.
 Broader physical critical-system and ammunition-explosion consequence
 gaps remain; this is not full critical-system or quirk parity.
 
-## Native Prototype: BattleMech ranged critical determination
+## Native Prototype and Poor Workmanship: critical rolls
 
-At the same pin, `Quirks.java:168` and `OptionsConstants.java:139` register
-`prototype`. [TWGameManager.java:23257-23258](https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/server/totalWarfare/TWGameManager.java#L23257-L23258)
-adds +2 to `critMod` for the damaged unit. Lines 23290-23308 add that modifier
-to the rolled critical determination before applying the critical table.
-`getPrototypeCriticalHitModifier` owns this +2 once through exact native
-membership; duplicate ids do not stack and near ids are not aliases.
+At the same pin, `Quirks.java:167-168` registers `poor_work` and `prototype`.
+[TWGameManager.java:23254-23259](https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/server/totalWarfare/TWGameManager.java#L23254-L23259)
+adds +1 and +2 to `critMod` for the damaged unit in `criticalEntity`, before the
+vehicle (`criticalTank`), aircraft (`criticalAero`) or 'Mech and ProtoMech
+roll. `getCriticalRollQuirkModifier` owns both through exact native membership; duplicate ids do not stack and near ids are not aliases.
 
-The two ranged consumers add its result to the existing Low Profile modifier.
-Low Profile glancing damage stays halved; its -2 critical-table modifier
-cancels Prototype's +2. The critical owner still decides the count and slot
-effects. Forced-single checks, including the existing armored TAC path,
-bypass the determination roll and retain their count.
-
-The family gate reuses public `isMechUnit`; absent family keeps the
-legacy BattleMech convention. Explicit other or unknown families receive no
-modifier. Source hydration, GameCreated, session and serialized
-replay carry the native quirk, family and resolved critical events. Other families,
-physical attacks and broader critical-system parity are open.
+`criticalHitResolution/criticalRollModifier.ts` adds them for every cause,
+together with the -2 of Anti-Penetrative Ablation armor while the location has
+armor left (:23261-23264) and the +2 of an IndustrialMech (:23292-23295). The BattleMech resolver asks it itself and its
+callers must name the struck unit; vehicles and ProtoMechs ask it where they
+roll. Two rolls go past
+`criticalEntity` and have no quirks: the one of a vehicle standing in a fire
+(`criticalTank`, :17645; `unitsInFire.ts` takes the quirks off again) and all
+those of a damaged aircraft (`criticalAero`, :23105-23140), the only ones an
+aircraft makes here. Low Profile glancing damage stays halved; its -2
+critical-table modifier cancels Prototype's +2. The critical owner still decides
+the count and slot effects. Forced-single checks, including the existing armored
+TAC path, bypass the determination roll and retain their count.
 
 ## Native Anti-Air
 

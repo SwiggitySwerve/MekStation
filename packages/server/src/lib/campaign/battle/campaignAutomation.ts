@@ -116,10 +116,11 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
   }
   if (abandonsUnit(session, unitId, { ...maps, grid }))
     return { kind: 'Eject', unitId };
-  if (phase === GamePhase.Movement && isInFlight(unit)) {
-    // A pass flies the aircraft straight on.
+  if (phase === GamePhase.Movement) {
     const orders = chooseAIFlight(session, unitId, grid);
-    return orders ? { kind: 'Fly', unitId, orders } : pass;
+    if (orders) return { kind: 'Fly', unitId, orders };
+    // A pass flies the aircraft straight on.
+    if (isInFlight(unit)) return pass;
   }
   if (phase === GamePhase.Movement) {
     if (

@@ -16,6 +16,7 @@ import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 
 import { TokenIssueBodySchema } from '@/lib/api/securitySchemas';
+import { BATTLE_STARTED } from '@/lib/multiplayer/homeDoorGame';
 import { scannedCode } from '@/lib/multiplayer/homeDoorStatus';
 import { verifyPlayerToken } from '@/lib/multiplayer/server/auth';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
@@ -39,6 +40,7 @@ import {
   writeRefusal,
   writeWayIn,
 } from './homeDoorPages';
+import { mayEnterGame } from './homeDoorPlayers';
 import {
   allowedDoorRoute,
   doorGamePage,
@@ -185,7 +187,10 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       return writeEntryPage(res, 429, 'Too many wrong codes from here.');
     if (verdict === 'wrong')
       return writeEntryPage(res, 401, 'That code is not right.');
-    const admitted = await guests.admit(name.data, sessionOf(req, game));
+    const earlier = sessionOf(req, game);
+    if (!(await mayEnterGame(game, guests.returning(earlier))))
+      return writeEntryPage(res, 409, BATTLE_STARTED);
+    const admitted = await guests.admit(name.data, earlier);
     if (!admitted) return writeEntryPage(res, 429, 'No more players can join.');
     redirect(res, doorGamePage(game), seatCookies(game, admitted.session));
   }
@@ -245,6 +250,9 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
         ? writeEntryPage(res, 200)
         : writeRefusal(res);
     }
+    // Asked each time: the battle may have begun since this guest came in.
+    if (!(await mayEnterGame(game, guest.playerId)))
+      return writeEntryPage(res, 409, BATTLE_STARTED);
     const route = allowedDoorRoute(req.method, req.url, game, guest.playerId);
     if (route === 'home') return redirect(res, doorGamePage(game));
     if (route === 'identity') {
@@ -282,7 +290,10 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     const { seats } = at;
     const guest = seats?.guests.guestOf(sessionOf(req, seats.game));
     const matchId =
-      seats && guest && fromHome(at, req)
+      seats &&
+      guest &&
+      fromHome(at, req) &&
+      (await mayEnterGame(seats.game, guest.playerId))
         ? await socketMatch(req.url, seats.game, guest)
         : null;
     if (!seats || !guest || !matchId)
@@ -426,6 +437,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
         roomCode: game?.roomCode ?? '',
         guests: (guests?.all() ?? []).map(({ displayName, playerId }) => ({
           displayName,
+          playerId,
           connected: playing.has(playerId),
         })),
         designs: shelf.list().map(({ token, ...design }) => ({

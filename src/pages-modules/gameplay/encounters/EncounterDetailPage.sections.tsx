@@ -19,6 +19,10 @@ import {
   PageLayout,
 } from '@/components/ui';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
+import {
+  encounterHome,
+  type EncounterHome,
+} from '@/lib/encounters/encounterRouteIdentity';
 import { victoryConditionLabel } from '@/lib/encounters/victoryConditionLabel';
 import { settingLabel } from '@/pages-modules/gameplay/encounters/settingLabel';
 import { victoryDecidedByNote } from '@/types/encounter';
@@ -68,22 +72,27 @@ export function EncounterDetailLoadingState(): React.ReactElement {
   );
 }
 
-export function EncounterDetailNotFoundState(): React.ReactElement {
+export function EncounterDetailNotFoundState({
+  home,
+}: {
+  readonly home: EncounterHome;
+}): React.ReactElement {
   return (
     <PageError
       title="Encounter Not Found"
       message="The requested encounter could not be found."
-      backLink="/gameplay/encounters"
-      backLabel="Back to Encounters"
+      {...home}
     />
   );
 }
 
 /** The list did not load, so nobody knows whether the encounter exists. */
 export function EncounterLoadError({
+  home = encounterHome(null),
   message,
   onRetry,
 }: {
+  readonly home?: EncounterHome;
   readonly message: string;
   readonly onRetry: () => void;
 }): React.ReactElement {
@@ -91,8 +100,7 @@ export function EncounterLoadError({
     <PageError
       title="Could Not Load Encounter"
       message={message}
-      backLink="/gameplay/encounters"
-      backLabel="Back to Encounters"
+      {...home}
       onRetry={onRetry}
     />
   );

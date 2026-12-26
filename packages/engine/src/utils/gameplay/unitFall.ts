@@ -27,7 +27,6 @@ import type { D6Roller } from './diceTypes';
 
 import { dislodgeByFall } from './battlearmor/swarmDislodge';
 import { buildDefaultComponentDamageState } from './componentDamage';
-import { crewRoster } from './crewSeats';
 import {
   checkTACTrigger,
   processTAC,
@@ -39,6 +38,7 @@ import {
   hardenedCriticalModifier,
   PILOT_DEATH_WOUND_THRESHOLD,
   resolveDamage,
+  consciousnessOptions,
   resolvePilotConsciousnessCheck,
 } from './damage';
 import {
@@ -343,7 +343,7 @@ function appendFallCluster(
   });
   const struck = entryAt(session.currentState.units, unitId);
   if (struck.destroyed) return session;
-  const damageState = buildDamageStateFromUnit(struck);
+  const damageState = buildDamageStateFromUnit(struck, phase);
   const damageResult = resolveDamage(
     { ...damageState, turn },
     cluster.location,
@@ -392,6 +392,8 @@ function appendFallCluster(
           itemAt(damageResult.result.locationDamages, 0),
           damageState.armorTypeByLocation,
         ),
+        itemAt(damageResult.result.locationDamages, 0)
+          .location as CombatLocation,
       )
     : current;
 }
@@ -407,6 +409,7 @@ function appendFallCritical(
   location: CombatLocation,
   throughArmor: boolean,
   criticalHitModifier = 0,
+  struckLocation = location,
 ): ICombatLog {
   const { d6Roller, session, unitId } = step;
   const { turn } = session.currentState;
@@ -419,7 +422,6 @@ function appendFallCritical(
     optionalRules: session.config.optionalRules,
     pilotAbilities: unit.abilities,
     edgePointsRemaining: unit.edgePointsRemaining,
-    armor: unit.armor,
     destroyedLocations: unit.destroyedLocations,
     lostThisPhase: lostThisPhase(
       session.events,
@@ -431,6 +433,8 @@ function appendFallCritical(
     turn,
     unitId,
     criticalHitModifier,
+    target: unit,
+    struckLocation,
     crewSeats: unit.crewSeats,
   };
   const result = throughArmor
@@ -483,13 +487,7 @@ export function appendPilotDamage(
     unit.abilities ?? [],
     d6Roller,
     unit.pilotToughness,
-    {
-      edgePointsRemaining: unit.edgePointsRemaining,
-      turn,
-      unitId,
-      pilotConscious: unit.pilotConscious,
-      crew: crewRoster(unit),
-    },
+    consciousnessOptions(unit, turn, phase),
   );
   const killed = totalWounds >= PILOT_DEATH_WOUND_THRESHOLD;
   const current = appendEvent(

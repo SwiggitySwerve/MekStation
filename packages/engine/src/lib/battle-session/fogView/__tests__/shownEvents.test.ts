@@ -504,6 +504,26 @@ describe('a unit and its moves', () => {
     ).toBeNull();
   });
 
+  it('tells that an enemy took off, not what it did to its gear', () => {
+    const takeOff = { kind: 'vertical', gearHit: true };
+    expect(
+      shown(GameEventType.MovementDeclared, { ...move, takeOff }),
+    ).toMatchObject({ takeOff: { kind: 'vertical' } });
+    expect(
+      shown(GameEventType.MovementDeclared, { ...move, takeOff }),
+    ).not.toHaveProperty('takeOff.gearHit');
+    expect(
+      shown(GameEventType.MovementDeclared, { ...move, takeOff }, audience()),
+    ).toBeNull();
+  });
+
+  it('tells that an enemy landed, not what it did to its gear', () => {
+    const landing = { kind: 'runway', gearHit: true };
+    const seen = shown(GameEventType.MovementDeclared, { ...move, landing });
+    expect(seen).toMatchObject({ landing: { kind: 'runway' } });
+    expect(seen).not.toHaveProperty('landing.gearHit');
+  });
+
   it('keeps an own move whole but for a target out of sight', () => {
     const own = {
       ...move,
@@ -772,6 +792,11 @@ describe('facts of the whole battle', () => {
       hit: true,
       location: 'head',
       damage: 5,
+      groups: [
+        { location: 'head', damage: 3 },
+        { location: 'left_leg', damage: 2 },
+      ],
+      was: { hit: true, location: 'left_arm', damage: 7 },
       changes: [{ location: 'head', armor: 4, structure: 3 }],
     };
     const told = (value: object, seen: Record<string, FogDetail>): unknown =>
@@ -851,4 +876,104 @@ describe('facts of the whole battle', () => {
       shownEvent(event('toString' as GameEventType, {}), SIGHT),
     ).toBeNull();
   });
+});
+
+describe('a taser that hit', () => {
+  const told = (
+    unitId: string,
+    sourceUnitId: string,
+    effect: string,
+    sight = SIGHT,
+  ) =>
+    shownEvent(
+      event(GameEventType.UnitShocked, {
+        unitId,
+        sourceUnitId,
+        source: 'mech-taser',
+        roll: 7,
+        effect,
+        turns: 3,
+      }),
+      sight,
+    )?.payload;
+
+  it('does not name a shooter nobody sees', () => {
+    const payload = told('own-1', 'foe-unseen', 'interference');
+    expect(payload).toMatchObject({ unitId: 'own-1', effect: 'interference' });
+    expect(payload).not.toHaveProperty('sourceUnitId');
+  });
+
+  it('names the weapon of an identified shooter only', () => {
+    const by = (level: 'contact' | 'identified') =>
+      audience({ seen: { 'foe-seen': level } });
+    const own = (from: string, sight = SIGHT) =>
+      told('own-1', from, 'interference', sight);
+    expect(own('foe-unseen')).not.toHaveProperty('source');
+    expect(own('foe-seen', by('contact'))).not.toHaveProperty('source');
+    expect(own('foe-seen', by('identified'))).toMatchObject({
+      source: 'mech-taser',
+    });
+    // A squad that feels its own taser.
+    const felt = (level: 'contact' | 'identified') =>
+      told('foe-seen', 'foe-seen', 'feedback', by(level));
+    expect(felt('contact')).not.toHaveProperty('source');
+    expect(felt('identified')).toHaveProperty('source');
+  });
+
+  it('tells of a lost trooper as its own event does', () => {
+    const lost = (level: 'contact' | 'identified') =>
+      told(
+        'foe-seen',
+        'own-1',
+        'trooper-lost',
+        audience({ seen: { 'foe-seen': level } }),
+      );
+    expect(lost('contact')).not.toHaveProperty('effect');
+    expect(lost('identified')).toMatchObject({ effect: 'trooper-lost' });
+  });
+
+  it('tells of an enemy only what shows from outside', () => {
+    const unknown = told('foe-seen', 'own-1', 'interference');
+    for (const field of ['effect', 'roll', 'turns'])
+      expect(unknown).not.toHaveProperty(field);
+    const down = told('foe-seen', 'own-1', 'shutdown');
+    expect(down).toMatchObject({ effect: 'shutdown' });
+    expect(down).not.toHaveProperty('turns');
+  });
+
+  it.each(['unseen', 'contact', 'identified', 'exact'] as const)(
+    'an enemy read as %s',
+    (level) => {
+      const sight = audience({
+        seen: level === 'unseen' ? {} : { 'foe-seen': level },
+      });
+      const [none, disrupted] = ['none', 'interference'].map((effect) =>
+        told('foe-seen', 'own-1', effect, sight),
+      );
+      if (level === 'exact') {
+        expect(disrupted).toEqual({
+          unitId: 'foe-seen',
+          sourceUnitId: 'own-1',
+          source: 'mech-taser',
+          roll: 7,
+          effect: 'interference',
+          turns: 3,
+        });
+        expect(none).toEqual({ ...disrupted, effect: 'none' });
+        return;
+      }
+      // Whether the taser did anything does not show, nor that it is unknown.
+      expect(none).toEqual(disrupted);
+      expect(disrupted).toEqual(
+        level === 'unseen'
+          ? // Its own weapon, and no word of what it struck.
+            { sourceUnitId: 'own-1', source: 'mech-taser' }
+          : {
+              unitId: 'foe-seen',
+              sourceUnitId: 'own-1',
+              source: 'mech-taser',
+            },
+      );
+    },
+  );
 });

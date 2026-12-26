@@ -168,6 +168,10 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
     randomness: ['roll', 'awake'],
     catalogRules: ['targetNumber'],
   }),
+  [GameEventType.ConsciousnessRolled]: provenance({
+    randomness: ['roll', 'awake'],
+    catalogRules: ['targetNumber'],
+  }),
   // Union payload - see the header's union-payload notes.
   [GameEventType.UnitDestroyed]: NONE,
   [GameEventType.AmmoExplosion]: provenance({ catalogRules: ['damage'] }),
@@ -240,6 +244,10 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   [GameEventType.EmpMinefieldEffectApplied]: provenance({
     randomness: ['roll', 'modifiedRoll'],
     catalogRules: ['modifier'],
+  }),
+  [GameEventType.UnitShocked]: provenance({
+    // The rest is there only for some effects.
+    randomness: ['roll'],
   }),
   [GameEventType.RetreatTriggered]: NONE,
   [GameEventType.ArrivalHexChosen]: NONE,

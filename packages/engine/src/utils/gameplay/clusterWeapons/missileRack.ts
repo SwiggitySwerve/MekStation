@@ -21,6 +21,8 @@ const MISSILE_RACK = new RegExp(
 );
 const HAG_RACK = /(?<![a-z])hag[\s/-]?(20|30|40)(?!\d)/i;
 
+const MECH_MORTAR = /me(?:ch|k)[\s-]?mortar[\s-]?(\d+)/i;
+
 // ISSilverBulletGauss.java:80: the pellets of every shot.
 const SILVER_BULLET_PELLETS = 15;
 const MACHINE_GUN_ARRAY = /machine gun array \((\d)\)/i;
@@ -70,6 +72,14 @@ export function missileRackSize(
     : rack;
 }
 
+/** Shells of a 'Mech Mortar, which no anti-missile system stops. */
+export function mechMortarShells(
+  weaponId: string,
+  weaponName: string,
+): number | undefined {
+  return rackIn(MECH_MORTAR, weaponId, weaponName);
+}
+
 function hyperAssaultGaussRack(
   weaponId: string,
   weaponName: string,
@@ -103,7 +113,8 @@ export function roundsPerShot(weaponId: string, weaponName: string): number {
 
 /**
  * Projectiles a weapon rolls on the cluster table with every shot: a missile
- * rack, the guns of a machine gun array, the pellets of a Silver Bullet Gauss
+ * rack, the shells of a 'Mech Mortar (MekMortarHandler.java:78-98), the guns
+ * of a machine gun array, the pellets of a Silver Bullet Gauss
  * rifle, or the slugs of a Hyper-Assault Gauss rifle (HAGWeaponHandler.java,
  * 48fcb2f64), which is no missile and which an anti-missile system ignores.
  */
@@ -118,6 +129,7 @@ export function clusterRackSize(
   if (isSilverBulletGauss(weaponId, weaponName)) return SILVER_BULLET_PELLETS;
   return (
     missileRackSize(weaponId, weaponName, range) ??
+    mechMortarShells(weaponId, weaponName) ??
     hyperAssaultGaussRack(weaponId, weaponName)
   );
 }

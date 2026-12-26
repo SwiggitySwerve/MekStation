@@ -132,6 +132,7 @@ import {
 } from './useGameplayStore.interactions';
 import { withMirrorDiceNotice } from './useGameplayStore.mirrorDice';
 import {
+  deriveSupplementalDisplayData,
   loadSessionLogic,
   setInteractiveSessionLogic,
   setSpectatorModeLogic,
@@ -150,6 +151,12 @@ export type LocalMatchStatus =
   | 'guestPending'
   | 'hostPending'
   | 'aborted';
+
+/** The flight, landing or take-off drafted for one aircraft. */
+export interface IFlightDraft {
+  readonly unitId: string;
+  readonly orders: IAircraftOrders;
+}
 
 interface GameplayState {
   session: IGameSession | null;
@@ -210,7 +217,7 @@ interface GameplayState {
    */
   attackIntent: IAttackIntentState;
   /** The orders being drafted for an aircraft in flight; null until edited. */
-  flightOrders: IAircraftOrders | null;
+  flightOrders: IFlightDraft | null;
 }
 
 interface GameplayActions {
@@ -358,7 +365,7 @@ interface GameplayActions {
   commitStrafe: (order: IStrafeOrder) => void;
   /** Drop an aircraft's bombs on hexes it flew over. */
   commitBombing: (order: IBombOrder) => void;
-  setFlightOrders: (orders: IAircraftOrders | null) => void;
+  setFlightOrders: (draft: IFlightDraft | null) => void;
   /** Fly an aircraft by `orders`; null passes, which flies it straight on. */
   commitFlight: (unitId: string, orders: IAircraftOrders | null) => void;
 }
@@ -870,6 +877,17 @@ export function useGameplaySelector<T>(
  * preserve those replacements while dropping overlays carried from the old unit.
  */
 useGameplayStore.subscribe((state, previous) => {
+  // An enemy just found has armor and weapons to show from now on, and once
+  // the battle is over all of them have.
+  if (
+    previous.session?.currentState.fogView &&
+    state.session !== previous.session &&
+    state.interactiveSession &&
+    state.interactiveSession === previous.interactiveSession
+  )
+    useGameplayStore.setState(
+      deriveSupplementalDisplayData(state.interactiveSession),
+    );
   const sessionChanged = state.session?.id !== previous.session?.id;
   const phaseChanged =
     state.session?.currentState.phase !== previous.session?.currentState.phase;

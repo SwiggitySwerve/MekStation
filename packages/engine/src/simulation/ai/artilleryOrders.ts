@@ -5,6 +5,7 @@
  */
 import type { IGameState, IHexGrid, IUnitGameState } from '@/types/gameplay';
 
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { mayOrderArtillery } from '@/utils/gameplay/artillery/artillerySupport';
 import {
   artilleryWeapon,
@@ -12,7 +13,7 @@ import {
 } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { unitsInBlast } from '@/utils/gameplay/artillery/blastDamage';
 import { flakAt } from '@/utils/gameplay/artillery/flak';
-import { hasHomingRounds } from '@/utils/gameplay/artillery/homing';
+import { hasHomingRounds } from '@/utils/gameplay/artillery/rounds';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { heatToCome } from '@/utils/gameplay/heatToCome';
 import {
@@ -141,7 +142,7 @@ export function chooseArtilleryOrder(
   const unit = log.currentState.units[unitId];
   if (!unit || !mayOrderArtillery(log, unitId, weapons)) return undefined;
   const room = heatRoom(choice);
-  const marks = hasHomingRounds(unit.ammoState)
+  const marks = hasHomingRounds(usableAmmo(unit))
     ? markChances(log, unit.side, choice.weaponsByUnit)
     : undefined;
   return Object.values(known)

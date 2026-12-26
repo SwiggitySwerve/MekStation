@@ -23,6 +23,8 @@ import {
 import { quickGameMission } from '@/lib/quick-game/quickGameScenarios';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { IQuickGameForce, IQuickGameInstance } from '@/types/quickgame';
+import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
+import { hiddenInformationOf } from '@/utils/gameplay/hiddenInformation';
 import { resolveBattleSeed } from '@/utils/gameplay/identitySeed';
 import { loadTogether } from '@/utils/loadTogether';
 
@@ -87,12 +89,21 @@ function buildGameUnits(
 // the engine's dice seed; `null`/`undefined` (absent/invalid query value)
 // falls back to `Date.now()`, matching pre-change behavior exactly. The same
 // seed lays the mines and damages a Battered Force, so the units to fight
-// with come back with the engine's settings.
+// with come back with the engine's settings. Only a battle the player `fights`
+// hides anything: who watches one sees both sides.
 export function automaticQuickGame(
   { game, playerAdapted, opponentAdapted, gameUnits }: QuickGameBattleSetup,
   seedOverride?: number | null,
+  fights = false,
 ): IAutomaticBattle {
   const mapRadius = game.scenario?.mapPreset.radius ?? 7;
+  const hidden =
+    fights && game.scenarioConfig.hiddenInformation
+      ? {
+          ...hiddenInformationOf(game.scenarioConfig.hiddenInformation),
+          deployRow: hiddenDeployRow(mapRadius),
+        }
+      : undefined;
   const grid = game.scenario?.generatedMap
     ? createGridFromGeneratedMap(
         mapRadius,
@@ -100,6 +111,7 @@ export function automaticQuickGame(
           game.scenario.generatedMap,
           mapRadius,
           game.scenarioConfig,
+          hidden?.deployRow,
         ),
       )
     : undefined;
@@ -117,7 +129,9 @@ export function automaticQuickGame(
       game,
       grid ?? createMinimalGrid(mapRadius),
       seed,
+      hidden?.deployRow,
     ),
+    ...(hidden && { hidden }),
   };
   return {
     engineConfig,
@@ -136,7 +150,12 @@ export function automaticQuickGame(
 export function createEngineForQuickGame(
   setup: QuickGameBattleSetup,
   seedOverride?: number | null,
+  fights = false,
 ): { engine: GameEngine; gameUnits: readonly IGameUnit[] } {
-  const { engineConfig, gameUnits } = automaticQuickGame(setup, seedOverride);
+  const { engineConfig, gameUnits } = automaticQuickGame(
+    setup,
+    seedOverride,
+    fights,
+  );
   return { engine: createLiveBattleEngine(engineConfig), gameUnits };
 }

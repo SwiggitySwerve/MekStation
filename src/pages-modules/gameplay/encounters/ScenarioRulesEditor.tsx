@@ -1,14 +1,11 @@
 import { type ReactElement } from 'react';
 
+import { CoreRuleFolds } from '@/components/gameplay/CoreRuleFolds';
 import { Input, Select } from '@/components/ui';
-import { Disclosure } from '@/components/ui/Disclosure';
 import { Switch } from '@/components/ui/Switch';
 import {
   BATTLE_SETUP_RULES,
-  CORE_RULES,
-  CORE_RULES_HEADING,
   isSetupRuleOn,
-  ruleGroupTitle,
   withSetupRule,
   type IBattleSetupRule,
 } from '@/constants/scenario/battleSetupRules';
@@ -356,11 +353,7 @@ export function ScenarioRulesEditor({
 
       <div className="mt-6 max-w-2xl space-y-6">
         {SCENARIO_OPTIONAL_RULES.map(ruleRow)}
-        <Disclosure
-          title={ruleGroupTitle(CORE_RULES_HEADING, CORE_RULES, optionalRules)}
-        >
-          <div className="space-y-6">{CORE_RULES.map(ruleRow)}</div>
-        </Disclosure>
+        <CoreRuleFolds stored={optionalRules} renderRule={ruleRow} />
       </div>
     </div>
   );

@@ -23,7 +23,7 @@ import {
   type MoraleLevel,
 } from '@/types/gameplay';
 import { battleSides } from '@/utils/gameplay/battleSides';
-import { unitsPresent } from '@/utils/gameplay/gameState/passengerState';
+import { unitsPresent } from '@/utils/gameplay/transport/passengers';
 import { itemAt } from '@/utils/indexed';
 
 /**

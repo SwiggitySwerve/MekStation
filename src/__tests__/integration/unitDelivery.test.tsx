@@ -7,6 +7,7 @@ import { render, renderHook, screen, waitFor } from '@testing-library/react';
 import type { ICampaignOptions } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { generateUnitOffers } from '@/lib/campaign/markets/unitMarket';
 import {
   deserializeCampaignBody,
@@ -44,7 +45,7 @@ jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => ({
   CampaignPageFrameFromShell: ({ children }: React.PropsWithChildren) => (
     <div>{children}</div>
   ),
-  renderCampaignCommandFeedback: () => null,
+  CampaignCommandBody: ({ children }: React.PropsWithChildren) => children,
 }));
 
 const START = 5_000_000;
@@ -203,13 +204,13 @@ it('shows the arrival date before buying and lists the unit on the way', async (
   seed();
   const page = render(<UnitMarketPage />);
   expect(screen.getByTestId('unit-offer-umo-1')).toHaveTextContent(
-    'Arrives: 3025-01-05',
+    `Arrives ${formatCampaignDate('3025-01-05')}`,
   );
   await buyUnit('umo-1');
   page.rerender(<UnitMarketPage />);
   const waiting = screen.getByTestId(`unit-delivery-${UNIT}`);
   expect(waiting).toHaveTextContent('Locust LCT-1V');
-  expect(waiting).toHaveTextContent('3025-01-05');
+  expect(waiting).toHaveTextContent(formatCampaignDate('3025-01-05'));
 });
 
 it('rolls a delivery time with each offer, the same for the same day', () => {

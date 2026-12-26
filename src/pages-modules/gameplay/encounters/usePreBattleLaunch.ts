@@ -23,9 +23,11 @@ import { logger } from '@/utils/logger';
 
 import {
   buildGameSessionRoute,
+  type IPreBattleLaunchLinkage,
+} from './gameSessionRoute';
+import {
   createBattleLaunchCommit,
   type BattleMode,
-  type IPreBattleLaunchLinkage,
 } from './preBattleLaunchCommit';
 import {
   prepareEncounterBattle,
@@ -247,7 +249,11 @@ export async function launchPreBattle(
       },
       async () => {
         const navigated = await router.push(
-          buildGameSessionRoute(session.id, sessionLinkage),
+          buildGameSessionRoute(
+            session.id,
+            sessionLinkage,
+            mode === 'spectator',
+          ),
         );
         if (navigated === false) throw new Error(getLaunchErrorMessage(mode));
       },

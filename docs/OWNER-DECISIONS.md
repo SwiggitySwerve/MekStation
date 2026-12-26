@@ -46,6 +46,8 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **Old matches** (24 December 2026). Finished battles and their replays stay until the player deletes them. Lobbies that never started are removed after a week.
 - **The warning about uneven sides stays at 20% Battle Value** (24 December 2026).
 - **A friend at home may join a battle** (24 December 2026), with the known limits: the host turns it on, a code is needed, the connection is not encrypted.
+- **A match server says when it refuses a sign-in** (25 December 2026), so the page stops trying and asks to sign in again. Nobody gets more or fewer rights. Built.
+- **The home door during a battle** (25 December 2026). On the host's own computer the present or the first host may open it with a new code. The first host may take the role back after 60 seconds, only while the present host is away. While a battle runs only its players get in; a friend whose browser lost its sign-in stays out. Built.
 - **An imported export file takes control of its solo campaigns** (24 December 2026), in the desktop app only. The old computer keeps its own copy.
 - **Lost troopers are replaced by unnamed replacements** (24 December 2026), bought between battles. A trooper has no name or record.
 - **Units per hex follow MegaMek** (24 December 2026): two per side and four in all, with its exceptions. Two 'Mechs never share a hex unless grappled. When a hex gets too full, the unit that came last leaves, where MegaMek rolls a die (chosen by an agent).
@@ -67,6 +69,7 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **A battle does not start before its pilots are loaded** (24 December 2026). The screen says why and offers to try again.
 - **A finished battle is copied in full to a friend's device** (25 December 2026), also when it hid something, such as mines that never went off. Nothing hidden leaves the leading device before the end. Built; both devices need this version.
 - **Only a player with a seat may file a co-op proposal** (25 December 2026). Knowing the match is not enough. Built.
+- **The enemy brings vehicles** (25 December 2026). In a new campaign, for every three lances of 'Mechs only there are two mixed ones and one of vehicles only, before the enemy's faction shifts it. Against a strong company there are fewer vehicles, because they could not match it. MekHQ starts at one, two and three. The three numbers are campaign options. A campaign that already runs keeps meeting 'Mechs only until the player switches vehicles on. Built.
 - **One repair job per spot** (25 December 2026), done as far as the parts in stock allow, as in MekHQ.
 - **The promotion bonus against leaving is a campaign option** (25 December 2026), off for new campaigns. Campaigns that exist keep the bonus.
 - **The host alone may settle a co-op battle without playing it** (25 December 2026). Guests see the result.
@@ -147,6 +150,7 @@ Answers of 23 December 2026.
   - Shooting while prone (line 4), 24 December 2026: change to Total Warfare, so a 'Mech on two legs needs both arms; Core's one-armed shooting is offered as a house rule.
   - ECM between two units (line 91), 24 December 2026: Total Warfare for everything, so every hex on the line counts; Core's "only the two ends" is offered as a house rule.
   - Artillery to-hit (line 9), 24 December 2026: Total Warfare stays the standard, +4 direct and +7 past 17 hexes; Core's +4 for every shot is offered as a house rule.
+  - The last lines without an answer (5, 6, 17, 18, 22, 27, 45, 46, 49, 59, 76, 81, 85, 89 and 94), 25 December 2026: Total Warfare stays the standard, and each Core rule is offered as a house rule that is off by default. Line 76 needs no switch, because a charge is ordered after all moves.
 - **Wrong equipment catalog values are corrected to match MegaMek as they are found.** First a named list, then: "Yeah fix the catalog errors as you find them". Every old and new value is reported.
 - **Quirks always apply, and can be turned off.** "Usually quirks are just a thing that will always happen all the time. [...] go ahead and build in the ability for them to be disabled if somebody really wants to".
 - **A shared game needs a game master.** "game master should probably be required, handing off combat to some kind of AI is not the best option right now but probably explore the possibilities". An automatic referee stays an idea to look into. The design is in [Shared games](SHARED-GAMES-DESIGN.md).

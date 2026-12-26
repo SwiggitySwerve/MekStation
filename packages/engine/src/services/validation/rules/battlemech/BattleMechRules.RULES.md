@@ -28,6 +28,11 @@ Unknown definitions have no available date to test. No chassis exceptions
 or changes to catalog dates belong in this rule. In a campaign refit the
 campaign's own part limits (`campaignPartLimits`) take its place.
 
+A design's own year only warns, so it never stops a save. MegaMek refuses such
+a design; three published ones have the message (Zeus-X ZEU-X, Cudgel CDG-1B,
+Cougar XR) and must save as a copy. The comparison with MegaMek counts it as a
+refusal (`captureMechValidity`). A campaign's part limits stay errors.
+
 `packages/engine/src/utils/validation/mechValidationProjection.ts` is the React-free owner of
 editor construction selections and the full `IValidatableUnit` projection.
 `getMechConstructionSelections` retains configuration, FrankenMek section data,
@@ -87,6 +92,15 @@ fighters, fixed-wing support and battle armor. Pinned MegaMek `48fcb2f64`
 C3i and each Nova CEWS counts, and masters count only beside one of those
 without a slave. ProtoMechs, infantry, small craft, DropShips and capital craft
 are exempt there.
+
+## FrankenMeks
+
+`frankenMekFaults` (`packages/engine/src/utils/construction/frankenMek.ts`)
+owns what VAL-BM-021 refuses. Pinned MegaMek `48fcb2f64` `TestMek.java:589-644`:
+an OmniMek, a part from a 'Mech over 100 tons on a center torso of 100 or less,
+a leg from a 'Mech lighter than the center torso, and structure slots in a
+location whose own structure type is another one or takes none. Missing slots
+are not refused there, so not here either.
 
 ## Equipment of an IndustrialMech
 

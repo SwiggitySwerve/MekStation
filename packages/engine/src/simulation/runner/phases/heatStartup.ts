@@ -15,7 +15,9 @@ import {
 import {
   canAttemptHeatStartup,
   canRollHeatStartup,
+  heatStartupNumber,
 } from '@/utils/gameplay/shutdownStartup';
+import { heldDownByShock, withoutShutdown } from '@/utils/gameplay/tasers';
 
 import { createGameEvent } from './utils';
 
@@ -47,14 +49,20 @@ export function applyRunnerStartupAttempt(
     return unit;
   }
 
-  const targetNumber = getShutdownTN(
-    heat,
-    hotDogTargetNumberModifier + techOfficerHeatModifier(unit),
+  const targetNumber = heatStartupNumber(
+    unit,
+    getShutdownTN(
+      heat,
+      hotDogTargetNumberModifier + techOfficerHeatModifier(unit),
+    ),
   );
   const requiresRoll = canRollHeatStartup(unit, targetNumber);
   const autoRestart = targetNumber === 0;
   const rolls = requiresRoll
-    ? rollSkillDice(d6Roller, hasPilotingAptitude(unit.abilities)).dice
+    ? rollSkillDice(
+        d6Roller,
+        !heldDownByShock(unit) && hasPilotingAptitude(unit.abilities),
+      ).dice
     : [];
   const roll = rolls.reduce((total, die) => total + die, 0);
   const success = autoRestart || roll >= targetNumber;
@@ -79,6 +87,9 @@ export function applyRunnerStartupAttempt(
 
   return {
     ...unit,
-    shutdown: success ? false : unit.shutdown,
+    ...(success && {
+      shutdown: unit.manualShutdown === true,
+      ...(unit.shock && { shock: withoutShutdown(unit.shock) }),
+    }),
   };
 }

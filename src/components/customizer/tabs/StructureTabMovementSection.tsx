@@ -8,6 +8,7 @@ import { isHardenedArmor } from '@/utils/construction/mechMovement';
 import { MAX_ENGINE_RATING } from '@/utils/construction/mechWalkRange';
 import {
   JumpJetType,
+  jumpsAsFarAsItRuns,
   JUMP_JET_DEFINITIONS,
   calculateRunMP,
 } from '@/utils/construction/movementCalculations';
@@ -212,11 +213,11 @@ export function StructureTabMovementSection({
             onInput={(raw) => handleJumpMPChange(parseInt(raw, 10) || 0)}
           />
           <div className={STRUCTURE_META}>
-            <FinalValue name="Jump MP">{jumpMP}</FinalValue>
+            <FinalValue name="Jump MP">{calculations.jumpMP}</FinalValue>
           </div>
           <p id="jump-mp-help" className={`${STRUCTURE_HELP} m-0`}>
             Max {maxJumpMP} (
-            {jumpJetType === JumpJetType.IMPROVED ? 'run speed' : 'walk speed'}
+            {jumpsAsFarAsItRuns(jumpJetType) ? 'run speed' : 'walk speed'}
             ).
             {jumpMP > 0 &&
               ` Jump jets: ${formatTons(calculations.jumpJetWeight)} / ${plural(calculations.jumpJetSlots, 'slot')}.`}

@@ -28,8 +28,9 @@ import {
   ppcCapacitorHeat,
   vibrobladeHeat,
 } from './gameState/switchedEquipmentState';
-import { isLegLocation } from './hitLocation';
+import { isLegLocation } from './legLocations';
 import { radicalHeatSinkDamageHeat } from './radicalHeatSinks';
+import { shockInterferenceHeat } from './tasers';
 import { terrainFeaturesFromString } from './terrainEncoding';
 
 /** Capacity before terrain or environmental modifiers. */
@@ -69,7 +70,7 @@ export function engineHitHeat(unit: IUnitGameState): number {
 
 /**
  * Heat the coming heat phase adds whatever the unit does: engine damage,
- * stealth armor, EMP interference, PPC capacitors and switched on vibroblades. Forecasts add it to
+ * stealth armor, EMP and taser interference, PPC capacitors and switched on vibroblades. Forecasts add it to
  * the heat of moving and firing.
  */
 export function standingHeat(unit: IUnitGameState): number {
@@ -77,6 +78,7 @@ export function standingHeat(unit: IUnitGameState): number {
     engineHitHeat(unit) +
     stealthArmorHeat(unit) +
     empInterferenceHeat(unit) +
+    shockInterferenceHeat(unit) +
     ppcCapacitorHeat(unit) +
     vibrobladeHeat(unit) +
     radicalHeatSinkDamageHeat(unit, false)
@@ -138,11 +140,7 @@ export function legHeatSinkCapacity(
   let known = false;
   let capacity = 0;
   for (const [location, entries] of Object.entries(manifest)) {
-    if (
-      !isLegLocation(location) &&
-      !(unit.isQuad && (location === 'left_arm' || location === 'right_arm'))
-    )
-      continue;
+    if (!isLegLocation(location, unit)) continue;
     if (entries.some((entry) => entry.componentType !== 'actuator'))
       known = true;
     if (unit.destroyedLocations.includes(location)) continue;

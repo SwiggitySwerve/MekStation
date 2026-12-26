@@ -133,13 +133,20 @@ export async function persistInteractiveLaunchRecoveryLog(
   session: IGameSession,
   storage: InteractiveLaunchRecoveryStorage = requireHostMatchLog(),
   assignedCatalogUnits?: readonly IAssignedCatalogUnit[],
+  /** The computer plays every side. */
+  watched?: true,
 ): Promise<void> {
   const matchId = session.matchId ?? session.id;
   const writes: Promise<unknown>[] = [];
   try {
-    // Do not expose recoverable events without the construction they require.
-    if (assignedCatalogUnits?.length)
-      await storage.upsertMatchMetadata({ matchId, assignedCatalogUnits });
+    // Do not expose recoverable events without the construction they require,
+    // or a watched battle as one to play.
+    if (assignedCatalogUnits?.length || watched)
+      await storage.upsertMatchMetadata({
+        matchId,
+        ...(assignedCatalogUnits?.length && { assignedCatalogUnits }),
+        ...(watched && { watched }),
+      });
     for (const event of session.events) {
       writes.push(storage.appendEvent(matchId, event));
     }

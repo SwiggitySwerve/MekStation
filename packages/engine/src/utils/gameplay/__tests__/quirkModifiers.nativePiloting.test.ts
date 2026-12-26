@@ -11,7 +11,7 @@ import { hydrateGameSessionFromEvents } from '../gameSessionCore';
 import { resolvePendingPSRs } from '../gameSessionPSR';
 import {
   createDamagePSR,
-  createLegDamagePSR,
+  createKickedPSR,
   createRubblePSR,
   createStandingUpPSR,
   resolvePSR,
@@ -54,7 +54,7 @@ describe('native unit piloting quirk ids', () => {
     ['easy_pilot', 'easy_to_pilot', createRubblePSR('unit'), 4, 3],
     ['easy_pilot', 'easy_to_pilot', createRubblePSR('unit'), 3, 3],
     ['easy_pilot', 'easy_to_pilot', createDamagePSR('unit'), 3, 4],
-    ['easy_pilot', 'easy_to_pilot', createLegDamagePSR('unit'), 5, 5],
+    ['easy_pilot', 'easy_to_pilot', createKickedPSR('unit'), 5, 5],
     ['easy_pilot', 'easy_to_pilot', createStandingUpPSR('unit'), 5, 5],
   ] as const)(
     '%s/%s resolves %j with piloting %s to TN %s',

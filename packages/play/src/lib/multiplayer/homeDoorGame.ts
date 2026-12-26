@@ -31,6 +31,10 @@ export interface IDoorGameInfo {
   readonly battles: readonly string[];
 }
 
+/** Told to anybody who is no player of a battle that has begun. */
+export const BATTLE_STARTED =
+  'This battle has already started. Use the browser you joined with.';
+
 /** The most entries one answer holds; `more` says that there are others. */
 export const DOOR_RECORD_PAGE = 500;
 

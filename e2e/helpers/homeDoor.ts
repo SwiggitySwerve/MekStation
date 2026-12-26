@@ -48,12 +48,17 @@ export async function pickNetwork(panel: Locator): Promise<void> {
   if (await network.isVisible()) await network.selectOption({ index: 1 });
 }
 
-/** Opens the door from the host's page; what it shows to read out. */
+/**
+ * Opens the door from the host's page, before the battle or, when a player is
+ * away, during it; what it shows to read out.
+ */
 export async function openDoor(
   host: Page,
 ): Promise<{ url: string; code: string }> {
   const door = host.getByTestId('home-door-control');
-  const open = door.getByRole('button', { name: 'Let a Friend Join' });
+  const open = door.getByRole('button', {
+    name: /^Let (a Friend Join|Friends Back In)$/,
+  });
   await expect(open).toBeVisible({ timeout: 20_000 });
   await pickNetwork(door);
   await open.click();

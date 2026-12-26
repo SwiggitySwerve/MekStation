@@ -4,7 +4,7 @@
  * `battlearmor/squadFire.ts` and `infantry/platoonDamage.ts`; this file picks
  * between them for battles, the simulator and the previews alike.
  */
-import type { IUnitGameState } from '@/types/gameplay';
+import type { IAmmoSlotState, IUnitGameState } from '@/types/gameplay';
 import type { ISmallUnitWeaponFacts } from '@/types/gameplay/SmallUnitWeaponTypes';
 
 import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
@@ -17,9 +17,13 @@ import {
 } from './battlearmor/popUpMines';
 import { resolveSquadWeaponHits } from './battlearmor/squadFire';
 import { getSurvivingTroopers } from './battlearmor/state';
-import { machineGunArraySize } from './clusterWeapons/missileRack';
+import {
+  machineGunArraySize,
+  mechMortarShells,
+} from './clusterWeapons/missileRack';
 import { impDisabledTroopers } from './damage/improvedMagneticPulse';
 import { damageAtRange } from './damage/rangeDamage';
+import { isFragmentationBin } from './fragmentation';
 import { sameHexFire } from './infantry/closeCombat';
 import {
   platoonCasualties,
@@ -30,6 +34,7 @@ import {
   InfantryDamageClass,
   infantryDamageClassFor,
 } from './infantry/weaponDamageClass';
+import { isTandemChargeBin } from './tandemCharge';
 
 type Combatant = Pick<
   IUnitGameState,
@@ -48,6 +53,8 @@ interface ISmallUnitShot {
     readonly shortRange?: number;
     readonly mediumRange?: number;
   };
+  /** The bin the shot draws from, where the weapon has one. */
+  readonly round?: IAmmoSlotState | null;
   readonly shotsFired: number;
   readonly clusterRound: boolean;
   readonly distance: number;
@@ -77,7 +84,8 @@ export function troopersAlive(unit: Combatant): number {
  * Damage groups of a hit, each with its own location. On a platoon a group is
  * the points before open terrain and armor (`gameSessionSmallUnitResolution`).
  * Undefined when neither side needs these rules, or for a field gun or a
- * marking weapon, which fire as on any other unit.
+ * marking weapon, which fire as on any other unit. Fragmentation missiles are
+ * settled here for every target: nothing of them needs a cluster roll or AMS.
  */
 export function smallUnitDamageGroups(
   shot: ISmallUnitShot,
@@ -145,6 +153,7 @@ export function smallUnitDamageGroups(
       : groups;
   }
 
+  if (isFragmentationBin(shot.round)) return [platoon ? shot.weapon.damage : 0];
   if (!platoon || shot.weapon.damage <= 0) return undefined;
   return [pointsOnPlatoon(shot, shot.weapon.damage * shot.shotsFired, platoon)];
 }
@@ -186,7 +195,14 @@ export function averageSmallUnitDamage(
 
 /** Points one hit of a weapon other than small arms does to a platoon. */
 function pointsOnPlatoon(
-  { weapon, clusterRound, shotsFired, distance, d6Roller }: ISmallUnitShot,
+  {
+    weapon,
+    round,
+    clusterRound,
+    shotsFired,
+    distance,
+    d6Roller,
+  }: ISmallUnitShot,
   damage: number,
   { mechanized }: { readonly mechanized: boolean },
 ): number {
@@ -197,7 +213,12 @@ function pointsOnPlatoon(
     mode: clusterRound ? 'cluster' : shotsFired > 1 ? 'double' : undefined,
   });
   const points = platoonDamagePoints({
-    damage,
+    // A mortar counts its shells, not their damage (MekMortarHandler.java:121-128).
+    // A tandem-charge missile counts one point (`calcDamagePerHit`).
+    damage:
+      mechMortarShells(weapon.id, weapon.name) || isTandemChargeBin(round)
+        ? damage / 2
+        : damage,
     damageClass,
     mechanized,
     attackerIsConventionalInfantry: false,

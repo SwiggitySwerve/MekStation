@@ -179,6 +179,20 @@ describe('QuickGameReview play options', () => {
     expect(screen.queryByText(/a draw if both sides/)).not.toBeInTheDocument();
   });
 
+  it('says which information the battle hides, and nothing without it', () => {
+    const { game } = mockQuickGameState;
+    const { unmount } = render(<QuickGameReview />);
+    expect(screen.queryByText(/Hidden Information/)).not.toBeInTheDocument();
+    unmount();
+    mockQuickGameState.game = {
+      ...game,
+      scenarioConfig: { ...game.scenarioConfig, hiddenInformation: 'contact' },
+    } as typeof game;
+    render(<QuickGameReview />);
+    expect(screen.getByText(/Hidden Information, Position Only/)).toBeVisible();
+    mockQuickGameState.game = game;
+  });
+
   it('starts auto-resolve only from the explicit user action', () => {
     render(<QuickGameReview />);
 

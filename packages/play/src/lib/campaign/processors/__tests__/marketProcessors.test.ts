@@ -421,4 +421,23 @@ describe('market offers stored on campaign state (D-7)', () => {
     // "until the next contractMarketProcessor refresh").
     expect(next.contractMarket?.declinedOfferIds).toEqual([]);
   });
+
+  it('keeps offers drawn on the first of the month until the next one', () => {
+    const campaign = createTestCampaign({
+      currentDate: new Date('3025-01-01T00:00:00Z'),
+      options: {
+        ...createDefaultCampaignOptions(),
+        contractMarketMethod: 'atb_monthly',
+      },
+    });
+    const refresh = (from: ICampaign, day: string) =>
+      contractMarketProcessor.process(from, new Date(`${day}T00:00:00Z`))
+        .campaign as IMarketCampaign;
+    const opened = refresh(campaign, '3025-01-01');
+    expect(opened.contractMarket?.offers.length).toBeGreaterThan(0);
+    expect(refresh(opened, '3025-01-01')).toBe(opened);
+    expect(refresh(opened, '3025-02-01').contractMarket?.drawnOn).toBe(
+      '3025-02-01',
+    );
+  });
 });

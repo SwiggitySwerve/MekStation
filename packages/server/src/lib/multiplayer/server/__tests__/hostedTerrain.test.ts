@@ -6,7 +6,9 @@ import type { IGameCreatedPayload, IHexCoordinate } from '@/types/gameplay';
 import { CreateMultiplayerMatchBodySchema } from '@/lib/api/securitySchemas';
 import { TerrainPreset, type IImportedBoard } from '@/types/encounter';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { stripedGround } from '@/utils/gameplay/__tests__/stripedGround.test-helpers';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { presetGround } from '@/utils/gameplay/presetGround';
 import {
   createEncounterGrid,
   createRecoveredGridFromSession,
@@ -21,6 +23,13 @@ import {
   type CrewSocket,
   type ICrewOptions,
 } from './coopUnitControl.test-helpers';
+
+jest.mock('@/utils/gameplay/presetGround', () => {
+  const actual = jest.requireActual<
+    typeof import('@/utils/gameplay/presetGround')
+  >('@/utils/gameplay/presetGround');
+  return { presetGround: jest.fn(actual.presetGround) };
+});
 
 // The browser match log does not exist on the server.
 jest.mock('@/lib/p2p/matchLogStorage', () => {
@@ -37,6 +46,7 @@ jest.mock('@/lib/p2p/matchLogStorage', () => {
 });
 
 const RADIUS = 8;
+type Ground = Pick<IMatchConfig, 'terrain' | 'mapNumber' | 'board'>;
 
 const board = (hexes: IImportedBoard['hexes']): IImportedBoard => ({
   name: 'Lake Front',
@@ -58,10 +68,7 @@ const deepWater = (coordinate: IHexCoordinate) => ({
 let battle: CrewBattle;
 afterEach(() => battle?.dispose());
 
-const open = async (
-  options: ICrewOptions,
-  ground: Pick<IMatchConfig, 'terrain' | 'board'>,
-) => {
+const open = async (options: ICrewOptions, ground: Ground) => {
   battle = await CrewBattle.open({
     ...options,
     mapRadius: RADIUS,
@@ -81,13 +88,18 @@ function openingSentTo({ frames }: CrewSocket): IGameCreatedPayload {
   return found[0]!;
 }
 
-it.each<[string, ICrewOptions, Pick<IMatchConfig, 'terrain' | 'board'>]>([
+it.each<[string, ICrewOptions, Ground]>([
   [
     'a match in heavy woods',
     { versus: true },
     { terrain: TerrainPreset.HeavyWoods },
   ],
   ['a co-op mission in a town', {}, { terrain: TerrainPreset.Urban }],
+  [
+    'a match on another map of the woods',
+    { versus: true },
+    { terrain: TerrainPreset.HeavyWoods, mapNumber: 7 },
+  ],
   [
     'a match on a loaded board',
     { versus: true },
@@ -123,6 +135,34 @@ it.each<[string, ICrewOptions, Pick<IMatchConfig, 'terrain' | 'board'>]>([
     );
   },
 );
+
+it('keeps the map a battle opened with when the ready-made terrain is drawn anew', async () => {
+  jest.mocked(presetGround).mockImplementation(stripedGround);
+  const ground = { terrain: TerrainPreset.HeavyWoods };
+  await open({ versus: true }, ground);
+  const old = initialSessionTerrain(battle.host.getSessionForTests());
+  jest
+    .mocked(presetGround)
+    .mockImplementation(
+      jest.requireActual<typeof import('@/utils/gameplay/presetGround')>(
+        '@/utils/gameplay/presetGround',
+      ).presetGround,
+    );
+  expect(
+    seedHexTerrainFromGrid(createEncounterGrid({ radius: RADIUS, ...ground })),
+  ).not.toEqual(old);
+
+  for (const restart of ['restart', 'restartByBootSweep'] as const) {
+    await battle[restart]();
+    await battle.join('guest');
+    const session = battle.host.getSessionForTests();
+    expect(initialSessionTerrain(session)).toEqual(old);
+    expect(
+      seedHexTerrainFromGrid(createRecoveredGridFromSession(session)),
+    ).toEqual(old);
+    expect(openingSentTo(battle.sockets.get('guest')!).hexTerrain).toEqual(old);
+  }
+});
 
 it('moves a unit out of a start hex it cannot stand in', async () => {
   await open({ versus: true }, {});

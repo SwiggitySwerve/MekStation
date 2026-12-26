@@ -249,6 +249,8 @@ nul
 
 # Simulation reports (keep directory, not generated reports)
 simulation-reports/**
+/simulation-reports.partial/
+/data.partial/
 !simulation-reports/
 !simulation-reports/.gitkeep
 

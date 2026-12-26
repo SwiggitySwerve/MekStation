@@ -151,7 +151,8 @@ interface CampaignPageFrameFromShellProps {
   readonly shell: CampaignPageShell;
 }
 
-interface CampaignCommandFeedbackProps extends CampaignLoadErrorProps {
+interface CampaignCommandBodyProps extends CampaignLoadErrorProps {
+  readonly children: React.ReactNode;
   readonly actionError?: string | null;
   readonly onClearActionError?: () => void;
 }
@@ -585,29 +586,43 @@ export function renderCampaignBaySaveError(
   );
 }
 
-export function renderCampaignCommandFeedback({
+/** Shown above the page, where a click further down does not see it. */
+const scrollIntoSight = (element: HTMLElement | null): void =>
+  element?.scrollIntoView?.({ block: 'nearest' });
+
+/**
+ * The body of a command page. A refused action is told above the page, which
+ * stays usable; a campaign that failed to load has no page to show.
+ */
+export function CampaignCommandBody({
   actionError,
   campaignId,
+  children,
   loadStatus,
   message,
   onClearActionError,
-}: CampaignCommandFeedbackProps): React.ReactElement | null {
-  if (actionError) {
-    return (
-      <CampaignErrorNotice
-        surface="command"
-        message={actionError}
-        onRetry={onClearActionError ?? (() => undefined)}
-      />
-    );
-  }
-
-  if (loadStatus.saveState !== 'error') return null;
+}: CampaignCommandBodyProps): React.ReactElement {
   return (
-    <CampaignCommandLoadError
-      campaignId={campaignId}
-      loadStatus={loadStatus}
-      message={message}
-    />
+    <>
+      {actionError ? (
+        <div key={actionError} ref={scrollIntoSight} className="mb-3">
+          <CampaignErrorNotice
+            surface="command"
+            message={actionError}
+            onRetry={onClearActionError}
+            retryLabel="Close"
+          />
+        </div>
+      ) : null}
+      {loadStatus.saveState === 'error' ? (
+        <CampaignCommandLoadError
+          campaignId={campaignId}
+          loadStatus={loadStatus}
+          message={message}
+        />
+      ) : (
+        children
+      )}
+    </>
   );
 }

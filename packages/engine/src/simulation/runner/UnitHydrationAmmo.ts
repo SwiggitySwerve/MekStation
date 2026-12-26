@@ -50,13 +50,21 @@ export function isAmmunitionCriticalSlot(slotText: string): boolean {
 }
 
 /**
- * What the bin's rounds are made to do: armor-piercing and anti-armor by their catalog record,
- * the guidance of missiles by the bin's name.
+ * What the bin's rounds are made to do: by their catalog record, or the guidance
+ * of missiles by the bin's name.
  */
 function binMunition(name: string, ammoId: string): AmmoMunition | undefined {
   if (/^ac-\d+-ap-ammo$/.test(ammoId)) return 'armor-piercing';
+  if (/^ac-\d+-precision-ammo$/.test(ammoId)) return 'precision';
   if (/^ammo-(?:srm|mml)-.+-ax$/.test(ammoId)) return 'anti-armor';
-  if (/semi-?guided/i.test(name)) return 'semi-guided';
+  // Loose rounds, `srm-tandem-charge-ammo`, and those of one launcher size.
+  const special =
+    /^(?:clan-)?ammo-[ls]rm-\d+-(fragmentation|inferno|swarm|tandem-charge|thunder)$/.exec(
+      ammoId,
+    )?.[1] ?? /^[ls]rm-(fragmentation|tandem-charge)-ammo$/.exec(ammoId)?.[1];
+  if (special) return special as AmmoMunition;
+  if (/semi-?guided/i.test(name) || /^is-ammo-sg-mortar-/.test(ammoId))
+    return 'semi-guided';
   const kind = /(artemis[ -]v|artemis|narc)-capable/i.exec(name)?.[1];
   return kind
     ? (`${kind.toLowerCase().replace(' ', '-')}-capable` as AmmoMunition)
@@ -145,6 +153,15 @@ function weaponTypeFromAmmoStats(ammo: ICatalogAmmoStats): string | undefined {
   return weaponTypeFromAmmoId(ammo.id);
 }
 
+/**
+ * The ammunition id in a bin's name. Stored campaigns, repair tickets and battles
+ * find a bin by its name, and the Clan light machine gun bins were named after
+ * the Inner Sphere record before they had records of their own.
+ */
+function binNameOf(ammoId: string): string {
+  return ammoId.replace(/^clan-(?=light-machine-gun-ammo-(?:full|half)$)/, '');
+}
+
 function ammoBinIdForCriticalSlot(
   sourceLocation: string,
   slotIndex: number,
@@ -154,7 +171,7 @@ function ammoBinIdForCriticalSlot(
   const runnerLocation =
     runnerCriticalLocationFromCatalogLocation(sourceLocation);
   return runnerLocation !== undefined
-    ? `${runnerLocation}-${slotIndex}-${ammoId}${bin > 0 ? `-${bin + 1}` : ''}`
+    ? `${runnerLocation}-${slotIndex}-${binNameOf(ammoId)}${bin > 0 ? `-${bin + 1}` : ''}`
     : undefined;
 }
 
@@ -356,7 +373,7 @@ function hydrateNativeAmmo(
     const location = mount.location.toLowerCase();
     // A design saved with a retired id keeps the bin name its campaign holds.
     const named = currentEquipmentId(mount.id) === bin.ammoId;
-    const binId = `${location}-${index}-${named ? mount.id : bin.ammoId}`;
+    const binId = `${location}-${index}-${binNameOf(named ? mount.id : bin.ammoId)}`;
     const munition = binMunition(`${mount.id} ${mount.name ?? ''}`, ammo.id);
     state[binId] = {
       binId,

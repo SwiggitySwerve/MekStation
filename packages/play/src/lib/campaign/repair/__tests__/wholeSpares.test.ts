@@ -84,7 +84,73 @@ it('names a unit file’s own gyro, cockpit and frame', () => {
     gyro: GYRO,
     cockpit: 'Standard Cockpit',
     frame: 'Frame (50 Tons, Standard)',
+    armor: 'standard-armor-pt',
   });
+});
+
+const STEALTH = 'Stealth Armor Points';
+
+it('uses armor points of the unit’s own type first, if there are enough', () => {
+  const stealthy = unitNewPrice({
+    ...design,
+    armor: { type: 'STEALTH', allocation: {} },
+  })!;
+  const hit = { ...damaged(8), currentArmorPerLocation: { left_arm: 4 } };
+  const limits = { ...maxState, maxArmorPerLocation: { left_arm: 10 } };
+  const [plain] = tickets(hit, limits);
+  expect(plain!.partsRequired[0]).not.toHaveProperty('spare');
+  const [repair] = tickets(hit, { ...limits, newPrice: stealthy });
+  const left = (...lots: IPartsInventoryItem[]) =>
+    consumeRequiredParts(lots, repair!.partsRequired).map(
+      ({ partName, quantity }) => [partName, quantity],
+    );
+  const ordinary = lot('standard-armor-pt', 10);
+  expect(left(ordinary, lot(STEALTH, 7))).toEqual([
+    ['standard-armor-pt', 10],
+    [STEALTH, 1],
+  ]);
+  expect(left(ordinary, lot(STEALTH, 5))).toEqual([
+    ['standard-armor-pt', 4],
+    [STEALTH, 5],
+  ]);
+  expect(hasRequiredParts([lot(STEALTH, 7)], plain!.partsRequired)).toBe(false);
+});
+
+it('replaces an actuator with one of the unit’s weight or of unknown weight', () => {
+  const noHand = {
+    ...damaged(8),
+    destroyedComponents: [
+      {
+        location: 'left_arm',
+        slot: 3,
+        componentType: 'actuator' as const,
+        name: 'Hand Actuator',
+        destroyedAt: 'm1',
+      },
+    ],
+  };
+  const hand = (unitTonnage?: number): IPartsInventoryItem => ({
+    ...lot('Hand Actuator'),
+    inventoryId: `hand-${unitTonnage}`,
+    ...(unitTonnage && { unitTonnage }),
+  });
+  const [repair] = tickets(noHand);
+  const fits = (...lots: IPartsInventoryItem[]) =>
+    hasRequiredParts(lots, repair!.partsRequired);
+  expect(fits(hand(50))).toBe(true);
+  expect(fits(hand(75))).toBe(false);
+  // Salvage of older saves records no weight; it is used last.
+  expect(fits(hand())).toBe(true);
+  expect(
+    consumeRequiredParts([hand(), hand(50)], repair!.partsRequired),
+  ).toEqual([hand()]);
+  expect(partsNeeded([repair!], [hand(75)], undefined)).toMatchObject([
+    { partName: 'Hand Actuator (50 Tons)', quantity: 1 },
+  ]);
+  // A ticket of an older save asks for no weight and takes any.
+  const { upkeep: _, ...unweighed } = maxState.newPrice;
+  const [older] = tickets(noHand, { ...maxState, newPrice: unweighed });
+  expect(hasRequiredParts([hand(75)], older!.partsRequired)).toBe(true);
 });
 
 it('replaces a gyro with one of its own kind and leaves others alone', () => {

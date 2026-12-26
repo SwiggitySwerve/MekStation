@@ -10,7 +10,10 @@ import {
   newContractRules,
   recordContractResult,
 } from '@/lib/campaign/contracts/contractCompletion';
-import { fieldedUnitTable } from '@/lib/campaign/factionUnitTables';
+import {
+  fieldedUnitTable,
+  fieldedVehicleTable,
+} from '@/lib/campaign/factionUnitTables';
 import {
   readCampaign,
   saveCampaign,
@@ -50,10 +53,10 @@ it('starts a new match once the contract counts the last one', async () => {
   };
   const entry = getCampaignHostRegistry().get(request.coopCampaign.sessionId);
   assert.ok(entry);
-  entry.setMissionGround('mission-1', 'Heavy Woods');
+  entry.setHostChoices('mission-1', { ground: 'Heavy Woods' });
   const first = await launch(request);
   // The next battle has its own ground; nobody may read the old one there.
-  expect(entry.getMissionGround('mission-1')).toBeUndefined();
+  expect(entry.getHostChoices('mission-1').ground).toBeUndefined();
   expect(await launch(request)).toBe(first);
 
   const stored = readCampaign(campaignId);
@@ -168,10 +171,10 @@ it.each([
     ].filter(({ side }) => side === GameSide.Opponent);
     const enemies = opponents.filter(({ unitRef }) => unitRef !== CONVOY_TRUCK);
     expect(opponents).toHaveLength(enemies.length + trucks);
-    const table = fieldedUnitTable(
-      battle.enemy,
-      Number(battle.offeredOn.slice(0, 4)),
-    ).entries;
+    const year = Number(battle.offeredOn.slice(0, 4));
+    const table = [fieldedUnitTable, fieldedVehicleTable].flatMap(
+      (fielded) => fielded(battle.enemy, year).entries,
+    );
     const enemyBV = enemies.reduce((sum, { unitRef }) => {
       const entry = table.find(({ sourceUnitId }) => sourceUnitId === unitRef);
       assert.ok(entry, `${unitRef} is not a Kurita unit`);

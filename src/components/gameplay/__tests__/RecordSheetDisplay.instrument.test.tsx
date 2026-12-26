@@ -142,7 +142,9 @@ describe('friendly record sheet instrument', () => {
     const headCells = within(head).getAllByRole('cell');
     expect(headCells).toHaveLength(3);
     expect(headCells[1]).toHaveAccessibleName('No rear armor');
-    expect(headCells[2]).toHaveTextContent(`/${maxStructure.head}`);
+    expect(headCells[2]).toHaveTextContent(
+      new RegExp(`^${maxStructure.head}$`),
+    );
   });
 
   it('reads pilot wounds as a number as well as pips', () => {

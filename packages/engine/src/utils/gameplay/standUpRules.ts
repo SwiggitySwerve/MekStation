@@ -11,6 +11,7 @@ import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { DEFAULT_COMPONENT_DAMAGE } from './componentDamage';
+import { usesCoreStandingUp } from './coreRules';
 import { isGyroDestroyedForType } from './gyroRules';
 import { hasPlaytest2Rule } from './optionalRuleKeys';
 import {
@@ -112,7 +113,7 @@ export function projectStandUpPsr({
     unitType: unitState.unitType ?? unitType,
     pilotingSkill: unitPiloting,
   });
-  const playtest2Modifiers = playtest2TryingToStandModifiers(optionalRules);
+  const playtest2Modifiers = tryingToStandModifiers(optionalRules);
   const representedStandUpModifiers = representedStandUpCapabilityModifiers(
     unitState,
     movementCapability,
@@ -167,10 +168,11 @@ export function projectStandUpPsr({
   };
 }
 
-function playtest2TryingToStandModifiers(
+/** The Core rules' -1 to stand up (CoreRulesPSR.standing). */
+function tryingToStandModifiers(
   optionalRules: readonly string[],
 ): readonly IStandUpPsrModifier[] {
-  return hasPlaytest2Rule(optionalRules)
+  return hasPlaytest2Rule(optionalRules) || usesCoreStandingUp(optionalRules)
     ? [{ name: 'Trying to stand', value: -1 }]
     : [];
 }

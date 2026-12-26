@@ -18,6 +18,7 @@ import {
 } from '@/engine/combatOutcomeBus';
 import { parsePendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
+import { createWaitingLogPacker } from '@/lib/campaign/persistence/waitingLogs';
 import { partializeFields } from '@/stores/utils/changedStateStorage';
 import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import {
@@ -76,6 +77,7 @@ const SAVED_FIELDS = [
 ] as const satisfies readonly (keyof CampaignStore)[];
 
 export function createCampaignStore(): StoreApi<CampaignStore> {
+  const waitingLogs = createWaitingLogPacker();
   return create<CampaignStore>()(
     persist(
       (set, get) => ({
@@ -125,15 +127,22 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
         storage: campaignWindowStorage(),
         partialize: partializeFields(SAVED_FIELDS, (state) => {
           if (!state.campaign) {
+            waitingLogs.pack([]);
             return { campaign: null, activityLog: state.activityLog };
           }
+          const campaign = serializeCampaign(
+            state.campaign,
+            state.pendingBattleOutcomes,
+            state.processedBattleIds,
+            state.reviewedBattleIds,
+          );
           return {
-            campaign: serializeCampaign(
-              state.campaign,
-              state.pendingBattleOutcomes,
-              state.processedBattleIds,
-              state.reviewedBattleIds,
-            ),
+            campaign: {
+              ...campaign,
+              pendingBattleOutcomes: waitingLogs.pack(
+                campaign.pendingBattleOutcomes,
+              ),
+            },
             activityLog: state.activityLog,
             // Persisted WITH the copy, so the identity travels with the
             // thing it identifies. Held separately it could survive a
@@ -176,6 +185,7 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
             };
           }
           const serialized = persistedData.campaign;
+          waitingLogs.noteStored(serialized.pendingBattleOutcomes);
           const campaign = deserializeCampaign(serialized);
           return {
             ...current,

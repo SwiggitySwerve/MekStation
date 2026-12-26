@@ -15,7 +15,9 @@ import type {
 } from '@/types/gameplay';
 
 import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
+import { plainRoundNote } from '@/utils/equipment/roundBattleNote';
 import { plural } from '@/utils/formatting/plural';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 
 import {
   AMMO_FEED_ORDER_PREFIX,
@@ -26,10 +28,11 @@ import {
   atmRound,
   binsFor,
   heldRound,
-  isInfernoBin,
+  isLooseInfernoBin,
   roundsInBin,
 } from './ammoTracking/state';
 import { isAMSMount } from './amsEligibility';
+import { isNamedRound } from './artillery/rounds';
 import { getLiveWeaponLegality } from './attackLegality';
 
 const ROUND_WORD: Readonly<Record<string, string>> = {
@@ -48,7 +51,9 @@ const ROUND_WORD: Readonly<Record<string, string>> = {
 const kindOf = (bin: IAmmoSlotState): string =>
   [
     ROUND_WORD[heldRound(bin.weaponType) ?? ''] ??
-      (isInfernoBin(bin) ? 'Inferno' : (atmRound(bin)?.toUpperCase() ?? '')),
+      (isLooseInfernoBin(bin)
+        ? 'Inferno'
+        : (atmRound(bin)?.toUpperCase() ?? '')),
     bin.munition ? titleCase(bin.munition, '-') : '',
   ]
     .filter(Boolean)
@@ -89,7 +94,7 @@ export function ammoFeedOrders(
   unit: IUnitGameState,
   declared: readonly string[],
 ): readonly IEquipmentOrder[] {
-  const ammo = unit.ammoState;
+  const ammo = usableAmmo(unit);
   // A platoon's or a squad's rounds are counted by their own rules.
   if (!ammo || unit.smallUnitWeaponsById) return [];
   const weapons = Object.entries(unit.weaponFirepowerById ?? {});
@@ -103,7 +108,11 @@ export function ammoFeedOrders(
     )
       return [];
     const bins = binsFor(ammo, ammoType, weaponId).filter(
-      (bin) => bin.weaponId === undefined && roundsInBin(bin, ammoType) > 0,
+      // An artillery order names its special round itself.
+      (bin) =>
+        !isNamedRound(bin) &&
+        bin.weaponId === undefined &&
+        roundsInBin(bin, ammoType) > 0,
     );
     // Two of one launcher in one place are told apart by a number.
     const twins = weapons.filter(
@@ -124,8 +133,12 @@ export function ammoFeedOrders(
         weaponId: `${AMMO_FEED_ORDER_PREFIX}${weaponId}:${bin.binId}`,
         on: true,
         label: `Feed ${name} from ${from}, ${plural(roundsInBin(bin, ammoType), 'round')}`,
-        detail:
+        detail: [
           'The weapon draws from this bin until it is empty or another is chosen.',
+          plainRoundNote(bin.munition),
+        ]
+          .filter(Boolean)
+          .join(' '),
       };
     });
   });

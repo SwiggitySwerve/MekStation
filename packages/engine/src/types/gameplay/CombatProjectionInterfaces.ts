@@ -135,6 +135,8 @@ export interface ICombatRangeHex {
   readonly c3SpotterId?: string | null;
   /** Range from the C3 spotter to the projected target */
   readonly c3SpotterRange?: number | null;
+  /** Enemy ECM jams that spotter, so the bonus is halved (Core house rule) */
+  readonly c3UnderEcm?: true;
   /** Firing arc classifier result */
   readonly firingArc: CombatFiringArc;
   /** Hex has at least one enemy target token */

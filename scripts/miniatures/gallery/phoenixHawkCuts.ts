@@ -1,63 +1,13 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
-import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
-
-import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
-import { SectionCutMode } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
-import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
-type Range = readonly [number, number];
+import { shellCuts } from './shellCuts';
 
-/** Remove entire shells by their centres. Every part is a shell of its own, so
- * a section leaves without a cut face. The numbers are hundredths of the
- * standing height. The raised right arm and the stride give each side its own
- * heights. */
-export function phoenixHawkCuts(
-  modelId: string,
-  surfaces: readonly IMiniatureSurface[],
-  cuts: readonly ISectionCut[],
-): readonly ISectionCut[] {
-  if (modelId !== 'phoenix-hawk-original') return cuts;
-  const upper = groupBounds(surfaces, G.Upper),
-    lower = groupBounds(surfaces, G.Lower);
-  if (!upper.has || !lower.has) return cuts;
-  const floor = lower.lo[2];
-  const at = (n: number) => (n * (upper.hi[2] - floor)) / 100;
-  const z = (n: number) => floor + at(n);
-  return cuts.flatMap((cut): ISectionCut[] => {
-    const { section, group } = cut;
-    const { lo, hi } = group === G.Upper ? upper : lower;
-    const whole = (
-      plane: ISectionCut['plane'],
-      bounds: ISectionCut['bounds'],
-    ): ISectionCut => ({
-      section,
-      group,
-      mode: SectionCutMode.REMOVE_SHELLS,
-      plane,
-      bounds,
-    });
-    /** Everything farther out than x, between two depths and two heights. */
-    const out = (
-      x: number,
-      [back, front]: Range = [-100, 100],
-      [low, high]: Range = [-1, 101],
-    ) =>
-      whole(
-        { point: [at(x), 0, 0], normal: [Math.sign(x), 0, 0] },
-        {
-          lo: [lo[0], at(back), z(low)],
-          hi: [hi[0], at(front), z(high)],
-        },
-      );
-    /** Everything above a height, less than half away from the middle. */
-    const above = (height: number, half: number, back: number) =>
-      whole(
-        { point: [0, 0, z(height)], normal: [0, 0, 1] },
-        { lo: [at(-half), at(back), z(height)], hi: [at(half), hi[1], hi[2]] },
-      );
-    switch (section) {
+/** The raised right arm and the stride give each side its own heights. */
+export const phoenixHawkCuts = shellCuts(
+  'phoenix-hawk-original',
+  (cut, { at, z, half: { lo, hi }, whole, out, above }) => {
+    switch (cut.section) {
       case S.HEAD:
         // The fitting on the chin hangs between the ends of the neck hoses.
         return [above(76.6, 7.2, -5), above(75.4, 0.65, 11)];
@@ -109,5 +59,5 @@ export function phoenixHawkCuts(
       default:
         return [cut];
     }
-  });
-}
+  },
+);

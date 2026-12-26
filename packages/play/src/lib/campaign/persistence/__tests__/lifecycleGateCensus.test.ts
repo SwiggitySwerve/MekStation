@@ -60,10 +60,16 @@ const NO_BODY_CALLS: Record<string, readonly string[]> = {
   'lib/campaign/hooks/useCampaignActivityFeed.ts': ['/activity?'],
   'lib/campaign/encounter/requestLaunchAuthority.ts': ['/launch-authority`'],
   'lib/campaign/encounter/readCampaignLaunchHead.ts': ['/head`'],
+  // Unit references out, Battle Values in.
+  'lib/campaign/encounter/materializeCampaignMissionEncounter.rest.ts': [
+    '/battle-value`',
+  ],
   // The index reads summaries only.
   'pages/gameplay/campaigns/index.tsx': ["'/api/campaigns',"],
-  // A list of counted battles out, one battle's correction in.
-  'stores/campaign/correctCountedBattle.ts': ['/battle-corrections`'],
+  // Counted battles or the backup's facts out, a correction or restore in.
+  'stores/campaign/correctCountedBattle.ts': ['/${route}`'],
+  // Asks for the shared log; the backup's path comes back.
+  'stores/campaign/campaignSharedLog.ts': ['/shared-log`'],
   // BattleRulesRequest in, parsed SharedRulesView out.
   'components/campaign/coop/sharedBattleRulesClient.ts': [
     '/battle-rules?sessionId=',
@@ -118,9 +124,9 @@ describe('reader gate census', () => {
         offenders.push(`${name}: ${fetches} fetches, ${headers} headers`);
     }
     expect(offenders).toEqual([]);
-    // The design copy reader and the copy of a friend's campaign also send
-    // the header. Keep them distinct from the four calls that exchange
-    // serialized campaign bodies.
+    // The design copy reader, the copy of a friend's campaign and the list of
+    // unfinished battles also send the header. Keep them distinct from the
+    // four calls that exchange serialized campaign bodies.
     expect(perSite).toEqual({
       'stores/campaign/useCampaignPersistenceStore.ts': {
         fetches: 4,
@@ -131,6 +137,10 @@ describe('reader gate census', () => {
         headers: 1,
       },
       'lib/server/awayGame/doorClient.ts': {
+        fetches: 1,
+        headers: 1,
+      },
+      'pages-modules/gameplay/games/unfinishedBattles.ts': {
         fetches: 1,
         headers: 1,
       },

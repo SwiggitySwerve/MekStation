@@ -37,6 +37,7 @@ import {
 } from '@/utils/gameplay/designatorMarkers';
 import { ghostTargetModifiers } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { isGroundToGroundGameAttack } from '@/utils/gameplay/groundToGround';
+import { directMortarModifiers } from '@/utils/gameplay/indirectFire';
 import { loadedSemiGuided } from '@/utils/gameplay/indirectFireSemiGuided';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { isArmLocation } from '@/utils/gameplay/overheadArms';
@@ -192,7 +193,7 @@ function evaluateShot(
   const probeRelief = ctx.usesIndirectFire
     ? indirect?.probeRelief
     : ctx.attacker.sightByTarget?.get(ctx.target.unitId)?.probeRelief;
-  if (probeRelief) modifiers.push(probeRelief);
+  modifiers.push(...(probeRelief ?? []));
   const followsTag =
     weapon !== undefined &&
     ctx.target.tagDesignated === true &&
@@ -206,6 +207,7 @@ function evaluateShot(
       },
     ),
   );
+  modifiers.push(...directMortarModifiers(weapon, ctx.usesIndirectFire));
   const flight = flightAttackModifier(
     {
       ...shooter,
@@ -253,7 +255,7 @@ function evaluateShot(
         source: 'other',
       });
   }
-  const c3Bracket =
+  const c3 =
     weapon && !ctx.usesIndirectFire
       ? ctx.attacker.c3BracketsByTarget?.get(ctx.target.unitId)?.get(weapon.id)
       : undefined;
@@ -268,9 +270,10 @@ function evaluateShot(
       ctx.usesIndirectFire && !indirect,
     ),
     target: buildTargetToHitState(ctx.target, ctx.partialCover, ctx.grid),
-    rangeBracket: c3Bracket ?? rangeBracket,
+    rangeBracket: c3?.bestBracket ?? rangeBracket,
     directRangeBracket: rangeBracket,
-    c3BenefitApplied: c3Bracket !== undefined,
+    c3BenefitApplied: c3 !== undefined,
+    ...(c3?.underEcm && { c3UnderEcm: true }),
     range: ctx.distance,
     minRange: strictestApplicableMinimumRange(
       [minRange],
@@ -287,6 +290,7 @@ function evaluateShot(
           loadedSemiGuided(ctx.attacker.ammoState, weapon),
         targetTagDesignated: ctx.target.tagDesignated,
         isIndirectFire: ctx.usesIndirectFire,
+        isBlindLob: indirect?.blind,
       },
       unmarked.modifiers,
     ),

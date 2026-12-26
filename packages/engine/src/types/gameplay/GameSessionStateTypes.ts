@@ -14,6 +14,7 @@ import type {
   IC3NetworkState,
 } from '@/utils/gameplay/c3Network';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
+import type { StructureTypeByLocation } from '@/utils/gameplay/damage/structureTypes';
 import type {
   IActiveProbeMount,
   IECMSuiteMount,
@@ -117,7 +118,7 @@ export interface IComponentDamageState {
    */
   readonly emergencyCoolantSystemDamaged?: boolean;
   /**
-   * Mount keys whose first autocannon critical was ignored by PLAYTEST_3.
+   * Autocannons whose first critical only damaged them (Core, PLAYTEST_3).
    * A later critical against the same mounted AC resolves normally.
    */
   readonly playtestAutocannonFirstCrits?: readonly string[];
@@ -157,6 +158,11 @@ export interface IAmmoSlotState {
   readonly caseProtection?: 'none' | 'case' | 'case_ii';
   /** Ordered to be dumped, or dumping now; absent on any other bin. */
   readonly dump?: 'ordered' | 'dumping';
+  /**
+   * When a coolant pod is used (`coolantPods.ts`). Absent on one that waits
+   * until its unit runs too hot, and on every other bin.
+   */
+  readonly coolant?: 'dump' | 'efficient' | 'off';
   /** Whether this ammo is explosive (for CASE interactions) */
   readonly isExplosive: boolean;
   /** The one-shot weapon this round belongs to. No other weapon can use it. */
@@ -236,6 +242,11 @@ export type IPendingPSR = {
    * or water. Without it the unit falls where it stands.
    */
   readonly fallDrop?: IFallDrop;
+  /**
+   * The leg an actuator hit was in, written only when the battle asks for one
+   * roll per leg and phase (`coreRules.ts`).
+   */
+  readonly actuatorLeg?: CombatLocation;
 } & IPSRTriggerTarget;
 
 /**
@@ -278,6 +289,24 @@ export interface IPlaceAboard {
 /** A unit aboard another. */
 export interface IPassenger extends IPlaceAboard {
   readonly unit: IUnitGameState;
+}
+
+/**
+ * What a taser or Electric Discharge armor still does to a unit. Every count is
+ * the turns left, this one included.
+ */
+export interface IUnitShock {
+  /** The reactor cannot start. */
+  readonly shutdownTurns?: number;
+  /** The taser of a squad did it: each Heat Phase the unit may roll it off. */
+  readonly mayRestart?: true;
+  /** `penalty` on shots and piloting rolls. */
+  readonly interferenceTurns?: number;
+  readonly penalty?: number;
+  /** The interference heats the unit as well. */
+  readonly heat?: true;
+  /** A squad feels its own taser. */
+  readonly feedbackTurns?: number;
 }
 
 export interface IUnitGameState {
@@ -485,6 +514,9 @@ export interface IUnitGameState {
     /** It found hidden mines on its way. */
     readonly probe?: true;
   };
+  /** Its cut-short move did not earn the road bonus, so no later one this turn
+   * gets it (`movement/roadBonus.ts`). */
+  readonly roadBonusLost?: true;
   /**
    * MP the unit's movement spent this turn and the turn before. Kept only for
    * a unit with the Poor Performance quirk.
@@ -550,6 +582,10 @@ export interface IUnitGameState {
    * no heat (MegaMek 48fcb2f64 MovePathHandler.java:3040-3047).
    */
   readonly standsWithoutHeat?: boolean;
+  /** Locations with structure that takes more or less than the damage. */
+  readonly structureTypeByLocation?: StructureTypeByLocation;
+  /** What a FrankenMek's unlike legs add to every piloting roll. */
+  readonly unlikeLegsModifier?: number;
   /** MASC installed; activation is explicit per combat state/intent. */
   readonly hasMASC?: boolean;
   /** Supercharger installed; activation is explicit per combat state/intent. */
@@ -678,6 +714,13 @@ export interface IUnitGameState {
    */
   readonly ecmSuites?: readonly IECMSuiteMount[];
   readonly activeProbes?: readonly IActiveProbeMount[];
+  /** Mine dispensers built into the unit, with the loads each has left. */
+  readonly mineDispensers?: readonly IMineDispenser[];
+  /**
+   * This turn: ordered to lay mines after its move, or done laying them, which
+   * keeps it from firing.
+   */
+  readonly minelaying?: 'ordered' | 'laid';
   /** Armor remaining per location */
   readonly armor: Record<string, number>;
   /** Structure remaining per location */
@@ -765,6 +808,8 @@ export interface IUnitGameState {
   readonly empInterferenceTurns?: number;
   /** Remaining EMP minefield shutdown duration in turns. */
   readonly empShutdownTurns?: number;
+  /** What a taser or Electric Discharge armor still does to it (`tasers.ts`). */
+  readonly shock?: IUnitShock;
   /**
    * iATM Improved Magnetic Pulse warheads that hit this turn and the turn
    * before; on a battle armor squad, the troopers disabled
@@ -848,6 +893,16 @@ export interface IUnitGameState {
   >;
   /** Set only when the battle plays the Core leg damage house rule. */
   readonly coreLegDamage?: true;
+  /** Set only when the battle plays the Core rule for 'Mechs without legs. */
+  readonly coreLeglessImmobile?: true;
+  /** Set only when the battle plays the Core rule for clearing jams. */
+  readonly coreJamClearing?: true;
+  /** Set only when the battle plays the Core rule for autocannon criticals. */
+  readonly coreAutocannonHits?: true;
+  /** Set only when the battle plays the Core rule for flamers. */
+  readonly coreFlamers?: true;
+  /** Set only when the battle plays one consciousness roll a phase. */
+  readonly coreConsciousness?: true;
   /** The battle's gravity, unless it is 1 G. */
   readonly gravity?: number;
   /** The battle's air, wind and temperature, unless all are ordinary. */
@@ -895,7 +950,7 @@ export interface IUnitGameState {
    * nothing more in it (one mark in MegaMek too, Entity.java:10801, 10976).
    */
   readonly cameOffHost?: boolean;
-  /** The crew clears them this turn and does not attack. */
+  /** The crew clears them this turn (`clearingTakesAttacks`). */
   readonly clearingJams?: boolean;
   /** Weapons that are jammed (UAC/RAC jam mechanic) */
   readonly jammedWeapons?: readonly string[];
@@ -940,6 +995,11 @@ export interface IUnitGameState {
   readonly passengersAboard?: number;
   /** What a platoon or squad takes up aboard; absent: nobody can carry it. */
   readonly transportMass?: ITransportMass;
+  /**
+   * Battle armor that closes its own holes, or a vehicle without sealing;
+   * recorded only in harmful air.
+   */
+  readonly airSeal?: 'harjel' | 'none';
   /**
    * The unit's searchlight, in a battle that opened with searchlights; absent
    * in any other battle and on a unit that carries none.
@@ -1088,6 +1148,12 @@ export type RepresentedMinefieldType =
   | 'emp'
   | 'inferno';
 
+/** One mine dispenser: where it is mounted and the loads left in it. */
+export interface IMineDispenser {
+  readonly location: string;
+  readonly loads: number;
+}
+
 export interface IRepresentedMinefieldState {
   /** Omitted preserves legacy represented conventional mine fixtures. */
   readonly type?: RepresentedMinefieldType;
@@ -1138,6 +1204,10 @@ export interface IGameState {
   readonly rangedRules?: RangedRules;
   /** The house rule of the opening. Owner: `electronicWarfare/lineRule.ts`. */
   readonly ecmLineEndsOnly?: true;
+  /** House rules of the opening. Owner: `electronicWarfare/coreElectronics.ts`. */
+  readonly coreC3UnderEcm?: true;
+  readonly coreProbeSmoke?: true;
+  readonly coreProbeEcm?: true;
   /** An optional rule of the opening. Owner: `electronicWarfare/probeWoodsRule.ts`. */
   readonly probesSeeThroughWoods?: true;
   /** An optional rule of the opening. Owner: `electronicWarfare/ghostTargets.ts`. */

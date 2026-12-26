@@ -10,10 +10,11 @@ import type {
 
 import { RECORDED_BATTLE_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
+import { withBattleCoreUnitRules } from '@/utils/gameplay/coreUnitRules';
+import { seedCoreElectronics } from '@/utils/gameplay/electronicWarfare/coreElectronics';
 import { seedGhostTargetsRule } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { seedEcmLineRule } from '@/utils/gameplay/electronicWarfare/lineRule';
 import { seedProbeWoodsRule } from '@/utils/gameplay/electronicWarfare/probeWoodsRule';
-import { withBattleCoreLegDamage } from '@/utils/gameplay/movement/runtimeLegDamage';
 import { seedCrippleVictory } from '@/utils/gameplay/objectives/crippleVictory';
 import { seedRetreatVictory } from '@/utils/gameplay/objectives/retreatCondition';
 import { withBattleConditions } from '@/utils/gameplay/pilotingSkillRolls/weatherModifiers';
@@ -21,6 +22,7 @@ import {
   searchlightOpening,
   withSearchlights,
 } from '@/utils/gameplay/searchlights';
+import { badAirOpening } from '@/utils/gameplay/thinAir';
 import { seedTorsoLoss, TORSO_LOSS_OPENING } from '@/utils/gameplay/torsoLoss';
 import { seedTurnLimitByDamage } from '@/utils/gameplay/turnLimitOutcome';
 
@@ -52,6 +54,7 @@ export function createRunnerOpening({
     config: simulationBattleConfig(config, producerSeed),
     units,
     ...searchlightOpening(config),
+    ...badAirOpening(config),
     ...TORSO_LOSS_OPENING,
     minesMetOnTheWay: true,
     replayFidelityVersion: RECORDED_BATTLE_RELEASE.writer,
@@ -75,10 +78,11 @@ export function createRunnerOpening({
     ...initialState,
     ...seedTorsoLoss(opening),
     minesMetOnTheWay: true as const,
-    units: withBattleCoreLegDamage(
+    units: withBattleCoreUnitRules(
       withBattleConditions(
         withSearchlights(initialState.units, opening),
         opening.config.environmentalConditions,
+        opening.badAirGetsIn,
       ),
       opening.config.optionalRules,
     ),
@@ -87,6 +91,7 @@ export function createRunnerOpening({
     ...seedRetreatVictory(opening.config.victoryConditions),
     ...seedTurnLimitByDamage(opening.config.optionalRules, initialState.units),
     ...seedEcmLineRule(opening.config.optionalRules),
+    ...seedCoreElectronics(opening.config.optionalRules),
     ...seedProbeWoodsRule(opening.config.optionalRules),
     ...seedGhostTargetsRule(opening.config.optionalRules),
   };

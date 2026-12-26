@@ -48,6 +48,7 @@ import {
   lifecycleRulesRequestHeaders,
 } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
+import { withReadableLogs } from '@/lib/campaign/persistence/waitingLogs';
 import { normalizeRosterPilotDeparture } from '@/lib/campaign/personnel/statusRules';
 import { withoutUnreadRecords } from '@/lib/campaign/salvage/unreadSalvageRecords';
 import { backfillLegacyRosterUnitRefs } from '@/lib/campaign/wizard/legacyRosterUnitBackfill';
@@ -82,9 +83,11 @@ import {
   reduceCampaignSaveState,
 } from './campaignSaveState';
 import { updateSeatTrades } from './campaignSeatTrades';
+import { addMissingSharedLog } from './campaignSharedLog';
 import {
   getCampaignStoreForRoster,
   installServerCampaign,
+  installWaitingResults,
   rehydrateStoredCampaign,
 } from './campaignStoreAccessor';
 import {
@@ -518,6 +521,21 @@ function writeLiveCampaign(
   }
   const store = getCampaignStoreForRoster();
   store?.getState().switchCampaign(campaign, pendingSource);
+}
+
+/**
+ * A waiting result whose log this browser can no longer read is the server's
+ * again, before the copy that holds it is judged or saved.
+ */
+function takeReadableLogs({ campaignId, body }: SerializedCampaign): void {
+  const live = readLiveCampaign();
+  if (live?.id !== campaignId) return;
+  const pendingBattleOutcomes = withReadableLogs(
+    live.pendingBattleOutcomes,
+    body.pendingBattleOutcomes,
+  );
+  if (pendingBattleOutcomes !== live.pendingBattleOutcomes)
+    installWaitingResults({ ...live, pendingBattleOutcomes });
 }
 
 function preserveGuestCoopSession(
@@ -1342,6 +1360,7 @@ async function runLoad(
           rehydrateStoredCampaign();
         });
       }
+      takeReadableLogs(migrated);
       // The roster stored beside the campaign can be older than the server's.
       if (!guard && rosterCopyLag() === 'server')
         restoreRosterProjection(id, migrated.body.rosterProjection);
@@ -1401,6 +1420,7 @@ async function runLoad(
         // The row is now the token's base, so the ordinary save is owed.
         armAutoSaveTimer(set, get);
         await updateLoadedCampaign();
+        void addMissingSharedLog(id, response);
         return true;
       }
       // Task 1.3: the cache is keyed, so "is this copy the same thing?"
@@ -1496,6 +1516,7 @@ async function runLoad(
         keepsUnsaved: (refresh && cacheStands) || editedSinceInstall,
       });
       if (current()) await updateLoadedCampaign();
+      void addMissingSharedLog(id, response);
       return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'load failed';
@@ -1990,13 +2011,16 @@ function markDirtyAction(
   get: PersistenceGet,
 ): CampaignPersistenceStore['markDirty'] {
   return () => {
-    const liveId = readLiveCampaign()?.id ?? null;
+    const live = readLiveCampaign();
+    // A guest's copy changes with the host's and is never saved from here.
+    if (live?.coopSession?.mode === 'guest') return;
+    const liveId = live?.id ?? null;
     // Genuinely new pending work: a later discard may flush again.
     pendingFlushIssued = false;
     dispatchSaveEvent(set, { type: 'edited', liveCampaignId: liveId });
     clearAutoSaveTimer();
     retryCount = 0;
-    if (isCoopCampaign(readLiveCampaign())) {
+    if (isCoopCampaign(live)) {
       return;
     }
     armAutoSaveTimer(set, get);

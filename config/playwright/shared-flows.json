@@ -622,13 +622,14 @@
       "paths": [
         "packages/engine/src/lib/battle-session/fogView/**",
         "packages/server/src/lib/multiplayer/server/fog*.ts",
+        "packages/server/src/lib/multiplayer/server/history/rewindViewerProbe.ts",
         "packages/play/src/lib/multiplayer/{fogMirrorSession,mirrorMatchSession}.ts",
-        "src/components/multiplayer/{knownBoard.ts,NetworkedGameSurface.tsx}",
+        "src/components/multiplayer/{knownBoard.ts,NetworkedGameSurface.tsx,GmRewindLearned.tsx,gmRewindLearnedPhrasing.ts}",
         "src/components/gameplay/FoggedContactPanel.tsx"
       ],
       "specs": ["e2e/hidden-information-match.spec.ts"],
       "tier": "pr",
-      "notes": "Two players and a watcher in one hosted match with hidden information. A second match is run by a host without a seat, who reveals a unit by hand. Reads what each browser's socket receives, so a leak fails even when no screen shows it."
+      "notes": "Two players and a watcher in one hosted match with hidden information. A second match is run by a host without a seat, who reveals a unit by hand; in another one such a host goes back, and both sides forget what they had found. Reads what each browser's socket receives, so a leak fails even when no screen shows it."
     },
     {
       "id": "scenario-pack-consumers",

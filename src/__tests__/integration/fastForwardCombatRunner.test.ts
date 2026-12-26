@@ -300,6 +300,56 @@ describe('runFastForwardBattle', () => {
     expect(fought).toHaveLength(1);
   });
 
+  it('fights with the skills of the trade each unit asks for', async () => {
+    const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
+    const campaign = {
+      ...fixture.campaign,
+      options: { ...fixture.campaign.options, useTradeSkills: true },
+    };
+    establishFastForwardCampaign(campaign);
+    const store = useCampaignStore();
+    store.getState().switchCampaign(campaign);
+    const report = await store.getState().advanceDay();
+    const after = report!.campaign as ICampaignWithBridgeState;
+    const scenarioId = after.bridgedScenarioIds![0];
+    const bridged = after.bridgedEncounters![scenarioId];
+    const { units, pilots } = useCampaignRosterStore.getState();
+    useCampaignRosterStore.setState({
+      pilots: pilots.map((pilot) => ({
+        ...pilot,
+        secondaryRole: CampaignPersonnelRole.VEHICLE_DRIVER,
+        tradeSkills: { 'Gunnery/Vehicle': 7, 'Piloting/Ground': 6 },
+      })),
+    });
+    store.getState().updateCampaign({
+      unitMaxStates: Object.fromEntries(
+        units.map(({ unitId }) => [
+          unitId,
+          {
+            unitId,
+            maxArmorPerLocation: {},
+            maxStructurePerLocation: {},
+            maxAmmoPerBin: {},
+            crewRole: CampaignPersonnelRole.VEHICLE_DRIVER,
+          },
+        ]),
+      ),
+    });
+
+    const detail = await runFastForwardBattle({
+      scenarioId,
+      contractId: bridged.campaignMeta!.contractId,
+      encounterId: bridged.id,
+    });
+
+    const ours = detail!.session.units.filter(
+      ({ side }) => side === GameSide.Player,
+    );
+    expect(ours.length).toBeGreaterThan(0);
+    for (const unit of ours)
+      expect(unit).toMatchObject({ gunnery: 7, piloting: 6 });
+  });
+
   it('seats the named crew of a Tripod whose save does not name its seats', async () => {
     const tripod = 'ares-ars-v1-zeus';
     adaptUnitMock.mockImplementation(async (unitRef, options) => {

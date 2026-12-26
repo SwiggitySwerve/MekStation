@@ -32,7 +32,8 @@ import {
 } from '../dayPipeline';
 import { WHOLE_SYSTEMS } from '../maintenance/maintenanceParts';
 import { partIdFor } from '../partIdentity';
-import { armorPartOf } from '../repair/locationParts';
+import { armorPartOf, componentPartOf } from '../repair/locationParts';
+import { orderRating, type IOrderRating } from '../repair/orderedKind';
 import { orderPriceRefusal, payForOrder } from '../repair/orderPayment';
 import { displayPartNames } from '../repair/partDisplayName';
 import { partsNeeded, type IPartNeed } from '../repair/partsNeeded';
@@ -43,7 +44,6 @@ import {
   unitPartOrder,
 } from '../repair/supplyPrice';
 import { partOrderRefusal } from './orderableParts';
-import { partAvailability } from './partTechnology';
 import { asOrdered } from './searchPlaces';
 import {
   addRequest,
@@ -124,9 +124,10 @@ function carriedParts(limits: IUnitMaxState): readonly ICarried[] {
         {
           kind: MOUNTED_KINDS[componentType],
           // The name a repair ticket asks for (`repairQueueBuilder.ts`).
-          partName:
-            (componentType === 'engine' && limits.newPrice?.enginePart) ||
-            componentName,
+          partName: componentPartOf(
+            { componentType, name: componentName },
+            limits.newPrice,
+          ),
           count: 1,
         },
       ];
@@ -236,23 +237,28 @@ function orderPrice(
   campaign: ICampaign,
   { partId, quantity }: IPartNeed,
   carriers: readonly string[],
+  year: number,
 ): {
   readonly price: number;
   readonly refusal?: string;
   readonly unitTonnage?: number;
+  readonly rating: IOrderRating;
 } {
   const price = () => companyPartPrice(campaign, partId, quantity);
+  const rated = orderRating(campaign, partId, year);
   const { refusal } = unitPartOrder(campaign, partId);
-  if (!refusal) return { price: price(), ...forUnitOf(campaign, partId) };
+  if (!refusal)
+    return { price: price(), rating: rated, ...forUnitOf(campaign, partId) };
   const asRepairs = {
     ...campaign,
     repairQueue: carriers.map((unitId) => asRepairOf(partId, unitId)),
   };
   const { unit, listed } = unitPartOrder(asRepairs, partId);
-  if (listed === undefined) return { price: price(), refusal };
+  if (listed === undefined) return { price: price(), refusal, rating: rated };
   // No open repair needs it, so no employer pays a part of it.
   return {
     ...forUnitOf(asRepairs, partId),
+    rating: orderRating(asRepairs, partId, year),
     price: supplyPrice(
       campaign.options,
       supplyKindOf(partId),
@@ -298,8 +304,13 @@ export const restockProcessor: IDayProcessor = {
           ? carriers
           : [],
       );
-      const priced = orderPrice({ ...campaign, shoppingList }, need, carriers);
-      const { price, unitTonnage } = priced;
+      const priced = orderPrice(
+        { ...campaign, shoppingList },
+        need,
+        carriers,
+        date.getUTCFullYear(),
+      );
+      const { price, unitTonnage, rating } = priced;
       const refusal =
         partOrderRefusal({ ...campaign, currentDate: date }, need.partId) ??
         priced.refusal ??
@@ -332,9 +343,8 @@ export const restockProcessor: IDayProcessor = {
             quantity: need.quantity,
             isConsumable: need.isConsumable,
             // An unknown part takes the rating the order form starts with.
-            availability:
-              partAvailability(campaign, need.partId, date.getUTCFullYear()) ??
-              DEFAULT_PART_AVAILABILITY,
+            availability: DEFAULT_PART_AVAILABILITY,
+            ...rating,
             ...(price > 0 ? { price } : {}),
             ...(unitTonnage !== undefined && { unitTonnage }),
           }),

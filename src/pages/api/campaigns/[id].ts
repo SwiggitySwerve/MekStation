@@ -67,7 +67,7 @@ import {
   correctsUnitInBattle,
   removesUnitInBattle,
 } from '@/api-routes/campaignUnitsInBattle';
-import { recordFor } from '@/api-routes/doorGuest';
+import { isDoorGuest, recordFor } from '@/api-routes/doorGuest';
 import { SOLO_WORKSPACE_REFUSAL } from '@/api-routes/legacySoloWorkspaceGuard';
 import { judgeLiveWrite } from '@/api-routes/liveCampaignWriter';
 import {
@@ -88,6 +88,7 @@ import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHost
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
 import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
 import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
+import { lacksSharedLog } from '@/lib/campaign/authority/sharedLogForOldCampaign';
 import { shareCountedBattles } from '@/lib/campaign/battle/countedBattles';
 import { savedMoneyRefusal } from '@/lib/campaign/finances/savedMoneyRefusal';
 import { CAMPAIGN_SAVE_BODY_LIMIT } from '@/lib/campaign/persistence/campaignSaveLimit';
@@ -116,6 +117,7 @@ import {
   SavedTrainingError,
   trainSavedPilots,
 } from '@/services/pilots/trainSavedPilots';
+import { NO_SHARED_LOG_HEADER } from '@/types/campaign/CampaignBackup';
 
 /**
  * The typed stale-write refusal (umbrella 8.3/8.4). Carries the server's
@@ -397,6 +399,11 @@ async function handler(
       // Readable stored rows are 200, including replica authority.
       // Replica is not not-found: this server does replicate that id.
       // `authority.role` tells the client it is a shared copy.
+      if (
+        !isDoorGuest(req) &&
+        lacksSharedLog(getSQLiteService().getDatabase(), result.record)
+      )
+        res.setHeader(NO_SHARED_LOG_HEADER, '1');
       res.status(200).json(recordFor(req, result.record));
       return;
     }
@@ -475,7 +482,7 @@ async function handler(
         ))
       ) {
         res.status(403).json({
-          error: 'A unit in a battle being fought cannot be sold.',
+          error: 'A unit in a battle being fought cannot leave the company.',
           kind: 'refused',
           code: UNIT_IN_BATTLE,
           reason: 'unit-in-battle',
@@ -615,14 +622,22 @@ async function handler(
             // A returned refusal would still let the adopter fold the journal tail.
             throw sessionChanged;
           }
-          return purpose === null
+          // The campaign can have got its shared log since the check above.
+          const marker = readCampaignMigrationMarker(id);
+          const through =
+            purpose === null &&
+            marker.kind === 'ok' &&
+            marker.marker.state === 'journal'
+              ? 'checkpoint'
+              : purpose;
+          return through === null
             ? saveWithTraining()
             : saveCampaignRecordThroughJournal(
                 new SQLiteEventJournal(getSQLiteService().getDatabase(), () =>
                   new Date().toISOString(),
                 ),
                 {
-                  purpose,
+                  purpose: through,
                   envelope: body.envelope,
                   baseVersion: body.baseVersion,
                   hostInstanceId: getOrCreateHostInstanceId(),

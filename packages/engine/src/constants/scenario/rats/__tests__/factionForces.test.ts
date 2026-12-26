@@ -2,23 +2,40 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import type { IFullUnit } from '@/services/units/CanonicalUnitService';
+
+import { airDoom } from '@/engine/adapters/CompendiumAdapter.air';
+import { UnitTypeCategory } from '@/types/scenario';
+
 import {
   createFactionForces,
   factionForceEntries,
+  factionAircraftEntries,
+  factionVehicleEntries,
   isFactionForcesLoaded,
   loadFactionForces,
   loadRatedForces,
+  loadAircraftForces,
+  loadVehicleForces,
 } from '../factionForces';
-import { encodeShare } from '../factionForcesFile';
+import { encodeShare, type IFactionForcesFile } from '../factionForcesFile';
+
+const BATTLEMECHS = path.resolve(
+  process.cwd(),
+  'public/data/units/battlemechs',
+);
+const COMMITTED = ['faction-forces.json', 'faction-forces-rated.json'].map(
+  (name) =>
+    JSON.parse(
+      fs.readFileSync(path.join(__dirname, '../seed', name), 'utf8'),
+    ) as Pick<IFactionForcesFile, 'designs'>,
+);
 
 const catalog = new Map(
   (
     JSON.parse(
-      fs.readFileSync(
-        path.resolve(process.cwd(), 'public/data/units/battlemechs/index.json'),
-        'utf8',
-      ),
-    ) as { units: { id: string; techBase: string }[] }
+      fs.readFileSync(path.join(BATTLEMECHS, 'index.json'), 'utf8'),
+    ) as { units: { id: string; techBase: string; path: string }[] }
   ).units.map((unit) => [unit.id, unit]),
 );
 
@@ -162,12 +179,104 @@ describe('the committed file', () => {
     },
   );
 
-  it('names only units of the catalog', () => {
-    for (const name of ['faction-forces.json', 'faction-forces-rated.json']) {
-      const file = JSON.parse(
-        fs.readFileSync(path.join(__dirname, '../seed', name), 'utf8'),
-      ) as { designs: [string][] };
-      expect(file.designs.filter(([id]) => !catalog.has(id))).toEqual([]);
+  it('gives vehicles that move, fight and were built, to nearly everyone', async () => {
+    expect(() => factionVehicleEntries('DC', 3025)).toThrow('not loaded');
+    await loadVehicleForces();
+    const chassis = factionVehicleEntries('DC', 3025).map((e) => e.chassis);
+    expect(chassis).toContain('Bulldog Medium Tank');
+    expect(chassis).toContain('Warrior Attack Helicopter');
+    for (const [code, year] of [
+      ['DC', 3025],
+      ['PIR', 3025],
+      ['CHH', 3052],
+      ['MERC', 3140],
+    ] as const) {
+      const entries = factionVehicleEntries(code, year, 2);
+      expect(entries.length).toBeGreaterThan(20);
+      expect(
+        entries.filter(
+          ({ unitType, bv, introductionYear }) =>
+            unitType !== UnitTypeCategory.Vehicle ||
+            bv <= 0 ||
+            (introductionYear ?? 0) > year,
+        ),
+      ).toEqual([]);
     }
+  });
+
+  it('gives aerospace fighters, and nothing else that flies', async () => {
+    expect(() => factionAircraftEntries('DC', 3025)).toThrow('not loaded');
+    await loadAircraftForces();
+    const chassis = factionAircraftEntries('DC', 3025).map((e) => e.chassis);
+    expect(chassis).toContain('Sabre');
+    for (const [code, year] of [
+      ['DC', 3025],
+      ['PIR', 3025],
+      ['CJF', 3052],
+      ['MERC', 3140],
+    ] as const) {
+      const entries = factionAircraftEntries(code, year, 2);
+      expect(entries.length).toBeGreaterThan(10);
+      expect(
+        entries.filter(
+          ({ sourceUnitId, unitType, bv, introductionYear }) =>
+            !sourceUnitId.startsWith('aerospace:') ||
+            unitType !== UnitTypeCategory.Aerospace ||
+            bv <= 0 ||
+            (introductionYear ?? 0) > year,
+        ),
+      ).toEqual([]);
+    }
+  });
+
+  it('names only units of the catalog', () => {
+    for (const { designs } of COMMITTED)
+      expect(designs.filter(([id]) => !catalog.has(id))).toEqual([]);
+  });
+
+  it('marks exactly the designs that die without air', () => {
+    const dies = (id: string): boolean =>
+      airDoom(
+        JSON.parse(
+          fs.readFileSync(
+            path.join(BATTLEMECHS, catalog.get(id)!.path),
+            'utf8',
+          ),
+        ) as IFullUnit,
+      ).vacuumDoom !== undefined;
+    for (const { designs } of COMMITTED) {
+      const marked = designs.filter((row) => row[6]);
+      expect(marked.length).toBeGreaterThan(0);
+      // When this fails, a unit file has changed: run scripts/faction-forces.
+      expect(marked.map(([id]) => id)).toEqual(
+        designs.flatMap(([id]) => (dies(id) ? [id] : [])),
+      );
+    }
+    const read = (file: string): unknown =>
+      JSON.parse(fs.readFileSync(file, 'utf8'));
+    const tanks = new Map(
+      (
+        read(path.resolve('public/data/units/vehicles/index.json')) as {
+          units: { id: string; path: string }[];
+        }
+      ).units.map((unit) => [`vehicles:${unit.id}`, unit.path]),
+    );
+    const { designs } = read(
+      path.join(__dirname, '../seed/faction-forces-vehicles.json'),
+    ) as { designs: [string][] };
+    expect(designs.length).toBeGreaterThan(800);
+    // No trailer, no train and nothing that floats.
+    const odd = designs.filter(([id]) => {
+      const file = tanks.get(id);
+      if (!file) return true;
+      const { motionType, movement } = read(
+        path.resolve('public/data/units/vehicles', file),
+      ) as { motionType: string; movement: { cruiseMP: number } };
+      return (
+        !/^(Tracked|Wheeled|Hover|WiGE|VTOL)$/.test(motionType) ||
+        movement.cruiseMP === 0
+      );
+    });
+    expect(odd).toEqual([]);
   });
 });

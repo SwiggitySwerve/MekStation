@@ -39,7 +39,7 @@ export type CreateMatchResult =
 
 /** The battle the draft describes, as the server stores it. */
 export function matchConfigOf(draft: IMatchDraft): IMatchConfig {
-  const { terrain, board, turnLimit, optionalRules } = draft;
+  const { terrain, mapNumber, board, turnLimit, optionalRules } = draft;
   const minefields = minefieldSettingOf(draft.minefields ?? '');
   const conditions = draft.conditions ?? {};
   return {
@@ -47,7 +47,7 @@ export function matchConfigOf(draft: IMatchDraft): IMatchConfig {
     ...(board
       ? { board }
       : terrain && terrain !== TerrainPreset.Clear
-        ? { terrain }
+        ? { terrain, ...(mapNumber && { mapNumber }) }
         : {}),
     turnLimit,
     ...hiddenInformationOf(draft.hiddenInformation ?? ''),

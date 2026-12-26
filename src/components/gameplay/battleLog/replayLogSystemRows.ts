@@ -21,11 +21,16 @@ import type {
   IGhostTargetRolledPayload,
   IStealthArmorSwitchedPayload,
   IUnitOrderGivenPayload,
+  IUnitShockedPayload,
   IWeaponJamChangedPayload,
   UnitOrder,
 } from '@/types/gameplay';
 
-import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
+import {
+  isCompleteSentence,
+  shockName,
+  shockOutcome,
+} from '@/components/gameplay/EventLogDisplay.conditionText';
 import { rollComparison } from '@/components/gameplay/rollReadout';
 import {
   clearedInTheOpen,
@@ -45,6 +50,10 @@ import { isAmmoFeedOrder } from '@/utils/gameplay/ammoFeedOrder';
 import { ARM_FLIP_ORDER_ID } from '@/utils/gameplay/armFlip';
 import { stalkedBy } from '@/utils/gameplay/bloodStalker';
 import { isStrikeId } from '@/utils/gameplay/buildingStrikeOrder';
+import {
+  coolantPodOrder,
+  type CoolantPodMode,
+} from '@/utils/gameplay/coolantPods';
 import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
 import {
   ghostTargetOrder,
@@ -116,6 +125,12 @@ const ORDER_ROWS: Readonly<
     text: 'Charges',
     result: 'end of turn',
   },
+  'lay-mines': { sign: 'mine', text: 'Laid mines', result: 'no fire' },
+  'lay-mines-after-move': {
+    sign: 'mine',
+    text: 'Mines after move',
+    result: 'order changed',
+  },
 };
 
 /** "1 trooper", "7 troopers". */
@@ -150,7 +165,10 @@ function hexShotResult(p: IHexAttackResolvedPayload): string {
     return p.landed ? `Fell at ${p.landed.q},${p.landed.r}` : 'Off the Map';
   if (!p.hit) return missText(p);
   if (p.weaponId === BOMBS.inferno.weaponId) return '5 Infernos';
-  if (p.weaponId === BOMBS.thunder.weaponId) return 'Mines Laid';
+  if (p.weaponId === BOMBS.thunder.weaponId || p.round === 'fascam')
+    return 'Mines Laid';
+  if (p.round === 'smoke') return 'Smoke Laid';
+  if (p.round === 'flechette') return 'Flechettes';
   const { ignitionNumber, ignitionRoll } = p;
   const lit =
     ignitionNumber !== undefined &&
@@ -189,6 +207,13 @@ function missText({
   if (landed) return `Landed ${landed.q},${landed.r}`;
   return targetKind === 'artillery' ? 'Off the Map' : 'Miss';
 }
+
+const COOLANT_POD_RESULT: Readonly<Record<CoolantPodMode, string>> = {
+  dump: 'Now',
+  safe: 'When Too Hot',
+  efficient: 'Only in Full',
+  off: 'Kept',
+};
 
 /** An order that switches one device; the other equipment orders keep their sentence. */
 function switchedRow(
@@ -252,6 +277,14 @@ function switchedRow(
     };
   if (weaponId === RADICAL_HEAT_SINKS_ORDER_ID)
     return row('Radical heat sinks');
+  const coolant = coolantPodOrder(weaponId);
+  if (coolant)
+    return {
+      icon: 'heat',
+      actor,
+      text: 'Coolant pod',
+      result: COOLANT_POD_RESULT[coolant],
+    };
   return vibrobladeOrderArm(weaponId) ? row('Vibroblade') : undefined;
 }
 
@@ -317,6 +350,17 @@ function buildRow(
         text: 'Minefield: EMP',
         roll: rolled(p.modifiedRoll),
         result: EMP_RESULT[p.effect],
+      };
+    }
+    case GameEventType.UnitShocked: {
+      const p = event.payload as IUnitShockedPayload;
+      return {
+        icon: 'status',
+        sign: 'shock',
+        actor,
+        text: shockName(p),
+        roll: rolled(p.roll + (p.modifier ?? 0)),
+        result: p.effect ? shockOutcome(p, ', turns: ', '') : undefined,
       };
     }
     case GameEventType.WeaponJamChanged: {
@@ -419,6 +463,9 @@ function buildRow(
         ? switchedRow(order, unit, actor)
         : undefined;
     }
+    // Only a coolant pod reaches this: a shot's row tells its own rounds.
+    case GameEventType.AmmoConsumed:
+      return { icon: 'heat', actor, text: 'Coolant pod', result: 'Used' };
     case GameEventType.DesignatorMarkerApplied: {
       const p = event.payload as IDesignatorMarkerAppliedPayload;
       if (!p.marker) return undefined;

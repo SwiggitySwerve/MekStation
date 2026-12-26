@@ -6,6 +6,7 @@ import type {
 } from '@/types/gameplay';
 
 import { buildEnvironmentalAttackModifiers } from '@/utils/gameplay/combatProjection.conditions';
+import { directMortarModifiers } from '@/utils/gameplay/indirectFire';
 import { terrainFeaturesAt } from '@/utils/gameplay/sessionTerrain';
 import { unitAbilityIds } from '@/utils/gameplay/spaModifiers/canonicalize';
 import {
@@ -13,7 +14,7 @@ import {
   type calculateToHit,
 } from '@/utils/gameplay/toHit';
 import { rangedTargetNumber } from '@/utils/gameplay/toHit/aggregation';
-import { probeWoodsRelief } from '@/utils/gameplay/toHit/probeRelief';
+import { probeRelief } from '@/utils/gameplay/toHit/probeRelief';
 import {
   applySemiGuidedTag,
   type ISemiGuidedTagToHitContext,
@@ -44,8 +45,10 @@ export function buildWeaponAttackModifierPayload(options: {
   readonly semiGuidedTagContext?: ISemiGuidedTagToHitContext;
   /** The battle the shot is fired in; without one no probe relief applies. */
   readonly currentState?: IGameState;
+  /** The spotter of an indirect shot; null for a beacon. */
+  readonly lineFrom?: string | null;
   readonly manifestsByUnit?: Parameters<
-    typeof probeWoodsRelief
+    typeof probeRelief
   >[0]['manifestsByUnit'];
 }): {
   readonly toHitNumber: number;
@@ -59,6 +62,7 @@ export function buildWeaponAttackModifierPayload(options: {
     iNarcHaywireModifier,
     iNarcHomingModifier,
     indirectFirePenalty,
+    lineFrom,
     lineOfSight,
     manifestsByUnit,
     narcPodModifier,
@@ -84,6 +88,10 @@ export function buildWeaponAttackModifierPayload(options: {
     ...declaredModifiers,
     ...(iNarcHomingModifier ? [iNarcHomingModifier] : []),
     ...(narcPodModifier ? [narcPodModifier] : []),
+    ...directMortarModifiers(
+      weapon,
+      semiGuidedTagContext?.isIndirectFire === true,
+    ),
   ];
   const iNarcAdjustedModifiers =
     iNarcHaywireModifier !== null
@@ -107,9 +115,9 @@ export function buildWeaponAttackModifierPayload(options: {
       ? lineOfSight.losResult.interveningTerrainEffects
       : [],
   });
-  const probeRelief =
+  const relief =
     currentState &&
-    probeWoodsRelief({
+    probeRelief({
       state: currentState,
       attackerId: attacker.id,
       targetId: target.id,
@@ -117,6 +125,7 @@ export function buildWeaponAttackModifierPayload(options: {
         ? lineOfSight.losResult.interveningTerrainEffects
         : [],
       targetTerrain: terrainFeaturesAt(grid, targetPosition),
+      lineFrom,
       manifestsByUnit,
     });
   const finalDeclaredModifiers = [
@@ -124,7 +133,7 @@ export function buildWeaponAttackModifierPayload(options: {
     ...(targetTerrainModifier ? [targetTerrainModifier] : []),
     ...(interveningTerrainModifier ? [interveningTerrainModifier] : []),
     ...(imagingModifier ? modifiersToPayload([imagingModifier]) : []),
-    ...(probeRelief ? modifiersToPayload([probeRelief]) : []),
+    ...(relief ? modifiersToPayload(relief) : []),
   ];
   const environmentalModifiers = buildEnvironmentalAttackModifiers({
     environmentalConditions,

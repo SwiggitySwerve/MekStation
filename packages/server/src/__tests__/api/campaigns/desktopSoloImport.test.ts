@@ -8,7 +8,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import Database from 'better-sqlite3';
 import { createMocks } from 'node-mocks-http';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -98,10 +98,12 @@ async function createCampaign(): Promise<string> {
 /** Exports one computer's data and returns the file. */
 async function exportFrom(computer: string): Promise<string> {
   const file = path.join(root, `${computer}.zip`);
+  const browserDataFile = path.join(root, `${computer}.json`);
+  await writeFile(browserDataFile, '{}');
   await exportUserData(
     {
       appVersion: '1.0.0',
-      browserData: '{}',
+      browserDataFile,
       databases: {
         main: databaseOf(computer),
         matches: path.join(root, computer, 'none.db'),

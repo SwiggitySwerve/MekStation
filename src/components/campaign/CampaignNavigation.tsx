@@ -37,6 +37,7 @@ import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 
 import { campaignAvailabilitySentenceId } from './CampaignAvailabilityFooter';
+import { CampaignBackupNotice } from './CampaignBackupNotice';
 import { CampaignSaveIndicator } from './CampaignSaveIndicator';
 import { CoopSessionEndedWatcher } from './coop/CoopSessionEndedWatcher';
 import { PrivateActWatcher } from './coop/PrivateActWatcher';
@@ -294,8 +295,14 @@ export function CampaignNavigation({
   };
 
   return (
-    <div className="border-border-theme mb-6 border-b max-sm:mb-4 max-sm:border-0">
-      <CampaignSaveIndicator campaignId={campaignId} />
+    <div className="border-border-theme relative mb-6 border-b max-sm:mb-4 max-sm:border-0">
+      {/* Only the host saves; the card the badge opens is the host's too. */}
+      {coopSession?.mode !== 'guest' && (
+        // In the gap above, so that it moves nothing when it comes and goes.
+        <div className="absolute right-0 bottom-full">
+          <CampaignSaveIndicator campaignId={campaignId} className="min-h-6" />
+        </div>
+      )}
       <CoopSessionEndedWatcher coopSession={coopSession} />
       <PrivateActWatcher campaignId={campaignId} coopSession={coopSession} />
       {coopSession && (
@@ -392,6 +399,9 @@ export function CampaignNavigation({
         <div className="hidden sm:block">
           <ModeAvailabilityNotice mode="coop" />
         </div>
+      )}
+      {currentPage !== 'options' && (
+        <CampaignBackupNotice campaignId={campaignId} />
       )}
     </div>
   );

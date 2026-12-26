@@ -4,6 +4,7 @@ import { CATALOG_TO_RUNNER_LOC } from '@/types/gameplay/CatalogCombatLocations';
 import { antiArmorRaisesDamage } from '@/utils/gameplay/antiArmorMissiles';
 import {
   hitKindArmorFor,
+  isAblationArmor,
   specialArmorFor,
 } from '@/utils/gameplay/damage/specialArmor';
 import { heatArmorFor } from '@/utils/gameplay/damage/targetHeat';
@@ -39,7 +40,7 @@ export function extractArmor(
 
 /**
  * The armor types a new battle records: only a unit with armor somewhere that
- * changes the damage it takes, or the heat of a hit.
+ * changes the damage it takes, the heat of a hit or a critical roll.
  */
 export function recordedArmorTypes(
   types: Readonly<Record<string, string>> | undefined,
@@ -49,6 +50,7 @@ export function recordedArmorTypes(
       (type) =>
         specialArmorFor(type) ||
         hitKindArmorFor(type) ||
+        isAblationArmor(type) ||
         heatArmorFor(type) ||
         antiArmorRaisesDamage(type),
     )

@@ -14,6 +14,7 @@ import type {
   CriticalSlotManifest,
 } from '../criticalHitResolution/types';
 import type { ArmorTypeByLocation } from './specialArmor';
+import type { StructureTypeByLocation } from './structureTypes';
 
 export type RearArmorLocation = 'center_torso' | 'left_torso' | 'right_torso';
 
@@ -43,6 +44,12 @@ export interface ICriticalContext {
   readonly lostThisPhase?: import('../criticalHitResolution/phaseLosses').LostThisPhase;
 }
 
+/**
+ * How the Core rule (`coreConsciousness.ts`) rolls for a wound: once for all of
+ * them, or not yet, because the roll waits for the end of the phase.
+ */
+export type CoreRoll = 'once' | 'owed';
+
 export interface IUnitDamageState {
   readonly armor: Readonly<CombatLocationValues>;
   readonly rearArmor: Readonly<Record<RearArmorLocation, number>>;
@@ -50,6 +57,9 @@ export interface IUnitDamageState {
   readonly destroyedLocations: readonly CombatLocation[];
   /** Armor type per location; absent locations have standard armor. */
   readonly armorTypeByLocation?: ArmorTypeByLocation;
+  readonly unitQuirks?: readonly string[];
+  readonly hasIndustrialStructure?: boolean;
+  readonly structureTypeByLocation?: StructureTypeByLocation;
   /** Points the Cowl quirk can still stop of a hit on the head. */
   readonly cowlArmor?: number;
   readonly pilotWounds: number;
@@ -72,6 +82,8 @@ export interface IUnitDamageState {
   readonly unitId?: string;
   /** Current turn used when trigger consumers record Edge usage history. */
   readonly turn?: number;
+  /** How the Core rule rolls for a wound; absent unless it is played. */
+  readonly coreRoll?: CoreRoll;
   readonly destroyed: boolean;
   readonly destructionCause?: UnitDestroyedCause;
   /**

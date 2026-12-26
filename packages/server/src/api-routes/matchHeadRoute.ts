@@ -14,6 +14,7 @@ import {
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { authorizeHumanAction } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
+import { leadsFoggedMatch } from '@/lib/multiplayer/server/fogFrames';
 import {
   FOG_REFUSAL,
   recordIsClosed,
@@ -69,8 +70,12 @@ export default async function handler(
       return;
     }
 
-    // Host/GM privilege is no fog exemption: the digest is hidden-dependent.
-    if (recordIsClosed(meta)) {
+    // The digest and the points tell of hidden orders. Only a host without a
+    // side may know them, and none without a readable configuration.
+    if (
+      recordIsClosed(meta) &&
+      !(meta.config && leadsFoggedMatch(meta, viewer.principalId))
+    ) {
       res.status(403).json({ error: FOG_REFUSAL });
       return;
     }

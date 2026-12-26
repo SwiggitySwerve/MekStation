@@ -300,6 +300,8 @@ async function checkBoardLockIn(page: Page) {
   await expect(lock).toBeEnabled();
   await expect(summary).toBeVisible();
   await expect(lock).toBeInViewport({ ratio: 1 });
+  // A phone has no tooltip: the round button says what it does.
+  await expect(lock.getByText('Lock In', { exact: true })).toBeVisible();
   await expect(orders(page).locator('[data-route-icon]')).toBeInViewport({
     ratio: 1,
   });
@@ -501,6 +503,9 @@ async function checkMovementStrip(page: Page) {
   await expect(area.getByTestId('movement-cost-ledger')).toBeHidden();
   const choices = area.locator('[data-budget-mode]');
   const more = area.getByRole('button', { name: 'More movement options' });
+  await expect(more.getByText('More', { exact: true })).toBeVisible();
+  for (const choice of await area.locator('[data-budget-mode]').all())
+    await expect(choice.locator('[data-button-word]')).toBeVisible();
   let last: Measured | undefined;
   const modes = await measure(choices);
   expect(modes.length).toBeGreaterThan(0);
@@ -968,19 +973,19 @@ test('one map and one order survive touch, inspection and rotation @game', async
     const bounds = (await panel(page).boundingBox())!;
     expect(bounds.width * bounds.height).toBeLessThan((320 * 720) / 5);
   };
-  await tool('Movement cost');
+  await tool('Movement Cost');
   await expect(ledger).toBeVisible();
   await expect(posture).toBeHidden();
   await page.screenshot({ path: info.outputPath('cost-320.png') });
   await tool('Posture');
   await expect(ledger).toBeHidden();
   await expect(posture).toBeVisible();
-  await tool('Unit actions');
+  await tool('Unit Actions');
   await expect(posture).toBeHidden();
   await expect(
     panel(page).getByRole('button', { name: 'Cancel', exact: true }),
   ).toBeInViewport({ ratio: 1 });
-  await tool('Map key');
+  await tool('Movement Key');
   await expect(page.getByTestId('mp-legend')).toBeVisible();
   await expect(page.getByTestId('budget-option-run')).toBeHidden();
   await expect(page.getByTestId('movement-lock-in-btn')).toBeInViewport({
@@ -2306,7 +2311,7 @@ test('the game master corrects a shot on a phone and a wide screen @game', async
     await confirm.getByLabel('Result').selectOption(landed ? 'hit' : 'miss');
     if (landed) {
       await confirm.getByLabel('Location').selectOption(location);
-      await confirm.getByLabel('Damage').fill(String(damage));
+      await confirm.getByLabel('Points Lost').fill(String(damage));
     }
     await expect(page.getByTestId('gm-attack-changes')).toContainText('→');
     const approve = page.getByTestId('gm-intervention-approve');

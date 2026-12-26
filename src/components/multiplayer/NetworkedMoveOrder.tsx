@@ -6,6 +6,8 @@ import {
   useFacingHeading,
 } from '@/components/gameplay/FacingPicker.dial';
 import { FlightOrders } from '@/components/gameplay/FlightOrders/FlightOrders';
+import { TakeOffButtons } from '@/components/gameplay/FlightOrders/RunwayOrders';
+import { useFlightDraft } from '@/components/gameplay/FlightOrders/useFlightDraft';
 import {
   MOVEMENT_TYPE_LABEL,
   backwardLabel,
@@ -92,28 +94,38 @@ interface IMoveOrderProps {
   readonly draft?: IMoveDraftControl;
 }
 
-/** Flight orders for an aircraft in flight, movement buttons for the rest. */
+/**
+ * Flight orders for an aircraft in flight or about to take off, movement
+ * buttons for the rest.
+ */
 export function MoveOrder(props: IMoveOrderProps): React.ReactElement {
-  return isInFlight(props.context.session.currentState.units[props.id]) ? (
+  const { id, context } = props;
+  const { session } = context;
+  const unit = session.currentState.units[id];
+  const takesOff = useFlightDraft(unit)?.takeOff !== undefined;
+  const setFlightOrders = useGameplaySelector((state) => state.setFlightOrders);
+  // This surface installs no session in the store, so the draft is dropped
+  // here when the turn or the unit changes.
+  useEffect(
+    () => () => setFlightOrders(null),
+    [session.id, session.currentState.turn, id, setFlightOrders],
+  );
+  return takesOff || isInFlight(unit) ? (
     <FlightOrder {...props} />
   ) : (
-    <GroundMoveOrder {...props} />
+    <>
+      <GroundMoveOrder {...props} />
+      <TakeOffButtons unit={unit} disabled={!context.enabled} />
+    </>
   );
 }
 
 /** The flight panel, sending its orders to the server. */
 function FlightOrder({ id, context }: IMoveOrderProps): React.ReactElement {
   const { session, authorPeerId, onSendIntent, enabled, describedBy } = context;
-  const setFlightOrders = useGameplaySelector((state) => state.setFlightOrders);
   const grid = useMemo(
     () => createRecoveredGridFromSession(session),
     [session],
-  );
-  // This surface installs no session in the store, so the draft is dropped
-  // here when the turn or the unit changes.
-  useEffect(
-    () => () => setFlightOrders(null),
-    [session.id, session.currentState.turn, id, setFlightOrders],
   );
   return (
     <FlightOrders

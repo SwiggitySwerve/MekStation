@@ -34,8 +34,8 @@ export function LearnTrade({
 
   const price = (trade: (typeof trades)[number]) =>
     tradeCost(entry, trade, pilot.skills, {
+      ...options,
       traits: entry.traits,
-      xpCostMultiplier: options.xpCostMultiplier,
     });
   const trade = trades.find((one) => one === chosen);
   const missing = trade ? price(trade) - xp : 0;

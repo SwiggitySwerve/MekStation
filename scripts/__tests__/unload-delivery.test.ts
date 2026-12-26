@@ -9,7 +9,11 @@ import {
   type CapturedCampaignPut,
 } from '../../e2e/helpers/unloadFlushEvidence';
 import { startCampaignPoll } from '../../e2e/helpers/unloadObservation';
-import { judgeReloadTiming } from '../../e2e/helpers/unloadTiming';
+import {
+  finalContent,
+  judgeSweep,
+  type IJudgedTrial,
+} from '../../e2e/helpers/unloadVerdict';
 
 const before: CampaignRecord = {
   version: 1,
@@ -273,6 +277,7 @@ function ordinaryInput() {
     timing: {
       expectedDate: 'day-2',
       expectedMatchId: null as string | null,
+      editEpochMs: 1000,
       pagehideMs: 2000,
     },
   };
@@ -337,6 +342,8 @@ test.each([
   'flush-at-another-base',
   'save-at-another-base',
   'identical-save',
+  'save-after-the-flush',
+  'worker-write-like-the-flush',
   'missing-flush-receipt',
   'extra-writer',
   'later-uncaptured-version',
@@ -372,6 +379,14 @@ test.each([
       trial.puts[0].postData = trial.puts[1].postData;
       trial.puts[0].sinceEditMs = 2001;
       trial.contextWrites = context(trial.puts);
+      break;
+    case 'save-after-the-flush':
+      trial.puts.reverse();
+      trial.puts[1].sinceEditMs = 2002;
+      trial.contextWrites = context(trial.puts);
+      break;
+    case 'worker-write-like-the-flush':
+      trial.contextWrites[1].serviceWorker = 'http://localhost/sw.js';
       break;
     case 'missing-flush-receipt':
       trial.contextWrites.pop();
@@ -534,14 +549,219 @@ test('ordinary save transient receipt cannot absorb a later lost edit', () => {
   ).toBe('undelivered');
 });
 
-test('reload timing miss gates measured trials and is only recorded for warm-ups', () => {
-  const late = { reloadCallMs: 40 + 100, pagehideMs: 40 };
-  const slowPagehide = { reloadCallMs: 40, pagehideMs: 40 + 150 };
-  const onTime = { reloadCallMs: 40 + 99, pagehideMs: 40 + 149 };
-  expect(judgeReloadTiming(late, 40, true)).toBe('gating');
-  expect(judgeReloadTiming(slowPagehide, 40, true)).toBe('gating');
-  expect(judgeReloadTiming(late, 40, false)).toBe('recorded');
-  expect(judgeReloadTiming(slowPagehide, 40, false)).toBe('recorded');
-  expect(judgeReloadTiming(onTime, 40, true)).toBe('ok');
-  expect(judgeReloadTiming(onTime, 40, false)).toBe('ok');
+/** The closing page's flush is cut off; the page after the reload saves. */
+function sentAgainInput() {
+  const again = {
+    ...put(1),
+    documentOriginMs: 5000,
+    sinceEditMs: 6000,
+    sincePagehideMs: 4000,
+  };
+  return { ...ordinaryInput(), puts: [again], contextWrites: context([again]) };
+}
+
+test('a value that only the reloaded page saved is undelivered', () => {
+  const trial = sentAgainInput();
+  expect(classifyUnloadDelivery(trial)).toMatchObject({
+    class: 'undelivered',
+    reason: expect.stringContaining('no save of the closing page'),
+  });
+  // The closing page tried, and the server took the other save.
+  const flush = { ...put(1, true), documentOriginMs: 500 };
+  flush.postData = (flush.postData ?? '').replace('save-1', 'cut-off');
+  expect(
+    classifyUnloadDelivery({ ...trial, puts: [flush, ...trial.puts] }).class,
+  ).toBe('undelivered');
+});
+
+const OUTCOME = { matchId: 'match', turnCount: 1 };
+
+/** A battle result, saved by the closing page before its ordinary save. */
+function judged(
+  trial: number,
+  stored: readonly unknown[] = [OUTCOME],
+): IJudgedTrial {
+  const flush = { ...put(1, true), documentOriginMs: 500 };
+  return {
+    trial,
+    measured: true,
+    offsetMs: 40,
+    app: {
+      timing: {
+        offsetMs: 40,
+        expectedDate: 'day-2',
+        expectedMatchId: 'match',
+        editEpochMs: 1000,
+        reloadCallMs: 40,
+        pagehideMs: 45,
+        queued: OUTCOME,
+      },
+      after: {
+        ...record(1),
+        body: { currentDate: 'day-2', pendingBattleOutcomes: stored },
+      },
+      puts: [flush],
+      delivery: { class: 'delivered-observed', reason: 'seen' },
+      finalSaveState: 'saved',
+    },
+    control: {
+      timing: {
+        offsetMs: 40,
+        expectedDate: null,
+        expectedMatchId: null,
+        editEpochMs: 1000,
+        reloadCallMs: 40,
+        pagehideMs: 45,
+      },
+      delivered: false,
+    },
+  };
+}
+
+function sweepWith(...changed: IJudgedTrial[]) {
+  const trials = Array.from(
+    { length: 100 },
+    (_, index) => changed[index] ?? judged(index + 1),
+  );
+  return { trials, configured: 100, invalid: [] as string[] };
+}
+
+test('a sweep whose values all arrive passes', () => {
+  expect(judgeSweep(sweepWith())).toMatchObject({
+    verdict: 'PASS',
+    failures: [],
+    counts: { measured: 100, valuesLost: 0, controlLost: 100 },
+    moments: { 'before-the-save': 100 },
+  });
+});
+
+test.each([
+  ['is lost', [], 'missing'],
+  ['is stored twice', [OUTCOME, OUTCOME], 'twice'],
+  ['has changed', [{ ...OUTCOME, turnCount: 2 }], 'changed'],
+])('a sweep fails when one value %s', (_what, stored, content) => {
+  const bad = judged(1, stored);
+  expect(finalContent(bad.app)).toBe(content);
+  const result = judgeSweep(sweepWith(bad));
+  expect(result).toMatchObject({ verdict: 'FAIL', counts: { valuesLost: 1 } });
+  expect(result.failures).toEqual([expect.stringContaining('trial 1:')]);
+});
+
+test('a value lost in a warm-up trial or a run that proves nothing is lost', () => {
+  const sweep = sweepWith({ ...judged(1, []), measured: false });
+  const result = judgeSweep({ ...sweep, invalid: ['stopped'] });
+  expect(result.verdict).toBe('FAIL');
+  expect(result.failures[0]).toContain('trial 1:');
+});
+
+test('a date that is not on the server is lost', () => {
+  const { app } = judged(1);
+  const timing = { ...app.timing, expectedMatchId: null, queued: undefined };
+  const { puts } = app;
+  expect(finalContent({ timing, puts, after: record(1) })).toBe('kept');
+  expect(finalContent({ timing, puts, after: before })).toBe('missing');
+});
+
+test('an old record is compared with what its pages sent', () => {
+  const { app } = judged(1);
+  const timing = { ...app.timing, queued: undefined };
+  const sent = put(1, true);
+  sent.postData = JSON.stringify({
+    baseVersion: 1,
+    envelope: { savedAt: 'x', body: { pendingBattleOutcomes: [OUTCOME] } },
+  });
+  expect(finalContent({ ...app, timing, puts: [sent] })).toBe('kept');
+  expect(
+    finalContent({
+      timing,
+      puts: [sent],
+      after: judged(1, [{ ...OUTCOME, turnCount: 2 }]).app.after,
+    }),
+  ).toBe('changed');
+});
+
+test.each(['undelivered', 'unattributable'] as const)(
+  'a sweep fails on one %s trial even though its value is there',
+  (deliveryClass) => {
+    const trial = judged(1);
+    const delivery = { class: deliveryClass, reason: 'why' };
+    const result = judgeSweep(
+      sweepWith({ ...trial, app: { ...trial.app, delivery } }),
+    );
+    expect(result.verdict).toBe('FAIL');
+    expect(result.failures).toEqual([`trial 1: ${deliveryClass}: why`]);
+  },
+);
+
+test.each([
+  ['conflict', true, 'a question about a conflict'],
+  ['conflict', false, 'a question about a conflict'],
+  ['unsettled', true, 'never finished saving'],
+  ['unsettled', false, 'never finished saving'],
+] as const)(
+  'a sweep fails when a page ends in %s (measured: %s) with its value stored',
+  (finalSaveState, measured, reason) => {
+    const trial = judged(1);
+    const app = { ...trial.app, finalSaveState };
+    const sweep = sweepWith({ ...trial, measured, app });
+    const result = judgeSweep({
+      ...sweep,
+      trials: [...sweep.trials, judged(101)],
+    });
+    expect(result).toMatchObject({
+      verdict: 'FAIL',
+      failures: [expect.stringContaining(reason)],
+      counts: { valuesLost: 0, finalSaveStates: { [finalSaveState]: 1 } },
+    });
+  },
+);
+
+test('a record from before the save state was noted is judged without it', () => {
+  const trial = judged(1);
+  const app = { ...trial.app, finalSaveState: undefined };
+  expect(judgeSweep(sweepWith({ ...trial, app }))).toMatchObject({
+    verdict: 'PASS',
+    counts: { finalSaveStates: { 'not recorded': 1, saved: 99 } },
+  });
+});
+
+test('pages that close late are reported and do not fail the sweep', () => {
+  const sweep = sweepWith();
+  const trials = sweep.trials.map((trial) => ({
+    ...trial,
+    app: { ...trial.app, timing: { ...trial.app.timing, pagehideMs: 1840 } },
+  }));
+  expect(judgeSweep({ ...sweep, trials })).toMatchObject({
+    verdict: 'PASS',
+    closedLateMs: { app: { least: 1800, median: 1800, most: 1800 } },
+  });
+});
+
+test('a sweep that could not have shown the fault proves nothing', () => {
+  const sweep = sweepWith();
+  const verdict = (
+    trials: readonly IJudgedTrial[],
+    invalid: readonly string[] = [],
+  ) => judgeSweep({ ...sweep, trials, invalid }).verdict;
+  const controlKeeps = (kept: number) =>
+    sweep.trials.map((trial, index) => ({
+      ...trial,
+      control: { ...trial.control, delivered: index < kept },
+    }));
+  expect(verdict(controlKeeps(50))).toBe('PASS');
+  expect(verdict(controlKeeps(51))).toBe('PROVES NOTHING');
+  expect(verdict(sweep.trials.slice(1))).toBe('PROVES NOTHING');
+  expect(verdict([])).toBe('PROVES NOTHING');
+  expect(verdict(sweep.trials, ['no worker'])).toBe('PROVES NOTHING');
+  // The page had already begun, or finished, its ordinary save.
+  const closedAfterItsSave = sweep.trials.map((trial) => ({
+    ...trial,
+    app: { ...trial.app, puts: [{ ...put(1), documentOriginMs: 500 }] },
+  }));
+  const closedBefore = (pages: number) => [
+    ...sweep.trials.slice(0, pages),
+    ...closedAfterItsSave.slice(pages),
+  ];
+  expect(verdict(closedBefore(50))).toBe('PASS');
+  expect(verdict(closedBefore(49))).toBe('PROVES NOTHING');
 });

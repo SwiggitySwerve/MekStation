@@ -6,6 +6,7 @@ import {
   type IGameSession,
   type IHexGrid,
 } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { entryAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 
@@ -230,7 +231,7 @@ function resolveDeclaration(
       currentSession.currentState.units,
       attackerId,
     );
-    const ammoState = attackerStateForAmmo.ammoState ?? {};
+    const ammoState = usableAmmo(attackerStateForAmmo) ?? {};
     const personal = platoonAmmunition(attackerStateForAmmo, {
       id: weaponId,
       name: weaponName,
@@ -471,6 +472,7 @@ function resolveDeclaration(
             ? {
                 modifiers: nemesis.taken.modifiers,
                 calledShotDirection: undefined,
+                onlyLegs: undefined,
               }
             : {}),
         },
@@ -535,7 +537,8 @@ function resolveDeclaration(
             ammoBinIdForResolved,
           ),
         );
-      if (volley) volley.push(miss);
+      // A TAG that waited would still be pending for the other shots' pass.
+      if (volley && !isTagShot(weaponId, weaponName)) volley.push(miss);
       else currentSession = miss(currentSession);
     }
   }

@@ -8,6 +8,10 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
+import {
+  earlierLaunches,
+  reinforcementTerms,
+} from '@/lib/campaign/encounter/missionArrivals';
 import { buildPreBattleLaunchLinkage } from '@/lib/campaign/encounter/preBattleLaunchLinkage';
 import {
   harmfulBattleAir,
@@ -22,6 +26,7 @@ import {
 import { readReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
 import { fetchEncounterPreview } from '@/services/encounter/encounterRulePreview';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
+import { commandRoster } from '@/stores/campaign/campaignForceActions';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { useEncounterStore } from '@/stores/useEncounterStore';
@@ -29,7 +34,7 @@ import { useForceStore } from '@/stores/useForceStore';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 
-import { prepareSoloMissionEncounter } from './missionLaunchPage.launch';
+import { prepareSoloMissionEncounter } from './missionLaunchPage.solo';
 import { settlementRefusal } from './rosterUnitSelection';
 
 /**
@@ -40,15 +45,39 @@ export type SettlementRoster = (
   selectedRosterUnitIds?: readonly string[],
 ) => IMissionReadinessProjection;
 
-/** Reads what the readiness of the battle's assigned force depends on. */
+/**
+ * Reads what the readiness of the battle's assigned force depends on, and of
+ * the units an earlier launch sent to it that can still come.
+ */
 export async function readSettlementRoster(
   campaign: ICampaign,
   missionId: string,
   battle: IContractBattle,
 ): Promise<SettlementRoster> {
+  // Who commands, and so when a late unit arrives, depends on their skills.
+  await usePilotStore.getState().loadPilots();
   const force = campaign.forces.get(battle.forceId);
   const { units, pilots } = useCampaignRosterStore.getState();
-  const assigned = units.filter((unit) => force?.unitIds.includes(unit.unitId));
+  const own = battle.interceptedFrom?.unitIds ?? force?.unitIds ?? [];
+  const sent = Object.values(battle.reinforcements ?? {}).flatMap(
+    ({ unitIds }) => unitIds,
+  );
+  const terms = reinforcementTerms(
+    campaign,
+    missionId,
+    battle,
+    commandRoster(),
+  );
+  const { unreachable, committed } = earlierLaunches(
+    terms,
+    battle,
+    new Set([...own, ...sent]),
+  );
+  const assigned = units.filter(
+    ({ unitId }) =>
+      own.includes(unitId) ||
+      (terms && sent.includes(unitId) && !unreachable.has(unitId)),
+  );
   const [catalog, assignedDesigns, authority, airRefusals] = await Promise.all([
     fetchCanonicalCatalogSnapshot(),
     readLaunchAssignedDesigns(campaign.id, assigned),
@@ -69,6 +98,9 @@ export async function readSettlementRoster(
       airRefusals,
       repairBay: selectRepairBay(campaign),
       selectedRosterUnitIds,
+      present: terms?.present,
+      unreachable,
+      committed,
     });
 }
 
@@ -99,6 +131,11 @@ export async function prepareContractBattleSettlement({
     campaign.forces.get(battle.forceId)?.name,
   );
   if (refusal) throw new Error(refusal);
+  const going = new Set(readinessProjection.selectedRosterUnitIds);
+  if (selectedRosterUnitIds.some((unitId) => !going.has(unitId)))
+    throw new Error(
+      'The units that can go have changed. Check the list and settle again.',
+    );
   const encounterId = await prepareSoloMissionEncounter({
     campaign,
     missionKey: missionId,

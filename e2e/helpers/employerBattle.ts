@@ -9,8 +9,11 @@ export const ALLY = 'Griffin GRF-1N, played by the computer';
  * their battles on Mondays; this one is put there, so that a test does not
  * depend on the dice.
  */
-export async function offerBattleBesideAlly(page: Page): Promise<void> {
-  await page.evaluate(async () => {
+export async function offerBattleBesideAlly(
+  page: Page,
+  strengthPercent = 100,
+): Promise<void> {
+  await page.evaluate(async (strength) => {
     type Contract = { targetId: string };
     type Campaign = {
       campaign: {
@@ -46,7 +49,7 @@ export async function offerBattleBesideAlly(page: Page): Promise<void> {
             temperature: 20,
             atmosphere: 'standard',
           },
-          strengthPercent: 100,
+          strengthPercent: strength,
           allies: [{ unitRef: 'griffin-grf-1n', name: 'Griffin GRF-1N' }],
           offeredOn: campaign.currentDate.toISOString().slice(0, 10),
           dueOn: '3999-01-01',
@@ -55,5 +58,5 @@ export async function offerBattleBesideAlly(page: Page): Promise<void> {
     };
     all.set(id, signed);
     await state.updateCampaign({ missions: all });
-  });
+  }, strengthPercent);
 }

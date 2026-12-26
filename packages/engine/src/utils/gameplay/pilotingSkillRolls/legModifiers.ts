@@ -3,6 +3,7 @@ import type { IUnitGameState } from '@/types/gameplay';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { itemAt } from '@/utils/indexed';
 
+import type { ILegged } from '../legLocations';
 import type { IPSRModifier } from './types';
 
 import { legDamage, type LegActuator } from '../legDamage';
@@ -19,6 +20,8 @@ interface ILegPilotingInput extends Partial<
 }
 
 const LOST_LEG = 5;
+const ALL_FOUR_LEGS = -2;
+const ALL_THREE_LEGS = -1;
 
 const ACTUATORS: Readonly<
   Record<LegActuator, { readonly name: string; readonly value: number }>
@@ -44,11 +47,13 @@ export function legPilotingModifiers(
   const fourLegged = input.isQuadMek === true;
   const { lost, actuators } = legDamage(input, fourLegged);
   const whole = fourLegged
-    ? [{ name: 'Quad bonus', value: -2, source: 'quad' }]
+    ? [{ name: 'Quad bonus', value: ALL_FOUR_LEGS, source: 'quad' }]
     : input.isTripodMek
-      ? [{ name: 'Tripod bonus', value: -1, source: 'tripod' }]
+      ? [{ name: 'Tripod bonus', value: ALL_THREE_LEGS, source: 'tripod' }]
       : [];
-  const charged = fourLegged && lost.length < 3 ? lost.slice(1) : lost;
+  const charged = lost.slice(
+    lost.length - chargedLegs(lost.length, fourLegged),
+  );
   return [
     ...(lost.length === 0 && !input.convertingNow ? whole : []),
     ...charged.map((location) => ({
@@ -62,6 +67,29 @@ export function legPilotingModifiers(
       source: 'actuator',
     })),
   ];
+}
+
+/** How many lost legs cost +5: four-legged, the first of two costs only the bonus. */
+function chargedLegs(lost: number, fourLegged: boolean): number {
+  return fourLegged && (lost === 1 || lost === 2) ? lost - 1 : lost;
+}
+
+/**
+ * What a 'Mech's check adds for legs lost in this phase. MegaMek takes the
+ * legs as they were before the phase and adds +5 for each one lost in it
+ * (TWRulesPSR.java:181, Mek.java:6279-6284). `legPilotingModifiers` already
+ * counts them as lost, so this is the difference.
+ */
+export function lostLegModifier(
+  unit: ILegged & { readonly destroyedLocations?: readonly string[] },
+  lostNow: number,
+): number {
+  const fourLegged = unit.isQuad === true;
+  const lost = legDamage(unit, fourLegged).lost.length;
+  const bonus = fourLegged ? ALL_FOUR_LEGS : unit.isTripod ? ALL_THREE_LEGS : 0;
+  const legs = (gone: number) =>
+    gone === 0 ? bonus : LOST_LEG * chargedLegs(gone, fourLegged);
+  return legs(lost - lostNow) + LOST_LEG * lostNow - legs(lost);
 }
 
 /**

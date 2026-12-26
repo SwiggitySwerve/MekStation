@@ -18,11 +18,11 @@ import {
   resolveBattleMechAmmoExplosionPilotDamage,
   resolveExplosionDamage,
 } from './ammoTracking';
-import { crewRoster } from './crewSeats';
 import { lostThisPhase } from './criticalHitResolution/phaseLosses';
 import {
   explosionPhaseDamageField,
   PILOT_DEATH_WOUND_THRESHOLD,
+  consciousnessOptions,
   resolvePilotConsciousnessCheck,
 } from './damage';
 import { ejectionEvents, hasAutomaticSeat } from './ejection';
@@ -63,6 +63,13 @@ export function findExplodingAmmoBin(
       bin.location === location && bin.remainingRounds > 0 && bin.isExplosive,
   );
 }
+
+/** The slot left with a limb that was blown off, so nothing in it explodes. */
+export const wentWithLimb = (
+  event: CriticalHitEvent,
+): event is Extract<CriticalHitEvent, { type: 'critical_hit_resolved' }> & {
+  readonly payload: { readonly missing: true };
+} => event.type === 'critical_hit_resolved' && event.payload.missing === true;
 
 function criticalExplosionBin(
   event: CriticalHitEvent,
@@ -108,7 +115,7 @@ function appendExplosionDamageCascade<Log extends ICombatLog>(
   const damageResult = resolveExplosionDamage({
     rollCriticals,
     unit,
-    damageState: buildDamageStateFromUnit(unit),
+    damageState: buildDamageStateFromUnit(unit, phase),
     location,
     totalDamage,
     d6Roller,
@@ -261,13 +268,7 @@ function appendExplosionPilotDamage<Log extends ICombatLog>(
     unit.abilities,
     d6Roller,
     unit.pilotToughness,
-    {
-      edgePointsRemaining: unit.edgePointsRemaining,
-      turn: session.currentState.turn,
-      unitId,
-      pilotConscious: unit.pilotConscious,
-      crew: crewRoster(unit),
-    },
+    consciousnessOptions(unit, session.currentState.turn, phase),
   );
   const consciousnessPassed =
     unit.pilotConscious &&
@@ -465,6 +466,7 @@ export function appendCritInducedAmmoExplosionEvents<
   for (const criticalEvent of input.criticalEvents) {
     const unit = session.currentState.units[input.targetId];
     if (!unit || unit.destroyed) break;
+    if (wentWithLimb(criticalEvent)) continue;
 
     // Equipment explodes like ammunition (TWGameManager.java:24495-24690).
     if (

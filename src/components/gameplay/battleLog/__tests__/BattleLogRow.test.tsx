@@ -74,6 +74,42 @@ it.each<[Partial<IReplayLogRow>, string]>([
     '<swords> Atlas LRM 15 → Awesome <close>',
   ],
   [
+    {
+      icon: 'miss',
+      actor: { name: 'Atlas' },
+      text: 'Kick (GM)',
+      result: '9 LA → Miss',
+    },
+    '<kick> Atlas (GM) 9 LA → <close>',
+  ],
+  [
+    {
+      icon: 'miss',
+      actor: { name: 'Atlas' },
+      text: 'Kick (GM)',
+      result: 'Miss → 5 RL',
+    },
+    '<kick> Atlas (GM) <close> → 5 RL',
+  ],
+  [
+    {
+      icon: 'miss',
+      actor: { name: 'Atlas' },
+      text: 'Kick (GM)',
+      result: 'Hit → Miss',
+    },
+    '<kick> Atlas (GM) <impact> → <close>',
+  ],
+  [
+    {
+      icon: 'miss',
+      actor: { name: 'Atlas' },
+      text: 'Kick (GM)',
+      result: '7 troopers → 1 trooper',
+    },
+    '<kick> Atlas (GM) 7 <pilot> → 1 <pilot>',
+  ],
+  [
     { text: 'Initiative 13 vs 4', result: 'Player first' },
     '<roll> 13 vs 4 <first>',
   ],

@@ -33,6 +33,7 @@ import {
   rollMeleeHitLocation,
 } from '@/utils/gameplay/physicalAttacks';
 import { spikedBlow } from '@/utils/gameplay/physicalAttacks/spikes';
+import { chargerHitLocation } from '@/utils/gameplay/shields';
 import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
 import { entryAt } from '@/utils/indexed';
 
@@ -65,6 +66,8 @@ export function applyPhysicalDamageClusters(options: {
   gas?: boolean;
   /** Set when spikes on the struck unit answer the unit on the other side. */
   spikes?: ISpikedCluster;
+  /** What a charge does to the charger, which its raised shield may take. */
+  chargersOwn?: boolean;
   /** The blow takes off the rotor of a VTOL it hits. */
   destroysRotor?: boolean;
 }): IGameState {
@@ -108,7 +111,13 @@ export function applyPhysicalDamageClusters(options: {
       events: options.events,
       gameId: options.gameId,
       unitId: options.unitId,
-      hitLocation: location,
+      hitLocation: options.chargersOwn
+        ? chargerHitLocation(
+            entryAt(spiked.state.units, options.unitId),
+            location,
+            options,
+          )
+        : location,
       damage: spiked.damage,
       d6Roller: options.d6Roller,
       optionalRules: options.optionalRules,
@@ -248,7 +257,6 @@ export function applyPhysicalCriticalHits(options: {
         optionalRules: options.optionalRules,
         pilotAbilities: unitBefore.abilities,
         edgePointsRemaining: unitBefore.edgePointsRemaining,
-        armor: unitBefore.armor,
         destroyedLocations: unitBefore.destroyedLocations,
         lostThisPhase: lostThisPhase(
           options.events,
@@ -259,6 +267,7 @@ export function applyPhysicalCriticalHits(options: {
         turn: currentState.turn,
         unitId: options.unitId,
         criticalHitModifier: options.criticalHitModifier,
+        target: unitBefore,
         gyroType: unitBefore.gyroType,
         crewSeats: unitBefore.crewSeats,
       },

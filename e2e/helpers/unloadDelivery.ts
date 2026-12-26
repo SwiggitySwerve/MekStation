@@ -6,6 +6,7 @@ import { isJsonRecord, putBaseVersion } from './browserWriteComparison';
 import {
   envelopeOf,
   compareCampaignPutRecord,
+  sentByReloadedPage,
   type CampaignRecord,
   type CapturedCampaignPut,
 } from './unloadFlushEvidence';
@@ -91,6 +92,31 @@ function savesTheFlushBeat(
     );
 }
 
+/**
+ * The first new row is a save of the page after the reload. The server takes
+ * one write per base, so it has none of the closing page's: the value is there
+ * only because the browser still had a copy to send again.
+ */
+function onlyTheReloadedPageSaved(
+  input: Parameters<typeof classifyUnloadDelivery>[0],
+): boolean {
+  const { puts, before, after, poll, timing } = input;
+  const next = before.version + 1;
+  const stored = [
+    ...(poll?.versions ?? []).map(({ record }) => record),
+    after,
+  ].find((record) => record.version === next);
+  const possible = puts.filter(
+    (put) =>
+      putBaseVersion(put.postData) === before.version &&
+      (!stored || matches(stored, put)),
+  );
+  return (
+    possible.length > 0 &&
+    possible.every((put) => sentByReloadedPage(put, timing))
+  );
+}
+
 /** Payload dispatches are not receipts. CAS chain inference requires an exact
  * successor for every captured PUT, no duplicate base, no unexplained observed
  * revision, and context/page agreement. Worker writes are kept as potential
@@ -106,7 +132,7 @@ export function classifyUnloadDelivery(input: {
   captureAvailable?: boolean;
   timing?: Pick<
     ReloadTiming,
-    'expectedDate' | 'expectedMatchId' | 'pagehideMs'
+    'expectedDate' | 'expectedMatchId' | 'pagehideMs' | 'editEpochMs'
   >;
 }): DeliveryResult {
   const { before, after, poll } = input;
@@ -150,13 +176,18 @@ export function classifyUnloadDelivery(input: {
     chainVersions,
     pollMissedVersions,
   });
-  if (flushes.length > 1)
-    return result('unattributable', 'Several keepalive PUTs');
   if (!input.valuesPresent || (after.version === before.version && !observed))
     return result(
       'undelivered',
       'Expected values absent at end, or row never advanced',
     );
+  if (onlyTheReloadedPageSaved(input))
+    return result(
+      'undelivered',
+      'The server took no save of the closing page; the reloaded page sent the value again',
+    );
+  if (flushes.length > 1)
+    return result('unattributable', 'Several keepalive PUTs');
   // An ordinary save may beat pagehide and race the flush at the same CAS
   // base. Only a direct receipt proves it; neither final values nor a chain
   // can substitute for the captured edit, dispatch timing and exact poll row.

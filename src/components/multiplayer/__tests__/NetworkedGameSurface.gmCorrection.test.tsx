@@ -511,9 +511,9 @@ it('corrects an attack of this turn, and says beforehand what changes', async ()
   expect(changes).toHaveTextContent('Left Arm: armor 5 → 10');
   expect(changes).toHaveTextContent('Right Arm: armor 10 → 5');
   const apply = screen.getByRole('button', { name: 'Correct' });
-  await user.clear(screen.getByLabelText('Damage'));
+  await user.clear(screen.getByLabelText('Points Lost'));
   expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
-    'Damage must be a whole number, 1 or more.',
+    'Points lost must be a whole number, 1 or more.',
   );
   expect(apply).toBeDisabled();
 
@@ -526,6 +526,7 @@ it('corrects an attack of this turn, and says beforehand what changes', async ()
     attackSequence: sequence,
     weaponId: 'laser',
     hit: false,
+    was: { hit: true, location: 'left_arm', damage: 5 },
     changes: [{ location: 'left_arm', armor: 10, structure: 10 }],
   } as const;
   expect(toServerIntent(onSendGameIntent.mock.calls.flat()[0])).toEqual({
@@ -537,7 +538,7 @@ it('corrects an attack of this turn, and says beforehand what changes', async ()
   while (ended.currentState.turn === turn) ended = advancePhase(ended);
   rerender(surface(ended.events));
   expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
-    'Not corrected. Choose an attack of this turn on a BattleMech or vehicle still in the battle.',
+    'Not corrected. Choose an attack of this turn on a unit still in the battle.',
   );
 
   const corrected = appendEvent(session, recorded(session, correction));

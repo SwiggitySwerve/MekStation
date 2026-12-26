@@ -53,8 +53,13 @@ import { logger } from '@/utils/logger';
 
 import { mountedPartsOf } from '../maintenance/maintenanceParts';
 import { crewTradeOf } from '../personnel/crewTrade';
-import { rememberSpares, sparesOf, withSparesAsSaved } from './knownSpares';
+import { lacksSpares, rememberSpares, withSparesAsSaved } from './knownSpares';
 import { readUnitDesign } from './readUnitDesign';
+import {
+  lacksSplitWeapons,
+  rememberSplitWeapons,
+  sameSplitWeapons,
+} from './splitWeapons';
 import { facilitiesOf, lacksFacilities } from './unitFacilities';
 import { unitNewPrice } from './unitNewPrice';
 
@@ -152,7 +157,7 @@ export function unitMaxStateFromAdapted(
       ? vehicleInit.originalCruiseMP
       : undefined;
   const safeThrust = aerospaceInit?.safeThrust;
-  return {
+  const limits: IUnitMaxState = {
     unitId,
     ...provenance,
     ...(quirks.length > 0 ? { maintenanceQuirks: quirks } : {}),
@@ -164,6 +169,8 @@ export function unitMaxStateFromAdapted(
     maxAmmoPerBin,
     ...(mountedParts.length > 0 ? { mountedParts } : {}),
   };
+  rememberSplitWeapons(limits, adapted);
+  return limits;
 }
 
 /** What the campaign reads from the raw design next to its limits. */
@@ -290,6 +297,10 @@ async function withMissingFacts(
   limits: IUnitMaxState,
   readCustom?: CustomUnitDefinitionReader,
 ): Promise<IUnitMaxState | null> {
+  if (lacksSplitWeapons(limits)) {
+    const read = await resolveUnitMaxState(unit, readCustom);
+    if (read) sameSplitWeapons(read, limits);
+  }
   const { unitRef, sourceVersion } = unit;
   const saved = limits.newPrice;
   const mech = saved?.priceGroup?.startsWith('mech');
@@ -307,7 +318,7 @@ async function withMissingFacts(
   const whole = priced && limits.crewRole && !uncounted && !unfed && !still;
   // The server cannot read an unlinked custom design, so none is seated here.
   const seatsUnread = unit.unitSource !== 'custom' && lacksSeats(limits);
-  const sparesUnread = mech && !sparesOf(limits);
+  const sparesUnread = mech && lacksSpares(limits);
   if (!unitRef || (whole && !seatsUnread && !sparesUnread)) return null;
   try {
     const design = await readUnitDesign({ unitRef, sourceVersion }, readCustom);
@@ -320,7 +331,8 @@ async function withMissingFacts(
       vesselCrew,
       ...facilities
     } = designFacts(design);
-    const seats = unit.unitSource === 'custom' ? {} : { mechCrew, vesselCrew };
+    const seats =
+      unit.unitSource === 'custom' ? {} : { crewRole, mechCrew, vesselCrew };
     rememberSeats(limits, seats);
     rememberSpares(limits, newPrice?.spares);
     if (whole) return null;
@@ -533,6 +545,7 @@ async function nextAssignedLimits(
         limits.newPrice?.upkeep?.infantryMotion;
     if (!same) return next;
     rememberSpares(limits, spares);
+    sameSplitWeapons(read, limits);
     return KEEP;
   }
   logger.warn('Assigned design refused; repair limits withheld', {

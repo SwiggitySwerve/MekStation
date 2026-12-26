@@ -31,6 +31,8 @@ const COOP_MISSION_REFUSAL_WORDS: Readonly<Record<string, string>> = {
     'The enemy force for this mission could not be set up.',
   COOP_MISSION_FOG_WITHOUT_SEED:
     'This campaign is too old for hidden information: the other players could work out the enemy. Turn it off and try again.',
+  COOP_MISSION_ROLLS_NOT_KEPT:
+    'This campaign cannot keep reinforcement rolls. Let all forces start on the map.',
   COOP_MISSION_LEGACY_RECEIPT:
     'This mission was started by an older version and cannot be continued.',
   COOP_MISSION_RECOVERY_REFUSED:

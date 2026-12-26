@@ -18,6 +18,7 @@ import {
   createEditorLibrarySaveReceipt,
   type UnitSaveEditor,
 } from '@/unit-editor/unitSaveStateAdapters';
+import { openedJumpJets } from '@/utils/construction/frankenJump';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import { resolveMechOriginalBuildYear } from '@/utils/construction/validationYear';
 import { withDesignQuirks } from '@/utils/serialization/designQuirks';
@@ -303,6 +304,14 @@ export class UnitLoaderService {
       ...createUnitSession(
         {
           ...configuration,
+          jumpMP: openedJumpJets(
+            {
+              frankenStructure: configuration.frankenStructure,
+              equipment,
+              bvContext: { sourceOnlySlots },
+            },
+            configuration.jumpMP,
+          ),
           enhancement: installedMovementEnhancement(
             configuration.enhancement,
             equipment,

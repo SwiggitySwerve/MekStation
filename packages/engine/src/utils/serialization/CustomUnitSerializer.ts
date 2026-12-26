@@ -75,6 +75,7 @@ import {
 import { calculateWalkMP } from '@/utils/construction/engineCalculations';
 import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
 import { mountedCriticalName } from '@/utils/construction/equipmentBVCatalogData';
+import { mechJumpMP } from '@/utils/construction/frankenJump';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
@@ -146,6 +147,7 @@ const HEAT_SINK_TYPE = {
 const JUMP_JET_TYPE = {
   [JumpJetType.STANDARD]: 'STANDARD',
   [JumpJetType.IMPROVED]: 'IMPROVED',
+  [JumpJetType.PROTOTYPE_IMPROVED]: 'PROTOTYPE_IMPROVED',
   [JumpJetType.MECHANICAL]: 'MECHANICAL',
 } as const satisfies Readonly<Record<JumpJetType, string>>;
 
@@ -465,7 +467,9 @@ export function serializeCustomUnitState(
     },
     movement: {
       walk,
-      jump: state.jumpMP,
+      // A fingerprint keeps what the editor holds, so a stored draft still
+      // matches its receipt.
+      jump: purpose === 'document' ? mechJumpMP(state) : state.jumpMP,
       jumpJetType: JUMP_JET_TYPE[state.jumpJetType],
       enhancements: state.enhancement ? [state.enhancement] : [],
     },

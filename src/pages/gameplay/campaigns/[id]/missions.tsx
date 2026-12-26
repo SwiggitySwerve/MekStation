@@ -15,6 +15,7 @@ import { CampaignFact } from '@/components/campaign/CampaignRow';
 import { WaitingContractStart } from '@/components/campaign/ContractStart';
 import { CampaignCoopRouteSurfaceConnected } from '@/components/campaign/coop/CampaignCoopRouteSurfaceConnected';
 import { CoopBattleNotice } from '@/components/campaign/coop/CoopBattleNotice';
+import { LastBattleResult } from '@/components/campaign/coop/LastBattleResult';
 import { useCoopBattles } from '@/components/campaign/coop/useCoopBattles';
 import {
   Badge,
@@ -38,16 +39,19 @@ import { EndContractButton } from '@/pages-modules/gameplay/campaigns/EndContrac
 import { InterdictConvoyButton } from '@/pages-modules/gameplay/campaigns/InterdictConvoyButton';
 import {
   contractProgress,
+  contractPayTotals,
   contractSalvageShare,
   contractTermFacts,
 } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
 import { RentFacilitiesButton } from '@/pages-modules/gameplay/campaigns/RentFacilitiesButton';
+import { useUnfinishedBattles } from '@/pages-modules/gameplay/games/useUnfinishedBattles';
 import {
   contractInertReason,
   hasContractStarted,
 } from '@/types/campaign/ContractLifecycleRules';
 import { getCoopMatchId } from '@/types/campaign/CoopSession';
 import { MissionStatus } from '@/types/campaign/enums';
+import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { IMission, IContract } from '@/types/campaign/Mission';
 import { isContract } from '@/types/campaign/Mission';
 
@@ -115,6 +119,11 @@ export function MissionCard({
   const inertReason = contract ? contractInertReason(contract) : null;
 
   const running = isRunning(mission);
+  const offersBattles = openBattles(mission).length > 0;
+  // An offered battle is continued in its own row.
+  const started = useUnfinishedBattles({
+    encounterIds: running && !offersBattles ? mission.scenarioIds : [],
+  }).battles?.[0];
   const waiting =
     running &&
     contract !== null &&
@@ -198,6 +207,10 @@ export function MissionCard({
                     </>
                   ),
                 },
+                ...(inertReason === null &&
+                !isTerminalMissionStatus(contract.status)
+                  ? contractPayTotals(contract)
+                  : []),
                 {
                   label: 'Salvage Rights',
                   value: contractSalvageShare(contract, campaign),
@@ -226,42 +239,46 @@ export function MissionCard({
         />
       )}
 
-      {running &&
-        (contract || (openBattles(mission).length === 0 && !battleOpen)) && (
-          <div className="border-border-theme mt-4 flex flex-wrap justify-end gap-2 border-t pt-3 empty:hidden">
-            {contract && (
-              <EndContractButton contract={contract} battleOpen={battleOpen} />
-            )}
-            {contract && !waiting && (
-              <RentFacilitiesButton contract={contract} />
-            )}
-            {contract && !battleOpen && !waiting && (
-              <InterdictConvoyButton contract={contract} />
-            )}
-            {openBattles(mission).length === 0 && !battleOpen && !waiting && (
-              <>
-                {extra && (
-                  <p className="text-text-theme-secondary order-first w-full text-[13px]">
-                    No battle is offered now. You can fight an extra one, which
-                    counts like any other.
-                  </p>
+      {running && (contract || (!offersBattles && !battleOpen)) && (
+        <div className="border-border-theme mt-4 flex flex-wrap justify-end gap-2 border-t pt-3 empty:hidden">
+          {contract && (
+            <EndContractButton contract={contract} battleOpen={battleOpen} />
+          )}
+          {contract && !waiting && <RentFacilitiesButton contract={contract} />}
+          {contract && !battleOpen && !waiting && (
+            <InterdictConvoyButton contract={contract} />
+          )}
+          {!offersBattles && !battleOpen && !waiting && (
+            <>
+              {extra && !started && (
+                <p className="text-text-theme-secondary order-first w-full text-[13px]">
+                  No battle is offered now. You can fight an extra one, which
+                  counts like any other.
+                </p>
+              )}
+              <Link
+                prefetch={false}
+                className={buttonClasses(
+                  next && (started || !extra) ? 'primary' : 'secondary',
                 )}
-                <Link
-                  prefetch={false}
-                  className={buttonClasses(
-                    next && !extra ? 'primary' : 'secondary',
-                  )}
-                  href={`/gameplay/campaigns/${encodeURIComponent(
+                href={
+                  started?.href ??
+                  `/gameplay/campaigns/${encodeURIComponent(
                     campaignId,
-                  )}/missions/${encodeURIComponent(mission.id)}/launch`}
-                  data-testid={`mission-launch-${mission.id}`}
-                >
-                  {extra ? 'Launch Extra Battle' : 'Launch'}
-                </Link>
-              </>
-            )}
-          </div>
-        )}
+                  )}/missions/${encodeURIComponent(mission.id)}/launch`
+                }
+                data-testid={`mission-launch-${mission.id}`}
+              >
+                {started
+                  ? 'Continue Battle'
+                  : extra
+                    ? 'Launch Extra Battle'
+                    : 'Launch'}
+              </Link>
+            </>
+          )}
+        </div>
+      )}
     </CampaignPanel>
   );
 }
@@ -379,7 +396,7 @@ export default function MissionsPage(): React.ReactElement {
                       next={mission === nextMission && !battleOpen}
                       battleOpen={battleOpen}
                       notice={
-                        battle && (
+                        battle ? (
                           <CoopBattleNotice
                             campaignId={campaign.id}
                             sessionId={getCoopMatchId(session)}
@@ -387,7 +404,12 @@ export default function MissionsPage(): React.ReactElement {
                             isHost={session?.mode === 'host'}
                             onRecorded={refresh}
                           />
-                        )
+                        ) : session ? (
+                          <LastBattleResult
+                            campaign={campaign}
+                            missionId={mission.id}
+                          />
+                        ) : undefined
                       }
                     />
                   );

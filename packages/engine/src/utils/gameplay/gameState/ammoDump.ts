@@ -11,6 +11,7 @@ import type {
 } from '@/types/gameplay';
 
 import { VehicleLocation } from '@/types/construction/UnitLocation';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 
 type Bins = Pick<IUnitGameState, 'ammoState'>;
 
@@ -52,7 +53,7 @@ export function nextTurnAmmoDump(unit: Bins): Partial<Bins> {
 }
 
 export function isDumpingAmmo(unit: Bins): boolean {
-  return Object.values(unit.ammoState ?? {}).some(
+  return Object.values(usableAmmo(unit) ?? {}).some(
     (bin) => bin.dump === 'dumping',
   );
 }
@@ -88,7 +89,7 @@ export function dumpingBinsHit(
   const rear = (location: string) =>
     /torso_rear$/.test(location) || location === VehicleLocation.REAR;
   if (!locations.some(rear)) return [];
-  return Object.values(unit.ammoState ?? {}).filter(
+  return Object.values(usableAmmo(unit) ?? {}).filter(
     (bin) =>
       bin.dump === 'dumping' && bin.isExplosive && bin.remainingRounds > 0,
   );

@@ -167,6 +167,44 @@ it('shows a corrected attack as a shot marked GM, beside the shot as rolled', ()
   );
 });
 
+it.each([
+  [{ hit: false }, { location: 'left_arm', damage: 5 }, 'Miss → 5 LA'],
+  [{ hit: true, location: 'nose', damage: 8 }, undefined, '8 Nose → Miss'],
+  [
+    {
+      hit: true,
+      location: 'trooper_1',
+      damage: 13,
+      groups: [
+        { location: 'trooper_1', damage: 11 },
+        { location: 'trooper_3', damage: 2 },
+      ],
+    },
+    { location: 'trooper_2', damage: 11 },
+    '11 Trooper 1, 2 Trooper 3 → 11 Trooper 2',
+  ],
+  [
+    { hit: true, location: 'platoon', damage: 7 },
+    { location: 'platoon', damage: 1 },
+    '7 troopers → 1 trooper',
+  ],
+  [{ hit: true }, undefined, 'Hit → Miss'],
+])('shows what the attack did before and after: %j to %j', (was, now, told) => {
+  const corrected = event(1, T.GmCorrectionApplied, {
+    family: 'attack',
+    unitId: 'o1',
+    attackerId: 'p1',
+    attackSequence: 0,
+    hit: now !== undefined,
+    ...now,
+    was,
+    changes: [],
+  });
+  expect(rows([opening, corrected])).toEqual([
+    `Unidentified shot (GM): ${told}`,
+  ]);
+});
+
 it('shows a declared volley until its results arrive', () => {
   const events = [opening, event(1, T.AttackDeclared, declared)];
   expect(rows(events)).toEqual([

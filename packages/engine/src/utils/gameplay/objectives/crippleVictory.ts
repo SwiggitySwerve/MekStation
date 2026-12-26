@@ -13,7 +13,7 @@ import type { IObjectiveOutcome } from '@/types/scenario/ScenarioInterfaces';
 
 import { sidesStanding } from '../battleSides';
 import { isUnitCrippled } from '../crippledUnit';
-import { unitsPresent } from '../gameState/passengerState';
+import { unitsPresent } from '../transport/passengers';
 import { getUnitOperability } from '../unitOperability';
 import { missionGoal } from './battleMissionText';
 import { crippleThreshold } from './crippleCondition';

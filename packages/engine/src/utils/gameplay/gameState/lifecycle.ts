@@ -12,11 +12,12 @@ import { itemAt } from '@/utils/indexed';
 import { withBattleFuel } from '../aerospace/fuel';
 import { battleRuleEnabled } from '../battleOpening';
 import { buildConservativeC3NetworkStateFromUnits } from '../c3Network';
+import { withBattleCoreUnitRules } from '../coreUnitRules';
 import { readBattleDeployment } from '../deployPlacement';
+import { seedCoreElectronics } from '../electronicWarfare/coreElectronics';
 import { seedGhostTargetsRule } from '../electronicWarfare/ghostTargets';
 import { seedEcmLineRule } from '../electronicWarfare/lineRule';
 import { seedProbeWoodsRule } from '../electronicWarfare/probeWoodsRule';
-import { withBattleCoreLegDamage } from '../movement/runtimeLegDamage';
 import { seedBattleMission } from '../objectives/battleMission';
 import { seedCrippleVictory } from '../objectives/crippleVictory';
 import { seedCustomVictory } from '../objectives/customCondition';
@@ -69,6 +70,7 @@ export function applyGameCreated(
   const weathered = withBattleConditions(
     withSearchlights(units, payload),
     payload.config?.environmentalConditions,
+    payload.badAirGetsIn,
   );
 
   return {
@@ -90,6 +92,7 @@ export function applyGameCreated(
     ...seedBattleMission(payload.mission, units),
     ...seedTurnLimitByDamage(payload.config?.optionalRules, units),
     ...seedEcmLineRule(payload.config?.optionalRules),
+    ...seedCoreElectronics(payload.config?.optionalRules),
     ...seedProbeWoodsRule(payload.config?.optionalRules),
     ...seedGhostTargetsRule(payload.config?.optionalRules),
     status: GameStatus.Setup,
@@ -97,7 +100,7 @@ export function applyGameCreated(
       payload.units,
       holdReinforcements(
         payload.units,
-        withBattleCoreLegDamage(weathered, payload.config?.optionalRules),
+        withBattleCoreUnitRules(weathered, payload.config?.optionalRules),
       ),
     ),
     // Seed the objective map from

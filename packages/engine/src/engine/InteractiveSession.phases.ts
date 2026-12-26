@@ -26,6 +26,7 @@ import {
   LockState,
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { resolveAirExposure } from '@/utils/gameplay/airExposure';
 import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
 import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
 import { resolveDemolition } from '@/utils/gameplay/demolitionCharges';
@@ -216,6 +217,7 @@ export function advanceInteractiveSessionPhase(
       session,
       context.diceRollerForResolvers() ?? missingDiceRoller,
       context.movementByUnit,
+      context.grid?.(),
     );
     session = runMoraleAndWithdrawalPass(session);
     session = applyMissionExits(session);
@@ -247,6 +249,7 @@ export function advanceInteractiveSessionPhase(
       session,
       context.diceRollerForResolvers() ?? missingDiceRoller,
       context.movementByUnit,
+      context.grid?.(),
     );
     session = runMoraleAndWithdrawalPass(session);
     session = advancePhase(session);
@@ -275,6 +278,7 @@ export function advanceInteractiveSessionPhase(
       session,
       context.diceRollerForResolvers() ?? missingDiceRoller,
       context.movementByUnit,
+      context.grid?.(),
     );
     session = runMoraleAndWithdrawalPass(session);
     session = advancePhase(session);
@@ -350,6 +354,10 @@ export function advanceInteractiveSessionPhase(
       session,
       context.d6RollerForResolvers() ?? missingDiceRoller,
     );
+    session = resolveAirExposure(
+      session,
+      context.d6RollerForResolvers() ?? missingDiceRoller,
+    );
     // The End-phase morale +
     // forced-withdrawal pass runs before the game-over guard so a
     // forced withdrawal that empties the board is reflected in the
@@ -358,6 +366,7 @@ export function advanceInteractiveSessionPhase(
       session,
       context.diceRollerForResolvers() ?? missingDiceRoller,
       context.movementByUnit,
+      context.grid?.(),
     );
     session = runMoraleAndWithdrawalPass(session);
     session = runSessionObjectivePass(session);

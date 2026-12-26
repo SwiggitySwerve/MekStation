@@ -1,6 +1,6 @@
 /**
  * The campaign's options by section, with a search, filters and resets. A
- * change is saved at once. The page owns every change.
+ * change is saved automatically. The page owns every change.
  */
 import React, {
   useDeferredValue,
@@ -12,9 +12,11 @@ import React, {
 } from 'react';
 import { flushSync } from 'react-dom';
 
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
-import { Button, ConfirmDialog, EmptyState, Notice } from '@/components/ui';
+import { Button, EmptyState, Notice } from '@/components/ui';
+import { newCampaignOptions, presetOf } from '@/lib/campaign/presetService';
 import {
   allCampaignOptionSections,
   campaignOptionRefusal,
@@ -49,11 +51,20 @@ import {
   priceTableView,
   withShownQuality,
 } from '../options/pricesSection';
+import {
+  ResetOptionsDialog,
+  type IResetLine,
+  type IResetQuestion,
+} from '../options/ResetOptionsDialog';
 import { SectionNav } from '../options/SectionNav';
 import { WaitingNote } from '../options/WaitingNote';
 
 export interface CampaignOptionsPanelProps {
-  readonly options: ICampaignOptions;
+  /** Compared with what a new campaign of its preset and type has. */
+  readonly campaign: Pick<
+    ICampaign,
+    'options' | 'campaignType' | 'activePreset'
+  >;
   /** Why nothing can be changed now; the fields are then read-only. */
   readonly lockedReason?: string;
   /** `fieldId` is an option's key, or one of its parts. */
@@ -62,14 +73,6 @@ export interface CampaignOptionsPanelProps {
   readonly onChangeCell?: PriceGroupTableProps['onChange'];
   /** Without it the page offers no reset. */
   readonly onReset?: (ids: readonly string[]) => void;
-}
-
-/** A reset the player has asked for and not yet confirmed. */
-interface IResetQuestion {
-  readonly title: string;
-  readonly text: string;
-  readonly confirm: string;
-  readonly ids: readonly string[];
 }
 
 const PriceTable = React.memo(PriceGroupTable);
@@ -110,11 +113,11 @@ const PanelRow = React.memo(function PanelRow({
   );
 });
 
-const oneQuestion = (field: ICampaignOptionState): IResetQuestion => ({
-  title: `Reset ${field.meta.label}?`,
-  text: `It goes back to ${optionValueText(field, field.defaultValue)}. This cannot be undone.`,
-  confirm: 'Reset Option',
-  ids: [field.id],
+const resetLine = (field: ICampaignOptionState): IResetLine => ({
+  id: field.id,
+  label: field.meta.label,
+  from: optionValueText(field, field.value),
+  to: optionValueText(field, field.defaultValue),
 });
 
 /** How many of a section's settings differ from a new campaign. */
@@ -125,21 +128,38 @@ const changedIn = (
   fields.filter((field) => !field.isDefault).length +
   (title === PRICES_TITLE ? changedPriceCells(options) : 0);
 
-const settings = (count: number): string =>
-  count === 1 ? '1 changed setting goes' : `${count} changed settings go`;
-
-const idsOf = ({ title, fields }: ICampaignOptionSection): string[] => [
-  ...fields.map((field) => field.id),
-  ...(title === PRICES_TITLE ? [PRICE_GROUPS_RESET_ID] : []),
-];
+/** What a reset of the section changes. */
+function resetLines(
+  { title, fields }: ICampaignOptionSection,
+  options: ICampaignOptions,
+): readonly IResetLine[] {
+  const lines = fields.filter((field) => !field.isDefault).map(resetLine);
+  const cells = title === PRICES_TITLE ? changedPriceCells(options) : 0;
+  return cells === 0
+    ? lines
+    : [
+        ...lines,
+        {
+          id: PRICE_GROUPS_RESET_ID,
+          label: 'Group Prices',
+          from: `${cells} set`,
+          to: 'None',
+        },
+      ];
+}
 
 export function CampaignOptionsPanel({
-  options,
+  campaign,
   lockedReason,
   onChange,
   onChangeCell,
   onReset,
 }: CampaignOptionsPanelProps): React.ReactElement {
+  const { options, activePreset, campaignType } = campaign;
+  const fresh = useMemo(
+    () => newCampaignOptions({ activePreset, campaignType }),
+    [activePreset, campaignType],
+  );
   const [filters, setFilters] = useState<IOptionFilters>(NO_FILTERS);
   // The sections the player opened or closed since the filters last changed.
   const [toggled, setToggled] = useState<Readonly<Record<string, boolean>>>({});
@@ -160,21 +180,25 @@ export function CampaignOptionsPanel({
       refusal: (id, value) =>
         campaignOptionRefusal(latest.current.options, id, value),
       change: (id, value) => latest.current.onChange(id, value),
-      askReset: (field) => setQuestion(oneQuestion(field)),
+      askReset: (field) =>
+        setQuestion({
+          title: `Reset ${field.meta.label}?`,
+          lines: [resetLine(field)],
+        }),
     }),
     [],
   );
 
   const all = useMemo(
     () =>
-      allCampaignOptionSections(options).map((section) => ({
+      allCampaignOptionSections(options, fresh).map((section) => ({
         ...section,
         fields: section.fields.map((field) =>
           withShownQuality(field, options.qualityNamesReversed),
         ),
         changed: changedIn(section, options),
       })),
-    [options],
+    [options, fresh],
   );
   const shown = useMemo(
     () =>
@@ -250,37 +274,32 @@ export function CampaignOptionsPanel({
   const askSection = (section: (typeof all)[number]): void =>
     setQuestion({
       title: `Reset ${section.title}?`,
-      text: `${settings(section.changed)} back to what a new campaign has. This cannot be undone.`,
-      confirm: 'Reset Section',
-      ids: idsOf(section),
+      lines: resetLines(section, options),
     });
+  const madeNew = `a new ${presetOf(campaign).name} campaign`;
   return (
     <div className="space-y-4" data-testid="campaign-options-panel">
       {lockedReason ? <Notice tone="info">{lockedReason}</Notice> : null}
       <OptionToolbar filters={filters} onChange={filter} />
-      {reset && (
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-text-theme-secondary text-sm">
+          {changed === 0
+            ? `Every setting is as in ${madeNew}.`
+            : `${changed} changed, compared with ${madeNew}.`}
+        </p>
+        {reset && changed > 0 && (
           <Button
-            variant="danger"
-            disabled={changed === 0}
             onClick={() =>
               setQuestion({
                 title: 'Reset All Settings?',
-                text: `${settings(changed)} back to what a new campaign has. This cannot be undone.`,
-                confirm: 'Reset All Settings',
-                ids: all.flatMap(idsOf),
+                lines: all.flatMap((section) => resetLines(section, options)),
               })
             }
           >
             Reset All
           </Button>
-          <span className="text-text-theme-secondary text-sm">
-            {changed === 0
-              ? 'Every setting is as in a new campaign.'
-              : `${changed} changed from default.`}
-          </span>
-        </div>
-      )}
+        )}
+      </div>
       {shown.length === 0 ? (
         <EmptyState
           title="No Settings Match"
@@ -353,19 +372,16 @@ export function CampaignOptionsPanel({
           </div>
         </div>
       )}
-      <ConfirmDialog
-        isOpen={question !== null}
-        title={question?.title ?? ''}
-        confirmLabel={question?.confirm ?? ''}
-        confirmTestId="confirm-reset-btn"
-        onCancel={() => setQuestion(null)}
-        onConfirm={() => {
-          if (question) reset?.(question.ids);
-          setQuestion(null);
-        }}
-      >
-        {question?.text}
-      </ConfirmDialog>
+      {question && (
+        <ResetOptionsDialog
+          {...question}
+          onCancel={() => setQuestion(null)}
+          onReset={(ids) => {
+            reset?.(ids);
+            setQuestion(null);
+          }}
+        />
+      )}
     </div>
   );
 }

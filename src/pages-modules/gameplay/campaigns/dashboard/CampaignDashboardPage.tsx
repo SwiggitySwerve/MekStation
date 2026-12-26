@@ -11,8 +11,10 @@ import {
   CoopSessionControls,
 } from '@/components/campaign/coop';
 import { CampaignHomeDoor } from '@/components/campaign/coop/CampaignHomeDoor';
+import { CoopBattleNotice } from '@/components/campaign/coop/CoopBattleNotice';
 import { CoopPlayersPanel } from '@/components/campaign/coop/CoopPlayersPanel';
 import { HostOnly } from '@/components/campaign/coop/HostOnly';
+import { useCoopBattles } from '@/components/campaign/coop/useCoopBattles';
 import { CampaignDashboard } from '@/components/campaign/dashboard/CampaignDashboard';
 import { ForceCounts } from '@/components/campaign/dashboard/CampaignDashboardCards';
 import { DayReportPanel } from '@/components/campaign/DayReportPanel';
@@ -39,7 +41,7 @@ import {
 } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssignedDesignAdmissions';
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
-import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
+import { buildEncounterPreBattleHref } from '@/lib/encounters/encounterRouteIdentity';
 import { CampaignLoadFailurePage } from '@/pages-modules/gameplay/campaigns/CampaignLoadFailure';
 import {
   CampaignLoadingState,
@@ -120,6 +122,10 @@ export default function CampaignDashboardPage(): React.ReactElement {
   });
   const campaign = routeLoader.campaign;
   const hostsSession = useHostsCoopSession(campaign?.coopSession);
+  const { battles, refresh: readBattles } = useCoopBattles(
+    campaign?.id,
+    campaign?.coopSession,
+  );
 
   const readinessAuthority = useReadinessAuthority(campaign?.id, campaign);
 
@@ -300,7 +306,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
       );
 
       await router.push(
-        buildEncounterDetailHref(result.encounterId, {
+        buildEncounterPreBattleHref(result.encounterId, {
           campaignId: currentCampaign.id,
           missionId,
         }),
@@ -418,6 +424,20 @@ export default function CampaignDashboardPage(): React.ReactElement {
         coopSession={campaign.coopSession}
       />
 
+      {battles
+        .filter(({ state }) => state === 'fighting')
+        .map((battle) => (
+          <CoopBattleNotice
+            key={battle.matchId}
+            campaignId={campaign.id}
+            sessionId={getCoopMatchId(campaign.coopSession)}
+            battle={battle}
+            isHost={campaign.coopSession?.mode === 'host'}
+            missionName={campaign.missions.get(battle.missionId)?.name}
+            onRecorded={readBattles}
+          />
+        ))}
+
       {/*
        * Co-op route surface mount (`wire-coop-campaign-route` task 2.1).
        * Renders <HostGmReviewSurface> on the dashboard when this campaign
@@ -431,6 +451,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         campaign={campaign}
         routeId="dashboard"
         dashboardMount
+        onBattleNews={readBattles}
       />
       {campaign.coopSession && (
         <CoopSessionControls coopSession={campaign.coopSession} />

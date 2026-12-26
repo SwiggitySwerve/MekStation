@@ -12,11 +12,13 @@ import type { IGeneratedScenario } from '@/types/scenario';
 import { useToast } from '@/components/shared/Toast';
 import { PageLayout } from '@/components/ui';
 import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
+import { resolveLaunchCampaign } from '@/lib/campaign/encounter/preBattleLaunchLinkage';
 import {
   buildEncounterBreadcrumbs,
   buildEncounterForceSelectionHref,
   buildEncounterPreBattleHref,
   buildEncounterQuickSimHref,
+  encounterHome,
   encounterRouteIdentityFromRouter,
 } from '@/lib/encounters/encounterRouteIdentity';
 import { applyGeneratedScenario } from '@/pages-modules/gameplay/encounters/applyGeneratedScenario';
@@ -38,7 +40,9 @@ import {
   usePilotsMissing,
 } from '@/pages-modules/gameplay/encounters/PilotsNotLoadedNotice';
 import { encounterEditsStored } from '@/pages-modules/gameplay/encounters/useEncounterEdits';
+import { useIsContractBattle } from '@/pages-modules/gameplay/encounters/useIsContractBattle';
 import { useQuickResolveEncounterPrep } from '@/pages-modules/gameplay/encounters/useQuickResolveEncounterPrep';
+import { useRunningBattles } from '@/pages-modules/gameplay/games/useUnfinishedBattles';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
@@ -85,10 +89,25 @@ export default function EncounterDetailPage(): React.ReactElement {
     useState<IBatchResult | null>(null);
 
   const encounter = encounterId ? getEncounter(encounterId) : null;
+  const battles = useRunningBattles(encounter ? [encounter] : []);
   const validation = encounterId
     ? (validations.get(encounterId) ?? null)
     : null;
   const template = getEncounterTemplate(encounter?.template);
+  const isContractBattle = useIsContractBattle(encounterId);
+  const playerForce = useMemo(() => {
+    return findForceById(forces, encounter?.playerForce?.forceId);
+  }, [encounter, forces]);
+  const opponentForce = useMemo(() => {
+    return findForceById(forces, encounter?.opponentForce?.forceId);
+  }, [encounter, forces]);
+  // Opened from the list, the address names no campaign, but the forces do.
+  const ownCampaignId = resolveLaunchCampaign(
+    encounter?.campaignMeta?.campaignId ?? campaignId,
+    playerForce,
+    opponentForce,
+  ).campaignId;
+  const home = encounterHome(ownCampaignId);
 
   useEffect(() => {
     const initialize = async () => {
@@ -130,12 +149,19 @@ export default function EncounterDetailPage(): React.ReactElement {
         message: 'Encounter deleted successfully',
         variant: 'success',
       });
-      void router.push('/gameplay/encounters');
+      void router.push(home.backLink);
       return;
     }
 
     showToast({ message: 'Failed to delete encounter', variant: 'error' });
-  }, [clearError, deleteEncounter, encounterId, router, showToast]);
+  }, [
+    clearError,
+    deleteEncounter,
+    encounterId,
+    home.backLink,
+    router,
+    showToast,
+  ]);
 
   // Copies the encounter's settings into a new one and opens it. This route
   // stays mounted, so the source battle's forecast result is dropped first.
@@ -174,12 +200,6 @@ export default function EncounterDetailPage(): React.ReactElement {
     void validateEncounter(encounterId);
   };
 
-  const playerForce = useMemo(() => {
-    return findForceById(forces, encounter?.playerForce?.forceId);
-  }, [encounter, forces]);
-  const opponentForce = useMemo(() => {
-    return findForceById(forces, encounter?.opponentForce?.forceId);
-  }, [encounter, forces]);
   const pilotsMissing = usePilotsMissing(playerForce, opponentForce);
   const clearQuickResolveResult = useCallback(
     () => setQuickResolveResult(null),
@@ -205,13 +225,14 @@ export default function EncounterDetailPage(): React.ReactElement {
     if (error)
       return (
         <EncounterLoadError
+          home={home}
           message={error}
           onRetry={() =>
             void loadEncounters().then(() => validateEncounter(encounterId))
           }
         />
       );
-    return <EncounterDetailNotFoundState />;
+    return <EncounterDetailNotFoundState home={home} />;
   }
 
   const canLaunch = validation?.valid === true;
@@ -228,14 +249,14 @@ export default function EncounterDetailPage(): React.ReactElement {
     <PageLayout
       title={encounter.name}
       subtitle={encounterDescription(encounter)}
-      breadcrumbs={buildEncounterBreadcrumbs(encounter.name)}
-      backLink="/gameplay/encounters"
-      backLabel="Back to Encounters"
+      breadcrumbs={buildEncounterBreadcrumbs(encounter.name, ownCampaignId)}
+      {...home}
       data-testid="encounter-detail-page"
       headerContent={
         <EncounterDetailHeaderActions
           encounterStatus={encounter.status}
           gameSessionId={encounter.gameSessionId}
+          battleHref={battles.get(encounter.id)?.href}
           canLaunch={canLaunch}
           isPreparingBattle={quickResolve.isPreparingBattle}
           isBattleLocked={isBattleLocked}
@@ -274,6 +295,7 @@ export default function EncounterDetailPage(): React.ReactElement {
           error={error}
           canLaunch={canLaunch}
           isBattleLocked={isBattleLocked}
+          isContractBattle={isContractBattle}
           rawForceIds={rawForceIds}
           quickResolve={quickResolve}
           quickResolveResult={quickResolveResult}

@@ -1,7 +1,11 @@
 /** A whole recorded battle between computer sides that start out of sight. */
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IGameEvent, IGameUnit } from '@/types/gameplay';
-import type { FogAudience, IFogView } from '@/types/gameplay/FogView';
+import type {
+  FogAudience,
+  FogDetail,
+  IFogView,
+} from '@/types/gameplay/FogView';
 
 import { GameEngine } from '@/engine/GameEngine';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
@@ -105,21 +109,48 @@ function rosterUnit({ id, side }: IAdaptedUnit): IGameUnit {
   };
 }
 
-let recorded: readonly IGameEvent[] | undefined;
-
-/** Two against two, starting further apart than sensors reach. */
-export function fogBattle(): readonly IGameEvent[] {
-  if (recorded) return recorded;
-  const mine = [
+/** Two against two, further apart than sensors reach. */
+const lances = () => ({
+  mine: [
     fighter('blue-1', GameSide.Player, { q: 0, r: 5 }),
     fighter('blue-2', GameSide.Player, { q: 3, r: 5 }),
-  ];
-  const theirs = [
+  ],
+  theirs: [
     fighter('red-1', GameSide.Opponent, { q: 0, r: -5 }),
     fighter('red-2', GameSide.Opponent, { q: -3, r: -5 }),
-  ];
-  recorded = new GameEngine({
+  ],
+});
+
+/** The same two lances in a battle with hidden information, not yet begun. */
+export function hiddenBattle(
+  fogDetail: FogDetail = 'exact',
+  own = 2,
+): InteractiveSession {
+  const { mine: lance, theirs } = lances();
+  const mine = lance.slice(0, own);
+  return new GameEngine({
     seed: 7,
+    grid: GRID,
+    turnLimit: 12,
+    sequencedTurns: true,
+    hidden: { fogOfWar: true, fogDetail, deployRow: hiddenDeployRow(12) },
+  }).createInteractiveSession(
+    mine,
+    theirs,
+    [...mine, ...theirs].map(rosterUnit),
+    {},
+    { id: 'hidden' },
+  );
+}
+
+let recorded: readonly IGameEvent[] | undefined;
+
+/** The recording every test here reads. */
+export function fogBattle(): readonly IGameEvent[] {
+  if (recorded) return recorded;
+  const { mine, theirs } = lances();
+  recorded = new GameEngine({
+    seed: 22,
     grid: GRID,
     turnLimit: 12,
     sequencedTurns: true,

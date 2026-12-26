@@ -61,6 +61,8 @@ export interface IPSRResolutionOptions extends Pick<
   readonly sprintedThisTurn?: boolean;
   /** What the crew's campaign fatigue adds (`pilotingFatigueModifier`). */
   readonly fatigueModifier?: number;
+  /** What a taser's interference adds (`shockPilotingModifier`). */
+  readonly shockModifier?: number;
   readonly pilotingSkill?: number;
   /** False when nobody is awake to roll; the check then fails (`resolvePSR`). */
   readonly pilotConscious?: boolean;
@@ -68,6 +70,8 @@ export interface IPSRResolutionOptions extends Pick<
   readonly cockpitType?: string;
   /** Destroyed sensor slots in the head, for a torso-mounted cockpit. */
   readonly headSensorHits?: number;
+  /** A FrankenMek's legs from different 'Mechs. */
+  readonly unlikeLegsModifier?: number;
   readonly pilotSeatModifier?: number;
   /** The weather's lines, read off the unit (`weatherPilotingModifiers`). */
   readonly weatherModifiers?: ReturnType<typeof weatherPilotingModifiers>;
@@ -106,7 +110,12 @@ export function calculatePSRModifiers(
   const { psr } = input;
   const modifiers: IPSRModifier[] = [];
 
-  if (psr.automaticFailure || psr.fixedTargetNumber !== undefined) {
+  // A lost leg fails without a roll, but the pilot still rolls against the whole
+  // total to avoid a wound (TWGameManager.java:25176).
+  if (
+    (psr.automaticFailure && psr.reasonCode !== PSRTrigger.LegDestroyed) ||
+    psr.fixedTargetNumber !== undefined
+  ) {
     appendAdditionalPSRModifier(psr, modifiers);
     return modifiers;
   }
@@ -129,6 +138,12 @@ export function calculatePSRModifiers(
     'Pilot Fatigue',
     input.fatigueModifier ?? 0,
     'fatigue',
+  );
+  appendModifier(
+    modifiers,
+    'Taser Interference',
+    input.shockModifier ?? 0,
+    'shock',
   );
   appendAdditionalPSRModifier(psr, modifiers);
   appendQuirkModifier(input, modifiers);
@@ -181,6 +196,8 @@ function appendDamageStateModifiers(
   } else if (!useLandingSpecificDamage) {
     appendGyroModifier(input, modifiers);
     modifiers.push(...legPilotingModifiers(input));
+    const unlike = input.unlikeLegsModifier ?? 0;
+    appendModifier(modifiers, 'Unlike legs', unlike, 'leg');
   }
 }
 

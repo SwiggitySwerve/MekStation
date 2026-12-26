@@ -27,7 +27,6 @@ import { selectSlotFromLocation } from '../criticalHitResolution/selection';
 import { createEventBase } from '../gameEvents/base';
 import { appendUnitDestroyedEvent } from '../gameSessionAttackResolutionHelpers';
 import { appendEvent } from '../gameSessionEvents';
-import { passengersOf } from '../gameState/passengerState';
 import { hexNeighbors } from '../hexMath';
 import {
   getMaxMP,
@@ -40,6 +39,7 @@ import { isLargeSupportTank } from '../movement/stacking';
 import { resolveNativeMeleeHitEvents } from '../nativeAttackHitEvents';
 import { directionFromAdjacent } from '../physicalAttacks/displacementValidationCore';
 import { getOffRefusal, type ICargoField } from './cargoOrder';
+import { passengersOf } from './passengers';
 
 type IScene = Pick<ICargoField, 'grid' | 'movementByUnit'> & {
   readonly d6Roller: D6Roller;

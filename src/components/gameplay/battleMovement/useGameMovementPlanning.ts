@@ -11,6 +11,7 @@ import {
   draftedPath,
   unitToFly,
 } from '@/components/gameplay/FlightOrders/flightOrders.model';
+import { useFlightDraft } from '@/components/gameplay/FlightOrders/useFlightDraft';
 import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
 import { composerHoverMovementInfo } from '@/lib/battle-session/planning/movementIntentRoutes.followOn';
 import {
@@ -90,7 +91,7 @@ interface MovementPlanningResult {
    * Layer and pop affordance; they are inert (empty / null) otherwise so the
    * legacy path is untouched.
    */
-  /** The selected unit is an aircraft in flight, moved by flight orders. */
+  /** The selected unit is an aircraft that takes flight orders. */
   readonly flying: boolean;
   readonly composerActive: boolean;
   readonly budgetOptions: readonly IBudgetOption[] | undefined;
@@ -144,9 +145,17 @@ export function useGameMovementPlanning({
     selectedUnitInfo?.side === playerSide &&
     (!session?.currentState.sequencedTurns ||
       selectedUnitId === projectActiveUnitId(session));
-  // An aircraft in flight has no movement range: it takes flight orders.
+  const flightDraft = useGameplaySelector((state) => state.flightOrders);
+  const flier = useMemo(
+    () => unitToFly(session, selectedUnitId, playerSide, flightDraft),
+    [session, selectedUnitId, playerSide, flightDraft],
+  );
+  const flightOrders = useFlightDraft(flier);
+  // It has no movement range, nor does one with a drafted take-off.
   const flying =
-    phase === GamePhase.Movement && isInFlight(selectedUnitState ?? undefined);
+    flier !== null ||
+    (phase === GamePhase.Movement &&
+      isInFlight(selectedUnitState ?? undefined));
   const canProjectMovement =
     !flying &&
     canProjectMovementForSelectedUnit({
@@ -154,11 +163,6 @@ export function useGameMovementPlanning({
       isPlayerControlled,
       selectedUnitState,
     });
-  const flier = useMemo(
-    () => unitToFly(session, selectedUnitId, playerSide),
-    [session, selectedUnitId, playerSide],
-  );
-  const flightOrders = useGameplaySelector((state) => state.flightOrders);
   const plannedMovementForSelected = getPlannedMovementForSelectedUnit(
     plannedMovement,
     selectedUnitId,

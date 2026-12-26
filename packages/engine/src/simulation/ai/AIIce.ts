@@ -27,6 +27,9 @@ import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 import type { IAIUnitState, IMove } from './types';
 
 import { longestWeaponRange } from './AILoadedWeapon';
+import { missionGoalScore } from './AIMissionGoal';
+import { lookingFor } from './MoveAI.scoring';
+import { distanceToEdge, RETREAT_STEP } from './RetreatAI';
 
 type InHex = (at: IHexCoordinate) => boolean;
 
@@ -36,8 +39,6 @@ export const ICE_DETOUR = 6;
 const POINT = 1500;
 /** A landing breaks the ice on 4 or more, a step on a 6. */
 const LANDING = 3;
-
-const MAP_CENTER: IHexCoordinate = { q: 0, r: 0 };
 
 /** Whether ice in the hex breaks over water under what walks or lands on it. */
 function breaksIn(
@@ -101,10 +102,23 @@ function aimOf(
   if (missionGoal && 'hex' in missionGoal)
     return (at) => hexDistance(at, missionGoal.hex) <= CONTROL_RADIUS;
   const targets =
-    enemies.length > 0 ? enemies.map(({ position }) => position) : [MAP_CENTER];
+    enemies.length > 0
+      ? enemies.map(({ position }) => position)
+      : [lookingFor(unit)];
   const range = Math.max(1, longestWeaponRange(unit));
   return (at) =>
     !isThin(at) && targets.some((target) => hexDistance(at, target) <= range);
+}
+
+/** What the unit scores for a hex by the straight distance to its goal. */
+function straightScore(
+  { isRetreating, missionGoal, retreatTargetEdge }: IAIUnitState,
+  at: IHexCoordinate,
+  { config }: IHexGrid,
+): number {
+  return isRetreating && retreatTargetEdge
+    ? -RETREAT_STEP * distanceToEdge(at, retreatTargetEdge, config.radius)
+    : missionGoalScore(missionGoal, at);
 }
 
 /** What a move costs for the ice on this board. */
@@ -120,6 +134,10 @@ export interface IIceCost {
  * worth. `waysTo` measures that for every hex. Less than nothing for a move
  * that leads there, so a unit follows the shore to the land round the ice. One
  * that no way leads there keeps to the land; one without any moves freely.
+ *
+ * For a unit on its way out over a map edge, `missionGoalScore` counts that
+ * same way already, so only the ice a move enters is added. A retreat and a
+ * point score the straight distance, which the way takes the place of.
  */
 export function iceCosts(
   unit: IAIUnitState,
@@ -129,8 +147,15 @@ export function iceCosts(
   waysTo: (goal: InHex) => ReadonlyMap<string, { readonly cost: number }>,
 ): (move: IMove) => IIceCost {
   const start = coordToKey(unit.position);
+  const { isRetreating, missionGoal } = unit;
+  const wayIsScored =
+    !isRetreating &&
+    missionGoal !== undefined &&
+    'edge' in missionGoal &&
+    missionGoal.way?.has(start) === true;
   let ways = waysTo(aimOf(unit, grid, enemies, isThin));
-  if (!ways.has(start)) ways = waysTo((at) => !isThin(at));
+  const leadsThere = ways.has(start);
+  if (!leadsThere) ways = waysTo((at) => !isThin(at));
   const ahead = ways.get(start)?.cost;
   return ({ destination, movementType, path }) => {
     const entered =
@@ -140,9 +165,16 @@ export function iceCosts(
           : 0
         : (path?.slice(1).filter(isThin).length ?? 0);
     if (ahead === undefined) return { cost: 0, onIce: false };
-    const left = ways.get(coordToKey(destination))?.cost ?? ahead;
+    const left = wayIsScored
+      ? ahead
+      : (ways.get(coordToKey(destination))?.cost ?? ahead);
+    const straight =
+      leadsThere && !wayIsScored
+        ? straightScore(unit, destination, grid) -
+          straightScore(unit, unit.position, grid)
+        : 0;
     return {
-      cost: POINT * (ICE_DETOUR * entered + left - ahead),
+      cost: POINT * (ICE_DETOUR * entered + left - ahead) + straight,
       onIce: entered > 0,
     };
   };

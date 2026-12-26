@@ -80,6 +80,53 @@ function readPilot(
   };
 }
 
+/** The stored campaign `payload` with what its record does not hold. */
+function saveOf(
+  db: Database.Database,
+  payload: string,
+  outcomes: ICampaignBattleSave['outcomes'],
+): ICampaignBattleSave {
+  const record = JSON.parse(payload) as SerializedCampaign;
+  const { campaignId } = record;
+  return {
+    record,
+    outcomes,
+    pilots: (record.body.rosterProjection?.pilots ?? []).flatMap(
+      ({ pilotId }) => readPilot(db, campaignId, pilotId) ?? [],
+    ),
+    designs: Object.fromEntries(
+      DESIGN_TABLES.map((table) => [
+        table,
+        db
+          .prepare(`SELECT * FROM ${table} WHERE campaign_id = ?`)
+          .all(campaignId) as Row[],
+      ]),
+    ),
+    journalRevision:
+      (db
+        .prepare(
+          `SELECT stream_revision FROM event_journal_stream_heads
+            WHERE stream_type = 'campaign' AND stream_id = ? AND branch_id = 'root'`,
+        )
+        .pluck()
+        .get(campaignId) as number | undefined) ?? 0,
+  };
+}
+
+/** The campaign as it is stored now; null without a readable row. */
+export function campaignSaveNow(
+  db: Database.Database,
+  campaignId: string,
+): ICampaignBattleSave | null {
+  const payload = db
+    .prepare(
+      'SELECT payload FROM campaigns WHERE id = ? AND json_valid(payload)',
+    )
+    .pluck()
+    .get(campaignId) as string | undefined;
+  return payload === undefined ? null : saveOf(db, payload, []);
+}
+
 /**
  * Called before `next` replaces the campaign's row, in the same transaction:
  * keeps the row when `next` counts a battle it did not. A Solo workspace
@@ -112,30 +159,7 @@ export function keepSaveBeforeBattle(
       ) ?? [],
   );
   if (outcomes.length === 0 || findSoloWorkspace(db, campaignId)) return;
-  const record = JSON.parse(row.payload) as SerializedCampaign;
-  const save: ICampaignBattleSave = {
-    record,
-    outcomes,
-    pilots: (record.body.rosterProjection?.pilots ?? []).flatMap(
-      ({ pilotId }) => readPilot(db, campaignId, pilotId) ?? [],
-    ),
-    designs: Object.fromEntries(
-      DESIGN_TABLES.map((table) => [
-        table,
-        db
-          .prepare(`SELECT * FROM ${table} WHERE campaign_id = ?`)
-          .all(campaignId) as Row[],
-      ]),
-    ),
-    journalRevision:
-      (db
-        .prepare(
-          `SELECT stream_revision FROM event_journal_stream_heads
-            WHERE stream_type = 'campaign' AND stream_id = ? AND branch_id = 'root'`,
-        )
-        .pluck()
-        .get(campaignId) as number | undefined) ?? 0,
-  };
+  const save = saveOf(db, row.payload, outcomes);
   db.prepare(
     `INSERT OR REPLACE INTO campaign_battle_saves
        (campaign_id, version, battle_ids, save) VALUES (?, ?, ?, ?)`,

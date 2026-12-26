@@ -109,7 +109,8 @@ those of side 3 and up yet.
 
 ## Homing rounds
 
-- An Arrow IV fires homing rounds from their own bins; the order says which
+- An Arrow IV fires homing rounds, and a Long Tom, Sniper or Thumper Copperhead
+  rounds, from their own bins; the order says which
   rounds it takes. The number is always 4
   (`ArtilleryWeaponDistantHomingHandler.java`, `ComputeToHit.java`).
 - The round follows an enemy unit that TAG marked this turn within 8 hexes of
@@ -120,15 +121,44 @@ those of side 3 and up yet.
 - TAG has no phase of its own here and resolves first in the weapon phase, so
   homing rounds resolve in the weapon phase too, after TAG: the direct shot in
   the phase it is fired, the indirect one in the turn it lands.
-- A hit does the full damage in one group, on the side that faces the gun.
+- A hit does the full damage in one group, on the side that faces the gun; a
+  Copperhead does 10 less than the gun's shell (15, 10 and 5).
   Everyone else in the aimed hex takes 5, a missed target there too, and woods 10.
 - Homing rounds do not count for adjusted fire.
 - Cluster rounds of the Arrow IV have the damage and the blast of the standard
-  round (`AreaEffectHelper.java:553-600, 885-900`) and are fired as such.
+  round and are drawn as such; only infantry outside a building takes them as in
+  the open (`AreaEffectHelper.java:553-600, 885-900`).
 - The computer fires TAG beside its guns while a friend has homing rounds, or one
   comes down this turn. Units with homing rounds choose last, and count a round
   by the odds of the mark, half of that when it lands later (`AITagMarks.ts`).
   These weights are ours.
+
+## Special rounds
+
+- The order names the round, and the gun draws it only from the bins that hold
+  it (`rounds.ts`). Number, flight, drift and adjusted fire are those of a
+  standard shell. At a unit in the air and from Artillery Support there are only
+  standard shells.
+- A FASCAM round lays conventional mines in the one hex where it lands, as
+  strong as the gun's shell: 25, 20 and 15. They add to the mines there, up to 30. It hurts nobody and clears no mines
+  (`ArtilleryWeaponDistantFireHandler.java:459-468`,
+  `MinefieldManager.java:190-222`). MegaMek also has Arrow IV FASCAM rounds;
+  the catalog does not.
+- A smoke round, of a tube or an Arrow IV, lays heavy smoke over the hex where
+  it lands and the six around it. It hurts nobody and clears no mines
+  (`TWGameManager.java:7164-7195`). What the smoke does then is in
+  `../hexFire.RULES.md`.
+- A cluster round of a tube does 5 less than the standard shell, 20, 15 and 10,
+  and 10, 5 and 1 in the next hex. Infantry outside a building takes it as in
+  the open, whatever the ground (`AreaEffectHelper.java:573-592, 885-897`).
+- A flechette round counts dice: 4 of the Long Tom, 2 of the Sniper, 1 of the
+  Thumper, less 2, 1 and 1 in the next hex. A platoon takes them doubled, and
+  then as from any blast. A wheeled or hover vehicle rolls for its motive system
+  and takes nothing else. A support vehicle with a BAR under 5 takes their
+  number as points, only in the hex that is hit. All other units and buildings
+  take nothing; woods and ice take the number doubled
+  (`AreaEffectHelper.java:593-673, 899-920`, `TWGameManager.java:32141`).
+- The computer fires only standard and homing rounds.
 
 ## Mines
 
@@ -137,5 +167,4 @@ A shell that lands on a minefield clears it on 10 or more, after its damage
 the hex it lands in counts. Homing rounds clear nothing, and neither do our
 bombs: MegaMek's fuel-air bombs do, which do not exist here.
 
-Limits. The catalog has no Copperhead round. Aircraft do not fire artillery. Nobody can aim at mines on purpose. Advanced scatter and
-special rounds other than the standard one do not exist here.
+Limits. A flechette round spares support aircraft on the ground with a BAR under 5, and patchwork armor. Aircraft do not fire artillery. Nobody can aim at mines on purpose. Advanced scatter does not exist here.

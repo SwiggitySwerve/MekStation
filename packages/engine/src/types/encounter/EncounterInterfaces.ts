@@ -149,6 +149,8 @@ export interface IMapConfiguration {
   readonly radius: number;
   /** Terrain preset */
   readonly terrain: TerrainPreset;
+  /** Another map of the same terrain. Absent: the first map of that terrain. */
+  readonly mapNumber?: number;
   /** Player deployment zone (edge hexes) */
   readonly playerDeploymentZone: 'north' | 'south' | 'east' | 'west';
   /** Opponent deployment zone (opposite of player) */
@@ -165,6 +167,11 @@ export interface IMapConfiguration {
    * everyone starts on the map. An update sends all of them, or `null` for none.
    */
   readonly arrivals?: Readonly<Record<string, number>> | null;
+  /**
+   * The slots of either force whose aircraft start on the ground. Absent: they
+   * all start in the air. An update sends all of them, or `null` for none.
+   */
+  readonly onGround?: readonly string[] | null;
   /**
    * The vehicle each unit starts in, both by their slot in the same force.
    * Absent: everyone starts on the map. An update sends all of them, or `null`
@@ -460,8 +467,10 @@ export function validateEncounter(
     if (vc.type === VictoryConditionType.Custom && !vc.description?.trim()) {
       errors.push('Describe the custom objective');
     }
+    // A convoy gets away or it does not (`battleSetup` gives it no limit).
     if (
       vc.type === VictoryConditionType.Mission &&
+      vc.mission?.kind !== 'convoy' &&
       !encounter.victoryConditions.some(
         ({ type }) => type === VictoryConditionType.TurnLimit,
       )

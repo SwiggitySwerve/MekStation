@@ -24,6 +24,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import type { SideKnowledge } from './knowledge';
 
 import { minefieldFor } from '../hiddenMinefields';
+import { withKnownMarks } from './marks';
 import { knownRosterUnit, lostUnitState, seenUnitState } from './unitView';
 import { ViewCopy } from './viewCopy';
 
@@ -43,6 +44,9 @@ const STATE_KEYS = {
   sideOrder: 'open',
   rangedRules: 'open',
   ecmLineEndsOnly: 'open',
+  coreC3UnderEcm: 'open',
+  coreProbeSmoke: 'open',
+  coreProbeEcm: 'open',
   probesSeeThroughWoods: 'open',
   ghostTargets: 'open',
   gameId: 'open',
@@ -108,6 +112,7 @@ const OPENING_KEYS = {
   wholeTorsoLoss: 'open',
   meleeDamageOnce: 'open',
   minesMetOnTheWay: 'open',
+  badAirGetsIn: 'open',
   movementHeatWaits: 'open',
   directResolution: 'open',
   hexTerrain: 'open',
@@ -205,9 +210,10 @@ function seenPassenger(
 }
 
 function knownPassengers(
-  { session, contacts }: IFogViewSource,
+  { session, audience, contacts }: IFogViewSource,
   own: ReadonlySet<string>,
   entries: ReadonlyMap<string, IGameUnit>,
+  sides: readonly GameSide[],
 ): IGameState['passengers'] {
   const { passengers, units } = session.currentState;
   const known = Object.entries(passengers ?? {}).flatMap(
@@ -229,7 +235,17 @@ function knownPassengers(
         : [];
     },
   );
-  return orLeftOut(Object.fromEntries(known));
+  return orLeftOut(
+    Object.fromEntries(
+      known.map(([id, passenger]) => {
+        const unit = withKnownMarks(passenger.unit, audience, sides);
+        return [
+          id,
+          unit === passenger.unit ? passenger : { ...passenger, unit },
+        ];
+      }),
+    ),
+  );
 }
 
 /** The networks with a member of the audience's own, for its own eyes. */
@@ -242,7 +258,7 @@ function ownNetworks(
       network.members.every((member) => own.has(member.entityId)),
     ),
   );
-  return known && { ...networks, networks: known };
+  return known && { networks: known };
 }
 
 /** The entries whose key the table calls `open`. */
@@ -339,12 +355,13 @@ export function buildFogView(
     ),
   );
   const entries = new Map(session.units.map((unit) => [unit.id, unit]));
+  const sides = battleSides(state.units);
   const units: Record<string, IUnitGameState> = {};
   for (const [id, unit] of Object.entries(state.units)) {
     const shown = own.has(id)
       ? unit
       : unitOnBoard(unit, entries.get(id), contacts[id]);
-    if (shown) units[id] = shown;
+    if (shown) units[id] = withKnownMarks(shown, audience, sides);
   }
   // One that boarded out of sight leaves its mark: without it, all would know.
   for (const [id, { unit }] of Object.entries(state.passengers ?? {})) {
@@ -380,7 +397,7 @@ export function buildFogView(
         Object.entries(state.minefields ?? {}).flatMap(([key, field]) => {
           const known = minefieldFor(field, {
             audience,
-            sides: battleSides(state.units),
+            sides,
           });
           return known ? [[key, known]] : [];
         }),
@@ -401,7 +418,7 @@ export function buildFogView(
           ),
         ),
       ),
-      passengers: knownPassengers(source, own, entries),
+      passengers: knownPassengers(source, own, entries, sides),
       demolitionCharges: orLeftOut(
         (state.demolitionCharges ?? []).filter(({ side }) => side === audience),
       ),

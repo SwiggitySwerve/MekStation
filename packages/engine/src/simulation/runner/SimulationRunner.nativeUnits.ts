@@ -37,6 +37,7 @@ import {
   resolveNativeAttackHitEvents,
 } from '@/utils/gameplay/nativeAttackHitEvents';
 import { withBattleQuirks } from '@/utils/gameplay/quirkModifiers';
+import { isTandemChargeBin } from '@/utils/gameplay/tandemCharge';
 import { entryAt, itemAt } from '@/utils/indexed';
 
 import type { IWeapon } from '../ai/types';
@@ -203,10 +204,11 @@ export function tryResolveNativeRunnerHit(
     targetId: options.targetId,
     weaponId: options.weaponId,
     weaponData,
-    // Armor-piercing and anti-armor rounds do their own thing to the target,
-    // so the hit must know which bin they came from.
+    // Armor-piercing, anti-armor and tandem-charge rounds do their own thing
+    // to the target, so the hit must know which bin they came from.
     ...((isArmorPiercingBin(options.roundBin) ||
-      isAntiArmorBin(options.roundBin)) && {
+      isAntiArmorBin(options.roundBin) ||
+      isTandemChargeBin(options.roundBin)) && {
       ammoBinId: options.roundBin?.binId,
     }),
     targetState,

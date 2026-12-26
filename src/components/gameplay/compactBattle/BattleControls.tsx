@@ -335,6 +335,7 @@ export function BattleControls({
         {commitHost && (
           <div
             data-map-fit-inset
+            data-round-commit
             className={styles.directCommit}
             ref={commitHost}
           />

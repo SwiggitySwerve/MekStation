@@ -24,8 +24,9 @@ import type {
   GmCombatRewindCommitResult,
   IGmRewindPoint,
 } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
-import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+import type { GameSide, IGameEvent } from '@/types/gameplay';
 
+import { battlePlace } from '@/components/gameplay/battleLog/rewindLogRow';
 import { Button, Input, Select } from '@/components/ui';
 import { GmCombatRewindNotSentError } from '@/lib/multiplayer/client/commitGmCombatRewind';
 import { trapFocus } from '@/utils/accessibility';
@@ -35,7 +36,7 @@ import type {
   IGmRewindArm,
 } from './gmRewindPreviewPhrasing';
 
-import { rewindPointPlace, rewindPointTurns } from './gmRewindPointLabels';
+import { rewindPointTurns } from './gmRewindPointLabels';
 import { RewindPreviewBody } from './GmRewindPreviewDialog.body';
 import {
   describeCommitUnknown,
@@ -63,6 +64,8 @@ export interface GmRewindPreviewDialogProps {
   readonly points: readonly IGmRewindPoint[];
   /** The battle's events, for the words of each point. */
   readonly events: readonly IGameEvent[];
+  /** What this match calls its sides. */
+  readonly sideNames: Readonly<Partial<Record<GameSide, string>>>;
   /** Asks for the effect of going back to another point. Commits nothing. */
   readonly onChoosePoint: (revision: number) => void;
   /** Asks the server again. Commits nothing - the recovery after a refusal. */
@@ -111,6 +114,7 @@ export function GmRewindPreviewDialog({
   outcome,
   points,
   events,
+  sideNames,
   onChoosePoint,
   onRetryPreview,
   onConfirmRewind,
@@ -148,11 +152,15 @@ export function GmRewindPreviewDialog({
   const [chosen, setChosen] = useState<number | null>(null);
   const target =
     points.find(({ revision }) => revision === chosen) ?? points.at(-1);
+  const choosePoint = (revision: number): void => {
+    setChosen(revision);
+    onChoosePoint(revision);
+  };
   const previewed =
     outcome?.kind === 'preview'
       ? points.find(({ revision }) => revision === outcome.targetRevision)
       : undefined;
-  const place = previewed ? rewindPointPlace(previewed) : 'an earlier point';
+  const place = previewed ? battlePlace(previewed) : 'an earlier point';
   const turns = useMemo(
     () => rewindPointTurns(points, events),
     [points, events],
@@ -321,11 +329,7 @@ export function GmRewindPreviewDialog({
               data-testid="gm-rewind-point"
               value={target.revision}
               disabled={committing}
-              onChange={(event) => {
-                const revision = Number(event.target.value);
-                setChosen(revision);
-                onChoosePoint(revision);
-              }}
+              onChange={(event) => choosePoint(Number(event.target.value))}
             >
               {turns.map((turn) => (
                 <optgroup key={turn.label} label={turn.label}>
@@ -358,6 +362,10 @@ export function GmRewindPreviewDialog({
               descriptionId={descriptionId}
               outcome={outcome}
               place={place}
+              points={points}
+              events={events}
+              sideNames={sideNames}
+              onChoosePoint={choosePoint}
             />
           )}
 

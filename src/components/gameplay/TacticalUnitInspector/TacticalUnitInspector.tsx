@@ -26,9 +26,10 @@ import {
   type UseUnitInspectorProjectionOptions,
 } from '@/hooks/gameplay/useUnitInspectorProjection';
 import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
-import { passengerStatusLines } from '@/utils/gameplay/gameState/passengerState';
+import { passengerStatusLines } from '@/utils/gameplay/transport/passengers';
 
 import { FoggedContactPanel } from '../FoggedContactPanel';
+import { ShockSigns } from '../ShockSigns';
 import { smallUnitKind, SmallUnitStatus } from '../SmallUnitStatus';
 import { FriendlyView } from './TacticalUnitInspectorFriendlyView';
 import { RedactedView, TargetView } from './TacticalUnitInspectorTargetViews';
@@ -126,6 +127,14 @@ export function TacticalUnitInspector({
         ]
       : [];
 
+  // The log of an open battle tells everyone what a taser did. In a hidden one
+  // these signs are for exact intel only.
+  const shockSigns = projection.kind === 'target' &&
+    (projection.isExact ||
+      (projection.name !== null && !session.config.fogOfWar)) && (
+      <ShockSigns unit={state} />
+    );
+
   return (
     <div
       className={`bg-surface-base h-full overflow-y-auto ${className}`}
@@ -139,6 +148,7 @@ export function TacticalUnitInspector({
           projection={projection}
           smallUnit={smallUnit}
           statusLines={statusLines}
+          shockSigns={shockSigns}
         />
       )}
       {projection.kind === 'redacted' && <RedactedView />}

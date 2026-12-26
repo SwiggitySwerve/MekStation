@@ -31,7 +31,7 @@ import {
 import { deliveryDateFrom, rollTransitUnits } from './deliveryTime';
 import { noSearcherAdvice, partSearchers } from './partSearchers';
 import { IMPOSSIBLE } from './planetaryModifiers';
-import { searchModifiers, searchPlaces } from './searchPlaces';
+import { searchModifiers, searchPlaces, sendsByDistance } from './searchPlaces';
 import {
   batchId,
   findRequest,
@@ -44,11 +44,14 @@ const ARMOR_POINTS_PER_TON = 16;
 
 /**
  * How many of an order's units one roll gets. A part or a suit is one. Armor
- * and ammunition go by the ton, as MekHQ buys them. Anything else counted in
+ * points and ammunition go by the ton, and what a refit buys in lots by the lot
+ * (Refit.java:1273-1290). Anything else counted in
  * points or heads (structure, troopers, suit armor, rounds of no catalog
  * ammunition) takes one roll for all of it.
  */
-function unitsPerRoll({ partId, quantity }: IAcquisitionRequest): number {
+function unitsPerRoll(request: IAcquisitionRequest): number {
+  const { partId, quantity } = request;
+  if (request.unitsPerRoll) return request.unitsPerRoll;
   const id = partIdFor(partId);
   const kind = supplyKindOf(id);
   if (kind === 'component' || isSuit(id)) return 1;
@@ -135,12 +138,8 @@ export function searchForParts(
     place: ISupplyPlanet | undefined,
     request: IAcquisitionRequest,
   ) => searchModifiers(campaign, place, request, date);
-  // A planet is named, and sends by its own distance, once the campaign
-  // searches by jumps; an older save keeps its delivery rule and report.
   const byDistance = (place: ISupplyPlanet | undefined) =>
-    place && (place.jumps > 0 || options.partSearchJumps !== undefined)
-      ? place
-      : undefined;
+    place && sendsByDistance(options, place) ? place : undefined;
 
   const open = new Map(due.map((request) => [request.id, request]));
   const tried = new Set<string>();

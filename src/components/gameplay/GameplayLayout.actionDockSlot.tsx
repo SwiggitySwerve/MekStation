@@ -14,6 +14,8 @@ import type {
 import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterfaces';
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
+import { useGameplaySelector } from '@/stores/useGameplayStore';
+
 import { ActionBar } from './ActionBar';
 import {
   AttackIntentComposer,
@@ -22,7 +24,8 @@ import {
 import { BattleOutlet, useBattleSurface } from './compactBattle/BattleSurface';
 import { GmToolsLink } from './compactBattle/GmToolsLink';
 import { FlightOrders } from './FlightOrders/FlightOrders';
-import { unitToFly } from './FlightOrders/flightOrders.model';
+import { unitToFly, unitToMove } from './FlightOrders/flightOrders.model';
+import { TakeOffButtons } from './FlightOrders/RunwayOrders';
 import { WithdrawalTrailingActions } from './GameplayLayout.sections';
 import {
   MovementIntentComposer,
@@ -94,12 +97,20 @@ export function GameplayActionDockSlot({
   readonly pendingUnitCount?: number;
 }): React.ReactElement {
   const surface = useBattleSurface();
+  const draft = useGameplaySelector((state) => state.flightOrders);
   // An aircraft in flight takes flight orders where the composer stands.
   const board = serverBattle?.source ?? interactiveSession;
   const flier =
     board && isPlayerTurn && !(surface && shellMode === 'gm')
-      ? unitToFly(board.getSession(), selectedUnit?.id, playerSide)
+      ? unitToFly(board.getSession(), selectedUnit?.id, playerSide, draft)
       : null;
+  const mover =
+    board && isPlayerTurn && !flier && !(surface && shellMode === 'gm')
+      ? unitToMove(board.getSession(), selectedUnit?.id, playerSide)
+      : null;
+  const takeOffOrder = (
+    <TakeOffButtons unit={mover} disabled={commandGate?.available === false} />
+  );
   const flightOrders =
     board && flier ? (
       <FlightOrders
@@ -123,6 +134,7 @@ export function GameplayActionDockSlot({
           <MovementIntentComposer context={composerDockContext} />
         )}
         {flightOrders}
+        {takeOffOrder}
         {attackComposerContext?.active && !surface?.shooting && (
           <AttackIntentComposer context={attackComposerContext} />
         )}
@@ -151,6 +163,7 @@ export function GameplayActionDockSlot({
       : actionContext;
   return (
     <>
+      {takeOffOrder}
       <TacticalActionDock
         ctx={ctx}
         shellMode={shellMode}

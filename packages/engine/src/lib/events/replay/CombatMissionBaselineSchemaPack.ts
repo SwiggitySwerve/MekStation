@@ -42,6 +42,7 @@ export type CombatMissionEventType =
   | GameEventType.TerrainChanged
   | GameEventType.MinefieldChanged
   | GameEventType.EmpMinefieldEffectApplied
+  | GameEventType.UnitShocked
   | GameEventType.RetreatTriggered
   | GameEventType.UnitRetreated
   | GameEventType.ArrivalHexChosen
@@ -236,11 +237,36 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
       source: z.literal('minefield'),
     })
     .strict(),
+  [GameEventType.UnitShocked]: z
+    .object({
+      unitId: z.string(),
+      sourceUnitId: z.string(),
+      source: z.enum(['mech-taser', 'battle-armor-taser', 'discharge-armor']),
+      roll: finiteNumber,
+      modifier: finiteNumber.optional(),
+      effect: z.enum([
+        'none',
+        'interference',
+        'shutdown',
+        'trooper-lost',
+        'feedback',
+      ]),
+      turns: finiteNumber.optional(),
+      penalty: finiteNumber.optional(),
+      heat: z.literal(true).optional(),
+      location: z.string().optional(),
+    })
+    .strict(),
   [GameEventType.RetreatTriggered]: z
     .object({
       unitId: z.string(),
       edge: mapEdgeSchema,
-      reason: z.enum(['crippled', 'structural_threshold', 'vital_crit']),
+      reason: z.enum([
+        'crippled',
+        'air_support_over',
+        'structural_threshold',
+        'vital_crit',
+      ]),
     })
     .strict(),
   [GameEventType.UnitRetreated]: z

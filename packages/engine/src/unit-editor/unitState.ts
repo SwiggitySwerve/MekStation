@@ -330,6 +330,10 @@ export interface UnitActions extends UnitEquipmentActions {
   setFrankenMek: (frankenMek: boolean) => void;
   /** Set the tonnage of the 'Mech a location came from. */
   setFrankenDonorTonnage: (location: MechLocation, tonnage: number) => void;
+  setFrankenStructureType: (
+    location: MechLocation,
+    type: InternalStructureType,
+  ) => void;
 
   // Mode switching (for transforming units)
   /** Set LAM operating mode (only applies to LAM configuration) */

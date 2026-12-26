@@ -42,6 +42,7 @@ import type { UnitSliceSetFn } from './unitSliceTypes';
 
 import {
   createChassisActions,
+  frankenMekOffPatch,
   type ChassisActions,
 } from './useUnitStructureStore.chassis';
 import {
@@ -211,8 +212,8 @@ export function createStructureSlice(
         );
 
         return modifiedPatch({
+          ...frankenMekOffPatch(state),
           internalStructureType: type,
-          frankenStructure: undefined,
           equipment,
         });
       }),

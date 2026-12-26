@@ -37,7 +37,7 @@ export async function seedIdentity(
   expect(response.status(), await response.text()).toBe(201);
 }
 
-/** A new force that takes the roster's `unitIndex`-th unit. */
+/** A new force that takes the `unitIndex`-th unit left in the main force. */
 async function addForce(
   page: Page,
   campaignId: string,
@@ -47,7 +47,11 @@ async function addForce(
   await page.goto(`/gameplay/campaigns/${campaignId}/forces`);
   await page.getByLabel('New Force Name').fill(name);
   await page.getByRole('button', { name: 'Add Force' }).click();
-  const unitForce = page.locator('[data-testid^="unit-force-"]').nth(unitIndex);
+  // The main force comes first on the page.
+  const listed = page.locator('[data-testid^="unit-force-"]').nth(unitIndex);
+  const unitForce = page.getByTestId(
+    (await listed.getAttribute('data-testid'))!,
+  );
   await unitForce.selectOption({ label: name });
   await expect(unitForce).toBeEnabled();
 }
@@ -114,7 +118,7 @@ export async function startCoopMissionCampaign(
   const missionsPath = launchPath.replace(/\/missions\/.*/, '/missions');
   await addSecondForce(host, campaignId);
   if (ally)
-    await addForce(host, campaignId, 'Third Lance', savedDesign ? 3 : 1);
+    await addForce(host, campaignId, 'Third Lance', savedDesign ? 2 : 0);
 
   await seedIdentity(request, 'Mission Host', HOST_PASSWORD);
   const roomCode = await hostSession(host, campaignId);

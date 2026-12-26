@@ -26,6 +26,8 @@ import {
   rosterUnitSchema,
 } from '@/types/campaign/campaignSyncSchemas';
 import { sharedRulesIntentSchema } from '@/types/campaign/SharedBattleRules';
+import { TerrainPreset } from '@/types/encounter';
+import { mapNumberSchema } from '@/types/gameplay/BattleLimits';
 import {
   AIMED_LOCATIONS,
   CALLED_SHOTS_DIRECTIONS,
@@ -34,12 +36,14 @@ import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { PHYSICAL_ORDER_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { bombLoadShape } from '@/types/gameplay/GameSessionHexAttackEvents';
+import { ARTILLERY_ROUNDS } from '@/types/gameplay/GameSessionHexAttackEvents';
 import {
   MOVEMENT_STATE_ORDERS,
   UNIT_ORDERS,
 } from '@/types/gameplay/GameSessionMovementEvents';
 import { gmCorrectionOrderSchema } from '@/types/gameplay/GmCorrectionSchema';
 import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
+import { encounterMissionSchema } from '@/utils/gameplay/objectives/missionCondition';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
@@ -237,7 +241,7 @@ export const UnitOrderIntentSchema = z.object({
     .optional(),
 });
 
-/** The flight orders of an aircraft in the air (`IAircraftOrders`). */
+/** The flight, take-off or landing orders of an aircraft (`IAircraftOrders`). */
 export const FlyIntentSchema = z.object({
   kind: z.literal('Fly'),
   unitId: z.string().min(1),
@@ -267,6 +271,8 @@ export const FlyIntentSchema = z.object({
       leaveForGood: z.literal(true).optional(),
       bombs: bombLoad.strict().optional(),
       bayBombs: bombLoad.strict().optional(),
+      takeOff: z.enum(['runway', 'vertical']).optional(),
+      landing: z.enum(['runway', 'vertical']).optional(),
     })
     .strict(),
 });
@@ -333,6 +339,8 @@ export const HexAttackIntentSchema = z.object({
   weaponIds: z.array(z.string().min(1)).min(1),
   /** Artillery fires rounds that follow a TAG mark. */
   homing: z.literal(true).optional(),
+  /** Artillery fires this special round. */
+  round: z.enum(ARTILLERY_ROUNDS).optional(),
   /** The enemy such a round follows if several are marked. */
   homingTargetId: z.string().min(1).optional(),
   /** Artillery bursts at this enemy, which flies over the hex. */
@@ -752,8 +760,38 @@ export type ICampaignParticipationPayload = z.infer<
   typeof CampaignParticipationPayloadSchema
 >;
 
-/** The words for the ground the host chose; a board name has up to 100. */
-const missionGroundWordsSchema = z.string().min(1).max(120).optional();
+const percentSchema = z.number().int().min(0).max(100);
+
+/** What the host chose for the battle, for the others to read. */
+const missionHostChoicesShape = {
+  /** The words for the ground; a board name has up to 100. */
+  ground: z.string().min(1).max(120).optional(),
+  /**
+   * The battle other forces arrive later in, and how many have rolled. The rest
+   * depends on who commands: a guest cannot read the pilots that decide it.
+   */
+  later: z
+    .object({
+      battleId: z.string().min(1),
+      rolled: z.number().int().nonnegative(),
+      /** Turns the commander's Strategy takes off. */
+      sooner: z.number().int().nonnegative(),
+      /** How each force's roll can end, by force. */
+      chances: z.record(
+        z.string().min(1),
+        z.object({
+          onTime: percentSchema,
+          late: percentSchema,
+          caught: percentSchema,
+          turnedBack: percentSchema,
+        }),
+      ),
+    })
+    .optional(),
+};
+export type MissionHostChoices = z.infer<
+  z.ZodObject<typeof missionHostChoicesShape>
+>;
 
 export const CampaignParticipationSchema = z.object({
   kind: z.literal('CampaignParticipation'),
@@ -764,8 +802,8 @@ export const CampaignParticipationSchema = z.object({
   forPlayerId: z.string().min(1).optional(),
   /** Sent on opening the page: keeps the pick that already stands. */
   asDefault: z.boolean().optional(),
-  /** Counts only from the host, with their own pick. */
-  ground: missionGroundWordsSchema,
+  // These count only from the host, with their own pick.
+  ...missionHostChoicesShape,
   participation: CampaignParticipationPayloadSchema,
 });
 
@@ -836,6 +874,18 @@ export function isCampaignClientMessage(
 }
 
 /**
+ * Where the last rewind of a battle led: the turn and phase it goes on from,
+ * and when the game master went back, which also tells two rewinds apart. The
+ * same for every viewer, so it says nothing about hidden units.
+ */
+const WentBackToSchema = z.object({
+  turn: z.number().int().nonnegative(),
+  phase: z.enum(GamePhase),
+  at: tsSchema,
+});
+export type IWentBackTo = z.infer<typeof WentBackToSchema>;
+
+/**
  * ReplayStart / ReplayChunk / ReplayEnd — the replay stream the server
  * sends right after a successful `SessionJoin`. The chunked shape lets
  * us stream large match histories without a single megabyte payload.
@@ -871,6 +921,8 @@ const ReplayStartSchema = z.object({
    * The server stamps this marker after the viewer publication guard.
    */
   replacesStream: z.literal(true).optional(),
+  /** Present once the battle was rewound. An older page ignores it. */
+  wentBackTo: WentBackToSchema.optional(),
 });
 export type IReplayStart = z.infer<typeof ReplayStartSchema>;
 
@@ -1097,10 +1149,17 @@ export const LobbyUpdatedSchema = z.object({
   seats: z.array(MatchSeatSchema),
   status: z.enum(MATCH_STATUSES),
   hostPlayerId: z.string().min(1),
+  /** Who hosted first. Absent while the host role has never moved. */
+  firstHostPlayerId: z.string().min(1).optional(),
   /** What the host set up. Absent after the launch and from older servers. */
   match: z
     .object({
       mapRadius: z.number(),
+      /** The ready-made terrain it is fought on; absent on open ground. */
+      terrain: z.enum(TerrainPreset).optional(),
+      mapNumber: mapNumberSchema.optional(),
+      /** What it is about, when that puts a road on the map. */
+      mission: encounterMissionSchema.optional(),
       /** What decides the battle, in the words the battle uses. */
       goal: z.string(),
       /** The battle rules the host changed, by name. */
@@ -1265,8 +1324,8 @@ const CampaignParticipationMessageSchema = z.object({
   ts: tsSchema,
   playerId: z.string().min(1),
   role: CampaignSyncRoleSchema,
-  /** On the host's pick only. */
-  ground: missionGroundWordsSchema,
+  // On the host's pick only.
+  ...missionHostChoicesShape,
   participation: CampaignParticipationPayloadSchema,
 });
 
@@ -1349,6 +1408,8 @@ export type IServerMessage = z.infer<typeof ServerMessageSchema>;
  */
 export const HEARTBEAT_INTERVAL_MS = 20_000;
 export const HEARTBEAT_TIMEOUT_MS = 60_000;
+/** A socket that has not opened after this long is given up for a new one. */
+export const SOCKET_OPEN_TIMEOUT_MS = 10_000;
 
 /**
  * Reconnect waits: they double up to the steady pace of RECONNECT_MAX_MS.

@@ -16,6 +16,7 @@ import {
   normalizedConversionMode,
 } from '../movement/runtimeConversionMode';
 import { destroyedSensorSlots } from '../sensorDamage';
+import { shockPilotingModifier } from '../tasers';
 import { groundUnder, type IRollGround } from './ground';
 import { weatherPilotingModifiers } from './weatherModifiers';
 
@@ -36,11 +37,13 @@ type IPsrUnitModifierInputs = Required<
     | 'pilotConscious'
     | 'gyroType'
     | 'cockpitType'
+    | 'unlikeLegsModifier'
     | 'headSensorHits'
     | 'pilotSeatModifier'
     | 'weatherModifiers'
     | 'sprintedThisTurn'
     | 'fatigueModifier'
+    | 'shockModifier'
     | 'groundModifier'
   >;
 
@@ -102,10 +105,14 @@ export function buildPsrUnitModifierInputs(
     gyroType: state.gyroType ?? unit?.gyroType,
     unitType: state.unitType ?? unit?.unitType,
     cockpitType: state.cockpitType,
+    unlikeLegsModifier: state.unlikeLegsModifier,
     ...(state.crewType ? { pilotSeatModifier: pilotSeatModifier(state) } : {}),
     ...(state.sprintedThisTurn ? { sprintedThisTurn: true } : {}),
     ...(state.crewFatigue
       ? { fatigueModifier: pilotingFatigueModifier(state) }
+      : {}),
+    ...(shockPilotingModifier(state)
+      ? { shockModifier: shockPilotingModifier(state) }
       : {}),
     ...(state.cockpitType !== undefined
       ? { headSensorHits: destroyedSensorSlots(state, 'head') }

@@ -29,7 +29,7 @@ const UNIT_FIELDS = {
   playedBy: 'public',
   // The usual start hexes are known to all, and so is the ground.
   startHex: 'public',
-  // Whoever knows where a vehicle starts knows who is in it; without this the
+  // Tells who rides where, also for a vehicle still on its way. Without it the
   // passengers would stand on the map and move the others along the row.
   aboard: 'public',
   pilotSpas: 'public',
@@ -78,6 +78,7 @@ const UNIT_FIELDS = {
   startAboard: 'owner',
   activeMASC: 'owner',
   activeProbes: 'owner',
+  mineDispensers: 'owner',
   activeSupercharger: 'owner',
   ammoConstruction: 'owner',
   apolloWeaponIds: 'owner',
@@ -105,6 +106,9 @@ const UNIT_FIELDS = {
   nonFusionEngine: 'owner',
   hasIndustrialTSM: 'owner',
   standsWithoutHeat: 'owner',
+  structureTypeByLocation: 'owner',
+  unlikeLegsModifier: 'owner',
+  airSeal: 'owner',
   hasMASC: 'owner',
   hasStealthArmor: 'owner',
   hasBlueShield: 'owner',
@@ -150,6 +154,7 @@ const VEHICLE_FIELDS = {
   altitude: 'public',
   engineType: 'owner',
   armoredMotiveSystem: 'owner',
+  thinArmor: 'owner',
   criticalAvailability: 'owner',
   hasCase: 'owner',
 } as const satisfies Record<keyof VehicleInit, Audience>;

@@ -13,6 +13,7 @@ import type {
   IOwnPicks,
   ISeatTimedOut,
   IServerMessage,
+  IWentBackTo,
 } from '@/types/multiplayer/Protocol';
 
 import { connect } from '@/lib/multiplayer/client';
@@ -30,6 +31,11 @@ import type {
   IMultiplayerError,
   MultiplayerStatus,
 } from './useMultiplayerSession';
+
+import {
+  createStreamReplacedHandler,
+  IntentNoticeKind,
+} from './multiplayerNotices';
 
 /**
  * Cap the consumer-facing `events` tail so a long match doesn't unbound
@@ -53,6 +59,7 @@ interface MultiplayerSetters {
     SetStateAction<TacticalLifecycleProjectionSignal | null>
   >;
   readonly setStatus: Dispatch<SetStateAction<MultiplayerStatus>>;
+  readonly setWentBackTo: Dispatch<SetStateAction<IWentBackTo | null>>;
 }
 
 interface ConnectionOptions extends MultiplayerSetters {
@@ -84,6 +91,7 @@ export function resetMultiplayerConnectionState(
     | 'setPausedInfo'
     | 'setProjectionSignal'
     | 'setStatus'
+    | 'setWentBackTo'
   >,
 ): void {
   setters.setStatus('connecting');
@@ -102,6 +110,7 @@ export function resetMultiplayerConnectionState(
     recoveringFromGap: false,
   });
   setters.setMirrorLog([]);
+  setters.setWentBackTo(null);
 }
 
 /**
@@ -160,6 +169,9 @@ export function connectMultiplayerSession(
   const unsubLifecycle = client.on('lifecycle', () => {
     params.setClientLifecycle(client.lifecycle());
   });
+  const unsubWentBack = client.on('wentBackTo', (to) =>
+    params.setWentBackTo(to as IWentBackTo),
+  );
   const unsubStreamReplaced = client.on(
     'streamReplaced',
     createStreamReplacedHandler({
@@ -175,52 +187,11 @@ export function connectMultiplayerSession(
     unsubClose();
     unsubReconnect();
     unsubLifecycle();
+    unsubWentBack();
     unsubStreamReplaced();
     const ownsConnection = params.clientRef.current === client;
     closeClient(params.clientRef, client);
     if (ownsConnection) useGameplayStore.getState().resetLocalMatchStatus();
-  };
-}
-
-/**
- * Local-only discriminator for the non-fatal intent notice channel. The
- * server never sends it: a server `Error` frame leaves `kind` unset and
- * is always a refusal; only the client's own handling (a rewind, a host
- * change) marks an informational notice.
- */
-export enum IntentNoticeKind {
-  Rejection = 'rejection',
-  PendingOrdersCleared = 'pending-orders-cleared',
-  /** Another player, or this one, took over as host. */
-  HostChanged = 'host-changed',
-}
-
-/** Shown when a committed rewind dropped commands still awaiting an answer. */
-export const PENDING_ORDERS_CLEARED_NOTICE =
-  'Match rewound. Pending orders were cleared. Check the current turn before submitting again.';
-
-/**
- * A replace-stream replay (a committed GM rewind) voids every event the
- * mirror was built from; the replayed events that follow replace it.
- * The client also drops unanswered commands issued against the voided
- * stream, and the player is told only when at least one was dropped.
- */
-export function createStreamReplacedHandler(context: {
-  readonly mirrorReplacement: { pending: boolean };
-  readonly setIntentError: MultiplayerSetters['setIntentError'];
-}): (payload: unknown) => void {
-  return (payload) => {
-    context.mirrorReplacement.pending = true;
-    const cleared =
-      typeof payload === 'object' && payload !== null
-        ? Reflect.get(payload, 'clearedPendingIntentCount')
-        : undefined;
-    if (typeof cleared === 'number' && cleared > 0) {
-      context.setIntentError({
-        kind: IntentNoticeKind.PendingOrdersCleared,
-        reason: PENDING_ORDERS_CLEARED_NOTICE,
-      });
-    }
   };
 }
 

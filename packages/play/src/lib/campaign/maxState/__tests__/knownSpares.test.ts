@@ -60,6 +60,17 @@ it('leaves an old save as it is and still knows the names', async () => {
   expect(sparesOf(old(fresh))).toEqual(fresh.newPrice!.spares);
 });
 
+it('knows the armor of a save whose names came without it', async () => {
+  const { armor: _, ...spares } = fresh.newPrice!.spares!;
+  const saved = JSON.parse(
+    JSON.stringify({ ...fresh, newPrice: { ...fresh.newPrice!, spares } }),
+  ) as IUnitMaxState;
+  expect(sparesOf(saved)).toEqual(spares);
+  expect(await load(saved)).toBeUndefined();
+  expect(saved.newPrice!.spares).toEqual(spares);
+  expect(sparesOf(saved)).toEqual(fresh.newPrice!.spares);
+});
+
 it('writes no names when the load corrects something else', async () => {
   const next = await load(old(fresh, 1));
   expect(next!.newPrice!.cBills).toBe(fresh.newPrice!.cBills);

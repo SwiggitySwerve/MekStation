@@ -380,7 +380,7 @@ function runInteractiveSessionWeaponAI(
     ) {
       continue;
     }
-    if (unit.layingCharges) {
+    if (unit.layingCharges || unit.minelaying === 'laid') {
       setSession(lockAttack(session, unitId));
       continue;
     }

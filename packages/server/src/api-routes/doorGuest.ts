@@ -15,10 +15,14 @@ interface IAsker {
 }
 
 /** The campaign a door guest asks from; undefined for this computer's own. */
-function guestCampaign(req: IAsker): string | undefined {
+export function guestCampaign(req: IAsker): string | undefined {
   const value = req.headers[DOOR_GUEST_HEADER];
   return value === undefined ? undefined : decodeURIComponent(String(value));
 }
+
+/** Whether a friend at the home door asks, not this computer. */
+export const isDoorGuest = (req: IAsker): boolean =>
+  guestCampaign(req) !== undefined;
 
 /**
  * Which encounters this asker may read, by id: a door guest only the ones the

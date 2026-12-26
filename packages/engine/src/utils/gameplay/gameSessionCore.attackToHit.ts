@@ -5,6 +5,7 @@ import {
   type IToHitModifier,
   type IWeaponAttack,
 } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { itemAt } from '@/utils/indexed';
 
 import type {
@@ -24,6 +25,7 @@ import { buildC3TargetingOptions } from './combatProjection.conditions';
 import { boardNarcPodModifiers, paysForSpotting } from './designatorMarkers';
 import { isTagShot } from './gameSessionAttackResolution.designators';
 import { isGroundToGroundGameAttack } from './groundToGround';
+import { directMortarModifiers } from './indirectFire';
 import { loadedSemiGuided } from './indirectFireSemiGuided';
 import {
   strictestApplicableMinimumRange,
@@ -42,7 +44,7 @@ import {
 import { modifiersEqual, rangedTargetNumber } from './toHit/aggregation';
 import { calculateVolleyToHit } from './toHit/c3';
 import { calculateEnhancedImagingTerrainModifier } from './toHit/environmentModifiers';
-import { probeWoodsRelief } from './toHit/probeRelief';
+import { probeRelief } from './toHit/probeRelief';
 import { applySemiGuidedTag } from './toHit/semiGuidedTagModifiers';
 import { sessionCombatState } from './unitRosterTypes';
 
@@ -56,7 +58,7 @@ function buildSemiGuidedTagContext(
   return {
     isSemiGuided:
       isSemiGuidedLRM(primaryWeapon.ammoType ?? '') ||
-      loadedSemiGuided(participants.attackerUnit.ammoState, {
+      loadedSemiGuided(usableAmmo(participants.attackerUnit), {
         id: primaryWeapon.weaponId,
         name: primaryWeapon.weaponName,
       }),
@@ -65,6 +67,7 @@ function buildSemiGuidedTagContext(
       indirectFireResolution?.permitted === true &&
       indirectFireResolution.isIndirect,
     indirectFirePenalty: indirectFireResolution?.toHitPenalty ?? 0,
+    isBlindLob: indirectFireResolution?.basis === 'blind',
   };
 }
 
@@ -129,6 +132,14 @@ function buildBaseToHit(
   );
   const shotModifiers = [
     ...(flightModifier ? [flightModifier] : []),
+    ...directMortarModifiers(
+      primaryWeapon && {
+        id: primaryWeapon.weaponId,
+        name: primaryWeapon.weaponName,
+      },
+      indirectFireResolution?.permitted === true &&
+        indirectFireResolution.isIndirect,
+    ),
     ...(primaryWeapon
       ? boardNarcPodModifiers(
           context.session.currentState.units,
@@ -236,17 +247,22 @@ function addTerrainModifiers(
   context: IDeclareAttackContext,
   { attackerUnit, targetUnit }: IAttackParticipants,
 ): void {
-  const probeRelief = probeWoodsRelief({
+  const { indirectFireResolution } = context;
+  const relief = probeRelief({
     state: context.session.currentState,
     attackerId: context.attackerId,
     targetId: context.targetId,
     interveningEffects: context.interveningTerrainEffects,
+    ...(indirectFireResolution?.permitted &&
+      indirectFireResolution.isIndirect && {
+        lineFrom: indirectFireResolution.spotterId,
+      }),
     targetTerrain: airborneTerrainFeaturesFromSession(
       context.session,
       targetUnit.position,
     ),
   });
-  if (probeRelief) modifiers.push(probeRelief);
+  modifiers.push(...relief);
 
   modifiers.push(
     ...interveningTerrainModifiers(context.interveningTerrainEffects),

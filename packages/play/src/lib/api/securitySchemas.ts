@@ -10,6 +10,7 @@ import { CUSTOM_OBJECTIVE_MAX_LENGTH, TerrainPreset } from '@/types/encounter';
 import {
   battleRadiusSchema,
   battleTurnLimitSchema,
+  mapNumberSchema,
 } from '@/types/gameplay/BattleLimits';
 import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
@@ -131,6 +132,7 @@ const MatchConfigSchema = z
   .object({
     mapRadius: battleRadiusSchema,
     terrain: z.enum(TerrainPreset).optional(),
+    mapNumber: mapNumberSchema.optional(),
     board: importedBoardSchema.optional(),
     turnLimit: battleTurnLimitSchema(1),
     crippleThreshold: z.number().int().min(1).max(100).optional(),
@@ -351,6 +353,8 @@ export const CreateCoopMissionMatchBodySchema =
               .max(Number.MAX_SAFE_INTEGER),
           })
           .strict(),
+        /** The host lets the other forces of this battle arrive later. */
+        forcesArriveLater: z.literal(true).optional(),
         contributions: z
           .array(
             z

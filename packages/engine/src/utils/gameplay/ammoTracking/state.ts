@@ -222,9 +222,40 @@ export function hasBinFor(
   );
 }
 
+/**
+ * Missiles that come loose, counted one by one, for any standard rack of their
+ * family: `srm-inferno`, `lrm-fragmentation`.
+ */
+const LOOSE_MISSILES = /^(lrm|srm)-(?:fragmentation|inferno|tandem-charge)$/;
+
+/** The family of rack that fires the bin's loose missiles, `LRM` or `SRM`. */
+export function looseMissiles(
+  bin: Pick<IAmmoSlotState, 'weaponType'>,
+): string | undefined {
+  return LOOSE_MISSILES.exec(
+    normalizeAmmoWeaponType(bin.weaponType),
+  )?.[1]?.toUpperCase();
+}
+
 /** Loose inferno missiles, counted one by one, for any standard SRM rack. */
-export function isInfernoBin(bin: Pick<IAmmoSlotState, 'weaponType'>): boolean {
+export function isLooseInfernoBin(
+  bin: Pick<IAmmoSlotState, 'weaponType'>,
+): boolean {
   return normalizeAmmoWeaponType(bin.weaponType) === 'srm-inferno';
+}
+
+/** A coolant pod, which no weapon draws from (`coolantPods.ts`). */
+export function isCoolantPodBin(
+  bin: Pick<IAmmoSlotState, 'weaponType'>,
+): boolean {
+  return bin.weaponType.includes('coolant-pod');
+}
+
+/** Whether the bin holds infernos, loose or for one size of rack. */
+export function isInfernoBin(
+  bin: Pick<IAmmoSlotState, 'weaponType' | 'munition'>,
+): boolean {
+  return bin.munition === 'inferno' || isLooseInfernoBin(bin);
 }
 
 export type AtmRound = 'he' | 'er' | 'iiw' | 'imp';
@@ -242,10 +273,13 @@ export function atmRound(
   return round?.toLowerCase() as AtmRound | undefined;
 }
 
-/** Tubes of a standard SRM launcher; a Streak launcher fires no infernos. */
-function srmTubes(weaponType: string): number | undefined {
-  const tubes = /^SRM:(\d+)$/.exec(ammunitionTypeOf(weaponType).group)?.[1];
-  return tubes === undefined ? undefined : Number(tubes);
+/**
+ * Tubes of a standard launcher of this family; a Streak launcher fires none of
+ * the loose missiles.
+ */
+function tubesOf(family: string, weaponType: string): number | undefined {
+  const [type, tubes] = ammunitionTypeOf(weaponType).group.split(':');
+  return type === family && tubes ? Number(tubes) : undefined;
 }
 
 /** What one round of a weapon takes from this bin: a missile for each tube. */
@@ -253,7 +287,8 @@ function takenPerRound(
   bin: Pick<IAmmoSlotState, 'weaponType'>,
   weaponType: string,
 ): number {
-  return isInfernoBin(bin) ? (srmTubes(weaponType) ?? 1) : 1;
+  const family = looseMissiles(bin);
+  return family ? (tubesOf(family, weaponType) ?? 1) : 1;
 }
 
 /** Rounds a weapon can still fire from a bin; a part of a salvo is none. */
@@ -284,8 +319,8 @@ export function heldRound(binType: string): string | undefined {
 
 /** Whether the bin's ammunition fits the weapon. */
 function isSameAmmunition(weaponType: string, binType: string): boolean {
-  if (isInfernoBin({ weaponType: binType }))
-    return srmTubes(weaponType) !== undefined;
+  const family = looseMissiles({ weaponType: binType });
+  if (family) return tubesOf(family, weaponType) !== undefined;
   const a = ammunitionTypeOf(weaponType);
   const b = ammunitionTypeOf(binType);
   const held = heldRound(binType);
@@ -461,4 +496,22 @@ export function binsFeedingWeapon(
 ): readonly IAmmoSlotState[] {
   const byId = binsFor(ammoState, weapon.id, weapon.id);
   return byId.length > 0 ? byId : binsFor(ammoState, weapon.name);
+}
+
+/** Whether the bin this weapon would draw from now holds such rounds. */
+export function drawsMunition(
+  ammoState: Readonly<Record<string, IAmmoSlotState>> | undefined,
+  weapon: { readonly id: string; readonly name?: string },
+  munition: NonNullable<IAmmoSlotState['munition']>,
+): boolean {
+  // The bin it draws from is one of these, so most units need no search.
+  if (
+    !ammoState ||
+    !Object.values(ammoState).some((bin) => bin.munition === munition)
+  )
+    return false;
+  return (
+    findAvailableAmmoBin(ammoState, weapon.name ?? weapon.id, weapon.id)
+      ?.munition === munition
+  );
 }
