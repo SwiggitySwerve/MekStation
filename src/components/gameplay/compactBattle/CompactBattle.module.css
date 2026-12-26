@@ -294,11 +294,11 @@
   --targets-space: 6.25rem;
 }
 /* The open forces list unfolds over that corner: the key stands beside it. */
-.battle[data-panel='team'] .field [data-testid='map-paint-key'] {
+.battle[data-panel='team'] .field [data-paint-key] {
   --forces-space: calc(var(--unit-name-width) + 4px);
 }
 @container battle (orientation: landscape) {
-  .battle[data-panel='team'] .field [data-testid='map-paint-key'] {
+  .battle[data-panel='team'] .field [data-paint-key] {
     --forces-space: calc(var(--unit-name-width) + 50px);
   }
 }
@@ -1641,7 +1641,7 @@ section.panel[data-battle-panel='roster'] {
     gap: 3px 9px;
     padding: 4px;
   }
-  .battle[data-panel='log'] [data-battle-result] > * {
+  .battle[data-panel='log'] [data-battle-result] > :where(h2, p, a) {
     margin-top: 0;
     line-height: 1.2;
   }
@@ -1883,7 +1883,7 @@ section.panel[data-battle-panel='roster'] {
   .battle[data-panel='roster'] .serviceNotice > [data-battle-result] {
     padding: 4px;
   }
-  .battle[data-panel='roster'] [data-battle-result] > * {
+  .battle[data-panel='roster'] [data-battle-result] > :where(h2, p, a) {
     margin-top: 2px;
     line-height: 1.2;
   }

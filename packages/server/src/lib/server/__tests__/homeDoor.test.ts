@@ -1273,9 +1273,25 @@ describe('Allow on the home network', () => {
         })
       ).ok,
     ).toBe(true);
-    expect(
-      (await send(port, 'GET', '/door/wait', { Cookie: a.Cookie })).status,
-    ).toBe(403);
+    // Only the browser that asked learns the host's answer.
+    const [told, other] = await Promise.all([
+      send(port, 'GET', a.wait, { Cookie: a.Cookie }),
+      send(port, 'GET', a.wait, {
+        Cookie: `${b.Cookie.split('; ')[0]}; ${a.Cookie.split('; ')[1]}`,
+      }),
+    ]);
+    expect(told.status).toBe(403);
+    expect(told.body).toContain('<h1>The Host Declined</h1>');
+    expect(other.status).toBe(403);
+    expect(other.body).toContain('<h1>Request Unavailable</h1>');
+    // Nor does a MekStation that sends the browser's ticket without its proof.
+    const checks = a.Cookie.split('; ')
+      .map((pair) => pair.split('=')[1]!)
+      .map((value) => post('check', { ticket: value }));
+    for (const reply of await Promise.all(checks)) {
+      expect(reply.status).toBe(403);
+      expect(reply.body).not.toContain('declined');
+    }
     expect(
       (
         await send(
@@ -1295,6 +1311,10 @@ describe('Allow on the home network', () => {
     expect(status().requests!.length).toBeLessThanOrEqual(8);
     jest.spyOn(Date, 'now').mockReturnValue(Date.now() + DEVICE_REQUEST_MS);
     expect(status().requests).toEqual([]);
+    // The answer is kept no longer than the request would have been.
+    const late = await send(port, 'GET', a.wait, { Cookie: a.Cookie });
+    expect(late.status).toBe(403);
+    expect(late.body).toContain('<h1>Request Unavailable</h1>');
     expect(
       (await door.decide(matchId, { action: 'allow', requestId: b.requestId }))
         .ok,
@@ -1418,6 +1438,49 @@ describe('Allow on the home network', () => {
     expect((await identity(port, replacement)).playerId).toBe(playerId);
   });
 
+  it('lets a device whose seat was moved into a later lobby as a new player, but not back into the battle', async () => {
+    const first = await ask('Robin');
+    await door.decide(matchId, {
+      action: 'allow',
+      requestId: first.requestId,
+    });
+    const old = cookies(
+      await send(port, 'GET', first.wait, { Cookie: first.Cookie }),
+    );
+    const { playerId } = await identity(port, old);
+    await getDefaultMatchStore().updateMatchMeta(matchId, {
+      status: 'active',
+      roomCode: null,
+      seats: warmReconnectMeta.seats?.map((s, i) =>
+        i === 1 ? { ...s, occupant: { playerId, displayName: 'Robin' } } : s,
+      ),
+    });
+    const next = await ask('Phone');
+    await expect(
+      door.decide(matchId, {
+        action: 'allow',
+        requestId: next.requestId,
+        playerId,
+      }),
+    ).resolves.toEqual({ ok: true });
+    expect(status().devices).toHaveLength(2);
+    // The old device needs the host again to come back to this battle.
+    await ask('Robin', first.Cookie);
+
+    const later = { matchId: 'match-2', roomCode: 'DEF567' };
+    await getDefaultMatchStore().createMatch({
+      ...warmReconnectMeta,
+      ...later,
+      status: 'lobby',
+    });
+    await door.open({ address: LOOPBACK.address, ...later });
+    ({ port } = new URL(status().url) as never);
+    const joined = await post('ask', { name: 'Robin' }, first.Cookie);
+    expect(status().requests).toEqual([]);
+    const lobby = cookies(joined);
+    expect((await identity(port, lobby)).playerId).not.toBe(playerId);
+  });
+
   it('checks a fresh signature bound to the name, home address and game before remembering a MekStation', async () => {
     const { publicKey, privateKey } = generateKeyPairSync('ed25519');
     const key = publicKey
@@ -1479,6 +1542,17 @@ describe('Allow on the home network', () => {
     const another = await signRequest();
     expect((await post('request', another)).status).toBe(303);
     expect(status().requests).toEqual([]);
+
+    const [{ deviceId }] = status().devices!;
+    await door.decide(matchId, { action: 'forget', deviceId });
+    const asked = await post('request', await signRequest());
+    const [{ requestId }] = status().requests!;
+    await door.decide(matchId, { action: 'decline', requestId });
+    const declined = await post('check', {
+      ticket: JSON.parse(asked.body).ticket,
+    });
+    expect(declined.status).toBe(403);
+    expect(JSON.parse(declined.body)).toEqual({ declined: true });
   });
 });
 

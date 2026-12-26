@@ -17,7 +17,10 @@ import {
 } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { LAUNCH_WAITS_FOR_DISCONNECTED } from '../lobby/lobbyPresence';
+import {
+  LAUNCH_WAITS_FOR_DISCONNECTED,
+  SEAT_PLAYER_IS_BACK,
+} from '../lobby/lobbyPresence';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 
 const MATCH_ID = 'match-lobby-presence';
@@ -222,6 +225,38 @@ describe('lobby presence', () => {
     await lobby.join('pid_friend');
     await launch();
     expect(await status()).toBe('active');
+    await lobby.host.closeMatch();
+  });
+
+  it('frees the seat of a player who is gone, but not of one who just came back', async () => {
+    const lobby = await open();
+    const free = () =>
+      lobby.host.handleIntent({
+        kind: 'Intent',
+        matchId: MATCH_ID,
+        ts: nowIso(),
+        playerId: 'pid_host',
+        intent: { kind: 'SetHumanSlot', slotId: 'bravo-1' },
+      });
+    const seat = async () =>
+      (await lobby.store.getMatchMeta(MATCH_ID)).seats?.find(
+        ({ slotId }) => slotId === 'bravo-1',
+      );
+    await lobby.drop(lobby.friendSocket);
+    // The host pressed Free Seat while the page still said Disconnected.
+    const back = await lobby.join('pid_friend');
+    expect(await free()).toEqual([
+      expect.objectContaining({ kind: 'Error', reason: SEAT_PLAYER_IS_BACK }),
+    ]);
+    expect((await seat())?.occupant?.playerId).toBe('pid_friend');
+
+    await lobby.drop(back);
+    await free();
+    expect(await seat()).toMatchObject({
+      kind: 'human',
+      occupant: null,
+      ready: false,
+    });
     await lobby.host.closeMatch();
   });
 

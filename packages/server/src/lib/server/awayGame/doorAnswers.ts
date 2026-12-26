@@ -53,6 +53,9 @@ export const waitingSchema = z.object({
   word: text.regex(/^[a-zA-Z]{1,32}$/),
 });
 
+/** With a 403: the host pressed Decline, for the ticket that was sent. */
+export const declinedSchema = z.object({ declined: z.literal(true) });
+
 export type IDoorChallenge = z.infer<typeof challengeSchema>;
 export type IDoorWaiting = z.infer<typeof waitingSchema>;
 

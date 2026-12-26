@@ -36,7 +36,7 @@
   top: max(var(--edge), env(safe-area-inset-top));
   left: max(var(--edge), env(safe-area-inset-left));
 }
-.lens [role='status'] {
+.lens [data-fullscreen-refused] {
   position: absolute;
   top: 0;
   left: 46px;
@@ -367,7 +367,7 @@ section.flyout[data-battle-panel] {
   [data-shooting]:not([data-panel]) .parents {
     flex-direction: row-reverse;
   }
-  [data-shooting]:not([data-panel]) .lens [role='status'] {
+  [data-shooting]:not([data-panel]) .lens [data-fullscreen-refused] {
     top: 46px;
     left: 0;
   }

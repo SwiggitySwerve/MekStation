@@ -275,6 +275,7 @@
       "patterns": [
         "/e2e/intel-tier-projection",
         "/e2e/networked-command-proof",
+        "/e2e/phone-map",
         "/e2e/tactical-map"
       ],
       "proofTests": [

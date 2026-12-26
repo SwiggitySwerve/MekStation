@@ -1134,6 +1134,7 @@ describe('hosted planner geometry', () => {
         .mockImplementation(
           (() => canvas) as unknown as HTMLCanvasElement['getContext'],
         );
+      const cells = buildMovementBands(range, unit.position);
       const { container, getAllByTestId } = render(
         <BattleSurface.Provider value={surface}>
           <svg>
@@ -1141,8 +1142,9 @@ describe('hosted planner geometry', () => {
               compactTabletop
               tokens={units}
               interaction={interaction}
+              movementBands={cells}
             >
-              <MovementBands cells={buildMovementBands(range, unit.position)} />
+              <MovementBands cells={cells} />
               <MapHeadingPlates
                 tokens={units}
                 moving={new Map()}
