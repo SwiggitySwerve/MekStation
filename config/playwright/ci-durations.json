@@ -25,7 +25,7 @@
     "campaign-economy-browser.spec.ts": 6068,
     "campaign-lifecycle-sw-vary.spec.ts": 1692,
     "campaign-long-browser-signoff.spec.ts": 3603,
-    "campaign-organic-contract.spec.ts": 40000,
+    "campaign-organic-contract.spec.ts": 45000,
     "campaign-pending-write-adoption.spec.ts": 60424,
     "campaign-recovery-file.spec.ts": 8000,
     "campaign-solo-custom-journey.spec.ts": 12227,
