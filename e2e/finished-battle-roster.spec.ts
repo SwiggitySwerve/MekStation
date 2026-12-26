@@ -359,6 +359,9 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
       await expect(panel.getByTestId('inspector-unit-name')).toContainText(
         'Marauder',
       );
+      await expect(
+        panel.getByText('Overall Armor', { exact: true }),
+      ).toBeVisible();
       await expect(panel.getByTestId('inspector-damage-band')).toBeVisible();
       await expect(panel.getByTestId('inspector-damage-band')).toHaveText(
         'Lightly Damaged',

@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import type { IMatchEvent } from './play-box-record';
 
+import { recordedSheetCells } from '../scripts/e2e/play-box-sheets';
 import { openBattleRoster } from './helpers/battleRail';
 import { plotGroundRoute } from './helpers/interactiveQuickSkirmish';
 import {
@@ -134,21 +135,16 @@ export async function verifySheets(
   pointer: boolean,
   combat: boolean,
 ) {
-  const units = rows[0].payload.units as {
-    id: string;
-    armorByLocation: Record<string, number>;
-    structureByLocation: Record<string, number>;
-  }[];
-  const ids = units.map((unit) => unit.id);
-  expect(new Set(ids).size).toBe(6);
+  const expected = recordedSheetCells(rows);
+  const ids = Object.keys(expected);
+  expect(ids).toHaveLength(6);
   const views = await Promise.all(
     players.map((p) => readRoster(p, ids, pointer)),
   );
   expect(views).toHaveLength(3);
   for (const view of views) expect(Object.keys(view)).toEqual(ids);
   expect(views[1]).toEqual(views[0]);
-  for (const unit of units) {
-    const { id } = unit;
+  for (const id of ids) {
     const history = rows.filter((e) => e.payload?.unitId === id);
     const destroyed = history.some((e) => e.type === 'unit_destroyed');
     for (const view of views)
@@ -166,23 +162,10 @@ export async function verifySheets(
       )?.payload.newTotal ?? 0;
     for (const sheet of sheets) {
       expect(sheet).toContain('heat-value=' + heat);
-      for (const [kind, initial] of [
-        ['armor', unit.armorByLocation],
-        ['structure', unit.structureByLocation],
-      ] as const) {
-        for (const [location, points] of Object.entries(initial)) {
-          const last = history.findLast(
-            (e) =>
-              e.type === 'damage_applied' && e.payload.location === location,
-          );
-          const left = last?.payload[kind + 'Remaining'] ?? points;
-          const key = 'location-' + kind + '-' + location + '=';
-          const cell = sheet.find((line) => line.startsWith(key));
-          expect(cell?.slice(key.length).split('/')[0], id + ' ' + key).toBe(
-            String(left),
-          );
-        }
-      }
+      const cells = sheet
+        .filter((line) => line.startsWith('location-'))
+        .map((line) => line.split('/')[0]);
+      expect(cells, id).toEqual(expected[id]);
     }
   }
   console.log('PROOF roster, damage and heat', views);

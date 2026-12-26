@@ -17,11 +17,11 @@ const TARGET_BAND_LABEL: Record<string, string> = {
 };
 
 const TARGET_BAND_COLOR: Record<string, string> = {
-  pristine: 'text-green-600',
-  'lightly-damaged': 'text-green-700',
-  'moderately-damaged': 'text-amber-600',
-  'heavily-damaged': 'text-orange-600',
-  crippled: 'text-red-600',
+  pristine: 'text-tactical-success',
+  'lightly-damaged': 'text-tactical-success',
+  'moderately-damaged': 'text-tactical-primary',
+  'heavily-damaged': 'text-tactical-opposing',
+  crippled: 'text-tactical-danger',
 };
 
 function TargetHeader({
@@ -57,12 +57,23 @@ function TargetHeader({
 
 function DamageBandRow({
   projection,
+  smallUnit,
 }: {
   readonly projection: TargetProjection;
+  readonly smallUnit: boolean;
 }): React.ReactElement {
+  // The band measures total armor, or surviving troopers for infantry.
+  // A silhouette must not identify the unit family through this label.
+  const label = !projection.name
+    ? 'Condition'
+    : smallUnit
+      ? projection.isExact
+        ? 'Trooper Strength'
+        : 'Condition'
+      : 'Overall Armor';
   return (
     <InfoRow
-      label="Damage"
+      label={label}
       testId="inspector-damage-band"
       valueClassName={`font-medium ${TARGET_BAND_COLOR[projection.damageBand] ?? 'text-text-theme-primary'}`}
     >
@@ -144,7 +155,7 @@ export function TargetView({
     <div className="flex flex-col gap-2 p-3" data-testid="inspector-target">
       <TargetHeader projection={projection} />
       {shockSigns}
-      <DamageBandRow projection={projection} />
+      <DamageBandRow projection={projection} smallUnit={!!smallUnit} />
       {smallUnit ? (
         projection.isExact && smallUnit
       ) : (
