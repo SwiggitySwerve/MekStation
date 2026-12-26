@@ -718,6 +718,52 @@ section.panel[data-battle-panel='orders'] {
     max-height: min(50cqh, var(--panel-room));
   }
 }
+/* Keep an expanded decision beside the map on desktop and below it on tall
+   phones. A floating panel would cover the zoom controls or the units.
+   With the decision closed the field remains the only in-flow child. */
+@media (min-width: 960px) {
+  .battle[data-panel='details'] {
+    flex-direction: row;
+  }
+}
+.panel[data-battle-panel='details']:has(
+    [data-testid='declare-result'][open],
+    [data-testid='concede-button'][aria-expanded='true']
+  ) {
+  @container battle (width >= 960px) {
+    position: relative;
+    order: -1;
+    flex: none;
+    left: auto;
+    bottom: auto;
+    align-self: flex-end;
+    margin: var(--panel-top) var(--edge) var(--panel-bottom) var(--panel-left);
+  }
+  /* Leave both columns of map tools clear on short landscape screens. */
+  @container battle (480px <= width < 960px) {
+    right: var(--panel-right);
+    margin-inline: auto;
+  }
+  @container battle (width < 480px) and (height >= 800px) {
+    position: relative;
+    flex: none;
+    width: auto;
+    left: auto;
+    bottom: auto;
+    margin: 0 var(--panel-right) max(var(--edge), env(safe-area-inset-bottom))
+      var(--panel-left);
+    /* Keep the map key and the two rows of orders below the camera. */
+    max-height: min(
+      var(--panel-room),
+      58cqh,
+      calc(
+        100cqh - max(var(--edge), env(safe-area-inset-top)) - 2 *
+          max(var(--edge), env(safe-area-inset-bottom)) - 7 * var(--tool-step) -
+          8px
+      )
+    );
+  }
+}
 .panel[data-battle-panel='team'] {
   width: 15.5rem;
 }
