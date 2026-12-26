@@ -5,6 +5,7 @@ import { LogSign } from '@/components/ui/Log';
 import { LOG_KINDS } from '@/components/ui/LogKind';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 
+import { COMMAND_RETURNED_TEXT } from '../EventLogDisplay.conditionText';
 import { RollText } from '../RollText';
 import {
   EXTRA_SIDE_LOOKS,
@@ -15,6 +16,7 @@ import {
 
 interface ISign {
   readonly icon: AppIconName;
+  readonly caption?: boolean;
   readonly className?: string;
   /** Where the word is the standard one, as a pattern matching just the word. */
   readonly when?: string;
@@ -103,7 +105,7 @@ const OPENING_SIGNS: Readonly<Record<string, ISign>> = {
   destroyed: { icon: 'destroyed', className: DANGER },
   'Critical hit!': { icon: 'criticals', className: DANGER },
   'Game ended': { icon: 'game-over' },
-  'Forces deployed': { icon: 'force', className: MOVE },
+  'Forces deployed': { icon: 'force', className: MOVE, caption: true },
   'Shot down': { icon: 'intercepted', className: MOVE },
   'Shut down': { icon: 'power', className: WARNING },
   'Started up': { icon: 'power', className: GOOD },
@@ -310,6 +312,9 @@ export function openingSign(
   const rest = text
     .slice(word.length)
     .replace(/^(?:[:,]| ·| at(?= -?\d))? /, '');
+  if (text === COMMAND_RETURNED_TEXT) {
+    return { icon: 'sign-in', className: GOOD, word, rest };
+  }
   return { ...OPENING_SIGNS[word], word, rest };
 }
 

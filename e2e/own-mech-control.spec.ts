@@ -224,7 +224,7 @@ test('each player commands their own unit and the host can take over', async ({
     await picture(dana, info, 'propose-to-concede');
     await dana.getByTestId('concede-button-confirm').click();
     await expect(
-      dana.getByText('You want to concede. Waiting for Bea.'),
+      dana.getByText('You want to concede. Waiting for Bea’s vote.'),
     ).toBeVisible({ timeout: 20_000 });
     await expect(bea.getByText('Dana wants to concede.')).toBeVisible();
     await expect(cal.getByText(/want(s)? to concede/)).toHaveCount(0);
@@ -349,7 +349,9 @@ test('each player commands their own unit and the host can take over', async ({
     await expect(asked).toContainText('Dana chose the computer.');
     await picture(dana, info, 'waiting-for-answer');
     await picture(bea, info, 'asked-to-agree');
-    await asked.getByRole('button', computer).click();
+    await asked
+      .getByRole('button', { name: 'Agree to Computer Control for Cal' })
+      .click();
     await expect(wait).toHaveCount(0, { timeout: 20_000 });
     await expect(bea.getByTestId('unit-control-notice')).toContainText(
       'Cal is away. The computer now commands',

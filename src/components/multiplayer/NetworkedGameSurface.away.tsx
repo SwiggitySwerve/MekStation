@@ -11,7 +11,11 @@ import type { IAwayState, IIntent } from '@/types/multiplayer/Protocol';
 
 import { useBattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
 import { Button, Notice } from '@/components/ui';
-import { playerLabel, seatPlayerLabel } from '@/lib/multiplayer/playerLabel';
+import {
+  oneSeatPerPlayer,
+  playerLabel,
+  seatPlayerLabel,
+} from '@/lib/multiplayer/playerLabel';
 import {
   awayDeciders,
   standInsFor,
@@ -59,7 +63,7 @@ const isAtTheTable =
     );
 
 /** Whether the connection was lost so recently that nobody decides yet. */
-const isReconnecting = ({ away }: IWhoIsHere, id?: string): boolean =>
+export const isReconnecting = ({ away }: IWhoIsHere, id?: string): boolean =>
   id !== undefined && away?.reconnecting?.includes(id) === true;
 
 /** Whether the player counts as here, as `countsAsHere` on the server. */
@@ -76,24 +80,16 @@ const sentenceStart = (text: string): string =>
 
 /** One seat for each player and side: an answer counts for all of them. */
 function seatsAskedAbout(seats: readonly IMatchSeat[]): readonly IMatchSeat[] {
-  const asked = new Map<string, IMatchSeat>();
-  for (const seat of seats) {
-    const key = `${seat.side}|${seat.occupant?.playerId}`;
-    if (seat.kind === 'human' && seat.occupant && !asked.has(key))
-      asked.set(key, seat);
-  }
-  return Array.from(asked.values());
+  return oneSeatPerPlayer(
+    seats.filter((seat) => seat.kind === 'human' && seat.occupant),
+  );
 }
 
 /** Who has to agree about the seat, and what they have said so far. */
 function questionAbout(props: IAwayProps, seat: IMatchSeat) {
   const { seats, hostPlayerId, playerId, away } = props;
-  const deciders = awayDeciders(
-    seats,
-    hostPlayerId,
-    seat.slotId,
-    isHere(props),
-  );
+  const here = isHere(props);
+  const deciders = awayDeciders(seats, hostPlayerId, seat.slotId, here);
   const votes = (away?.votes ?? []).filter(
     ({ slotId, by }) => slotId === seat.slotId && deciders.includes(by),
   );
@@ -139,21 +135,30 @@ function MarkAwayButton({
   readonly describedBy?: string;
 }): React.ReactElement | null {
   const surface = useBattleSurface();
+  const checkId = useId();
   if (!mayAskAbout(props, seat)) return null;
   return (
-    <Button
-      type="button"
-      variant="secondary"
-      data-match-action
-      aria-describedby={describedBy}
-      className="max-w-full [overflow-wrap:anywhere]"
-      onClick={() => {
-        props.onAway?.({ kind: 'MarkAway', slotId: seat.slotId });
-        surface?.dismissDetails?.();
-      }}
-    >
-      Check on {playerLabel(seat.occupant)}
-    </Button>
+    <>
+      {!describedBy && (
+        <p id={checkId} className="text-text-theme-secondary text-sm">
+          After {AWAY_QUESTION_MS / 1000} seconds without a reply, they’re
+          marked as away.
+        </p>
+      )}
+      <Button
+        type="button"
+        variant="secondary"
+        data-match-action
+        aria-describedby={describedBy ?? checkId}
+        className="max-w-full [overflow-wrap:anywhere]"
+        onClick={() => {
+          props.onAway?.({ kind: 'MarkAway', slotId: seat.slotId });
+          surface?.dismissDetails?.();
+        }}
+      >
+        Check on {playerLabel(seat.occupant)}
+      </Button>
+    </>
   );
 }
 
@@ -169,25 +174,30 @@ function AwaitedPlayer({
     props,
     seat,
   );
+  const { slotId } = seat;
   const name = seatPlayerLabel(seat, seats);
   const others = unanswered.filter((id) => id !== playerId);
   const reconnecting = isReconnecting(props, seat.occupant?.playerId);
   const canChoose = decides && onAway && !reconnecting;
+  const confirmComputer =
+    !own && votes.some(({ standIn }) => standIn === COMPUTER_CONTROLLER);
   const whoDecides = list.format(deciders.map((id) => nameOf(props, id)));
   const choices = [
-    ...standInsFor(seats, seat.slotId, isAtTheTable(props)),
+    ...standInsFor(seats, slotId, isAtTheTable(props)),
     COMPUTER_CONTROLLER,
   ].sort((a, b) => Number(b === playerId) - Number(a === playerId));
   const label = (standIn: string) =>
     standIn === playerId
       ? `Take Over For ${name}`
       : standIn === COMPUTER_CONTROLLER
-        ? `Let The Computer Play For ${name}`
+        ? confirmComputer
+          ? `Agree to Computer Control for ${name}`
+          : `Let The Computer Play For ${name}`
         : `Let ${nameOf(props, standIn)} Play For ${name}`;
   return (
     <section
       aria-label={name}
-      className="mt-3 flex w-full max-w-sm flex-col items-center gap-2"
+      className="mt-2 flex w-full max-w-sm flex-col items-center gap-2"
     >
       <p className="text-text-theme-primary text-sm font-medium text-balance">
         {reconnecting && `${name} lost the connection. `}
@@ -209,13 +219,11 @@ function AwaitedPlayer({
             : `chose ${standIn === COMPUTER_CONTROLLER ? 'the computer' : standIn === by ? 'to take over' : nameOf(props, standIn)}.`}
         </p>
       ))}
-      {canChoose &&
-        !own &&
-        votes.some(({ standIn }) => standIn === COMPUTER_CONTROLLER) && (
-          <p className="text-sm font-medium text-amber-200">
-            Do you agree to let the computer play for {name}?
-          </p>
-        )}
+      {canChoose && confirmComputer && (
+        <p className="text-sm font-medium text-amber-200">
+          You can agree or keep waiting.
+        </p>
+      )}
       {canChoose &&
         choices
           // With nobody left to answer, it was not carried out: offer it again.
@@ -225,24 +233,18 @@ function AwaitedPlayer({
           .map((standIn) => (
             <Button
               key={standIn}
-              className="w-full max-w-xs"
+              className="w-full [overflow-wrap:anywhere]"
               type="button"
               variant={
-                !own &&
-                standIn === COMPUTER_CONTROLLER &&
-                votes.some((vote) => vote.standIn === COMPUTER_CONTROLLER)
+                confirmComputer && standIn === COMPUTER_CONTROLLER
                   ? 'primary'
                   : 'secondary'
               }
               onClick={() =>
                 onAway(
                   standIn === COMPUTER_CONTROLLER
-                    ? { kind: 'MarkSeatAi', slotId: seat.slotId }
-                    : {
-                        kind: 'TakeOver',
-                        slotId: seat.slotId,
-                        playerId: standIn,
-                      },
+                    ? { kind: 'MarkSeatAi', slotId }
+                    : { kind: 'TakeOver', slotId, playerId: standIn },
                 )
               }
             >
@@ -409,7 +411,7 @@ export function AwayNotices(props: IAwayProps): React.ReactElement | null {
             {asked
               ? self
                 ? `Are you there? Respond within ${AWAY_QUESTION_MS / 1000} seconds or you’ll be marked as away.`
-                : `Waiting for ${name} to respond. After ${AWAY_QUESTION_MS / 1000} seconds without a reply, they’ll be marked as away.`
+                : `Waiting for ${name} to respond. They’ll be marked away after ${AWAY_QUESTION_MS / 1000} seconds of silence.`
               : `${sentenceStart(list.format(by))} asked to mark ${self ? 'you' : name} as away.`}
           </BoardNotice>,
         ];
@@ -426,7 +428,7 @@ export function MarkAwayList(props: IAwayProps): React.ReactElement | null {
   );
   if (asked.length === 0) return null;
   return (
-    <section className="flex flex-col items-start gap-2">
+    <section className="border-border-theme flex flex-col items-start gap-2 border-b pb-2">
       <h3 className="text-text-theme-primary text-sm font-semibold">
         Player Not Answering
       </h3>

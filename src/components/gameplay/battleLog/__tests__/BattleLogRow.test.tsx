@@ -30,6 +30,7 @@ function seen(container: HTMLElement): string {
 }
 
 it.each<[Partial<IReplayLogRow>, string]>([
+  [{ text: 'Forces deployed' }, '<force> Forces deployed'],
   [
     {
       actor: { name: 'Thunderbolt' },

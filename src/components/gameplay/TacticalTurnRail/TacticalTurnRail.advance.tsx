@@ -14,10 +14,12 @@ import { RAIL_ACTION_CLASS } from './TacticalTurnRail.tokens';
 
 export function PhaseAdvanceControl({
   control,
+  waitingText,
   compact,
   className = '',
 }: {
   readonly control: PhaseAdvanceControlProps;
+  readonly waitingText?: React.ReactNode;
   readonly compact?: boolean;
   readonly className?: string;
 }): React.ReactElement {
@@ -93,8 +95,9 @@ export function PhaseAdvanceControl({
         <span
           className={compact && !control.waiting ? 'max-sm:sr-only' : undefined}
         >
-          {control.label}
-          {control.waiting && ' to act.'}
+          {control.waiting
+            ? (waitingText ?? `${control.label} to act.`)
+            : control.label}
         </span>
         {hotkey && (
           <kbd className="border-tactical-surface/30 hidden rounded-[2px] border px-1 font-mono text-[10px] font-semibold tracking-normal normal-case lg:inline">

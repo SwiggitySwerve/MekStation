@@ -296,6 +296,7 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
         {!isCollapsed && (
           <EventLogDrawer
             eventCount={events.length}
+            entryCount={rowCount}
             onClose={closeDrawer}
             returnFocusRef={toggleRef}
             onJumpToLatest={awayFromLatest ? jumpToLatest : undefined}

@@ -8,6 +8,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import React, { useState } from 'react';
 
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
+import { GameSide } from '@/types/gameplay';
+import { createGameStartedEvent } from '@/utils/gameplay/gameEvents';
 
 import { ACTORS, makeLog } from './EventLogDisplay.windowing.test-helpers';
 
@@ -103,6 +105,23 @@ describe('EventLogDisplay floating drawer', () => {
     expect(screen.getByTestId('event-log-content')).not.toHaveStyle({
       maxHeight: '240px',
     });
+  });
+
+  it('distinguishes grouped entries from the source event count', () => {
+    const events = [
+      createGameStartedEvent('evwin', 0, GameSide.Player),
+      ...makeLog(120),
+    ];
+    renderFloating(0, { events });
+    fireEvent.click(trigger());
+    // Only part of the history is mounted. GameStarted folds into the log.
+    expect(screen.getAllByRole('listitem').length).toBeLessThan(120);
+    expect(screen.getByTestId('event-log-count').textContent).toBe(
+      'Event Log (121)',
+    );
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
+      'Event Log (121) Grouped into 120 entries',
+    );
   });
 
   it('marks every visible match in context and removes the marks when cleared', () => {

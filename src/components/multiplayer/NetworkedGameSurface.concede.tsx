@@ -2,6 +2,7 @@ import React from 'react';
 
 import { useBattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
 import { Button, buttonClasses, Notice } from '@/components/ui';
+import { RECONNECTING_MS } from '@/types/multiplayer/Protocol';
 
 import { ConfirmedOrder } from './NetworkedConfirmedOrder';
 
@@ -23,6 +24,8 @@ export type IConcession =
       readonly by: readonly string[];
       /** Names of the others who have not answered. */
       readonly open: readonly string[];
+      /** Pending voters still counted during their reconnection window. */
+      readonly reconnecting?: readonly string[];
     };
 
 interface IConcedeControlProps {
@@ -142,8 +145,10 @@ export function ConcessionNotice({
   readonly concession: IConcession;
   readonly onDecline: () => void;
 }): React.ReactElement | null {
+  const inline = useBattleSurface();
   if (concession.kind !== 'open') return null;
-  const { agreed, answers, by, open } = concession;
+  const { agreed, answers, by, open, reconnecting = [] } = concession;
+  const complete = agreed && open.length === 0;
   const names = list.format(agreed ? ['You', ...by] : by);
   const decline = (
     <Button
@@ -156,7 +161,9 @@ export function ConcessionNotice({
     </Button>
   );
   return (
-    <div className="bg-tactical-surface max-w-lg rounded-lg text-left">
+    <div
+      className={`bg-tactical-surface w-full rounded-lg text-left ${inline ? 'max-w-lg' : 'max-w-sm'}`}
+    >
       <Notice
         tone="warning"
         title="Team Only"
@@ -164,7 +171,7 @@ export function ConcessionNotice({
         className="text-balance"
         action={
           answers && (
-            <div className="flex min-w-0 flex-wrap justify-end gap-2">
+            <div className="ml-auto flex min-w-0 flex-wrap justify-end gap-2 has-[[data-order-confirmation]]:ml-7 has-[[data-order-confirmation]]:basis-full [&_[data-order-confirmation]]:border-0 [&_[data-order-confirmation]]:bg-transparent [&_[data-order-confirmation]]:p-0">
               {agreed && open.length > 0 ? (
                 decline
               ) : (
@@ -180,11 +187,33 @@ export function ConcessionNotice({
           )
         }
       >
-        {names} {agreed || by.length > 1 ? 'want' : 'wants'} to concede.
-        {open.length > 0 && ` Waiting for ${list.format(open)}.`}
-        {agreed &&
-          open.length === 0 &&
-          ' Only teammates still here and fighting need to agree. No more votes are needed. If you concede now, your side loses.'}
+        {complete && (
+          <p>
+            No more votes are needed. Everyone still here and fighting has
+            agreed.
+          </p>
+        )}
+        {(!complete || by.length > 0) && (
+          <p>
+            {names} {agreed || by.length > 1 ? 'want' : 'wants'} to concede.
+            {open.length === 1
+              ? ` Waiting for ${open[0]}’s vote.`
+              : open.length > 1 &&
+                ` Waiting for votes from ${list.format(open)}.`}
+          </p>
+        )}
+        {open.length > 0 && reconnecting.length > 0 && (
+          <p>
+            If {list.format(reconnecting)}{' '}
+            {reconnecting.length === 1 ? 'stays' : 'stay'} offline for{' '}
+            {RECONNECTING_MS / 1000} seconds,{' '}
+            {reconnecting.length === 1 ? 'their vote is' : 'their votes are'} no
+            longer needed.
+          </p>
+        )}
+        {complete && (
+          <p className="font-medium">Your side loses if you confirm.</p>
+        )}
       </Notice>
     </div>
   );
