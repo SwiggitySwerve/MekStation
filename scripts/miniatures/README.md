@@ -215,8 +215,9 @@ The Phoenix Hawk and the Valkyrie are sculpted outside MekStation. The shape, th
 1. Copy its `parts.json` to `bodies/<mech>/`.
 2. Write `bodies/<mech>/index.ts`, which names the parts of the centre that stay with the legs.
 3. Add it to `SCULPTED` in [sculptedBodies.ts](bodies/sculptedBodies.ts).
+4. Write `gallery/<mech>Cuts.ts` with `shellCuts` from [shellCuts.ts](gallery/shellCuts.ts), so that a lost section leaves in whole parts, and list it in [finalizeLimbCuts.ts](gallery/finalizeLimbCuts.ts).
 
-Tests of the real body read the STL from the folder in `MEKSTATION_MINIATURE_BODIES`, for example `<models repository>/bodies`. A missing or changed file there fails them. Without the variable they are skipped, or fail with `MEKSTATION_REQUIRE_MODELS=1`. Start the tests of a new body with `describeSoundBody` from [bodyFiles.test-support.ts](__tests__/bodyFiles.test-support.ts), which checks what holds for every body, and pin the number of its parts. A part's name starts with its section: `ct`, `lt`, `rt`, `hd`, `la`, `ra`, `ll` or `rl`.
+Tests of the real body read the STL from the folder in `MEKSTATION_MINIATURE_BODIES`, for example `<models repository>/bodies`. A missing or changed file there fails them. Without the variable they are skipped, or fail with `MEKSTATION_REQUIRE_MODELS=1`. Start the tests of a new body with `describeSoundBody` from [bodyFiles.test-support.ts](__tests__/bodyFiles.test-support.ts), which checks what holds for every body, and pin the number of its parts. `describeBodyLosses` from [bodyLosses.test-support.ts](__tests__/bodyLosses.test-support.ts) checks the section cuts: it needs the parts that leave with each section. A part's name starts with its section: `ct`, `lt`, `rt`, `hd`, `la`, `ra`, `ll` or `rl`.
 
 Download these prints yourself and pass their folder to the builder. They are never committed:
 
