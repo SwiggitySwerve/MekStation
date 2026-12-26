@@ -319,10 +319,10 @@ async function restartBattle(
     // The friend's own MekStation also finds the host again and keeps the end.
     await finishAndKeepCopy(game, join, match.matchId);
     await expect(control).toContainText(
-      'Guest access closes automatically about 10 minutes after the battle ends.',
+      'Closes automatically about 10 minutes after battle.',
     );
     await expect(
-      control.getByRole('button', { name: 'Close Now' }),
+      control.getByRole('button', { name: 'Close Guest Access' }),
     ).toBeVisible();
     await picture(resumed, info, 'finished-home-network', control);
   } finally {

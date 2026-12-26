@@ -319,6 +319,18 @@ export function NetworkedGameSurface(
   );
 }
 
+/** The switch already appears in the open event log. */
+function DeviceChangeNotice({
+  children,
+}: React.PropsWithChildren): React.ReactNode {
+  if (useBattleSurface()?.historyOpen) return null;
+  return (
+    <Notice tone="info" className="!bg-surface-base">
+      {children}
+    </Notice>
+  );
+}
+
 /** Match Details displays the live status while open. Keep it available
  * to screen readers on the board when the panel is closed. */
 function BoardStatus({
@@ -372,6 +384,7 @@ function NetworkedBattle({
   // Map-selection state owned here so the action bar stays a controlled
   // presentational component (D3 — the surface is the single source of
   // selection truth).
+  const [historyCollapsed, setHistoryCollapsed] = useState(true);
   const [voteRow, setVoteRow] = useState<HTMLDivElement | null>(null);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   // Somebody who watches and holds the whole record is the game master of a
@@ -526,7 +539,7 @@ function NetworkedBattle({
   // or reconnect. The delivered log keeps it after that.
   const deviceNews = useMemo(() => {
     const state = mirrorSession?.currentState;
-    if (!state) return null;
+    if (!state || state.status === GameStatus.Completed) return null;
     const changes = mirrorEvents.filter(
       (event) =>
         event.type === GameEventType.PlayerDeviceChanged &&
@@ -535,9 +548,9 @@ function NetworkedBattle({
     );
     return (
       changes.length > 0 && (
-        <Notice tone="info" className="!bg-surface-base">
+        <DeviceChangeNotice>
           {changes.map((event) => `${formatEvent(event).text}.`).join(' ')}
-        </Notice>
+        </DeviceChangeNotice>
       )
     );
   }, [mirrorEvents, mirrorSession]);
@@ -862,7 +875,7 @@ function NetworkedBattle({
     />
   );
   const boardNotices =
-    !pauseNotice && deviceNews ? (
+    !pauseNotice && historyCollapsed && deviceNews ? (
       <>
         {deviceNews}
         {errorToast}
@@ -1170,6 +1183,8 @@ function NetworkedBattle({
       guidance={guidance}
       history={
         <NetworkedBattleHistory
+          collapsed={historyCollapsed}
+          onCollapsedChange={setHistoryCollapsed}
           session={mirrorSession}
           events={mirrorEvents}
           side={localSide}

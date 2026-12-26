@@ -55,6 +55,7 @@ function renderLobby(
   disconnectedSlots?: ILobbyUpdated['disconnectedSlots'],
   sharing?: React.ReactNode,
   pendingRequest = false,
+  offline = false,
 ) {
   const onIntent = jest.fn();
   const onLeave = jest.fn();
@@ -76,6 +77,7 @@ function renderLobby(
       onLeave={onLeave}
       sharing={sharing}
       pendingRequest={pendingRequest}
+      offline={offline}
     />,
   );
   return { onIntent, onLeave };
@@ -225,9 +227,19 @@ describe('who does what', () => {
       });
       const ready = screen.getByRole('button', { name: 'Ready' });
       expect(ready).toHaveAccessibleDescription(
-        'Press Ready. Waiting for Hana to get ready. ' + authority,
+        'Press Ready. Waiting for Hana. ' + authority,
       );
-      expect(screen.getByRole('status')).toHaveTextContent(/^Press Ready\./);
+      expect(screen.getByRole('status')).toHaveTextContent(
+        /^Press Ready\. Waiting for Hana\.$/,
+      );
+      const setup = within(screen.getByTestId('match-setup'));
+      expect(setup.getByText(authority)).toBeVisible();
+      expect(setup.getByText(match.goal).nextElementSibling).toBe(
+        setup.getByText(authority),
+      );
+      expect(screen.getByTestId('lobby-actions')).not.toHaveTextContent(
+        authority,
+      );
       expect(
         within(screen.getByTestId('match-roles')).getByText('No Hidden Units'),
       ).toBeVisible();
@@ -239,6 +251,26 @@ describe('who does what', () => {
       });
     },
   );
+
+  it('omits the next step and result authority while offline', () => {
+    renderLobby(
+      'guest',
+      duel({}, { occupant: guest }),
+      {
+        ...match,
+        roles: { reveals: [], goesBack: [hana], result: 'rules' },
+      },
+      undefined,
+      undefined,
+      false,
+      true,
+    );
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(screen.queryByText('The rules decide the result.')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Ready' }),
+    ).not.toHaveAccessibleDescription();
+  });
 
   it('keeps the roles and setup together before the network controls', () => {
     renderLobby(
@@ -334,7 +366,7 @@ describe('who does what', () => {
     expect(roles.getByText('Can Rewind')).toBeVisible();
     expect(roles.getByText('Hana · 1 Unit')).toBeVisible();
     expect(roles.getByText('Gil · 1 Unit')).toBeVisible();
-    expect(screen.getByTestId('lobby-actions')).toHaveTextContent(
+    expect(screen.getByTestId('match-setup')).toHaveTextContent(
       'The rules decide the result.',
     );
   });
@@ -356,7 +388,7 @@ describe('who does what', () => {
           },
         },
       );
-      expect(screen.getByTestId('lobby-actions')).toHaveTextContent(
+      expect(screen.getByTestId('match-setup')).toHaveTextContent(
         'Both sides must agree on a custom result.',
       );
     },
@@ -379,7 +411,7 @@ describe('who does what', () => {
     expect(screen.getByTestId('match-roles')).toHaveTextContent(
       'You are the game master.',
     );
-    expect(screen.getByTestId('lobby-actions')).toHaveTextContent(
+    expect(screen.getByTestId('match-setup')).toHaveTextContent(
       'You can decide the custom result.',
     );
   });
@@ -390,7 +422,7 @@ describe('who does what', () => {
       goal: 'Custom Objective',
       roles: { reveals: [], goesBack: [hana], result: 'host' },
     });
-    expect(screen.getByTestId('lobby-actions')).toHaveTextContent(
+    expect(screen.getByTestId('match-setup')).toHaveTextContent(
       'You can decide the custom result.',
     );
   });
@@ -405,6 +437,7 @@ describe('who does what', () => {
         roles: { reveals: [], goesBack: [hana] },
       },
     );
+    expect(screen.getByTestId('match-setup')).not.toHaveTextContent(/result/i);
     expect(screen.getByRole('status')).toHaveTextContent(
       /^Everybody is ready\.$/,
     );
@@ -524,6 +557,16 @@ describe('the one line beside the buttons', () => {
     expect(status()).toHaveTextContent(/^Press Ready and fill Bravo\.$/);
   });
 
+  it('keeps a long player name in the Ready prompt', () => {
+    const displayName = 'Alexandria'.repeat(4);
+    const host = { playerId: 'host', displayName };
+    renderLobby('guest', duel({ occupant: host }, { occupant: guest }));
+    expect(status()).toHaveTextContent(
+      `Press Ready. Waiting for ${displayName}.`,
+    );
+    expect(status()).toHaveClass('[overflow-wrap:anywhere]');
+  });
+
   it('names everybody who is not ready', () => {
     const taken = [guest, { playerId: 'mika', displayName: 'Mika' }];
     renderLobby(
@@ -566,13 +609,21 @@ describe('the match everybody is about to play', () => {
     rules: ['Use Design Quirks: Off'],
     units: { 'alpha-1': ['Atlas AS7-D'], 'alpha-2': ['Locust LCT-1V'] },
   };
-  const setup = () => screen.getByTestId('match-setup').textContent;
+  const setup = () =>
+    within(screen.getByTestId('match-setup'))
+      .getAllByRole('listitem')
+      .map((fact) => fact.textContent);
 
   it.each(['host', 'guest'])('is the same for the %s', (player) => {
     renderLobby(player, seats, match);
-    expect(setup()).toBe(
-      '2 vs 2 · 3 of 4 Seats Filled · Map Radius 8 Hexes · Destroy All · 20\u00a0Turns · Use Design Quirks: Off',
-    );
+    // Each item can wrap onto a new line without a trailing separator.
+    expect(setup()).toEqual([
+      '2 vs 2',
+      '3 of 4 Seats Filled',
+      'Map Radius 8 Hexes',
+      match.goal,
+      ...match.rules,
+    ]);
     const open = document.querySelector('[data-slot-id="alpha-2"]');
     expect(open).toHaveTextContent('Locust LCT-1V');
     expect(open).not.toHaveTextContent('Atlas');
@@ -604,12 +655,12 @@ describe('the match everybody is about to play', () => {
 
   it('counts the seats of a match that tells no more', () => {
     renderLobby('host');
-    expect(setup()).toBe('2 vs 2 · 3 of 4 Seats Filled');
+    expect(setup()).toEqual(['2 vs 2', '3 of 4 Seats Filled']);
   });
 
   it('says that a free-for-all is everyone alone', () => {
     renderLobby('host', defaultSeats('ffa-4'));
-    expect(setup()).toMatch(/^1 vs 1 vs 1 vs 1 · /);
+    expect(setup()[0]).toBe('1 vs 1 vs 1 vs 1');
   });
 });
 

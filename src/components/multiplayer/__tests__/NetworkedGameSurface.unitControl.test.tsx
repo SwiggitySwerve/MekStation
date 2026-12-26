@@ -27,6 +27,7 @@ import {
 } from '@/lib/multiplayer/unitControlNotice';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import {
+  createGameEndedEvent,
   createPhaseChangedEvent,
   createPlayerDeviceChangedEvent,
   createUnitControlChangedEvent,
@@ -169,6 +170,49 @@ const notice = () => screen.getByTestId('unit-control-notice');
 describe('co-op unit control on the battle screen', () => {
   const battle = crewBattle();
   const taken = control(battle, 'pid_host', 'owner-disconnected');
+
+  it('shows the switch in history alone while reading the log', () => {
+    const changed = appendEvent(
+      battle,
+      createPlayerDeviceChangedEvent(battle, 'Bea'),
+    );
+    renderFor('pid_host', changed);
+    fireEvent.click(screen.getByTestId('compact-menu'));
+    fireEvent.click(screen.getByTestId('event-log-toggle'));
+    expect(screen.getByTestId('event-log-content')).toHaveTextContent(
+      'Bea switched devices',
+    );
+    expect(screen.queryByText('Bea switched devices.')).toBeNull();
+    fireEvent.click(screen.getByTestId('event-log-close'));
+    expect(screen.getByText('Bea switched devices.')).toBeVisible();
+  });
+
+  it('keeps the last switch off the result when play ends in the same phase', () => {
+    const changed = appendEvent(
+      battle,
+      createPlayerDeviceChangedEvent(battle, 'Bea'),
+    );
+    renderFor(
+      'pid_guest',
+      appendEvent(
+        changed,
+        createGameEndedEvent(
+          changed.id,
+          changed.events.length,
+          changed.currentState.turn,
+          changed.currentState.phase,
+          GameSide.Player,
+          'concede',
+        ),
+      ),
+    );
+    expect(screen.queryByText('Bea switched devices.')).toBeNull();
+    fireEvent.click(screen.getByTestId('compact-menu'));
+    fireEvent.click(screen.getByTestId('event-log-toggle'));
+    expect(screen.getByTestId('event-log-content')).toHaveTextContent(
+      'Bea switched devices',
+    );
+  });
 
   it('shows a device change on the hosted board until the next phase', () => {
     const changed = appendEvent(

@@ -267,6 +267,8 @@ it('puts the mismatch before retry and switching, even if the saved row disappea
   expect(warning).toAppearBefore(code);
   const retry = screen.getByRole('button', { name: 'Retry as Robin' });
   expect(retry).toHaveAccessibleDescription(/different game open/);
+  expect(await screen.findByText(/no longer listed/i)).toAppearBefore(retry);
+  expect(retry).toHaveAccessibleDescription(/no longer listed.*selected game/i);
   expect(retry).not.toHaveClass('bg-accent');
   expect(screen.queryByRole('button', { name: 'Join Game' })).toBeNull();
   expect(
@@ -312,8 +314,8 @@ it('identifies matching seats by join order before their actions and keeps the c
     name: 'Enter Code for Robin',
   });
   expect(actions).toHaveLength(2);
-  expect(actions[0]).toHaveAccessibleDescription(/Joined Later/);
-  expect(actions[1]).toHaveAccessibleDescription(/Joined Earlier/);
+  expect(actions[0]).toHaveAccessibleDescription(/Battle 2.*Joined Later/);
+  expect(actions[1]).toHaveAccessibleDescription(/Battle 1.*Joined Earlier/);
   expect(screen.getByText('Joined Later')).toAppearBefore(actions[0]);
   expect(screen.getByText('Joined Earlier')).toAppearBefore(actions[1]);
   expect(screen.getByTestId('away-games')).not.toHaveTextContent('private-id');
@@ -326,6 +328,8 @@ it('identifies matching seats by join order before their actions and keeps the c
   fireEvent.click(ask);
   const retry = await screen.findByRole('button', { name: 'Retry as Robin' });
   expect(screen.getByText('Joined Earlier')).toAppearBefore(retry);
+  expect(screen.getByText('Battle 1')).toAppearBefore(retry);
+  expect(screen.queryByText(/no longer listed/i)).toBeNull();
   expect(posted).toEqual([
     expect.objectContaining({ action: 'ask', returnMatchId: earlier.matchId }),
   ]);
@@ -627,6 +631,13 @@ it('offers a code-free retry without pointing to a missing action', async () => 
   expect(
     screen.getByRole('button', { name: 'Retry as Robin' }),
   ).toHaveAttribute('type', 'submit');
+  const byInvitation = screen.getByRole('group', { name: 'Retry With Code' });
+  const submit = within(byInvitation).getByRole('button', {
+    name: 'Retry as Robin',
+  });
+  expect(primary()).toEqual([submit]);
+  expect(submit).toHaveAccessibleDescription(/retry when the host confirms/i);
+  rerender(<AwayGames secondary />);
   expect(primary()).toEqual([]);
 });
 
@@ -704,10 +715,30 @@ it('places the request before the separate code route and keeps the browser note
   expect(code).toHaveAccessibleDescription(/without a code/i);
   const join = screen.getByRole('button', { name: 'Join Game' });
   expect(code).toAppearBefore(join);
+  const route = screen.getByRole('group', { name: 'Join With Code' });
+  expect(route).toContainElement(code);
+  expect(route).toContainElement(join);
+  expect(route).not.toContainElement(ask);
+  expect(code).toHaveAccessibleDescription(/invitation code/i);
   expect(join).toHaveAccessibleDescription(/code is required/i);
   expect(join).toHaveAccessibleDescription(/code is required for Join Game/i);
   expect(join).toAppearBefore(screen.getByText(/opens in your browser/));
   expect(posted).toEqual([]);
+});
+
+it('highlights the current request when several saved games compete for the same guest', async () => {
+  games = [game, { ...game, matchId: 'another' }];
+  const { container } = render(<AwayGames />);
+  fireEvent.change(screen.getByLabelText('Address'), {
+    target: { value: game.address },
+  });
+  fireEvent.change(screen.getByLabelText('Your Name'), {
+    target: { value: 'Robin' },
+  });
+  await screen.findByRole('list', { name: 'Games You Joined' });
+  expect([...container.querySelectorAll('button.bg-accent')]).toEqual([
+    screen.getByRole('button', { name: 'Ask to Join' }),
+  ]);
 });
 
 it('keeps the code route self-contained when requests are unavailable', () => {
@@ -739,7 +770,9 @@ it('leads with the word and then the code route when approval ends with saved ga
     });
     const saved = screen.getByRole('list', { name: 'Games You Joined' });
     expect(word).toAppearBefore(saved);
-    expect(word).toHaveClass('block', 'text-3xl');
+    expect(word).toHaveClass('block', 'text-3xl', 'text-accent');
+    expect(screen.getByText('Check Word')).toAppearBefore(word);
+    expect(word).toHaveTextContent(/^Cedar$/);
     expect(screen.getByRole('status')).toHaveTextContent(
       /Robin.*Cedar.*both screens.*Allow/,
     );
@@ -753,6 +786,7 @@ it('leads with the word and then the code route when approval ends with saved ga
     });
     const code = screen.getByLabelText('Code');
     expect(screen.getByText(refusal)).toAppearBefore(code);
+    expect(code).toHaveFocus();
     const join = screen.getByRole('button', { name: 'Join Game' });
     expect(code).toAppearBefore(join);
     expect(join).toAppearBefore(

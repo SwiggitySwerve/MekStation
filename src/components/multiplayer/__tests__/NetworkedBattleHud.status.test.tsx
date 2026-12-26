@@ -178,6 +178,30 @@ function describedBy(control: HTMLElement): string | null {
     : (document.getElementById(id)?.textContent ?? null);
 }
 
+it('leaves the switch in the log and keeps the live error visible', () => {
+  const session = movementSession();
+  render(
+    hud(
+      { intentError: { code: 'INVALID_INTENT', reason: 'wrong phase' } },
+      {
+        ...session,
+        events: [
+          ...session.events,
+          createPlayerDeviceChangedEvent(session, 'Bea'),
+        ],
+      },
+    ),
+  );
+  fireEvent.click(screen.getByTestId('event-log-toggle'));
+  expect(screen.getByTestId('event-log-content')).toHaveTextContent(
+    'Bea switched devices',
+  );
+  expect(screen.queryByText('Bea switched devices.')).toBeNull();
+  expect(screen.getByRole('alert')).toHaveTextContent('wrong phase');
+  fireEvent.click(screen.getByTestId('event-log-close'));
+  expect(screen.getByText('Bea switched devices.')).toBeVisible();
+});
+
 it.each([false, true])(
   'shows the device note outside the menu, also on pause (%s)',
   (paused) => {

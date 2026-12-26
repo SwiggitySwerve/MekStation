@@ -252,7 +252,7 @@ it('during the battle keeps to the code and Turn Off', async () => {
   ).toBeNull();
 });
 
-it('shares one action row until the invitation needs the full width', async () => {
+it('gives the invitation a separate row above the disconnect control', async () => {
   current = openState;
   const { rerender } = render(control({ status: 'active' }));
   const share = await screen.findByText('Invitation for Other Devices');
@@ -260,7 +260,7 @@ it('shares one action row until the invitation needs the full width', async () =
   const stop = screen.getByRole('button', { name: 'Turn Off Network' });
   expect(details.parentElement).toHaveClass('grid');
   expect(stop.parentElement).toBe(details.parentElement);
-  expect(details).toHaveClass('open:col-span-full');
+  expect(details).toHaveClass('col-span-full', 'border-b');
   fireEvent.click(share);
   rerender(control({ status: 'active' }));
   expect(details).toHaveAttribute('open');
@@ -601,19 +601,21 @@ it('while only designs are shared still offers to let a friend join', async () =
   ).toBeInTheDocument();
 });
 
-it('tells the host when the connection closes with Close Now beside it', async () => {
+it('tells the host when the connection closes with Close Guest Access beside it', async () => {
   current = openState;
   render(control({ status: 'completed' }));
-  const stop = await screen.findByRole('button', { name: 'Close Now' });
-  expect(screen.getByText('Home network is open.')).toBeVisible();
+  const stop = await screen.findByRole('button', {
+    name: 'Close Guest Access',
+  });
+  expect(screen.getByText('Guest access is open.')).toBeVisible();
   expect(stop).toHaveClass('text-danger', 'bg-transparent');
   expect(stop).toHaveAccessibleDescription(
-    `Home network is open. Guest access closes automatically about ${HOME_DOOR_LINGER_MINUTES} minutes after the battle ends.`,
+    `Guest access is open. Closes automatically about ${HOME_DOOR_LINGER_MINUTES} minutes after battle.`,
   );
   expect(screen.queryByText('ABCD EFGH')).not.toBeInTheDocument();
   fireEvent.click(stop);
   await waitFor(() => expect(stop).not.toBeInTheDocument());
-  expect(screen.queryByText('Home network is open.')).toBeNull();
+  expect(screen.queryByText('Guest access is open.')).toBeNull();
   expect(fetchMock).toHaveBeenCalledWith(
     '/api/multiplayer/home-door',
     expect.objectContaining({ method: 'DELETE' }),
@@ -630,9 +632,9 @@ it('distinguishes automatic closure from turning off shared designs after the ba
   };
   render(control({ status: 'completed' }));
   expect(
-    await screen.findByRole('button', { name: 'Close Now' }),
+    await screen.findByRole('button', { name: 'Close Guest Access' }),
   ).toHaveAccessibleDescription(
-    `Home network is open. Battle access closes automatically about ${HOME_DOOR_LINGER_MINUTES} minutes after the battle ends. Shared designs stay available. Turning off also ends the link to 1 shared design.`,
+    `Guest access is open. Battle access closes automatically about ${HOME_DOOR_LINGER_MINUTES} minutes after battle. Shared designs stay available. Turning off also ends the link to 1 shared design.`,
   );
 });
 

@@ -89,6 +89,7 @@ it('keeps the seat label and ties the transfer warning to the selected player an
   expect(allow).toHaveAccessibleDescription(
     /Bravo 1 · Robin’s seat to Sky’s browser.*old device disconnects/,
   );
+  expect(screen.getByText('The old device disconnects.')).toBeVisible();
   expect(allow).not.toHaveAccessibleDescription(
     /private|Alpha|Choose an away player/,
   );
@@ -122,6 +123,9 @@ it('explains lost access beside Forget without assuming a matching name is conne
   expect(
     screen.getByRole('button', { name: 'Forget' }),
   ).toHaveAccessibleDescription(/disconnects.*approval or a code/);
+  expect(screen.getByTestId('home-door-device')).toHaveTextContent(
+    'Approved for future lobbies.',
+  );
   expect(screen.getByTestId('home-door-device')).not.toHaveTextContent(
     /connected/i,
   );
@@ -248,4 +252,27 @@ it('explains that a forgotten device needs host approval to rejoin a running bat
     /disconnects.*approval to rejoin this battle/,
   );
   expect(forget).not.toHaveAccessibleDescription(/code/);
+});
+
+it('identifies each remembered device in its own Forget description even when names match', () => {
+  render(
+    <HomeDoorDevices
+      status={{
+        ...status,
+        requests: [],
+        devices: [
+          { displayName: 'Pat', deviceId: 'private-one', kind: 'browser' },
+          { displayName: 'Pat', deviceId: 'private-two', kind: 'mekstation' },
+        ],
+      }}
+      inBattle={false}
+      onDecide={decide}
+    />,
+  );
+  const summary = screen.getByText('Remembered Devices');
+  fireEvent.click(summary);
+  const [browser, app] = screen.getAllByRole('button', { name: 'Forget' });
+  expect(browser).toHaveAccessibleDescription(/Pat · Browser.*disconnects/);
+  expect(app).toHaveAccessibleDescription(/Pat · MekStation.*disconnects/);
+  expect(app).not.toHaveAccessibleDescription(/private|Browser/);
 });

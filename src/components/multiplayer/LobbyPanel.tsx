@@ -150,6 +150,7 @@ function nextStep(
 
   const todo: string[] = [];
   const missing = seatsWithoutUnit(match, own, picks).length;
+  const promptReady = missing === 0 && mine && !mine.ready;
   if (missing > 0)
     todo.push(
       own.length === 1
@@ -158,7 +159,7 @@ function nextStep(
           ? `choose your ${missing} units`
           : `choose ${missing} more ${missing === 1 ? 'unit' : 'units'}`,
     );
-  else if (mine && !mine.ready) todo.push('press Ready');
+  else if (promptReady) todo.push('press Ready');
   if (isHost && open.length > 0)
     todo.push(`fill ${openSeatsText(open, sides)}`);
   if (!isHost && !mine)
@@ -196,7 +197,11 @@ function nextStep(
       `Waiting for ${NAMES.format([...unready, open.length === 1 ? '1 open seat' : `${open.length} open seats`])}.`,
     );
   else if (unready.length > 0)
-    text.push(`Waiting for ${NAMES.format(unready)} to get ready.`);
+    text.push(
+      promptReady && lost.length === 0
+        ? `Waiting for ${NAMES.format(unready)}.`
+        : `Waiting for ${NAMES.format(unready)} to get ready.`,
+    );
   if (text.length > 0) return text.join(' ');
   if (isHost && !mine && !match?.roles)
     return 'Everybody is ready. You run the battle as game master.';
@@ -217,8 +222,12 @@ function ActionBar({
   onIntent,
   onLeave,
   message,
+  hasAuthority,
   pendingRequest,
-}: ILobbyPanelProps & { readonly message: string }): React.ReactElement {
+}: ILobbyPanelProps & {
+  readonly message: string;
+  readonly hasAuthority: boolean;
+}): React.ReactElement {
   const { seats, hostPlayerId, match, disconnectedSlots = [] } = lobbyState;
   const isHost = hostPlayerId === myPlayerId;
   // Several for a player with several units, and for a host whose friends
@@ -236,8 +245,13 @@ function ActionBar({
     seats.find((seat) => seat.kind === 'ai' && seat.side !== mine.side);
   const missing = seatsWithoutUnit(match, own, ownPicks).length > 0;
   const launchable = canLaunch(seats) && !disconnectedSlots.length && !blocked;
-  const authority = message && resultAuthority(match, isHost);
   const guestSeat = !isHost && mine;
+  // Keep the result rule in each button's description without repeating it in the bar.
+  const description = !hasAuthority
+    ? 'lobby-next-step'
+    : guestSeat
+      ? 'lobby-next-step lobby-result-authority'
+      : 'lobby-result-authority lobby-next-step';
   return (
     <MatchActionBar data-testid="lobby-actions">
       {/* The host only frees the seat; the lobby menu ends the lobby. */}
@@ -264,13 +278,7 @@ function ActionBar({
         role="status"
         className={`text-text-theme-primary min-w-0 text-sm [overflow-wrap:anywhere] ${guestSeat ? 'order-first basis-full font-semibold sm:order-none sm:flex-1 sm:text-right' : blocked ? 'basis-full sm:flex-1' : 'flex-1 basis-0 sm:text-right'}`}
       >
-        {!guestSeat && authority && (
-          <strong className="block font-semibold">{authority}</strong>
-        )}
         {message}
-        {guestSeat && authority && (
-          <span className="block font-normal">{authority}</span>
-        )}
       </p>
       {(mine || isHost) && (
         <div
@@ -285,7 +293,7 @@ function ActionBar({
               }
               className={wide}
               disabled={missing}
-              aria-describedby="lobby-next-step"
+              aria-describedby={description}
               onClick={() => {
                 for (const { slotId } of own)
                   onIntent({ kind: 'SetReady', slotId, ready: !mine.ready });
@@ -299,7 +307,7 @@ function ActionBar({
               variant={launchable && !pendingRequest ? 'primary' : 'secondary'}
               disabled={!launchable}
               className={wide}
-              aria-describedby="lobby-next-step"
+              aria-describedby={description}
               onClick={() => onIntent({ kind: 'LaunchMatch' })}
             >
               Launch Match
@@ -309,7 +317,7 @@ function ActionBar({
             <Button
               variant={pendingRequest ? 'secondary' : 'primary'}
               className={wide}
-              aria-describedby="lobby-next-step"
+              aria-describedby={description}
               onClick={() =>
                 onIntent({ kind: 'SetHumanSlot', slotId: opponent.slotId })
               }
@@ -352,12 +360,13 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
 
   // Keep the network control mounted when its pending request moves first.
   const network = <LobbyNetwork key="network">{props.sharing}</LobbyNetwork>;
+  const authority = props.offline ? undefined : resultAuthority(match, isHost);
   const setup = (
     <section key="setup" className="flex flex-col gap-2 md:gap-3">
       <h2 className="text-base font-semibold">
         {match?.roles ? 'Battle Setup and Roles' : 'Battle Setup'}
       </h2>
-      <MatchSummary {...lobbyState} />
+      <MatchSummary {...lobbyState} authority={authority} />
       <MatchRoles {...lobbyState} myPlayerId={myPlayerId} />
     </section>
   );
@@ -455,6 +464,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
       {unitPicks.dialog}
       <ActionBar
         {...props}
+        hasAuthority={!!authority}
         message={
           props.offline
             ? ''

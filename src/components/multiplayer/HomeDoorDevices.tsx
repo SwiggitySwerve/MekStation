@@ -97,7 +97,7 @@ function DeviceRequest({
           </div>
           <strong
             data-testid="home-door-check-word"
-            className="text-accent font-mono text-2xl"
+            className={`text-accent font-mono text-2xl ${inBattle ? '' : 'sm:ml-auto'}`}
           >
             {word}
           </strong>
@@ -117,7 +117,7 @@ function DeviceRequest({
             options={options}
           />
         )}
-        <div id={reason}>
+        <div id={reason} className="space-y-1">
           {blocked ? (
             <p>No guest is away. Decline or wait.</p>
           ) : (
@@ -131,8 +131,12 @@ function DeviceRequest({
                 <p className="text-text-theme-primary">
                   {player ? (
                     <>
-                      Allow moves <bdi>{player.label}’s</bdi> seat to{' '}
-                      {destination}. The old device disconnects.
+                      Allow moves{' '}
+                      <bdi className="font-semibold">{player.label}’s</bdi> seat
+                      to {destination}.{' '}
+                      <strong className="block text-amber-200">
+                        The old device disconnects.
+                      </strong>
                     </>
                   ) : (
                     <>Choose an away player for {destination}.</>
@@ -220,7 +224,7 @@ export function HomeDoorDevices({
           className="border-border-theme-subtle rounded border max-md:[&>summary]:min-h-11"
         >
           <p id={forgetEffect}>
-            Forget disconnects the device.{' '}
+            Forget disconnects this device if in use.{' '}
             {inBattle
               ? 'It needs your approval to rejoin this battle.'
               : 'It needs approval or a code to join again.'}
@@ -231,6 +235,7 @@ export function HomeDoorDevices({
           <ol>
             {devices.map((device, i) => {
               const number = numbers[i];
+              const identity = `${forgetEffect}-device-${i}`;
               const label = `${device.displayName} · ${deviceKind(device.kind, number)}`;
               return (
                 <li
@@ -239,10 +244,13 @@ export function HomeDoorDevices({
                   aria-label={label}
                   className="flex items-center gap-3 pt-2"
                 >
-                  <DeviceName {...device} number={number} />
+                  <div id={identity} className="min-w-0">
+                    <DeviceName {...device} number={number} />
+                    <p>Approved for future lobbies.</p>
+                  </div>
                   <Button
                     variant="danger"
-                    aria-describedby={forgetEffect}
+                    aria-describedby={`${identity} ${forgetEffect}`}
                     aria-label={number ? `Forget ${label}` : undefined}
                     onClick={() =>
                       decide({ action: 'forget', deviceId: device.deviceId })

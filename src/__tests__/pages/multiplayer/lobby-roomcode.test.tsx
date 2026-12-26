@@ -701,7 +701,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     }
   });
 
-  it('puts Close Now above the board when the result arrives before the seats update', async () => {
+  it('puts Close Guest Access above the board when the result arrives before the seats update', async () => {
     const other = global.fetch;
     global.fetch = jest.fn((input: RequestInfo | URL, init?: RequestInit) =>
       input === '/api/multiplayer/home-door'
@@ -736,7 +736,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     };
     rerender(<LobbyPage />);
     expect(
-      await screen.findByRole('button', { name: 'Close Now' }),
+      await screen.findByRole('button', { name: 'Close Guest Access' }),
     ).toBeVisible();
     expect(screen.getAllByTestId('home-door-control')).toHaveLength(1);
   });

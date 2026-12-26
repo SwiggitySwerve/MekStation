@@ -81,7 +81,7 @@ const status: Record<AwayGameState, React.ReactElement> = {
 function seatLabel(
   game: IAwayGame,
   games: readonly IAwayGame[],
-): string | null {
+): { label: string; order?: string } | null {
   const peers = games.filter(
     (other) =>
       other.state !== 'finished' &&
@@ -91,7 +91,7 @@ function seatLabel(
   if (peers.length < 2 || !peers.includes(game)) return null;
   const kind = LOG_KINDS[game.kind].word;
   const sameKind = peers.filter((other) => other.kind === game.kind);
-  if (sameKind.length === 1) return kind;
+  if (sameKind.length === 1) return { label: kind };
   if (sameKind.length === 2) {
     const other = sameKind[0] === game ? sameKind[1] : sameKind[0];
     const here = Date.parse(game.joinedAt);
@@ -100,9 +100,14 @@ function seatLabel(
       Number.isFinite(here - there) &&
       joinTime.format(here) !== joinTime.format(there)
     )
-      return here > there ? 'Joined Later' : 'Joined Earlier';
+      return {
+        label: `${kind} ${here > there ? 2 : 1}`,
+        order: here > there ? 'Joined Later' : 'Joined Earlier',
+      };
   }
-  return `${kind} ${sameKind.indexOf(game) + 1} of ${sameKind.length}`;
+  return {
+    label: `${kind} ${sameKind.indexOf(game) + 1} of ${sameKind.length}`,
+  };
 }
 
 async function ask<T>(body?: object, signal?: AbortSignal): Promise<T> {
@@ -326,6 +331,7 @@ export function AwayGames({
   const formError = games.some((game) => game.matchId === returning)
     ? null
     : error;
+  const listed = games.find((game) => game.matchId === selected?.matchId);
   const mismatch = selected && formError === DIFFERENT_GAME;
   const warning = retried ? 'Still a Different Game' : 'Check the Game';
   const advice = form.code.trim()
@@ -357,8 +363,8 @@ export function AwayGames({
   const checkName = fresh && 'Check your name.';
   const ready = form.address.trim() && form.name.trim() && form.code.trim();
   const required = form.address.trim()
-    ? 'A code is required for Join Game.'
-    : 'Address and code are required for Join Game.';
+    ? `A code is required for ${joinLabel}.`
+    : `Address and code are required for ${joinLabel}.`;
   // Keep the local room code secondary while a guest asks or waits here.
   const joining = Boolean(canAsk || ready || waiting);
   useEffect(() => {
@@ -367,10 +373,13 @@ export function AwayGames({
   const homePrimary = !secondary && (hasReturn || joining);
   const askPrimary =
     homePrimary &&
-    (!hasReturn || Boolean(title)) &&
+    (!hasReturn || multiple || Boolean(title)) &&
     !codeFirst &&
     !form.code.trim();
-  const joinPrimary = homePrimary && !mismatch && Boolean(ready);
+  const joinPrimary =
+    homePrimary &&
+    Boolean(ready) &&
+    (!mismatch || listed?.state === 'needs-code');
 
   useEffect(() => {
     if (!entry || entry === 'draft') return;
@@ -379,10 +388,14 @@ export function AwayGames({
     panel.current?.scrollIntoView?.({ block: 'start' });
   }, [entry]);
 
+  const wasWaiting = useRef(false);
   useEffect(() => {
+    if (wasWaiting.current && codeFirst)
+      codeField.current?.focus({ preventScroll: true });
+    wasWaiting.current = Boolean(waiting);
     if (waiting || formError)
       panel.current?.scrollIntoView?.({ block: 'start' });
-  }, [waiting, formError]);
+  }, [waiting, formError, codeFirst]);
 
   function switchGame(): void {
     setError(null);
@@ -393,8 +406,7 @@ export function AwayGames({
   }
 
   // A refreshed game may be playable again. Keep its live status and action.
-  const current =
-    games.find((game) => game.matchId === selected?.matchId) ?? selected;
+  const current = listed ?? selected;
   const editing = current?.state === 'needs-code' ? current : null;
   const others = games.filter((game) => game.matchId !== editing?.matchId);
   const listId = useId();
@@ -450,14 +462,15 @@ export function AwayGames({
             <KindSign kind={game.kind} />{' '}
             {distinction && (
               <strong className="text-text-theme-primary mr-2">
-                {distinction}
+                {distinction.label}
               </strong>
             )}
             Host at {game.address}
           </p>
           {(multiple || inForm) && Number.isFinite(joined.getTime()) && (
             <time className="block" dateTime={game.joinedAt}>
-              Joined {joinTime.format(joined)}
+              <span>{distinction?.order ?? 'Joined'}</span>{' '}
+              {joinTime.format(joined)}
             </time>
           )}
           {!inForm && !compact && status[state]}
@@ -564,7 +577,14 @@ export function AwayGames({
         {editing && savedGame(editing)}
         {formError && (
           <Notice tone="warning" title={mismatch ? warning : undefined}>
-            <span id="home-error">{formError}</span>
+            <div id="home-error">
+              <span>{formError}</span>
+              {mismatch && !listed && (
+                <p>
+                  This game is no longer listed. Retry keeps the selected game.
+                </p>
+              )}
+            </div>
           </Notice>
         )}
         {waiting ? (
@@ -573,12 +593,18 @@ export function AwayGames({
               <h3 className="text-base font-semibold">
                 Waiting for the Host · {form.name.trim()}
               </h3>
-              <strong className="block text-3xl" data-testid="away-check-word">
-                {waiting.word}
-              </strong>
+              <div>
+                <span className="text-text-theme-secondary">Check Word</span>
+                <strong
+                  className="text-accent block text-3xl"
+                  data-testid="away-check-word"
+                >
+                  {waiting.word}
+                </strong>
+              </div>
               <p>
-                Compare this word with the host. It must match on both screens
-                before the host presses Allow.
+                Read this word to the host. It must match on both screens before
+                they press Allow.
               </p>
             </div>
             <Button
@@ -629,37 +655,47 @@ export function AwayGames({
                 {...field('name')}
               />
               {!codeFirst && request}
-              <div
-                className={
-                  title
-                    ? 'space-y-2'
-                    : 'grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2'
-                }
-              >
-                <Input
-                  ref={codeField}
-                  label="Code"
-                  aria-describedby={
-                    formError ? 'home-error home-source' : 'home-source'
+              <fieldset className="min-w-0 [&_label]:sr-only">
+                <legend className="text-text-theme-primary mb-1 font-medium">
+                  {mismatch && !retryAsk ? 'Retry With Code' : 'Join With Code'}
+                </legend>
+                <div
+                  className={
+                    title
+                      ? 'space-y-2'
+                      : 'grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2'
                   }
-                  placeholder="ABCD EFGH"
-                  maxLength={16}
-                  {...field('code')}
-                />
-                <Button
-                  type="submit"
-                  variant={joinPrimary ? 'primary' : 'secondary'}
-                  aria-describedby={result}
-                  fullWidth
-                  disabled={busy}
                 >
-                  {busy && !returning
-                    ? progress
-                    : retryAsk
-                      ? 'Join With a Code'
-                      : joinLabel}
-                </Button>
-              </div>
+                  <Input
+                    ref={codeField}
+                    label="Code"
+                    aria-describedby={
+                      formError
+                        ? 'home-error home-source home-code'
+                        : 'home-source home-code'
+                    }
+                    placeholder="ABCD EFGH"
+                    maxLength={16}
+                    {...field('code')}
+                  />
+                  <Button
+                    type="submit"
+                    variant={joinPrimary ? 'primary' : 'secondary'}
+                    aria-describedby={result}
+                    fullWidth
+                    disabled={busy}
+                  >
+                    {busy && !returning
+                      ? progress
+                      : retryAsk
+                        ? 'Join With a Code'
+                        : joinLabel}
+                  </Button>
+                </div>
+                <span id="home-code" className="sr-only">
+                  Invitation Code
+                </span>
+              </fieldset>
               {codeFirst && request}
               {form.returnMatchId && otherInvitation}
               <p id="home-result" className="text-text-theme-secondary text-sm">

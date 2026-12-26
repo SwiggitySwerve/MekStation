@@ -156,7 +156,11 @@ export function HomeDoorPanel({
       }
       onClick={() => void ask({ method: 'DELETE' })}
     >
-      {completed ? 'Close Now' : inBattle ? 'Turn Off Network' : 'Turn Off'}
+      {completed
+        ? 'Close Guest Access'
+        : inBattle
+          ? 'Turn Off Network'
+          : 'Turn Off'}
     </Button>
   );
   if (completed)
@@ -166,14 +170,14 @@ export function HomeDoorPanel({
         aria-label="Home Network"
         className="border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border-b px-2 py-1 text-sm"
       >
-        <div className="flex items-center justify-center gap-3">
+        <div className="flex items-center justify-center gap-2 leading-tight">
           <div className="min-w-0">
             <span id={connectionId}>
               <strong className="text-emerald-300">
-                Home network is open.
+                Guest access is open.
               </strong>{' '}
-              {designs ? 'Battle' : 'Guest'} access closes automatically about{' '}
-              {HOME_DOOR_LINGER_MINUTES} minutes after the battle ends.{' '}
+              {designs ? 'Battle access closes' : 'Closes'} automatically about{' '}
+              {HOME_DOOR_LINGER_MINUTES} minutes after battle.{' '}
               {designs > 0 && 'Shared designs stay available.'}
             </span>{' '}
             {designWarning}
@@ -284,7 +288,7 @@ export function HomeDoorPanel({
               </div>
               <Disclosure
                 title="Invitation for Other Devices"
-                className="peer [&>summary]:text-text-theme-primary min-w-0 open:col-span-full [&>div]:px-0 [&>div]:pb-1 [&>summary]:px-0 [&>summary]:py-0 [&>summary]:leading-tight [&>summary]:font-semibold"
+                className="border-border-theme-subtle [&>summary]:text-text-theme-primary col-span-full min-w-0 border-b [&>div]:px-0 [&>div]:pb-1 [&>summary]:px-0 [&>summary]:py-0 [&>summary]:leading-tight [&>summary]:font-semibold"
               >
                 {!friendAway && advice}
                 <p>
@@ -294,10 +298,7 @@ export function HomeDoorPanel({
                 </p>
                 <div className="mt-1 grid">{invitation}</div>
               </Disclosure>
-              <span
-                id={reasonId}
-                className="col-span-full row-start-3 text-right leading-tight peer-open:col-span-1 peer-open:text-left"
-              >
+              <span id={reasonId} className="pr-2 leading-tight">
                 Disconnects home network guests.
               </span>
               {stop}
