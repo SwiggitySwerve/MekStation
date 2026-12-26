@@ -13,6 +13,7 @@ import {
   carryOverSecrets,
   COPIED_REPLAYS_FILE,
   REPLAYS_DIR,
+  restoreLocalSeats,
 } from './dataExport';
 import { MAIN_DB, MATCHES_DB, OLDER_MATCHES, STAGED_FILES } from './dataImport';
 import { takeOwnership } from './soloOwnership';
@@ -125,10 +126,14 @@ export async function swapIn(
       ? aside
       : path.join(userDataPath, database);
     const imported = path.join(staged, database);
-    if (!(await exists(imported))) continue;
     const before = (await exists(replaced)) ? replaced : null;
+    // An export without this database still gets one, for the identity of this
+    // computer. The folder is gone once it was moved into place.
+    const makesOne = before !== null && database === MAIN_DB;
+    if (!(await exists(makesOne ? path.dirname(imported) : imported))) continue;
     if (before) carryOverSecrets(before, imported);
     if (database === MAIN_DB) {
+      restoreLocalSeats(before, imported);
       await takeOwnership(
         imported,
         before,

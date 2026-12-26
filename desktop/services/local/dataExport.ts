@@ -35,6 +35,12 @@ export interface IExportSummary {
   readonly leftOut: readonly string[];
 }
 
+const LOCAL_SEATS = {
+  local_seat_credentials: 'DELETE FROM local_seat_credentials',
+  local_seat_credential_operations:
+    'DELETE FROM local_seat_credential_operations',
+};
+
 /**
  * Sign-in material, by table. It is removed from the exported copy only. The
  * rows around it stay where the table allows an empty value.
@@ -42,7 +48,7 @@ export interface IExportSummary {
 const SECRETS: Readonly<Record<string, string>> = {
   vault_identities: `UPDATE vault_identities SET encrypted_private_key = '{}'`,
   vault_share_links: `UPDATE vault_share_links SET token = 'removed:' || id`,
-  local_seat_credentials: 'DELETE FROM local_seat_credentials',
+  ...LOCAL_SEATS,
   solo_campaign_owners:
     'UPDATE solo_campaign_owners SET credential_hash = NULL',
   mp_device_signing_key: 'DELETE FROM mp_device_signing_key',
@@ -51,7 +57,7 @@ const SECRETS: Readonly<Record<string, string>> = {
 };
 
 const ALWAYS_LEFT_OUT = [
-  'Private keys of vault identities and local seats',
+  'Private keys of vault identities, local seats and their operation history',
   'Share link codes',
   'Campaign sign-ins',
   'The key this computer signs battle records with',
@@ -247,9 +253,6 @@ const RESTORES: Readonly<Record<string, (columns: string) => string>> = {
     `UPDATE main.vault_share_links AS n SET token = o.token
      FROM before.vault_share_links AS o
      WHERE o.id = n.id AND n.token = 'removed:' || n.id`,
-  local_seat_credentials: (columns) =>
-    `INSERT OR IGNORE INTO main.local_seat_credentials (${columns})
-     SELECT ${columns} FROM before.local_seat_credentials`,
   solo_campaign_owners: () =>
     `UPDATE main.solo_campaign_owners AS n SET credential_hash = o.credential_hash
      FROM before.solo_campaign_owners AS o
@@ -267,6 +270,44 @@ const RESTORES: Readonly<Record<string, (columns: string) => string>> = {
      SELECT ${columns} FROM before.mp_home_guests
      WHERE match_id IN (SELECT match_id FROM main.mp_matches)`,
 };
+
+/**
+ * A seat and the operations claiming its generations belong to this computer.
+ * Older exports kept the sender's operations. Replace both sets together, even
+ * on a retry, and bring over missing tables and their unique indexes.
+ */
+export function restoreLocalSeats(
+  replaced: string | null,
+  imported: string,
+): void {
+  const db = new DatabaseSync(imported, { enableForeignKeyConstraints: false });
+  try {
+    if (replaced) db.prepare('ATTACH DATABASE ? AS before').run(replaced);
+    db.exec('BEGIN');
+    for (const [table, remove] of Object.entries(LOCAL_SEATS)) {
+      const present = db
+        .prepare(
+          "SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = ?",
+        )
+        .get(table);
+      if (present) db.exec(remove);
+      if (!replaced) continue;
+      const schema = db
+        .prepare(`SELECT sql FROM before.sqlite_master
+        WHERE tbl_name = ? AND type IN ('table', 'index') AND sql IS NOT NULL
+        ORDER BY type = 'index'`)
+        .all(table);
+      if (!schema.length) continue;
+      if (!present) {
+        for (const row of schema) db.exec(String(row.sql));
+      }
+      db.exec(`INSERT INTO main.${table} SELECT * FROM before.${table}`);
+    }
+    db.exec('COMMIT');
+  } finally {
+    db.close();
+  }
+}
 
 /**
  * Copies a database that may be open and in use, with SQLite's own backup so

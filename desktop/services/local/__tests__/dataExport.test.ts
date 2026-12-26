@@ -157,6 +157,8 @@ describe('exportUserData', () => {
       `CREATE TABLE vault_identities (id TEXT, display_name TEXT, encrypted_private_key TEXT NOT NULL);
        CREATE TABLE vault_share_links (id TEXT, token TEXT UNIQUE NOT NULL);
        CREATE TABLE local_seat_credentials (seat_id TEXT, encrypted_private_key TEXT NOT NULL);
+       CREATE TABLE local_seat_credential_operations (operation_id TEXT);
+       INSERT INTO local_seat_credential_operations VALUES ('SECRET-operation');
        CREATE TABLE solo_campaign_owners (campaign_id TEXT, credential_hash BLOB);
        INSERT INTO vault_identities VALUES ('i1', 'Natasha', 'SECRET-key');
        INSERT INTO vault_share_links VALUES ('s1', 'SECRET-one'), ('s2', 'SECRET-two');
