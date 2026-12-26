@@ -204,12 +204,7 @@ export function refuseDuringHistoryRebuild(
     return refuse(ctx, envelope, 'MATCH_QUARANTINED');
   }
   if (rebuilding === null) return null;
-  const err = errorMessage(
-    ctx,
-    rebuilding.code,
-    rebuilding.action,
-    envelope.intentId,
-  );
+  const err = errorMessage(ctx, rebuilding.code, rebuilding.action, envelope);
   ctx.sendRefusal(err);
   return [err];
 }
@@ -257,12 +252,7 @@ function refuse(
   activeHead?: { readonly branchId: string; readonly revision: number },
 ): readonly IServerMessage[] {
   const err: Extract<IServerMessage, { kind: 'Error' }> = {
-    ...errorMessage(
-      ctx,
-      code,
-      LIVE_BRANCH_ADMISSION_PHRASING[code],
-      envelope.intentId,
-    ),
+    ...errorMessage(ctx, code, LIVE_BRANCH_ADMISSION_PHRASING[code], envelope),
     ...(activeHead != null && !ctx.privateHead
       ? { conflictHead: activeHead }
       : {}),
@@ -282,7 +272,7 @@ function answerAcceptedForGmReview(
     ctx,
     'INVALID_INTENT',
     ACCEPTED_FOR_GM_REVIEW,
-    envelope.intentId,
+    envelope,
   );
   ctx.sendRefusal(err);
   return [err];

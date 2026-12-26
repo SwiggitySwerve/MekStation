@@ -5,6 +5,7 @@ import type {
   IHexCoordinate,
   IMechToken,
   IMovementRangeHex,
+  IMovementCapability,
   IUnitToken,
 } from '@/types/gameplay';
 
@@ -12,24 +13,59 @@ import {
   createTabletopProjection,
   tabletopFrontNeighbour,
 } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import { buildMovementBands } from '@/lib/battle-session/planning/movementBands';
+import { INITIAL_MOVEMENT_INTENT_STATE } from '@/lib/battle-session/planning/movementIntent';
+import { buildIntentEnvelopeHexes } from '@/lib/battle-session/planning/movementIntentRoutes';
+import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
+import { WeightClass } from '@/types/enums/WeightClass';
 import {
   Facing,
   GameSide,
   MovementType,
   TokenUnitType,
 } from '@/types/gameplay';
-import { coordToKey, hexesInRange } from '@/utils/gameplay/hexMath';
+import { createHexGrid } from '@/utils/gameplay/hexGrid';
+import {
+  coordToKey,
+  hexDistance,
+  hexesInRange,
+} from '@/utils/gameplay/hexMath';
+import { gridWithUnitOccupants } from '@/utils/gameplay/movement';
+
+import type { MapInteractionState } from '../../HexMapDisplay/useMapInteraction';
 
 import {
   BattleSurface,
   type IBattleSurface,
 } from '../../compactBattle/BattleSurface';
+import { MapHeadingPlates } from '../../HexMapDisplay/HexMapDisplay.tabletop';
+import { projectMapPoint } from '../../HexMapDisplay/projection';
+import { BoardProjectionProvider } from '../../HexMapDisplay/TabletopContext';
+import { MovementBands } from '../../turnSequence/MovementBandsLayer';
 import {
   movementChipKeepouts,
   type ILabelMovementSource,
 } from '../labelKeepouts';
-import { rectsOverlap, type ILabelRect } from '../labelLayout';
+import {
+  rectsOverlap,
+  type ILabelRect,
+  layoutTabletopScene,
+  LabelDetail,
+  type ILabelLayoutItem,
+} from '../labelLayout';
+import { leaderSpans, rectsIntersect, rectInside } from '../labelSlots';
 import { TabletopLabels } from '../TabletopLabels';
+import { tabletopLabelModelBounds } from '../TabletopLabels.modelBounds';
+import { tabletopSpacing } from '../tabletopSpacing';
+
+// Advances of the rendered 11px and 13px names.
+const widths: Record<string, number[]> = {
+  Atlas: [27, 32],
+  Locust: [37, 43],
+  Marauder: [50, 59],
+  'Atlas 1': [36, 43],
+  'Atlas 2': [36, 43],
+};
 
 const projection = createTabletopProjection(
   hexesInRange({ q: 0, r: 0 }, 4),
@@ -70,6 +106,7 @@ function tagRect(
   container: HTMLElement,
   token: IUnitToken,
   scale: number,
+  map = projection,
 ): ILabelRect {
   const tag = container.querySelector(
     `[data-testid="tabletop-label"][data-unit-id="${token.unitId}"]`,
@@ -81,7 +118,7 @@ function tagRect(
     .map(Number);
   const plate = inner.querySelector(':scope > rect');
   const size = Number(tag.getAttribute('data-well-size'));
-  const at = projection.screen(token.position);
+  const at = map.screen(token.position);
   return {
     x: at.x * scale + x,
     y: at.y * scale + y,
@@ -217,12 +254,14 @@ describe('tabletop tags keep off compact movement cost chips', () => {
       const units = [
         mech({
           unitId: 'atlas',
+          weightClass: WeightClass.ASSAULT,
           name: 'Atlas AS7-D',
           position: { q: -2, r: 5 },
           isSelected: actor === 'atlas',
         }),
         mech({
           unitId: 'locust',
+          weightClass: WeightClass.LIGHT,
           name: 'Locust LCT-1V',
           position: { q: -1, r: 5 },
           isSelected: actor === 'locust',
@@ -265,6 +304,15 @@ describe('tabletop tags keep off compact movement cost chips', () => {
         scale,
         { rotationStep: 0, occupied: new Set(), protectTaps: true },
       );
+      if (actor === 'locust') {
+        const atlas = tagRect(container, units[0], scale);
+        const locust = tagRect(container, units[1], scale);
+        expect(atlas.x + atlas.width + 2).toBeLessThan(locust.x);
+        expect(atlas.y).toBeLessThan(locust.y);
+        expect(
+          container.querySelectorAll('[data-testid="tabletop-label-leader"]'),
+        ).toHaveLength(2);
+      }
       for (const unit of units) {
         expect(
           getByTestId('unit-focus-label-' + unit.unitId),
@@ -444,4 +492,656 @@ describe('movementChipKeepouts', () => {
       ),
     ).toEqual([]);
   });
+});
+
+// Phone map dimensions after the sheet or presence notice has taken its space.
+it.each([
+  ['details', 494, 0.513, 213, 233, 'atlas'],
+  ['proposal', 352, 0.4, 239, 166, 'atlas'],
+  ['declare result', 346, 0.406, 241, 168, null],
+  ['presence check', 782, 390 / 688, 195, 390, 'locust'],
+] as const)(
+  'keeps full hosted names near their pieces during %s',
+  (_, height, scale, x, y, actor) => {
+    const units = [
+      mech({
+        unitId: 'atlas',
+        name: 'Atlas AS7-D',
+        position: { q: -2, r: 5 },
+        isSelected: actor === 'atlas',
+      }),
+      mech({
+        unitId: 'locust',
+        name: 'Locust LCT-1V',
+        position: { q: -1, r: 5 },
+        isSelected: actor === 'locust',
+      }),
+      mech({
+        unitId: 'marauder',
+        name: 'Marauder MAD-3R',
+        side: GameSide.Opponent,
+        position: { q: 2, r: -5 },
+        facing: Facing.South,
+      }),
+      mech({
+        unitId: 'enemy',
+        name: 'Atlas AS7-D',
+        side: GameSide.Opponent,
+        position: actor === 'locust' ? { q: -1, r: 4 } : { q: 3, r: -5 },
+        facing: Facing.South,
+      }),
+    ];
+    const surface = {
+      serverMode: 'hosted',
+      panel: actor === 'locust' ? null : 'details',
+      movementActor: actor,
+      focusedId: null,
+      canFocus: (id: string) => id === 'atlas' || id === 'locust',
+    } as unknown as IBattleSurface;
+    const cells = hexesInRange({ q: 0, r: 0 }, 5).filter(
+      (hex) =>
+        actor &&
+        (actor === 'locust' || hexDistance(hex, units[0].position) <= 5) &&
+        !units.some((u) => coordToKey(u.position) === coordToKey(hex)),
+    );
+    const lookup = lookupOf(cells.map((h) => walk(h)));
+    const controls = [
+      [8, 8, 44, 182],
+      [338, 8, 44, 182],
+      [76, 8, 236, 44],
+      [8, height - 96, 140, 44],
+      [149, height - 52, 92, 44],
+      [256, height - 52, 126, 44],
+      ...(actor
+        ? [
+            [8, height - 146, 88, 44],
+            [338, height - 98, 44, 44],
+          ]
+        : []),
+    ].map(([left, top, width, height]) => ({
+      x: left - x,
+      y: top - y,
+      width,
+      height,
+    }));
+    const { container } = render(
+      <BattleSurface.Provider value={surface}>
+        <svg>
+          <TabletopLabels
+            tokens={units}
+            projection={projection}
+            scale={scale}
+            visibleRect={{
+              x: -x / scale,
+              y: -y / scale,
+              width: 390 / scale,
+              height: height / scale,
+            }}
+            overlayKeepouts={controls}
+            movementLookup={lookup}
+          />
+        </svg>
+      </BattleSurface.Provider>,
+    );
+    const blocked = [
+      ...controls,
+      ...movementChipKeepouts(
+        units.map((u) => u.position),
+        lookup,
+        projection.screen,
+        scale,
+        { rotationStep: 0, occupied: new Set(), protectTaps: true },
+      ),
+    ];
+    for (const unit of units) {
+      const tag = container.querySelector(
+        `[data-unit-id="${unit.unitId}"] text`,
+      );
+      const rect = tagRect(container, unit, scale);
+      const anchor = projection.screen(unit.position);
+      expect([unit.unitId, tag?.textContent]).toEqual([
+        unit.unitId,
+        unit.name.split(' ')[0],
+      ]);
+      expect(
+        Math.abs(rect.y + rect.height / 2 - anchor.y * scale),
+      ).toBeLessThan(85);
+      expect(Math.abs(rect.x + rect.width / 2 - anchor.x * scale)).toBeLessThan(
+        100,
+      );
+      expect(blocked.filter((other) => rectsOverlap(other, rect))).toEqual([]);
+      blocked.push(rect);
+    }
+  },
+);
+
+// The red Atlas stands two rows inside a full movement range. W6 blocks
+// the direct line to its plate on both the portrait and rotated wide board.
+it.each([
+  [390 / 688, { q: 3, r: 0 }, -34, -6],
+  [1.055, { q: 0, r: 3 }, -38, 12],
+] as const)(
+  'joins the displaced Atlas to its own token around prices at scale %p',
+  (scale, position, dx, dy) => {
+    const unit = mech({
+      unitId: 'enemy',
+      weightClass: WeightClass.ASSAULT,
+      name: 'Atlas AS7-D',
+      side: GameSide.Opponent,
+      position,
+      facing: Facing.South,
+    });
+    const lookup = lookupOf(
+      hexesInRange({ q: 0, r: 0 }, 5)
+        .filter((hex) => coordToKey(hex) !== coordToKey(position))
+        .map((hex) => walk(hex, 6)),
+    );
+    const surface = {
+      serverMode: 'hosted',
+      movementActor: 'locust',
+      canFocus: () => false,
+    } as unknown as IBattleSurface;
+    const at = projection.screen(position);
+    // A nearby modifier closes one of the lanes around the price.
+    const modifier = {
+      x: at.x * scale + dx,
+      y: at.y * scale + dy,
+      width: 21,
+      height: 12,
+    };
+    const { container, getByTestId } = render(
+      <BattleSurface.Provider value={surface}>
+        <svg>
+          <TabletopLabels
+            overlayKeepouts={[modifier]}
+            tokens={[unit]}
+            projection={projection}
+            scale={scale}
+            movementLookup={lookup}
+            visibleRect={{ x: -344, y: -600, width: 688, height: 1200 }}
+          />
+        </svg>
+      </BattleSurface.Provider>,
+    );
+    const plate = tagRect(container, unit, scale);
+    expect(container.querySelector('text')).toHaveTextContent('Atlas');
+    const leader = getByTestId('tabletop-label-leader');
+    const points = leader
+      .getAttribute('points')!
+      .split(' ')
+      .map((pair) => {
+        const [x, y] = pair.split(',').map(Number);
+        return { x: x + at.x * scale, y: y + at.y * scale };
+      });
+    expect(points[0].y).toBeCloseTo(plate.y);
+    expect(points[0].x).toBeGreaterThan(plate.x);
+    expect(points[0].x).toBeLessThan(plate.x + plate.width);
+    const end = points.at(-1)!;
+    expect(Math.hypot(end.x - at.x * scale, end.y - at.y * scale)).toBeLessThan(
+      27 * scale,
+    );
+    const costs = movementChipKeepouts(
+      [position],
+      lookup,
+      projection.screen,
+      scale,
+      { rotationStep: 0, occupied: new Set(), protectTaps: true },
+    );
+    costs.push(modifier);
+    expect(costs.filter((c) => rectsOverlap(c, plate))).toEqual([]);
+    for (const [i, a] of points.slice(0, -1).entries()) {
+      const b = points[i + 1];
+      const span = {
+        x: Math.min(a.x, b.x) - 1,
+        y: Math.min(a.y, b.y) - 1,
+        width: Math.abs(a.x - b.x) + 2,
+        height: Math.abs(a.y - b.y) + 2,
+      };
+      expect(costs.filter((c) => rectsOverlap(c, span))).toEqual([]);
+    }
+  },
+);
+
+// The takeover starts on the rim. When the presence check arrives the
+// opposing Atlas can be surrounded by several rows of destination prices.
+describe.each([390, 1440])('full Locust range at %i px', (width) => {
+  const phone = width === 390;
+  const rotationStep = phone ? 0 : 1;
+  const board = hexesInRange({ q: 0, r: 0 }, 5);
+  const map = createTabletopProjection(board, new Map(), rotationStep);
+  it.each([{ q: 3, r: -5 }, ...hexesInRange({ q: 3, r: -2 }, 2)])(
+    'keeps all four names connected with Atlas at $q,$r',
+    (position) => {
+      const takeover = position.r === -5;
+      const scale = phone ? 390 / 688 : takeover ? 1.009 : 1.055;
+      const height = phone ? (takeover ? 732 : 766) : takeover ? 816 : 850;
+      const viewport = {
+        x: phone ? -195 : -725,
+        y: -height / 2,
+        width,
+        height,
+      };
+      const units = [
+        mech({
+          unitId: 'Atlas',
+          weightClass: WeightClass.ASSAULT,
+          position: { q: -2, r: 5 },
+        }),
+        mech({
+          unitId: 'Locust',
+          weightClass: WeightClass.LIGHT,
+          position: { q: -1, r: 5 },
+        }),
+        mech({
+          unitId: 'Marauder',
+          weightClass: WeightClass.HEAVY,
+          position: { q: 2, r: -5 },
+          facing: Facing.South,
+        }),
+        mech({
+          unitId: 'enemy',
+          weightClass: WeightClass.ASSAULT,
+          position,
+          facing: Facing.South,
+        }),
+      ];
+      const occupied = new Set(units.map((u) => coordToKey(u.position)));
+      const prices = board
+        .filter((h) => !occupied.has(coordToKey(h)))
+        .map((h) => walk(h, hexDistance(h, units[1].position) + 1));
+      const costs = movementChipKeepouts(
+        units.map((u) => u.position),
+        lookupOf(prices),
+        map.screen,
+        scale,
+        { rotationStep, occupied, protectTaps: true },
+      );
+      expect(costs).toHaveLength(174);
+      const spacing = tabletopSpacing(units, map, new Map());
+      const items: ILabelLayoutItem[] = units.map((u, i) => {
+        const at = map.screen(u.position);
+        return {
+          id: u.unitId,
+          anchor: {
+            x: (at.x + (spacing.get(u.unitId) ?? 0)) * scale,
+            y: at.y * scale,
+          },
+          model: tabletopLabelModelBounds(u, rotationStep),
+          priority: i === 1 ? 0 : 4,
+          interactive: i < 2,
+          protectCosts: true,
+          namesAllowed: true,
+          fullText: i === 3 ? 'Atlas' : u.unitId,
+          shortText: 'A',
+        };
+      });
+      const { placements, modelRects } = layoutTabletopScene(items, {
+        scale,
+        viewport,
+        keepouts: costs,
+        nearbyNames: true,
+        requireClearNames: true,
+        measureText: (text, plate) =>
+          widths[text]?.[plate.fontPx === 11 ? 0 : 1] ?? 7,
+      });
+      // Measured +1 to +4 badge centres relative to the origin of each board.
+      const marks = phone
+        ? [
+            [-165, 95],
+            [165, 95],
+            [-34, -155],
+            [0, -170],
+          ]
+        : takeover
+          ? [
+              [-149, 44],
+              [-29, -7],
+              [91, -93],
+              [270, -153],
+            ]
+          : [
+              [-159, 13],
+              [-31, -42],
+              [95, -97],
+              [285, -153],
+            ];
+      const masks = marks.map(([x, y]) => ({
+        x: x - 11.22,
+        y: y - 6.6,
+        width: 22.44,
+        height: 13.2,
+      }));
+      expect(placements).toHaveLength(4);
+      const friendly = placements.find((p) => p.id === 'Atlas')!.rect;
+      const locust = placements.find((p) => p.id === 'Locust')!.rect;
+      if (phone) expect(friendly.x + friendly.width + 2).toBeLessThan(locust.x);
+      for (const tag of placements) {
+        const box = modelRects.get(tag.id)!;
+        expect(rectInside(box, viewport)).toBe(true);
+        const blocked = [
+          ...costs,
+          ...masks,
+          ...placements
+            .filter((p) => p !== tag)
+            .flatMap((p) =>
+              p.leader ? [p.rect, ...leaderSpans(p.leader)] : [p.rect],
+            ),
+          ...Array.from(modelRects.values()).filter((r) => r !== box),
+        ];
+        expect([tag.id, tag.detail, tag.overlapped]).toEqual([
+          tag.id,
+          LabelDetail.Full,
+          false,
+        ]);
+        expect(rectInside(tag.rect, viewport)).toBe(true);
+        expect(blocked.filter((b) => rectsOverlap(tag.rect, b))).toEqual([]);
+        if (tag.leader) {
+          for (const leg of leaderSpans(tag.leader))
+            expect(blocked.filter((b) => rectsIntersect(leg, b))).toEqual([]);
+        } else {
+          expect(Math.abs(box.y - tag.rect.y - tag.rect.height)).toBeLessThan(
+            6,
+          );
+        }
+      }
+    },
+  );
+});
+
+// A notice can lie over a whole piece on a short landscape board. No line can
+// reach the piece then, but a piece that still shows needs its connector.
+it.each([
+  ['keeps a loose name beside a notice that hides the whole piece', true],
+  ['gives no loose name while an edge of the piece still shows', false],
+])('%s', (_, named) => {
+  const surface = {
+    serverMode: 'hosted',
+    panel: 'details',
+    finished: null,
+    canFocus: () => false,
+    focusedId: null,
+  } as unknown as IBattleSurface;
+  const scale = 0.36;
+  const atlas = mech({
+    unitId: 'atlas',
+    name: 'Atlas',
+    position: { q: 0, r: 0 },
+  });
+  const at = projection.screen(atlas.position);
+  const model = tabletopLabelModelBounds(atlas, 0);
+  const notice = {
+    x: at.x * scale - model.halfWidth * scale + (named ? -1 : 1),
+    y: at.y * scale - 40,
+    width: 400,
+    height: 80,
+  };
+  // Close the strip that still shows, so no connector can use it.
+  const strip = { x: notice.x - 200, y: notice.y, width: 199, height: 80 };
+  const { container } = render(
+    <BattleSurface.Provider value={surface}>
+      <svg>
+        <TabletopLabels
+          tokens={[atlas]}
+          projection={projection}
+          scale={scale}
+          visibleRect={{ x: -1170, y: -540, width: 2340, height: 1080 }}
+          overlayKeepouts={[notice, strip]}
+        />
+      </svg>
+    </BattleSurface.Provider>,
+  );
+  expect(container.querySelector('text')?.textContent ?? null).toBe(
+    named ? 'Atlas' : null,
+  );
+  expect(
+    container.querySelector('[data-testid="tabletop-label-leader"]'),
+  ).toBeNull();
+  if (!named) return;
+  const plate = tagRect(container, atlas, scale);
+  expect(rectsIntersect(plate, notice)).toBe(false);
+  expect(rectsIntersect(plate, strip)).toBe(false);
+});
+
+// Exercise the real planner and both sibling SVG layers. Replacing the
+// envelope with distance + 1 changes the width and location of the prices.
+describe('hosted planner geometry', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+  it.each([
+    [0, 1, -2, -195, -383, 'controls'],
+    [0, 1, -1, -195, -738, 'controls'],
+    [0, 3, -2, -195, -738, 'controls'],
+    [1, 3, -2, -207, -389, 'controls'],
+    [3, 3, -2, -207, -389, 'controls'],
+    [4, 3, -2, -207, -389, 'controls'],
+    [4, 3, -2, -178, -374, 'controls'],
+    // An ally near the screen edge has no ordinary slot left. The first pan
+    // leaves room 2px closer to the model, the others beside or beyond it.
+    [0, 3, -2, -120, -460, 'controls'],
+    [0, 3, -2, -120, -470, 'controls'],
+    [0, 3, -2, -85, -470, 'controls'],
+    [0, 3, -2, -60, -460, 'controls'],
+    [0, 3, -2, -60, -600, 'controls'],
+    [0, 3, -2, -48, -474, 'controls'],
+    [0, 3, -2, -120, -470, 'controls, two of the same name'],
+    [0, 3, -2, -120, -620, 'an open map'],
+    [0, 3, -2, -120, -620, 'an open map, two of the same name'],
+  ] as const)(
+    'keeps names connected and prices clear at turn %i hex %i,%i origin %i,%i with %s',
+    (step, q, r, x, y, scene) => {
+      const twins = scene.endsWith('name');
+      const scale = 390 / 688;
+      const width = 390,
+        height = 766;
+      const board = hexesInRange({ q: 0, r: 0 }, 5);
+      const map = createTabletopProjection(board, new Map(), step);
+      const units = [
+        mech({
+          unitId: 'blue',
+          name: 'Atlas',
+          weightClass: WeightClass.ASSAULT,
+          position: { q: -2, r: 5 },
+        }),
+        mech({
+          unitId: 'locust',
+          name: 'Locust',
+          weightClass: WeightClass.LIGHT,
+          position: { q: -1, r: 5 },
+          isSelected: true,
+        }),
+        mech({
+          unitId: 'red1',
+          name: twins ? 'Atlas' : 'Marauder',
+          weightClass: twins ? WeightClass.ASSAULT : WeightClass.HEAVY,
+          side: GameSide.Opponent,
+          position: { q: 2, r: -5 },
+          facing: Facing.South,
+        }),
+        mech({
+          unitId: 'red2',
+          name: 'Atlas',
+          weightClass: WeightClass.ASSAULT,
+          side: GameSide.Opponent,
+          position: { q, r },
+          facing: Facing.South,
+        }),
+      ];
+      const states = units.map((u) => ({
+        ...createMinimalUnitState(u.unitId, u.side, u.position),
+        facing: u.facing,
+      }));
+      const unit = states[1];
+      const capability: IMovementCapability = {
+        walkMP: 8,
+        runMP: 12,
+        jumpMP: 0,
+        movementMode: 'walk',
+        movementHeatProfile: 'mek',
+      };
+      const grid = gridWithUnitOccupants(
+        createHexGrid({ radius: 5 }),
+        states,
+        unit,
+        () => capability,
+        { sequencedTurns: true },
+      );
+      const range = buildIntentEnvelopeHexes({
+        intent: INITIAL_MOVEMENT_INTENT_STATE,
+        environmentalConditions: undefined,
+        unit,
+        capability,
+        grid,
+        budgetContext: {
+          unit,
+          unitId: unit.id,
+          capability,
+          currentHeat: 0,
+          movementHeatProfile: 'mek',
+        },
+        optionalRules: [],
+      });
+      expect(range).toHaveLength(87);
+      const lookup = lookupOf(range);
+      const surface = {
+        serverMode: 'hosted',
+        movementActor: 'locust',
+        canFocus: (id: string) => id === 'blue' || id === 'locust',
+      } as unknown as IBattleSurface;
+      const interaction = {
+        tabletop: map,
+        zoom: 1,
+        pan: { x: 0, y: 0 },
+        viewBox: {
+          x: x / scale,
+          y: y / scale,
+          width: width / scale,
+          height: height / scale,
+        },
+        viewportSize: { width, height },
+      } as unknown as MapInteractionState;
+      const rails = [
+        [8, 8, 44, 182],
+        [338, 8, 44, 182],
+        [76, 8, 236, 44],
+        [8, height - 96, 140, 44],
+        [149, height - 52, 92, 44],
+        [256, height - 52, 126, 44],
+        [8, height - 146, 88, 44],
+        [338, height - 98, 44, 44],
+      ];
+      const controls = (scene.startsWith('an open map') ? [] : rails).map(
+        ([x, y, width, height]) => ({ x, y, width, height }),
+      );
+      const canvas = {
+        font: '',
+        measureText(text: string) {
+          return {
+            width: widths[text]?.[this.font.includes('11px') ? 0 : 1] ?? 7,
+          };
+        },
+      };
+      jest
+        .spyOn(HTMLCanvasElement.prototype, 'getContext')
+        .mockImplementation(
+          (() => canvas) as unknown as HTMLCanvasElement['getContext'],
+        );
+      const { container, getAllByTestId } = render(
+        <BattleSurface.Provider value={surface}>
+          <svg>
+            <BoardProjectionProvider
+              compactTabletop
+              tokens={units}
+              interaction={interaction}
+            >
+              <MovementBands cells={buildMovementBands(range, unit.position)} />
+              <MapHeadingPlates
+                tokens={units}
+                moving={new Map()}
+                controlInsets={controls}
+                movementLookup={lookup}
+              />
+            </BoardProjectionProvider>
+          </svg>
+        </BattleSurface.Provider>,
+      );
+      const marks = getAllByTestId('movement-band-mark');
+      expect(marks.map((m) => m.textContent)).toEqual(['+1', '+2', '+3', '+4']);
+      const occupied = new Set(units.map((u) => coordToKey(u.position)));
+      const obstacles = movementChipKeepouts(
+        units.map((u) => u.position),
+        lookup,
+        map.screen,
+        scale,
+        { rotationStep: step, occupied, protectTaps: true },
+      );
+      obstacles.push(
+        ...controls.map((rect) => ({ ...rect, x: x + rect.x, y: y + rect.y })),
+      );
+      for (const mark of marks) {
+        const [mx, my] = mark
+          .getAttribute('transform')!
+          .match(/-?[\d.]+/g)!
+          .map(Number);
+        const at = projectMapPoint({ x: mx, y: my }, 'tabletop', step);
+        const box = mark.querySelector('rect')!;
+        const w = Number(box.getAttribute('width')) * scale,
+          h = Number(box.getAttribute('height')) * scale;
+        obstacles.push({
+          x: at.x * scale - w / 2,
+          y: at.y * scale - h / 2,
+          width: w,
+          height: h,
+        });
+      }
+      const spacing = tabletopSpacing(units, map, new Map());
+      for (const token of units) {
+        const at = map.screen(token.position);
+        const shift = spacing.get(token.unitId) ?? 0;
+        const ax = (at.x + shift) * scale,
+          ay = at.y * scale;
+        if (ax < x || ax > x + width || ay < y || ay > y + height) continue;
+        const group = container.querySelector(
+          `[data-unit-id="${token.unitId}"]`,
+        )!;
+        expect(group.querySelector('text')).toHaveTextContent(token.name);
+        expect(
+          !!container.querySelector(
+            `[data-testid="unit-focus-label-${token.unitId}"]`,
+          ),
+        ).toBe(token.side === GameSide.Player);
+        const rect = tagRect(container, token, scale, map);
+        const plate = { ...rect, x: rect.x + shift * scale };
+        expect(obstacles.filter((o) => rectsIntersect(plate, o))).toEqual([]);
+        const line = group.querySelector(
+          '[data-testid="tabletop-label-leader"]',
+        );
+        if (!line) {
+          const top = ay + tabletopLabelModelBounds(token, step).top * scale;
+          expect(Math.abs(top - plate.y - plate.height)).toBeLessThan(6);
+        } else {
+          const points = line
+            .getAttribute('points')
+            ?.split(' ')
+            .map((pair) => {
+              const [dx, dy] = pair.split(',').map(Number);
+              return { x: ax + dx, y: ay + dy };
+            });
+          const end = (n: number) => ({
+            x: ax + Number(line.getAttribute('x' + n)),
+            y: ay + Number(line.getAttribute('y' + n)),
+          });
+          const leader = points
+            ? {
+                from: points[0],
+                bends: points.slice(1, -1),
+                to: points.at(-1)!,
+              }
+            : { from: end(1), to: end(2) };
+          for (const leg of leaderSpans(leader))
+            expect(obstacles.filter((o) => rectsIntersect(leg, o))).toEqual([]);
+        }
+      }
+    },
+  );
 });

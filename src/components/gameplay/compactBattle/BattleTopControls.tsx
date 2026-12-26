@@ -196,6 +196,11 @@ export function BattleTopControls({
             size="inline"
           />
         </button>
+        {view.serverBattle?.watching && !view.serverBattle.detailsAction && (
+          <span className={styles.watching} data-map-fit-inset>
+            {view.serverBattle.watching}
+          </span>
+        )}
       </h1>
       <PendingUnits view={view} />
       <span id={descriptionId} hidden>

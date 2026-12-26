@@ -140,3 +140,54 @@ describe('Tabletop reach prices on a drafted route', () => {
     }
   });
 });
+
+it.each([true, false])(
+  'clears crossed prices on a visible trace (pending %s) and restores them when it leaves',
+  (pending) => {
+    const onHexClick = jest.fn();
+    const trace = {
+      id: 'actor',
+      friendly: true,
+      draft: pending,
+      jumping: false,
+      path: [draft.from.hex, shaft.hex, tip.hex],
+    };
+    const view = (visible: boolean) => (
+      <HexMapDisplay
+        radius={3}
+        projectionMode="tabletop"
+        tokens={[]}
+        selectedHex={null}
+        movementRange={[shaft, tip, ...offRoute]}
+        movementTraces={visible ? [trace] : []}
+        hoverMpCost={pending && visible ? 9 : undefined}
+        onHexClick={onHexClick}
+      />
+    );
+    const { rerender } = render(view(true));
+    const cell = screen.getByTestId('hex-0--1');
+    expect(cell).toHaveAccessibleName(/run reachable: 4 MP/i);
+    fireEvent.click(cell);
+    expect(onHexClick).toHaveBeenCalledWith(shaft.hex);
+    expect(screen.getByTestId('hex-movement-badge-1--1')).toBeInTheDocument();
+    if (pending) {
+      fireEvent.mouseEnter(screen.getByTestId('hex-0--2'));
+      expect(screen.queryByTestId('hex-movement-badge-0--2')).toBeNull();
+      const total = screen.getByTestId('hex-mp-badge-0--2');
+      expect(total).toHaveAccessibleName(/path preview: 9 MP/i);
+      expect(total.querySelector('text')).toHaveTextContent('R9');
+      expect(
+        Number(total.querySelector('text')?.getAttribute('font-size')),
+      ).toBeGreaterThanOrEqual(12);
+      expect(total.querySelector('rect')).toHaveAttribute('y', '-7');
+    }
+    expect(screen.queryByTestId('hex-movement-badge-0--1')).toBeNull();
+    rerender(view(false));
+    expect(screen.getByTestId('hex-movement-badge-0--1')).toHaveTextContent(
+      'R4',
+    );
+    expect(screen.getByTestId('hex-movement-badge-0--2')).toHaveTextContent(
+      'R8',
+    );
+  },
+);

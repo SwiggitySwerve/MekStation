@@ -26,6 +26,7 @@ export interface IBattleSurface extends IBattleShots {
   readonly desktop?: boolean;
   /** The game master corrects units here instead of playing them. */
   readonly gmTools?: boolean;
+  readonly spectating?: boolean;
   readonly serverMode?: IServerBattleControls['mode'];
   readonly finished?: {
     readonly sideNames?: IServerBattleControls['sideNames'];
@@ -51,6 +52,8 @@ export interface IBattleSurface extends IBattleShots {
   readonly ledger?: HTMLElement | null;
   readonly legend?: HTMLElement | null;
   readonly panel: BattlePanel | null;
+  /** A team request sent from Match Details continues on the board. */
+  readonly dismissDetails?: (() => void) | undefined;
   readonly hud: React.ReactNode;
   readonly map: HTMLElement | null;
   readonly mapSection?: MapSection;

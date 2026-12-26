@@ -59,6 +59,7 @@ import {
   type OrderAnswer,
   type ILastOrder,
 } from './lastOrder';
+import { isPrivateVote } from './privateVote';
 import { createReconnector, type IReconnector } from './reconnector';
 import { isLobbySetup } from './server/matchIntentKinds';
 import { startOpenDeadline, startSilenceDeadline } from './silenceDeadline';
@@ -86,6 +87,7 @@ export type IClientEventName =
 /** What `streamReplaced` tells. */
 export interface IStreamReplaced {
   readonly matchId: string;
+  /** Orders safe to mention on every side of a shared screen. */
   readonly clearedPendingIntentCount: number;
   /** Present when a rewind this page had not heard of was the cause. */
   readonly wentBackTo?: IWentBackTo;
@@ -97,6 +99,8 @@ export type IClientEventHandler = (payload: unknown) => void;
 export interface IClientLifecycleState {
   readonly blockedBySequenceCollision: boolean;
   readonly pendingIntentCount: number;
+  /** Keep the connection gate closed without announcing another board's refusal. */
+  readonly backgroundRecovery?: boolean;
   readonly ready: boolean;
   /** From a lost connection until a new one is open. */
   readonly reconnectScheduled: boolean;
@@ -112,6 +116,12 @@ export interface IClientLifecycleState {
 export type MatchLoadFailure = 'retrying' | 'damaged' | false;
 
 const UNREADABLE_ANSWERS_BEFORE_DAMAGED = 3;
+
+// Only the session binding sees the unprojected count and vote audiences.
+// Take both from one snapshot so a handoff never needs a second socket event.
+export interface IClientLifecycleSnapshot extends IClientLifecycleState {
+  readonly pendingVoteSides?: readonly string[];
+}
 
 export interface IMultiplayerClient {
   send(intent: IIntentPayload): void;
@@ -129,7 +139,7 @@ export interface IMultiplayerClient {
   /** True after `ReplayEnd` has fired for the current connection. */
   isReady(): boolean;
   /** Current public transport/delivery snapshot for persistent UI posture. */
-  lifecycle(): IClientLifecycleState;
+  lifecycle(): IClientLifecycleSnapshot;
 }
 
 /**
@@ -350,10 +360,14 @@ const SERVER_MESSAGE_HANDLERS: Record<
     if (wentBackTo) emit('wentBackTo', wentBackTo);
     if (start.replacesStream === true || changedGeneration) {
       forgetAppliedStream(state);
-      const clearedPendingIntentCount = sameGeneration
-        ? 0
-        : state.pendingIntents.size;
+      let clearedPendingIntentCount = 0;
       if (!sameGeneration) {
+        // Votes get side-specific answers. Even the generic warning would
+        // tell the next side that somebody had given an order.
+        for (const { envelope } of state.pendingIntents.values()) {
+          if (envelope.kind !== 'Intent' || !isPrivateVote(envelope.intent))
+            clearedPendingIntentCount++;
+        }
         state.pendingIntents.clear();
         state.historyChanged = true;
       }
@@ -504,7 +518,7 @@ const SERVER_MESSAGE_HANDLERS: Record<
       if (
         type === GameEventType.AttackInvalid &&
         typeof id === 'string' &&
-        state.orders.isAttack(id) &&
+        state.orders.orderFor(id)?.intent.kind === 'Attack' &&
         payload
       ) {
         state.orders.answer(
@@ -595,8 +609,14 @@ const SERVER_MESSAGE_HANDLERS: Record<
     )
       return;
     // Other refusals are final, including a failure before commit.
+    const original = error.intentId
+      ? state.orders.orderFor(error.intentId)
+      : undefined;
     settlePendingIntent(state, error.intentId);
     emit('error', {
+      // Trust the order sent from this tab, even if the board has changed hands.
+      ...(original &&
+        isPrivateVote(original.intent) && { privateVote: original }),
       code: error.code,
       reason: error.reason,
       conflictHead: error.conflictHead,
@@ -1528,8 +1548,14 @@ function emitLifecycle(runtime: IClientRuntime): void {
   emitClientEvent(runtime, 'lifecycle', lifecycleState(runtime.state));
 }
 
-function lifecycleState(state: IClientState): IClientLifecycleState {
+function lifecycleState(state: IClientState): IClientLifecycleSnapshot {
+  const pendingVoteSides: string[] = [];
+  for (const { envelope } of state.pendingIntents.values()) {
+    if (envelope.kind === 'Intent' && isPrivateVote(envelope.intent))
+      pendingVoteSides.push(envelope.intent.side);
+  }
   return {
+    ...(pendingVoteSides.length > 0 && { pendingVoteSides }),
     blockedBySequenceCollision: state.blockedBySequenceCollision,
     pendingIntentCount: state.pendingIntents.size,
     ready: state.ready,

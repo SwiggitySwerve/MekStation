@@ -66,10 +66,9 @@ export function MatchResult({
       >
         {side || winner === 'draw' ? banner.label : 'Battle Over'}
       </h2>
-      {winner !== 'draw' && (
-        <p
-          className={`text-text-theme-primary mt-1 font-semibold ${overBoard ? 'text-sm' : 'text-base'}`}
-        >
+      {/* On the board the phase already names the winning side and round. */}
+      {!overBoard && winner !== 'draw' && (
+        <p className="text-text-theme-primary mt-1 text-base font-semibold">
           <KindSign kind="victory" word="" />{' '}
           {lobbySideName(winner, battleSides(session.units), sideNames)} Wins
         </p>
@@ -80,7 +79,7 @@ export function MatchResult({
         {!overBoard && (
           <>
             {' '}
-            &middot; <KindSign kind="turns" word="Turn" /> {turn}
+            &middot; <KindSign kind="turns" word="" /> Turn {turn}
           </>
         )}
       </p>

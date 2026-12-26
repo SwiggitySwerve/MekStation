@@ -99,6 +99,8 @@ export interface ILabelLayoutMetrics {
   readonly keepouts?: readonly ILabelRect[] | null;
   /** Opaque controls such as the firing rails must never cover a name. */
   readonly requireClearNames?: boolean;
+  /** Find a nearby compact plate before abbreviating a live unit name. */
+  readonly nearbyNames?: boolean;
 }
 
 export type LabelTextMeasure = (
@@ -119,6 +121,8 @@ export interface ILabelPlacement {
   /** Thin line from tag to model when the tag sits away from the head. */
   readonly leader: {
     readonly from: ILabelPoint;
+    /** Turns of an outlined connector, plate end first. */
+    readonly bends?: readonly ILabelPoint[];
     readonly to: ILabelPoint;
   } | null;
   /** True only when no free slot existed and the chip was forced. */

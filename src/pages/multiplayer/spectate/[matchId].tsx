@@ -161,6 +161,8 @@ export default function SpectatePage(): React.ReactElement {
         mirrorSession={session.mirrorSession}
         mirrorEvents={session.mirrorEvents}
         seats={session.lobbyState?.seats ?? []}
+        away={session.lobbyState?.away}
+        disconnectedSlots={session.lobbyState?.disconnectedSlots}
         playerId={tokenState.token.playerId}
         hostPlayerId={session.lobbyState?.hostPlayerId}
         status={session.status}

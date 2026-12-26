@@ -1,5 +1,8 @@
 import type Database from 'better-sqlite3';
 
+import { createHash, type Hash } from 'node:crypto';
+import { serialize } from 'node:v8';
+
 import type * as Journal from '@/lib/events/journal/EventJournalContract';
 
 import {
@@ -38,6 +41,65 @@ export const SQLITE_EVENT_JOURNAL_EVENT_COLUMNS =
   SQLITE_EVENT_JOURNAL_COLUMN_SPECS.map(
     ([column, field]) => `${column} AS ${field}`,
   ).join(', ');
+
+const CAUSE_COLUMNS = 'causation_event_id AS id';
+const REF_COLUMNS = 'entity_type AS entityType, entity_id AS entityId, role';
+const REF_ORDER = 'entity_type, entity_id, role';
+
+const PREFIX_RANGE = `
+  WHERE stream_type = ? AND stream_id = ? AND branch_id = ?
+    AND stream_revision > ? AND stream_revision <= ?
+  ORDER BY stream_revision`;
+
+/**
+ * Compare prefixes within one read transaction. Each page contains the same
+ * raw values hydration sees, with relations bound to their event by revision.
+ * V8 frames the arrays and distinguishes text, numbers, null and BLOBs. This
+ * fingerprint is private to the process and never becomes a journal digest.
+ *
+ * Read increasing revisions. The last page can still grow, so only the hash
+ * of complete pages is reused between the old and new ends of the stream.
+ */
+export function sqliteStreamFingerprint(
+  db: Database.Database,
+  stream: readonly [string, string, string],
+): (through: number) => string {
+  const events = db
+    .prepare(`SELECT ${SQLITE_EVENT_JOURNAL_EVENT_COLUMNS}
+    FROM event_journal_events ${PREFIX_RANGE}`)
+    .raw();
+  const causes = db
+    .prepare(`SELECT stream_revision, ${CAUSE_COLUMNS}
+    FROM event_journal_events JOIN event_journal_causations USING (event_id)
+    ${PREFIX_RANGE}, causation_event_id`)
+    .raw();
+  const refs = db
+    .prepare(`SELECT stream_revision, ${REF_COLUMNS}
+    FROM event_journal_events JOIN event_journal_entity_refs USING (event_id)
+    ${PREFIX_RANGE}, ${REF_ORDER}`)
+    .raw();
+  const complete = createHash('sha256');
+  let after = 0;
+  function addPage(hash: Hash, end: number): void {
+    hash.update(
+      serialize([
+        events.all(...stream, after, end),
+        causes.all(...stream, after, end),
+        refs.all(...stream, after, end),
+      ]),
+    );
+  }
+  return (through) => {
+    if (through < after) throw new RangeError('Journal prefix moved backwards');
+    while (after + EVENT_JOURNAL_MAX_PAGE_SIZE <= through) {
+      addPage(complete, after + EVENT_JOURNAL_MAX_PAGE_SIZE);
+      after += EVENT_JOURNAL_MAX_PAGE_SIZE;
+    }
+    const hash = complete.copy();
+    if (after < through) addPage(hash, through);
+    return hash.digest('hex');
+  };
+}
 
 const SQLITE_STREAM_PAGE_SQL = `SELECT ${SQLITE_EVENT_JOURNAL_EVENT_COLUMNS} FROM event_journal_events WHERE stream_type = ? AND stream_id = ? AND branch_id = ? AND stream_revision > ? ORDER BY stream_revision LIMIT ?`;
 
@@ -111,7 +173,7 @@ export function loadSQLiteEventRelationsBatch(
     );
     const causeRows = db
       .prepare(
-        `SELECT event_id AS eventId, causation_event_id AS id FROM event_journal_causations WHERE event_id IN (${chunk.map(() => '?').join(',')}) ORDER BY event_id, causation_event_id`,
+        `SELECT event_id AS eventId, ${CAUSE_COLUMNS} FROM event_journal_causations WHERE event_id IN (${chunk.map(() => '?').join(',')}) ORDER BY event_id, causation_event_id`,
       )
       .all(...chunk) as Array<{
       readonly eventId: unknown;
@@ -130,7 +192,7 @@ export function loadSQLiteEventRelationsBatch(
 
     const refRows = db
       .prepare(
-        `SELECT event_id AS eventId, entity_type AS entityType, entity_id AS entityId, role FROM event_journal_entity_refs WHERE event_id IN (${chunk.map(() => '?').join(',')}) ORDER BY event_id, entity_type, entity_id, role`,
+        `SELECT event_id AS eventId, ${REF_COLUMNS} FROM event_journal_entity_refs WHERE event_id IN (${chunk.map(() => '?').join(',')}) ORDER BY event_id, ${REF_ORDER}`,
       )
       .all(...chunk) as Array<{
       readonly eventId: unknown;

@@ -79,9 +79,9 @@ export function HomeDoorPanel({
 }): React.ReactElement | null {
   const { state, error, ask } = useHomeDoor();
   const reasonId = useId();
+  const choiceId = useId();
   const panel = useRef<HTMLElement>(null);
   const [picked, setPicked] = useState('');
-  const [showHelp, setShowHelp] = useState(true);
   if (!state) return null;
   const { addresses, status } = state;
   // Open for designs only is shut as far as a game goes, and the address and
@@ -104,11 +104,11 @@ export function HomeDoorPanel({
   const pictured = isOpen && !inBattle;
 
   const folded = inBattle
-    ? friendAway && !isOpen
+    ? friendAway && !isOpen && !waiting
     : seatsFull && !status.open && !status.closedBecause && !error;
-  const title = folded && inBattle ? 'Help Friends Rejoin' : 'Home Network';
+  const title = inBattle && !isOpen ? 'Help Friends Rejoin' : 'Home Network';
   const layout = waiting
-    ? `mt-4 w-full max-w-md rounded-lg text-left [overflow-wrap:anywhere] ${folded ? '' : 'p-3'}`
+    ? 'mt-3 w-full max-w-sm rounded-lg p-2 text-left [overflow-wrap:anywhere]'
     : inBattle
       ? 'px-2 py-1'
       : folded
@@ -195,9 +195,14 @@ export function HomeDoorPanel({
             </span>
           )}
           {waiting && (
-            <p className="text-text-theme-primary font-medium">
-              Home Network{addresses.length === 1 && ` · ${address}`}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <span className="font-medium text-amber-200">
+                {elsewhere ? 'Closed for This Game' : 'Home Network Closed'}
+              </span>
+              {addresses.length === 1 && (
+                <span className="font-mono">{address}</span>
+              )}
+            </div>
           )}
           <HomeNetworkSelect
             addresses={addresses}
@@ -206,13 +211,20 @@ export function HomeDoorPanel({
             inRow
             unavailableId={reasonId}
           />
+          {waiting && addresses.length > 1 && !address && (
+            <p id={choiceId}>Choose the network your friends use.</p>
+          )}
           {waiting && addresses.length > 0 ? (
-            <p id={reasonId}>
-              {address
-                ? 'Check that your friends use this network.'
-                : 'Choose the network your friends use.'}{' '}
-              You’ll get a new code to share.
-            </p>
+            <Disclosure title={title} className="rounded-lg">
+              <p id={reasonId}>
+                {address && 'Check that your friends use this network. '}
+                You’ll get a new code if they need one.
+              </p>
+              <p>
+                Friends rejoin in the same browser. The local room code works
+                only on this computer.
+              </p>
+            </Disclosure>
           ) : (
             addresses.length > 1 &&
             !address && (
@@ -222,9 +234,15 @@ export function HomeDoorPanel({
             )
           )}
           <Button
-            variant={waiting ? 'primary' : 'secondary'}
+            variant="secondary"
             disabled={address === ''}
-            aria-describedby={waiting || !address ? reasonId : undefined}
+            aria-describedby={
+              waiting && addresses.length > 1 && !address
+                ? `${choiceId} ${reasonId}`
+                : waiting || !address
+                  ? reasonId
+                  : undefined
+            }
             onClick={() =>
               void ask({
                 method: 'POST',
@@ -252,20 +270,14 @@ export function HomeDoorPanel({
       className={`border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${layout} ${pictured ? 'sm:flex sm:items-start sm:justify-between sm:gap-4' : ''}`}
     >
       <div className={inBattle && folded ? 'mx-auto max-w-3xl' : 'min-w-0'}>
-        {!folded && (waiting || !(inBattle && friendAway)) && (
+        {!folded && (waiting ? isOpen : !(inBattle && friendAway)) && (
           <h2 className="text-text-theme-primary font-semibold">{title}</h2>
         )}
         {folded ? (
           <Disclosure
             title={title}
-            open={waiting ? showHelp : undefined}
-            className={
-              waiting
-                ? '[&>summary]:text-text-theme-primary rounded-lg [&>summary]:font-semibold'
-                : 'rounded-lg'
-            }
+            className="rounded-lg"
             onOpenChange={(open) => {
-              if (waiting) setShowHelp(open);
               // Keep the invitation above the lobby's sticky launch bar.
               if (open && !inBattle)
                 panel.current?.scrollIntoView?.({ block: 'center' });

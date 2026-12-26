@@ -7,6 +7,7 @@ import type { ILastOrder } from '@/lib/multiplayer/lastOrder';
 
 import { wentBackSentence } from '@/components/gameplay/battleLog/rewindLogRow';
 import { orderName } from '@/lib/multiplayer/lastOrder';
+import { isPrivateVote } from '@/lib/multiplayer/privateVote';
 
 import type { IMultiplayerError } from './useMultiplayerSession';
 
@@ -37,6 +38,16 @@ const LAST_ORDER_KINDS = {
   undone: IntentNoticeKind.LastOrderUndone,
 } as const;
 
+/** Filter before counting, choosing or dismissing an order on a shared device. */
+export function ordersForSide(
+  orders: readonly ILastOrder[],
+  side: string | null,
+): readonly ILastOrder[] {
+  return orders.filter(
+    ({ order: { intent } }) => !isPrivateVote(intent) || intent.side === side,
+  );
+}
+
 /** What the client says of the last order, for the player's notice. */
 export function lastOrderNotice(
   { order, answer }: ILastOrder,
@@ -45,10 +56,13 @@ export function lastOrderNotice(
   const label = orderName(order.intent);
   const name = label && count > 1 ? `${label} (1 of ${count})` : label;
   if (!answer || !name) return null;
+  const audience = isPrivateVote(order.intent)
+    ? { side: order.intent.side }
+    : {};
   if (answer.result !== 'refused')
-    return { kind: LAST_ORDER_KINDS[answer.result], order: name };
+    return { ...audience, kind: LAST_ORDER_KINDS[answer.result], order: name };
   const { code, reason } = answer;
-  return { code, reason, order: name };
+  return { ...audience, code, reason, order: name };
 }
 
 /** A stream change alone says nothing about which orders landed. */

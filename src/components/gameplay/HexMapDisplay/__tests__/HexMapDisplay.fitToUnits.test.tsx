@@ -14,6 +14,7 @@ import {
   MovementType,
   TokenUnitType,
 } from '@/types/gameplay';
+import { hexDistance, hexesInRange } from '@/utils/gameplay/hexMath';
 
 import type { MapInteractionState } from '../useMapInteraction';
 
@@ -22,6 +23,7 @@ import {
   type IBattleSurface,
 } from '../../compactBattle/BattleSurface';
 import { HexMapDisplay } from '../HexMapDisplay';
+import { projectMapPoint } from '../projection';
 import {
   buildMapViewBox,
   cameraViewBox,
@@ -340,6 +342,119 @@ describe('HexMapDisplay fit-to-units default camera', () => {
     });
     afterEach(() => {
       global.ResizeObserver = RealResizeObserver;
+    });
+
+    it('remeasures the live Match Details dock when a desktop battle narrows to a phone, until a manual pan', () => {
+      const tokens = [
+        token({ unitId: 'atlas', position: { q: -2, r: 5 } }),
+        token({ unitId: 'locust', position: { q: -1, r: 5 } }),
+        token({
+          unitId: 'enemy',
+          side: GameSide.Opponent,
+          position: { q: 2, r: -5 },
+        }),
+        token({
+          unitId: 'other',
+          side: GameSide.Opponent,
+          position: { q: 3, r: -5 },
+        }),
+      ];
+      const destinations = hexesInRange({ q: 0, r: 0 }, RADIUS).filter(
+        (h) =>
+          hexDistance(h, tokens[0].position) <= 3 &&
+          !tokens.some((t) => hexDistance(h, t.position) === 0),
+      );
+      const controls = () => [
+        [8, 8, 44, 182],
+        [sizerBox.width - 52, 8, 44, 182],
+        [sizerBox.width / 2 - 100, 8, 200, 44],
+        [8, sizerBox.height - 146, 88, 44],
+        [sizerBox.width - 52, sizerBox.height - 98, 44, 44],
+        [8, sizerBox.height - 94, 140, 44],
+        [sizerBox.width / 2 - 46, sizerBox.height - 52, 92, 44],
+        [sizerBox.width - 106, sizerBox.height - 52, 98, 44],
+      ];
+      const getRect = HTMLElement.prototype.getBoundingClientRect;
+      jest
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: HTMLElement) {
+          const index = this.dataset.obstacle;
+          if (!index) return getRect.call(this);
+          const [left, top, width, height] = controls()[Number(index)];
+          return { left, top, width, height } as DOMRect;
+        });
+      let camera: MapInteractionState;
+      const board = (panel: IBattleSurface['panel'], moving = false) => (
+        <BattleSurface.Provider
+          value={
+            {
+              serverMode: 'hosted',
+              panel,
+              movementActor: moving ? 'atlas' : null,
+              focusedId: null,
+              canFocus: () => true,
+            } as unknown as IBattleSurface
+          }
+        >
+          <HexMapDisplay
+            radius={RADIUS}
+            tokens={tokens}
+            projectionMode="tabletop"
+            selectedHex={null}
+            movementRange={
+              moving
+                ? destinations.map((hex) => ({
+                    hex,
+                    mpCost: 5,
+                    movementType: MovementType.Run,
+                    reachable: true,
+                  }))
+                : []
+            }
+            overlayChildren={controls().map((_, i) => (
+              <div key={i} data-map-fit-inset data-obstacle={i} />
+            ))}
+            onInteractionReady={(next) => {
+              camera = next;
+            }}
+          />
+        </BattleSurface.Provider>
+      );
+      sizerBox = { width: 1440, height: 900 };
+      const { rerender } = render(board(null));
+      rerender(board('menu'));
+      rerender(board('details'));
+      for (const height of [346, 392, 493, 352]) {
+        const moving = height === 352;
+        if (moving) rerender(board('details', true));
+        sizerBox = { width: 390, height };
+        act(() => resize?.(sizerBox));
+        const [vx, vy, vw, vh] = sizerViewBox().split(' ').map(Number);
+        const scale = Math.min(sizerBox.width / vw, height / vh);
+        for (const position of [
+          ...tokens.map((t) => t.position),
+          ...(moving ? destinations : []),
+        ]) {
+          const p = projectMapPoint(
+            hexToPixel(position.q, position.r),
+            'tabletop',
+            camera!.isometricRotationStep,
+          );
+          const x = (p.x - vx - vw / 2) * scale + sizerBox.width / 2;
+          const y = (p.y - vy - vh / 2) * scale + height / 2;
+          for (const [left, top, w, h] of controls()) {
+            expect(
+              Math.max(left - x, top - y, x - left - w, y - top - h),
+            ).toBeGreaterThan((HEX_WIDTH * scale) / 2);
+          }
+        }
+      }
+      act(() => camera!.panBy(48, 20));
+      const chosen = sizerViewBox();
+      sizerBox = { width: 390, height: 844 };
+      rerender(board(null));
+      act(() => resize?.(sizerBox));
+      expect(sizerViewBox()).toEqual(chosen);
     });
 
     it('publishes control bounds only once a fit has both a viewport and a unit', () => {

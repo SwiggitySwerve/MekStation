@@ -20,6 +20,7 @@ import type { IUnitToken } from '@/types/gameplay';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterfaces';
 
+import { buttonClasses } from '@/components/ui/Button';
 import {
   ALL_AVAILABLE_WEAPONS,
   concedeIntent,
@@ -93,7 +94,7 @@ export interface INetworkedActionBarProps {
   /** What a teammate's units mean for this player's orders. */
   readonly crew?: Pick<
     ICrewCommand,
-    'commandedBy' | 'waitingFor' | 'concedeRefusal' | 'hidesConcede' | 'offline'
+    'commandedBy' | 'waitingFor' | 'concession' | 'hidesConcede' | 'offline'
   >;
   /** The custom objective's claim control, shown with Concede. */
   readonly resultClaim?: React.ReactNode;
@@ -194,9 +195,9 @@ export function NetworkedActionBar({
     recoveryAction,
   });
 
-  const concedeRefusal = crew?.concedeRefusal;
+  const concession = crew?.concession.kind;
   const offline = crew?.offline ?? controlContext.refused;
-  const canConcede = !paused && !offline && !concedeRefusal;
+  const canConcede = !paused && !offline;
   const showLoss =
     detailsOnly && session.currentState.customVictory && canConcede;
   // A teammate's active unit is theirs to eject, not this player's.
@@ -206,21 +207,33 @@ export function NetworkedActionBar({
   const concede = crew?.hidesConcede ? null : (
     <>
       {resultClaim}
-      <ConcedeControl
-        enabled={canConcede}
-        describedBy={paused || offline ? controlContext.describedBy : undefined}
-        explanation={
-          concedeRefusal ??
-          (showLoss
-            ? `${sideName ?? 'Your side'} loses if you confirm.`
-            : undefined)
-        }
-        authorityKey={session.id + ':' + localSide}
-        sideName={sideName}
-        onConcede={() =>
-          onSendIntent(concedeIntent(authorPeerId, { side: localSide }))
-        }
-      />
+      {/* An open proposal is answered in its notice over the board. */}
+      {concession !== 'open' && (
+        <ConcedeControl
+          enabled={canConcede}
+          explanation={
+            showLoss
+              ? concession === 'propose'
+                ? 'Only your side sees this proposal. All teammates here and fighting must agree.'
+                : `${sideName ?? 'Your side'} loses if you confirm.`
+              : undefined
+          }
+          describedBy={
+            paused || offline ? controlContext.describedBy : undefined
+          }
+          authorityKey={session.id + ':' + localSide}
+          sideName={sideName}
+          step={concession === 'propose' ? 'propose' : undefined}
+          onConcede={() =>
+            onSendIntent(
+              concedeIntent(authorPeerId, {
+                side: localSide,
+                ...(concession === 'propose' && { proposalOnly: true }),
+              }),
+            )
+          }
+        />
+      )}
     </>
   );
 
@@ -228,7 +241,13 @@ export function NetworkedActionBar({
     // The shared board keeps the description mounted after this panel closes.
     return (
       <div className="flex flex-wrap items-center gap-2">
-        {ownActorId && <EjectOrder context={controlContext} id={ownActorId} />}
+        {ownActorId && (
+          <EjectOrder
+            context={controlContext}
+            id={ownActorId}
+            triggerClassName={buttonClasses('danger')}
+          />
+        )}
         {concede}
         <BranchRecoveryInstruction
           recoveryAction={controlContext.recoveryAction}
