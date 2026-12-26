@@ -358,19 +358,21 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
         (el) => getComputedStyle(el, '::after').borderRightWidth,
       ),
     ).not.toBe('0px');
-    if (width === 460) {
+    if (width >= 450 && page.viewportSize()!.height < 400) {
       const models = page.getByTestId('tabletop-mech');
       await expect(models).toHaveCount(2);
       await expectClearUnitNames(page, panel);
-      await expectNoOverlap(
-        [
-          { label: 'Turn Order', locator: panel },
-          { label: 'Result', locator: result },
-          { label: 'Unit 1', locator: models.first() },
-          { label: 'Unit 2', locator: models.last() },
-        ],
-        'Short landscape roster',
-      );
+      await expect(async () => {
+        await expectNoOverlap(
+          [
+            { label: 'Turn Order', locator: panel },
+            { label: 'Result', locator: result },
+            { label: 'Unit 1', locator: models.first() },
+            { label: 'Unit 2', locator: models.last() },
+          ],
+          'Short landscape roster at ' + width,
+        );
+      }).toPass({ timeout: 1000 });
       await expectNoOverlap(
         [
           {

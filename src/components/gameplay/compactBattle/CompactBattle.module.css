@@ -1676,7 +1676,7 @@ section.panel[data-battle-panel='roster'] {
 /* On a short, narrow board the units sit under opposite corners of
    the open roster and result. Keep the meters in one row above the
    lower unit and anchor the result below the upper unit. */
-@container battle (450px <= width < 500px) and (height < 400px) {
+@container battle (width >= 450px) and (height < 400px) {
   .battle[data-finished] .roster [data-testid='morale-indicator'] {
     column-gap: 46px;
   }
