@@ -217,12 +217,18 @@ export function layoutTabletopScene(
     const leaderObstacles = metrics.nearbyNames
       ? [...keepouts, ...occupied, ...otherModels]
       : keepouts;
-    const leaderTo = (slot: LabelSlot, rect: ILabelRect) => {
+    const leaderTo = (slot: LabelSlot, rect: ILabelRect, refine = false) => {
       if (
         metrics.nearbyNames &&
         (slot === LabelSlot.Below || slot === LabelSlot.AboveHigh)
       ) {
-        return verticalLeader(rect, item.anchor, model, leaderObstacles);
+        return verticalLeader(
+          rect,
+          item.anchor,
+          model,
+          leaderObstacles,
+          refine,
+        );
       }
       const leader = leaderFor(slot, rect, item.anchor, model);
       return leader && leaderMeets(leader, leaderObstacles) ? null : leader;
@@ -239,6 +245,7 @@ export function layoutTabletopScene(
       candidate: ICandidate,
       slot: LabelSlot,
       rect: ILabelRect,
+      refine = false,
     ): ILabelPlacement => ({
       id: item.id,
       detail: candidate.detail,
@@ -246,7 +253,7 @@ export function layoutTabletopScene(
       rect,
       wellSize: candidate.wellSize,
       plate: candidate.plate,
-      leader: leaderTo(slot, rect),
+      leader: leaderTo(slot, rect, refine),
       overlapped: false,
       priority: item.priority,
     });
@@ -278,6 +285,10 @@ export function layoutTabletopScene(
         metrics.nearbyNames,
       );
     }
+    // The live search already tried clear direction chips. If even a chip
+    // cannot fit, retain the model's own facing dart instead of painting
+    // through a price or another name at the original anchor.
+    if (!placement && metrics.nearbyNames && keepouts.length) continue;
     for (const candidate of placement ? [] : candidates) {
       for (const slot of candidate.slots) {
         const rect = rectFor(candidate, slot);

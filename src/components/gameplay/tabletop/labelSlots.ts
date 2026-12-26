@@ -145,6 +145,7 @@ export function verticalLeader(
   anchor: ILabelPoint,
   model: IModelBox,
   obstacles: readonly ILabelRect[],
+  refine = false,
 ): ILabelPlacement['leader'] {
   const below = rect.y > anchor.y;
   const edge = below ? rect.y : rect.y + rect.height;
@@ -154,7 +155,7 @@ export function verticalLeader(
     Math.abs(edge - anchor.y) > rect.height * 2
       ? rect.height / 2
       : Math.max(SIDE_GAP, Math.min(right, anchor.x - rect.x));
-  for (let step = 0; step < rect.width; step += 2) {
+  for (let step = 0; step < rect.width; step += refine ? 1 : 2) {
     for (const offset of [start + side * step, start - side * step]) {
       if (offset < SIDE_GAP || offset > right) continue;
       const x = rect.x + offset;
@@ -172,6 +173,11 @@ export function verticalLeader(
       const bend = { x, y: to.y };
       const leader = { from, bend, to };
       if (!leaderMeets(leader, obstacles)) return leader;
+      if (!refine) continue;
+      // When a control covers the centre, connect at the visible rim.
+      const y = anchor.y + (below ? model.bottom - 1 : model.top + 1);
+      const rim = { from, bend: { x, y }, to: { x: to.x, y } };
+      if (!leaderMeets(rim, obstacles)) return rim;
     }
   }
   return null;
