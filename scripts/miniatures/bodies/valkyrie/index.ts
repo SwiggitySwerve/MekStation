@@ -5,4 +5,5 @@ import list from './parts.json';
 export const valkyrie = sculptedBody(
   list,
   /^ct-(apron|tab|box-high|knob|frame-waist)/,
+  ['ct-apron'],
 );

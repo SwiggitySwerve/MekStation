@@ -13,6 +13,7 @@ import { cyclopsCuts } from './cyclopsCuts';
 import { dervishTorsoCuts } from './dervishTorsoCuts';
 import { enforcerCuts } from './enforcerCuts';
 import { griffinCuts } from './griffinCuts';
+import { hatchetmanCuts } from './hatchetmanCuts';
 import { jagermechTorsoCuts } from './jagermechTorsoCuts';
 import { jagermechWaistTrim } from './jagermechWaistTrim';
 import { jennerArmCuts } from './jennerArmCuts';
@@ -78,6 +79,7 @@ export function finalizeLimbCuts(
     crusaderCuts,
     enforcerCuts,
     griffinCuts,
+    hatchetmanCuts,
     phoenixHawkCuts,
     valkyrieCuts,
     vindicatorCuts,

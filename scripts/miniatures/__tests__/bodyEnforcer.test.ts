@@ -10,7 +10,7 @@ import list from '../bodies/enforcer/parts.json';
 import { bounds, type IBounds } from '../bodies/measure';
 import { add, cross, dot, mul, sub, unit, type Vec3 } from '../bodies/mesh';
 import { partFinishes } from '../bodies/sculpted';
-import { prepareSculpture } from '../convert';
+import { prepareSculpture, TRIANGLE_TARGETS } from '../convert';
 import { describeBody, describeSoundBody } from './bodyFiles.test-support';
 import { partHits } from './bodySurface.test-support';
 
@@ -207,7 +207,7 @@ describeBody('enforcer', ({ body, parts, raw }) => {
         pivot: [0, 0],
         height: 100,
       },
-      42000,
+      TRIANGLE_TARGETS.studio,
     );
     const leans = { left: [] as number[], right: [] as number[] };
     for (const { material, positions, normals, indices } of surfaces) {

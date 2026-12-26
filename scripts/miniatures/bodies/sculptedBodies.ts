@@ -5,6 +5,7 @@ import { cicada } from './cicada';
 import { crusader } from './crusader';
 import { enforcer } from './enforcer';
 import { griffin } from './griffin';
+import { hatchetman } from './hatchetman';
 import { phoenixHawk } from './phoenixhawk';
 import { valkyrie } from './valkyrie';
 import { vindicator } from './vindicator';
@@ -14,6 +15,7 @@ export const SCULPTED: Readonly<Record<string, ISculptedBody>> = {
   crusader,
   enforcer,
   griffin,
+  hatchetman,
   phoenixhawk: phoenixHawk,
   valkyrie,
   vindicator,
