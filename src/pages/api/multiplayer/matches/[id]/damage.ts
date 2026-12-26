@@ -1,6 +1,7 @@
 /**
  * What is wrong with a match that stays closed because its record is damaged,
- * for the match's host only.
+ * for the match's host only. While a battle with hidden information is not
+ * over, a host who plays in it gets neither answer: both tell of the other side.
  *
  * `GET`  - `{damage, intact}`: the first damaged entry in words, and how many
  *          entries come before it; null and 0 when no entry can be named.
@@ -15,6 +16,7 @@ import {
   rejectUnexpectedMethod,
 } from '@/api-routes/routeHelpers';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
+import { recordIsClosedTo } from '@/lib/multiplayer/server/fogMatchMeta';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { publishRecordReplay } from '@/lib/replay-library/publishRecordReplay';
 import { logger } from '@/utils/logger';
@@ -40,6 +42,10 @@ async function handler(
   const meta = await store.getMatchMeta(id).catch(() => null);
   if (meta?.hostPlayerId !== auth.playerId) {
     res.status(404).json({ error: 'You host no such battle.' });
+    return;
+  }
+  if (recordIsClosedTo(meta, auth.playerId)) {
+    res.status(403).json({ error: 'This battle is not over yet.' });
     return;
   }
 

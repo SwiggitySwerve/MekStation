@@ -43,9 +43,7 @@ const session = {
 } as unknown as IGameSession;
 
 it('shows the design of the enemy and the pilot of the player', () => {
-  const { container } = render(
-    <CompletedVolley session={session} viewer={GameSide.Player} />,
-  );
+  const { container } = render(<CompletedVolley session={session} />);
   expect(screen.getByText('Locust LCT-1V')).toBeTruthy();
   expect(container.textContent).toContain('Ari Voss');
   expect(container.textContent).not.toContain('locust-lct-1v');

@@ -7,11 +7,8 @@ import {
   type TacticalActionHandler,
 } from '@/types/gameplay';
 import { isEarlyPhysical } from '@/utils/gameplay/physicalTiming';
-import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
-import { resolveLocalFogPlayerId } from '@/utils/gameplay/viewerVisibility';
 
-import { useFogRedactedEvents } from '../GameplayLayout.fogEvents';
 import { recordedUnitName } from '../recordedUnitName';
 import { useNamedBattle } from '../unitDesignNames';
 import { attackPassReason, EARLY_MELEE_GUIDANCE } from './turnPresentation';
@@ -74,29 +71,21 @@ export function LocalTurnBar({
   );
 }
 
-/** Use the same event redaction as the live board, including on victory. */
+/** The last volley of a battle that is over, when nothing is hidden any more. */
 export function CompletedVolley({
   session,
-  viewer = GameSide.Player,
 }: {
   readonly session: IGameSession;
-  readonly viewer?: GameSide;
 }): React.ReactElement | null {
-  const grid = React.useMemo(
-    () =>
-      session.config.fogOfWar ? createRecoveredGridFromSession(session) : null,
-    [session],
-  );
-  const events = useFogRedactedEvents(
-    session,
-    resolveLocalFogPlayerId(session.sideOwners, viewer),
-    grid,
-  );
   const { units } = useNamedBattle(session);
   const names = Object.fromEntries(
     units.map((unit) => [unit.id, recordedUnitName(unit.name || unit.unitRef)]),
   );
   return (
-    <VolleyReview state={session.currentState} events={events} names={names} />
+    <VolleyReview
+      state={session.currentState}
+      events={session.events}
+      names={names}
+    />
   );
 }

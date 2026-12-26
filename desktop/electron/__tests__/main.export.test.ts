@@ -26,6 +26,7 @@ describe('desktop data export', () => {
         matches: path.join(root, 'userData', 'data', 'matches.db'),
         olderMatches: [],
       },
+      hiddenMatches: async () => [],
       ownerWindow,
       settings: DEFAULT_DESKTOP_SETTINGS,
       userDataPath: path.join(root, 'userData'),
@@ -67,6 +68,32 @@ describe('desktop data export', () => {
       }),
     );
     await expect(fs.stat(destination)).resolves.toBeDefined();
+  });
+
+  it('leaves out the battles that still hide something once a file is picked', async () => {
+    const hiddenMatches = jest.fn(async () => ['m1']);
+    mockShowSaveDialog.mockImplementation(async () => {
+      expect(hiddenMatches).not.toHaveBeenCalled();
+      return { canceled: false, filePath: destination };
+    });
+    await expect(run({ hiddenMatches })).resolves.toMatchObject({
+      leftOut: expect.arrayContaining([
+        'Battles with hidden information that are not over yet',
+      ]),
+    });
+  });
+
+  it('exports nothing when the server cannot say which those are', async () => {
+    mockShowSaveDialog.mockResolvedValue({
+      canceled: false,
+      filePath: destination,
+    });
+    const hiddenMatches = () => Promise.reject(new Error('No answer.'));
+    await expect(run({ hiddenMatches })).resolves.toEqual({
+      status: 'failed',
+      error: 'No answer.',
+    });
+    await expect(fs.stat(destination)).rejects.toThrow('ENOENT');
   });
 
   it('writes nothing when the dialog is cancelled', async () => {

@@ -5,22 +5,15 @@ import type { IFogViewState } from '@/types/gameplay/FogView';
 import { MAP_TOLD_PAINT } from '@/constants/mapOverlays';
 
 import { MapHexTab } from './MapHexTab';
+import { toldPlaces } from './toldPlaces';
 
-/**
- * The places of units the player knows only from the game master. The mark
- * goes when the unit comes into sight, or its hex is seen to be empty.
- */
+/** The mark on the hex of each unit the game master showed (`toldPlaces`). */
 export function ToldContactsLayer({
   fogView,
 }: {
   readonly fogView: IFogViewState | undefined;
 }): React.ReactElement | null {
-  const told = Object.entries(fogView?.contacts ?? {}).flatMap(
-    ([unitId, contact]) =>
-      contact.told && contact.lastKnown
-        ? [{ unitId, turn: contact.turn, hex: contact.lastKnown.position }]
-        : [],
-  );
+  const told = toldPlaces(fogView);
   if (told.length === 0) return null;
   return (
     <g data-testid="told-contacts-layer" pointerEvents="none">

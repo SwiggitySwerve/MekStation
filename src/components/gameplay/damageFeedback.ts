@@ -41,24 +41,30 @@ export function formatDamageEntry(
         : `, ${payload.structureRemaining} left`;
     return `${target} loses ${payload.damage} structural integrity${left}`;
   }
-  // A melee hit on a vehicle in an old recording: it took no damage then.
-  if (payload.structureRemaining === undefined) {
-    return `${target} was hit for ${payload.damage} damage, but this older recording did not apply it`;
-  }
   if (payload.location === PLATOON_LOCATION) {
-    return `${target}: Platoon loses ${plural(payload.damage, 'trooper')}, ${payload.structureRemaining} left`;
+    const left =
+      payload.structureRemaining === undefined
+        ? ''
+        : `, ${payload.structureRemaining} left`;
+    return `${target}: Platoon loses ${plural(payload.damage, 'trooper')}${left}`;
   }
   const trooper = trooperIndexOf(payload.location);
   if (trooper !== undefined) {
     const after = payload.locationDestroyed
       ? 'and is killed'
-      : `${payload.armorRemaining} armor left`;
-    const join = payload.locationDestroyed ? ' ' : ', ';
+      : payload.armorRemaining === undefined
+        ? ''
+        : `${payload.armorRemaining} armor left`;
+    const join = payload.locationDestroyed ? ' ' : after && ', ';
     return `${target}: Trooper ${trooper + 1} takes ${payload.damage} damage${join}${after}`;
   }
   const base = `${target} took ${payload.damage} damage to ${location}`;
   if (payload.locationDestroyed) {
     return `${base} — location destroyed`;
+  }
+  // Hidden from the viewer, or an old recording's blow that did no damage.
+  if (payload.structureRemaining === undefined) {
+    return `${target} was hit for ${payload.damage} damage to ${location}`;
   }
   if (payload.armorRemaining === 0 && payload.structureRemaining > 0) {
     return `${base} — armor breached, structure ${payload.structureRemaining} remaining`;

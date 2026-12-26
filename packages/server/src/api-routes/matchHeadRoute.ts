@@ -14,11 +14,8 @@ import {
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { authorizeHumanAction } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
-import { leadsFoggedMatch } from '@/lib/multiplayer/server/fogFrames';
-import {
-  FOG_REFUSAL,
-  recordIsClosed,
-} from '@/lib/multiplayer/server/fogMatchAdmission';
+import { FOG_REFUSAL } from '@/lib/multiplayer/server/fogMatchAdmission';
+import { recordIsClosedTo } from '@/lib/multiplayer/server/fogMatchMeta';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { matchStreamRef } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
 import { readGmRewindPoints } from '@/lib/multiplayer/server/history/gmRewindPoints';
@@ -72,10 +69,7 @@ export default async function handler(
 
     // The digest and the points tell of hidden orders. Only a host without a
     // side may know them, and none without a readable configuration.
-    if (
-      recordIsClosed(meta) &&
-      !(meta.config && leadsFoggedMatch(meta, viewer.principalId))
-    ) {
+    if (recordIsClosedTo(meta, viewer.principalId)) {
       res.status(403).json({ error: FOG_REFUSAL });
       return;
     }

@@ -6,4 +6,6 @@ export interface IEncounterWithRawForceIds {
     readonly playerForceId: string | null;
     readonly opponentForceId: string | null;
   };
+  /** Solo operations prepared this battle and fight it. */
+  readonly soloOperation: boolean;
 }

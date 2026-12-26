@@ -1,5 +1,3 @@
-import type { MutableRefObject } from 'react';
-
 import type {
   Facing,
   GameSide,
@@ -10,19 +8,11 @@ import type {
 } from '@/types/gameplay';
 import type { GameplayVisibilityState } from '@/utils/gameplay/viewerVisibility';
 
-import {
-  buildGameplayTokens,
-  type IFogContactObservation,
-} from '@/lib/battle-session/gameplayTokens';
+import { buildGameplayTokens } from '@/lib/battle-session/gameplayTokens';
 import { GamePhase, TokenUnitType } from '@/types/gameplay';
 import { deriveValidWeaponTargetIds } from '@/utils/gameplay/combatTargetIds';
 import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';
 import { resolveVisibilityStateWithOptionalRules } from '@/utils/gameplay/visibility';
-
-export interface GameplayFogContactMemory {
-  readonly sessionId: string;
-  readonly memory: Map<string, IFogContactObservation>;
-}
 
 interface BuildGameplayTokenProjectionParams {
   readonly currentState: IGameSession['currentState'];
@@ -44,7 +34,6 @@ interface BuildGameplayTokenProjectionParams {
   readonly playerSide: GameSide;
   readonly localFogPlayerId: string;
   readonly visibilityState: GameplayVisibilityState;
-  readonly fogContactMemory: Map<string, IFogContactObservation>;
   readonly combatGrid: IHexGrid | null;
   readonly unitWeapons: Record<string, readonly IWeaponStatus[]>;
   readonly selectedWeaponIds?: readonly string[];
@@ -56,16 +45,6 @@ interface BuildGameplayTokenProjectionParams {
   readonly composedTwist?: Facing | null;
   /** Display-only tonnage for session units that omit it (map miniatures). */
   readonly tonnageFallbackByUnitId?: Readonly<Record<string, number>>;
-}
-
-export function resolveFogContactMemory(
-  ref: MutableRefObject<GameplayFogContactMemory | null>,
-  sessionId: string,
-): Map<string, IFogContactObservation> {
-  if (ref.current?.sessionId !== sessionId) {
-    ref.current = { sessionId, memory: new Map() };
-  }
-  return ref.current.memory;
 }
 
 export function buildGameplayTokenProjection({
@@ -83,7 +62,6 @@ export function buildGameplayTokenProjection({
   playerSide,
   localFogPlayerId,
   visibilityState,
-  fogContactMemory,
   combatGrid,
   unitWeapons,
   selectedWeaponIds,
@@ -112,7 +90,6 @@ export function buildGameplayTokenProjection({
     playerSide,
     localFogPlayerId,
     visibilityState: effectiveVisibilityState,
-    fogContactMemory,
   });
 
   const weaponTargetIds = deriveValidWeaponTargetIds({
@@ -149,7 +126,6 @@ export function buildGameplayTokenProjection({
     playerSide,
     localFogPlayerId,
     visibilityState: effectiveVisibilityState,
-    fogContactMemory,
     activeUnitId,
     tonnageFallbackByUnitId,
   });

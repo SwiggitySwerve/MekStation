@@ -67,14 +67,13 @@ export interface PilotStoreActions {
   /** Read one pilot again after another request changed them on the server */
   refreshPilot: (id: string) => Promise<void>;
   /**
-   * Have the route under `/api/pilots/[id]/` take `cost` from the pilot's
-   * experience, and show the pilot.
+   * Have the route under `/api/pilots/[id]/` take its price from the
+   * pilot's experience, and show the pilot.
    */
   payFromPilot: (
     id: string,
     route: string,
     request: object,
-    cost: number,
   ) => Promise<PilotChangeResponse>;
   /** Create a new pilot */
   createPilot: (options: ICreatePilotOptions) => Promise<string | null>;

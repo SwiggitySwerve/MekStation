@@ -94,6 +94,7 @@ export const recordSchema = z.discriminatedUnion('kind', [
     entries: z.array(entrySchema).max(DOOR_RECORD_PAGE),
     more: z.boolean(),
     lastSequence: z.int(),
+    lastDigest: nullable.optional(),
     finished: z.boolean(),
   }),
   z.object({

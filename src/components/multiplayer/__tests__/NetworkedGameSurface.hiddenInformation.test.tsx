@@ -2,7 +2,11 @@
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
-import type { IGameEvent, IGameSession } from '@/types/gameplay';
+import type {
+  IGameEvent,
+  IGameSession,
+  IMovementDeclaredPayload,
+} from '@/types/gameplay';
 
 import {
   framesFor,
@@ -19,7 +23,9 @@ import type { INetworkedGameSurfaceProps } from '../NetworkedGameSurface';
 import { NetworkedGameSurface } from '../NetworkedGameSurface';
 
 const RECORD = hostedFogBattle('fog-match');
-const END = RECORD.findIndex(({ type }) => type === GameEventType.GameEnded);
+const endOf = (record: readonly IGameEvent[]): number =>
+  record.findIndex(({ type }) => type === GameEventType.GameEnded);
+const END = endOf(RECORD);
 
 /** The frames of the whole battle: each one depends only on what came before. */
 const FRAMES = new Map<FogAudience, ReturnType<typeof framesFor>>();
@@ -33,24 +39,29 @@ function battleFrames(audience: FogAudience): ReturnType<typeof framesFor> {
  * The battle on the device of `audience` after `steps` recorded events. The
  * last one brings the full record, in which every event has its recorded id.
  */
-function mirror(audience: FogAudience, steps: number): IGameSession {
-  const events = battleFrames(audience)
-    .slice(0, steps)
-    .flatMap((frame, sequence) =>
-      frame
-        ? [
-            {
-              ...RECORD[sequence]!,
-              sequence,
-              type: FOG_FRAME_TYPE,
-              payload:
-                sequence === END
-                  ? { ...frame, record: RECORD.slice(0, END + 1) }
-                  : frame,
-            } as unknown as IGameEvent,
-          ]
-        : [],
-    );
+function mirror(
+  audience: FogAudience,
+  steps: number,
+  record = RECORD,
+): IGameSession {
+  const end = endOf(record);
+  const frames =
+    record === RECORD ? battleFrames(audience) : framesFor(audience, record);
+  const events = frames.slice(0, steps).flatMap((frame, sequence) =>
+    frame
+      ? [
+          {
+            ...record[sequence]!,
+            sequence,
+            type: FOG_FRAME_TYPE,
+            payload:
+              sequence === end
+                ? { ...frame, record: record.slice(0, end + 1) }
+                : frame,
+          } as unknown as IGameEvent,
+        ]
+      : [],
+  );
   const result = buildMirrorSessionGated(events);
   if (result.kind !== 'view' && result.kind !== 'session')
     throw new Error(result.kind);
@@ -344,5 +355,39 @@ describe('the end of a battle with hidden information', () => {
       ...first,
       ...rest.map(({ id }) => `attack-effect:fog-match:${id}`),
     ]);
+  });
+
+  it('keeps the log whole when a side gives up while a unit still moves', () => {
+    const seen = GameSide.Player;
+    // The other side's move is told with the lock that commits it.
+    const move = battleFrames(seen).findIndex((frame) =>
+      frame?.events.some(
+        ({ type, payload }) =>
+          type === GameEventType.MovementDeclared &&
+          (payload as IMovementDeclaredPayload).unitId.startsWith('red'),
+      ),
+    );
+    expect(move).toBeGreaterThan(0);
+    const last = RECORD[move]!;
+    const record = [
+      ...RECORD.slice(0, move + 1),
+      {
+        ...last,
+        id: 'given-up',
+        sequence: move + 1,
+        type: GameEventType.GameEnded,
+        payload: { winner: GameSide.Opponent, reason: 'concede' },
+      } as IGameEvent,
+    ];
+    const { rerender } = show(mirror(seen, move, record), seen);
+    settle();
+    rerender(board(mirror(seen, move + 1, record), seen));
+    expect(played).toEqual([expect.stringMatching(/^movement-/)]);
+
+    rerender(board(mirror(seen, move + 2, record), seen));
+    const told = () => screen.getByTestId('event-log-toggle').title;
+    expect(told()).toContain(`(${record.length} events so far)`);
+    settle();
+    expect(told()).toContain(`(${record.length} events so far)`);
   });
 });

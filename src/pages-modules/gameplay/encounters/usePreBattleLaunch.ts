@@ -177,6 +177,7 @@ export async function launchPreBattle(
       resolved: resolvedCampaign,
       encounterId: linkage?.encounterId,
       mapConfig,
+      fights: mode === 'interactive',
       gameConfig,
       reviewedRules: (id) =>
         reviewedEncounterRules(reviewedRules, id, linkage?.encounterId),

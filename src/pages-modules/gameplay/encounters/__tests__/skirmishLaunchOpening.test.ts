@@ -175,6 +175,7 @@ async function attemptLaunch(options: {
   readonly victoryConditions?: IEncounter['victoryConditions'];
   readonly conditions?: IEncounter['mapConfig']['conditions'];
   readonly minefieldSetting?: IEncounter['mapConfig']['minefields'];
+  readonly hiddenInformation?: IEncounter['mapConfig']['hiddenInformation'];
   readonly board?: IEncounter['mapConfig']['board'];
   readonly mapNumber?: number;
   readonly map?: Pick<
@@ -191,6 +192,7 @@ async function attemptLaunch(options: {
       ...base.mapConfig,
       conditions: options.conditions,
       minefields: options.minefieldSetting,
+      hiddenInformation: options.hiddenInformation,
       board: options.board,
       mapNumber: options.mapNumber,
       ...options.map,
@@ -228,6 +230,7 @@ async function launch(options: {
   readonly victoryConditions?: IEncounter['victoryConditions'];
   readonly conditions?: IEncounter['mapConfig']['conditions'];
   readonly minefieldSetting?: IEncounter['mapConfig']['minefields'];
+  readonly hiddenInformation?: IEncounter['mapConfig']['hiddenInformation'];
   readonly board?: IEncounter['mapConfig']['board'];
   readonly mapNumber?: number;
   readonly map?: Pick<
@@ -308,6 +311,24 @@ describe('skirmish launch opening', () => {
     mockScaffolds.length = 0;
     const plain = await launch({ seedOverride: 5 });
     expect(plain.live.currentState.minefields).toBeUndefined();
+  });
+
+  it('hides the enemy as the encounter asks for, and nothing without the setting', async () => {
+    const { live, scaffold } = await launch({
+      hiddenInformation: 'contact',
+      map: { radius: 5, terrain: TerrainPreset.Clear },
+    });
+    for (const { config } of [live, scaffold])
+      expect(config).toMatchObject({
+        fogOfWar: true,
+        fogDetail: 'contact',
+        // On so small a map one hex in would leave them in sensor range.
+        deployRow: 5,
+      });
+    mockScaffolds.length = 0;
+    const plain = await launch({});
+    expect(plain.live.config.fogOfWar).toBeUndefined();
+    expect(plain.live.config.deployRow).toBeUndefined();
   });
 
   it.each([undefined, 7])(
@@ -444,8 +465,11 @@ describe('the start hexes the map preview marks', () => {
   const preview = async (
     player: ISkirmishLaunchConfig['player']['units'],
     opponent: ISkirmishLaunchConfig['player']['units'],
+    hiddenInformation?: IEncounter['mapConfig']['hiddenInformation'],
   ) => {
-    const { result } = renderHook(() => useSkirmishStarts(player, opponent, 2));
+    const { result } = renderHook(() =>
+      useSkirmishStarts(player, opponent, 2, hiddenInformation),
+    );
     const before = result.current;
     if (player.length + opponent.length > 0)
       await waitFor(() => expect(result.current).not.toBe(before));
@@ -471,6 +495,30 @@ describe('the start hexes the map preview marks', () => {
       ).toEqual(places(Object.values(live.currentState.units)));
       expect(opening(live).units.some(({ startHex }) => startHex)).toBe(true);
     }
+  });
+
+  it('are those of a convoy battle with hidden information, and so is the road', async () => {
+    const mission = { kind: 'convoy', attacker: 'opponent' } as const;
+    const map = { radius: 5, terrain: TerrainPreset.HeavyWoods };
+    const hiddenInformation = 'exact';
+    const startsOn = await preview(
+      tanks,
+      [selection('marauder-mad-3r')],
+      hiddenInformation,
+    );
+    const { live } = await launch({
+      seedOverride: 5,
+      map,
+      players: tanks,
+      hiddenInformation,
+      victoryConditions: [{ type: VictoryConditionType.Mission, mission }],
+    });
+    const grid = createEncounterGrid({ ...map, mission, deployRow: 5 });
+    expect(grid).not.toEqual(createEncounterGrid({ ...map, mission }));
+    expect(opening(live).hexTerrain).toEqual(seedHexTerrainFromGrid(grid));
+    expect(places(startsOn(grid, mission))).toEqual(
+      places(Object.values(live.currentState.units)),
+    );
   });
 
   it('are those of two units a side until one is picked', async () => {

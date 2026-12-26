@@ -9,6 +9,7 @@ import { request } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 
+import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
 import { BATTLE_STARTED } from '@/lib/multiplayer/homeDoorGame';
 import { createHostedTurnDriver } from '@/lib/multiplayer/server/__tests__/hostedRecoveryTurn.test-helpers';
 import {
@@ -31,7 +32,17 @@ import { logger } from '@/utils/logger';
 import { createHomeDoor, type IHomeDoor } from '../../homeDoor';
 import { AwayGameBook } from '../awayGameBook';
 import { createAwayGames, type IAwayGames } from '../awayGames';
-import { createDoorClient, type IDoorClientOptions } from '../doorClient';
+import {
+  createDoorClient,
+  type IDoorClient,
+  type IDoorClientOptions,
+} from '../doorClient';
+import { saveKeptReplay } from '../keptReplay';
+
+jest.mock('@/lib/replay-library/libraryRoot', () => ({
+  replayLibraryRoot: () => root,
+  shouldPersistToDisk: () => true,
+}));
 
 const HOST = '192.168.1.20';
 const ASK_MS = 20;
@@ -48,6 +59,10 @@ let friend: DurableMatchStore;
 let door: IHomeDoor;
 let games: IAwayGames;
 let saved: string[];
+/** False while the Replay Library cannot be written. */
+let libraryWorks: boolean;
+/** Replaces the host's record answers; null hands them on. */
+let onRecord: IDoorClient['record'] | null;
 /** What the host's app answers for its campaign. */
 let campaign: object | null;
 
@@ -55,7 +70,15 @@ const file = (): string =>
   path.join(fs.mkdtempSync(path.join(root, 'case-')), 'm.db');
 
 /** Dials the typed home address, which stands for the door on loopback. */
-const connect = (options: IDoorClientOptions) =>
+const connect = (options: IDoorClientOptions): IDoorClient => {
+  const client = dial(options);
+  return {
+    ...client,
+    record: (...asked) => (onRecord ?? client.record)(...asked),
+  };
+};
+
+const dial = (options: IDoorClientOptions) =>
   createDoorClient({
     ...options,
     request: (wire, onResponse) =>
@@ -91,7 +114,10 @@ const newGames = () =>
     store: friend,
     book: new AwayGameBook(friend.getDatabase()),
     build: BUILD,
-    saveReplay: async (matchId) => void saved.push(matchId),
+    saveReplay: async (matchId) => {
+      if (libraryWorks) saved.push(matchId);
+      return libraryWorks;
+    },
     connect,
     askMs: ASK_MS,
   });
@@ -134,18 +160,17 @@ async function until(what: () => boolean): Promise<void> {
   expect(what()).toBe(true);
 }
 
-const endBattle = async (): Promise<void> => {
-  await leader.appendEvent(
+const endEvent = () =>
+  createGameEndedEvent(
     MATCH,
-    createGameEndedEvent(
-      MATCH,
-      rows(leader).length,
-      2,
-      GamePhase.Movement,
-      GameSide.Player,
-      'concede',
-    ),
+    rows(leader).length,
+    2,
+    GamePhase.Movement,
+    GameSide.Player,
+    'concede',
   );
+const endBattle = async (): Promise<void> => {
+  await leader.appendEvent(MATCH, endEvent());
   await leader.closeMatch(MATCH);
 };
 
@@ -177,6 +202,8 @@ beforeEach(async () => {
   _setDefaultMatchStoreForTests(leader);
   setBattle('lobby');
   saved = [];
+  libraryWorks = true;
+  onRecord = null;
   campaign = record();
   games = newGames();
   door = createHomeDoor({
@@ -276,19 +303,165 @@ const guestIds = (): unknown[] =>
     .pluck()
     .all();
 
-it('takes the record anew when the host went back', async () => {
-  await join();
-  await until(() => rows(friend).length === rows(leader).length);
+/** The host goes back: the entries from `cut` on no longer count. */
+function goBackTo(cut: number): void {
   const db = leader.getDatabase();
-  const cut = rows(leader).length - 2;
   cutMatchRecord(db, MATCH, cut);
   db.prepare(
     'DELETE FROM mp_match_events WHERE match_id = ? AND sequence >= ?',
   ).run(MATCH, cut);
+}
+
+/** The host as this player's session reaches it. */
+const joinedHost = () =>
+  dial({
+    host: HOST,
+    port: 3816,
+    sessions: new AwayGameBook(friend.getDatabase())
+      .all()
+      .map(({ session }) => session),
+  });
+
+const HOST_GONE = {
+  kind: 'refused',
+  reason: 'unreachable',
+  message: 'gone',
+} as const;
+
+it('takes the record anew when the host went back', async () => {
+  await join();
+  await until(() => rows(friend).length === rows(leader).length);
+  const cut = rows(leader).length - 2;
+  goBackTo(cut);
   await until(() => rows(friend).length === cut);
   await endBattle();
   await until(() => games.list()[0]?.state === 'finished');
   expect(rows(friend)).toEqual(rows(leader));
+});
+
+it('keeps the old copy until the whole new one is here', async () => {
+  await join();
+  await until(() => rows(friend).length === rows(leader).length);
+  const kept = rows(friend);
+  let lost = 0;
+  const host = joinedHost();
+  onRecord = async (matchId, from) => {
+    if (from > 0) return host.record(matchId, from);
+    lost += 1;
+    return HOST_GONE;
+  };
+  goBackTo(kept.length - 2);
+  await until(() => lost > 1);
+  expect(rows(friend)).toEqual(kept);
+  expect(friend.checkMatchRecord(MATCH)).toMatchObject({ kind: 'intact' });
+
+  onRecord = null;
+  await until(() => rows(friend).length === kept.length - 2);
+  expect(rows(friend)).toEqual(rows(leader));
+});
+
+it('notices other entries up to the same length', async () => {
+  await join();
+  await until(() => rows(friend).length === rows(leader).length);
+  games.stop();
+  const kept = rows(friend);
+  goBackTo(kept.length - 1);
+  await endBattle();
+  expect(rows(leader)).toHaveLength(kept.length);
+  expect(rows(leader)).not.toEqual(kept);
+
+  games = newGames();
+  games.resume();
+  await until(() => games.list()[0]?.state === 'finished');
+  expect(rows(friend)).toEqual(rows(leader));
+});
+
+it('keeps up with an older host that names no last digest', async () => {
+  await join();
+  const host = joinedHost();
+  onRecord = async (matchId, from) => {
+    const reply = await host.record(matchId, from);
+    if (reply.kind === 'refused' || reply.value.kind === 'refused')
+      return reply;
+    const { lastDigest: _, ...value } = reply.value;
+    return { ...reply, value };
+  };
+  await until(() => rows(friend).length === rows(leader).length);
+  goBackTo(rows(leader).length - 2);
+  await until(() => rows(friend).length === rows(leader).length);
+  await endBattle();
+  await until(() => games.list()[0]?.state === 'finished');
+  expect(rows(friend)).toEqual(rows(leader));
+});
+
+it('takes no record of another battle', async () => {
+  await join();
+  await until(() => rows(friend).length === rows(leader).length);
+  const kept = rows(friend);
+  const page = leader.matchRecordPage(MATCH, 0);
+  if (page.kind !== 'copy') throw new Error(page.message);
+  let asked = 0;
+  onRecord = async () => {
+    asked += 1;
+    const header = { ...page.header, matchId: 'another' };
+    return { kind: 'answer', value: { ...page, header, lastSequence: 0 } };
+  };
+  await until(() => asked > 1);
+  expect(rows(friend)).toEqual(kept);
+  expect(friend.keptFrom('another')).toBeNull();
+});
+
+it('says a battle is saved only once it is in the library', async () => {
+  libraryWorks = false;
+  await join();
+  await endBattle();
+  await until(() => games.list()[0]?.notice !== null);
+  expect(games.list()[0]).toMatchObject({ savedBattles: 0 });
+  expect(games.list()[0]?.state).not.toBe('finished');
+  expect(games.list()[0]?.notice).toContain('Replay Library');
+
+  // The copy is complete, so the host is not needed any more.
+  await door.close();
+  await until(() => games.list()[0]?.state === 'away');
+  libraryWorks = true;
+  await until(() => games.list()[0]?.state === 'finished');
+  expect(games.list()[0]).toMatchObject({ savedBattles: 1, notice: null });
+  expect(saved).toEqual([MATCH]);
+});
+
+it('takes a damaged copy anew before the battle counts as saved', async () => {
+  await join();
+  await leader.appendEvent(MATCH, endEvent());
+  await until(() => rows(friend).length === rows(leader).length);
+  friend
+    .getDatabase()
+    .prepare(
+      `UPDATE mp_match_events SET event_json = json_set(event_json, '$.turn', 9)
+        WHERE sequence = 3`,
+    )
+    .run();
+  expect(friend.checkMatchRecord(MATCH)).toMatchObject({ kind: 'broken' });
+  await leader.closeMatch(MATCH);
+  await until(() => games.list()[0]?.state === 'finished');
+  expect(rows(friend)).toEqual(rows(leader));
+});
+
+it('saves a replay that the library opens', async () => {
+  await join();
+  await until(() => rows(friend).length === rows(leader).length);
+  await expect(saveKeptReplay(friend, MATCH)).resolves.toBe(false);
+  await endBattle();
+  await until(() => games.list()[0]?.state === 'finished');
+  await expect(saveKeptReplay(friend, MATCH)).resolves.toBe(true);
+  const reports = path.join(root, 'simulation-reports');
+  const index = JSON.parse(
+    fs.readFileSync(path.join(reports, 'replay-index.json'), 'utf8'),
+  ) as { id: string; path: string }[];
+  const entry = index.find(({ id }) => id === MATCH);
+  const text = fs.readFileSync(path.join(reports, entry!.path), 'utf8');
+  expect(loadReplayLibraryNdjson(text, MATCH)).toMatchObject({
+    kind: 'loaded',
+  });
 });
 
 it('keeps no copy from a computer with another key', async () => {
@@ -311,7 +484,7 @@ it('says when both computers run different rules', async () => {
     store: friend,
     book: new AwayGameBook(friend.getDatabase()),
     build: { ...BUILD, rulesFingerprint: 'mine' },
-    saveReplay: async () => undefined,
+    saveReplay: async () => true,
     connect,
     askMs: ASK_MS,
   });

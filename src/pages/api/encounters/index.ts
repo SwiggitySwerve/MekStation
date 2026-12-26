@@ -97,12 +97,18 @@ function handleGet(
     // the list page can do `rawForceIds[encounter.id]` directly.
     const rows = getEncounterRepository().getAllEncountersWithRawIds();
     const rawForceIds: ListResponse['rawForceIds'] = {};
+    const solo = new Set<string>();
     for (const row of rows) {
       if (!mayRead(row.encounter.id)) continue;
       rawForceIds[row.encounter.id] = row.rawForceIds;
+      if (row.soloOperation) solo.add(row.encounter.id);
     }
     return res.status(200).json({
-      encounters,
+      encounters: encounters.map((encounter) =>
+        solo.has(encounter.id)
+          ? { ...encounter, soloOperation: true }
+          : encounter,
+      ),
       count: encounters.length,
       rawForceIds,
     });

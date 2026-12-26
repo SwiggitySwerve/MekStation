@@ -3,8 +3,7 @@
  * vs standard TW `[]` vs omitted legacy default) and occupied blockers for grounded
  * large units (DropShips) across authoritative visibility (`visibility.ts`),
  * engine attack visibility validation (`InteractiveSession.actions.attackValidation.ts`),
- * `filterEventForPlayer` / `FogOfWarVisibilityCache` (`fogOfWar.ts`), and
- * `redactEventsForViewer` (`fogEventProjection.ts`).
+ * `filterEventForPlayer` / `FogOfWarVisibilityCache` (`fogOfWar.ts`).
  * The P2P fog-safe movement/attack translator cases are in play's
  * visibility.rulesParity.f3.intentTranslation.test.ts.
  *
@@ -46,7 +45,6 @@ import {
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
-import { redactEventsForViewer } from '@/utils/gameplay/fogEventProjection';
 import {
   createHeatGeneratedEvent,
   createMovementLockedEvent,
@@ -601,7 +599,7 @@ describe('Phase 2 F3 authoritative visibility rules parity', () => {
     });
   });
 
-  describe('fogOfWar filterEventForPlayer and fogEventProjection redactEventsForViewer', () => {
+  describe('fogOfWar filterEventForPlayer', () => {
     it('applies config.optionalRules without poisoning FogOfWarVisibilityCache and blocks behind grounded DropShips', () => {
       const grid = makeElevatedMidPathWoodsGrid();
       const baseState = makeVisibilityState(
@@ -683,127 +681,6 @@ describe('Phase 2 F3 authoritative visibility rules parity', () => {
           config: { fogOfWar: true, optionalRules: [] },
         }),
       ).toBeNull();
-    });
-
-    it('threads optionalRules (explicit or GameCreated fallback) and grounded DropShip blockers through redactEventsForViewer and invalidates checkpoints on optionalRules change', () => {
-      const woodsGrid = makeElevatedMidPathWoodsGrid();
-      const twSession = buildWeaponAttackSession({
-        fogOfWar: true,
-        optionalRules: [],
-        units: [
-          {
-            id: 'p1',
-            name: 'Wolverine',
-            side: GameSide.Player,
-            unitRef: 'wvr-6r',
-            pilotRef: 'pilot-p1',
-            gunnery: 4,
-            piloting: 5,
-            position: { q: 0, r: 0 },
-          },
-          {
-            id: 'e1',
-            name: 'Shadow Hawk',
-            side: GameSide.Opponent,
-            unitRef: 'shd-2h',
-            pilotRef: 'pilot-e1',
-            gunnery: 4,
-            piloting: 5,
-            position: { q: 4, r: 0 },
-          },
-        ],
-      });
-
-      // Viewer omits optionalRules -> inherits GameCreated's optionalRules: [] -> e1's MovementLocked is visible!
-      const inheritedTw = redactEventsForViewer(
-        twSession.events,
-        {
-          gameId: twSession.id,
-          viewerPlayerId: PLAYER_ID,
-          sideOwners: twSession.sideOwners ?? null,
-          grid: woodsGrid,
-        },
-        null,
-      );
-      expect(
-        inheritedTw.delivered.some(
-          (e) => e.type === GameEventType.MovementLocked && e.actorId === 'e1',
-        ),
-      ).toBe(true);
-
-      // Re-run with explicit TAC_OPS_LOS1 reusing prior checkpoint -> checkpoint MUST invalidate and hide e1!
-      const overriddenTacOps = redactEventsForViewer(
-        twSession.events,
-        {
-          gameId: twSession.id,
-          viewerPlayerId: PLAYER_ID,
-          sideOwners: twSession.sideOwners ?? null,
-          grid: woodsGrid,
-          optionalRules: ['ADVANCED_COMBAT_TAC_OPS_LOS1'],
-        },
-        inheritedTw,
-      );
-      expect(
-        overriddenTacOps.delivered.some(
-          (e) => e.type === GameEventType.MovementLocked && e.actorId === 'e1',
-        ),
-      ).toBe(false);
-
-      // Grounded DropShip on flat grid hides e-behind's MovementLocked event
-      const dsSession = buildWeaponAttackSession({
-        fogOfWar: true,
-        optionalRules: [],
-        units: [
-          {
-            id: 'p1',
-            name: 'Wolverine',
-            side: GameSide.Player,
-            unitRef: 'wvr-6r',
-            pilotRef: 'pilot-p1',
-            gunnery: 4,
-            piloting: 5,
-            position: { q: 0, r: 0 },
-          },
-          {
-            id: 'ds-1',
-            name: 'Union',
-            side: GameSide.Opponent,
-            unitRef: 'union-dropship',
-            pilotRef: 'pilot-ds',
-            unitType: UnitType.DROPSHIP,
-            gunnery: 4,
-            piloting: 5,
-            position: { q: 1, r: 0 },
-          },
-          {
-            id: 'e-behind',
-            name: 'Locust',
-            side: GameSide.Opponent,
-            unitRef: 'lct-1v',
-            pilotRef: 'pilot-e',
-            unitType: UnitType.BATTLEMECH,
-            gunnery: 4,
-            piloting: 5,
-            position: { q: 2, r: 0 },
-          },
-        ],
-      });
-      const dsRedacted = redactEventsForViewer(
-        dsSession.events,
-        {
-          gameId: dsSession.id,
-          viewerPlayerId: PLAYER_ID,
-          sideOwners: dsSession.sideOwners ?? null,
-          grid: makeFlatLineGrid(3),
-        },
-        null,
-      );
-      expect(
-        dsRedacted.delivered.some(
-          (e) =>
-            e.type === GameEventType.MovementLocked && e.actorId === 'e-behind',
-        ),
-      ).toBe(false);
     });
   });
 });

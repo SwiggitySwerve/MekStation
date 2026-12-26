@@ -24,6 +24,7 @@ export const trainTradeSkillRoute = (
   res: NextApiResponse,
 ): void =>
   spendPilotXp(req, res, {
+    what: 'trade-skill',
     schema,
     invalid: 'Invalid trade skill request',
     price: ({ skill, person, campaign }, { skills }) =>

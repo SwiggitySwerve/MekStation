@@ -6,6 +6,7 @@ import { executeSoloCampaignCommand } from '@/lib/campaign/authority/campaignCom
 import { readSoloRules } from '@/lib/campaign/authority/soloCampaign';
 import { resolveUnitMaxState } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import campaignRoute from '@/pages/api/campaigns/[id]';
+import encountersRoute from '@/pages/api/encounters/index';
 import {
   readCampaign,
   saveCampaign,
@@ -91,6 +92,24 @@ it('requires a trusted scenario association even when an ordinary save puts the 
   expect(previewSoloEncounter(access, selection).request.selection).toEqual(
     selection,
   );
+});
+
+it('tells the encounter list which battles Solo operations fight, and not of a copy', async () => {
+  const { selection } = setupSolo('snapshot');
+  const copy = getEncounterService().cloneEncounter(
+    selection.encounterId,
+    'Copy',
+  );
+  const { req, res } = createMocks<NextApiRequest, NextApiResponse>();
+  await encountersRoute(req, res);
+  const { encounters: listed } = res._getJSONData() as {
+    encounters: { id: string; soloOperation?: boolean }[];
+  };
+  const flagOf = (id?: string) =>
+    listed.find((encounter) => encounter.id === id);
+  expect(flagOf(selection.encounterId)).toMatchObject({ soloOperation: true });
+  expect(flagOf(copy.id)).toBeDefined();
+  expect(flagOf(copy.id)).not.toHaveProperty('soloOperation');
 });
 
 it('creates no encounter for an unverified owner, an unrelated scenario or a failed binding', () => {

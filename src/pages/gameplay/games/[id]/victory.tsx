@@ -159,7 +159,7 @@ export function VictoryScreen({
 
           {session.currentState.sequencedTurns && (
             <div className="mb-4">
-              <CompletedVolley session={session} viewer={playerSide} />
+              <CompletedVolley session={session} />
             </div>
           )}
           {/* MVP card */}

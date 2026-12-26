@@ -42,7 +42,9 @@ const store = (kind: string, events: unknown[], players: unknown[] = between) =>
 beforeEach(() => jest.clearAllMocks());
 
 it('files a battle between named players under their names', async () => {
-  await saveKeptReplay(store('intact', [ended]), 'm1');
+  await expect(saveKeptReplay(store('intact', [ended]), 'm1')).resolves.toBe(
+    true,
+  );
   expect(publishPvPReplay).toHaveBeenCalledWith([ended], expect.anything(), {
     playerName: 'Dana',
     opponentName: 'Robin',
@@ -61,7 +63,9 @@ it('names the winner when there are more than two sides', async () => {
 });
 
 it('files a mission against the computer under its title', async () => {
-  await saveKeptReplay(store('intact', [ended], between.slice(0, 1)), 'm1');
+  await expect(
+    saveKeptReplay(store('intact', [ended], between.slice(0, 1)), 'm1'),
+  ).resolves.toBe(true);
   expect(publishServerReplay).toHaveBeenCalledWith(
     [ended],
     expect.anything(),
@@ -74,12 +78,21 @@ it('files a mission against the computer under its title', async () => {
 });
 
 it('saves nothing damaged or unfinished, and never throws', async () => {
-  await saveKeptReplay(store('broken', [ended]), 'm1');
-  await saveKeptReplay(store('intact', []), 'm1');
+  for (const [kind, events] of [
+    ['broken', [ended]],
+    ['intact', []],
+  ] as const)
+    await expect(saveKeptReplay(store(kind, [...events]), 'm1')).resolves.toBe(
+      false,
+    );
   expect(publishPvPReplay).not.toHaveBeenCalled();
   jest.spyOn(logger, 'error').mockImplementation(() => {});
   jest.mocked(publishPvPReplay).mockRejectedValueOnce(new Error('disk'));
-  await expect(
-    saveKeptReplay(store('intact', [ended]), 'm1'),
-  ).resolves.toBeUndefined();
+  await expect(saveKeptReplay(store('intact', [ended]), 'm1')).resolves.toBe(
+    false,
+  );
+  jest.mocked(publishPvPReplay).mockResolvedValueOnce(false);
+  await expect(saveKeptReplay(store('intact', [ended]), 'm1')).resolves.toBe(
+    false,
+  );
 });
