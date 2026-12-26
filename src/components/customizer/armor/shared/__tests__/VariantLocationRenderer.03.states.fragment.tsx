@@ -140,6 +140,36 @@ describe('VariantLocationRenderer', () => {
       },
     );
 
+    it.each([
+      ['side torso of a quad', { x: 45, y: 55, width: 48, height: 85 }],
+      ['center torso of a quad', { x: 95, y: 50, width: 110, height: 90 }],
+      ['side torso of a tripod', { x: 30, y: 70, width: 65, height: 90 }],
+    ])(
+      'premium-material keeps the "REAR" label clear of its number on the %s',
+      (_, pos) => {
+        const { container } = renderInSvg(
+          makeProps({
+            variant: 'premium-material',
+            label: 'LT',
+            pos,
+            showRear: true,
+            data: { current: 20, maximum: 30, rear: 8 },
+          }),
+        );
+        const label = Array.from(container.querySelectorAll('text')).find(
+          (text) => text.textContent === 'REAR',
+        )!;
+        const [cy, r, stroke] = ['cy', 'r', 'stroke-width'].map((name) =>
+          // The outer ring of the second badge.
+          Number(container.querySelectorAll('circle')[3].getAttribute(name)),
+        );
+        expect(cy - r - stroke / 2).toBeGreaterThan(
+          Number(label.getAttribute('y')),
+        );
+        expect(cy + r + stroke / 2).toBeLessThan(pos.y + pos.height);
+      },
+    );
+
     it('premium-material renders number badge', () => {
       const props = makeProps({
         variant: 'premium-material',

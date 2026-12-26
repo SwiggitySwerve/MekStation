@@ -76,9 +76,13 @@ describe('record sheet weapons follow live critical damage', () => {
       'true',
     );
     // WeaponRow renders its badges in both the mobile and desktop layouts.
-    expect(
-      screen.getAllByTestId('weapon-destroyed-weapon-1').length,
-    ).toBeGreaterThan(0);
+    const marks = screen.getAllByTestId('weapon-destroyed-weapon-1');
+    expect(marks.length).toBeGreaterThan(0);
+    // The name is struck through, the word that says why is not.
+    for (const mark of marks) expect(mark.closest('.line-through')).toBeNull();
+    expect(screen.getByTestId('weapon-name-weapon-1')).toHaveClass(
+      'line-through',
+    );
     expect(screen.getByTestId('weapon-row-weapon-3')).toHaveAttribute(
       'data-destroyed',
       'false',

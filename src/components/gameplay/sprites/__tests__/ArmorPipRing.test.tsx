@@ -3,7 +3,6 @@
  * mech silhouette.
  *
  * Covers:
- *   - Default (no state): renders 8 biped dots
  *   - Quad state: renders 6 dots in the quad layout, no arm pips
  *   - Per-location color coding (full=green, partial=yellow, structure=orange
  *     as stripe pattern, destroyed=red outline no fill)
@@ -85,12 +84,20 @@ function uniformQuad(state: PipLocationState): ArmorPipState {
 }
 
 // =============================================================================
-// Default (no state)
+// Full armor
 // =============================================================================
 
-describe('ArmorPipRing — default state', () => {
+describe('ArmorPipRing — full armor', () => {
   it('applies the green fill to full-armor pips', () => {
-    const { svg } = renderInSvg(<ArmorPipRing patternKey="test" />);
+    const { svg } = renderInSvg(
+      <ArmorPipRing
+        patternKey="test"
+        state={{
+          archetype: 'humanoid',
+          locations: uniformBipedLocations('full'),
+        }}
+      />,
+    );
     const dots = svg.querySelectorAll("[data-pip-state='full']");
     expect(dots.length).toBe(8);
     expect(dots[0].getAttribute('fill')).toBe('#16a34a');

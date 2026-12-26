@@ -110,6 +110,7 @@ function BattleScreen({
       heading="h2"
       title="Rules Frozen for This Battle"
       rules={session.config.houseRules}
+      chosen={session.config.optionalRules}
     />
   );
   const live = session.currentState.sequencedTurns;

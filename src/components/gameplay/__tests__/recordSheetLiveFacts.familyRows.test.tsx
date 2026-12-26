@@ -201,9 +201,10 @@ describe('ProtoMech rows', () => {
     // 2d6 of 4 strikes the right arm: 2 armor and 1 structure.
     const { state } = hit(proto(), 3, 2, 2);
     render(sheet(state));
-    expect(
-      screen.getByTestId('location-destroyed-Right Arm'),
-    ).toBeInTheDocument();
+    // The name is struck through, the word that says why is not.
+    const mark = screen.getByTestId('location-destroyed-Right Arm');
+    expect(mark.closest('.line-through')).toBeNull();
+    expect(screen.getByText('Right Arm')).toHaveClass('line-through');
     expect(cell('location-structure-Right Arm')).toBe('0/1');
   });
 

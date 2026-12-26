@@ -54,7 +54,10 @@ export function blownOffLimbs({
   );
   const off = new Map<string, Map<string, IBlownOffLimb>>();
   /** The slots hit since the unit last took damage. */
-  const hits = new Map<string, { location: string; sequence: number }[]>();
+  const hits = new Map<
+    string,
+    { location: string; sequence: number; missing?: boolean }[]
+  >();
   /** The location has these points now, so it is on the unit or destroyed. */
   const set = (unitId: string, location: string, points: IPoints): void => {
     held.get(unitId)?.set(location, points);
@@ -62,8 +65,12 @@ export function blownOffLimbs({
   };
   for (const { type, payload, sequence } of events) {
     if (type === GameEventType.CriticalHitResolved) {
-      const { unitId, location } = payload as ICriticalHitResolvedPayload;
-      hits.set(unitId, [...(hits.get(unitId) ?? []), { location, sequence }]);
+      const { unitId, location, missing } =
+        payload as ICriticalHitResolvedPayload;
+      hits.set(unitId, [
+        ...(hits.get(unitId) ?? []),
+        { location, sequence, missing },
+      ]);
     } else if (type === GameEventType.DamageApplied) {
       const hit = payload as IDamageAppliedPayload;
       if (!hit.locationDestroyed) hits.delete(hit.unitId);
@@ -91,9 +98,15 @@ export function blownOffLimbs({
       if (limb && left && left.structure > 0) {
         const limbs = off.get(loss.unitId) ?? new Map<string, IBlownOffLimb>();
         // An arm that goes with its side torso has none of its slots hit.
-        const slotHits = (loss.blownOff ? (hits.get(loss.unitId) ?? []) : [])
-          .filter(({ location }) => location === limb)
-          .map(({ sequence: at }) => at);
+        const inLimb = (
+          loss.blownOff ? (hits.get(loss.unitId) ?? []) : []
+        ).filter(({ location }) => location === limb);
+        // The log marks the slots that went with the limb as missing. One from
+        // before 25 December 2026 does not, so there every hit counts as one.
+        const gone = inLimb.filter(({ missing }) => missing);
+        const slotHits = (gone.length > 0 ? gone : inLimb).map(
+          ({ sequence: at }) => at,
+        );
         off.set(loss.unitId, limbs.set(limb, { ...left, slotHits }));
       }
       for (const gone of [loss.location, limb])

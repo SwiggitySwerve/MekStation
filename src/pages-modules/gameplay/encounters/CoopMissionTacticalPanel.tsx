@@ -250,6 +250,7 @@ function CoopMissionTacticalSession({
       {rules && rules.kind !== 'unreadable' && (
         <BattleRulesSummary
           title="Rules Used in This Battle"
+          chosen={rules.kind === 'recorded' ? rules.chosen : undefined}
           rules={rules.kind === 'recorded' ? rules.rules : undefined}
         />
       )}

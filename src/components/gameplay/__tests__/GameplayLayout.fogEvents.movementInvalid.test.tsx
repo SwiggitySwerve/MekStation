@@ -72,12 +72,13 @@ function invalid(
   sequence: number,
   reason: IMovementInvalidPayload['reason'],
   details: string,
+  unitId = OWN,
 ): IGameEvent {
   return createMovementInvalidEvent({
     gameId,
     sequence,
     turn: 1,
-    unitId: OWN,
+    unitId,
     from: { q: 0, r: 5 },
     to: { q: 0, r: 1 },
     facing: Facing.North,
@@ -110,7 +111,10 @@ const ALL: ReadonlyArray<[IMovementInvalidPayload['reason'], string]> = [
   ['InsufficientMP', MP_DETAIL],
 ];
 
-function renderLog(session: IGameSession): string {
+function renderLog(
+  session: IGameSession,
+  props: Partial<React.ComponentProps<typeof GameplayLayout>> = {},
+): string {
   render(
     <GameplayLayout
       session={session}
@@ -125,6 +129,7 @@ function renderLog(session: IGameSession): string {
       heatSinks={createDemoHeatSinks()}
       unitSpas={createDemoUnitSpas()}
       playerSide={GameSide.Player}
+      {...props}
     />,
   );
   fireEvent.click(screen.getByTestId('event-log-toggle'));
@@ -163,6 +168,38 @@ describe('live movement rejections under fog of war', () => {
     expect(rows).toContain(`Movement blocked: ${PATH_DETAIL}`);
     expect(rows).toContain(`Movement blocked: ${DEST_DETAIL}`);
     expect(rows).toContain(`Movement blocked: ${MP_DETAIL}`);
+  });
+});
+
+describe('whose refused moves the live log shows', () => {
+  const THEIRS = 'Path costs 7 MP, but only 5 MP is available';
+  const battle = () => {
+    const session = buildSession(false, [['InsufficientMP', MP_DETAIL]]);
+    return hydrateGameSessionFromEvents(session.id, [
+      ...session.events,
+      invalid(
+        session.id,
+        session.events.length,
+        'InsufficientMP',
+        THEIRS,
+        'unit-opponent-1',
+      ),
+    ]);
+  };
+
+  it("tells a player of their own, not of the enemy's, and keeps both stored", () => {
+    const session = battle();
+    const before = snapshot(session.events);
+    const rows = renderLog(session);
+    expect(rows).toContain(`Movement blocked: ${MP_DETAIL}`);
+    expect(rows).not.toContain(THEIRS);
+    expect(snapshot(session.events)).toBe(before);
+  });
+
+  it('tells a spectator of none', () => {
+    expect(renderLog(battle(), { shellMode: 'spectator' })).not.toContain(
+      'Movement blocked',
+    );
   });
 });
 

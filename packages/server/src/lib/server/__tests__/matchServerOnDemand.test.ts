@@ -190,9 +190,15 @@ it('tells the player when the load fails, and the next one tries again', async (
   expect(load).toHaveBeenCalledTimes(2);
 });
 
-it.each(['SIGTERM', 'SIGINT'] as const)(
-  'on %s answers and saves what was begun, then sends players away and exits 0',
-  async (signal) => {
+it.each([
+  ['SIGTERM', 1],
+  ['SIGINT', 1],
+  // The desktop app's, which asks the player how long to wait.
+  ['stop', 0],
+])(
+  'on %s answers and saves what was begun, then sends players away and exits 0 (%i time limits)',
+  async (signal, limits) => {
+    const timers = jest.spyOn(global, 'setTimeout');
     const exit = jest
       .spyOn(process, 'exit')
       .mockImplementation(() => undefined as never);
@@ -215,7 +221,15 @@ it.each(['SIGTERM', 'SIGINT'] as const)(
     const request = fetch(`http://127.0.0.1:${port}/`);
     await called(answer);
 
-    process.emit(signal);
+    timers.mockClear();
+    if (signal === 'stop') process.emit('message', 'stop', undefined);
+    else process.emit(signal as NodeJS.Signals);
+    // The app asks too when a terminal stops both at once.
+    process.emit('message', 'stop', undefined);
+    expect(timers.mock.calls.filter(([, ms]) => ms === 5000)).toHaveLength(
+      limits,
+    );
+    timers.mockRestore();
     await tick();
     await expect(fetch(`http://127.0.0.1:${port}/`)).rejects.toThrow();
     expect(finishHostedWork).not.toHaveBeenCalled();
