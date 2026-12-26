@@ -671,6 +671,25 @@ describe('allowing a device at home', () => {
   }
   const allow = () => screen.getByRole('button', { name: 'Allow' });
 
+  it('keeps the lobby invitation and Turn Off together ahead of optional firewall advice', async () => {
+    door({ guests: [], port: 3816 });
+    render(control());
+    const request = await screen.findByTestId('home-door-request');
+    const invitation = screen.getByRole('group', { name: 'Lobby Invitation' });
+    expect(request).toAppearBefore(invitation);
+    const panel = within(invitation);
+    expect(panel.getByText(openState.status.url)).toBeVisible();
+    expect(panel.getByText('ABCD EFGH')).toBeVisible();
+    expect(panel.getByRole('img', { name: /Picture code/ })).toBeVisible();
+    expect(panel.getByRole('button', { name: 'Turn Off' })).toBeVisible();
+    const advice = screen.getByText(/firewall/);
+    expect(advice).not.toBeVisible();
+    fireEvent.click(screen.getByText('Network Help'));
+    expect(advice).toBeVisible();
+    expect(advice).toHaveTextContent('3816');
+    expect(allow()).toBeEnabled();
+  });
+
   it('compares the word and admits a new lobby player in one press', async () => {
     door();
     render(control());

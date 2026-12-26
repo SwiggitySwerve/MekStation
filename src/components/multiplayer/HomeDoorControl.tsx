@@ -146,7 +146,7 @@ export function HomeDoorPanel({
   const stop = (
     <Button
       variant={inBattle ? 'danger' : 'secondary'}
-      className="shrink-0"
+      className={inBattle ? 'shrink-0' : 'shrink-0 max-md:scroll-mb-56'}
       aria-describedby={
         inBattle
           ? designs
@@ -209,7 +209,6 @@ export function HomeDoorPanel({
   // While a substitute plays the control stays compact above the board.
   const showGuidance = inBattle && !completed && (!friendAway || waiting);
   const address = homeAddress(addresses, picked);
-  const pictured = isOpen && !inBattle;
   const needsChoice = waiting && addresses.length > 1 && !address;
   const reopenDescription =
     [
@@ -265,11 +264,10 @@ export function HomeDoorPanel({
   const content = (
     <>
       {!inBattle && (
-        <p className="mb-2">
-          Only people on your home network can join.
-          {isOpen &&
-            status.requests &&
-            ' They can ask to join or use the code.'}
+        <p className="mb-1">
+          {isOpen && status.requests
+            ? 'Friends on your home network can ask to join or use the code.'
+            : 'Only people on your home network can join.'}
         </p>
       )}
       {isOpen ? (
@@ -301,16 +299,36 @@ export function HomeDoorPanel({
               {stop}
             </div>
           ) : (
-            invitation
+            <div
+              role="group"
+              aria-label="Lobby Invitation"
+              className="flex w-full items-start gap-2"
+            >
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                {invitation}
+                {stop}
+                {!seatsFull && status.guests.length === 0 && (
+                  <Disclosure
+                    title="Network Help"
+                    className="open:basis-full max-md:scroll-mb-56 [&>div]:px-0 [&>summary]:px-1"
+                  >
+                    If the address does not open on the other device, let
+                    MekStation (port {status.port}) through this computer’s
+                    firewall.
+                  </Disclosure>
+                )}
+              </div>
+              <figure className="flex shrink-0 flex-col items-center gap-1 max-md:scroll-mb-56">
+                <PictureCode
+                  text={scanLink(status.url, status.code, status.matchId)}
+                  label="Picture code with the address and the code"
+                />
+                <figcaption className="text-xs">Scan to join.</figcaption>
+              </figure>
+            </div>
           )}
           {!inBattle && guests}
           {designWarning}
-          {!inBattle && !seatsFull && status.guests.length === 0 && (
-            <span>
-              {`If the address does not open on the other device, let MekStation (port ${status.port}) through this computer’s firewall.`}
-            </span>
-          )}
-          {!inBattle && stop}
         </div>
       ) : (
         <div
@@ -389,7 +407,7 @@ export function HomeDoorPanel({
         data-testid="home-door-control"
         data-match-actions={inBattle || undefined}
         aria-label={title}
-        className={`border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${layout} ${pictured ? 'sm:flex sm:items-start sm:justify-between sm:gap-4' : ''}`}
+        className={`border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${layout}`}
       >
         <div className={inBattle && folded ? 'mx-auto max-w-3xl' : 'min-w-0'}>
           {!folded && !inBattle && (
@@ -432,18 +450,6 @@ export function HomeDoorPanel({
             {error ?? (status.open ? undefined : status.closedBecause)}
           </Notice>
         </div>
-        {/* Beside the text on a wide screen, so the seats stay in view. */}
-        {pictured && (
-          <figure className="flex shrink-0 flex-col gap-1 max-sm:mt-2 sm:w-32 sm:items-center">
-            <PictureCode
-              text={scanLink(status.url, status.code, status.matchId)}
-              label="Picture code with the address and the code"
-            />
-            <figcaption className="text-xs sm:text-center">
-              Or scan this with a phone&rsquo;s camera.
-            </figcaption>
-          </figure>
-        )}
       </section>
     </MenuOutlet>
   );

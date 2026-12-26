@@ -203,7 +203,7 @@ export function HomeDoorDevices({
       className="my-2 min-w-0 space-y-2 max-md:[&_button]:scroll-mb-36"
     >
       {requests.length > 0 && (
-        <div className="border-border-theme divide-border-theme divide-y border-y">
+        <div className="border-border-theme divide-border-theme divide-y border-b">
           {requests.map((request) => (
             <DeviceRequest
               key={request.requestId}
