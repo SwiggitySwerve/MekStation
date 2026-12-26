@@ -464,7 +464,7 @@ test('E2E-77 seated non-host rewind commit is refused and leak-safe @conflict-pa
     expect(answer).toEqual({
       kind: 'refused',
       reason: 'gm-role-required',
-      detail: 'Only the game master can do this.',
+      detail: 'Only the current host of the match can take it back.',
     });
     console.log('[conflict-pack] captured=authorization-gm-role-required');
   } finally {
