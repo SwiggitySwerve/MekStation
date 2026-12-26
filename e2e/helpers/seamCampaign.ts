@@ -326,6 +326,45 @@ export async function launchedForces(
   return { forceIds, units: player + enemy };
 }
 
+/** Gives the encounter an enemy of one vehicle with a platoon inside it. */
+export async function putEnemyTroopsAboard(
+  page: Page,
+  encounterId: string,
+): Promise<{ readonly forceId: string }> {
+  const send = async <T>(
+    method: 'post' | 'put' | 'patch',
+    path: string,
+    data: object,
+  ): Promise<T> => {
+    const response = await page.request[method](path, { data });
+    expect(
+      response.ok(),
+      `${method} ${path}: ${await response.text()}`,
+    ).toBeTruthy();
+    return (await response.json()) as T;
+  };
+  const { force } = await send<{
+    readonly force: {
+      readonly id: string;
+      readonly assignments: readonly { readonly id: string }[];
+    };
+  }>('post', '/api/forces', {
+    name: 'Mounted Platoon',
+    forceType: 'lance',
+    units: [
+      { unitId: 'vehicles:heavy-wheeled-apc' },
+      { unitId: 'infantry:foot-platoon-laser' },
+    ],
+  });
+  const path = `/api/encounters/${encodeURIComponent(encounterId)}`;
+  await send('put', `${path}/opponent-force`, { forceId: force.id });
+  const [vehicle, platoon] = force.assignments;
+  await send('patch', path, {
+    mapConfig: { aboard: { [platoon.id]: vehicle.id } },
+  });
+  return { forceId: force.id };
+}
+
 function encounterIdFromUrl(page: Page): string {
   const match = page
     .url()

@@ -1,4 +1,7 @@
+import type { IFogContact } from '@/types/gameplay/FogView';
+
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { fogViewOf } from '@/testing/fogViewOf';
 import {
   Facing,
   GameEventType,
@@ -16,10 +19,7 @@ import {
 } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
-import {
-  buildGameplayTokens,
-  type IFogContactObservation,
-} from '../gameplayTokens';
+import { buildGameplayTokens } from '../gameplayTokens';
 
 const SIDE_OWNERS = {
   [GameSide.Player]: 'player-1',
@@ -111,8 +111,6 @@ const GAME_CREATED_EVENT = {
     ],
   },
 };
-const TARGET_DEPLOY_HEX = { q: -2, r: -5 };
-const TARGET_DEPLOY_FACING = Facing.South;
 
 function makeSession(
   currentState: IGameState,
@@ -152,258 +150,15 @@ function makeSession(
   };
 }
 
-describe('buildGameplayTokens fog contact memory (audit 2026-06-09 W5.1a)', () => {
-  /**
-   * Build a grid whose woods corridor blocks LOS along the +q axis:
-   * heavy woods at (1,0) + light woods at (2,0) push the cumulative
-   * intervening cover past the LOS threshold, so anything at (3..4, 0)
-   * is hidden from an observer at (0,0) while hexes on clear lines
-   * (e.g. (0,1), (0,2)) stay visible.
-   */
-  function makeWoodsGrid(): IHexGrid {
-    let grid = createMinimalGrid(4);
-    grid = setHexTerrain(grid, { q: 1, r: 0 }, TerrainType.HeavyWoods);
-    grid = setHexTerrain(grid, { q: 2, r: 0 }, TerrainType.LightWoods);
-    return grid;
-  }
-
-  /**
-   * Run one buildGameplayTokens pass with the target at `targetPos`,
-   * threading the SAME `fogContactMemory` map between calls — the
-   * way GameplayLayout threads its per-session memory ref.
-   */
-  function buildTargetToken(
-    targetPos: IHexCoordinate,
-    fogContactMemory: Map<string, IFogContactObservation>,
-    grid: IHexGrid,
-    targetFacing: Facing = Facing.Southeast,
-  ) {
-    const currentState = makeState();
-    currentState.units.target = makeUnitState({
-      id: 'target',
-      side: GameSide.Opponent,
-      position: targetPos,
-      facing: targetFacing,
-    });
-    const { session, visibilityState } = makeSession(currentState, grid);
-    const tokens = buildGameplayTokens({
-      currentState,
-      config: session.config,
-      session,
-      unitInfoLookup: {
-        attacker: { name: 'Attacker', side: GameSide.Player },
-        target: { name: 'Target', side: GameSide.Opponent },
-      },
-      selectedUnitId: null,
-      validTargetIds: [],
-      activeTargetId: null,
-      playerSide: GameSide.Player,
-      localFogPlayerId: 'player-1',
-      visibilityState,
-      fogContactMemory,
-    });
-    return tokens.find((token) => token.unitId === 'target');
-  }
-
-  it('freezes the ghost at the last observed hex while the contact moves unseen', () => {
-    const grid = makeWoodsGrid();
-    const fogContactMemory = new Map<string, IFogContactObservation>();
-
-    // 1) Contact observed in the open at (0,1).
-    const seen = buildTargetToken({ q: 0, r: 1 }, fogContactMemory, grid);
-    expect(seen?.fogStatus).toBe('visible');
-
-    // 2) Contact slips behind the woods to (3,0) — ghost must freeze
-    //    at the last OBSERVED hex (0,1), not the live position.
-    const hidden = buildTargetToken({ q: 3, r: 0 }, fogContactMemory, grid);
-    expect(hidden).toMatchObject({
-      fogStatus: 'lastKnown',
-      lastKnownPosition: { q: 0, r: 1 },
-    });
-
-    // 3) Contact keeps moving while hidden — the ghost must NOT follow.
-    const stillHidden = buildTargetToken(
-      { q: 4, r: 0 },
-      fogContactMemory,
-      grid,
-    );
-    expect(stillHidden).toMatchObject({
-      fogStatus: 'lastKnown',
-      lastKnownPosition: { q: 0, r: 1 },
-    });
-  });
-
-  it('re-arms the ghost position after the contact is re-acquired', () => {
-    const grid = makeWoodsGrid();
-    const fogContactMemory = new Map<string, IFogContactObservation>();
-
-    buildTargetToken({ q: 0, r: 1 }, fogContactMemory, grid); // observed
-    buildTargetToken({ q: 3, r: 0 }, fogContactMemory, grid); // lost
-
-    // Re-acquired on a clear line at (0,2)…
-    const reacquired = buildTargetToken({ q: 0, r: 2 }, fogContactMemory, grid);
-    expect(reacquired?.fogStatus).toBe('visible');
-
-    // …then lost again: the ghost now freezes at the NEW last-seen hex.
-    const lostAgain = buildTargetToken({ q: 4, r: 0 }, fogContactMemory, grid);
-    expect(lostAgain).toMatchObject({
-      fogStatus: 'lastKnown',
-      lastKnownPosition: { q: 0, r: 2 },
-    });
-  });
-
-  it('shows a never-observed contact at its public deploy hex and facing, and does not follow it unseen', () => {
-    const grid = makeWoodsGrid();
-    const fogContactMemory = new Map<string, IFogContactObservation>();
-
-    // Never observed: the only public intel is the GameCreated deploy
-    // placement, not the live hex or facing.
-    const neverSeen = buildTargetToken(
-      { q: 3, r: 0 },
-      fogContactMemory,
-      grid,
-      Facing.Northwest,
-    );
-    expect(neverSeen).toMatchObject({
-      fogStatus: 'lastKnown',
-      lastKnownPosition: TARGET_DEPLOY_HEX,
-      facing: TARGET_DEPLOY_FACING,
-    });
-
-    // It moves and turns while still unseen: the ghost stays put.
-    const movedUnseen = buildTargetToken(
-      { q: 4, r: 0 },
-      fogContactMemory,
-      grid,
-      Facing.Northeast,
-    );
-    expect(movedUnseen).toMatchObject({
-      fogStatus: 'lastKnown',
-      lastKnownPosition: TARGET_DEPLOY_HEX,
-      facing: TARGET_DEPLOY_FACING,
-    });
-  });
-
-  it('withholds a never-observed contact that has no deploy placement', () => {
-    const currentState = makeState();
-    const { session, visibilityState } = makeSession(
-      currentState,
-      makeWoodsGrid(),
-      [],
-    );
-    const tokens = buildGameplayTokens({
-      currentState,
-      config: session.config,
-      session,
-      unitInfoLookup: {
-        attacker: { name: 'Attacker', side: GameSide.Player },
-        target: { name: 'Target', side: GameSide.Opponent },
-      },
-      selectedUnitId: null,
-      validTargetIds: [],
-      activeTargetId: null,
-      playerSide: GameSide.Player,
-      localFogPlayerId: 'player-1',
-      visibilityState,
-      fogContactMemory: new Map<string, IFogContactObservation>(),
-    });
-    expect(tokens.map((token) => token.unitId)).toEqual(['attacker']);
-  });
-
-  it('keeps the last observed facing while the contact turns unseen', () => {
-    const grid = makeWoodsGrid();
-    const fogContactMemory = new Map<string, IFogContactObservation>();
-
-    const seen = buildTargetToken(
-      { q: 0, r: 1 },
-      fogContactMemory,
-      grid,
-      Facing.Northeast,
-    );
-    expect(seen?.facing).toBe(Facing.Northeast);
-
-    // Hidden behind the woods, it turns twice: the ghost keeps Northeast.
-    const hidden = buildTargetToken(
-      { q: 3, r: 0 },
-      fogContactMemory,
-      grid,
-      Facing.South,
-    );
-    expect(hidden).toMatchObject({
-      fogStatus: 'lastKnown',
-      facing: Facing.Northeast,
-    });
-    const turnedAgain = buildTargetToken(
-      { q: 4, r: 0 },
-      fogContactMemory,
-      grid,
-      Facing.Northwest,
-    );
-    expect(turnedAgain?.facing).toBe(Facing.Northeast);
-  });
-
-  it('shows the live facing again once the contact is back in view', () => {
-    const grid = makeWoodsGrid();
-    const fogContactMemory = new Map<string, IFogContactObservation>();
-
-    buildTargetToken({ q: 0, r: 1 }, fogContactMemory, grid, Facing.Northeast);
-    buildTargetToken({ q: 3, r: 0 }, fogContactMemory, grid, Facing.South);
-    const reacquired = buildTargetToken(
-      { q: 0, r: 2 },
-      fogContactMemory,
-      grid,
-      Facing.Southwest,
-    );
-    expect(reacquired?.fogStatus).toBe('visible');
-    expect(reacquired?.facing).toBe(Facing.Southwest);
-  });
-
-  it('keeps the facing seen in view when a never-observed contact turns after dropping back into fog', () => {
-    const grid = makeWoodsGrid();
-    const fogContactMemory = new Map<string, IFogContactObservation>();
-
-    // Never observed: deploy facing, not the live one.
-    const unseen = buildTargetToken(
-      { q: 3, r: 0 },
-      fogContactMemory,
-      grid,
-      Facing.Southwest,
-    );
-    expect(unseen?.facing).toBe(TARGET_DEPLOY_FACING);
-    // In view facing Northeast.
-    const seen = buildTargetToken(
-      { q: 0, r: 1 },
-      fogContactMemory,
-      grid,
-      Facing.Northeast,
-    );
-    expect(seen).toMatchObject({
-      fogStatus: 'visible',
-      facing: Facing.Northeast,
-    });
-    // Back in fog, it turns: the ghost keeps the facing seen in view.
-    const hiddenAgain = buildTargetToken(
-      { q: 3, r: 0 },
-      fogContactMemory,
-      grid,
-      Facing.Northwest,
-    );
-    expect(hiddenAgain).toMatchObject({
-      fogStatus: 'lastKnown',
-      facing: Facing.Northeast,
-    });
-  });
-});
-
-describe('buildGameplayTokens', () => {
-  it('uses the battle grid for fog visibility so LOS blockers hide target tokens', () => {
-    const currentState = makeState();
+describe('buildGameplayTokens under fog', () => {
+  /** Woods hide the target, three hexes away, from the attacker. */
+  function hiddenTarget(fogView?: IGameState['fogView']) {
+    const currentState = { ...makeState(), ...(fogView && { fogView }) };
     let grid = createMinimalGrid(4);
     grid = setHexTerrain(grid, { q: 1, r: 0 }, TerrainType.HeavyWoods);
     grid = setHexTerrain(grid, { q: 2, r: 0 }, TerrainType.LightWoods);
     const { session, visibilityState } = makeSession(currentState, grid);
-
-    const tokens = buildGameplayTokens({
+    return buildGameplayTokens({
       currentState,
       config: session.config,
       session,
@@ -418,16 +173,36 @@ describe('buildGameplayTokens', () => {
       localFogPlayerId: 'player-1',
       visibilityState,
     });
+  }
+  const contact = (lastKnown?: IFogContact['lastKnown']) =>
+    fogViewOf({ target: { seen: false, lastKnown } });
 
-    const target = tokens.find((token) => token.unitId === 'target');
-    expect(target).toMatchObject({
+  it('marks an unseen contact where and how the view last saw it', () => {
+    const position = { q: 0, r: 1 };
+    const tokens = hiddenTarget(
+      contact({ position, facing: Facing.Northeast }),
+    );
+    expect(tokens.find(({ unitId }) => unitId === 'target')).toMatchObject({
       fogStatus: 'lastKnown',
+      lastKnownPosition: position,
+      facing: Facing.Northeast,
       isValidTarget: false,
       isActiveTarget: false,
-      lastKnownPosition: TARGET_DEPLOY_HEX,
     });
   });
 
+  it('leaves out a contact whose last hex was seen to be empty', () => {
+    const tokens = hiddenTarget(contact());
+    expect(tokens.map(({ unitId }) => unitId)).toEqual(['attacker']);
+  });
+
+  it('leaves out an unseen enemy nothing is known of, not even its start', () => {
+    const tokens = hiddenTarget();
+    expect(tokens.map(({ unitId }) => unitId)).toEqual(['attacker']);
+  });
+});
+
+describe('buildGameplayTokens', () => {
   it('keeps clear-LOS fog targets visible and targetable', () => {
     const currentState = makeState();
     const grid = createMinimalGrid(4);
@@ -497,9 +272,6 @@ describe('buildGameplayTokens', () => {
     woods = setHexTerrain(woods, { q: 1, r: 0 }, TerrainType.HeavyWoods);
     woods = setHexTerrain(woods, { q: 2, r: 0 }, TerrainType.LightWoods);
     const hidden = build(woods, 'target');
-    expect(hidden.find((token) => token.unitId === 'target')?.fogStatus).toBe(
-      'lastKnown',
-    );
     expect(flag(hidden, 'target')).toBe(undefined);
   });
 });

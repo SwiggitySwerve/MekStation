@@ -9,6 +9,7 @@ import { tallyEdges, type IEdgeUse } from '../gallery/edgeTally';
 import { enumerateShells } from '../mounts/source';
 import {
   add,
+  areaVector,
   cross,
   dot,
   mul,
@@ -17,6 +18,8 @@ import {
   type Mesh,
   type Vec3,
 } from './mesh';
+
+export { areaVector } from './mesh';
 
 export interface IBounds {
   readonly lo: Vec3;
@@ -125,10 +128,6 @@ const SPECK = { area: 0.25, share: 0.01 };
  * this area. The pieces are as small on a large patch, or a fault could fall
  * between two spots there. */
 const SPOTS = { patch: 20, area: 0.025 };
-
-/** Twice the area of a triangle along the way it faces. */
-export const areaVector = ([a, b, c]: Mesh[number]): Vec3 =>
-  cross(sub(b, a), sub(c, a));
 
 /** How often a closed mesh lies round a point: 1 in a solid, 0 outside and in
  * a hollow, below 0 where it is inside out. Counts the triangles that a ray along

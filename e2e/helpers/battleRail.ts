@@ -293,3 +293,58 @@ export async function expectBattleRoster(
   await expect(panel).toHaveAttribute('data-battle-panel', 'roster');
   return { panel, rail };
 }
+
+/** The distinct unit ids behind a test id prefix; one id twice counts once. */
+async function distinctUnitIds(
+  page: Page,
+  prefix: 'unit-token-' | 'rail-unit-',
+): Promise<string[]> {
+  // Status marks and labels share the rail prefix. Only the buttons own units.
+  const tag = prefix === 'rail-unit-' ? 'button' : '';
+  const ids = await page
+    .locator(`${tag}[data-testid^="${prefix}"]`)
+    .evaluateAll(
+      (elements, start) =>
+        elements.map((el) => el.getAttribute('data-testid')!.slice(start)),
+      prefix.length,
+    );
+  return [...new Set(ids)].sort();
+}
+
+/**
+ * Expects each of the battle's `units` in the turn order, and a token for each
+ * that stands on the map itself. One riding in another unit has none. Returns
+ * those that ride.
+ */
+export async function expectEveryUnitPlaced(
+  page: Page,
+  units: number,
+): Promise<readonly string[]> {
+  await openBattleRoster(page);
+  await expect
+    .poll(async () => (await distinctUnitIds(page, 'rail-unit-')).length, {
+      timeout: 20_000,
+      message: 'waiting for every unit in the turn order',
+    })
+    .toBe(units);
+  const aboard = await page.evaluate(() =>
+    Object.keys(
+      window.__ZUSTAND_STORES__!.gameplay.getState().session!.currentState
+        .passengers ?? {},
+    ),
+  );
+  const standing = (await distinctUnitIds(page, 'rail-unit-')).filter(
+    (id) => !aboard.includes(id),
+  );
+  expect(standing, 'only units of the battle ride').toHaveLength(
+    units - aboard.length,
+  );
+  await expect
+    .poll(() => distinctUnitIds(page, 'unit-token-'), {
+      timeout: 20_000,
+      message: 'waiting for a token of every unit that stands on the map',
+    })
+    .toEqual(standing);
+  await closeBattleRoster(page);
+  return aboard;
+}

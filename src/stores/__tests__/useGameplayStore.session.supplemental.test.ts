@@ -14,7 +14,7 @@
  * scenarios record the unit's own name there, so their sheet and inspector
  * read "Unknown Pilot" rather than the mech name.
  */
-import type { IAdaptedUnit } from '@/engine/types';
+import type { IAdaptedUnit, IGameEngineConfig } from '@/engine/types';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 
 import { pilotDisplayName } from '@/components/gameplay/pilotDisplayName';
@@ -112,6 +112,7 @@ function sessionOf(
   player: IGameUnit,
   opponent: IGameUnit,
   linkage: IBattleLaunchLinkage = {},
+  hidden?: IGameEngineConfig['hidden'],
 ): InteractiveSession {
   return new InteractiveSession(
     8,
@@ -122,6 +123,13 @@ function sessionOf(
     [adaptedMech(opponent.id, GameSide.Opponent)],
     [player, opponent],
     linkage,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    { hidden },
   );
 }
 
@@ -179,6 +187,18 @@ describe('setInteractiveSessionLogic supplemental display derivation', () => {
       getUnitWeapons: () => [{ ...weapon, location: undefined }],
     } as unknown as InteractiveSession);
     expect(unitWeapons.squad[0].location).toBe('squad');
+  });
+
+  it('names the own pilots of an encounter with hidden information, not the enemy ones', () => {
+    const interactiveSession = sessionOf(
+      gameUnit('unit-p1', GameSide.Player, 'Natasha Kerensky'),
+      gameUnit('unit-o1', GameSide.Opponent, 'Jaime Wolf'),
+      ENCOUNTER_LINKAGE,
+      { fogOfWar: true, fogDetail: 'exact', deployRow: 8 },
+    );
+    expect(adoptedPilotNames(interactiveSession)).toEqual({
+      'unit-p1': 'Natasha Kerensky',
+    });
   });
 
   it('derives max armor/structure, pilot names, and heat sinks from the session', () => {

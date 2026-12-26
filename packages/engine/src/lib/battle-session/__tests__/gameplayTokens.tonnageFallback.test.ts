@@ -6,6 +6,7 @@
  */
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { fogViewOf } from '@/testing/fogViewOf';
 import { WeightClass } from '@/types/enums/WeightClass';
 import {
   Facing,
@@ -15,14 +16,12 @@ import {
   GameStatus,
   LockState,
   MovementType,
-  TerrainType,
   type IGameSession,
   type IGameState,
   type IHexCoordinate,
   type IHexGrid,
   type IUnitGameState,
 } from '@/types/gameplay';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { buildGameplayTokens } from '../gameplayTokens';
 
@@ -55,6 +54,7 @@ function build(
   grid: IHexGrid,
   tonnageFallbackByUnitId: Readonly<Record<string, number>>,
   waspTonnage?: number,
+  fogView?: IGameState['fogView'],
 ) {
   const currentState: IGameState = {
     gameId: 'tonnage-fallback',
@@ -68,6 +68,7 @@ function build(
       stray: unitState('stray', GameSide.Player, { q: -1, r: 0 }),
     },
     turnEvents: [],
+    fogView,
   };
   const sideOwners = {
     [GameSide.Player]: 'player-1',
@@ -151,20 +152,15 @@ describe('buildGameplayTokens tonnage fallback', () => {
   });
 
   it('gives a fogged contact no size from the fallback', () => {
-    let grid = createMinimalGrid(4);
-    const hexes = new Map(grid.hexes);
-    hexes.set(coordToKey({ q: 1, r: 0 }), {
-      ...hexes.get(coordToKey({ q: 1, r: 0 }))!,
-      terrain: TerrainType.HeavyWoods,
+    const fogView = fogViewOf({
+      wasp: {
+        seen: false,
+        lastKnown: { position: { q: 3, r: 0 }, facing: Facing.South },
+      },
     });
-    hexes.set(coordToKey({ q: 2, r: 0 }), {
-      ...hexes.get(coordToKey({ q: 2, r: 0 }))!,
-      terrain: TerrainType.LightWoods,
-    });
-    grid = { ...grid, hexes };
-    const tokens = build(grid, FALLBACK);
+    const tokens = build(createMinimalGrid(4), FALLBACK, undefined, fogView);
     const wasp = tokens.find((token) => token.unitId === 'wasp');
-    expect(wasp?.fogStatus).not.toBe('visible');
+    expect(wasp?.fogStatus).toBe('lastKnown');
     expect(wasp).not.toHaveProperty('weightClass');
     expect(weightOf(tokens, 'wolverine')).toBe(WeightClass.MEDIUM);
   });

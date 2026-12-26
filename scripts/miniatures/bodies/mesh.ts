@@ -9,7 +9,11 @@
 import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';
 
 import { pointKey } from '@/components/gameplay/miniatureHierarchy/clipEdgeSplits';
-import { mul } from '@/components/gameplay/miniatureWorkshop/sculpture/mesh';
+import { cross } from '@/components/gameplay/miniatureHierarchy/frames';
+import {
+  mul,
+  sub,
+} from '@/components/gameplay/miniatureWorkshop/sculpture/mesh';
 
 import type { IIndexedMesh } from '../stl';
 
@@ -34,6 +38,10 @@ export interface IPart {
 }
 
 export type AddPart = (name: string, mesh: Mesh) => void;
+
+/** Twice the area of a triangle along the way it faces. */
+export const areaVector = ([a, b, c]: Triangle): Vec3 =>
+  cross(sub(b, a), sub(c, a));
 
 export const unit = (a: Vec3): Vec3 => mul(a, 1 / Math.hypot(...a));
 

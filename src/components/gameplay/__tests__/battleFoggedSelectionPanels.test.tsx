@@ -30,14 +30,15 @@ import {
 import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { useGameplayStore } from '@/stores/useGameplayStore';
+import { fogViewOf } from '@/testing/fogViewOf';
 import {
+  Facing,
   GamePhase,
   GameSide,
   type IGameSession,
   type IHexCoordinate,
   type IUnitGameState,
 } from '@/types/gameplay';
-import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 
 const OWN = 'unit-player-1';
 const ENEMY = 'unit-opponent-1';
@@ -46,25 +47,8 @@ const SECOND_ENEMY = 'unit-opponent-2';
 const UNLISTED = 'unit-unlisted';
 const ENEMY_NAME = 'Hunchback HBK-4G';
 const LAST_KNOWN_LABEL = 'Last Known: Not in Line of Sight';
-// This enemy has never been observed. Its public opening hex is independent
-// of its hidden live position at 2,0. Producer 3 fits it inside radius 5.
-const CONTACTS = [
-  { producer: 2, hex: '-2,-5' },
-  { producer: 3, hex: '-2,-3' },
-] as const;
-
-function unseenEnemy(producer: 2 | 3): IGameSession {
-  const session = fogSession();
-  if (producer === 3) return session;
-  const { houseRules: _rules, seed: _seed, ...config } = session.config;
-  const { rangedRules: _values, ...currentState } = session.currentState;
-  return {
-    ...session,
-    config,
-    currentState,
-    events: historicalBattleEvents(session.events),
-  };
-}
+// Where this enemy was last seen, apart from its live position at 2,0.
+const SEEN_AT = { q: -2, r: -3 };
 const LIVE_HEAT = 23;
 const LIVE_AMMO = 7;
 
@@ -73,7 +57,6 @@ interface FogSessionOptions {
   readonly enemyInView?: boolean;
   readonly phase?: GamePhase;
   readonly ownPosition?: IHexCoordinate;
-  readonly ownSensorRange?: number;
   readonly enemyPosition?: IHexCoordinate;
   /** Adds a second enemy one hex from the own unit, so it is in view. */
   readonly withVisibleSecondEnemy?: boolean;
@@ -89,8 +72,6 @@ function fogSession({
   enemyInView = false,
   phase = GamePhase.Movement,
   ownPosition,
-  // Sensor range 1 keeps the enemy (4 hexes away) out of sight.
-  ownSensorRange = 1,
   enemyPosition,
   withVisibleSecondEnemy = false,
   withUnlistedUnit = false,
@@ -121,11 +102,22 @@ function fogSession({
     currentState: {
       ...base.currentState,
       phase,
+      ...(fogOfWar && {
+        fogView: fogViewOf(
+          {
+            [ENEMY]: {
+              seen: enemyInView,
+              lastKnown: { position: SEEN_AT, facing: Facing.South },
+            },
+            ...(secondEnemy && { [SECOND_ENEMY]: { seen: true } }),
+          },
+          GameSide.Player,
+        ),
+      }),
       units: {
         [OWN]: {
           ...own,
           ...(ownPosition ? { position: ownPosition } : {}),
-          sensorRange: enemyInView ? 10 : ownSensorRange,
           ...ownState,
         } as IUnitGameState,
         [ENEMY]: {
@@ -137,8 +129,6 @@ function fogSession({
           ...enemyState,
         },
         ...(secondEnemy ? { [SECOND_ENEMY]: secondEnemy.state } : {}),
-        // Four hexes from the own unit (sensor range 1): out of sight if it
-        // is an enemy.
         ...(withUnlistedUnit
           ? {
               [UNLISTED]: { ...enemy, id: UNLISTED, position: { q: 2, r: -2 } },
@@ -207,18 +197,15 @@ function expectNoLiveEnemyState(panel: HTMLElement): void {
 }
 
 describe('desktop tray with a fogged enemy selected', () => {
-  it.each(CONTACTS)(
-    'shows the producer $producer last-known contact instead of live state',
-    ({ producer, hex }) => {
-      renderLayout(unseenEnemy(producer), ENEMY);
+  it('shows the last-known contact instead of live state', () => {
+    renderLayout(fogSession(), ENEMY);
 
-      const tray = screen.getByTestId('record-sheet-panel');
-      expectNoLiveEnemyState(tray);
-      expect(within(tray).getByText(LAST_KNOWN_LABEL)).toBeInTheDocument();
-      expect(tray).toHaveTextContent(ENEMY_NAME);
-      expect(tray).toHaveTextContent(hex);
-    },
-  );
+    const tray = screen.getByTestId('record-sheet-panel');
+    expectNoLiveEnemyState(tray);
+    expect(within(tray).getByText(LAST_KNOWN_LABEL)).toBeInTheDocument();
+    expect(tray).toHaveTextContent(ENEMY_NAME);
+    expect(tray).toHaveTextContent('-2,-3');
+  });
 });
 
 describe('narrow record-sheet drawer with a fogged enemy selected', () => {
@@ -310,19 +297,16 @@ describe('narrow record-sheet drawer with a fogged enemy selected', () => {
     },
   );
 
-  it.each(CONTACTS)(
-    'shows the producer $producer last-known contact instead of the live record sheet',
-    ({ producer, hex }) => {
-      renderLayout(unseenEnemy(producer), ENEMY);
-      fireEvent.click(screen.getByTestId('record-sheet-drawer-toggle'));
+  it('shows the last-known contact instead of the live record sheet', () => {
+    renderLayout(fogSession(), ENEMY);
+    fireEvent.click(screen.getByTestId('record-sheet-drawer-toggle'));
 
-      const drawer = screen.getByTestId('record-sheet-drawer');
-      expectNoLiveEnemyState(drawer);
-      expect(within(drawer).getByText(LAST_KNOWN_LABEL)).toBeInTheDocument();
-      expect(drawer).toHaveTextContent(ENEMY_NAME);
-      expect(drawer).toHaveTextContent(hex);
-    },
-  );
+    const drawer = screen.getByTestId('record-sheet-drawer');
+    expectNoLiveEnemyState(drawer);
+    expect(within(drawer).getByText(LAST_KNOWN_LABEL)).toBeInTheDocument();
+    expect(drawer).toHaveTextContent(ENEMY_NAME);
+    expect(drawer).toHaveTextContent('-2,-3');
+  });
 });
 
 describe('action dock with a fogged enemy selected', () => {
@@ -361,11 +345,10 @@ describe('action dock with a fogged enemy selected', () => {
 
   it('marks no own unit as a physical target from its live hex', () => {
     // Adjacent to the enemy's live hex (2,0), in its live front arc
-    // (Southwest); sensor range 0 keeps the enemy out of sight.
+    // (Southwest), but out of sight.
     const session = fogSession({
       phase: GamePhase.PhysicalAttack,
       ownPosition: { q: 1, r: 1 },
-      ownSensorRange: 0,
     });
     renderLayout(session, ENEMY, interactiveSessionStub(session));
 
@@ -381,7 +364,7 @@ describe('a unit the roster does not list (unknown owner)', () => {
   it('is treated as a hidden enemy under fog: no live token on the map', () => {
     renderLayout(fogSession({ withUnlistedUnit: true }), OWN);
 
-    // Never observed and not in GameCreated, so there is no ghost to draw.
+    // The view has no contact for it, so there is no ghost to draw.
     expect(screen.queryByTestId(`unit-token-${UNLISTED}`)).toBeNull();
   });
 

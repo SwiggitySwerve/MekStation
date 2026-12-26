@@ -7,7 +7,8 @@
  * survives a route reload. A second journey settles a contract battle without
  * playing it, reviews the result and applies it. A third does so while another
  * window has saved, takes the server's version and applies the result again. A
- * fourth signs a contract far away, travels there and fights only then.
+ * fourth signs a contract far away, travels there and fights only then. A fifth
+ * fights with hidden information until an enemy is found.
  *
  * @tags @campaign @economy @strict
  */
@@ -23,6 +24,7 @@ import {
 } from './helpers/campaignFlow';
 import { ALLY, offerBattleBesideAlly } from './helpers/employerBattle';
 import { goFirst } from './helpers/gmTwoPlayerTurns';
+import { playStep, readHiddenBattle } from './helpers/hiddenBattle';
 import { placeOffers } from './helpers/offerPlace';
 import { sentText } from './helpers/sentBody';
 import {
@@ -507,6 +509,56 @@ test.describe('organic campaign contract acceptance', () => {
         expect(status).toMatch(/round 2/i);
       }).toPass({ timeout: 60_000, intervals: [100] });
       await expect(ally).not.toHaveAttribute('aria-label', start);
+    },
+  );
+
+  test(
+    'fights with hidden information until an enemy is found',
+    { tag: ['@campaign', '@strict'] },
+    async ({ page }) => {
+      const { missions } = await contractWithBattle(page, 300);
+      await page.goto(missions);
+      await page.locator('[data-testid^="mission-launch-"]').click();
+      await page.getByTestId('launch-mission-direct').click();
+      await page.waitForURL(/\/gameplay\/encounters\//, { timeout: 30_000 });
+
+      // The choice is off, and once made it stays with the battle.
+      const choice = page.getByLabel('Hidden Information', { exact: true });
+      await expect(choice).toHaveValue('');
+      await choice.selectOption('exact');
+      await expect(page.getByText(/An enemy shows once/)).toBeVisible();
+      const play = page.getByTestId('play-manually-btn');
+      await expect(play).toBeEnabled();
+      await page.reload();
+      await expect(choice).toHaveValue('exact');
+      await play.click();
+      await page.waitForURL(/\/gameplay\/games\//, { timeout: 30_000 });
+
+      const nobodyFound = async () => {
+        await expect(page.locator('[data-battle-root]')).toBeVisible();
+        await page.waitForFunction(
+          () =>
+            !!window.__ZUSTAND_STORES__?.gameplay.getState().interactiveSession,
+        );
+        const { contacts, detail, enemies, units } =
+          await readHiddenBattle(page);
+        expect(detail).toBe('exact');
+        // The own Locust and the employer's Griffin.
+        expect(units).toHaveLength(2);
+        expect(enemies).toBe(0);
+        expect(contacts).toEqual([]);
+      };
+      await nobodyFound();
+      await page.reload();
+      await nobodyFound();
+
+      await expect(async () => {
+        await playStep(page);
+        const { contacts } = await readHiddenBattle(page);
+        expect(contacts.some(({ seen }) => seen)).toBe(true);
+      }).toPass({ intervals: [50], timeout: 60_000 });
+      const { enemies } = await readHiddenBattle(page);
+      expect(enemies).toBeGreaterThan(0);
     },
   );
 

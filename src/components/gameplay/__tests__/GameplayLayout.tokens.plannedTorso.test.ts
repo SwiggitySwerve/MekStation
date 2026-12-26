@@ -80,7 +80,6 @@ function planned(
     playerSide: GameSide.Player,
     localFogPlayerId: viewer.localFogPlayerId,
     visibilityState: viewer.visibilityState,
-    fogContactMemory: new Map(),
     combatGrid: null,
     unitWeapons: {},
     hasInteractiveSession: true,

@@ -162,7 +162,6 @@ function project(session: IGameSession, grid: IHexGrid) {
     playerSide: GameSide.Player,
     localFogPlayerId: viewer.localFogPlayerId,
     visibilityState: viewer.visibilityState,
-    fogContactMemory: new Map(),
     combatGrid: grid,
     unitWeapons: { attacker: [LONG_GUN] },
     hasInteractiveSession: true,
@@ -180,10 +179,8 @@ describe('layout weapon-target marks ignore a hidden grounded DropShip', () => {
     });
 
     const tokens = project(encounter(true), grid);
-    // Unseen since deployment: a ghost at its deployment hex, never live.
-    const ship = tokens.find((t) => t.unitId === 'ship');
-    expect(ship?.fogStatus).toBe('lastKnown');
-    expect(ship?.lastKnownPosition).not.toEqual(POSITIONS.ship);
+    // Nothing was ever seen of it, so nothing is drawn.
+    expect(tokens.some((t) => t.unitId === 'ship')).toBe(false);
     expect(tokens.find((t) => t.unitId === 'target')).toMatchObject({
       fogStatus: 'visible',
       isValidTarget: true,
