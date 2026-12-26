@@ -126,7 +126,7 @@ describe('several actuator hits in one leg', () => {
       unit.componentDamage ?? buildDefaultComponentDamageState(),
       () => 1,
       4,
-      { optionalRules },
+      { optionalRules, target: unit },
     );
     const simulated = applyCriticalPSRTriggers(before.currentState, events)
       .units[target.id]!;
