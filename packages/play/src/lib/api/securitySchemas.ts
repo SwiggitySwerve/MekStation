@@ -6,6 +6,12 @@ import {
   MISSION_DEPLOY_LIMIT,
 } from '@/lib/campaign/coop/missionPlaces';
 import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
+import {
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_MAX_LENGTH,
+  EXISTING_IDENTITY_PASSWORD_MAX_LENGTH,
+  DISPLAY_NAME_MAX_LENGTH,
+} from '@/services/vault/identityLimits';
 import { CUSTOM_OBJECTIVE_MAX_LENGTH, TerrainPreset } from '@/types/encounter';
 import {
   battleRadiusSchema,
@@ -32,13 +38,20 @@ import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 import { encounterMissionSchema } from '@/utils/gameplay/objectives/missionCondition';
 
-const PASSWORD_MAX_LENGTH = 512;
-const DISPLAY_NAME_MAX_LENGTH = 64;
+const ExistingIdentityPassword = z
+  .string()
+  .min(1)
+  .max(EXISTING_IDENTITY_PASSWORD_MAX_LENGTH);
+const NewPassword = z
+  .string()
+  .min(PASSWORD_MIN_LENGTH)
+  .max(PASSWORD_MAX_LENGTH);
 
 const LocalSeatIdSchema = z.enum(['local-seat-1', 'local-seat-2']);
 const LocalSeatOperatorFields = {
   seatId: LocalSeatIdSchema,
-  operatorPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+  /** Absent when this device's identity has no password. */
+  operatorPassword: ExistingIdentityPassword.optional(),
   expectedGeneration: z
     .number()
     .int()
@@ -60,7 +73,7 @@ export const LocalSeatBodySchema = z.discriminatedUnion('action', [
     .object({
       action: z.literal('provision'),
       ...LocalSeatOperatorFields,
-      password: z.string().min(8).max(PASSWORD_MAX_LENGTH),
+      password: NewPassword,
       label: z.string().trim().min(1).max(DISPLAY_NAME_MAX_LENGTH),
     })
     .strict(),
@@ -73,7 +86,8 @@ const OptionalEntityIdSchema = MultiplayerEntityIdSchema.nullable().optional();
 
 export const TokenIssueBodySchema = z
   .object({
-    password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+    /** Absent when this device's identity has no password. */
+    password: ExistingIdentityPassword.optional(),
     displayName: z
       .string()
       .trim()
@@ -92,7 +106,14 @@ export const TokenIssueBodySchema = z
 
 export const UnlockIdentityBodySchema = z
   .object({
-    password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+    password: ExistingIdentityPassword,
+  })
+  .strict();
+
+export const IdentityPasswordBodySchema = z
+  .object({
+    currentPassword: ExistingIdentityPassword.optional(),
+    newPassword: NewPassword.optional(),
   })
   .strict();
 

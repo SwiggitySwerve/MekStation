@@ -39,6 +39,7 @@ type HostLike = Pick<
   | 'detachSocket'
   | 'handleSessionJoin'
   | 'handleDeliveryAck'
+  | 'handleOrderInquiry'
   | 'handleIntent'
   | 'noteHeartbeat'
   | 'noteInbound'
@@ -278,7 +279,9 @@ async function handleInbound({
   }
 
   const envelope = parsedEnvelope.data;
-  logger.log(`[mp-socket] inbound ${envelope.kind} matchId=${matchId}`);
+  // Counting recovery checks can reveal how many private orders a player gave.
+  if (envelope.kind !== 'OrderInquiry')
+    logger.log(`[mp-socket] inbound ${envelope.kind} matchId=${matchId}`);
   if (envelope.matchId !== matchId) {
     closeWithTypedError({
       socket,
@@ -332,6 +335,13 @@ async function dispatchEnvelope({
   switch (envelope.kind) {
     case 'Heartbeat':
       host.noteHeartbeat(socket, envelope.ts);
+      return;
+    case 'OrderInquiry':
+      await host.handleOrderInquiry(
+        connectionKey,
+        verifiedPlayerId,
+        envelope.intentId,
+      );
       return;
     case 'DeliveryAck':
       // The receipt moves only the VERIFIED principal's own row - the

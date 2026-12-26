@@ -38,6 +38,7 @@ import type {
   IConnectOptions,
   IMultiplayerClient,
 } from '@/lib/multiplayer/client';
+import type { ILastOrder } from '@/lib/multiplayer/lastOrder';
 import type { TacticalLifecycleProjectionSignal } from '@/lib/multiplayer/tacticalLifecycleState';
 import type {
   IGameEvent,
@@ -62,6 +63,7 @@ import { REPLAY_FIDELITY_RELOAD_REASON } from '@/types/gameplay/ReplayFidelityVe
 
 import type { IntentNoticeKind } from './multiplayerNotices';
 
+import { lastOrderNotice } from './multiplayerNotices';
 import {
   connectMultiplayerSession,
   resetMultiplayerConnectionState,
@@ -95,6 +97,8 @@ export interface IMultiplayerError {
   readonly kind?: IntentNoticeKind;
   readonly code?: string;
   readonly reason?: string;
+  /** The last order in words, when this says what became of it. */
+  readonly order?: string;
 }
 
 /**
@@ -228,6 +232,7 @@ export function useMultiplayerSession(
   const [events, setEvents] = useState<readonly unknown[]>([]);
   const [error, setError] = useState<IMultiplayerError | null>(null);
   const [lastSeq, setLastSeq] = useState<number>(-1);
+  const [orders, setOrders] = useState<readonly ILastOrder[]>([]);
   const [intentError, setIntentError] = useState<IMultiplayerError | null>(
     null,
   );
@@ -270,7 +275,18 @@ export function useMultiplayerSession(
       setWentBackTo,
     });
 
+    setOrders([]);
     return connectMultiplayerSession({
+      onOrder: (item) =>
+        setOrders((previous) => {
+          const index = previous.findIndex(
+            (other) => other.order.intentId === item.order.intentId,
+          );
+          if (index < 0) return [...previous, item];
+          const updated = [...previous];
+          updated[index] = item;
+          return updated;
+        }),
       auth,
       clientRef,
       lobbyStateRef,
@@ -343,6 +359,7 @@ export function useMultiplayerSession(
         ? { ...payload, from: shownPhase.current }
         : payload,
     );
+
     return true;
   }, []);
 
@@ -350,9 +367,16 @@ export function useMultiplayerSession(
     clientRef.current?.reconnectNow();
   }, []);
 
+  const firstOrder = orders[0];
   const clearIntentError = useCallback(() => {
-    setIntentError(null);
-  }, []);
+    if (intentError || !firstOrder) {
+      setIntentError(null);
+      return;
+    }
+    const id = firstOrder.order.intentId;
+    if (id) clientRef.current?.dismissOrder?.(id);
+    setOrders((items) => items.filter((item) => item.order.intentId !== id));
+  }, [intentError, firstOrder]);
 
   return {
     status: mirrorBlocked
@@ -378,7 +402,9 @@ export function useMultiplayerSession(
     wentBackTo,
     mirrorBlocked,
     sendGameIntent,
-    intentError,
+    intentError:
+      intentError ??
+      (firstOrder ? lastOrderNotice(firstOrder, orders.length) : null),
     reconnectNow: offersReconnect ? reconnectNow : null,
     clearIntentError,
     pausedInfo,

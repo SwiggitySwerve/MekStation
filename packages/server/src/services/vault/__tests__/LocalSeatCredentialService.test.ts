@@ -408,7 +408,7 @@ const T0 = Date.parse('2026-10-18T12:00:00.000Z');
 describe('LocalSeatCredentialService operator writes (LSC-1S)', () => {
   let dir: string;
   let nowMs: number;
-  let operator: jest.Mock<Promise<Verdict>, [string]>;
+  let operator: jest.Mock<Promise<Verdict>, [string?]>;
   let svc: LocalSeatCredentialService;
 
   async function code(
@@ -458,7 +458,7 @@ describe('LocalSeatCredentialService operator writes (LSC-1S)', () => {
     resetSQLiteService();
     getSQLiteService({ path: path.join(dir, 'seats.db') }).initialize();
     nowMs = T0;
-    operator = jest.fn(async (password: string) =>
+    operator = jest.fn(async (password?: string) =>
       password === OPERATOR ? 'ok' : 'denied',
     );
   });

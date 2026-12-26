@@ -87,112 +87,118 @@ export function HomeDoorPanel({
   }
   const turnOff = () => void ask({ method: 'DELETE' });
   const address = homeAddress(addresses, picked);
+  const pictured = isOpen && !inBattle;
 
   return (
     <section
       data-testid="home-door-control"
       aria-label="Home Network"
-      className={`border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${inBattle ? 'px-2 py-1' : 'mb-4 rounded-lg p-3'}`}
+      className={`border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${inBattle ? 'px-2 py-1' : 'mb-4 rounded-lg p-3'} ${pictured ? 'sm:flex sm:items-start sm:justify-between sm:gap-4' : ''}`}
     >
-      {/* While a friend is away the row stands above the board, else in the
+      <div className="min-w-0">
+        {/* While a friend is away the row stands above the board, else in the
           battle's menu. */}
-      {!(inBattle && friendAway) && (
-        <h2 className="text-text-theme-primary font-semibold">Home Network</h2>
-      )}
-      {!inBattle && (
-        <p className="mb-2">
-          Only people on your home network who have the code can join.
-        </p>
-      )}
-      {isOpen ? (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span>
-            Address{' '}
-            <span className="text-text-theme-primary font-mono select-all">
-              {status.url}
-            </span>
-          </span>
-          <span>
-            Code{' '}
-            <span className="text-text-theme-primary font-mono text-base select-all">
-              {`${status.code.slice(0, 4)} ${status.code.slice(4)}`}
-            </span>
-          </span>
-          <span>
-            {status.guests.length === 0
-              ? 'Nobody has joined yet.'
-              : status.guests
-                  .map(
-                    (guest) =>
-                      `${guest.displayName} (${guestState(guest, playerIds)})`,
-                  )
-                  .join(', ')}
-          </span>
-          {designs > 0 && (
+        {!(inBattle && friendAway) && (
+          <h2 className="text-text-theme-primary font-semibold">
+            Home Network
+          </h2>
+        )}
+        {!inBattle && (
+          <p className="mb-2">
+            Only people on your home network who have the code can join.
+          </p>
+        )}
+        {isOpen ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span>
-              {`Turning off also ends ${designs === 1 ? 'the link' : 'the links'} to ${designs} shared ${designs === 1 ? 'design' : 'designs'}.`}
+              Address{' '}
+              <span className="text-text-theme-primary font-mono select-all">
+                {status.url}
+              </span>
             </span>
-          )}
-          {!inBattle && status.guests.length === 0 && (
             <span>
-              {`If the address does not open on the other device, let MekStation (port ${status.port}) through this computer’s firewall.`}
+              Code{' '}
+              <span className="text-text-theme-primary font-mono text-base select-all">
+                {`${status.code.slice(0, 4)} ${status.code.slice(4)}`}
+              </span>
             </span>
-          )}
-          <Button onClick={turnOff}>Turn Off</Button>
-          {!inBattle && (
-            <figure className="mt-2 basis-full">
-              <PictureCode
-                text={scanLink(status.url, status.code)}
-                label="Picture code with the address and the code"
-              />
-              <figcaption className="mt-1">
-                Or scan this with a phone&rsquo;s camera.
-              </figcaption>
-            </figure>
-          )}
-        </div>
-      ) : (
-        <div
-          className={`flex flex-wrap gap-2 ${inBattle ? 'items-center' : 'items-end'}`}
-        >
-          {inBattle && (
             <span>
-              A player is away. Friends on your home network need a new code to
-              come back.
+              {status.guests.length === 0
+                ? 'Nobody has joined yet.'
+                : status.guests
+                    .map(
+                      (guest) =>
+                        `${guest.displayName} (${guestState(guest, playerIds)})`,
+                    )
+                    .join(', ')}
             </span>
-          )}
-          {elsewhere && (
-            <span className="basis-full">
-              Your home network connection is still open for another game.
-              Letting a friend join here closes it there.
-            </span>
-          )}
-          <HomeNetworkSelect
-            addresses={addresses}
-            picked={picked}
-            onPick={setPicked}
-            inRow={inBattle}
-          />
-          <Button
-            disabled={address === ''}
-            onClick={() =>
-              void ask({
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Bearer ${auth.wireToken}`,
-                },
-                body: JSON.stringify({ address, matchId }),
-              })
-            }
+            {designs > 0 && (
+              <span>
+                {`Turning off also ends ${designs === 1 ? 'the link' : 'the links'} to ${designs} shared ${designs === 1 ? 'design' : 'designs'}.`}
+              </span>
+            )}
+            {!inBattle && status.guests.length === 0 && (
+              <span>
+                {`If the address does not open on the other device, let MekStation (port ${status.port}) through this computer’s firewall.`}
+              </span>
+            )}
+            <Button onClick={turnOff}>Turn Off</Button>
+          </div>
+        ) : (
+          <div
+            className={`flex flex-wrap gap-2 ${inBattle ? 'items-center' : 'items-end'}`}
           >
-            {inBattle ? 'Let Friends Back In' : 'Let a Friend Join'}
-          </Button>
-        </div>
+            {inBattle && (
+              <span>
+                A player is away. Friends on your home network need a new code
+                to come back.
+              </span>
+            )}
+            {elsewhere && (
+              <span className="basis-full">
+                Your home network connection is still open for another game.
+                Letting a friend join here closes it there.
+              </span>
+            )}
+            <HomeNetworkSelect
+              addresses={addresses}
+              picked={picked}
+              onPick={setPicked}
+              inRow={inBattle}
+            />
+            <Button
+              disabled={address === ''}
+              onClick={() =>
+                void ask({
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${auth.wireToken}`,
+                  },
+                  body: JSON.stringify({ address, matchId }),
+                })
+              }
+            >
+              {inBattle ? 'Let Friends Back In' : 'Let a Friend Join'}
+            </Button>
+          </div>
+        )}
+        <Notice className="mt-2">
+          {error ?? (status.open ? undefined : status.closedBecause)}
+        </Notice>
+      </div>
+      {/* Beside the text on a wide screen, so the seats stay in view. */}
+      {pictured && (
+        <figure className="flex shrink-0 flex-col gap-1 max-sm:mt-2 sm:w-32 sm:items-center">
+          <PictureCode
+            text={scanLink(status.url, status.code)}
+            label="Picture code with the address and the code"
+          />
+          <figcaption className="text-xs sm:text-center">
+            Or scan this with a phone&rsquo;s camera.
+          </figcaption>
+        </figure>
       )}
-      <Notice className="mt-2">
-        {error ?? (status.open ? undefined : status.closedBecause)}
-      </Notice>
     </section>
   );
 }

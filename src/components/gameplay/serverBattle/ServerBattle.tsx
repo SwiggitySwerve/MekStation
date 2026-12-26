@@ -270,6 +270,7 @@ function ProjectedBattle({
   const winner = pendingInitiativeWinner(session);
   const active = state.status === GameStatus.Active;
   const allowed = active && gate.available && inSync;
+  const waiting = opponent && !onOpponent;
   const advance =
     !active || actor || winner || watching
       ? undefined
@@ -279,7 +280,8 @@ function ProjectedBattle({
               ? 'Resolve Enemy Activation'
               : `Waiting for ${waitingFor ?? 'opponent'}`
             : advanceLabel(state),
-          disabled: !allowed || (opponent && !onOpponent),
+          waiting,
+          disabled: !allowed || waiting,
           disabledReason: gate.available ? undefined : gate.reason,
           onAdvance: () => {
             if (!allowed) return;

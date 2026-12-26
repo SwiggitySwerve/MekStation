@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import type { IAwayGame } from '@/lib/multiplayer/awayGame';
 
+import { useIdentityStore } from '@/stores/useIdentityStore';
+
 import { AwayGames } from '../AwayGames';
 
 const game: IAwayGame = {
@@ -22,6 +24,7 @@ let refusal: string | null;
 const posted: unknown[] = [];
 
 beforeEach(() => {
+  useIdentityStore.setState(useIdentityStore.getInitialState(), true);
   games = [];
   refusal = null;
   posted.length = 0;
@@ -98,3 +101,31 @@ it('offers to open only a game that answers', async () => {
   expect(screen.getByText(/2 battles are in your Replay/)).toBeVisible();
   expect(screen.getByText('May differ.')).toBeVisible();
 });
+
+it.each([
+  ['R'.repeat(65), 'R'.repeat(64)],
+  ['A'.repeat(63) + '🚀', 'A'.repeat(63)],
+])(
+  'uses a compatible play name at home without changing %s',
+  async (displayName, expected) => {
+    useIdentityStore.setState({
+      hasIdentity: true,
+      publicIdentity: { displayName, friendCode: 'ABCD', publicKey: 'AAA' },
+      asksPassword: true,
+    });
+    render(<AwayGames />);
+    fireEvent.change(screen.getByLabelText('Address'), {
+      target: { value: game.address },
+    });
+    fireEvent.change(screen.getByLabelText('Code'), {
+      target: { value: '12345678' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Join Game' }));
+    await waitFor(() => expect(window.open).toHaveBeenCalled());
+    expect(posted[0]).toMatchObject({ name: expected });
+    expect(screen.getByLabelText('Your Name')).toHaveValue(expected);
+    expect(useIdentityStore.getState().publicIdentity?.displayName).toBe(
+      displayName,
+    );
+  },
+);

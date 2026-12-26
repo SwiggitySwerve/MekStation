@@ -5,7 +5,7 @@ import { HomeNetworkSelect } from '../HomeNetworkSelect';
 
 const addresses = [
   { name: 'eno1', address: '192.168.1.20' },
-  { name: 'cni0', address: '10.42.0.1' },
+  { name: 'wlan0', address: '192.168.2.20' },
 ];
 const openState = {
   addresses,
@@ -106,6 +106,28 @@ it('leaves no gap for the choice of network when there is only one', () => {
     />,
   );
   expect(document.body.firstElementChild).toBeEmptyDOMElement();
+});
+
+it('names each network by its kind first', () => {
+  render(
+    <HomeNetworkSelect
+      addresses={['wlp195s0', 'Wi-Fi 2', 'eno1', 'Ethernet', 'wg0'].map(
+        (name, index) => ({ name, address: `192.168.${index}.2` }),
+      )}
+      picked=""
+      onPick={jest.fn()}
+    />,
+  );
+  expect(
+    screen.getAllByRole('option').map((option) => option.textContent),
+  ).toEqual([
+    'Choose Your Home Network',
+    'Wi-Fi (192.168.0.2)',
+    'Wi-Fi (192.168.1.2)',
+    'Cable (192.168.2.2)',
+    'Cable (192.168.3.2)',
+    'Other Network (wg0, 192.168.4.2)',
+  ]);
 });
 
 it('asks which network when there are several, then shows the code', async () => {

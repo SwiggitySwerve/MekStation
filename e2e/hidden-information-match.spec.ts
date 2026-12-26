@@ -16,6 +16,7 @@ import {
   type TestInfo,
 } from '@playwright/test';
 
+import { measurePage } from '../scripts/qc/ui-score/measurePage';
 import { concede } from './helpers/coopMission';
 import { chooseUnit, createMatch } from './helpers/createMatch';
 import {
@@ -133,6 +134,12 @@ async function pictures(
 ): Promise<void> {
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    if (name === 'both-notices' || name === 'told-after-reload') {
+      await info.attach(`${name}-${width}-measurements`, {
+        body: JSON.stringify(await page.evaluate(measurePage)),
+        contentType: 'application/json',
+      });
+    }
     await page.screenshot({
       animations: 'disabled',
       path: info.outputPath(`${name}-${width}.png`),
@@ -206,6 +213,22 @@ const foundNotice = (page: Page, text: string): Promise<void> =>
     .getByTestId('found-notice')
     .filter({ hasText: text })
     .waitFor({ timeout: 60_000 });
+
+/** From the next load on, the page's line loses its orders when told to. */
+async function breakableLine(page: Page): Promise<{ losesOrders: boolean }> {
+  const line = { losesOrders: false };
+  await page.routeWebSocket(
+    (url) => url.pathname.endsWith('/api/multiplayer/socket'),
+    (route) => {
+      const server = route.connectToServer();
+      route.onMessage((message) => {
+        const { kind } = JSON.parse(message.toString()) as { kind: string };
+        if (!(line.losesOrders && kind === 'Intent')) server.send(message);
+      });
+    },
+  );
+  return line;
+}
 
 test('each side and a watcher learn of the enemy only by finding it', async ({
   browser,
@@ -441,12 +464,83 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     await guest.page.setViewportSize({ width: 1440, height: 900 });
 
     // After a reload the game master still runs the battle and sees it all.
+    const line = await breakableLine(master.page);
     await master.page.reload();
     for (const id of [MINE, THEIRS])
       await expect(unit(master.page, id)).toBeVisible({ timeout: 30_000 });
     await expect(
       master.page.getByRole('button', { name: /Reveal or Correct/ }),
     ).toBeVisible();
+
+    // A reload does not swallow a reveal, and one answered stays answered.
+    const notice = guest.page.getByTestId('reveal-notice');
+    await expect(notice).toContainText('Warhammer');
+    await guest.page.reload();
+    await expect(notice).toContainText('Warhammer', { timeout: 30_000 });
+    await pictures(info, guest.page, 'told-after-reload');
+    await notice.getByRole('button', { name: 'Close reveal' }).click();
+    const guestLine = await breakableLine(guest.page);
+    await guest.page.reload();
+    await expect(unit(guest.page, MINE)).toBeVisible({ timeout: 30_000 });
+    await expect(notice).toHaveCount(0);
+
+    // The line loses the next order, and the page with it.
+    await master.page
+      .getByRole('button', { name: /Reveal or Correct/ })
+      .click();
+    await row.locator('summary').click();
+    line.losesOrders = true;
+    await row.getByRole('button', { name: 'Everything' }).click();
+    await master.page.waitForTimeout(1_000);
+    await expect(notice).toHaveCount(0);
+    line.losesOrders = false;
+    await master.page.reload();
+    const lastOrder = master.page.getByTestId('intent-notice-toast');
+    await expect(lastOrder).toContainText(
+      'Order accepted. Reveal Unit (1 of 2)',
+      { timeout: 30_000 },
+    );
+    await lastOrder.getByRole('button', { name: 'Dismiss notice' }).click();
+    await expect(lastOrder).toContainText(
+      'Reveal Unit failed. Retry in GM Tools if needed.',
+      { timeout: 30_000 },
+    );
+    await expect(notice).toHaveCount(0);
+    await pictures(info, master.page, 'last-order');
+    await lastOrder.getByRole('button', { name: 'Dismiss notice' }).click();
+    await master.page.reload();
+    await expect(unit(master.page, MINE)).toBeVisible({ timeout: 30_000 });
+    await expect(lastOrder).toHaveCount(0);
+
+    // A fresh click is required. Only now does the player learn of it.
+    await master.page
+      .getByRole('button', { name: /Reveal or Correct/ })
+      .click();
+    await row.locator('summary').click();
+    await row.getByRole('button', { name: 'Everything' }).click();
+    await expect(notice).toContainText('Warhammer');
+
+    // A player who lost their line has both to read, one below the other.
+    guestLine.losesOrders = true;
+    await guest.page.getByRole('button', { name: 'Roll Initiative' }).click();
+    await guest.page.waitForTimeout(1_000);
+    guestLine.losesOrders = false;
+    await guest.page.reload();
+    const guestOrder = guest.page.getByTestId('intent-notice-toast');
+    await expect(guestOrder).toContainText(
+      'End Phase failed. Retry if still needed.',
+      {
+        timeout: 30_000,
+      },
+    );
+    await expect(notice).toContainText('Warhammer');
+    for (const width of [390, 1440]) {
+      await guest.page.setViewportSize({ width, height: 844 });
+      const above = (await guestOrder.boundingBox())!;
+      const below = (await notice.boundingBox())!;
+      expect(below.y).toBeGreaterThanOrEqual(above.y + above.height);
+    }
+    await pictures(info, guest.page, 'both-notices');
   } finally {
     await Promise.all(
       [master, guest].map(({ page }) => page.context().close()),
@@ -536,7 +630,7 @@ test('three sides hide from each other, and the game master tells one', async ({
       master.page.getByTestId(`reveal-opponent-${MINE}`),
     ).toContainText('Not Found');
     const notice = charlie.page.getByTestId('reveal-notice');
-    await expect(notice).toContainText('shows you a unit: Warhammer');
+    await expect(notice).toContainText('GM revealed Warhammer.');
     await expect(bravo.page.getByTestId('reveal-notice')).toHaveCount(0);
     await both(charlie.page, 'three-told');
     await notice.getByRole('button', { name: 'Show on Map' }).click();

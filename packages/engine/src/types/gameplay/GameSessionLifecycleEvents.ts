@@ -99,6 +99,8 @@ export interface IGameCreatedPayload {
    * the move; one with `directResolution` always waited.
    */
   readonly movementHeatWaits?: true;
+  /** New hidden battles measure sensor range along an aircraft's flight. */
+  readonly flightSight?: true;
   /** Game configuration */
   readonly config: IGameConfig;
   /** Participating units */

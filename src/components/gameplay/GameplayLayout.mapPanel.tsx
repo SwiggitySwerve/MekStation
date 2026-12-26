@@ -101,6 +101,7 @@ export function GameplayMapPanel({
   miniatureRoster,
   selectedWeaponIds,
   playerSide,
+  viewerId,
   watching = false,
   highlightPath,
   hoverMpCost,
@@ -129,6 +130,7 @@ export function GameplayMapPanel({
   readonly activeTargetId: string | null;
   readonly selectedWeaponIds?: readonly string[];
   readonly playerSide: GameSide;
+  readonly viewerId?: string;
   readonly watching?: boolean;
   readonly highlightPath: readonly { readonly q: number; readonly r: number }[];
   readonly hoverMpCost: number | undefined;
@@ -145,6 +147,7 @@ export function GameplayMapPanel({
   readonly interactivePhase: InteractivePhase | undefined;
   readonly hitChance: number | null | undefined;
 }): React.ReactElement {
+  const reader = JSON.stringify([session.id, playerSide, viewerId]);
   const stayingProne = useGameplaySelector((state) =>
     turnsWhileProne(state.movementIntent),
   );
@@ -526,21 +529,18 @@ export function GameplayMapPanel({
           {view3d.notice}
         </div>
       )}
-      {session.currentState.fogView && !watching && (
-        <FoundNotice
-          key={`${session.id}:${playerSide}`}
-          contacts={session.currentState.fogView.contacts}
-          tokens={mapTokens}
-        />
-      )}
       {session.currentState.fogView && (
-        <RevealNotice
-          key={session.id}
-          contacts={session.currentState.fogView.contacts}
-          tokens={mapTokens}
-          locatedUnitIds={controls.locatedUnitIds}
-          onShow={controls.centerOnUnit}
-        />
+        <BattleOutlet into="news">
+          <RevealNotice
+            key={reader}
+            reader={reader}
+            events={session.events}
+            contacts={session.currentState.fogView.contacts}
+            tokens={mapTokens}
+            locatedUnitIds={controls.locatedUnitIds}
+            onShow={controls.centerOnUnit}
+          />
+        </BattleOutlet>
       )}
       <PhaseChangeAnnouncer
         phase={session.currentState.phase}
@@ -556,5 +556,22 @@ export function GameplayMapPanel({
       {!surface && interactivePhase && <HitChancePanel hitChance={hitChance} />}
     </div>
   );
-  return withBattleMiniatures(board, session.id, mapTokens, miniatureRoster);
+  // Keep the map mounted when the end of battle lifts fog. Remounting
+  // would discard shots still in flight and their damage effects.
+  const liveBoard = (
+    <FoundNotice
+      key={reader}
+      contacts={watching ? undefined : session.currentState.fogView?.contacts}
+      events={session.events}
+      tokens={mapTokens}
+    >
+      {board}
+    </FoundNotice>
+  );
+  return withBattleMiniatures(
+    liveBoard,
+    session.id,
+    mapTokens,
+    miniatureRoster,
+  );
 }

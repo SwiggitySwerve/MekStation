@@ -84,14 +84,18 @@ export function readSupersededCommand(
   db: Database.Database,
   matchId: string,
   commandId: string,
+  actorId?: string,
 ): Pick<IMatchCommandReceipt, 'intentFingerprint'> | undefined {
   const row = db
     .prepare(
       `SELECT MAX(intent_fingerprint) AS fingerprint FROM ${RECEIPTS_SUPERSEDED_TABLE}
         WHERE match_id = ? AND command_id = ?
+        AND (? IS NULL OR (actor_id = ? AND intent_fingerprint IS NOT NULL))
         HAVING COUNT(*) > 0`,
     )
-    .get(matchId, commandId) as { fingerprint: string | null } | undefined;
+    .get(matchId, commandId, actorId ?? null, actorId ?? null) as
+    | { fingerprint: string | null }
+    | undefined;
   if (row === undefined) return undefined;
   return row.fingerprint === null ? {} : { intentFingerprint: row.fingerprint };
 }

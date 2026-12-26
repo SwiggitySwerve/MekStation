@@ -247,7 +247,7 @@ export function BattleControls({
               type="button"
               data-testid="compact-details-action"
               data-map-fit-inset
-              className={styles.orders}
+              className={`${styles.orders} ${styles.gmTools}`}
               {...trigger('details')}
             >
               <span>{view.serverBattle.detailsAction}</span>
