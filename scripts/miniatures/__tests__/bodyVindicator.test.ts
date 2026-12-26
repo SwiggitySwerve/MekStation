@@ -6,7 +6,7 @@ import {
 
 import { attachedGroups } from '../bodies/attach';
 import { bounds, type IBounds } from '../bodies/measure';
-import { add, mul, toIndexed, unit, type Vec3 } from '../bodies/mesh';
+import { add, dot, mul, toIndexed, unit, type Vec3 } from '../bodies/mesh';
 import { vindicator } from '../bodies/vindicator';
 import list from '../bodies/vindicator/parts.json';
 import { rayHits } from '../gallery/rayHits';
@@ -18,7 +18,7 @@ const painted = (material: M) =>
 
 describe('Vindicator parts', () => {
   it('has a visor, a lens, one fist and no weapon', () => {
-    expect(names).toHaveLength(378);
+    expect(names).toHaveLength(379);
     expect(painted(M.Eye).sort()).toEqual(['hd-glass-pod', 'hd-glass-visor']);
     expect(
       names.filter((name) => /-(finger|hand|thumb)(-|$)/.test(name)).sort(),
@@ -40,13 +40,14 @@ describe('Vindicator parts', () => {
     ).toEqual([]);
   });
 
-  it('paints joints, hoses, pistons and aerials dark, and leaves the plates armor', () => {
-    expect(painted(M.Frame)).toHaveLength(39);
+  it('paints joints, hoses, pistons, aerials and the exhaust dark, and leaves the plates armor', () => {
+    expect(painted(M.Frame)).toHaveLength(40);
     expect(painted(M.Frame)).toEqual(
       expect.arrayContaining([
         'hd-frame-aerial-l',
         'hd-frame-inner',
         'ct-frame-hose',
+        'ct-frame-jet',
         'ct-frame-strut',
         'ct-frame-waist',
         'rt-frame-socket',
@@ -195,12 +196,11 @@ describeBody('vindicator', ({ parts }) => {
     expect(touching('hd-glass-pod')).toEqual(['hd-pod', 'hd-pod-drum']);
   });
 
-  it('leaves the lens, the arm housing and the launcher bay open to the front', () => {
+  it('leaves the lens and the arm housing open to the front', () => {
     // Looking back along the axis of each opening, its floor comes first.
     for (const [opening, floor] of [
       ['hd-pod', 'hd-glass-pod'],
       ['ra-housing-ring', 'ra-frame-housing'],
-      ['lt-hatch', 'lt-hatch'],
     ]) {
       const [x, , z] = middle(box(RegExp(`^${opening}$`)));
       expect([opening, hits([x, 100, z], [0, -1, 0])[0].name]).toEqual([
@@ -210,12 +210,23 @@ describeBody('vindicator', ({ parts }) => {
     }
   });
 
+  it('leaves the launcher bay 1 deep and open along its face', () => {
+    const outward = unit([-0.401, 0.91, 0.108]),
+      hatch = matching(/^lt-hatch$/)[0].mesh;
+    // The raised frame is the outermost part of the hatch.
+    const rim = Math.max(...hatch.flat().map((p) => dot(p, outward)));
+    const start = add(middle(bounds(hatch)), mul(outward, 30));
+    const [first] = hits(start, mul(outward, -1));
+    expect(first.name).toBe('lt-hatch');
+    expect(first.far - (dot(start, outward) - rim)).toBeGreaterThan(1);
+  });
+
   it('opens the exhaust down and to the rear, with nothing behind it', () => {
     const mouth: Vec3 = [0, -22.34, 66.41],
       outward = unit([0, -0.695, -0.719]);
-    // From 30 away the first thing is the floor of the slot, .6 inside.
+    // From 30 away the first thing is the dark floor of the slot, .5 inside.
     const [first] = hits(add(mouth, mul(outward, 30)), mul(outward, -1));
-    expect(first.name).toBe('ct-jet');
-    expect(first.far).toBeGreaterThan(30.6);
+    expect(first.name).toBe('ct-frame-jet');
+    expect(first.far).toBeGreaterThan(30.5);
   });
 });
