@@ -513,7 +513,9 @@ it('settles a battle the player had begun, whose own result then no longer count
   expect(screen.queryByText('Fight')).toBeNull();
   await openSettle();
   expect(
-    screen.getByText(/If you have started this battle, it ends/),
+    screen.getByText(
+      /If this battle is already running, it ends without a result/,
+    ),
   ).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   jest.mocked(globalThis.fetch).mockImplementation(readsRecords);
@@ -522,7 +524,7 @@ it('settles a battle the player had begun, whose own result then no longer count
   expect(screen.queryByRole('button', { name: 'Try Again' })).toBeNull();
   await openSettle();
   expect(
-    screen.getByText(/The battle you started ends and does not count/),
+    screen.getByText(/The battle you started ends without a result/),
   ).toBeInTheDocument();
   fireEvent.click(confirmButton());
   await waitFor(() => expect(mockPush).toHaveBeenCalled(), {

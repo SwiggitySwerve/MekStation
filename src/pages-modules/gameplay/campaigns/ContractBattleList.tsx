@@ -151,8 +151,8 @@ export function ContractBattleList({
       >
         {declined && givesUp(declined)}{' '}
         {declined && !refusalCounts(declined)
-          ? 'It does not count against the contract.'
-          : "It counts as a lost battle on this contract and can raise the enemy's morale at the start of the next month."}
+          ? 'Declining does not count against the contract.'
+          : "Declining counts as a lost battle on this contract and can raise the enemy's morale at the start of the next month."}
       </ConfirmDialog>
     </section>
   );
