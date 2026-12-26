@@ -415,6 +415,28 @@ describe('data import', () => {
     }
   });
 
+  // See `OWN_DEFINITIONS`: whoever adds a seat column makes this import work.
+  it('loses no seat when this computer has a seat column the file lacks', async () => {
+    const from = await profile('from', 'atlas', 's');
+    addSeat((await sourcesOf(from)).databases.main, 'their');
+    await exportUserData(await sourcesOf(from), zip);
+    const mine = await profile('mine', 'locust', 's');
+    const file = (await sourcesOf(mine)).databases.main;
+    addSeat(file, 'mine');
+    query(file, "ALTER TABLE local_seat_credentials ADD note DEFAULT 'kept'");
+    await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });
+    const journal = await journalFor(mine);
+    await expect(swapIn(mine, journal)).rejects.toThrow(/no column named note/);
+    await swapBack(mine, journal);
+    expect(
+      query(
+        file,
+        'SELECT encrypted_private_key, note FROM local_seat_credentials',
+      ),
+    ).toEqual([{ encrypted_private_key: key('mine'), note: 'kept' }]);
+    expect(query(file, operations)).toEqual([{ operation_id: 'mine-create' }]);
+  });
+
   it('discards legacy seat history even on a new computer', async () => {
     const from = await profile('from', 'atlas', 's');
     const source = (await sourcesOf(from)).databases.main;

@@ -238,6 +238,11 @@ const ALTERED = 'This file was changed or is damaged. Nothing was imported.';
  * Tables that must be the app's own to the letter, by the start of their names:
  * the SHA-256 of all their entries in `sqlite_master`, for every version the
  * app has written. A change to such a table adds a digest and keeps the old.
+ *
+ * A new column needs one step more: `restoreLocalSeats` copies every column of
+ * this computer, so an export from before the change fails on a computer with
+ * seats. Bring the staged tables up to date first. Do not copy only the columns
+ * both sides have: that would drop what this computer keeps in the new one.
  */
 const OWN_DEFINITIONS: Readonly<Record<string, readonly string[]>> = {
   // Migration 33, in `SQLiteService.localSeatCredentials.migration.ts`.
@@ -250,9 +255,9 @@ const OWN_DEFINITIONS: Readonly<Record<string, readonly string[]>> = {
 const WITH_TRIGGER = 'solo_campaign_owners';
 
 /**
- * Refuses a database whose definitions could bring in a sign-in, or change or
- * reveal the ones of this computer: a table, view or trigger that only looks
- * like the app's. Emptying such a table would not make it safe.
+ * Refuses a database whose seat tables are not the app's own, or with a view or
+ * trigger that names another table with sign-in data. Emptying such a table
+ * would not make it safe. What this does not catch is in `docs/OPEN-WORK.md`.
  */
 function assertOwnDefinitions(file: string): void {
   try {
