@@ -1040,6 +1040,7 @@ test('a mouse moves, turns, passes, scrolls the weapon wheel, twists, aims on th
   await expect(twist.getByRole('radio')).toHaveCount(3);
   await page.screenshot({ path: info.outputPath('wide-shooting.png') });
   await expect(hold).toHaveCount(0);
+  await expect(page.getByTestId('compact-pass')).toHaveCount(0);
   const holdFire = page.getByRole('button', { name: 'Hold Fire' });
   const skip = await holdFire.boundingBox();
   const commit = await fire.boundingBox();
@@ -1095,6 +1096,7 @@ test('a mouse moves, turns, passes, scrolls the weapon wheel, twists, aims on th
   );
   await expect(fire).toHaveText('Fire 1');
   await expect(hold).toHaveCount(0);
+  await expect(holdFire).toHaveCount(0);
   await expect(page.getByTestId('compact-pass')).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Undo last shot' }),

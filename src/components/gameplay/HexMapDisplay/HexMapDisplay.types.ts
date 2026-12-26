@@ -88,7 +88,7 @@ export interface HexMapDisplayProps {
   /** Effects above the figures but beneath names and heading markers. */
   effectSvgChildren?: ReactNode;
   /** Draft waypoints share space with unit names. */
-  waypoints?: WaypointLayerProps;
+  waypoints?: Omit<WaypointLayerProps, 'zoom'>;
   /** Drawn routes whose backwards marks the unit names keep clear of. */
   movementTraces?: readonly IMovementTrace[];
   /**

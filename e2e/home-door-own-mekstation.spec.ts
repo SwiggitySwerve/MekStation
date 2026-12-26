@@ -370,14 +370,15 @@ test('Allow remembers a friend’s own MekStation for another lobby until Forget
       await form.getByLabel('Your Name').fill('Pat');
       await form.getByRole('button', { name: 'Ask to Join' }).click();
     };
-    await ask(door.url);
+    // The click opens the tab; the host's answer sends it to the game.
+    const [first] = await Promise.all([
+      friend.context().waitForEvent('page'),
+      ask(door.url),
+    ]);
     const invitation = await matchingRequest(host, 'Pat', word);
     await picture(friend, info, 'own-check-word', word);
     await picture(host, info, 'own-allow', invitation);
-    const [first] = await Promise.all([
-      friend.context().waitForEvent('page'),
-      invitation.getByRole('button', { name: 'Allow' }).click(),
-    ]);
+    await invitation.getByRole('button', { name: 'Allow' }).click();
     await expect(first.locator('[data-slot-id="bravo-1"]')).toContainText(
       'You',
       { timeout: 20_000 },

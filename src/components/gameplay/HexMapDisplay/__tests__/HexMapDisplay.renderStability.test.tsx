@@ -73,6 +73,39 @@ jest.mock('../HexCell', () => {
   return { ...actual, HexCell: CountedHexCell };
 });
 
+// Counts the cells the board asks for, whether or not their memo then holds:
+// the browser pays for the visit of every hex too.
+let mockCellVisits = 0;
+jest.mock('../HexMapDisplay.renderHexCell', () => {
+  const actual = jest.requireActual<
+    typeof import('../HexMapDisplay.renderHexCell')
+  >('../HexMapDisplay.renderHexCell');
+  return {
+    ...actual,
+    renderHexCell: (...args: Parameters<typeof actual.renderHexCell>) => {
+      mockCellVisits += 1;
+      return actual.renderHexCell(...args);
+    },
+  };
+});
+
+// Counts the cells that draw themselves, also when no prop of theirs changed.
+let mockCellModels = 0;
+jest.mock('../HexCell.renderModel', () => {
+  const actual = jest.requireActual<typeof import('../HexCell.renderModel')>(
+    '../HexCell.renderModel',
+  );
+  return {
+    ...actual,
+    buildHexCellRenderModel: (
+      ...args: Parameters<typeof actual.buildHexCellRenderModel>
+    ) => {
+      mockCellModels += 1;
+      return actual.buildHexCellRenderModel(...args);
+    },
+  };
+});
+
 jest.mock('../projection', () => {
   const actual = jest.requireActual('../projection');
   return {
@@ -128,6 +161,50 @@ function makeToken(overrides: Partial<IUnitToken> = {}): IUnitToken {
 }
 
 describe('HexCell memo stability across camera events', () => {
+  it('visits no hex when nothing on a hex changes', () => {
+    let interaction: MapInteractionState | null = null;
+    const tokens = [makeToken()];
+    const board = (label: string) => (
+      <HexMapDisplay
+        radius={2}
+        tokens={tokens}
+        selectedHex={null}
+        // A page hands the map new handlers and drawings with each redraw.
+        onTokenClick={() => undefined}
+        onHexClick={() => undefined}
+        svgOverlayChildren={<title>{label}</title>}
+        onInteractionReady={(state) => {
+          interaction = state;
+        }}
+      />
+    );
+    const { rerender } = render(board('one'));
+    expect(mockCellVisits).toBeGreaterThan(0);
+    mockCellVisits = 0;
+    rerender(board('two'));
+    act(() => {
+      interaction!.panBy(15, -10);
+    });
+    expect(screen.getByText('two')).toBeInTheDocument();
+    expect(mockCellVisits).toBe(0);
+  });
+
+  it('draws no hex again when a unit moves, only the tiles it leaves and enters', () => {
+    const board = (q: number) => (
+      <HexMapDisplay
+        radius={2}
+        tokens={[makeToken({ position: { q, r: 0 } })]}
+        selectedHex={null}
+        projectionMode="tabletop"
+      />
+    );
+    const { rerender } = render(board(0));
+    expect(mockCellModels).toBeGreaterThan(0);
+    mockCellModels = 0;
+    rerender(board(1));
+    expect(mockCellModels).toBe(0);
+  });
+
   it('does not re-render hex cells when the camera pans', () => {
     let interaction: MapInteractionState | null = null;
     render(

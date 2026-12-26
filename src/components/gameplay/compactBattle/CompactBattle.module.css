@@ -330,15 +330,15 @@
   --targets-space: 6.25rem;
 }
 /* The name of the viewer's own side stands between it and the unit bar. */
-.field [data-testid='map-paint-key']:has(~ .controls .viewerSide[data-shown]) {
+.field [data-paint-key]:has(~ .controls .viewerSide[data-shown]) {
   --side-space: 24px;
 }
 /* The open forces list unfolds over that corner: the key stands beside it. */
-.battle[data-panel='team'] .field [data-testid='map-paint-key'] {
+.battle[data-panel='team'] .field [data-paint-key] {
   --forces-space: calc(var(--unit-name-width) + 4px);
 }
 @container battle (orientation: landscape) {
-  .battle[data-panel='team'] .field [data-testid='map-paint-key'] {
+  .battle[data-panel='team'] .field [data-paint-key] {
     --forces-space: calc(var(--unit-name-width) + 50px);
   }
 }
@@ -1568,7 +1568,9 @@ section.panel[data-battle-panel='orders'] {
     height: 21px;
   }
   .controls .bottom .advance {
-    max-width: calc(50cqw - 64px);
+    /* The row already excludes the edge inset. Leave half the centred
+       Rotate pair (48px) and an 8px gap, even on a 320px board. */
+    max-width: calc(50% - 56px);
   }
   .controls .bottom .advance [role='status'] button {
     padding-inline: 4px !important;
@@ -1842,7 +1844,7 @@ section.panel[data-battle-panel='roster'] {
     gap: 3px 9px;
     padding: 4px;
   }
-  .battle[data-panel='log'] [data-battle-result] > * {
+  .battle[data-panel='log'] [data-battle-result] > :where(h2, p, a) {
     margin-top: 0;
     line-height: 1.2;
   }
@@ -2105,7 +2107,7 @@ section.panel[data-battle-panel='roster'] {
   .battle[data-panel='roster'] .serviceNotice > [data-battle-result] {
     padding: 4px;
   }
-  .battle[data-panel='roster'] [data-battle-result] > * {
+  .battle[data-panel='roster'] [data-battle-result] > :where(h2, p, a) {
     margin-top: 2px;
     line-height: 1.2;
   }

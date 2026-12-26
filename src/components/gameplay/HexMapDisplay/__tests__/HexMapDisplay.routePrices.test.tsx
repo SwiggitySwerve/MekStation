@@ -60,7 +60,6 @@ function mount(onHexClick: (hex: IHexCoordinate) => void) {
       movementRange={[shaft, tip, ...offRoute]}
       waypoints={{
         legs: [draft],
-        zoom: 1,
         routeTotal: { mode: MovementType.Run, mp: 9 },
       }}
       onHexClick={onHexClick}

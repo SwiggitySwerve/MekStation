@@ -1,10 +1,13 @@
 /** @spec src/components/ui/UI-SCORE.md — guest actions work without the app shell. */
 import type { ServerResponse } from 'node:http';
 
+import { readFileSync } from 'node:fs';
+
 import { BATTLE_STARTED } from '@/lib/multiplayer/homeDoorGame';
 
 import {
   writeBookmarkChoice,
+  writeDeclined,
   writeEntryPage,
   writeRefusal,
   writeWaitingPage,
@@ -210,6 +213,26 @@ it('explains a page that cannot continue without attributing a cause or losing t
   expect(link).toHaveAttribute('href', '/?game=battle-A');
 });
 
+it('says that the host declined and leaves asking again to the guest', () => {
+  expect(show((res) => writeDeclined(res, 'battle-A'))).toBe(403);
+  expect(document.querySelector('h1')).toHaveTextContent('The Host Declined');
+  expect(document.body).toHaveTextContent(
+    /host did not let you in\. Speak to them before you ask again/,
+  );
+  expect(document.querySelector('meta[http-equiv="refresh"]')).toBeNull();
+  const link = document.querySelector('a')!;
+  expect(link).toHaveAccessibleName('Back to Join Options');
+  expect(link).toHaveAttribute('href', '/?game=battle-A');
+});
+
+it('writes every page in the typeface of the app', () => {
+  show((res) => writeWaitingPage(res, 'Umbrella', 'battle-A'));
+  const app = readFileSync('src/styles/globals.css', 'utf8');
+  const [, face] = /font-family: (Arial[^;]*);/.exec(app)!;
+  for (const part of [document.body, document.querySelector('a')!])
+    expect(getComputedStyle(part).fontFamily).toBe(face);
+});
+
 it.each([
   [undefined, confirmed],
   [403, '/?game=battle-A'],
@@ -259,7 +282,7 @@ it('leads an unsure guest to a new link, with a quiet way back to the choice', (
     expect(getComputedStyle(link).minHeight).toBe('44px');
     expect(getComputedStyle(link).textAlign).toBe('left');
   }
-  expect(later.querySelector('h1')).toHaveTextContent(/^Not Opened$/);
+  expect(later.querySelector('h1')).toHaveTextContent(/^Game Not Opened$/);
   expect(later.querySelector('h1 + p')).toHaveTextContent(
     /^Ask the host for a new link\. You can close this tab\.$/,
   );

@@ -136,6 +136,15 @@ export interface HexCellProps extends HexTacticalProjectionProps {
   onMouseLeave: () => void;
 }
 
+/** Reads where units stand apart from the cell: one move changes the set for
+ * every hex, but the art of only the hexes left and entered. */
+function OccupiedTile(
+  props: Omit<React.ComponentProps<typeof TabletopTile>, 'occupied'>,
+): React.ReactElement {
+  const occupied = useTabletopOccupied().has(coordToKey(props.hex));
+  return <TabletopTile {...props} occupied={occupied} />;
+}
+
 export const HexCell = React.memo(function HexCell({
   hex,
   terrain,
@@ -176,7 +185,6 @@ export const HexCell = React.memo(function HexCell({
   // Tabletop: the whole cell rides the lifted offset (applied before the
   // board affine); tile art draws around the axial centre beneath it.
   const tabletopProjection = useTabletopProjection();
-  const tabletopOccupied = useTabletopOccupied();
   const tabletop = projectionMode === 'tabletop' ? tabletopProjection : null;
   const tabletopOffset = tabletop?.offset(hex);
   // Screen-upright anchor at the lifted centre for labels and badges.
@@ -299,12 +307,11 @@ export const HexCell = React.memo(function HexCell({
       <title>{hexLabel}</title>
       {tabletop ? (
         <g transform={`translate(${x} ${y})`}>
-          <TabletopTile
+          <OccupiedTile
             hex={hex}
             terrain={terrain}
             terrainLookup={terrainLookup ?? EMPTY_TERRAIN_LOOKUP}
             projection={tabletop}
-            occupied={tabletopOccupied.has(coordToKey(hex))}
           />
         </g>
       ) : (

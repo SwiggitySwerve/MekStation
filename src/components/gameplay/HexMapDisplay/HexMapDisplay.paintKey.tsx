@@ -159,6 +159,7 @@ export function MapPaintKey({
       role="group"
       aria-label="Map Key"
       data-testid="map-paint-key"
+      data-paint-key
       className={`text-text-theme-secondary pointer-events-none flex flex-col items-start gap-0.5 text-[11px] leading-tight ${
         inMovementLegend
           ? 'basis-full'

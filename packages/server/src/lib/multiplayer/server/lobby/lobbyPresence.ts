@@ -43,3 +43,7 @@ export function disconnectedSlots(
 /** What the host reads when a launch is refused for a player who is gone. */
 export const LAUNCH_WAITS_FOR_DISCONNECTED =
   'A seated player has lost the connection. Wait for them to come back, or free the seat.';
+
+/** What the host reads when the player of the seat they free is back. */
+export const SEAT_PLAYER_IS_BACK =
+  'The player is connected again, so they keep the seat.';

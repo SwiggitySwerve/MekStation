@@ -15,9 +15,16 @@ it('labels the room code in view and keeps the preview warning available', () =>
     screen.getByRole('link', { name: 'Back to Multiplayer' }),
   ).toHaveAttribute('href', '/multiplayer');
   const summary = screen.getByText('Preview').closest('summary');
-  expect(summary).toHaveTextContent('Hosted Preview');
+  expect(summary).toHaveTextContent('Preview · May Stop Early');
   expect(summary).toHaveAccessibleDescription(
     getModeNotice('hosted')!.sentence,
+  );
+});
+
+it('does not warn that a finished battle may stop early', () => {
+  render(<LobbyMatchHeader finished />);
+  expect(screen.getByText('Preview').closest('summary')).toHaveTextContent(
+    /^Preview$/,
   );
 });
 

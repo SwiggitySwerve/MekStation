@@ -6,6 +6,7 @@
  */
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import type {
   AwayAdmission,
@@ -20,6 +21,7 @@ import { KindSign, LOG_KINDS } from '@/components/ui/LogKind';
 import { parseDoorAddress } from '@/lib/multiplayer/doorAddress';
 import {
   DEVICE_APPROVAL_UNCONFIRMED,
+  DEVICE_DECLINED,
   DEVICE_TRY_LATER,
   GUEST_LIST_FULL,
   INVITATION_CODE_HELP,
@@ -34,6 +36,8 @@ import {
   ensureNoPassword,
   useIdentitySelector,
 } from '@/stores/useIdentityStore';
+
+import { openGameTab, type IGameTab } from './gameTab';
 
 const URL_PATH = '/api/multiplayer/away-games';
 const REFRESH_MS = 5000;
@@ -62,7 +66,7 @@ const PRIORITY: Record<AwayGameState, number> = {
   finished: 3,
 };
 
-const invitation = 'Ask the host for a new Home Network code.';
+const invitation = 'Ask the host for a new invitation code.';
 const status: Record<AwayGameState, React.ReactElement> = {
   following: (
     <p className="text-text-theme-secondary">
@@ -147,19 +151,10 @@ async function ask<T>(body?: object, signal?: AbortSignal): Promise<T> {
   return data;
 }
 
-async function openGame(
-  matchId: string,
-  expected?: string,
-  onJoined?: () => void,
-  signal?: AbortSignal,
-): Promise<void> {
-  if (expected !== undefined && expected !== matchId)
-    throw new Error(DIFFERENT_GAME);
-  const { url } = await ask<{ url: string }>({ matchId }, signal);
-  if (signal?.aborted) return;
-  window.open(url, '_blank', 'noopener');
-  onJoined?.();
-}
+const TAB_NOT_OPENED =
+  'Your browser did not open a tab for the game. Open it here.';
+const GAME_IS_OPEN =
+  'This game was already open in another tab. Go to that tab.';
 
 interface IAwayGamesProps {
   readonly onJoined?: () => void;
@@ -207,6 +202,16 @@ export function AwayGames({
   // After a check word the host may already have reserved a place. Only
   // another Ask can collect it here. Keep this choice across failed retries.
   const [requestOnly, setRequestOnly] = useState(false);
+  // The tab a click opened, until it goes to its game or is not needed.
+  const [tab, setTab] = useState<IGameTab | null>(null);
+  useEffect(() => {
+    if (!tab) return;
+    window.addEventListener('pagehide', tab.close);
+    return () => {
+      window.removeEventListener('pagehide', tab.close);
+      tab.close();
+    };
+  }, [tab]);
   const [password, setPassword] = useState('');
   const asksPassword = useIdentitySelector((state) => state.asksPassword);
   const hasIdentity = useIdentitySelector((state) => state.hasIdentity);
@@ -238,17 +243,23 @@ export function AwayGames({
     return () => clearInterval(timer);
   }, [refresh]);
 
-  /** Runs one request, then shows its problem or the new list. */
+  /**
+   * Opens the game's tab in this click, runs one request for it, then shows
+   * the problem or the new list.
+   */
   async function run(
-    request: () => Promise<void>,
+    request: (tab: IGameTab) => Promise<void>,
     matchId: string | null = null,
   ): Promise<void> {
+    const opening = openGameTab();
+    setTab(opening);
     setReturning(matchId);
     setBusy(true);
     setError(null);
     try {
-      await request();
+      await request(opening);
     } catch (reason) {
+      setTab(null);
       setError(reason instanceof Error ? reason.message : 'That did not work.');
     } finally {
       setBusy(false);
@@ -256,28 +267,52 @@ export function AwayGames({
     }
   }
 
-  // Only a new admission moves the hub. Reopening a saved seat stays put.
-  const joinGame = useCallback(
-    (game: IAwayGame, signal?: AbortSignal) =>
-      openGame(
-        game.matchId,
-        typed.returnMatchId,
-        () => {
-          setRequestOnly(false);
-          setEntry(null);
-          setForm((draft) => ({
-            ...draft,
-            code: '',
-            returnMatchId: undefined,
-          }));
-          onJoined?.();
-        },
-        signal,
-      ),
-    [typed.returnMatchId, onJoined],
+  const openGame = useCallback(
+    async (
+      matchId: string,
+      opening: IGameTab,
+      signal?: AbortSignal,
+      onReady?: () => void,
+    ): Promise<void> => {
+      const { url } = await ask<{ url: string }>({ matchId }, signal);
+      if (signal?.aborted) return;
+      onReady?.();
+      const outcome = await opening.go(matchId, url);
+      if (outcome !== 'opened') {
+        setReturning(matchId);
+        setError(outcome === 'reused' ? GAME_IS_OPEN : TAB_NOT_OPENED);
+      }
+      setTab(null);
+    },
+    [],
   );
 
-  async function requestSeat(): Promise<void> {
+  // Only a new admission moves the hub. Reopening a saved seat stays put.
+  const joinGame = useCallback(
+    async (
+      game: IAwayGame,
+      opening: IGameTab,
+      signal?: AbortSignal,
+    ): Promise<void> => {
+      if (typed.returnMatchId && typed.returnMatchId !== game.matchId)
+        throw new Error(DIFFERENT_GAME);
+      await openGame(game.matchId, opening, signal, () => {
+        setWaiting(null);
+        setRequestOnly(false);
+        setEntry(null);
+        setForm((draft) => ({ ...draft, code: '', returnMatchId: undefined }));
+        // Its row says so when the tab does not open.
+        setGames((list) => [
+          game,
+          ...list.filter((other) => other.matchId !== game.matchId),
+        ]);
+        onJoined?.();
+      });
+    },
+    [typed.returnMatchId, onJoined, openGame],
+  );
+
+  async function requestSeat(opening: IGameTab): Promise<void> {
     if (!hasIdentity)
       await ensureNoPassword('Enter your vault password first.');
     setPassword('');
@@ -290,7 +325,7 @@ export function AwayGames({
     });
     setForm({ ...typed, code: '' });
     if ('game' in result) {
-      await joinGame(result.game);
+      await joinGame(result.game, opening);
     } else {
       setRequestOnly(true);
       setWaiting(result);
@@ -298,7 +333,7 @@ export function AwayGames({
   }
 
   useEffect(() => {
-    if (!waiting) return;
+    if (!waiting || !tab) return;
     const { requestId } = waiting;
     const controller = new AbortController();
     const { signal } = controller;
@@ -306,10 +341,11 @@ export function AwayGames({
     const timeout = setTimeout(() => {
       controller.abort();
       setWaiting(null);
+      setTab(null);
       setError(DEVICE_APPROVAL_UNCONFIRMED);
     }, DEVICE_WAIT_MS);
 
-    async function check(): Promise<void> {
+    async function check(opening: IGameTab): Promise<void> {
       try {
         const reply = await ask<AwayAdmission>(
           { action: 'check', requestId },
@@ -317,17 +353,15 @@ export function AwayGames({
         );
         if (signal.aborted) return;
         if (!('game' in reply)) {
-          timer = setTimeout(() => void check(), CHECK_MS);
+          timer = setTimeout(() => void check(opening), CHECK_MS);
           return;
         }
-        await joinGame(reply.game, signal);
-        if (!signal.aborted) {
-          setWaiting(null);
-          void refresh();
-        }
+        await joinGame(reply.game, opening, signal);
+        void refresh();
       } catch (reason) {
         if (signal.aborted) return;
         setWaiting(null);
+        setTab(null);
         setError(
           reason instanceof Error
             ? reason.message
@@ -336,19 +370,19 @@ export function AwayGames({
       }
     }
 
-    timer = setTimeout(() => void check(), CHECK_MS);
+    timer = setTimeout(() => void check(tab), CHECK_MS);
     return () => {
       clearTimeout(timeout);
       clearTimeout(timer);
       controller.abort();
     };
-  }, [waiting, refresh, joinGame]);
+  }, [waiting, tab, refresh, joinGame]);
 
   function returnTo(game: IAwayGame): void {
     setWaiting(null);
     setPassword('');
     if (game.state === 'following') {
-      void run(() => openGame(game.matchId), game.matchId);
+      void run((opening) => openGame(game.matchId, opening), game.matchId);
     } else if (game.state === 'needs-code') {
       setRequestOnly(false);
       setError(null);
@@ -396,14 +430,15 @@ export function AwayGames({
     : form.code.trim()
       ? 'Change the code only if the host gives you another.'
       : canAsk
-        ? 'Ask again without a code or use the current Home Network code.'
-        : 'Enter the current Home Network code.';
+        ? 'Ask again without a code or use the current invitation code.'
+        : 'Enter the current invitation code.';
   const retryAsk = canAsk && mismatch && !form.code.trim();
   const started = formError === BATTLE_STARTED;
   const requestProblem =
     requestOnly ||
     started ||
     formError === DEVICE_APPROVAL_UNCONFIRMED ||
+    formError === DEVICE_DECLINED ||
     formError === DEVICE_TRY_LATER ||
     formError === GUEST_LIST_FULL;
   const codeFirst = Boolean(formError && !mismatch && !requestProblem);
@@ -430,7 +465,12 @@ export function AwayGames({
       : 'home-source';
   const multiple = active > 1;
   const folded = hasReturn && !entry && !formError;
-  const fresh = entry === 'different' ? 'New Invitation' : undefined;
+  const fresh =
+    entry !== 'different'
+      ? undefined
+      : requestOnly
+        ? 'Ask Again'
+        : 'New Invitation';
   const title = selected ? `Return as ${selected.displayName}` : fresh;
   const savedFirst = hasReturn && !title && !waiting && !formError;
   const formTitle =
@@ -447,8 +487,11 @@ export function AwayGames({
     onJoiningChange?.(joining);
   }, [joining, onJoiningChange]);
   const homePrimary = !secondary && (hasReturn || joining);
+  // Enter Code leads with the code until a try fails.
+  const enteringCode = Boolean(selected && !formError && !requestOnly);
   const askPrimary =
     canAsk &&
+    !enteringCode &&
     homePrimary &&
     (requestProblem || !hasReturn || multiple || Boolean(title)) &&
     !codeFirst &&
@@ -456,7 +499,7 @@ export function AwayGames({
   const joinPrimary =
     !started &&
     homePrimary &&
-    Boolean(ready) &&
+    Boolean(ready || enteringCode) &&
     (!mismatch || listed?.state === 'needs-code');
 
   useEffect(() => {
@@ -588,7 +631,11 @@ export function AwayGames({
           <Button
             className="scroll-mb-24"
             type="button"
-            variant={primary ? 'primary' : 'secondary'}
+            variant={
+              primary || (sameGame && error === TAB_NOT_OPENED)
+                ? 'primary'
+                : 'secondary'
+            }
             fullWidth
             disabled={busy}
             aria-describedby={id}
@@ -680,11 +727,45 @@ export function AwayGames({
     </>
   );
 
+  // The game's tab covers this page while the host decides, so it says it too.
+  const waitingText = waiting && (
+    <div role="status" className="text-text-theme-primary space-y-2">
+      <h3 className="text-base font-semibold">
+        Waiting for the Host · {form.name.trim()}
+      </h3>
+      <div>
+        <span className="text-text-theme-secondary">Check Word</span>
+        <strong
+          className="text-accent block text-3xl"
+          data-testid="away-check-word"
+        >
+          {waiting.word}
+        </strong>
+      </div>
+      <p>
+        Read the word to the host. It must match on both screens before they
+        press Allow.
+      </p>
+    </div>
+  );
+
   return (
     <div
       data-testid="away-games"
       className="text-text-theme-secondary text-sm [overflow-wrap:anywhere]"
     >
+      {tab?.body &&
+        createPortal(
+          <main className="text-text-theme-secondary mx-auto max-w-lg space-y-3 p-4">
+            {waitingText ?? (
+              <h3 className="text-text-theme-primary text-base font-semibold">
+                Opening the Game…
+              </h3>
+            )}
+            <p>The game opens in this tab. Leave it open.</p>
+          </main>,
+          tab.body,
+        )}
       {savedFirst && saved}
       <div
         hidden={folded}
@@ -712,28 +793,14 @@ export function AwayGames({
         )}
         {waiting ? (
           <div className="space-y-3">
-            <div role="status" className="text-text-theme-primary space-y-2">
-              <h3 className="text-base font-semibold">
-                Waiting for the Host · {form.name.trim()}
-              </h3>
-              <div>
-                <span className="text-text-theme-secondary">Check Word</span>
-                <strong
-                  className="text-accent block text-3xl"
-                  data-testid="away-check-word"
-                >
-                  {waiting.word}
-                </strong>
-              </div>
-              <p>
-                Read the word to the host. It must match on both screens before
-                they press Allow.
-              </p>
-            </div>
+            {waitingText}
             <Button
               type="button"
               variant="ghost"
-              onClick={() => setWaiting(null)}
+              onClick={() => {
+                setWaiting(null);
+                setTab(null);
+              }}
             >
               Cancel Request
             </Button>
@@ -749,10 +816,10 @@ export function AwayGames({
                 event.preventDefault();
                 if (requestOnly || started) return;
                 setRetried(Boolean(mismatch));
-                void run(async () => {
+                void run(async (opening) => {
                   setPassword('');
                   const { game } = await ask<{ game: IAwayGame }>(form);
-                  await joinGame(game);
+                  await joinGame(game, opening);
                 });
               }}
             >
@@ -825,7 +892,7 @@ export function AwayGames({
                       {form.name.trim() ? required : 'All fields are required.'}
                     </span>
                   )}{' '}
-                The game opens in your browser.
+                The game opens in a new tab.
                 {!copyBelowSaved && ' A copy of each battle stays here.'}
               </p>
             </form>

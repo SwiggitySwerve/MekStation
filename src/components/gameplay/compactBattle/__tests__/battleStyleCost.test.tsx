@@ -9,6 +9,9 @@ import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import postcss from 'postcss';
 
+import { MatchResult } from '@/components/multiplayer/MatchResult';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+
 import {
   createDemoSession,
   createInteractiveSessionStub,
@@ -19,7 +22,7 @@ jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
 const SRC = join(process.cwd(), 'src');
 
-const selectors = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
+const allSelectors = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
   .filter((file) => file.endsWith('.css'))
   // The customizer's sheets are not on the battle's page.
   .filter((file) => !file.startsWith(join('components', 'customizer')))
@@ -29,16 +32,18 @@ const selectors = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
       .parse(readFileSync(join(SRC, file), 'utf8'))
       .walkRules(({ selectors: list }) => {
         for (const selector of list)
-          if (selector.includes(':has('))
-            found.push({
-              file,
-              selector: selector
-                .replace(/\s+/g, ' ')
-                .replace(/:global\(([^()]*)\)/g, '$1'),
-            });
+          found.push({
+            file,
+            selector: selector
+              .replace(/\s+/g, ' ')
+              .replace(/:global\(([^()]*)\)/g, '$1'),
+          });
       });
     return found;
   });
+const selectors = allSelectors.filter(({ selector }) =>
+  selector.includes(':has('),
+);
 
 /** The selector without what stands in brackets of any kind. */
 function outline(selector: string): string {
@@ -131,4 +136,83 @@ it('ends no :has() rule in a part that matches any element', () => {
         !selector.startsWith('.systems:has('),
     ),
   ).toEqual([]);
+});
+
+/**
+ * The battle's frame holds the map and changes its attributes with each panel.
+ * A rule that starts at such an attribute restyles whatever its last part can
+ * match: with `> *` that was every element of the map, 22,495 on a phone. The
+ * browser goes by an attribute's name, not its value, so a last part of
+ * `[data-testid='...']` restyled the 2,900 elements with a test id and
+ * `[role='status']` the 700 with a role.
+ */
+describe('a changed attribute of the battle frame', () => {
+  const startsAt = (attributes: string) =>
+    allSelectors.filter(({ selector }) =>
+      new RegExp(`^[^ ]*\\[data-(${attributes})\\b`).test(selector),
+    );
+  const lastPart = (selector: string) =>
+    outline(selector)
+      .split(/[\s>+~]+/)
+      .at(-1) ?? '';
+
+  it('has rules to guard in the sheets of the battle and its map tools', () => {
+    const files = startsAt('panel|shooting').map(({ file }) => file);
+    expect(files.join()).toContain('CompactBattle.module.css');
+    expect(files.join()).toContain('MapTools.module.css');
+  });
+
+  it('starts no rule that ends in any element', () => {
+    expect(
+      startsAt('panel|shooting|asking|finished|orbit').filter(({ selector }) =>
+        /^(\*|(::?(?!(is|where)\b)[\w-]+)+)$/.test(lastPart(selector)),
+      ),
+    ).toEqual([]);
+  });
+
+  // A battle finishes once; the others change with every panel or shot.
+  it('starts no rule for a panel that ends in what many hexes have', () => {
+    expect(
+      startsAt('panel|shooting|asking').filter(({ selector }) =>
+        /^\[(data-testid|role|class|style|aria-label)\b/.test(
+          lastPart(selector),
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  // The rules for the small card name these three instead of `> *`.
+  it.each([
+    [GameSide.Player, GameSide.Player, 'destruction'],
+    [GameSide.Opponent, GameSide.Player, 'objective'],
+    ['draw', GameSide.Player, 'turn_limit'],
+    [GameSide.Player, GameSide.Player, 'concede'],
+    [GameSide.Opponent, null, 'destruction'],
+  ] as const)(
+    'finds only headings, lines and links in the result card: %s won, seen by %s, %s',
+    (winner, side, reason) => {
+      const demo = createDemoSession();
+      const session = {
+        ...demo,
+        currentState: { ...demo.currentState, result: { winner, reason } },
+      };
+      for (const homeGuest of [false, true]) {
+        const { container, unmount } = render(
+          <MatchResult
+            session={session}
+            side={side}
+            sideNames={{}}
+            homeGuest={homeGuest}
+            overBoard
+          />,
+        );
+        const card = container.querySelector('[data-battle-result]');
+        expect(card?.children.length).toBe(3);
+        expect(card?.querySelectorAll(':scope > :is(h2, p, a)')).toHaveLength(
+          3,
+        );
+        unmount();
+      }
+    },
+  );
 });

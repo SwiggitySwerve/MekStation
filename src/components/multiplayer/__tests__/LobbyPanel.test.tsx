@@ -703,10 +703,16 @@ describe('the next step', () => {
     expect(launch).toBeDisabled();
     fireEvent.click(launch);
     expect(onIntent).not.toHaveBeenCalled();
-    // The host can still free the seat.
-    expect(
-      screen.getByRole('button', { name: 'Manage Bravo Seat' }),
-    ).toBeEnabled();
+    // One order, so the server decides it by who is connected at that moment.
+    fireEvent.click(screen.getByRole('button', { name: 'Free Bravo Seat' }));
+    expect(onIntent.mock.calls).toEqual([
+      [{ kind: 'SetHumanSlot', slotId: 'bravo-1' }],
+    ]);
+  });
+
+  it('offers no Free Seat for a player who is connected', () => {
+    renderLobby('host', duel({ ready: true }, { occupant: guest }));
+    expect(screen.queryByRole('button', { name: /^Free/ })).toBeNull();
   });
 
   it('does not ask a player who is gone to get ready', () => {
@@ -728,6 +734,7 @@ describe('the next step', () => {
     );
     expect(status()).toHaveTextContent(/is disconnected\.$/);
     expect(status()).not.toHaveTextContent(/free the seat/);
+    expect(screen.queryByRole('button', { name: /^Free/ })).toBeNull();
   });
 
   it('launches once everybody is ready', () => {

@@ -7,6 +7,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { hexToPixel } from '../HexMapDisplay/renderHelpers';
 import {
+  MapCameraContext,
   TabletopWaypointContext,
   useTabletopProjection,
   useTabletopScale,
@@ -90,7 +91,7 @@ export function MovementCheckMarkers({
   route,
   waypoints,
 }: {
-  readonly waypoints?: IWaypointPath;
+  readonly waypoints?: Omit<IWaypointPath, 'zoom'>;
   readonly budget: IBudgetOption | undefined;
   /** The drafted route from the unit's hex; empty when nothing is drafted. */
   readonly route: readonly IHexCoordinate[];
@@ -99,6 +100,7 @@ export function MovementCheckMarkers({
   const scale = useTabletopScale();
   const viewport = useTabletopVisibleRect();
   const tip = React.useContext(TabletopWaypointContext);
+  const { zoom } = React.useContext(MapCameraContext);
   const markers = movementCheckMarkers(budget, route);
   if (!markers.length) return null;
   const center = projection?.center ?? hexToPixel;
@@ -110,7 +112,7 @@ export function MovementCheckMarkers({
   // as the price rather than guessing its location from the approach.
   const badge =
     tip ??
-    (lastLeg && waypoints && showTipBadge(waypoints)
+    (lastLeg && waypoints && showTipBadge({ ...waypoints, zoom })
       ? waypointBadge(
           lastLeg,
           waypoints.routeTotal,

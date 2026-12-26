@@ -39,8 +39,10 @@ const OUTLINED = `:is(
   .alternative a,
   .choice a:not(.quiet)
 )`;
+/** The typeface of the app: body in src/styles/globals.css. */
+const FACE = 'Arial, Helvetica, sans-serif';
 const STYLE = `
-body{font:16px/1.5 system-ui,sans-serif;background:#0c0f11;color:#f6f4ed;max-width:24rem;margin:3rem auto;padding:0 1rem;overflow-wrap:anywhere}
+body{font:16px/1.5 ${FACE};background:#0c0f11;color:#f6f4ed;max-width:24rem;margin:3rem auto;padding:0 1rem;overflow-wrap:anywhere}
 h1{font-size:1.875rem;line-height:1.2;margin:0 0 .5rem}
 p{margin:.5rem 0 1rem;color:#b6bfc6}
 .hint,.problem{font-size:.875rem;margin:.25rem 0}
@@ -52,7 +54,6 @@ form label:has(+ #name:invalid){color:#fbbf24}
 input::placeholder{color:#a2acb3;opacity:1}
 input + .problem{margin-top:.5rem}
 strong{color:#f6f4ed}
-main:has(> .choice){margin-top:22svh}
 details,.alternative{margin-top:1.5rem;padding-top:1rem;border-top:1px solid #394249}
 .returning,.alternative{font-size:.875rem}
 button + .returning{margin-top:.5rem}
@@ -67,7 +68,7 @@ input{font:inherit;line-height:1.25;border-color:#87929a;background:#14181a;colo
 .scan > *{grid-area:1/1;font-family:ui-monospace,monospace}
 .scan span{display:none}
 .scan input:valid:not(:focus,:user-valid,:autofill) + span{display:flex;align-items:center;pointer-events:none;margin:1px;padding:0 12px;background:#14181a;border-radius:5px;position:relative}
-button,a{display:flex;align-items:center;justify-content:center;margin-top:1.25rem;font:500 .875rem/1.25rem system-ui,sans-serif;text-align:center;text-decoration:none;background:#fbbf24;color:#07121c;cursor:pointer}
+button,a{display:flex;align-items:center;justify-content:center;margin-top:1.25rem;font:500 .875rem/1.25rem ${FACE};text-align:center;text-decoration:none;background:#fbbf24;color:#07121c;cursor:pointer}
 button:hover,a:hover{background:#f59e0b}
 form button + button,.alternative a{margin-top:.5rem}
 /* Not Now only swaps the two parts of this page by its address. Nothing is sent. */
@@ -202,7 +203,7 @@ export function writeBookmarkChoice(
     res,
     status,
     `<section class="choice" id="later">
-<h1>Not Opened</h1>
+<h1>Game Not Opened</h1>
 <p><strong>Ask the host for a new link.</strong> You can close this tab.</p>
 <a class="quiet" href="#check">Back to Check the Battle</a>
 </section>
@@ -232,6 +233,17 @@ export function writeNoGame(res: ServerResponse): void {
     res,
     200,
     '<h1>No Game to Join</h1><p>Ask the host to let you join a game, then load this page again.</p>',
+  );
+}
+
+/** Only the browser that asked gets here, with the ticket it was given. */
+export function writeDeclined(res: ServerResponse, matchId?: string): void {
+  writePage(
+    res,
+    403,
+    `<h1>The Host Declined</h1>
+<p>The host did not let you in. Speak to them before you ask again.</p>
+<a href="${homeEntry(matchId)}">Back to Join Options</a>`,
   );
 }
 
