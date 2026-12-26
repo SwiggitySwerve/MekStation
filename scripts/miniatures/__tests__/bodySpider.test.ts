@@ -6,14 +6,15 @@ import { join } from 'node:path';
 import { attachedGroups } from '../bodies/attach';
 import { brokenParts, buildBody, repeatedParts } from '../bodies/build';
 import { areaOf, bounds, check } from '../bodies/measure';
-import { sub, unit, type Vec3 } from '../bodies/mesh';
+import { add, areaVector, cross, mul, unit, type Vec3 } from '../bodies/mesh';
 import { spider } from '../bodies/spider';
 import { encodeStl, readTriangles } from '../bodies/stlFile';
+import { partHits } from './bodySurface.test-support';
 
 const parts = spider();
 const mesh = parts.flatMap(({ mesh }) => mesh);
 const pinned =
-  '3f9f6a0ac1b52d693d23712ad8a48cb5cb9069c7a559c903779b546b5320fac5';
+  'c5ab0bd9ea5656925f784e5508ba2b32950ac56d445f8af8ab490dbfef194dec';
 
 const NAMES = {
   'ct-':
@@ -41,7 +42,8 @@ const NAMES = {
     'frame-tower-recess tower-panel tower tip wing frame-wing-joint ' +
     'wing-tip frame-jet-top frame-jet-top-glass-throat frame-jet-middle ' +
     'frame-jet-middle-glass-throat frame-jet-lower ' +
-    'frame-jet-lower-glass-throat exhaust-cradle',
+    'frame-jet-lower-glass-throat frame-jet-waist ' +
+    'frame-jet-waist-glass-throat exhaust-cradle',
   'rt-': 'web-4 wall-4 web-5 wall-5 web-6 wall-6-0 wall-6-1',
   'lt-': 'web-1 wall-1 web-2 wall-2 web-8 wall-8-0 wall-8-1',
 };
@@ -79,14 +81,67 @@ describe('Spider body', () => {
     ).toEqual([]);
   });
 
-  it('points all six jets down and back', () => {
+  it('leaves four down-and-back exhaust paths clear on each side', () => {
     const bells = parts.filter(({ name }) => /frame-jet-[a-z]+$/.test(name));
-    expect(bells).toHaveLength(6);
-    for (const { name } of bells) {
-      // The glowing throat lies on the outlet side of the bell's middle.
-      const [, y, z] = unit(sub(middle(name + '-glass-throat'), middle(name)));
-      expect(y).toBeLessThan(-0.3);
-      expect(z).toBeLessThan(-0.6);
+    for (const side of ['rt-', 'lt-'])
+      expect(
+        bells.map((p) => p.name).filter((n) => n.startsWith(side)),
+      ).toHaveLength(4);
+    for (const { name, mesh } of bells) {
+      // The lathe starts with the back cap, opposite the outlet.
+      const throat = name + '-glass-throat';
+      const from = middle(throat);
+      const axis = mul(unit(areaVector(mesh[0])), -1);
+      expect(axis[1]).toBeLessThan(-0.3);
+      expect(axis[2]).toBeLessThan(-0.6);
+      const others = parts.filter((p) => p.name !== name && p.name !== throat);
+      expect(partHits(others)(from, axis)).toEqual([]);
+      if (name.endsWith('-lower')) {
+        // A shelf can clip the low edge of the opening while leaving its centre clear.
+        const across = cross(axis, [0, 0, 1]);
+        const down = unit(cross(axis, across));
+        const shelf = others.filter((p) => p.name.endsWith('-cradle'));
+        expect(partHits(shelf)(add(from, mul(down, 2.8)), axis)).toEqual([]);
+      }
+    }
+  });
+
+  it('seats the small waist outlets beneath a split cradle', () => {
+    const extent = (name: string) =>
+      bounds(parts.find((p) => p.name === name)!.mesh);
+    for (const side of ['rt-', 'lt-']) {
+      const main = extent(side + 'frame-jet-lower');
+      const waist = extent(side + 'frame-jet-waist');
+      const rim = extent(side + 'exhaust-cradle');
+      // A nozzle below the torso bearing would split when the torso turns.
+      expect(waist.lo[2]).toBeGreaterThan(55.12);
+      expect(
+        extent(side + 'frame-jet-waist-glass-throat').lo[2],
+      ).toBeGreaterThan(55.12);
+      // On the plastic the lowest nozzle is 0.82-0.84 as wide as the next one.
+      const width = (waist.hi[0] - waist.lo[0]) / (main.hi[0] - main.lo[0]);
+      expect(width).toBeGreaterThan(0.76);
+      expect(width).toBeLessThan(0.9);
+      expect(rim.lo[0] * rim.hi[0]).toBeGreaterThan(0);
+      expect(rim.lo[1]).toBeLessThan(-7);
+      const shelf = middle(side + 'exhaust-cradle')[2];
+      expect(middle(side + 'frame-jet-waist')[2]).toBeLessThan(shelf);
+      expect(shelf).toBeLessThan(middle(side + 'frame-jet-lower')[2]);
+    }
+  });
+
+  it('flanks the second jet row with swept vanes under the short dorsal caps', () => {
+    for (const side of ['rt-', 'lt-']) {
+      const high = middle(side + 'frame-jet-top-glass-throat')[2];
+      const mid = middle(side + 'frame-jet-middle-glass-throat')[2];
+      const low = middle(side + 'frame-jet-lower-glass-throat')[2];
+      const fin = middle(side + 'wing-tip')[2];
+      expect(fin).toBeLessThan(high - 3);
+      expect(fin).toBeGreaterThanOrEqual(mid - 1);
+      expect(fin).toBeLessThan(mid + (high - low) * 0.33);
+      const tower = bounds(parts.find((p) => p.name === side + 'tower')!.mesh);
+      expect(tower.hi[2] - high).toBeLessThan(9);
+      expect(high - low).toBeGreaterThan(18);
     }
   });
 
