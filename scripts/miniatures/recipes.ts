@@ -227,6 +227,7 @@ export function modelTreatment(
     radius,
     ...(sculpted && {
       keepFaces: sculpted.keepFaces,
+      boardParts: sculpted.boardParts,
       vertexFinishes: (mesh, remap) => partFinishes(sculpted, mesh, remap),
     }),
   };
