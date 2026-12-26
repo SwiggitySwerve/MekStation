@@ -269,6 +269,12 @@ const REVEALED: Record<IUnitRevealedPayload['detail'], string> = {
   exact: 'The game master revealed everything about it',
 };
 
+const FOUND: Record<IUnitRevealedPayload['detail'], string> = {
+  contact: 'Came into sight: its position is known',
+  identified: 'Identified: its position and rough condition are known',
+  exact: 'Fully known',
+};
+
 const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
   {
     'owner-disconnected':
@@ -776,7 +782,9 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.UnitRevealed]: condition<IUnitRevealedPayload>(
     'Revealed by the game master',
     (p, _unitName, sides) =>
-      `${REVEALED[p.detail]}${p.toSide ? ` to ${turnSideLabel(p.toSide, sides)}` : ''}`,
+      p.bySight
+        ? FOUND[p.detail]
+        : `${REVEALED[p.detail]}${p.toSide ? ` to ${turnSideLabel(p.toSide, sides)}` : ''}`,
   ),
   [GameEventType.UnitRetreated]: condition<IUnitRetreatedPayload>(
     'Left the battlefield',

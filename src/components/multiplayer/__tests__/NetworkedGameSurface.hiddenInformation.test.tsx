@@ -13,6 +13,7 @@ import {
   hostedFogBattle,
 } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import { foggedContactOf } from '@/lib/battle-session/fogView/foggedContact';
+import { KnowledgeTrail } from '@/lib/battle-session/fogView/knowledgeTrail';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { GameEventType, GameSide } from '@/types/gameplay';
@@ -386,8 +387,10 @@ describe('the end of a battle with hidden information', () => {
 
     rerender(board(mirror(seen, move + 2, record), seen));
     const told = () => screen.getByTestId('event-log-toggle').title;
-    expect(told()).toContain(`(${record.length} events so far)`);
+    // What the side found itself is in its log too.
+    const logged = new KnowledgeTrail().withFinds(record, record, seen);
+    expect(told()).toContain(`(${logged.length} events so far)`);
     settle();
-    expect(told()).toContain(`(${record.length} events so far)`);
+    expect(told()).toContain(`(${logged.length} events so far)`);
   });
 });

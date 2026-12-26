@@ -193,6 +193,36 @@ it('reviews hosted Eject and Concede beside the sender, never over the map', () 
   expect(screen.queryByTestId('eject-button-confirm')).toBeNull();
 });
 
+const NEW_UNIT = {
+  pilotWounds: 0,
+  heat: 0,
+  armor: {},
+  structure: {},
+  ammo: {},
+};
+
+it.each([
+  ['a pilot named in the lobby', 'Natasha Kerensky', false, 'Natasha Kerensky'],
+  // An id that stands in for a missing name, and a campaign's pilot id.
+  ['a unit sent without a pilot', 'player-1-pilot', false, 'Unknown Pilot'],
+  ['a pilot of a campaign', 'pilot-7f3a', true, 'Unknown Pilot'],
+])('heads the hosted record sheet of %s', (_, pilotRef, campaign, expected) => {
+  const props = hosted(reach(GamePhase.Movement));
+  const units = props.mirrorSession.units.map((unit) => ({
+    ...unit,
+    pilotRef,
+    campaignCondition: campaign ? NEW_UNIT : undefined,
+  }));
+  render(
+    <NetworkedGameSurface
+      {...props}
+      mirrorSession={{ ...props.mirrorSession, units }}
+    />,
+  );
+  fireEvent.click(screen.getByTestId('unit-token-' + playerId));
+  expect(screen.getByTestId('record-sheet')).toHaveTextContent(expected);
+});
+
 it('uses the live wheel for the solo player and saves only the explicitly fired mount', () => {
   const battle = reach(GamePhase.WeaponAttack);
   const props = solo(battle);

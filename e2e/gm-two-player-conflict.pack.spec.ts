@@ -163,11 +163,11 @@ test('E2E-77 reachable conflict messages are actionable and leak-safe @conflict-
     await expect(
       guestPage.getByTestId('tactical-lifecycle-state'),
     ).toHaveAttribute('data-state', 'live');
-    // A fresh order is answered by its events; only a retry is confirmed.
-    expect(acknowledgements(harness, intentId)).toBe(0);
+    // Its sender alone gets a receipt, once more for the retry.
+    await expect.poll(() => acknowledgements(harness, intentId)).toBe(1);
     const headAfterOrder = viewerHeadFromFrames(harness.received);
     harness.send(order);
-    await expect.poll(() => acknowledgements(harness, intentId)).toBe(1);
+    await expect.poll(() => acknowledgements(harness, intentId)).toBe(2);
     expect(viewerHeadFromFrames(harness.received)).toEqual(headAfterOrder);
     await expect(guestPage.getByTestId('intent-error-toast')).toHaveCount(0);
 
@@ -464,7 +464,7 @@ test('E2E-77 seated non-host rewind commit is refused and leak-safe @conflict-pa
     expect(answer).toEqual({
       kind: 'refused',
       reason: 'gm-role-required',
-      detail: 'Only the game master can do this.',
+      detail: 'Only the current host of the match can take it back.',
     });
     console.log('[conflict-pack] captured=authorization-gm-role-required');
   } finally {

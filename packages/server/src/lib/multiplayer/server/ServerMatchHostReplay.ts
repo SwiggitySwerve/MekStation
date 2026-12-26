@@ -22,7 +22,7 @@ import {
   openingHidesMinefields,
   playerMinefieldEvents,
 } from '@/lib/battle-session/hiddenMinefields';
-import { isSecretOrder } from '@/lib/battle-session/sealedChoices';
+import { isKeptBack } from '@/lib/battle-session/sealedChoices';
 import {
   AuthorizedViewerError,
   AuthorizedViewerResolver,
@@ -30,10 +30,7 @@ import {
   type IAuthorizedViewer,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
-import {
-  createMatchWireSealedChoiceAudienceContext,
-  isMatchWireSealedDeclaration,
-} from '@/lib/multiplayer/server/projection/MatchWireSealedChoices';
+import { createMatchWireSealedChoiceAudienceContext } from '@/lib/multiplayer/server/projection/MatchWireSealedChoices';
 import { MATCH_WIRE_PUBLICATION_BOUNDARY } from '@/lib/multiplayer/server/projection/ViewerPublicationBoundary';
 import {
   streamReplay,
@@ -148,7 +145,7 @@ export async function sendReplay(
           .events.find(
             (event) =>
               event.sequence < fromSeq &&
-              (isMatchWireSealedDeclaration(event) || isSecretOrder(event)) &&
+              isKeptBack(event) &&
               !held.has(event.sequence),
           )
       : undefined;

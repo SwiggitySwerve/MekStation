@@ -357,6 +357,8 @@ export function MissionTakeOver({
 
 export interface IMatchClosedPanelProps {
   readonly info: IMatchClosedInfo;
+  /** How the battle ended, in place of the server's plain word. */
+  readonly result?: React.ReactNode;
 }
 
 /** The end of a connection in the player's words, by the code it ended with. */
@@ -402,6 +404,7 @@ function closedText(info: IMatchClosedInfo): {
  */
 export function MatchClosedPanel({
   info,
+  result,
 }: IMatchClosedPanelProps): React.ReactElement {
   const { title, text } = closedText(info);
   return (
@@ -409,8 +412,16 @@ export function MatchClosedPanel({
       data-testid="match-closed-panel"
       className="border-border-theme bg-surface-deep/60 flex min-h-[480px] flex-col items-center justify-center rounded-lg border p-8 text-center"
     >
-      <h2 className="text-text-theme-primary text-xl font-semibold">{title}</h2>
-      <p className="text-text-theme-secondary mt-2 max-w-sm text-sm">{text}</p>
+      {result ?? (
+        <>
+          <h2 className="text-text-theme-primary text-xl font-semibold">
+            {title}
+          </h2>
+          <p className="text-text-theme-secondary mt-2 max-w-sm text-sm">
+            {text}
+          </p>
+        </>
+      )}
       <Link
         href="/multiplayer"
         data-testid="match-closed-hub-link"

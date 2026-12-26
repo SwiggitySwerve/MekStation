@@ -83,6 +83,14 @@ interface IRecordedSocket extends IMatchSocket {
   readonly sent: IServerMessage[];
 }
 
+/** What the others are told of a stored event: not which order it came from. */
+function told(event: IGameEvent | undefined): Record<string, unknown> {
+  const { intentId: _order, ...payload } = {
+    ...event?.payload,
+  } as Record<string, unknown>;
+  return payload;
+}
+
 function socket(): IRecordedSocket {
   const sent: IServerMessage[] = [];
   return {
@@ -505,7 +513,7 @@ describe('sealed two-player tactical choices', () => {
       (event) => event.id === move.id,
     );
     expect(committedMove).toBeDefined();
-    expect(revealed[0]?.event?.payload).toEqual(committedMove?.payload);
+    expect(revealed[0]?.event?.payload).toEqual(told(committedMove));
     expect(
       postReveal.some(
         (frame) => frame.event?.type === GameEventType.PhaseChanged,
@@ -543,7 +551,7 @@ describe('sealed two-player tactical choices', () => {
     expect(revealed).toHaveLength(1);
     // The letter of E2E-22: the reveal is the COMMITTED event, not a
     // copy the authority never wrote down.
-    expect(revealed[0]?.event?.payload).toEqual(committedRow.payload);
+    expect(revealed[0]?.event?.payload).toEqual(told(committedRow));
 
     // The letter of E2E-26: replay of the same event for the same
     // viewer carries the same payload fields the live reveal did.
@@ -630,7 +638,9 @@ describe('sealed choices to a current spectator seat', () => {
       const frames = eventFrames(watcher);
       const revealed = frames.filter((frame) => frame.event?.id === move.id);
       expect(revealed).toHaveLength(1);
-      expect(revealed[0]?.event?.payload).toEqual(committed?.payload);
+      expect(revealed[0]?.event?.payload).toEqual(
+        brand === 'gm' ? committed?.payload : told(committed),
+      );
       const delivery = frames.map((frame) => frame.deliverySequence);
       expect(delivery).toEqual(
         delivery.map((_value, index) => (delivery[0] ?? 0) + index),
@@ -1261,7 +1271,7 @@ describe('version-4 movement reveal at each unit lock', () => {
     );
     expect(framesFor(playerTwo, moveOne.id)).toHaveLength(1);
     expect(framesFor(playerTwo, moveOne.id)[0]?.event?.payload).toEqual(
-      committedOne?.payload,
+      told(committedOne),
     );
     expect(framesFor(playerOne, moveOne.id)).toHaveLength(1);
 

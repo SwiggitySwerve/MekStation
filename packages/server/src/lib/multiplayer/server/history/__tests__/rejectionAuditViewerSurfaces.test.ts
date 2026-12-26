@@ -866,6 +866,14 @@ describe('live-path rejection across viewer surfaces', () => {
               kind: 'Event',
               event: expect.objectContaining({ type: 'spotting_declared' }),
             }),
+            ...(observer === replacement.server
+              ? [
+                  expect.objectContaining({
+                    kind: 'IntentAck',
+                    intentId: original.intentId,
+                  }),
+                ]
+              : []),
           ]);
         }
         expect(first.server.sent).toEqual([]);

@@ -106,6 +106,24 @@ function sealedPickOf(
     : undefined;
 }
 
+/**
+ * The stored choices, each with the seat it counts for now. Stored with every
+ * change of the lobby: a choice handed to another seat stays there, so a later
+ * change cannot give a seat that is ready another unit.
+ */
+export function settledPicks(meta: IMatchMeta): IMatchMeta['sealedPicks'] {
+  const slotOf = new Map(
+    (meta.seats ?? []).flatMap((seat) => {
+      const pick = seat.occupant && sealedPickOf(meta, seat);
+      return pick ? [[pick, seat.slotId] as const] : [];
+    }),
+  );
+  return meta.sealedPicks?.map((pick) => {
+    const ownSlotId = slotOf.get(pick);
+    return ownSlotId === undefined ? pick : { ...pick, ownSlotId };
+  });
+}
+
 /** What `playerId` chose, for their connections alone. */
 export function ownPicks(meta: IMatchMeta, playerId: string): IOwnPicks {
   return {

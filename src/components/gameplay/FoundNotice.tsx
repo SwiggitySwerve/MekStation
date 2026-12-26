@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { IUnitToken } from '@/types/gameplay';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { findsBetween } from '@/lib/battle-session/fogView/finds';
 import {
   FOG_DETAILS,
   type FogDetail,
@@ -22,20 +23,15 @@ const NAMED = 2;
 
 type Contacts = IFogViewState['contacts'];
 
-/** The units in sight known better than before, the best known first. */
+/** What was found since, the best known first. */
 function stepsBetween(
   before: Contacts,
   now: Contacts,
 ): readonly (readonly [FogDetail, readonly string[]])[] {
-  const rank = (detail?: FogDetail) =>
-    detail ? FOG_DETAILS.indexOf(detail) : -1;
-  const found = Object.entries(now).filter(
-    ([unitId, { seen, detail }]) =>
-      seen && rank(detail) > rank(before[unitId]?.detail),
-  );
+  const found = findsBetween(before, now);
   return FOG_DETAILS.toReversed().flatMap((step) => {
-    const ids = found.flatMap(([id, { detail }]) =>
-      detail === step ? [id] : [],
+    const ids = found.flatMap(({ unitId, detail }) =>
+      detail === step ? [unitId] : [],
     );
     return ids.length > 0 ? [[step, ids] as const] : [];
   });

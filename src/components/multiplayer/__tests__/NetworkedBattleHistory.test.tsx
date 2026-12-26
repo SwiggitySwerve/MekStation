@@ -11,6 +11,7 @@ import React from 'react';
 
 import { createDemoSession } from '@/__fixtures__/gameplay';
 import { NetworkedBattleHistory } from '@/components/multiplayer/NetworkedBattleHistory';
+import { fogBattle } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import {
   Facing,
   GamePhase,
@@ -137,6 +138,26 @@ describe('NetworkedBattleHistory', () => {
     );
     expect(trigger()).toHaveAttribute('aria-expanded', 'true');
   });
+
+  it.each([
+    [GameSide.Player, true],
+    [null, false],
+  ])(
+    'still says after the battle what the side found itself (%s: %s)',
+    (side, told) => {
+      const events = fogBattle();
+      render(
+        <NetworkedBattleHistory
+          session={{ ...startSession(true), events }}
+          events={events}
+          side={side}
+        />,
+      );
+      fireEvent.click(trigger());
+      searchFor('Found');
+      expect(matchCount()).toMatch(told ? /[1-9]/ : /^0|No/);
+    },
+  );
 
   it('makes distinct morale shifts and the final result searchable from delivered data', () => {
     const session = startSession(true);
