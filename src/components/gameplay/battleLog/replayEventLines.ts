@@ -28,14 +28,18 @@ export interface IReplayEventLine {
   readonly icon: IFormattedEvent['icon'];
 }
 
+function recordedOpening(events: readonly IGameEvent[]) {
+  return events.find((e) => e.type === GameEventType.GameCreated)?.payload as
+    | Partial<IGameCreatedPayload>
+    | undefined;
+}
+
 /** Names the recording itself gives in its opening. A roster entry that only
  * repeats its id is an unnamed unit. */
 export function replayUnitNames(
   events: readonly IGameEvent[],
 ): Readonly<Record<string, string>> {
-  const opening = events.find((e) => e.type === GameEventType.GameCreated);
-  const units = (opening?.payload as Partial<IGameCreatedPayload> | undefined)
-    ?.units;
+  const units = recordedOpening(events)?.units;
   const names: Record<string, string> = {};
   if (!Array.isArray(units)) return names;
   for (const unit of units) {
@@ -72,7 +76,12 @@ function logSentence(
   units: Record<string, string>,
 ): IFormattedEvent | undefined {
   try {
+    const config =
+      events[index].type === GameEventType.InitiativeRolled
+        ? recordedOpening(events)?.config
+        : undefined;
     const formatted = formatEvent(events[index], {}, units, {
+      openBattle: !!config && config.fogOfWar !== true,
       sides: recordedSides(events),
       order: actingOrderAfter(events, index),
     });
