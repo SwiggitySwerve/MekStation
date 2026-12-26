@@ -605,6 +605,17 @@
   padding: 2px 8px;
   pointer-events: none;
 }
+/* The viewer stays on their own side when the camera follows an enemy. */
+.controls .viewerSide {
+  display: flex;
+  max-width: var(--unit-name-width);
+  margin: 0 3px 2px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: var(--tactical-surface);
+  color: var(--tactical-text-strong);
+  pointer-events: none;
+}
 .controls .unitFocus .viewing {
   display: block;
   font-size: 12px;

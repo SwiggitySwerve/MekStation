@@ -252,6 +252,11 @@ it.each([false, true])(
     );
     expect(roster).toHaveAccessibleName('Enemy Marauder MAD-3R, team roster');
     expect(roster).toHaveAccessibleDescription('You · Alpha');
+    const viewer = screen.getByText('You · Alpha');
+    expect(viewer).toBeVisible();
+    expect(viewer.closest('button')).toBeNull();
+    expect(viewer.closest('[data-map-fit-inset]')).not.toBeNull();
+    expect(roster).toHaveTextContent('Enemy');
 
     rerender(chip(true));
     expect(roster).toHaveAccessibleName('Forces, team roster');
