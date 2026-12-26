@@ -2,11 +2,20 @@
  * What the home door says about itself: sent by the server, shown on the
  * host's screen.
  */
+import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 export interface IHomeDoorGuestStatus {
   readonly displayName: string;
   readonly playerId: string;
   readonly connected: boolean;
+}
+
+export interface IHomeDoorAwayPlayer extends Pick<
+  IHomeDoorGuestStatus,
+  'playerId' | 'displayName'
+> {
+  /** Public lobby position when two away guests share a name. */
+  readonly seat?: Pick<IMatchSeat, 'side' | 'seatNumber'>;
 }
 
 export interface ISharedDesign {
@@ -52,13 +61,26 @@ export type IHomeDoorStatus =
       readonly roomCode: string;
       readonly guests: readonly IHomeDoorGuestStatus[];
       readonly requests?: readonly IHomeDoorRequest[];
+      /** Oldest approval first, including when a browser is allowed again. */
       readonly devices?: readonly IHomeDoorDevice[];
-      readonly awayPlayers?: readonly Pick<
-        IHomeDoorGuestStatus,
-        'playerId' | 'displayName'
-      >[];
+      readonly awayPlayers?: readonly IHomeDoorAwayPlayer[];
       readonly designs: readonly ISharedDesign[];
     };
+
+/** Number only matching labels, in the order supplied by the host. */
+export function duplicateNumbers(
+  labels: readonly string[],
+): readonly (number | undefined)[] {
+  const counts = new Map<string, number>();
+  const numbers = labels.map((label) => {
+    const next = (counts.get(label) ?? 0) + 1;
+    counts.set(label, next);
+    return next;
+  });
+  return labels.map((label, i) =>
+    counts.get(label) === 1 ? undefined : numbers[i],
+  );
+}
 
 /** The address to scan: the entry page with the code filled in. */
 export function scanLink(url: string, code: string): string {

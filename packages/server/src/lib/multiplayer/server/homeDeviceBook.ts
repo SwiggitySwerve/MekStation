@@ -128,7 +128,10 @@ export abstract class HomeDeviceBook {
   }
 
   devices(): readonly IHomeDevice[] {
-    return this.active().map(forHost);
+    // Reapproval reuses the old row, but starts a new approval period.
+    return this.active()
+      .sort((a, b) => a.firstSeenAt.localeCompare(b.firstSeenAt))
+      .map(forHost);
   }
 
   device(kind: HomeDeviceKind, proof: string): IHomeDevice | undefined {

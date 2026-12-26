@@ -3,6 +3,7 @@ import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 
 import type {
   HomeDoorDeviceAction,
+  IHomeDoorAwayPlayer,
   IHomeDoorRequest,
   IHomeDoorDevice,
 } from '@/lib/multiplayer/homeDoorStatus';
@@ -13,8 +14,11 @@ import type {
 } from '@/lib/multiplayer/server/IMatchStore';
 
 import { DEVICE_REQUEST_MS } from '@/lib/multiplayer/homeDoorDevices';
+import { duplicateNumbers } from '@/lib/multiplayer/homeDoorStatus';
+import { playerLabel } from '@/lib/multiplayer/playerLabel';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { getMatchHostRegistry } from '@/lib/multiplayer/server/MatchHostRegistry';
+import { MAX_SIDE_SEATS, SIDE_NAMES } from '@/types/multiplayer/Lobby';
 import { logger } from '@/utils/logger';
 
 import type { IDoorGuests } from './homeDoorGuests';
@@ -80,25 +84,44 @@ function eligible(meta: IMatchMeta, book: IHomeGuestBook) {
     meta.coopMission
   )
     return [];
-  return (meta.seats ?? []).flatMap(({ kind, occupant }) => {
+  return (meta.seats ?? []).flatMap(({ kind, occupant, side, seatNumber }) => {
     if (kind !== 'human' || !occupant) return [];
     const { playerId, displayName } = occupant;
     return playerId !== meta.hostPlayerId &&
       playerId !== meta.firstHost?.playerId &&
       book.holds(meta.matchId, playerId) &&
       !host.isPlayerConnected(playerId)
-      ? [{ playerId, displayName }]
+      ? [{ playerId, displayName, side, seatNumber }]
       : [];
   });
 }
 
 export async function awayGuests(
   matchId: string,
-): Promise<readonly { playerId: string; displayName: string }[]> {
+): Promise<readonly IHomeDoorAwayPlayer[]> {
   const store = getDefaultMatchStore();
-  return store.homeGuests
-    ? eligible(await store.getMatchMeta(matchId), store.homeGuests)
-    : [];
+  if (!store.homeGuests) return [];
+  const meta = await store.getMatchMeta(matchId);
+  const guests = eligible(meta, store.homeGuests);
+  // One choice per player, even if they command several units.
+  const players = guests.filter(
+    (guest, i) =>
+      guests.findIndex((other) => other.playerId === guest.playerId) === i,
+  );
+  const names = players.map(playerLabel);
+  const numbers = duplicateNumbers(names);
+  return players.map(({ playerId, side, seatNumber }, i) => {
+    const guest = { playerId, displayName: names[i]! };
+    if (
+      !numbers[i] ||
+      !SIDE_NAMES.includes(side) ||
+      !Number.isInteger(seatNumber) ||
+      seatNumber < 1 ||
+      seatNumber > MAX_SIDE_SEATS
+    )
+      return guest;
+    return { ...guest, seat: { side, seatNumber } };
+  });
 }
 
 /** All challenges and unclaimed grants die with this listener. No check word is a credential. */

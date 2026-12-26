@@ -32,9 +32,11 @@ import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerSt
 import { getMatchHostRegistry } from '@/lib/multiplayer/server/MatchHostRegistry';
 import { credentialProtocols } from '@/lib/multiplayer/socketCredentialProtocol';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
+import { buildSlotId } from '@/types/multiplayer/Lobby';
 import { decodeTokenFromWire } from '@/types/multiplayer/Player';
 
 import { createHomeDoor, type IHomeDoor } from '../homeDoor';
+import { awayGuests } from '../homeDoorDevices';
 
 let mockGameOver: (() => void) | undefined;
 jest.mock('../homeDoorGameOver', () => ({
@@ -903,6 +905,59 @@ describe('Allow on the home network', () => {
       (await door.decide(matchId, { action: 'allow', requestId: b.requestId }))
         .ok,
     ).toBe(false);
+  });
+
+  it('offers only the public seat of each away guest with a matching name', async () => {
+    const first = await identity(
+      port,
+      await session(port, status().code, 'Bea'),
+    );
+    const second = await identity(
+      port,
+      await session(port, status().code, 'Bea'),
+    );
+    const guest = warmReconnectMeta.seats![1]!;
+    const seats = [first, second].map(({ playerId }, i) => ({
+      ...guest,
+      slotId: buildSlotId(guest.side, i + 1),
+      seatNumber: i + 1,
+      occupant: { playerId, displayName: 'Bea' },
+    }));
+    await getDefaultMatchStore().updateMatchMeta(matchId, {
+      status: 'active',
+      roomCode: null,
+      seats: [
+        warmReconnectMeta.seats![0]!,
+        ...seats,
+        { ...seats[0]!, slotId: buildSlotId(guest.side, 3), seatNumber: 3 },
+      ],
+    });
+    expect(await awayGuests(matchId)).toEqual([
+      {
+        playerId: first.playerId,
+        displayName: 'Bea',
+        seat: { side: 'Bravo', seatNumber: 1 },
+      },
+      {
+        playerId: second.playerId,
+        displayName: 'Bea',
+        seat: { side: 'Bravo', seatNumber: 2 },
+      },
+    ]);
+    host.isPlayerConnected.mockReturnValueOnce(false).mockReturnValueOnce(true);
+    expect(await awayGuests(matchId)).toEqual([
+      { playerId: first.playerId, displayName: 'Bea' },
+    ]);
+    await getDefaultMatchStore().updateMatchMeta(matchId, {
+      seats: [
+        { ...seats[0]!, side: 'internal-side' },
+        { ...seats[1]!, seatNumber: 500 },
+      ],
+    });
+    expect(await awayGuests(matchId)).toEqual([
+      { playerId: first.playerId, displayName: 'Bea' },
+      { playerId: second.playerId, displayName: 'Bea' },
+    ]);
   });
 
   it('moves only an away guest, retires its passes, cookie and token before releasing the replacement', async () => {

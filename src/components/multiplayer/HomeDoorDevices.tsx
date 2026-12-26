@@ -3,24 +3,50 @@ import { useState } from 'react';
 
 import type {
   HomeDoorDeviceAction,
+  IHomeDoorAwayPlayer,
   IHomeDoorDevice,
   IHomeDoorRequest,
   IHomeDoorStatus,
 } from '@/lib/multiplayer/homeDoorStatus';
 
 import { Button, Disclosure, Select } from '@/components/ui';
+import { duplicateNumbers } from '@/lib/multiplayer/homeDoorStatus';
+import { playerLabel } from '@/lib/multiplayer/playerLabel';
 
 type OpenDoor = Extract<IHomeDoorStatus, { open: true }>;
+
+function awayOptions(players: readonly IHomeDoorAwayPlayer[]) {
+  const names = players.map(playerLabel);
+  const numbers = duplicateNumbers(names);
+  return players.map(({ playerId, seat }, i) => {
+    const name = names[i]!;
+    if (!numbers[i]) return { value: playerId, label: name };
+    // Put the seat first so it stays visible even when a long name is clipped.
+    const prefix = seat
+      ? `${seat.side} ${seat.seatNumber}`
+      : `Player ${numbers[i]}`;
+    return {
+      value: playerId,
+      label: `${prefix} · ${name}`,
+    };
+  });
+}
+
+function deviceKind(kind: IHomeDoorDevice['kind'], number?: number) {
+  const label = kind === 'mekstation' ? 'MekStation' : 'Browser';
+  return number ? `${label} ${number}` : label;
+}
 
 function DeviceName({
   displayName,
   kind,
-}: Pick<IHomeDoorDevice, 'displayName' | 'kind'>) {
+  number,
+}: Pick<IHomeDoorDevice, 'displayName' | 'kind'> & { number?: number }) {
   return (
     <span className="min-w-0 [overflow-wrap:anywhere]">
       <bdi className="text-text-theme-primary font-semibold">{displayName}</bdi>
       {' · '}
-      {kind === 'mekstation' ? 'MekStation' : 'Browser'}
+      {deviceKind(kind, number)}
     </span>
   );
 }
@@ -68,10 +94,7 @@ function DeviceRequest({
               placeholder="Choose Away Player"
               value={picked}
               onChange={(event) => setPicked(event.target.value)}
-              options={awayPlayers.map(({ playerId, displayName }) => ({
-                value: playerId,
-                label: displayName,
-              }))}
+              options={awayOptions(awayPlayers)}
             />
           </div>
         ) : (
@@ -113,6 +136,9 @@ export function HomeDoorDevices({
 }): React.ReactElement | null {
   const [busy, setBusy] = useState(false);
   if (!requests.length && !devices.length) return null;
+  const numbers = duplicateNumbers(
+    devices.map(({ kind, displayName }) => `${kind}:${displayName}`),
+  );
   const decide = (decision: HomeDoorDeviceAction) => {
     setBusy(true);
     void onDecide(decision).finally(() => setBusy(false));
@@ -146,25 +172,34 @@ export function HomeDoorDevices({
             Forget disconnects the device. It will need permission to join
             again.
           </p>
-          {devices.map((device) => (
-            <div
-              data-testid="home-door-device"
-              key={device.deviceId}
-              role="group"
-              aria-label={device.displayName}
-              className="flex items-center justify-between gap-2 pt-2"
-            >
-              <DeviceName {...device} />
-              <Button
-                variant="danger"
-                onClick={() =>
-                  decide({ action: 'forget', deviceId: device.deviceId })
-                }
-              >
-                Forget
-              </Button>
-            </div>
-          ))}
+          {numbers.some(Boolean) && (
+            <p>Matching devices are numbered in the order you allowed them.</p>
+          )}
+          <ol>
+            {devices.map((device, i) => {
+              const number = numbers[i];
+              const label = `${device.displayName} · ${deviceKind(device.kind, number)}`;
+              return (
+                <li
+                  data-testid="home-door-device"
+                  key={device.deviceId}
+                  aria-label={label}
+                  className="flex items-center justify-between gap-2 pt-2"
+                >
+                  <DeviceName {...device} number={number} />
+                  <Button
+                    variant="danger"
+                    aria-label={number ? `Forget ${label}` : undefined}
+                    onClick={() =>
+                      decide({ action: 'forget', deviceId: device.deviceId })
+                    }
+                  >
+                    Forget
+                  </Button>
+                </li>
+              );
+            })}
+          </ol>
         </Disclosure>
       )}
     </fieldset>

@@ -63,6 +63,21 @@ describe.each(['memory', 'SQLite'])(
       expect(book.devices()).toEqual([granted]);
     });
 
+    it('lists matching devices in approval order when an old browser is reapproved', () => {
+      jest.useFakeTimers();
+      try {
+        const old = book.allow('browser', proof, 'Bea');
+        jest.advanceTimersByTime(1000);
+        const other = book.allow('browser', 'another', 'Bea');
+        book.forget(old.deviceId);
+        jest.advanceTimersByTime(1000);
+        const again = book.allow('browser', proof, 'Bea');
+        expect(book.devices()).toEqual([other, again]);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('forgets only this device’s current sessions, including after a code rotation', () => {
       const first = book.allow('browser', proof, 'Bea');
       const other = book.allow('mekstation', 'public-key', 'Bea');
