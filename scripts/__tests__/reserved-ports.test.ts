@@ -134,7 +134,7 @@ const EXEMPT: Record<string, string> = {
     'reads MEKSTATION_E2E_PORT only for a baseURL fallback; playwright.config.ts serves that port',
   'e2e/campaign-journal-two-process-privacy.spec.ts':
     'reads MEKSTATION_E2E_PORT only for a baseURL fallback; playwright.config.ts serves that port',
-  'e2e/home-door-own-mekstation.spec.ts':
+  'e2e/helpers/ownServer.ts':
     'listen(0) picks the port of the friend’s server; OS ephemeral ranges exclude 3773',
   'e2e/helpers/loopbackRelay.ts':
     'listen(0) for a relay in front of the server; OS ephemeral ranges exclude 3773',

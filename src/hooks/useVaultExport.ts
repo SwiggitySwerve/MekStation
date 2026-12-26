@@ -41,8 +41,8 @@ export interface ExportOptions {
   /** Tags for categorization */
   tags?: string[];
 
-  /** Password for signing (required) */
-  password: string;
+  /** Password for signing; absent when the identity has none. */
+  password?: string;
 }
 
 export interface UseVaultExportState {

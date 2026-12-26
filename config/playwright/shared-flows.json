@@ -588,6 +588,24 @@
       "notes": "C4 four-spec PR-tier subset for all shared multiplayer/P2P/session boundaries. Server-only changes also hit the nightly-tier multiplayer-session flow, which asks for a branch Nightly dispatch, not a PR run."
     },
     {
+      "id": "device-identity",
+      "owner": "C4",
+      "paths": [
+        "packages/server/src/services/vault/Identity*.ts",
+        "packages/server/src/services/vault/deviceName.ts",
+        "packages/play/src/services/vault/IdentityService.ts",
+        "src/components/vault/DeviceName.tsx",
+        "src/components/vault/VaultIdentitySection.tsx",
+        "src/pages-modules/multiplayer/useDeviceSignIn.ts",
+        "src/pages/api/multiplayer/auth/token.ts",
+        "src/pages/api/vault/identity/**",
+        "src/stores/useIdentityStore.ts"
+      ],
+      "specs": ["e2e/device-identity.spec.ts"],
+      "tier": "pr",
+      "notes": "A device that was never used hosts a battle and a co-op campaign without a password; a password stays possible. Runs a second server with a data folder of its own."
+    },
+    {
       "id": "home-door",
       "owner": "C4",
       "paths": [

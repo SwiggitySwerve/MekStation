@@ -1,9 +1,11 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
+import { rejectMissingPassword } from '@/lib/api/passwordNeeded';
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import { applySecurityHeaders } from '@/lib/api/security';
 import { LocalSeatBodySchema } from '@/lib/api/securitySchemas';
+import { getIdentityRepository } from '@/services/vault/IdentityRepository';
 import {
   getLocalSeatCredentialService,
   LocalSeatCredentialError,
@@ -33,12 +35,16 @@ export default async function handler(
     if (body.action === 'mint') {
       const { action: _action, ...input } = body;
       result = await service.mint(input);
-    } else if (body.action === 'provision') {
-      const { action: _action, ...input } = body;
-      result = await service.provision(input);
     } else {
-      const { action: _action, ...input } = body;
-      result = await service.revoke(input);
+      const operator = await getIdentityRepository().getActive();
+      if (operator && rejectMissingPassword(req, res, operator)) return;
+      if (body.action === 'provision') {
+        const { action: _action, ...input } = body;
+        result = await service.provision(input);
+      } else {
+        const { action: _action, ...input } = body;
+        result = await service.revoke(input);
+      }
     }
     res.status(200).json(result);
   } catch (error) {
