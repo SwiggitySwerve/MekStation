@@ -126,7 +126,7 @@ it('explains lost access beside Forget without assuming a matching name is conne
   expect(
     screen.getByRole('button', { name: 'Forget' }),
   ).toHaveAccessibleDescription(
-    /may disconnect\. It must ask again or use a code\. Turn Off disconnects all guests\./,
+    /may disconnect and must ask again or use a code\. Turn Off disconnects all\./,
   );
   expect(screen.getByTestId('home-door-device')).toHaveTextContent(
     'Approved for future lobbies.',
@@ -271,7 +271,7 @@ it('explains that a forgotten device needs host approval to rejoin a running bat
   fireEvent.click(screen.getByText('Remembered Devices'));
   const forget = screen.getByRole('button', { name: 'Forget' });
   expect(forget).toHaveAccessibleDescription(
-    /may disconnect\. It must ask again\. Turn Off Network disconnects all guests\./,
+    /may disconnect and must ask again\. Turn Off Network disconnects all\./,
   );
   expect(forget).not.toHaveAccessibleDescription(/code/);
 });
@@ -381,7 +381,7 @@ it.each([true, false])(
       expect(device).toHaveTextContent('Approved for future lobbies.');
       const forget = within(device).getByRole('button', { name: 'Forget' });
       expect(forget).toHaveAccessibleDescription(
-        /Pat · Browser.*A forgotten device may disconnect/,
+        /Pat · Browser.*Forgotten devices may disconnect/,
       );
       expect(forget).not.toHaveAccessibleDescription(/who is connected/);
     } finally {

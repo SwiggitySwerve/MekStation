@@ -232,8 +232,8 @@ export function HomeDoorDevices({
                 to its device, so Forget does not promise to disconnect it. */}
             <span id={forgetEffect}>
               {inBattle
-                ? 'A forgotten device may disconnect. It must ask again. Turn Off Network disconnects all guests.'
-                : 'A forgotten device may disconnect. It must ask again or use a code. Turn Off disconnects all guests.'}
+                ? 'Forgotten devices may disconnect and must ask again. Turn Off Network disconnects all.'
+                : 'Forgotten devices may disconnect and must ask again or use a code. Turn Off disconnects all.'}
             </span>
           </p>
           {numbers.some(Boolean) && (
