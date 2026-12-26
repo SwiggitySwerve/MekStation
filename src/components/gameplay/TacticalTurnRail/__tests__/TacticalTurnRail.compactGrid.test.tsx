@@ -373,6 +373,10 @@ describe('TacticalTurnRail compact unit grid', () => {
     const rail = props({ onInspectDestroyed, onUnitSelect });
     const { rerender } = render(<TacticalTurnRail {...rail} />);
     expect(token('a3')).toBeEnabled();
+    expect(within(token('a3')).getByText('Wreck')).toBeVisible();
+    expect(screen.getByTestId('rail-unit-a3-label-stem')).not.toHaveClass(
+      'line-through',
+    );
     fireEvent.click(token('a3'));
     expect(onInspectDestroyed).toHaveBeenCalledWith('a3');
     expect(onUnitSelect).not.toHaveBeenCalled();
@@ -381,6 +385,7 @@ describe('TacticalTurnRail compact unit grid', () => {
       <TacticalTurnRail {...rail} isHiddenFromViewer={(id) => id === 'a3'} />,
     );
     expect(token('a3')).not.toHaveAttribute('data-status', 'destroyed');
+    expect(within(token('a3')).queryByText('Wreck')).toBeNull();
     fireEvent.click(token('a3'));
     expect(onInspectDestroyed).toHaveBeenCalledTimes(1);
   });

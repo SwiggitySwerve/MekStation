@@ -215,6 +215,7 @@ export function RecordSheetDisplay({
         unitName={unitName}
         designation={designation}
         destroyed={state.destroyed}
+        locations={locations}
         side={side}
       />
 

@@ -333,6 +333,19 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
     const unit = panel.getByRole('button', { name: /Marauder.*Eliminated/ });
     await expect(unit).toHaveAttribute('data-status', 'destroyed');
     await expect(unit).toBeEnabled();
+    await expectReadableRoster(page);
+    await expect(unit.getByText('Wreck', { exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(unit.getByTestId(/-label-stem$/)).toHaveCSS(
+      'text-decoration-line',
+      'none',
+    );
+    expect(
+      await unit.evaluate(
+        (el) => getComputedStyle(el, '::after').borderRightWidth,
+      ),
+    ).not.toBe('0px');
     if (keyboard) await unit.press('Enter');
     else {
       await page.screenshot({
@@ -346,7 +359,23 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
       await expect(panel.getByTestId('record-sheet-unit-name')).toHaveText(
         'Marauder MAD-3R',
       );
-      await expect(panel.getByTestId('record-sheet-destroyed')).toBeVisible();
+      await expect(panel.getByTestId('record-sheet-destroyed')).toBeInViewport({
+        ratio: 1,
+      });
+      await expect(
+        panel.locator('header').getByText('Head Lost'),
+      ).toBeInViewport({ ratio: 1 });
+      const head = panel.getByTestId('location-row-head');
+      await expect(head.locator(':scope > div')).toHaveCSS('opacity', '1');
+      for (const value of ['Head', '0/9', '0/3']) {
+        await expect(head.getByText(value, { exact: true })).toHaveCSS(
+          'text-decoration-line',
+          'none',
+        );
+      }
+      for (const cell of await head.getByRole('cell').all()) {
+        await expect(cell).toHaveCSS('text-decoration-line', 'none');
+      }
       await expect(panel.getByTestId('location-armor-head')).toBeVisible();
       await expect(panel.getByTestId('location-armor-center_torso')).toHaveText(
         '27/35',
@@ -366,9 +395,10 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
       await expect(panel.getByTestId('inspector-damage-band')).toHaveText(
         'Lightly Damaged',
       );
-      await expect(panel.getByTestId('inspector-status-flags')).toContainText(
-        'Destroyed',
-      );
+      await expect(
+        panel.locator('header').getByTestId('inspector-status-flags'),
+      ).toContainText('Destroyed');
+      await expect(panel.getByText('Head Lost')).toHaveCount(0);
       await expect(panel.getByTestId('location-armor-head')).toHaveCount(0);
       await expect(panel.getByTestId('inspector-armor')).toHaveCount(0);
     }
@@ -397,7 +427,11 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
   for (const width of [460, 568, 520, 390]) {
     await guest.setViewportSize({ width, height: width === 390 ? 844 : 320 });
     const review = guest.getByRole('button', { name: 'Review 2 shots' });
+    await expect(review).toContainText('Shots');
     await review.tap();
+    await expect(
+      guest.getByRole('button', { name: 'Close Shots' }),
+    ).toContainText('Close Shots');
     const shots = guest.getByRole('region', { name: 'Shooting Results' });
     for (const first of [true, false]) {
       await expect(shots).toContainText(
@@ -416,7 +450,7 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
         .tap({ timeout: 3500 });
     }
     await expect(shots).toContainText(/1 of 2/);
-    await review.tap();
+    await guest.getByRole('button', { name: 'Close Shots' }).tap();
     await expect(shots).toBeHidden();
     await expect(
       guest.getByRole('link', { name: 'Watch Replay' }),
@@ -449,7 +483,7 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
     guest.getByRole('region', { name: 'Shooting Results' }),
   ).toContainText('2 of 2');
   await guest.screenshot({ path: info.outputPath('narrow-shot.png') });
-  await review.tap();
+  await guest.getByRole('button', { name: 'Close Shots' }).tap();
   await replay.tap({ trial: true });
   await expectClearUnitNames(guest);
   await guest.screenshot({ path: info.outputPath('narrow-result.png') });

@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { useBattleSurface } from './compactBattle/BattleSurface';
 import {
   locationGrid,
   SHEET_DAMAGE_CHIP,
@@ -49,6 +50,8 @@ export function LocationStatusRow({
   noRearColumn = false,
   damageHitCount = 0,
 }: LocationStatusRowProps): React.ReactElement {
+  const finished = useBattleSurface()?.finished;
+  const strike = destroyed && !finished;
   const hasStructure = structure !== undefined && maxStructure !== undefined;
 
   return (
@@ -58,14 +61,14 @@ export function LocationStatusRow({
       data-testid={`location-row-${location}`}
     >
       <div
-        className={`${locationGrid(!noRearColumn, hasStructure)} ${destroyed ? 'opacity-60 [&>[role=cell]]:line-through' : ''}`}
+        className={`${locationGrid(!noRearColumn, hasStructure)} ${strike ? 'opacity-60 [&>[role=cell]]:line-through' : ''}`}
       >
         <span
           role="rowheader"
           className={`flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[13px] font-medium ${SHEET_TONE.text}`}
         >
           <span
-            className={`min-w-0 break-words ${destroyed ? 'line-through' : ''}`}
+            className={`min-w-0 break-words ${strike ? 'line-through' : ''}`}
           >
             {label}
           </span>

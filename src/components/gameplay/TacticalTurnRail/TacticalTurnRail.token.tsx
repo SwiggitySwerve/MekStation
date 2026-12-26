@@ -1,9 +1,9 @@
 /**
  * RailToken — one selectable cell in the battle header's compact unit grid.
  *
- * A cell shows only the unit's short unique name. Availability is encoded by
- * fill (filled = can still act, hollow with a checked square = acted, dashed
- * = cannot act); the status words live in the accessible name and tooltip.
+ * A cell shows the unit's short unique name and marks inspectable wrecks.
+ * Filled cells can still act, hollow checked cells have acted and dashed
+ * cells cannot act. The accessible name and tooltip include the status.
  * Active (inset force ring, live dot, `aria-current`), selected (amber
  * outline, `aria-pressed`) and keyboard focus (strong outline) stay distinct.
  *
@@ -119,7 +119,35 @@ export function RailToken({
       : unit.name;
   const player = unit.playedBy ? ', played by the computer' : '';
   const accessibleName = `${identity}${player} — ${statusLabel}`;
-  const strike = unit.status === 'destroyed' ? 'line-through' : '';
+  const wreck = isInteractive && unit.status === 'destroyed';
+  const strike =
+    !isInteractive && unit.status === 'destroyed' ? 'line-through' : '';
+
+  // Keep catalog slugs out of visible names (DC-07).
+  const shortLabel = (
+    <span
+      className="flex min-w-0 flex-1"
+      data-testid={`rail-unit-${unit.id}-label`}
+      aria-hidden="true"
+    >
+      <span
+        className={`min-w-0 truncate ${strike}`}
+        data-testid={`rail-unit-${unit.id}-label-stem`}
+      >
+        {label.stem}
+      </span>
+      {/* Ordinals tell duplicates apart, so only the stem may shrink. */}
+      {label.suffix && (
+        <span
+          className={`flex-shrink-0 whitespace-pre ${strike}`}
+          data-testid={`rail-unit-${unit.id}-label-suffix`}
+        >
+          {' '}
+          {label.suffix}
+        </span>
+      )}
+    </span>
+  );
 
   return (
     <button
@@ -155,34 +183,29 @@ export function RailToken({
       aria-current={isActive ? 'true' : undefined}
       aria-pressed={isSelected ? 'true' : 'false'}
     >
-      <StatusMark
-        unit={unit}
-        tone={tone}
-        pulse={isActive && shellMode === 'combat'}
-      />
-      {/* Short label only — the raw catalog slug was an identifier leak (DC-07). */}
-      <span
-        className="flex min-w-0 flex-1"
-        data-testid={`rail-unit-${unit.id}-label`}
-        aria-hidden="true"
-      >
+      {!wreck && (
+        <StatusMark
+          unit={unit}
+          tone={tone}
+          pulse={isActive && shellMode === 'combat'}
+        />
+      )}
+      {wreck ? (
         <span
-          className={`min-w-0 truncate ${strike}`}
-          data-testid={`rail-unit-${unit.id}-label-stem`}
+          className="flex min-w-0 flex-1 flex-col gap-0.5"
+          data-testid={`rail-unit-${unit.id}-wreck`}
         >
-          {label.stem}
-        </span>
-        {/* Ordinals tell duplicates apart, so only the stem may shrink. */}
-        {label.suffix && (
+          {shortLabel}
           <span
-            className={`flex-shrink-0 whitespace-pre ${strike}`}
-            data-testid={`rail-unit-${unit.id}-label-suffix`}
+            aria-hidden="true"
+            className="bg-tactical-danger/15 text-tactical-danger self-start rounded-sm px-1.5 text-xs font-semibold"
           >
-            {' '}
-            {label.suffix}
+            Wreck
           </span>
-        )}
-      </span>
+        </span>
+      ) : (
+        shortLabel
+      )}
       {unit.playedBy && (
         <span className="flex-shrink-0" aria-hidden="true">
           (AI)

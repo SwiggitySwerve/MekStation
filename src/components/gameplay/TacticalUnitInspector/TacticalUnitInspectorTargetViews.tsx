@@ -2,6 +2,7 @@ import React from 'react';
 
 import type { TargetProjection } from './TacticalUnitInspectorViewPrimitives';
 
+import { useBattleSurface } from '../compactBattle/BattleSurface';
 import {
   InfoRow,
   StatusFlags,
@@ -27,17 +28,22 @@ const TARGET_BAND_COLOR: Record<string, string> = {
 
 function TargetHeader({
   projection,
+  loss,
 }: {
+  readonly loss: boolean;
   readonly projection: TargetProjection;
 }): React.ReactElement {
   return (
-    <div className="border-tactical-opposing/40 border-b pb-2">
+    <header className="border-tactical-opposing/40 border-b pb-2">
       <span className="sr-only">Opposing unit:</span>
-      <div
-        className="text-tactical-opposing text-sm font-semibold"
-        data-testid="inspector-unit-name"
-      >
-        {projection.name}
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <div
+          className="text-tactical-opposing text-sm font-semibold"
+          data-testid="inspector-unit-name"
+        >
+          {projection.name}
+        </div>
+        {loss && <TargetStatusFlags projection={projection} />}
       </div>
       {projection.chassis !== null && (
         <div
@@ -52,7 +58,7 @@ function TargetHeader({
           Rough intel
         </div>
       )}
-    </div>
+    </header>
   );
 }
 
@@ -152,9 +158,14 @@ export function TargetView({
   /** What a taser still does to it, if the viewer may know. */
   readonly shockSigns?: React.ReactNode;
 }): React.ReactElement {
+  const loss = !!useBattleSurface()?.finished && projection.destroyed;
   return (
-    <div className="flex flex-col gap-2 p-3" data-testid="inspector-target">
-      <TargetHeader projection={projection} />
+    <div
+      className="flex flex-col gap-2 p-3"
+      data-testid="inspector-target"
+      data-loss={loss || undefined}
+    >
+      <TargetHeader projection={projection} loss={loss} />
       {shockSigns}
       <DamageBandRow projection={projection} smallUnit={!!smallUnit} />
       {smallUnit ? (
@@ -162,7 +173,7 @@ export function TargetView({
       ) : (
         <TargetExactFields projection={projection} />
       )}
-      <TargetStatusFlags projection={projection} />
+      {!loss && <TargetStatusFlags projection={projection} />}
       {statusLines.length > 0 && (
         <p className="text-xs font-medium" data-testid="inspector-swarm">
           {statusLines.join(' · ')}

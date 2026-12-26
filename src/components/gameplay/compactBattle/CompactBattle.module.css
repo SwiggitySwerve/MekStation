@@ -1172,6 +1172,12 @@ section.panel[data-battle-panel='orders'] {
   background: var(--tool-glass);
   backdrop-filter: blur(5px);
 }
+.battle[data-finished] .controls .row.bottom .review {
+  width: auto;
+  padding-inline: 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
 .controls .bottom .review {
   min-height: 44px;
   border-radius: 22px;
@@ -1502,6 +1508,22 @@ section.panel[data-battle-panel='roster'] {
 .sheetIdentity b[data-side='player'] {
   color: var(--tactical-allied);
 }
+/* A wreck may have most of its armor. Name the loss first and keep
+   the remaining armor estimate neutral, even when the band is green. */
+.panel [data-loss] [data-testid='inspector-unit-name'] {
+  font-size: 16px;
+}
+.panel [data-loss] [data-testid='inspector-status-flags'] > :first-child,
+.battle[data-finished] .panel [data-testid='record-sheet-destroyed'] {
+  color: var(--tactical-danger);
+  background: color-mix(in srgb, var(--tactical-danger) 12%, transparent);
+  border-color: color-mix(in srgb, var(--tactical-danger) 45%, transparent);
+  font-size: 12px;
+  font-weight: 650;
+}
+.panel [data-loss] [data-testid='inspector-damage-band'] {
+  color: var(--tactical-text);
+}
 .battle[data-finished] .panel [data-testid='record-sheet'] {
   overflow: visible;
 }
@@ -1620,7 +1642,7 @@ section.panel[data-battle-panel='roster'] {
   background: transparent;
   font-size: 13px !important;
 }
-.battle[data-finished] .roster [data-force-tone] > [data-testid$='-label'] {
+.battle[data-finished] .roster [data-force-tone] [data-testid$='-label'] {
   font-size: 14px;
   font-weight: 600;
 }

@@ -6,6 +6,8 @@ import React from 'react';
 
 import { GameSide } from '@/types/gameplay';
 
+import type { RecordSheetLocationProjection } from './recordSheetLiveFacts';
+
 import { useBattleSides } from './battleSidesContext';
 import { useBattleSurface } from './compactBattle/BattleSurface';
 import {
@@ -30,13 +32,26 @@ export function RecordSheetHeader({
   unitName,
   designation,
   destroyed,
+  locations,
   side,
 }: {
   readonly unitName: string;
   readonly designation: string;
   readonly destroyed: boolean;
+  readonly locations: RecordSheetLocationProjection;
   readonly side: GameSide | undefined;
 }): React.ReactElement {
+  const loss = !!useBattleSurface()?.finished && destroyed;
+  // List known losses without inferring which one destroyed the unit.
+  const lost =
+    loss && locations.status === 'available'
+      ? locations.rows.filter((row) => row.destroyed).map((row) => row.label)
+      : [];
+  const status = destroyed && (
+    <span className={SHEET_DAMAGE_CHIP} data-testid="record-sheet-destroyed">
+      DESTROYED
+    </span>
+  );
   const designationDuplicatesName =
     toIdentitySlug(designation) === toIdentitySlug(unitName);
   return (
@@ -51,17 +66,16 @@ export function RecordSheetHeader({
         {(side || destroyed) && (
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 pt-0.5">
             {side && <SideBadge side={side} />}
-            {destroyed && (
-              <span
-                className={SHEET_DAMAGE_CHIP}
-                data-testid="record-sheet-destroyed"
-              >
-                DESTROYED
-              </span>
-            )}
+            {!loss && status}
           </div>
         )}
       </div>
+      {loss && (
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
+          {status}
+          {lost.length > 0 && <span>{lost.join(', ')} Lost</span>}
+        </div>
+      )}
       {!designationDuplicatesName && (
         <div
           className={`mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs ${SHEET_TONE.muted}`}
