@@ -2145,19 +2145,15 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
       expect(screen.getByTestId('coop-launch-battle')).toHaveTextContent(
         'If Refused',
       );
-      expect(
-        screen.getByText('In open play,').closest('p'),
-      ).not.toHaveTextContent(/nobody can rewind/i);
+      expect(forces).toHaveTextContent(
+        'The host cannot rewind while deployed, even in open play.',
+      );
+      expect(forces).not.toHaveTextContent(
+        /game master|custom objective|host can rewind/i,
+      );
       expect(
         screen.getByText('With hidden information,').closest('p'),
-      ).toHaveTextContent(/nobody can rewind/i);
-      expect(forces).not.toHaveTextContent(/game master|custom objective/i);
-      expect(forces).toHaveTextContent(
-        /in open play, only the host can rewind/i,
-      );
-      expect(forces).toHaveTextContent(
-        /with hidden information, the app referees.*only the rules reveal units.*nobody can rewind/i,
-      );
+      ).toHaveTextContent(/the app referees.*only the rules reveal units/i);
       expect(forces).toHaveTextContent(/the rules decide the result/i);
 
       await act(async () =>
@@ -2178,7 +2174,7 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
         /with hidden information.*host can reveal units/i,
       );
       expect(forces).toHaveTextContent(/the rules decide the result/i);
-      expect(forces).not.toHaveTextContent(/app referees|nobody can rewind/i);
+      expect(forces).not.toHaveTextContent(/app referees|cannot rewind/i);
       expect(screen.queryByTestId('mission-force-pid-gm-1')).toBeNull();
       expect(screen.queryByTestId('coop-mission-hidden')).toBeNull();
     } finally {
