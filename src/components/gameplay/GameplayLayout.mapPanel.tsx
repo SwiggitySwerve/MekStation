@@ -51,6 +51,7 @@ import {
   useMoveOriginWitness,
   withholdUnmarkedFogTokens,
 } from './fogVisibility';
+import { FoundNotice } from './FoundNotice';
 import { HitChancePanel, MapOverlayChildren } from './GameplayLayout.sections';
 import { ArrivalHexLayer } from './HexMapDisplay/ArrivalHexLayer';
 import { HexMapDisplay } from './HexMapDisplay/HexMapDisplay';
@@ -520,6 +521,13 @@ export function GameplayMapPanel({
         >
           {view3d.notice}
         </div>
+      )}
+      {session.currentState.fogView && !watching && (
+        <FoundNotice
+          key={`${session.id}:${playerSide}`}
+          contacts={session.currentState.fogView.contacts}
+          tokens={mapTokens}
+        />
       )}
       {session.currentState.fogView && (
         <RevealNotice
