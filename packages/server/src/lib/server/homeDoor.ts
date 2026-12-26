@@ -73,6 +73,7 @@ import {
   rememberHomeBattle,
 } from './homeDoorResume';
 import { refuseUpgrade, tokenScope, upgradeGuest } from './homeDoorSocket';
+import { WELCOME_PATH } from './homeDoorWelcome';
 
 export type { IHomeDoor } from './homeDoorRegistry';
 
@@ -165,7 +166,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     if (isGet && target && linkFromHome(at, req)) {
       if (target.path.startsWith('/design/'))
         return answerDesign(shelf, res, target);
-      if (target.path === '/door/enter') return enter(seats, res, target.query);
+      if (target.path === WELCOME_PATH) return enter(seats, res, target.query);
       // A scanner can open the form from outside the site. It cannot
       // use this exception to read a session or choose a different game.
       if (entry?.code && !fromHome(at, req)) {

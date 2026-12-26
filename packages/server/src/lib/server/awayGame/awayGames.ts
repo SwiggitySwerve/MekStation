@@ -316,7 +316,7 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
       const door =
         followed.get(matchId)?.door ??
         connect({ host: row.host, port: row.port, sessions: [row.session] });
-      const reply = await door.wayIn();
+      const reply = await door.wayIn(matchId);
       return reply.kind === 'answer'
         ? { ok: true, value: reply.value }
         : refuse(reply.message);

@@ -22,6 +22,7 @@ import {
 } from './homeDoorPages';
 import { mayEnterGame } from './homeDoorPlayers';
 import { confirmedBattlePage, type IDoorGame } from './homeDoorPolicy';
+import { readWelcome } from './homeDoorWelcome';
 
 const TOO_MANY_TRIES = 'Too many wrong codes were tried.';
 
@@ -165,11 +166,27 @@ export function enter(
   res: ServerResponse,
   query: string,
 ): void {
-  const pass = /^\?pass=([\w-]{43})$/.exec(query)?.[1];
-  const session = pass && seats?.guests.redeem(pass);
-  // A used or expired pass cannot tell us which game the friend chose.
-  if (!session || !seats)
-    return writeBookmarkChoice(res, homeEntry(seats?.game.matchId), 403);
-  res.setHeader('Set-Cookie', seatCookies(seats.game, session));
-  writeWayIn(res, confirmedBattlePage(seats.game));
+  const link = readWelcome(query);
+  const choose = () =>
+    writeBookmarkChoice(
+      res,
+      homeEntry(seats?.game.matchId ?? link?.matchId),
+      403,
+    );
+  if (!seats || !link || (link.matchId && link.matchId !== seats.game.matchId))
+    return choose();
+  const { game, guests } = seats;
+  const session = guests.redeem(link.pass);
+  // Without a selection, a spent link cannot tell us which game to retry.
+  if (!session && !link.matchId) return choose();
+  if (!session)
+    return writeEntryPage(
+      res,
+      403,
+      'That link does not work any more. Open the game from your MekStation again, or type the code.',
+      '',
+      game.matchId,
+    );
+  res.setHeader('Set-Cookie', seatCookies(game, session));
+  writeWayIn(res, confirmedBattlePage(game));
 }
