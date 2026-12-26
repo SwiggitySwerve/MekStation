@@ -12,7 +12,10 @@ import type {
 import type { IContract } from '@/types/campaign/Mission';
 
 import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
-import { fieldedUnitTable } from '@/lib/campaign/factionUnitTables';
+import {
+  fieldedUnitTable,
+  fieldedVehicleTable,
+} from '@/lib/campaign/factionUnitTables';
 import {
   readCampaign,
   saveCampaign,
@@ -240,7 +243,9 @@ it('sizes the enemy without the units that arrive later', async () => {
     const enemies = [...units.values()].filter(
       ({ side }) => side === GameSide.Opponent,
     );
-    const table = fieldedUnitTable('Kurita', 3025).entries;
+    const table = [fieldedUnitTable, fieldedVehicleTable].flatMap(
+      (of) => of('Kurita', 3025).entries,
+    );
     await fixture!.close();
     fixture = undefined;
     return enemies.reduce(
