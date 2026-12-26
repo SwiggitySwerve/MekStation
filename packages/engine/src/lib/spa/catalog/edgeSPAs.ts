@@ -1,5 +1,5 @@
 /**
- * Edge triggers — reroll abilities for specific failure types (13).
+ * Edge triggers — reroll abilities for specific failure types (15).
  * Source: MegaMek OptionsConstants.java — edge trigger block.
  */
 
@@ -44,16 +44,29 @@ export const EDGE_SPAS: readonly ISPADefinition[] = [
     description: 'Reroll the attack roll that blows up a RISC pulse module.',
   }),
   edge({
+    id: 'edge_when_eject_fails',
+    displayName: 'Edge: Failed Ejection',
+    description: 'Reroll a failed ejection roll.',
+  }),
+  edge({
+    id: 'edge_when_breach',
+    displayName: 'Edge: Hull Breach',
+    description: 'Reroll a roll that breaches the hull.',
+  }),
+  edge({
+    id: 'edge_when_fire',
+    displayName: 'Edge: Burning Hex',
+    description: 'Reroll a failed roll to come through a fire unharmed.',
+  }),
+  edge({
     id: 'edge_when_aero_alt_loss',
-    missingSystem: 'aircraft_maneuvers',
     displayName: 'Edge: Aero Altitude Loss',
-    description: 'Reroll an atmospheric altitude-loss check.',
+    description: 'Reroll an altitude loss that would crash the aircraft.',
   }),
   edge({
     id: 'edge_when_aero_explosion',
-    missingSystem: 'aircraft_criticals',
     displayName: 'Edge: Aero Critical Explosion',
-    description: 'Reroll an aero critical explosion.',
+    description: 'Reroll an explosion of fuel or a gun aboard an aircraft.',
   }),
   edge({
     id: 'edge_when_aero_ko',
@@ -62,9 +75,8 @@ export const EDGE_SPAS: readonly ISPADefinition[] = [
   }),
   edge({
     id: 'edge_when_aero_lucky_crit',
-    missingSystem: 'aircraft_criticals',
     displayName: 'Edge: Aero Lucky Crit',
-    description: 'Reroll an aerospace crit triggered by a natural 12.',
+    description: 'Avoid the critical hits of an attack roll of 12.',
   }),
   edge({
     id: 'edge_when_aero_nuke_crit',

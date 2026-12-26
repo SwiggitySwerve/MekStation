@@ -2,9 +2,8 @@
  * Journal publication recovery: a command the store committed while the
  * combat journal mirror was unavailable.
  *
- * Split from ServerMatchHost.generationRecovery.test.ts. The client,
- * host, GM rewind commit, restart recovery and both SQLite files are
- * real; only the sockets are in-process, and the outage is the store's
+ * The client, host, GM rewind commit, restart recovery and both SQLite files
+ * are real; only the sockets are in-process, and the outage is the store's
  * capability database reporting itself unavailable. Every case runs with
  * combat journal authority enabled and asserts that:
  *
@@ -49,6 +48,7 @@ import {
   WARM_RECONNECT_GM,
   WARM_RECONNECT_GUEST,
   WARM_RECONNECT_MATCH_ID,
+  seatHost,
 } from './warmReconnectMatch.test-helpers';
 import { journalRevision } from './warmReconnectStorage.test-helpers';
 
@@ -70,7 +70,6 @@ installWarmReconnectEnvironment();
 
 jest.setTimeout(60000);
 
-// Same describe title as before the split, so full test names are unchanged.
 describe('ServerMatchHost stream generation across rewinds', () => {
   it.each([false, true])(
     'retains a committed order on the live client until the journal returns (replacement = %s)',
@@ -280,7 +279,7 @@ describe('ServerMatchHost stream generation across rewinds', () => {
         intent: { kind: 'Concede', side: 'player' },
         expectedHead: {
           streamGeneration,
-          deliveryCursor: host.viewerDeliveryIssuedForTests(GM) - 1,
+          deliveryCursor: host.viewerIssued(GM) - 1,
         },
       } as const;
       const offline = jest
@@ -404,6 +403,7 @@ describe('ServerMatchHost stream generation across rewinds', () => {
         expect(recovered.failed).toEqual([]);
         const next = recovered.hosts.get(MATCH_ID);
         if (!next) throw new Error('Recovery built no host');
+        seatHost(next);
         expect(next.servedBranchId()).toBe(branch);
         expect(await reopened.getEvents(MATCH_ID)).toEqual(committed);
         expect(await counts(reopened, next)).toEqual(

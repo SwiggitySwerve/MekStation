@@ -6,23 +6,17 @@
 import type Database from 'better-sqlite3';
 
 import { encounterTransitionError } from '@/services/encounter/EncounterLifecycle';
+import { tableExists } from '@/services/persistence/sqliteSchema';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
 
 import { rowToEncounter } from './EncounterRepository.helpers';
 import { writeEncounterStatus } from './encounterStatusWrite';
-
-export const HOSTED_ENCOUNTER_LINKS_TABLE = 'hosted_encounter_links';
+import { HOSTED_ENCOUNTER_LINKS_TABLE } from './hostedEncounterLinkTable';
 
 export type HostedEncounterCompletion =
   | 'unlinked'
   | 'completed'
   | 'already-completed';
-
-export function tableExists(db: Database.Database, name: string): boolean {
-  return !!db
-    .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")
-    .get(name);
-}
 
 export function readHostedEncounterRow(
   db: Database.Database,
@@ -33,28 +27,6 @@ export function readHostedEncounterRow(
     .prepare('SELECT * FROM encounters WHERE id = ?')
     .get(encounterId) as Parameters<typeof rowToEncounter>[0] | undefined;
   return row ? rowToEncounter(row) : null;
-}
-
-/**
- * Match ids whose linked encounter this match has not completed, oldest link
- * first. Boot repair reads these; it never writes without terminal evidence.
- */
-export function listUnfinishedHostedEncounterMatchIds(
-  db: Database.Database,
-): readonly string[] {
-  if (!tableExists(db, HOSTED_ENCOUNTER_LINKS_TABLE)) return [];
-  const rows = db
-    .prepare(
-      `SELECT link.match_id AS matchId
-         FROM ${HOSTED_ENCOUNTER_LINKS_TABLE} AS link
-         LEFT JOIN encounters AS encounter ON encounter.id = link.encounter_id
-        WHERE encounter.id IS NULL
-           OR encounter.status <> ?
-           OR encounter.game_session_id IS NOT link.match_id
-        ORDER BY link.linked_at, link.match_id`,
-    )
-    .all(EncounterStatus.Completed) as { matchId: string }[];
-  return rows.map((row) => row.matchId);
 }
 
 /** The encounter a hosted match is linked to, if any. */

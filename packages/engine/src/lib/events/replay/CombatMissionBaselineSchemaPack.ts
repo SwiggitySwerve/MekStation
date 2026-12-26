@@ -1,6 +1,5 @@
 /**
- * Combat terrain, mission, morale, and withdrawal baseline schema pack
- * (replay-safety PR 9B).
+ * Combat terrain, mission, morale, and withdrawal baseline schema pack.
  *
  * Strict concrete v1 payload schemas for the thirteen discriminants the
  * frozen schema-pack-inventory row assigns to this pack:
@@ -22,16 +21,16 @@
  * objects; the tightest honest bound for an arbitrary-JSON field.
  * `domain` mirrors the interface's OPEN string union
  * (`CommandScreenDomain` ends in `(string & {})`), so it is a string.
- *
- * Not wired to production replay until the task-11 composition proof.
  */
 
 import { z } from 'zod';
 
 import { GameEventType, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
+import { Facing } from '@/types/gameplay/HexGridInterfaces';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
+import { baselinePack, combatBaselineSchemaId } from './baselinePack';
 import {
   hexCoordinateSchema,
   representedMinefieldStateSchema,
@@ -43,12 +42,19 @@ export type CombatMissionEventType =
   | GameEventType.TerrainChanged
   | GameEventType.MinefieldChanged
   | GameEventType.EmpMinefieldEffectApplied
+  | GameEventType.UnitShocked
   | GameEventType.RetreatTriggered
   | GameEventType.UnitRetreated
+  | GameEventType.ArrivalHexChosen
+  | GameEventType.UnitArrived
+  | GameEventType.UnitBoarded
+  | GameEventType.UnitGotOff
   | GameEventType.UnitEjected
   | GameEventType.ObjectiveCaptured
   | GameEventType.ObjectiveLost
   | GameEventType.ObjectiveProgress
+  | GameEventType.VictoryPointsScored
+  | GameEventType.VictoryProposalChanged
   | GameEventType.MoraleShifted
   | GameEventType.WithdrawalDeclared
   | GameEventType.ForcedWithdrawalTriggered;
@@ -172,10 +178,15 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
         'battlefield_wreckage',
         'damageable_cover_hit',
         'weapons_fire',
+        'ice_broken',
+        'fire',
+        'smoke',
+        'melted',
       ]),
       sourceEventId: z.string().optional(),
       sourceUnitId: z.string().optional(),
       optionalRule: z.string().optional(),
+      windDirection: finiteNumber.optional(),
     })
     .strict(),
   [GameEventType.MinefieldChanged]: z
@@ -199,6 +210,7 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
       reason: z
         .enum([
           'scenario_setup',
+          'laid',
           'movement_detonation',
           'detection',
           'clearing',
@@ -225,11 +237,36 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
       source: z.literal('minefield'),
     })
     .strict(),
+  [GameEventType.UnitShocked]: z
+    .object({
+      unitId: z.string(),
+      sourceUnitId: z.string(),
+      source: z.enum(['mech-taser', 'battle-armor-taser', 'discharge-armor']),
+      roll: finiteNumber,
+      modifier: finiteNumber.optional(),
+      effect: z.enum([
+        'none',
+        'interference',
+        'shutdown',
+        'trooper-lost',
+        'feedback',
+      ]),
+      turns: finiteNumber.optional(),
+      penalty: finiteNumber.optional(),
+      heat: z.literal(true).optional(),
+      location: z.string().optional(),
+    })
+    .strict(),
   [GameEventType.RetreatTriggered]: z
     .object({
       unitId: z.string(),
       edge: mapEdgeSchema,
-      reason: z.enum(['structural_threshold', 'vital_crit']),
+      reason: z.enum([
+        'crippled',
+        'air_support_over',
+        'structural_threshold',
+        'vital_crit',
+      ]),
     })
     .strict(),
   [GameEventType.UnitRetreated]: z
@@ -239,11 +276,55 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
       turn: finiteNumber,
     })
     .strict(),
+  [GameEventType.ArrivalHexChosen]: z
+    .object({
+      unitId: z.string(),
+      hex: hexCoordinateSchema.nullable(),
+      taken: z.literal(true).optional(),
+    })
+    .strict(),
+  [GameEventType.UnitArrived]: z
+    .object({
+      unitId: z.string(),
+      position: hexCoordinateSchema,
+      facing: z.nativeEnum(Facing),
+      turn: finiteNumber,
+    })
+    .strict(),
+  [GameEventType.UnitBoarded]: z
+    .object({
+      unitId: z.string(),
+      carrierId: z.string(),
+      room: z.number().int().nonnegative(),
+      space: finiteNumber,
+      turn: finiteNumber,
+    })
+    .strict(),
+  [GameEventType.UnitGotOff]: z
+    .object({
+      unitId: z.string(),
+      carrierId: z.string(),
+      position: hexCoordinateSchema,
+      facing: z.nativeEnum(Facing),
+      turn: finiteNumber,
+      escapeRoll: finiteNumber.optional(),
+    })
+    .strict(),
   [GameEventType.UnitEjected]: z
     .object({
       unitId: z.string(),
       turn: finiteNumber,
-      reason: z.enum(['player_declared', 'forced', 'pilot_survival']),
+      reason: z.enum([
+        'player_declared',
+        'automatic',
+        'forced',
+        'pilot_survival',
+      ]),
+      targetNumber: finiteNumber.optional(),
+      roll: finiteNumber.optional(),
+      edgeTrigger: z.string().optional(),
+      edgePointsRemaining: finiteNumber.optional(),
+      edgeSupersededRoll: finiteNumber.optional(),
     })
     .strict(),
   [GameEventType.ObjectiveCaptured]: z
@@ -270,6 +351,19 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
       holdProgress: finiteNumber,
       holdTurnsRequired: finiteNumber,
       turn: finiteNumber,
+    })
+    .strict(),
+  [GameEventType.VictoryPointsScored]: z
+    .object({
+      side: z.nativeEnum(GameSide),
+      points: finiteNumber,
+      turn: finiteNumber,
+    })
+    .strict(),
+  [GameEventType.VictoryProposalChanged]: z
+    .object({
+      by: z.nativeEnum(GameSide),
+      winner: z.enum(['player', 'opponent', 'draw']).nullable(),
     })
     .strict(),
   [GameEventType.MoraleShifted]: z
@@ -307,24 +401,4 @@ export const COMBAT_MISSION_EVENT_TYPES: readonly GameEventType[] =
  * v1, ready for composition into a `ReplaySchemaRegistry`.
  */
 export const COMBAT_MISSION_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =
-  Object.freeze(
-    (
-      Object.entries(COMBAT_MISSION_PAYLOAD_SCHEMAS) as readonly [
-        GameEventType,
-        z.ZodType,
-      ][]
-    ).map(([eventType, schema]) =>
-      Object.freeze({
-        eventType,
-        targetSchemaVersion: 1,
-        schemas: [
-          {
-            schemaVersion: 1,
-            schemaId: `combat.${eventType}.v1`,
-            parse: (payload: unknown) => schema.parse(payload),
-          },
-        ],
-        transitions: [],
-      }),
-    ),
-  );
+  baselinePack(COMBAT_MISSION_PAYLOAD_SCHEMAS, combatBaselineSchemaId);

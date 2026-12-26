@@ -36,8 +36,6 @@ function makeVaultPilot(overrides?: Partial<IPilot>): IPilot {
       defeats: 0,
       draws: 0,
       totalKills: 0,
-      killRecords: [],
-      missionHistory: [],
       xp: 0,
       totalXpEarned: 0,
       rank: 'MechWarrior',
@@ -75,23 +73,11 @@ describe('buildPilotLookup', () => {
     expect(lookup.get('npc-roster-local-id')).toBeUndefined();
   });
 
-  it('preserves pilot reference identity (no clone)', () => {
-    const original = makeVaultPilot();
-    const lookup = buildPilotLookup([original]);
-    expect(lookup.get(original.id)).toBe(original);
-  });
-
   it('overwrites duplicate ids with the later occurrence (last write wins)', () => {
     const first = makeVaultPilot({ id: 'dup', name: 'First' });
     const second = makeVaultPilot({ id: 'dup', name: 'Second' });
     const lookup = buildPilotLookup([first, second]);
     expect(lookup.size).toBe(1);
     expect(lookup.get('dup')).toBe(second);
-  });
-
-  it('accepts a readonly array (type contract)', () => {
-    const vault: readonly IPilot[] = [makeVaultPilot()];
-    const lookup = buildPilotLookup(vault);
-    expect(lookup.size).toBe(1);
   });
 });

@@ -218,6 +218,13 @@ const ECONOMY: readonly ICampaignOptionMeta[] = [
   toggle('payForUnits', 'Pay For Units', 'Buying a unit costs money.'),
   toggle('payForRecruitment', 'Pay For Hiring', 'Hiring a person costs money.'),
   toggle('payForTransport', 'Pay For Travel', 'A journey costs money.'),
+  // One switch for TransportCostCalculations.java and the employer's transport
+  // pay; MekHQ has none for either.
+  toggle(
+    'realJourneyCosts',
+    'Real Journey Costs',
+    'A journey costs what the ships for all units and people cost, often millions. In return, an employer pays for each jump when you sign, by the transport terms. Contracts offered before you turn this on keep the old price.',
+  ),
   // 917-925.
   number(
     'contractBasePayMultiplier',
@@ -248,6 +255,51 @@ const ECONOMY: readonly ICampaignOptionMeta[] = [
     'Contract Salvage Rights',
     'Multiplies the share of the salvage the company keeps. 1 is normal.',
     SHARE,
+  ),
+  // 907.
+  toggle(
+    'useNonNegotiableTerms',
+    'Non-Negotiable Terms',
+    'Employers hold some terms of a new offer fixed, neither raised nor lowered.',
+  ),
+  toggle(
+    'reputationInBargaining',
+    'Reputation In Bargaining',
+    'A good reputation pays for one or two raises on every contract, each on another term.',
+  ),
+  // 941.
+  toggle(
+    'repaySalvageOverage',
+    'Repay Excess Salvage',
+    'At the end of a contract, salvage you have not declined beyond your share is taken out of your funds.',
+  ),
+  // 1053, 1099, 1007, 1027 and 1025.
+  toggle(
+    'useClanSalvageClause',
+    'Clan Salvage Goes To Employer',
+    'Until Tukayyid, an Inner Sphere employer keeps all salvage from a Clan enemy and pays you your share in C-bills.',
+  ),
+  toggle(
+    'restrictPartsByMission',
+    'Contract Changes Part Searches',
+    'While a contract runs, parts are harder to find on raids and invasions and easier on garrison duty.',
+  ),
+  number(
+    'personnelMarketApplicantMultiplier',
+    'Applicant Numbers',
+    'Multiplies how many people apply to the personnel market. 1 is normal.',
+    { min: 0.1, max: 10, step: 0.1 },
+  ),
+  toggle(
+    'variableContractLength',
+    'Varied Contract Lengths',
+    'A new offer runs shorter or longer than is usual for its kind. Turned off, it runs the usual time.',
+  ),
+  number(
+    'contractSearchRadius',
+    'Contract Search Radius',
+    'How many light years around the company new offers are drawn from.',
+    { min: 100, max: 5000, step: 50 },
   ),
 ];
 

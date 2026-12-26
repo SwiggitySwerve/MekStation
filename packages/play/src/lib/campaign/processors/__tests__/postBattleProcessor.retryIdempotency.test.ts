@@ -23,7 +23,7 @@ import type {
 } from '@/utils/gameplay/postBattleReport';
 
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -341,7 +341,7 @@ describe('postBattleProcessor retry idempotency (D-5)', () => {
     expect(day1.events.some((e) => e.type === 'post_battle_apply_failed')).toBe(
       true,
     );
-    expect(day1Campaign.pendingBattleOutcomes ?? [outcome]).toHaveLength(1);
+    expect(day1Campaign.pendingBattleOutcomes).toEqual([outcome]);
     // The failed apply must be side-effect free.
     expect(rosterEntry('unit-A').xp).toBe(0);
 

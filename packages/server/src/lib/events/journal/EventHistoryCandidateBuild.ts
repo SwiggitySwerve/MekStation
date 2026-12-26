@@ -1,6 +1,5 @@
 /**
- * Authorized correction candidate creation (add-authoritative-history-branches
- * task 2.1, candidate half; design D2).
+ * Authorized correction candidate creation.
  *
  * PR 1 shipped branch creation as a CAPABILITY: `createBranch` refuses
  * unless the store was constructed with an `IBranchCreationSeam` that
@@ -48,7 +47,6 @@ import {
   assertSegmentAnchor,
   resolveBranchPath,
 } from '@/lib/events/journal/EventHistoryBranchResolver';
-import { itemAt } from '@/utils/indexed';
 
 import type {
   IEventHistoryCorrectionLease,
@@ -75,8 +73,7 @@ export interface ICandidateBuildRequest
   extends IEventHistoryStreamRef, IHeldCorrectionLease {
   readonly createdAt: string;
   /**
-   * Where to CUT, when that is not where the correction is FENCED
-   * (umbrella 16.2, finding #87).
+   * Where to CUT, when that is not where the correction is FENCED.
    *
    * These were one number, and conflating them made a rewind impossible
    * to express. The lease's expected revision must equal the live head -
@@ -91,12 +88,6 @@ export interface ICandidateBuildRequest
    * lease rather than trusted - see `resolveCandidateBaseRevision`.
    */
   readonly baseRevision?: number;
-}
-
-/** The lease a candidate's reason names. */
-export interface ICandidateLeaseRef {
-  readonly leaseId: string;
-  readonly fencingEpoch: number;
 }
 
 /** The journal event a candidate anchors to. */
@@ -127,20 +118,6 @@ function mintCandidateBranchId(): string {
  */
 function formatCandidateReason(lease: IEventHistoryCorrectionLease): string {
   return `${CANDIDATE_REASON_TAG}:${lease.leaseId}:${lease.fencingEpoch}:${lease.reason}`;
-}
-
-/**
- * Read the lease a candidate names, or null when the branch was not built
- * by a correction (a genesis root, for instance).
- */
-export function readCandidateLeaseRef(
-  branch: IEventHistoryBranch,
-): ICandidateLeaseRef | null {
-  const parts = branch.reason.split(':');
-  if (parts.length < 4 || parts[0] !== CANDIDATE_REASON_TAG) return null;
-  const fencingEpoch = Number(parts[2]);
-  if (!Number.isSafeInteger(fencingEpoch) || fencingEpoch < 1) return null;
-  return Object.freeze({ leaseId: itemAt(parts, 1), fencingEpoch });
 }
 
 /**
@@ -204,8 +181,32 @@ export function createCorrectionCandidateBranch(
 }
 
 /**
- * The revision the candidate is cut at, validated against the lease
- * (umbrella 16.2, finding #87).
+ * Block a candidate that is still `building`: its correction refused or
+ * failed, so it is dead. Errors are swallowed and nothing is logged (a
+ * caller may not import the logger, which reads `process.env`), because a
+ * failure to block must not replace the refusal or error the caller is
+ * owed. A later stranded-candidate sweep retries it. The correction paths
+ * call it before they release their lease.
+ */
+export function blockBuildingBranch(
+  branches: Pick<
+    SQLiteEventHistoryBranchStore,
+    'readBranch' | 'transitionBranchStatus'
+  >,
+  stream: IEventHistoryStreamRef,
+  branchId: string,
+): void {
+  try {
+    if (branches.readBranch(stream, branchId)?.status === 'building') {
+      branches.transitionBranchStatus(stream, branchId, 'blocked');
+    }
+  } catch {
+    // Left `building`; the next sweep blocks it.
+  }
+}
+
+/**
+ * The revision the candidate is cut at, validated against the lease.
  *
  * A requested base is never trusted, because the lease is what the caller
  * proved and the base is what the caller asked for. Three refusals, each
@@ -245,8 +246,7 @@ function resolveCandidateBaseRevision(
 }
 
 /**
- * Anchor the candidate's journal head at the base it was cut from
- * (umbrella 16.2, Wave D2 finding #80).
+ * Anchor the candidate's journal head at the base it was cut from.
  *
  * `createBranch` writes `event_history_branches` and nothing else, so
  * before this a candidate had NO `event_journal_stream_heads` row - and

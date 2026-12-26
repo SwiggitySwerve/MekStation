@@ -168,6 +168,22 @@ beforeEach(() => {
 // Tests
 // =============================================================================
 
+it('leads to a free-for-all against the computer', async () => {
+  setupFetchMock({ encounters: [], count: 0, rawForceIds: {} });
+  await renderPage();
+  const link = screen.getByRole('link', { name: 'New Free-for-All' });
+  expect(link).toHaveAttribute('href', '/multiplayer');
+  // jsdom cannot follow a link.
+  link.addEventListener('click', (event) => event.preventDefault());
+  await userEvent.click(link);
+  expect(
+    JSON.parse(sessionStorage.getItem('mekstation.multiplayer.matchDraft')!),
+  ).toMatchObject({
+    layout: 'ffa-4',
+    seats: { 'delta-1': { playedBy: 'computer' } },
+  });
+});
+
 describe('EncountersListPage — broken pills', () => {
   it('renders yellow "Player force missing" pill when rawForceIds says a forceId was stored but hydration came back null', async () => {
     setupFetchMock({
@@ -283,13 +299,6 @@ describe('EncountersListPage — card navigation', () => {
     await screen.findByTestId(`encounter-card-${id}`);
     return screen.getByRole('link', { name: /Linked Encounter/ });
   }
-
-  it('opens the encounter detail page', async () => {
-    expect(await cardLink('enc-1')).toHaveAttribute(
-      'href',
-      '/gameplay/encounters/enc-1',
-    );
-  });
 
   it('escapes an encounter id with path and query characters', async () => {
     expect(await cardLink('enc/1 #a?b')).toHaveAttribute(

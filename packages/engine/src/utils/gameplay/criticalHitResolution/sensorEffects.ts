@@ -1,15 +1,13 @@
 import { CriticalEffectType, type ICriticalEffect } from '@/types/gameplay';
 
-import type { CriticalHitEvent, IComponentDamageState } from './types';
+import type { IComponentDamageState } from './types';
 
 import { LIFE_SUPPORT_DESTRUCTION_THRESHOLD } from './constants';
 
-export function applySensorHit(
-  _unitId: string,
-  _location: string,
-  componentDamage: IComponentDamageState,
-  _events: CriticalHitEvent[],
-): { effect: ICriticalEffect; updatedDamage: IComponentDamageState } {
+export function applySensorHit(componentDamage: IComponentDamageState): {
+  effect: ICriticalEffect;
+  updatedDamage: IComponentDamageState;
+} {
   const newHits = componentDamage.sensorHits + 1;
   const updatedDamage = { ...componentDamage, sensorHits: newHits };
 
@@ -29,12 +27,10 @@ export function applySensorHit(
  * counter and flags `lifeSupportDisabled` on the effect when the
  * destruction threshold is reached.
  */
-export function applyLifeSupportHit(
-  _unitId: string,
-  _location: string,
-  componentDamage: IComponentDamageState,
-  _events: CriticalHitEvent[],
-): { effect: ICriticalEffect; updatedDamage: IComponentDamageState } {
+export function applyLifeSupportHit(componentDamage: IComponentDamageState): {
+  effect: ICriticalEffect;
+  updatedDamage: IComponentDamageState;
+} {
   const newHits = componentDamage.lifeSupport + 1;
   const updatedDamage = { ...componentDamage, lifeSupport: newHits };
   const disabled = newHits >= LIFE_SUPPORT_DESTRUCTION_THRESHOLD;

@@ -17,9 +17,10 @@ const options = {
   ...createDefaultCampaignOptions(),
   priceGroups: { [priceCellId('dropShip', 'clan')]: { multiplier: 2 } },
 };
-const fields = allCampaignOptionSections(options).find(
-  ({ title }) => title === PRICES_TITLE,
-)!.fields;
+const fields = allCampaignOptionSections(
+  options,
+  createDefaultCampaignOptions(),
+).find(({ title }) => title === PRICES_TITLE)!.fields;
 const only = (filters: Partial<IOptionFilters>): string[] | undefined => {
   const view = priceTableView(fields, options, { ...NO_FILTERS, ...filters });
   return view?.only && [...view.only];

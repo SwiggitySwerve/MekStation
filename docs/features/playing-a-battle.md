@@ -22,7 +22,7 @@ Read the log left to right. The acting unit is on the left, the action icon stay
 
 Each weapon gets its own line. **SL**, **ML** and **LL** are small, medium and large lasers. **MG** is a machine gun. A crosshair marks a declaration. When two lines share a step number, either plays the same declaration. Select the step for the full weapon names.
 
-Open **Action details** to see where the damage landed. **LT 7** means seven points of left torso armor. **RA** is the right arm, **LL** is the left leg and **IS** is internal structure. For a jump attack, the swords mark impact and the down arrow marks landing damage. A volley groups hits by unit. Step through individual shots to see the weapon, roll and damage.
+Open **Action Details** to see where the damage landed. **LT 7** means seven points of left torso armor. **RA** is the right arm, **LL** is the left leg and **IS** is internal structure. For a jump attack, the swords mark impact and the down arrow marks landing damage. A volley groups hits by unit. Step through individual shots to see the weapon, roll and damage.
 
 From **Games**, choose **New Game (Demo)** to pilot an Atlas AS7-D against a Hunchback HBK-4G. Roll initiative to start. Reloading starts a fresh duel. The demo leaves your saved games and battle history alone.
 
@@ -84,7 +84,7 @@ The ally arrows sit side by side under the Mech name. Movement options open upwa
 
 ## Turn Order
 
-Each turn runs through initiative, movement, shooting, melee, heat and the end of the turn. When a unit can attack early, an **Early melee** step comes between movement and shooting. A readout names the stage and what to do next.
+Each turn runs through initiative, movement, shooting, melee, heat and the end of the turn. When a unit can attack early, an **Early Melee** step comes between movement and shooting. A readout names the stage and what to do next.
 
 Both sides roll initiative every turn. History shows the dice, any modifiers, who won and which side goes first. A tied total goes to the Player side. The winner chooses **Go first** or **Let the enemy go first**. That order applies to movement and to shooting declarations, and the sides alternate one unit at a time.
 
@@ -96,7 +96,7 @@ The two shaded areas show where you can walk or run. The dark lines show where m
 
 A running turn on pavement can require a piloting roll, even if you only change your final facing there. Review the warning before you lock in the order.
 
-Before you plot anything, **Hold position** keeps the unit where it is with no movement heat. A route, facing change or posture gives you a draft to review before you commit.
+Before you plot anything, **Hold Position** keeps the unit where it is with no movement heat. A route, facing change or posture gives you a draft to review before you commit.
 
 Choose the route arrow at the bottom right to see which speeds fit your route. One chevron means Walk, two mean Run and two pointing up mean Jump. Choose a speed to see MP spent and available, heat, defense and the modifier to your own shots. A triangle opens the piloting checks. The ellipsis opens cost, posture, unit actions and the map key.
 
@@ -122,7 +122,7 @@ Charge and Death From Above are available only in this step. If you pass, the un
 4. Tap **+** to add the next available weapon. To aim several weapons together, tap the current weapon before aiming and pick another. To split fire, select a different weapon and tap a second target. **Undo** removes the most recent assignment.
 5. Check the projected heat and choose **Fire** to send the volley. With no shots assigned, choose the pause icon to **Hold Fire** for this unit. Sides alternate declarations. All declared shots resolve together when shooting locks.
 
-After shooting locks, choose the shot count to open **Shooting results**. It shows the roll and the details visible to you, including the weapon, target, damage, hit location and any unit destroyed. Use **Previous** and **Next** to step through the volley. If shooting ends a local battle, the results screen keeps the final volley. In a hosted match, the round button shows the outcome and the shot count stays on the board until the room closes.
+After shooting locks, choose the shot count to open **Shooting Results**. It shows the roll and the details visible to you, including the weapon, target, damage, hit location and any unit destroyed. Use **Previous** and **Next** to step through the volley. If shooting ends a local battle, the results screen keeps the final volley. In a hosted match, the round button shows the outcome and the shot count stays on the board until the room closes.
 
 ## Melee
 

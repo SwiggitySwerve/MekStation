@@ -1,9 +1,11 @@
 /**
  * `/multiplayer`: join a match, or say what kind of battle to create and go
- * on to its 'Mechs.
+ * on to its units. With hidden information they are chosen in the lobby, so the
+ * match is created here.
  *
  * A player signs in with the vault password, which mints a short-lived token
- * through `/api/multiplayer/auth/token`. It stays in memory only.
+ * through `/api/multiplayer/auth/token`. It stays in memory until a lobby is
+ * opened, which keeps it for this tab.
  * With the password typed, Create and Join sign in by themselves.
  */
 import Link from 'next/link';
@@ -12,10 +14,12 @@ import { useRef, useState } from 'react';
 
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 
+import { AwayGames } from '@/components/multiplayer/AwayGames';
 import { CreateMatchForm } from '@/components/multiplayer/CreateMatchForm';
 import { IdentitySetupLink } from '@/components/multiplayer/IdentitySetupLink';
 import { JoinMatchForm } from '@/components/multiplayer/JoinMatchForm';
 import { MatchBrowser } from '@/components/multiplayer/MatchBrowser';
+import { MatchHistory } from '@/components/multiplayer/MatchHistory';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { AppIcon, Button, Card, Input } from '@/components/ui';
 import {
@@ -23,19 +27,21 @@ import {
   useMatchDraft,
 } from '@/lib/multiplayer/client/matchDraft';
 import { mintToken } from '@/lib/multiplayer/client/playerToken';
+import { createMatch } from '@/pages-modules/multiplayer/createMatch';
+import {
+  clearMultiplayerTokenCredential,
+  readMultiplayerMatchId,
+  storeMultiplayerToken,
+} from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
+import { hidesInformation } from '@/utils/gameplay/hiddenInformation';
+import { readJson, sendRequest } from '@/utils/loadJson';
 
 // =============================================================================
 // Types
 // =============================================================================
 
 type Step = 'auth' | 'create' | 'join';
-
-interface IInviteResponse {
-  readonly matchId: string;
-  readonly status: string;
-  readonly layout?: string;
-}
 
 // =============================================================================
 // Page
@@ -47,6 +53,8 @@ export default function MultiplayerHubPage(): React.ReactElement {
   const draft = useMatchDraft();
   const [password, setPassword] = useState<string>('');
   const passwordField = useRef<HTMLInputElement>(null);
+  /** The path of the lobby that is opening, if any. */
+  const openingLobby = useRef<string | null>(null);
   const [busy, setBusy] = useState<Step | null>(null);
   const [failure, setFailure] = useState<{
     readonly step: Step;
@@ -88,13 +96,51 @@ export default function MultiplayerHubPage(): React.ReactElement {
   }
 
   /**
+   * Opens a lobby, with the sign-in kept for it first: Next.js loads the app
+   * again when the files of the page take too long, which empties the memory.
+   * The sign-in goes again when the player turns elsewhere meanwhile or the
+   * page fails. A second press for the lobby that is opening changes nothing.
+   */
+  async function openLobby(
+    roomCode: string,
+    auth: MultiplayerTokenState,
+  ): Promise<void> {
+    const path = `/multiplayer/lobby/${encodeURIComponent(roomCode)}`;
+    if (openingLobby.current === path) return;
+    openingLobby.current = path;
+    storeMultiplayerToken(roomCode, auth, readMultiplayerMatchId(roomCode));
+    // `push` answers false for both; only this tells a player who turned
+    // elsewhere from the app being loaded again at the lobby.
+    // Another lobby may be the one that was given up, so the path counts too.
+    const onError = (
+      { cancelled }: { readonly cancelled?: boolean },
+      failedPath: string,
+    ): void => {
+      if (cancelled && failedPath === path)
+        clearMultiplayerTokenCredential(roomCode);
+    };
+    router.events.on('routeChangeError', onError);
+    try {
+      await router.push(path);
+    } catch (error) {
+      clearMultiplayerTokenCredential(roomCode);
+      throw error;
+    } finally {
+      router.events.off('routeChangeError', onError);
+      if (openingLobby.current === path) openingLobby.current = null;
+    }
+  }
+
+  /**
    * Submit handler for Join. Resolves the code to a matchId via the
    * invite endpoint and routes to the lobby. Resolution failures
    * surface inline so the user can retype.
    */
   async function handleJoin(roomCode: string): Promise<void> {
     await withAuth('join', async (auth) => {
-      const res = await fetch(
+      const failed = 'The match could not be joined';
+      const res = await sendRequest(
+        failed,
         `/api/multiplayer/invites/${encodeURIComponent(roomCode)}`,
         {
           headers: {
@@ -105,17 +151,12 @@ export default function MultiplayerHubPage(): React.ReactElement {
       if (res.status === 404) {
         throw new Error(`No active match with room code ${roomCode}`);
       }
-      if (!res.ok) {
-        const data = (await res.json()) as { error?: string };
-        throw new Error(data.error ?? `HTTP ${res.status}`);
-      }
       // Invite endpoint returns matchId+status — we use the room code
       // the user typed as the lobby URL key (it's the human-friendly
       // identifier; the lobby page resolves it again via the same
       // endpoint to fetch matchId).
-      const _data = (await res.json()) as IInviteResponse;
-      void _data;
-      void router.push(`/multiplayer/lobby/${encodeURIComponent(roomCode)}`);
+      await readJson(failed, res);
+      void openLobby(roomCode, auth);
     });
   }
 
@@ -145,7 +186,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
             className="text-text-theme-secondary mb-3 text-sm"
           >
             Your vault password shows the other players that it is you. Once it
-            is typed, Join Match and Choose &apos;Mechs also sign you in.
+            is typed, joining or creating a match also signs you in.
           </p>
           <div className="md:flex md:items-start md:gap-4">
             <form
@@ -182,8 +223,8 @@ export default function MultiplayerHubPage(): React.ReactElement {
         </Card>
       )}
 
-      {/* On a phone Create comes before the list, which can be long. */}
-      <div className="grid items-start gap-6 md:grid-cols-2 md:grid-rows-[auto_1fr]">
+      {/* On a phone Create comes before the longer parts. */}
+      <div className="grid items-start gap-6 md:grid-cols-2 md:grid-rows-[auto_auto_1fr]">
         <Card as="section">
           <h2 className="text-text-theme-primary mb-4 text-lg font-semibold">
             Join Match
@@ -196,7 +237,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
         </Card>
         <Card
           as="section"
-          className="md:col-start-2 md:row-span-2 md:row-start-1"
+          className="md:col-start-2 md:row-span-3 md:row-start-1"
         >
           <h2 className="text-text-theme-primary mb-4 text-lg font-semibold">
             Create Match
@@ -205,8 +246,15 @@ export default function MultiplayerHubPage(): React.ReactElement {
             draft={draft}
             onChange={updateMatchDraft}
             onSubmit={() =>
-              void withAuth('create', async () => {
-                await router.push('/multiplayer/create');
+              void withAuth('create', async (auth) => {
+                if (!hidesInformation(draft)) {
+                  await router.push('/multiplayer/create');
+                  return;
+                }
+                const result = await createMatch(draft, auth);
+                if ('refused' in result)
+                  throw new Error('The server refused this match.');
+                await openLobby(result.roomCode, auth);
               })
             }
             busy={busy === 'create'}
@@ -216,15 +264,26 @@ export default function MultiplayerHubPage(): React.ReactElement {
           />
         </Card>
         <Card as="section">
-          <MatchBrowser
-            wireToken={tokenState?.wireToken ?? null}
-            onJoinLobby={(roomCode) => {
-              void router.push(
-                `/multiplayer/lobby/${encodeURIComponent(roomCode)}`,
-              );
-            }}
-          />
+          <h2 className="text-text-theme-primary mb-4 text-lg font-semibold">
+            Join a Friend at Home
+          </h2>
+          <AwayGames />
         </Card>
+        <div className="grid gap-6">
+          <Card as="section">
+            <MatchBrowser
+              wireToken={tokenState?.wireToken ?? null}
+              onJoinLobby={(roomCode) => {
+                if (tokenState) void openLobby(roomCode, tokenState);
+              }}
+            />
+          </Card>
+          {tokenState && (
+            <Card as="section">
+              <MatchHistory wireToken={tokenState.wireToken} />
+            </Card>
+          )}
+        </div>
       </div>
     </div>
   );

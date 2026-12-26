@@ -18,6 +18,7 @@ import type {
   IGameSession,
   IHexCoordinate,
   IMovementCapability,
+  IMovementRangeHex,
   ITacticalCommandContext,
   IUnitGameState,
   MovementHeatProfile,
@@ -35,6 +36,8 @@ import type {
 export interface IMovementComposerContext {
   /** Includes blocked modes so the ledger can explain the map's verdict. */
   readonly budgetOptions?: readonly IBudgetOption[];
+  /** The reach the map draws for this draft. */
+  readonly reach?: readonly IMovementRangeHex[];
   /** Same absolute direction the map shows at the last waypoint. */
   readonly finalFacing?: Facing | null;
   /** The map and mode picker share this pending choice. */
@@ -46,6 +49,10 @@ export interface IMovementComposerContext {
   readonly active: boolean;
   /** Runtime (damage-adjusted) movement capability of the selected unit. */
   readonly capability: IMovementCapability | null;
+  /** The movement of any unit of the player's side, also one aboard. */
+  readonly capabilityOf?: (unitId: string) => IMovementCapability | null;
+  /** The teammate who commands a unit, where this player does not. */
+  readonly commandedBy?: (unitId: string) => string | undefined;
   /** The selected unit's runtime state (heat, posture flags, position). */
   readonly unit: IUnitGameState | null;
   /**
@@ -70,9 +77,9 @@ export interface IMovementComposerContext {
 
 /**
  * A palette entry: one Posture Action, its rules-derived MP cost, and its
- * current legality/affordability. `offered: false` means the action is illegal
- * for the unit's current state and MUST NOT be rendered (spec: "illegal-for-
- * state actions not offered"). `disabledReason` is set when the action is
+ * current legality/affordability. An action that is illegal for the unit's
+ * current state gets no entry (spec: "illegal-for-state actions not
+ * offered"). `disabledReason` is set when the action is
  * offered but blocked (either illegal at commit time, or Live-Intersection
  * unaffordable), and drives the non-color-only disabled encoding.
  */
@@ -82,8 +89,6 @@ export interface IPosturePaletteEntry {
   readonly hotkey?: string;
   /** Rules-derived MP cost (from `movement-system` posture-cost helpers). */
   readonly mpCost: number;
-  /** `false` when illegal for the unit's current state (not rendered). */
-  readonly offered: boolean;
   /** `true` when offered but blocked (illegal-at-commit or unaffordable). */
   readonly disabled: boolean;
   /** Human reason shown on the disabled entry (tooltip + aria). */

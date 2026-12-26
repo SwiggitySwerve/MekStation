@@ -73,6 +73,7 @@ function declared(
     id: `${unitId}-${turn}-${heatGenerated}`,
     type: GameEventType.MovementDeclared,
     turn,
+    actorId: unitId,
     payload: {
       unitId,
       from: { q: 0, r: 0 },
@@ -247,14 +248,55 @@ describe('FocusedMovementEffects', () => {
     );
   });
 
-  it('uses the latest move this turn and ignores earlier turns', () => {
+  it('shows a run cut short by a fall as the walk it was', () => {
+    const order = {
+      ...declared('ally', 2, 3, MovementType.Run),
+      sequence: 1,
+    };
+    const fall = {
+      ...order,
+      id: 'fall',
+      sequence: 2,
+      type: GameEventType.MovementInterrupted,
+      payload: {
+        unitId: 'ally',
+        cause: 'fall',
+        at: { q: 1, r: 0 },
+        facing: 0,
+        hexesMoved: 1,
+        path: [
+          { q: 0, r: 0 },
+          { q: 1, r: 0 },
+        ],
+        movementType: MovementType.Walk,
+        heatChange: -1,
+      },
+    };
+    const units = {
+      ally: moved({
+        movementThisTurn: MovementType.Walk,
+        hexesMovedThisTurn: 1,
+      }),
+    };
+    render(
+      <FocusedMovementEffects
+        view={view({ units, events: [order, fall] as never })}
+        unitId="ally"
+      />,
+    );
+    expect(values()).toEqual(['heat:+1', 'fire:+1', 'evasion:+0']);
+  });
+
+  it('adds up the orders of this turn and ignores earlier turns', () => {
+    const second = declared('ally', 1);
     render(
       <FocusedMovementEffects
         view={view({
           events: [
             declared('ally', 1, 2),
             declared('ally', 3),
-            declared('ally', 4),
+            // An order given after a fall records what it adds.
+            { ...second, payload: { ...second.payload, afterFall: true } },
           ] as never,
         })}
         unitId="ally"

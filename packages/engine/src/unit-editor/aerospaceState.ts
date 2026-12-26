@@ -6,18 +6,17 @@ import type { IEquipmentItem } from '@/types/equipment';
 import type { ITransportBay } from '@/types/unit/CapitalShipInterfaces';
 import type {
   ICarriedQuirks,
-  IUnitQuirkActions,
+  ICarriedQuirkActions,
 } from '@/types/unit/CarriedQuirks';
 import type { IUnitPublicationSource } from '@/types/unit/UnitPublication';
 import type { StoreEquipmentCollectionActions } from '@/unit-editor/equipmentStoreActions';
 /**
  * Aerospace State Interface
  *
- * Defines the complete state for aerospace fighters, conventional fighters
- * and small craft.
- * Parallels VehicleState but with aerospace-specific properties.
- * Extended by add-aerospace-construction with fuel tonnage, fuel points,
- * heat sink pool, sub-type discriminant, and crew fields.
+ * Defines the complete state for aerospace fighters, conventional fighters and
+ * small craft. Parallels VehicleState but with aerospace-specific properties.
+ * Includes fuel tonnage, fuel points, heat sink pool, sub-type discriminant,
+ * and crew fields.
  */
 import type { UnitIdentityActions } from '@/unit-editor/unitStoreIdentityActions';
 
@@ -42,10 +41,7 @@ import {
 } from '@/utils/construction/aerospace/crewCalculations';
 import {
   aerospaceEngineRatingForDesign,
-  aerospaceEngineTypeForEngine,
-  aerospaceSafeThrustForRating,
   engineTypeForAerospaceEngine,
-  type AerospaceDesignRatingInput,
 } from '@/utils/construction/aerospace/engineRating';
 import {
   calculateFuelPoints,
@@ -60,9 +56,7 @@ import { generateUUID } from '@/utils/uuid';
 
 import type { IUnitSaveMetadata } from './unitSaveState';
 
-// =============================================================================
 // Aerospace Armor Allocation
-// =============================================================================
 
 /**
  * Aerospace armor allocation by arc
@@ -118,9 +112,7 @@ export function createAerospaceMountedEquipment(
   };
 }
 
-// =============================================================================
 // Aerospace State Interface
-// =============================================================================
 
 /**
  * Complete state for a single aerospace fighter
@@ -131,9 +123,7 @@ export interface AerospaceState
     IUnitTechBaseIdentity,
     IUnitPublicationSource,
     ICarriedQuirks {
-  // =========================================================================
   // Identity
-  // =========================================================================
 
   /** Unique aerospace identifier */
   readonly id: string;
@@ -165,9 +155,7 @@ export interface AerospaceState
   /** Tech base */
   readonly techBase: TechBase;
 
-  // =========================================================================
   // Unit Type & Configuration
-  // =========================================================================
 
   /** Unit type (Aerospace, Conventional Fighter or Small Craft) */
   readonly unitType:
@@ -207,9 +195,7 @@ export interface AerospaceState
   /** Is this an OmniFighter */
   isOmni: boolean;
 
-  // =========================================================================
   // Engine & Movement
-  // =========================================================================
 
   /** Engine type (legacy EngineType enum retained for UI compatibility) */
   engineType: EngineType;
@@ -235,9 +221,7 @@ export interface AerospaceState
   /** Authored integer points on a support aircraft, derived from mass on a fighter. */
   readonly fuelPoints: number;
 
-  // =========================================================================
   // Structure & Cockpit
-  // =========================================================================
 
   /**
    * Structural integrity. Fighters derive it from tonnage and safe thrust
@@ -263,9 +247,7 @@ export interface AerospaceState
   /** Double heat sinks */
   doubleHeatSinks: boolean;
 
-  // =========================================================================
   // Armor
-  // =========================================================================
 
   /** Armor type */
   armorType: ArmorTypeEnum;
@@ -295,9 +277,7 @@ export interface AerospaceState
   /** Per-arc armor allocation */
   armorAllocation: IAerospaceArmorAllocation;
 
-  // =========================================================================
   // Special Features
-  // =========================================================================
 
   /** Has bomb bay */
   hasBombBay: boolean;
@@ -329,16 +309,12 @@ export interface AerospaceState
   /** SmallCraft escape pods (7t each; TestSmallCraft.java:430). */
   escapePods?: number;
 
-  // =========================================================================
   // Equipment
-  // =========================================================================
 
   /** Mounted equipment on the aerospace */
   equipment: readonly IAerospaceMountedEquipment[];
 
-  // =========================================================================
   // Metadata
-  // =========================================================================
 
   /** Has unsaved changes */
   isModified: boolean;
@@ -350,9 +326,7 @@ export interface AerospaceState
   lastModifiedAt: number;
 }
 
-// =============================================================================
 // Aerospace Store Actions
-// =============================================================================
 
 /**
  * Actions available on an aerospace store
@@ -360,7 +334,7 @@ export interface AerospaceState
 export interface AerospaceActions
   extends
     UnitIdentityActions<AerospaceState>,
-    IUnitQuirkActions,
+    ICarriedQuirkActions,
     StoreEquipmentCollectionActions<AerospaceLocation> {
   // Chassis & sub-type
   setTonnage: (tonnage: number) => void;
@@ -430,9 +404,7 @@ export type AerospaceStoreSet = (
     | ((state: AerospaceStore) => Partial<AerospaceStore>),
 ) => void;
 
-// =============================================================================
 // Factory Helpers
-// =============================================================================
 
 /**
  * Options for creating a new aerospace unit
@@ -475,23 +447,13 @@ export function unitTypeForAerospaceSubType(
   return UnitType.AEROSPACE;
 }
 
-export const generateAerospaceId = (): string => generateUUID();
-
-export {
-  aerospaceEngineRatingForDesign,
-  aerospaceEngineTypeForEngine,
-  aerospaceSafeThrustForRating,
-  engineTypeForAerospaceEngine,
-  type AerospaceDesignRatingInput,
-};
-
 /**
  * Create default aerospace state
  */
 export function createDefaultAerospaceState(
   options: CreateAerospaceOptions,
 ): AerospaceState {
-  const id = options.id ?? generateAerospaceId();
+  const id = options.id ?? generateUUID();
   const now = Date.now();
   const isConventional = options.isConventional ?? false;
   const isSmallCraft = options.isSmallCraft ?? false;

@@ -22,6 +22,8 @@ import {
   SalvagePanel,
 } from '@/components/gameplay/post-battle';
 import { PostBattleReviewScreen } from '@/pages/gameplay/games/[id]/review';
+import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { DamageLevel, type ISalvageReport } from '@/types/campaign/Salvage';
 import {
   CombatEndReason,
@@ -178,6 +180,58 @@ describe('Post-battle review panels', () => {
     ).toHaveTextContent('Medium Laser');
   });
 
+  it('CasualtyPanel names the unit, with its pilot below', () => {
+    const outcome = makeOutcome();
+    const row = () => screen.getByTestId('casualty-row-unit-player-1');
+    const { rerender } = render(
+      <CasualtyPanel
+        outcome={outcome}
+        unitNames={{ 'unit-player-1': 'Ares ARS-V1 Zeus' }}
+        pilotNames={{ 'unit-player-1': 'Major Test' }}
+      />,
+    );
+    expect(row()).toHaveTextContent(/^Ares ARS-V1 ZeusMajor Test/);
+    // A unit without a pilot, and one the roster no longer has.
+    rerender(
+      <CasualtyPanel
+        outcome={outcome}
+        unitNames={{ 'unit-player-1': 'Ares ARS-V1 Zeus' }}
+      />,
+    );
+    expect(row()).toHaveTextContent(/^Ares ARS-V1 ZeusDamaged/);
+    const recorded = outcome.report.units[0].designation;
+    rerender(
+      <CasualtyPanel
+        outcome={outcome}
+        pilotNames={{ 'unit-player-1': recorded }}
+      />,
+    );
+    expect(row().textContent?.split(recorded)).toHaveLength(2);
+  });
+
+  it('CasualtyPanel names a unit the roster does not have by its design', () => {
+    const { report } = makeOutcome();
+    const units = [
+      { id: 'unit-player-1', name: 'Ari Voss', unitRef: 'atlas-as7-d' },
+    ];
+    render(
+      <CasualtyPanel
+        outcome={makeOutcome({
+          report: {
+            ...report,
+            units: [{ ...report.units[0], designation: 'Ari Voss' }],
+            log: [{ type: 'game_created', payload: { units } }] as never,
+          },
+        })}
+        pilotNames={{ 'unit-player-1': 'Ari Voss' }}
+      />,
+    );
+    // The pilot stands in the name, so not once more below it.
+    expect(screen.getByTestId('casualty-row-unit-player-1')).toHaveTextContent(
+      /^Atlas AS7-D \(Ari Voss\)Damaged/,
+    );
+  });
+
   it('CasualtyPanel shows empty state when no units took damage', () => {
     const outcome = makeOutcome({
       unitDeltas: [
@@ -276,11 +330,78 @@ describe('Post-battle review panels', () => {
     );
   });
 
+  it('PilotXpPanel lists the rest of a crew with their own hits and XP', () => {
+    const outcome = makeOutcome();
+    const { kills } = outcome.report.units.find(
+      ({ unitId }) => unitId === 'unit-player-1',
+    )!;
+    expect(kills).toBeGreaterThan(0);
+    render(
+      <PilotXpPanel
+        outcome={outcome}
+        crews={{
+          'unit-player-1': {
+            rosterUnitId: 'ares',
+            unitName: 'Battle Ares',
+            pilotSeat: 'Pilot',
+            others: [
+              {
+                name: 'Gil Gunner',
+                seat: 'Gunner',
+                state: {
+                  conscious: false,
+                  wounds: 6,
+                  killed: true,
+                  finalStatus: PilotFinalStatus.KIA,
+                },
+                careerKills: 0,
+              },
+            ],
+          },
+        }}
+        options={{
+          ...createDefaultCampaignOptions(),
+          scenarioXP: 5,
+          killXPAward: 2,
+          killsForXP: 1,
+        }}
+      />,
+    );
+    expect(screen.getByTestId('pilot-row-unit-player-1')).toHaveTextContent(
+      'Pilot · Battle Ares',
+    );
+    const gunner = screen.getByTestId('pilot-row-unit-player-1-1');
+    expect(gunner).toHaveTextContent('Gil GunnerGunner · Battle Ares6/6');
+    // The dead get the XP for the kills alone.
+    expect(gunner).toHaveTextContent(`+${2 * kills}`);
+    expect(
+      screen.getByTestId('pilot-wound-tracker-unit-player-1'),
+    ).toHaveAccessibleName('Wounds taken: 1 of 6');
+  });
+
+  it('PilotXpPanel previews the XP the campaign options give', () => {
+    render(
+      <PilotXpPanel
+        outcome={makeOutcome()}
+        options={{
+          ...createDefaultCampaignOptions(),
+          scenarioXP: 3,
+          killXPAward: 1,
+          killsForXP: 2,
+        }}
+      />,
+    );
+    // 3 for the scenario; 1 kill is below the 2 needed for kill XP.
+    expect(screen.getByTestId('pilot-row-unit-player-1')).toHaveTextContent(
+      'XP Gain: +3',
+    );
+  });
+
   it('SalvagePanel shows totals and candidates when populated', () => {
     render(<SalvagePanel report={makeSalvageReport()} />);
     expect(screen.getByTestId('salvage-totals')).toBeInTheDocument();
     expect(screen.getByTestId('salvage-total-mercenary')).toHaveTextContent(
-      '200,000 CB',
+      '200,000 C-bills',
     );
     expect(screen.getByTestId('salvage-candidate-enemy-1')).toHaveTextContent(
       'Locust LCT-1V',
@@ -295,7 +416,7 @@ describe('Post-battle review panels', () => {
   it('SalvagePanel shows empty state when report is null', () => {
     render(<SalvagePanel report={null} />);
     expect(screen.getByTestId('salvage-empty')).toHaveTextContent(
-      'Salvage is worked out when the campaign day advances.',
+      'No salvage figures are available for this battle.',
     );
   });
 
@@ -306,17 +427,31 @@ describe('Post-battle review panels', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('ContractPanel shows Completed status for player-won objective', () => {
+  it('ContractPanel shows the contract name and the status it is given', () => {
     render(
       <ContractPanel
         outcome={makeOutcome()}
+        contractStatus={MissionStatus.SUCCESS}
         contractName="Wolf Hunt"
-        employerName="Federated Suns"
       />,
     );
     expect(screen.getByTestId('contract-name')).toHaveTextContent('Wolf Hunt');
     expect(screen.getByTestId('contract-status')).toHaveTextContent(
       'Completed',
+    );
+  });
+
+  it('ContractPanel names the employer’s units lost and what they cost', () => {
+    const { rerender } = render(<ContractPanel outcome={makeOutcome()} />);
+    expect(screen.queryByTestId('contract-allies-lost')).toBeNull();
+    rerender(
+      <ContractPanel
+        outcome={makeOutcome()}
+        alliesLost={['Griffin GRF-1N', 'Trebuchet TBT-5N']}
+      />,
+    );
+    expect(screen.getByTestId('contract-allies-lost')).toHaveTextContent(
+      'Employer’s Units LostGriffin GRF-1N, Trebuchet TBT-5NContract score −2',
     );
   });
 
@@ -338,10 +473,10 @@ describe('Post-battle review panels', () => {
     expect(screen.getByTestId('repair-empty')).toBeInTheDocument();
   });
 
-  it('says repairs are not worked out yet instead of claiming there are none', () => {
+  it('says there are no repair figures instead of claiming there is no work', () => {
     render(<PostBattleReviewScreen outcome={makeOutcome()} />);
     expect(screen.getByTestId('repair-empty')).toHaveTextContent(
-      'Repairs are worked out when the campaign day advances.',
+      'No repair figures are available for this battle.',
     );
   });
 
@@ -419,7 +554,7 @@ describe('Post-battle review panels', () => {
     [CombatEndReason.TurnLimit, 'Turn limit reached'],
     [CombatEndReason.ObjectiveMet, 'Objective complete'],
     [CombatEndReason.Withdrawal, 'Withdrawal'],
-    [CombatEndReason.Aborted, 'Battle aborted'],
+    [CombatEndReason.Aborted, 'Battle Aborted'],
   ])(
     'PostBattleHeader maps %s to its human-readable label',
     (reason, label) => {
@@ -460,14 +595,13 @@ describe('Post-battle review panels', () => {
     const dots = Array.from({ length: 6 }, (_, i) =>
       screen.getByTestId(`pilot-wound-dot-unit-player-1-${i}`),
     );
-    expect(dots).toHaveLength(6);
     expect(dots[0]).toHaveAttribute('data-filled', 'true');
     expect(dots[1]).toHaveAttribute('data-filled', 'false');
     expect(dots[5]).toHaveAttribute('data-filled', 'false');
   });
 
-  // Spec scenario: KIA pilot has terminal status badge and no XP breakdown.
-  it('PilotXpPanel hides XP estimate for KIA pilots', () => {
+  // A killed pilot gets the XP for kills only.
+  it('PilotXpPanel shows a KIA pilot the kill XP only', () => {
     const outcome = makeOutcome({
       unitDeltas: [
         {
@@ -497,8 +631,10 @@ describe('Post-battle review panels', () => {
     expect(
       screen.getByTestId('pilot-kia-notice-unit-player-1'),
     ).toBeInTheDocument();
-    // No `XP gain:` row should be rendered for KIA pilots.
-    expect(screen.queryByText(/XP gain:/i)).not.toBeInTheDocument();
+    // The fixture report has 1 kill on a won battle: 1 kill XP, no scenario XP.
+    expect(screen.getByTestId('pilot-row-unit-player-1')).toHaveTextContent(
+      'XP Gain: +1',
+    );
   });
 
   // Task 11.6: integration smoke — full review screen renders all panels
@@ -510,7 +646,6 @@ describe('Post-battle review panels', () => {
         salvageReport={makeSalvageReport()}
         repairTickets={[makeRepairTicket()]}
         contractName="Wolf Hunt"
-        employerName="Federated Suns"
       />,
     );
     expect(screen.getByTestId('post-battle-review-screen')).toBeInTheDocument();
@@ -520,6 +655,23 @@ describe('Post-battle review panels', () => {
     expect(screen.getByTestId('salvage-panel')).toBeInTheDocument();
     expect(screen.getByTestId('contract-panel')).toBeInTheDocument();
     expect(screen.getByTestId('repair-preview-panel')).toBeInTheDocument();
+  });
+
+  it('PostBattleReviewScreen previews XP from the campaign options it is given', () => {
+    render(
+      <PostBattleReviewScreen
+        outcome={makeOutcome()}
+        campaignOptions={{
+          ...createDefaultCampaignOptions(),
+          scenarioXP: 3,
+          killXPAward: 1,
+          killsForXP: 1,
+        }}
+      />,
+    );
+    expect(screen.getByTestId('pilot-row-unit-player-1')).toHaveTextContent(
+      'XP Gain: +4',
+    );
   });
 
   // Task 11.7 (partial): a11y — wound tracker provides a non-visual

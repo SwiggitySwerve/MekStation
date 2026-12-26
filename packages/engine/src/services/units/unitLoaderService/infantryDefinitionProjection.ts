@@ -2,10 +2,8 @@ import type { IPlatoonComposition } from '@/types/unit/InfantryInterfaces';
 import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
 import type { InfantryState } from '@/unit-editor/infantryState';
 
-import {
-  hasExplicitInfantryCatalogFacts,
-  resolveEffectiveInfantryFacts,
-} from '@/utils/construction/infantry/infantryEffectiveFacts';
+import { resolveEffectiveInfantryFacts } from '@/utils/construction/infantry/infantryEffectiveFacts';
+import { hasExplicitInfantryCatalogFacts } from '@/utils/construction/infantry/infantryMotionFacts';
 import { totalTroopers } from '@/utils/construction/infantry/platoonComposition';
 
 type InfantryProjectionInput = Pick<

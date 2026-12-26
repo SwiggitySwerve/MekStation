@@ -14,12 +14,7 @@ export {
   ARTILLERY_SUPPORT,
   ENEMY_ARTILLERY,
 } from './modifiers/equipmentModifiers';
-export {
-  AMBUSH,
-  SENSOR_GHOSTS,
-  INTEL_ADVANTAGE,
-  DAMAGED_UNITS,
-} from './modifiers/forceModifiers';
+export { AMBUSH, DAMAGED_UNITS } from './modifiers/forceModifiers';
 export {
   TIME_PRESSURE,
   EXTENDED_ENGAGEMENT,

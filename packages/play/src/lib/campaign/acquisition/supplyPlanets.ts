@@ -11,7 +11,8 @@ import { starMap } from '@/lib/starmap/starMap';
 
 import type { IAcquisitionModifier } from './acquisitionRoll';
 
-import { roll1d6, type RandomFn, type TransitUnit } from './deliveryTime';
+import { roll1d6 } from '../utils/campaignDice';
+import { type RandomFn, type TransitUnit } from './deliveryTime';
 import { acquisitionModifiers } from './planetaryModifiers';
 
 /** One jump, in light years, as MekHQ counts it here (Systems.java:221-229). */

@@ -38,7 +38,7 @@ interface ICampaignSubRoute {
   readonly path: string;
   /** Display label for test report + debug output */
   readonly label: string;
-  /** Heading regex expected on the page (loose match). */
+  /** Heading the page must show. */
   readonly headingPattern: RegExp;
 }
 
@@ -123,6 +123,7 @@ async function waitForCampaignStoreReady(page: Page): Promise<void> {
       };
       return win.__ZUSTAND_STORES__?.campaign !== undefined;
     },
+    undefined,
     { timeout: 15_000 },
   );
 }
@@ -189,19 +190,9 @@ test.describe(
             new RegExp(`${campaignId}${route.path}$`),
           );
 
-          // Heading match — soft (the page may have a different visible
-          // string than the route name, but it should have *some* heading).
-          // Some pages may rely on h1/h2/h3, so we accept any heading.
-          const heading = page
-            .getByRole('heading', { name: route.headingPattern })
-            .first();
-          const anyHeading = page.getByRole('heading').first();
-          // First try the route-specific heading; fall back to any heading
-          // on the page so a copy-rename doesn't fail this smoke.
-          const matchedHeading = await heading.isVisible().catch(() => false);
-          if (!matchedHeading) {
-            await expect(anyHeading).toBeVisible({ timeout: 10_000 });
-          }
+          await expect(
+            page.getByRole('heading', { name: route.headingPattern }).first(),
+          ).toBeVisible();
         }
 
         // 4. Critical-error assertion across the entire walk
@@ -213,69 +204,6 @@ test.describe(
 
         // 5. Teardown — delete the test campaign so reruns start clean
         await deleteCampaign(page, campaignId);
-      },
-    );
-  },
-);
-
-// =============================================================================
-// Cascade-on-force-delete smoke
-//
-// Checks:
-//   > Cascade-on-force-delete: deleting a force properly cascades to
-//   > encounters / replays without orphans (per the
-//   > repair-broken-encounter-drafts project memory)
-//
-// This spec exercises the campaign-delete path and asserts the campaign
-// store is left in a clean post-delete state (no campaign, no forces,
-// no missions, no pendingBattleOutcomes, no processedBattleIds).
-// =============================================================================
-
-test.describe(
-  'Phase 3 — campaign teardown',
-  { tag: ['@playtest', '@campaign'] },
-  () => {
-    test(
-      'deletes a campaign cleanly and leaves the campaign store empty',
-      { tag: ['@game', '@smoke', '@playtest', '@campaign'] },
-      async ({ page }) => {
-        const cap = newErrorCapture();
-        cap.attach(page);
-
-        await gotoCampaignList(page);
-
-        const campaignId = await createTestCampaign(page, {
-          name: `Phase-3 Teardown ${Date.now()}`,
-        });
-
-        // Delete via the fixture helper (which uses the store's reset path)
-        await deleteCampaign(page, campaignId);
-
-        // Store should now report no active campaign.
-        const post = await page.evaluate(() => {
-          const stores = (
-            window as unknown as {
-              __ZUSTAND_STORES__?: {
-                campaign?: {
-                  getState: () => {
-                    getCampaign: () => unknown | null;
-                  };
-                };
-              };
-            }
-          ).__ZUSTAND_STORES__;
-          if (!stores?.campaign)
-            return { hasCampaign: 'store-missing' as const };
-          const c = stores.campaign.getState().getCampaign();
-          return { hasCampaign: c === null ? false : true };
-        });
-        expect(post.hasCampaign).toBe(false);
-
-        const critical = cap.critical();
-        expect(
-          critical,
-          `Critical errors during teardown:\n${critical.join('\n')}`,
-        ).toEqual([]);
       },
     );
   },

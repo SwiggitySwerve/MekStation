@@ -1,25 +1,11 @@
 /**
- * Desktop Settings Context
- *
- * Provides context for managing the desktop settings dialog state
- * and handling menu commands from the Electron main process.
- *
- * Usage:
- * 1. Wrap your app with <DesktopSettingsProvider>
- * 2. Use useDesktopSettingsDialog() to get open/close functions
- * 3. The provider automatically handles menu commands
+ * Renders the desktop settings dialog and answers the menu Preferences command.
  */
 
 import dynamic from 'next/dynamic';
-import React, {
-  createContext,
-  useState,
-  useEffect,
-  useCallback,
-  ReactNode,
-} from 'react';
+import React, { useState, useEffect, useCallback, ReactNode } from 'react';
 
-// Loaded only inside the desktop app.
+// Both are loaded only inside the desktop app.
 const DesktopBridge = dynamic(
   () =>
     import('@/components/desktop/DesktopBridge').then(
@@ -27,26 +13,15 @@ const DesktopBridge = dynamic(
     ),
   { ssr: false },
 );
-
-import { DesktopSettingsDialog } from './DesktopSettingsDialog';
-import { useElectron, isElectron } from './useElectron';
-
-// Context types
-interface DesktopSettingsContextType {
-  /** Whether the settings dialog is currently open */
-  isSettingsOpen: boolean;
-  /** Open the settings dialog */
-  openSettings: () => void;
-  /** Close the settings dialog */
-  closeSettings: () => void;
-  /** Whether we're running in Electron */
-  isDesktop: boolean;
-}
-
-// Context
-const DesktopSettingsContext = createContext<DesktopSettingsContextType | null>(
-  null,
+const DesktopSettingsDialog = dynamic(
+  () =>
+    import('./DesktopSettingsDialog').then(
+      (module) => module.DesktopSettingsDialog,
+    ),
+  { ssr: false },
 );
+
+import { useElectron } from './useElectron';
 
 // Provider props
 interface DesktopSettingsProviderProps {
@@ -56,7 +31,7 @@ interface DesktopSettingsProviderProps {
 /**
  * Desktop Settings Provider
  *
- * Provides desktop settings context and renders the settings dialog.
+ * Renders the settings dialog.
  * Handles menu commands from the Electron main process.
  */
 export function DesktopSettingsProvider({
@@ -84,19 +59,18 @@ export function DesktopSettingsProvider({
     return () => api.removeAllListeners('app:open-settings');
   }, [api, openSettings]);
 
-  const contextValue: DesktopSettingsContextType = {
-    isSettingsOpen,
-    openSettings,
-    closeSettings,
-    isDesktop: isElectron(),
-  };
-
   return (
-    <DesktopSettingsContext.Provider value={contextValue}>
+    <>
       {children}
-      {api && bridgeReady && <DesktopBridge api={api} />}
-      {/* Render the settings dialog */}
-      <DesktopSettingsDialog isOpen={isSettingsOpen} onClose={closeSettings} />
-    </DesktopSettingsContext.Provider>
+      {api && bridgeReady && (
+        <>
+          <DesktopBridge api={api} />
+          <DesktopSettingsDialog
+            isOpen={isSettingsOpen}
+            onClose={closeSettings}
+          />
+        </>
+      )}
+    </>
   );
 }

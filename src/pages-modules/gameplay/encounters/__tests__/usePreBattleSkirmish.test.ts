@@ -36,8 +36,8 @@ jest.mock('@/engine/adapters/CompendiumAdapter', () => ({
 
 const mockPersistInteractiveLaunchRecoveryLog = jest.fn();
 jest.mock('@/engine/InteractiveSession.persistence', () => ({
-  persistInteractiveLaunchRecoveryLog: (session: unknown) =>
-    mockPersistInteractiveLaunchRecoveryLog(session),
+  persistInteractiveLaunchRecoveryLog: (session: unknown, ...rest: unknown[]) =>
+    mockPersistInteractiveLaunchRecoveryLog(session, ...rest),
 }));
 
 import { usePreBattleSkirmish } from '@/pages-modules/gameplay/encounters/usePreBattleSkirmish';
@@ -541,7 +541,7 @@ describe('S1a force-based launch modes', () => {
         restart: true,
       });
       expect(h.router.push).toHaveBeenCalledWith(
-        `/gameplay/games/${linked.id}`,
+        `/gameplay/games/${linked.id}${mode === 'spectator' ? '?spectator=1' : ''}`,
       );
       expect(mockLinkEncounterSession.mock.invocationCallOrder[0]).toBeLessThan(
         h.push.mock.invocationCallOrder[0],
@@ -554,6 +554,35 @@ describe('S1a force-based launch modes', () => {
       } else expect(mockCompleteEncounterSession).not.toHaveBeenCalled();
     },
   );
+  it.each([
+    ['interactive', undefined],
+    ['spectator', true],
+    ['auto', undefined],
+  ] as const)('stores an %s battle with watched: %s', async (mode, watched) => {
+    const stored: { watched?: true } = {};
+    mockPersistInteractiveLaunchRecoveryLog.mockImplementation(
+      (session, _storage, units, mark) =>
+        jest
+          .requireActual<
+            typeof import('@/engine/InteractiveSession.persistence')
+          >('@/engine/InteractiveSession.persistence')
+          .persistInteractiveLaunchRecoveryLog(
+            session,
+            {
+              appendEvent: async () => undefined,
+              flushPendingWrites: async () => undefined,
+              upsertMatchMetadata: async (fields) =>
+                Object.assign(stored, fields),
+            },
+            units,
+            mark,
+          ),
+    );
+    const h = launchHook();
+    await act(async () => h.result.current(mode));
+    expect(stored).toHaveProperty('matchId');
+    expect(stored.watched).toBe(watched);
+  });
   it.each(['interactive', 'spectator', 'auto'] as const)(
     'does not publish %s after rejected linking',
     async (mode) => {

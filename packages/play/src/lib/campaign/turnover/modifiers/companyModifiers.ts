@@ -6,6 +6,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { isUnitInBattle } from '@/lib/campaign/battleUnitManifest';
 import {
   isRosterPilotDeployable,
   isRosterPilotRecovering,
@@ -56,7 +57,7 @@ export const professionOf = (role: Role | undefined): string | undefined =>
   role && PROFESSIONS[role];
 
 /** On the strength of the company: wounded people too, not the missing. */
-const isServing = (entry: ICampaignRosterEntry): boolean =>
+export const isServing = (entry: ICampaignRosterEntry): boolean =>
   isRosterPilotDeployable(entry) || isRosterPilotRecovering(entry);
 
 /**
@@ -65,7 +66,7 @@ const isServing = (entry: ICampaignRosterEntry): boolean =>
  * counts once, a second job as Green, civilian jobs not at all
  * (`ChaosReputation.java:801-845`).
  */
-function unitRating(
+export function unitRating(
   roster: readonly ICampaignRosterEntry[],
   pilots: Pilots,
 ): number {
@@ -148,19 +149,21 @@ export function getManagementSkillModifier(
 }
 
 /**
- * Whether this person's unit is in a battle that has been set up and not yet
- * applied to the campaign. MekHQ checks nobody who is deployed (`:295`).
+ * Whether this person's unit, or the vehicle whose crew they launched with, is
+ * in a battle that has been set up and not yet applied to the campaign. MekHQ checks nobody who is deployed (`:295`).
  */
 export function isInUnfinishedBattle(
-  { assignedUnitId }: ICampaignRosterEntry,
-  { battleUnitManifests = {} }: ICampaign,
+  {
+    assignedUnitId,
+    pilotId,
+  }: Pick<ICampaignRosterEntry, 'assignedUnitId' | 'pilotId'>,
+  campaign: ICampaign,
 ): boolean {
   return (
-    assignedUnitId !== undefined &&
-    Object.values(battleUnitManifests).some(({ units }) =>
+    isUnitInBattle(campaign, assignedUnitId) ||
+    Object.values(campaign.battleUnitManifests ?? {}).some(({ units }) =>
       Object.values(units).some(
-        (unit) =>
-          'rosterUnitId' in unit && unit.rosterUnitId === assignedUnitId,
+        (unit) => 'rosterUnitId' in unit && unit.crewIds?.includes(pilotId),
       ),
     )
   );

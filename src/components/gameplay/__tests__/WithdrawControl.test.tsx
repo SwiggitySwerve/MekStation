@@ -13,7 +13,6 @@ describe('WithdrawControl', () => {
       <WithdrawControl
         unitId="player-1"
         isWithdrawing={false}
-        enabled
         onDeclareWithdrawal={() => {}}
       />,
     );
@@ -29,7 +28,6 @@ describe('WithdrawControl', () => {
       <WithdrawControl
         unitId="player-1"
         isWithdrawing={false}
-        enabled
         onDeclareWithdrawal={onDeclare}
       />,
     );
@@ -44,26 +42,11 @@ describe('WithdrawControl', () => {
       <WithdrawControl
         unitId="player-1"
         isWithdrawing={false}
-        enabled
         onDeclareWithdrawal={onDeclare}
       />,
     );
     fireEvent.click(screen.getByTestId('withdraw-declare-button'));
     expect(onDeclare).toHaveBeenCalledWith('player-1', 'north');
-  });
-
-  it('does not declare while disabled', () => {
-    const onDeclare = jest.fn();
-    render(
-      <WithdrawControl
-        unitId="player-1"
-        isWithdrawing={false}
-        enabled={false}
-        onDeclareWithdrawal={onDeclare}
-      />,
-    );
-    fireEvent.click(screen.getByTestId('withdraw-declare-button'));
-    expect(onDeclare).not.toHaveBeenCalled();
   });
 
   it('renders a read-only badge once the unit is withdrawing', () => {
@@ -72,7 +55,6 @@ describe('WithdrawControl', () => {
         unitId="player-1"
         isWithdrawing
         edge="north"
-        enabled
         onDeclareWithdrawal={() => {}}
       />,
     );
@@ -89,7 +71,6 @@ describe('WithdrawControl', () => {
       <WithdrawControl
         unitId="player-1"
         isWithdrawing={false}
-        enabled
         onDeclareWithdrawal={() => {}}
       />,
     );
@@ -111,7 +92,6 @@ describe('WithdrawControl', () => {
       <WithdrawControl
         unitId="player-1"
         isWithdrawing={false}
-        enabled
         onDeclareWithdrawal={() => {}}
       />,
     );

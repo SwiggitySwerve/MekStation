@@ -16,8 +16,14 @@ export function projectDays(
   days: number,
   processors: readonly IDayProcessor[],
   generatedAt: string,
-): { readonly campaign: ICampaign; readonly events: readonly IDayEvent[] } {
+): {
+  readonly campaign: ICampaign;
+  readonly events: readonly IDayEvent[];
+  /** The least cash at the start or the end of any of the days. */
+  readonly lowestFunds: Money;
+} {
   let current = campaign;
+  let lowestFunds = campaign.finances.balance;
   const events: IDayEvent[] = [];
 
   for (let dayIndex = 0; dayIndex < days; dayIndex += 1) {
@@ -33,9 +39,11 @@ export function projectDays(
       currentDate: nextCampaignDay(processedDate),
       updatedAt: generatedAt,
     };
+    const { balance } = current.finances;
+    if (balance.amount < lowestFunds.amount) lowestFunds = balance;
   }
 
-  return { campaign: current, events };
+  return { campaign: current, events, lowestFunds };
 }
 
 /** Flat daily costs, and the bills financialProcessor posts one by one. */
@@ -52,15 +60,5 @@ export function sumDailyCosts(events: readonly IDayEvent[]): Money {
 
 function moneyFromUnknown(value: unknown): Money {
   if (value instanceof Money) return value;
-  if (typeof value === 'number') return new Money(value);
-  if (value && typeof value === 'object') {
-    const maybe = value as {
-      readonly amount?: unknown;
-      readonly centsValue?: unknown;
-    };
-    if (typeof maybe.amount === 'number') return new Money(maybe.amount);
-    if (typeof maybe.centsValue === 'number')
-      return Money.fromCents(maybe.centsValue);
-  }
-  return Money.ZERO;
+  return typeof value === 'number' ? new Money(value) : Money.ZERO;
 }

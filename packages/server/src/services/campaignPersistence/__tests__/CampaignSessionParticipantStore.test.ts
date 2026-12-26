@@ -191,17 +191,4 @@ describe('campaign session seats', () => {
       }).kind,
     ).toBe('bound');
   });
-
-  it('survives a reopen of the same database file', () => {
-    // Membership that only exists in this process is exactly what task
-    // 6.1 says is missing today.
-    bind('pid_gm', 'gm');
-    const before = listActiveCampaignSessionParticipants(CAMPAIGN, SESSION);
-    expect(before).toHaveLength(1);
-
-    // A :memory: database cannot be reopened, so assert what CAN be
-    // asserted here - the row is durable within the connection - and
-    // leave file-level durability to the migration suite that owns it.
-    expect(before[0]?.seat).toBe('gm');
-  });
 });

@@ -24,8 +24,6 @@ import type {
 
 import {
   BEHAVIOR_GOAL_PINS,
-  defaultCheckCatalog,
-  evaluateProductionDesign,
   type BehaviorProbeStatus,
   type IRulePin,
   type IValidationOutcome,
@@ -33,15 +31,12 @@ import {
 import {
   buildSubtypeBoundaryProbeDesigns,
   probeBoundaryCell,
-  type BoundaryProbeVariant,
   type IBoundaryBehaviorProbeOptions,
-  type IBoundaryEvaluationRequest,
   type IBoundaryProbeConfig,
   type ISubtypeBoundaryProbeDesign,
   type ISubtypeBoundarySpecBuilder,
 } from './unit-construction-behavior-boundary';
 import {
-  probeCellsById,
   replaceBlkTag,
   toBehaviorLocalSetting,
   type ICellProbeResult,
@@ -119,10 +114,6 @@ const NON_CONSUMER_REASONS: Readonly<
 export type CriticalProbeStatus =
   | BehaviorProbeStatus
   | 'non-critical-rejection';
-
-export type CriticalProbeVariant = BoundaryProbeVariant;
-
-export type ICriticalEvaluationRequest = IBoundaryEvaluationRequest;
 
 export type ICriticalBehaviorProbeOptions = IBoundaryBehaviorProbeOptions;
 
@@ -310,15 +301,12 @@ const CRITICAL_PROBE_CONFIG: IBoundaryProbeConfig<
   consumerCellIds: CRITICAL_CONSUMER_CELL_IDS,
   nonConsumerReasons: NON_CONSUMER_REASONS,
   rulePins: CRITICAL_RULE_PINS,
-  cellSpecs: CELL_DESIGN_SPECS,
   builders: SUBTYPE_CRITICAL_BUILDERS,
   probeName: 'critical',
   errorLabel: 'a critical-slot',
   nonMatchStatus: 'non-critical-rejection',
   nonMatchLabel: 'non-critical',
   isSpecificError: isCriticalSlotError,
-  defaultCheckCatalog,
-  evaluateProductionDesign,
   toObservation: (base, criticalErrors, nonCriticalErrors) => ({
     ...base,
     criticalErrors,
@@ -363,14 +351,5 @@ export function criticalBehaviorLocalSetting(
     ctx.family,
     ctx.verifierClass,
     probeCellShowCorrectCritical(ctx.family, ctx.verifierClass, options),
-  );
-}
-
-/** Probe every pinned `showCorrectCritical` consumer cell deterministically. */
-export function probeAllCriticalBehaviorCells(
-  options: ICriticalBehaviorProbeOptions = {},
-): Record<CriticalConsumerCellId, ICriticalBehaviorCellResult> {
-  return probeCellsById(CRITICAL_CONSUMER_CELL_IDS, (family, verifierClass) =>
-    probeCellShowCorrectCritical(family, verifierClass, options),
   );
 }

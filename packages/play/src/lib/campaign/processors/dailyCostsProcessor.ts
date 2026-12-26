@@ -1,14 +1,21 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { loanInstalment } from '@/types/campaign/CampaignLoan';
+import { TransactionType } from '@/types/campaign/enums/TransactionType';
+import { Money } from '@/types/campaign/Money';
+import { plural } from '@/utils/formatting/plural';
+
 import type { ICampaignDayStores } from '../campaignDayStores';
 
-import { processDailyCosts } from '../dayAdvancement';
+import { processDailyCosts } from '../dailyCostsProcessing';
 import {
   type IDayProcessor,
   type IDayProcessorResult,
   DayPhase,
   type IDayEvent,
 } from '../dayPipeline';
+import { payRent } from '../facilities/rentals';
+import { payBays } from '../facilities/repairBays';
 import { asEventDataRecord } from '../utils/processorHelpers';
 
 export function createDailyCostsProcessor(
@@ -19,7 +26,18 @@ export function createDailyCostsProcessor(
     phase: DayPhase.FINANCES,
     displayName: 'Daily Costs',
 
-    process(campaign: ICampaign): IDayProcessorResult {
+    process(before: ICampaign, date: Date): IDayProcessorResult {
+      const facilities = payRent(before, date);
+      const { campaign, news } = payBays(facilities.campaign, date);
+      const rent: IDayEvent[] = [...facilities.news, ...news].map(
+        ({ text, amount }) => ({
+          type: 'transaction',
+          description: text,
+          severity:
+            amount === undefined ? ('warning' as const) : ('info' as const),
+          data: { transactionType: TransactionType.Rent, amount },
+        }),
+      );
       const result = processDailyCosts(
         campaign,
         stores.roster.getState().pilots,
@@ -31,17 +49,26 @@ export function createDailyCostsProcessor(
         result.loans.length === 0 &&
         peacetime.length === 0
       ) {
-        return { events: [], campaign };
+        return { events: rent, campaign };
       }
 
-      const events: IDayEvent[] = [];
+      const events: IDayEvent[] = [...rent];
 
       if (result.costs.total.amount > 0) {
         events.push({
           type: 'daily_costs',
-          description: `Daily costs: ${result.costs.total.format()} (${result.costs.personnelCount} personnel, ${result.costs.unitCount} units)`,
+          description: `Daily costs: ${result.costs.total.format()} (${result.costs.personnelCount} personnel, ${plural(result.costs.unitCount, 'unit')})`,
           severity: result.finances.balance.isNegative() ? 'warning' : 'info',
           data: asEventDataRecord(result.costs),
+        });
+      }
+
+      for (const loan of result.missedLoans) {
+        events.push({
+          type: 'loan_missed',
+          description: `Loan payment missed: ${new Money(loanInstalment(loan)).format()} for the loan of ${new Money(loan.principal).format()}`,
+          severity: 'warning',
+          data: { loanId: loan.id, amount: loanInstalment(loan) },
         });
       }
 
@@ -64,7 +91,7 @@ export function createDailyCostsProcessor(
       }
 
       // Spread the updated loan ledger alongside finances so loan
-      // repayment (design D4 — `add-campaign-command-ui`) advances the
+      // repayment advances the
       // loan `remainingBalance` / `status` on the persisted campaign.
       const updatedCampaign: ICampaign = {
         ...campaign,

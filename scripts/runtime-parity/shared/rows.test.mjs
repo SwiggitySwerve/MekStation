@@ -366,13 +366,10 @@ test('saveLossAfter carries the same facts for the reopened store and ties its e
       validateRow(
         reopenRow(
           'a7',
-          rr(
-            0,
-            saveLossAfter({ armor: 'PATCHWORK' }) && {
-              ...saveLossAfter({ armor: 'PATCHWORK' }),
-              armorSaveLossSourceType: null,
-            },
-          ),
+          rr(0, {
+            ...saveLossAfter({ armor: 'PATCHWORK' }),
+            armorSaveLossSourceType: null,
+          }),
         ),
       ),
     /saveLossAfter.armorSaveLossSourceType/,

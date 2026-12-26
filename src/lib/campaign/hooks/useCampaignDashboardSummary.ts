@@ -22,19 +22,24 @@ import type { IDailyBattleAuditExtensions } from '@/types/campaign/IDailyBattleA
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { useStarMap } from '@/components/campaign/useStarMap';
 import { canUseCampaignGmControls } from '@/lib/campaign/campaignAuthority';
-import {
-  selectActiveContract,
-  selectBillablePilotCount,
-  selectDailyCostProjection,
-} from '@/lib/campaign/campaignCommandSelectors';
+import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
+import { selectActiveContract } from '@/lib/campaign/campaignCommandSelectors';
 import { campaignDay } from '@/lib/campaign/contracts/contractBattles';
+import {
+  costsNeedStarMap,
+  selectDailyCostProjection,
+  type IDailyCostProjection,
+} from '@/lib/campaign/dailyCostProjection';
 import { battlesAwaitingAnswer } from '@/lib/campaign/dayWarnings';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
+import { useVaultPilots } from '@/lib/campaign/hooks/useVaultPilots';
 import { isRosterPilotRecovering } from '@/lib/campaign/personnel/statusRules';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { hasContractStarted } from '@/types/campaign/ContractLifecycleRules';
 import { getAllUnits } from '@/types/campaign/Force';
 import { plural } from '@/utils/formatting/plural';
 
@@ -48,7 +53,7 @@ import { plural } from '@/utils/formatting/plural';
  * sub-route; the card owns the rendering, the hook owns the numbers.
  */
 export interface IForceSnapshotSummary {
-  readonly mechCount: number;
+  readonly unitCount: number;
   readonly pilotCount: number;
   readonly injuredPilotCount: number;
   /** Open repair tickets. */
@@ -69,26 +74,16 @@ export interface IActiveContractSummary {
     readonly name: string;
     readonly employer: string;
     readonly daysRemaining: number;
+    /** Days until it starts; absent once it runs. */
+    readonly startsInDays?: number;
     readonly battlesFought: number;
     readonly battlesTotal: number;
   } | null;
 }
 
-/**
- * Finances card payload — balance + daily cost projection + runway.
- * The "last 5 ledger entries" the spec calls for is sourced from the
- * activity log's `finances` category at render time (the dashboard
- * already has that data via this hook).
- */
 export interface IFinancesSummary {
-  /** Formatted balance string (the campaign's Money type formats itself). */
   readonly balanceFormatted: string;
-  readonly dailySalariesAmount: number;
-  readonly dailyMaintenanceAmount: number;
-  readonly dailyLoanRepaymentAmount: number;
-  readonly dailyTotalAmount: number;
-  /** Floor of balance / dailyTotal; Infinity when daily total is zero. */
-  readonly runwayDays: number;
+  readonly dailyCost: IDailyCostProjection;
 }
 
 export type CampaignOperationPriority =
@@ -191,74 +186,16 @@ function extractActiveContractSummary(
       name: contract.name,
       employer: contract.employerId,
       daysRemaining,
+      ...(contract.startDate &&
+        !hasContractStarted(contract, campaign.currentDate) && {
+          startsInDays: campaignDaysBetween(
+            campaign.currentDate,
+            new Date(contract.startDate),
+          ),
+        }),
       battlesFought,
       battlesTotal: Math.max(contract.scenarioIds.length, battlesFought),
     },
-  };
-}
-
-/**
- * Compute the finances snapshot. Reads the campaign's Money balance and
- * estimates daily costs from the existing defaults shipped by
- * `dayReportTypes` (Wave 4) — salaries + maintenance + loan repayment.
- * The full daily-cost engine lives in `dailyCostsProcessor`; this hook
- * surfaces a quick estimate so the dashboard's "runway in days" lines
- * up roughly with the day-report breakdown.
- */
-function extractFinancesSummary(
-  campaign: ICampaign | null,
-  pilotCount: number,
-): IFinancesSummary {
-  if (!campaign) {
-    return {
-      balanceFormatted: 'No campaign',
-      dailySalariesAmount: 0,
-      dailyMaintenanceAmount: 0,
-      dailyLoanRepaymentAmount: 0,
-      dailyTotalAmount: 0,
-      runwayDays: 0,
-    };
-  }
-  const extended = campaign as ICampaign & {
-    finances?: {
-      balance?: {
-        amount?: number;
-        format?: () => string;
-      };
-    };
-  };
-  // Money.format() is the canonical formatter — fall back gracefully if absent.
-  const balanceFormatted =
-    extended.finances?.balance?.format?.() ??
-    String(extended.finances?.balance?.amount ?? 0);
-  const balanceAmount = extended.finances?.balance?.amount ?? 0;
-
-  // Quick daily-cost estimate — the day-pipeline's dailyCostsProcessor
-  // (see packages/play/src/lib/campaign/dayReportTypes.ts) uses
-  // DEFAULT_DAILY_SALARY = 50 per pilot and
-  // DEFAULT_DAILY_MAINTENANCE = 100 per unit. The dashboard surfaces
-  // those numbers as a quick projection; the authoritative figures
-  // come from the day report after an advance.
-  const dailyCost = selectDailyCostProjection(campaign, pilotCount);
-  const dailySalariesAmount = dailyCost.salaries;
-  const dailyMaintenanceAmount = dailyCost.maintenance;
-  // Loan repayment is part of `dailyCostsProcessor` output; quick-estimate
-  // it as zero here — the dashboard's day-advance card surfaces the
-  // authoritative number after the next advance.
-  const dailyLoanRepaymentAmount = dailyCost.loanRepayment;
-  const dailyTotalAmount = dailyCost.total;
-  const runwayDays =
-    dailyTotalAmount === 0
-      ? Number.POSITIVE_INFINITY
-      : Math.max(0, Math.floor(balanceAmount / dailyTotalAmount));
-
-  return {
-    balanceFormatted,
-    dailySalariesAmount,
-    dailyMaintenanceAmount,
-    dailyLoanRepaymentAmount,
-    dailyTotalAmount,
-    runwayDays,
   };
 }
 
@@ -273,7 +210,7 @@ export function extractForceSnapshot(
 ): IForceSnapshotSummary {
   if (!campaign) {
     return {
-      mechCount: 0,
+      unitCount: 0,
       pilotCount: 0,
       injuredPilotCount: 0,
       repairQueueDepth: 0,
@@ -289,7 +226,7 @@ export function extractForceSnapshot(
     extended.repairBay?.tickets ??
     [];
   return {
-    mechCount: rootForce ? getAllUnits(rootForce, campaign.forces).length : 0,
+    unitCount: rootForce ? getAllUnits(rootForce, campaign.forces).length : 0,
     pilotCount: rosterPilots.length,
     injuredPilotCount: rosterPilots.filter(isRosterPilotRecovering).length,
     repairQueueDepth: openTickets.length,
@@ -327,9 +264,10 @@ function buildCampaignOperationsSummary(
       title: 'Battle Outcome Waiting',
       ...(canUseGmControls
         ? {
-            detail: `${pendingBattleCount} result${
-              pendingBattleCount === 1 ? '' : 's'
-            } need campaign application before the next clean day advance.`,
+            detail:
+              pendingBattleCount === 1
+                ? '1 battle result is applied when the day advances.'
+                : `${pendingBattleCount} battle results are applied when the day advances.`,
             href: `${campaignHref}/gm-ledger`,
             ctaLabel: 'Open GM Ledger',
           }
@@ -402,14 +340,15 @@ function buildCampaignOperationsSummary(
     });
   }
 
-  if (Number.isFinite(finances.runwayDays) && finances.runwayDays <= 14) {
+  const { runwayDays } = finances.dailyCost;
+  if (runwayDays <= 14) {
     items.push({
       id: 'finance-runway',
       title: 'Funds Running Low',
-      detail: `${plural(finances.runwayDays, 'day')} of money left at the current daily costs.`,
+      detail: `${plural(runwayDays, 'day')} of money left at the current costs.`,
       href: `${campaignHref}/finances`,
       ctaLabel: 'Review Finances',
-      priority: finances.runwayDays <= 7 ? 'critical' : 'warning',
+      priority: runwayDays <= 7 ? 'critical' : 'warning',
     });
   }
 
@@ -475,8 +414,12 @@ export function useCampaignDashboardSummary(): IDashboardSummary | null {
   const rosterUnits = useCampaignRosterStore((state) => state.units);
   const rosterPilots = useCampaignRosterStore((state) => state.pilots);
   const hostsSession = useHostsCoopSession(campaign?.coopSession);
+  const vault = useVaultPilots();
+  const { map } = useStarMap(costsNeedStarMap(campaign));
 
   return useMemo<IDashboardSummary | null>(() => {
+    // The cost projection reads the star map, so a loaded map redoes it.
+    void map;
     if (!campaign) return null;
     const forceSnapshot = extractForceSnapshot(
       campaign,
@@ -484,10 +427,10 @@ export function useCampaignDashboardSummary(): IDashboardSummary | null {
       rosterPilots,
     );
     const activeContract = extractActiveContractSummary(campaign);
-    const finances = extractFinancesSummary(
-      campaign,
-      selectBillablePilotCount(rosterPilots),
-    );
+    const finances = {
+      balanceFormatted: campaign.finances.balance.format(),
+      dailyCost: selectDailyCostProjection(campaign, rosterPilots, vault),
+    };
 
     return {
       campaignId: campaign.id,
@@ -508,9 +451,11 @@ export function useCampaignDashboardSummary(): IDashboardSummary | null {
     // is no longer a summary dependency — the feed hook owns that slice.
   }, [
     campaign,
+    map,
     hostsSession,
     pendingBattleOutcomes,
     rosterPilots,
     rosterUnits,
+    vault,
   ]);
 }

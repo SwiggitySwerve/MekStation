@@ -1,7 +1,7 @@
 /**
  * AI jump-jet tactics — purposeful jump scoring.
  *
- * Per `add-ai-advanced-systems` design D1: the legacy bot picks the Jump
+ * The legacy bot picks the Jump
  * movement type on a flat 20% random roll and `MoveAI` scores a jump
  * destination exactly like a walk destination — the bot never jumps *for a
  * reason*. `evaluateJump` scores a unit's best jump destination for three
@@ -23,7 +23,7 @@
  *
  * This module is a pure deterministic function of unit / grid / enemy
  * state — it never consumes `SeededRandom`, so SimulationRunner seed
- * sequences stay stable (design D6). It consumes the A1 pathfinder and the
+ * sequences stay stable. It consumes the A1 pathfinder and the
  * A2 heat planner; it builds neither.
  */
 
@@ -36,6 +36,7 @@ import type {
 import { MovementType } from '@/types/gameplay';
 import { getHex } from '@/utils/gameplay/hexGrid';
 import { hexDistance } from '@/utils/gameplay/hexMath';
+import { calculateMovementHeat } from '@/utils/gameplay/movement';
 
 import type { IAIUnitState } from './types';
 
@@ -105,11 +106,6 @@ const CHARGE_ESCAPE_BONUS = 500;
  * grounds alone, a heat-unsafe jump cannot clear the selection threshold.
  */
 const HEAT_UNSAFE_PENALTY = 100000;
-
-/** Jump movement-heat model — `max(hexesJumped, 3)`, mirrors the engine. */
-function jumpHeat(hexesJumped: number): number {
-  return Math.max(hexesJumped, 3);
-}
 
 /** Elevation of a hex, defaulting to `0` for an off-grid coordinate. */
 function elevationAt(grid: IHexGrid, coord: IHexCoordinate): number {
@@ -253,29 +249,16 @@ export function evaluateJump(
     const projection = projectHeat(
       unit.heat,
       dissipation,
-      jumpHeat(projectedHops),
+      calculateMovementHeat(MovementType.Jump, projectedHops),
       lookahead,
     );
     heatUnsafe = projection.shutdownRiskTurn >= 0;
   }
 
   // A heat-unsafe jump is heavily penalized so it cannot clear the selection
-  // threshold on heat grounds alone (design D1 / spec scenario "Heat-unsafe
+  // threshold on heat grounds alone (spec scenario "Heat-unsafe
   // jump is rejected"). The penalty drives `bestJumpScore` deep negative.
   const netScore = heatUnsafe ? bestScore - HEAT_UNSAFE_PENALTY : bestScore;
 
   return { bestJumpScore: netScore, heatUnsafe };
 }
-
-/**
- * Per-change test hook: re-export the scoring constants so unit tests can
- * pin the jump math against the documented magnitudes. Not part of the
- * public surface.
- */
-export const __testing__ = {
-  TERRAIN_CLEAR_PER_MP,
-  ELEVATION_GAIN_PER_LEVEL,
-  CHARGE_ESCAPE_BONUS,
-  HEAT_UNSAFE_PENALTY,
-  jumpHeat,
-};

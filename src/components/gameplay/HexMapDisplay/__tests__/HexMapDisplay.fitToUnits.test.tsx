@@ -21,7 +21,9 @@ import {
 } from '../useMapInteraction.camera';
 import { parseLayerTransform } from './mapViewport.test-helpers';
 
-const RADIUS = 7;
+const RADIUS = 5;
+/** The phone-sized map zooms in on its units only on a board this wide. */
+const PHONE_RADIUS = 7;
 const VIEWPORT = { width: 900, height: 600 };
 
 function token(overrides: Partial<IUnitToken>): IUnitToken {
@@ -47,14 +49,14 @@ const TOKENS: readonly IUnitToken[] = [
     unitId: 'enemy-ghost',
     side: GameSide.Opponent,
     fogStatus: 'lastKnown',
-    position: { q: 6, r: -6 },
+    position: { q: 4, r: -4 },
     lastKnownPosition: { q: 2, r: -1 },
   }),
   token({
     unitId: 'enemy-hidden',
     side: GameSide.Opponent,
     fogStatus: 'hidden',
-    position: { q: -7, r: 7 },
+    position: { q: -5, r: 5 },
   }),
 ];
 
@@ -183,19 +185,6 @@ describe('HexMapDisplay fit-to-units default camera', () => {
     expect(layerTransform()).toBe('');
   });
 
-  it('Reset View returns to the fit after a pan and a zoom', () => {
-    const { interaction } = renderMap(TOKENS);
-    const fitted = sizerViewBox();
-
-    act(() => interaction().panBy(120, -80));
-    act(() => interaction().zoomTo(0.6));
-    expect(sizerViewBox()).not.toBe(fitted);
-
-    fireEvent.click(screen.getByTestId('reset-view-btn'));
-    expect(sizerViewBox()).toBe(fitted);
-    expect(layerTransform()).toBe('');
-  });
-
   it('fits once when units first arrive after mount, then never re-fits on moves', () => {
     const { rerender, interaction } = renderMap([]);
     expect(sizerViewBox()).toBe(WHOLE_BOARD);
@@ -205,7 +194,7 @@ describe('HexMapDisplay fit-to-units default camera', () => {
     expect(sizerViewBox()).toBe(fitted);
 
     const moved = TOKENS.map((t) =>
-      t.unitId === 'own-a' ? { ...t, position: { q: -5, r: 4 } } : t,
+      t.unitId === 'own-a' ? { ...t, position: { q: -4, r: 3 } } : t,
     );
     rerender(moved);
     expect(sizerViewBox()).toBe(fitted);
@@ -216,7 +205,7 @@ describe('HexMapDisplay fit-to-units default camera', () => {
     'refits on a new order until a manual %s, then respects Reset',
     (action) => {
       const { rerender, interaction } = renderMap(TOKENS, 'move-a');
-      const moved = [token({ unitId: 'own-a', position: { q: -5, r: 4 } })];
+      const moved = [token({ unitId: 'own-a', position: { q: -4, r: 3 } })];
       rerender(moved, 'move-a');
       expect(sizerViewBox()).toBe(expectedFitViewBox(TOKENS));
       rerender(moved, 'move-b');
@@ -372,20 +361,10 @@ describe('HexMapDisplay fit-to-units default camera', () => {
       // Unit moves still never re-fit.
       rerender(
         TOKENS.map((t) =>
-          t.unitId === 'own-a' ? { ...t, position: { q: -5, r: 4 } } : t,
+          t.unitId === 'own-a' ? { ...t, position: { q: -4, r: 3 } } : t,
         ),
       );
       expect(sizerViewBox()).toBe(phoneFit);
-    });
-
-    it('keeps a camera the user moved when the viewport is resized', () => {
-      const { interaction } = renderMap(TOKENS);
-      act(() => interaction().panBy(120, -80));
-      const panned = sizerViewBox();
-
-      sizerBox = { ...PHONE };
-      act(() => resize?.(PHONE));
-      expect(sizerViewBox()).toBe(panned);
     });
 
     it('follows the viewport again after Reset View', () => {
@@ -442,7 +421,7 @@ describe('HexMapDisplay fit-to-units default camera', () => {
     render(
       <HexMapDisplay
         mapId="fit-insets-map"
-        radius={RADIUS}
+        radius={PHONE_RADIUS}
         tokens={column}
         selectedHex={null}
         onInteractionReady={(next) => {
@@ -474,7 +453,7 @@ describe('HexMapDisplay fit-to-units default camera', () => {
       expect(inside(centre, rowRect)).toBe(false);
     }
     // Without the hint inset the north-west unit would sit under the hint.
-    const board = buildMapViewBox(RADIUS);
+    const board = buildMapViewBox(PHONE_RADIUS);
     const rowOnly = fitCameraToHexes({
       hexes: column.map((t) => t.position),
       layers: { projectionMode: 'topDown', isometricRotationStep: 0 },

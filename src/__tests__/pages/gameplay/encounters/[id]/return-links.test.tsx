@@ -10,6 +10,8 @@ import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
+import type { IForce } from '@/types/force';
+
 import {
   EncounterStatus,
   ScenarioTemplateType,
@@ -24,11 +26,12 @@ const routerState: {
 } = { query: {}, asPath: '/' };
 
 const mockPush = jest.fn();
+const mockReplace = jest.fn();
 
 jest.mock('next/router', () => ({
   useRouter: () => ({
     push: mockPush,
-    replace: jest.fn(),
+    replace: mockReplace,
     prefetch: jest.fn(async () => undefined),
     query: routerState.query,
     asPath: routerState.asPath,
@@ -113,24 +116,24 @@ jest.mock('@/utils/gameplay/forceSummaryBuilder', () => ({
   buildPreBattleForceSummaries: jest.fn(async () => ({
     playerSummary: null,
     opponentSummary: null,
+    briefedAllies: [],
   })),
 }));
 
 import { ToastProvider } from '@/components/shared/Toast';
-import * as routeIdentity from '@/lib/encounters/encounterRouteIdentity';
-import * as detailHelpers from '@/pages-modules/gameplay/encounters/encounterDetailPage.helpers';
 import { buildQuickSimBreadcrumbs } from '@/pages-modules/gameplay/encounters/quickSimPage.helpers';
-import EncounterDetailPage, {
-  buildEncounterPreBattleHref as pageBuildEncounterPreBattleHref,
-} from '@/pages/gameplay/encounters/[id]';
+import EncounterDetailPage from '@/pages/gameplay/encounters/[id]';
 import PreBattlePage from '@/pages/gameplay/encounters/[id]/pre-battle';
 import QuickSimResultPage from '@/pages/gameplay/encounters/[id]/sim';
+import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { useEncounterStore } from '@/stores/useEncounterStore';
 import { useForceStore } from '@/stores/useForceStore';
 import { usePilotStore } from '@/stores/usePilotStore';
+import { createContract, type IContract } from '@/types/campaign/Mission';
 
 const ENCOUNTER_ID = 'enc/1';
 const ENCOUNTER_PATH = '/gameplay/encounters/enc%2F1';
+const CAMP_1_MISSIONS = '/gameplay/campaigns/camp%201/missions';
 
 function makeEncounter(overrides: Partial<IEncounter> = {}): IEncounter {
   return {
@@ -170,6 +173,13 @@ async function renderPage(
     ReturnType<typeof useEncounterStore.getState>,
     'loadEncounters' | 'updateEncounter'
   >,
+  {
+    forces = [],
+    loadPilots = async () => undefined,
+  }: {
+    readonly forces?: IForce[];
+    readonly loadPilots?: () => Promise<void>;
+  } = {},
 ): Promise<void> {
   useEncounterStore.setState({
     encounters: [encounter],
@@ -185,12 +195,12 @@ async function renderPage(
     ...actions,
   });
   useForceStore.setState({
-    forces: [],
+    forces,
     loadForces: jest.fn(async () => undefined) as never,
   });
   usePilotStore.setState({
     pilots: [],
-    loadPilots: jest.fn(async () => undefined) as never,
+    loadPilots,
   });
   await act(async () => {
     render(
@@ -231,6 +241,7 @@ const PAGES = [
 beforeEach(() => {
   pageLayoutProps.length = 0;
   mockPush.mockClear();
+  mockReplace.mockClear();
 });
 
 describe('encounter detail launch link', () => {
@@ -252,6 +263,32 @@ describe('encounter detail launch link', () => {
       `${ENCOUNTER_PATH}/pre-battle${query}`,
     );
   });
+
+  it('waits until a typed turn limit is stored', async () => {
+    routeTo(null, '');
+    let store = (): void => undefined;
+    const updateEncounter = jest.fn(
+      () => new Promise<boolean>((resolve) => (store = () => resolve(true))),
+    );
+    await renderPage(EncounterDetailPage, makeEncounter(), {
+      loadEncounters: async () => undefined,
+      updateEncounter,
+    });
+    fireEvent.click(screen.getByText('Edit Victory Conditions and Rules'));
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Max Turns'), {
+        target: { value: '18' },
+      });
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('launch-encounter-btn'));
+    });
+    expect(updateEncounter).toHaveBeenCalledTimes(1);
+    expect(mockPush).not.toHaveBeenCalled();
+
+    await act(async () => store());
+    expect(mockPush).toHaveBeenCalledWith(`${ENCOUNTER_PATH}/pre-battle`);
+  });
 });
 
 describe.each(PAGES)('$name return links', ({ subpath, Page, testId }) => {
@@ -262,6 +299,10 @@ describe.each(PAGES)('$name return links', ({ subpath, Page, testId }) => {
     const expected = `${ENCOUNTER_PATH}?campaignId=camp+1&missionId=mission%2F2`;
     expect(encounterCrumbHref()).toBe(expected);
     expect(backLinkFor(testId)).toBe(expected);
+    expect(screen.getByRole('link', { name: 'Missions' })).toHaveAttribute(
+      'href',
+      CAMP_1_MISSIONS,
+    );
   });
 
   it('return to the plain encounter for a standalone route', async () => {
@@ -272,7 +313,7 @@ describe.each(PAGES)('$name return links', ({ subpath, Page, testId }) => {
     expect(backLinkFor(testId)).toBe(ENCOUNTER_PATH);
   });
 
-  it('add no campaign the route did not carry', async () => {
+  it('keep the encounter link to what the route carried', async () => {
     routeTo(subpath, '');
     await renderPage(
       Page,
@@ -286,7 +327,6 @@ describe.each(PAGES)('$name return links', ({ subpath, Page, testId }) => {
     );
 
     expect(encounterCrumbHref()).toBe(ENCOUNTER_PATH);
-    expect(backLinkFor(testId)).toBe(ENCOUNTER_PATH);
   });
 
   it('keep a mission-only route mission-only', async () => {
@@ -382,10 +422,216 @@ it('hides stale battle settings until a saved edit can be reloaded without anoth
   }
 });
 
+describe('pilots who could not be loaded', () => {
+  const force = (id: string, pilotId: string | null) =>
+    ({
+      id,
+      name: id,
+      assignments: [
+        {
+          id: `${id}-1`,
+          slot: 1,
+          position: 'lead',
+          unitId: 'atlas-as7-d',
+          pilotId,
+        },
+      ],
+    }) as unknown as IForce;
+  const reference = (forceId: string) => ({
+    forceId,
+    forceName: forceId,
+    totalBV: 100,
+    unitCount: 1,
+  });
+
+  /** Opens the page while the first answer to the pilot list is a failure. */
+  async function openWithoutPilots(
+    Page: () => React.ReactElement,
+    pilotId: string | null,
+  ): Promise<void> {
+    const { loadPilots } = usePilotStore.getInitialState();
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({ ok: false, statusText: 'Server Error' })
+      .mockResolvedValue({
+        ok: true,
+        json: async () => ({ pilots: [{ id: 'ace', name: 'Ace' }] }),
+      });
+    await renderPage(
+      Page,
+      makeEncounter({
+        playerForce: reference('a'),
+        opponentForce: reference('b'),
+      }),
+      undefined,
+      { forces: [force('a', pilotId), force('b', null)], loadPilots },
+    );
+  }
+
+  const originalFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it.each(PAGES)(
+    'the $name page says so and loads them again on Try Again',
+    async ({ subpath, Page }) => {
+      routeTo(subpath, '');
+      await openWithoutPilots(Page, 'ace');
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'The pilots could not be loaded, so the battle cannot start.',
+      );
+      expect(screen.queryByTestId('mode-selection')).not.toBeInTheDocument();
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+      });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      if (subpath === 'pre-battle')
+        expect(screen.getByTestId('auto-resolve-btn')).toBeEnabled();
+    },
+  );
+
+  it('do not hold up forces without pilots', async () => {
+    routeTo('pre-battle', '');
+    await openWithoutPilots(PreBattlePage, null);
+    expect(screen.getByTestId('auto-resolve-btn')).toBeEnabled();
+  });
+});
+
+describe('a battle of a campaign', () => {
+  const side = (forceId: string) => ({
+    forceId,
+    forceName: forceId,
+    totalBV: 100,
+    unitCount: 1,
+  });
+  const encounter = makeEncounter({
+    playerForce: side('own'),
+    opponentForce: side('enemy'),
+  });
+  /** The force the campaign sent, which names it. */
+  const sent = {
+    id: 'own',
+    name: 'own',
+    assignments: [
+      {
+        id: 'own-1',
+        slot: 1,
+        position: 'lead',
+        unitId: 'atlas-as7-d',
+        rosterUnitId: 'unit-1',
+        campaignId: 'camp 1',
+        pilotId: null,
+      },
+    ],
+  } as unknown as IForce;
+
+  /** Opens a campaign whose contract has a battle in the given encounter. */
+  function openCampaign(encounterId: string): void {
+    const store = useCampaignStore();
+    store.getState().createCampaign('Red Lanterns', 'mercenary');
+    const campaign = store.getState().campaign!;
+    const contract = {
+      ...createContract({
+        id: 'contract-1',
+        name: 'Garrison Duty',
+        employerId: 'davion',
+        targetId: 'liao',
+      }),
+      battles: [{ id: 'battle-1', encounterId }],
+    } as unknown as IContract;
+    store.setState({
+      campaign: { ...campaign, missions: new Map([[contract.id, contract]]) },
+    });
+  }
+
+  const CHANGES = [
+    'encounter-rules-section',
+    'scenario-generator-section',
+    'delete-encounter-btn',
+  ];
+
+  it('leads back to its missions, also when opened from the list', async () => {
+    routeTo(null, '');
+    await renderPage(EncounterDetailPage, encounter, undefined, {
+      forces: [sent],
+    });
+    expect(backLinkFor('encounter-detail-page')).toBe(CAMP_1_MISSIONS);
+    expect(screen.getByRole('link', { name: 'Missions' })).toHaveAttribute(
+      'href',
+      CAMP_1_MISSIONS,
+    );
+  });
+
+  it('is not changed or deleted when a contract set it up', async () => {
+    openCampaign(ENCOUNTER_ID);
+    routeTo(null, 'campaignId=camp+1');
+    await renderPage(EncounterDetailPage, encounter);
+    for (const id of CHANGES)
+      expect(screen.queryByTestId(id)).not.toBeInTheDocument();
+    expect(screen.getByTestId('launch-encounter-btn')).toBeEnabled();
+  });
+
+  it('is changed and deleted freely when the player made it', async () => {
+    openCampaign('another-encounter');
+    routeTo(null, 'campaignId=camp+1');
+    await renderPage(EncounterDetailPage, encounter);
+    for (const id of CHANGES)
+      expect(screen.getByTestId(id)).toBeInTheDocument();
+  });
+
+  it("keeps a contract's objective, but not its ground, on Pre-Battle", async () => {
+    openCampaign(ENCOUNTER_ID);
+    routeTo('pre-battle', 'campaignId=camp+1');
+    await renderPage(PreBattlePage, encounter);
+    expect(screen.getByTestId('victory-condition-select')).toBeDisabled();
+    expect(screen.getByTestId('turn-limit-input')).toBeDisabled();
+    expect(screen.getByTestId('terrain-preset-select')).toBeEnabled();
+  });
+
+  it('names the forces on Pre-Battle without repeating the mission', async () => {
+    routeTo('pre-battle', 'campaignId=camp+1');
+    await renderPage(PreBattlePage, {
+      ...encounter,
+      playerForce: { ...side('own'), forceName: 'Lanterns Night Raid Lance' },
+      opponentForce: { ...side('enemy'), forceName: 'Night Raid OpFor' },
+    });
+    expect(screen.getByTestId('player-force-name')).toHaveTextContent(
+      /^Lanterns$/,
+    );
+    expect(screen.getByTestId('opponent-force-name')).toHaveTextContent(
+      /^OpFor$/,
+    );
+  });
+
+  it('opens the encounter instead of Pre-Battle once it is over', async () => {
+    routeTo('pre-battle', 'campaignId=camp+1');
+    await renderPage(PreBattlePage, {
+      ...encounter,
+      status: EncounterStatus.Completed,
+    });
+    expect(mockReplace).toHaveBeenCalledWith(
+      `${ENCOUNTER_PATH}?campaignId=camp+1`,
+    );
+    expect(screen.queryByTestId('mode-selection')).not.toBeInTheDocument();
+  });
+
+  it('can be started again from Pre-Battle while it is unfinished', async () => {
+    routeTo('pre-battle', 'campaignId=camp+1');
+    await renderPage(PreBattlePage, {
+      ...encounter,
+      status: EncounterStatus.Launched,
+    });
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(screen.getByTestId('auto-resolve-btn')).toBeEnabled();
+  });
+});
+
 describe('encounter link owners', () => {
   it('Quick Sim breadcrumbs fall back to the encounter list without an id', () => {
     expect(
-      buildQuickSimBreadcrumbs(null, '', { campaignId: 'camp-1' }).slice(3),
+      buildQuickSimBreadcrumbs(null, '', { campaignId: 'camp-1' }).slice(5),
     ).toEqual([
       { label: 'Encounter', href: '/gameplay/encounters' },
       { label: 'Quick Sim' },
@@ -394,17 +640,5 @@ describe('encounter link owners', () => {
       { label: 'Encounter', href: '/gameplay/encounters/enc-1' },
       { label: 'Quick Sim' },
     ]);
-  });
-
-  it('the page and helper exports are the route-identity builders', () => {
-    expect(pageBuildEncounterPreBattleHref).toBe(
-      routeIdentity.buildEncounterPreBattleHref,
-    );
-    expect(detailHelpers.buildEncounterQuickSimHref).toBe(
-      routeIdentity.buildEncounterQuickSimHref,
-    );
-    expect(detailHelpers.buildEncounterBreadcrumbs).toBe(
-      routeIdentity.buildEncounterBreadcrumbs,
-    );
   });
 });

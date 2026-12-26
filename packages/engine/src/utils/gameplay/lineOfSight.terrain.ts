@@ -1,8 +1,4 @@
-import type {
-  IHex,
-  IHexCoordinate,
-  IHexGrid,
-} from '@/types/gameplay/HexGridInterfaces';
+import type { IHex, IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 
 import {
   type ITerrainFeature,
@@ -20,28 +16,13 @@ import type {
   ISameBuildingContext,
 } from './lineOfSight.types';
 
+import { foliageHeight, foliageLevel } from './foliage';
 import { coordToKey } from './hexMath';
 import { terrainBlocksNonDiagramLOS } from './lineOfSight.geometry';
 import { terrainFeaturesFromString } from './terrainEncoding';
 import { isDropShipUnit, isGroundedUnit } from './unitFootprint';
 
-export {
-  groundedDropShipFootprint,
-  isDropShipUnit,
-  isGroundedUnit,
-} from './unitFootprint';
-
 export const GROUNDED_DROPSHIP_COVER_HEIGHT = 10;
-
-/**
- * Parse terrain features from a hex's terrain string.
- * Handles both simple terrain type strings and JSON-encoded feature arrays.
- */
-export function parseTerrainFeatures(
-  terrainString: string,
-): readonly ITerrainFeature[] {
-  return terrainFeaturesFromString(terrainString);
-}
 
 /**
  * Get the effective height of a terrain feature for LOS blocking.
@@ -73,7 +54,7 @@ export function getTerrainHeight(
     return Math.max(1, Math.trunc(feature.level));
   }
 
-  return props.losBlockHeight;
+  return foliageHeight([feature]) || props.losBlockHeight;
 }
 
 export function isFuelTankFeature(
@@ -278,9 +259,9 @@ export function coveringDropShip(
 export function interveningLosDensity(feature: ITerrainFeature): number {
   switch (feature.type) {
     case TerrainType.LightWoods:
-      return 1;
     case TerrainType.HeavyWoods:
-      return 2;
+    case TerrainType.Jungle:
+      return foliageLevel(feature);
     case TerrainType.HeavyIndustrial:
     case TerrainType.PlantedField:
       return 1;
@@ -351,38 +332,25 @@ export function terrainFeatureAffectsLOS(options: {
 function buildingFeatureForTerrain(
   terrainString: string | undefined,
 ): ITerrainFeature | undefined {
-  return parseTerrainFeatures(terrainString ?? TerrainType.Clear).find(
+  return terrainFeaturesFromString(terrainString ?? TerrainType.Clear).find(
     (feature) => feature.type === TerrainType.Building,
   );
 }
 
 export function sharedEndpointBuildingContext(options: {
   readonly fromHexTerrain: string | undefined;
-  readonly fromBaseElevation: number;
-  readonly fromLosElevation: number | undefined;
+  readonly fromFloor: number;
   readonly toHexTerrain: string | undefined;
-  readonly toBaseElevation: number;
-  readonly toLosElevation: number | undefined;
+  readonly toFloor: number;
 }): ISameBuildingContext | undefined {
-  const {
-    fromBaseElevation,
-    fromHexTerrain,
-    fromLosElevation,
-    toBaseElevation,
-    toHexTerrain,
-    toLosElevation,
-  } = options;
+  const { fromFloor, fromHexTerrain, toFloor, toHexTerrain } = options;
   const fromBuildingId = buildingFeatureForTerrain(fromHexTerrain)?.buildingId;
   const toBuildingId = buildingFeatureForTerrain(toHexTerrain)?.buildingId;
-  const fromBuildingLevel = fromLosElevation ?? fromBaseElevation + 1;
-  const toBuildingLevel = toLosElevation ?? toBaseElevation + 1;
 
   return fromBuildingId && fromBuildingId === toBuildingId
     ? {
         buildingId: fromBuildingId,
-        endpointElevationDifference: Math.abs(
-          fromBuildingLevel - toBuildingLevel,
-        ),
+        endpointElevationDifference: Math.abs(fromFloor - toFloor),
       }
     : undefined;
 }
@@ -400,26 +368,4 @@ export function sameBuildingHexCount(
   }
 
   return 1;
-}
-
-export function getBlockingTerrain(
-  hex: IHexCoordinate,
-  grid: IHexGrid,
-): TerrainType | undefined {
-  const hexData = grid.hexes.get(coordToKey(hex));
-  if (!hexData) {
-    return undefined;
-  }
-
-  for (const feature of parseTerrainFeatures(hexData.terrain)) {
-    const props = TERRAIN_PROPERTIES[feature.type];
-    if (interveningLosDensity(feature) > 0) {
-      continue;
-    }
-    if (props?.blocksLOS) {
-      return feature.type;
-    }
-  }
-
-  return undefined;
 }

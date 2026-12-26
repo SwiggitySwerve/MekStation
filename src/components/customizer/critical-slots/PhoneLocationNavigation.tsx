@@ -42,16 +42,22 @@ export function PhoneLocationNavigation({
   const [activeLocation, setActiveLocation] = useState(defaultLocation);
   if (selection !== selectedEquipmentId) {
     setSelection(selectedEquipmentId);
-    setActiveLocation(defaultLocation());
+    // Equipment picked elsewhere opens a location with room for it. A tap on a
+    // slot shown here, or letting go of it, leaves the view where it is.
+    const mountedHere = getLocationData(activeLocation).slots.some((slot) =>
+      [slot, slot.secondary].some(
+        (half) => half?.equipmentId === selectedEquipmentId,
+      ),
+    );
+    if (selectedEquipmentId && !mountedHere) {
+      setActiveLocation(defaultLocation());
+    }
   }
 
   const summaries = locations.map((location) => {
-    const data = getLocationData(location);
     // Count displayed occupied rows, including fixed systems, rather than
     // estimating availability from equipment sizes or construction rules.
-    const used = data.entries.length
-      ? countOccupiedEntries(data.entries)
-      : data.slots.filter((slot) => slot.type !== 'empty').length;
+    const used = countOccupiedEntries(getLocationData(location).entries);
     const total = LOCATION_SLOT_COUNTS[location];
     return {
       location,

@@ -20,10 +20,9 @@ import {
 import {
   buildSoloTokens,
   enemyTargets,
-  unitNames,
 } from '../soloBattle/soloBattleBoard.model';
 import { reviewUnitRows } from '../soloReview/soloReviewModel';
-import { soloUnitPresentation } from '../soloUnitDisplay';
+import { soloUnitPresentation, unitNames } from '../soloUnitDisplay';
 
 type SessionUnit = Pick<
   IGameUnit,

@@ -1,20 +1,23 @@
 import { memo, useEffect, useId, useMemo, useRef } from 'react';
 
 import type { IReplayEventLine } from '@/components/gameplay/battleLog/replayEventLines';
-import type { IFormattedEvent, IGameEvent } from '@/types/gameplay';
+import type { IGameEvent } from '@/types/gameplay';
 
 import {
   BattleLogRow,
   EVENT_ICON_NAMES,
 } from '@/components/gameplay/battleLog/BattleLogRow';
 import {
+  BattleLogWords,
+  openingSign,
+} from '@/components/gameplay/battleLog/BattleLogWords';
+import {
   replayLog,
   type IReplayLogRow,
 } from '@/components/gameplay/battleLog/replayLogRows';
-import { getIconColor } from '@/components/gameplay/EventLogDisplay.helpers';
-import { RollText } from '@/components/gameplay/RollText';
+import { getIconColor } from '@/components/gameplay/EventLogDisplay.formatters';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { LogHeading } from '@/components/ui/Log';
+import { LogHeading, LogSign } from '@/components/ui/Log';
 
 interface IReplayEventListProps {
   readonly events: readonly IGameEvent[];
@@ -80,28 +83,49 @@ const ReplayLogRow = memo(function ReplayLogRow({
   );
 });
 
+/** The icon ahead of one event, the same as its row has in the log. */
 export function ReplayEventIcon({
-  icon,
-}: {
-  readonly icon: IFormattedEvent['icon'];
-}): React.ReactElement {
-  return (
-    <span className={`shrink-0 ${getIconColor(icon)}`}>
-      <AppIcon name={EVENT_ICON_NAMES[icon]} size="inline" aria-hidden="true" />
-    </span>
-  );
-}
-
-export function ReplayEventText({
   line,
 }: {
   readonly line: IReplayEventLine;
 }): React.ReactElement {
+  const sign = openingSign(line.text);
+  return (
+    <span
+      className={`shrink-0 ${sign?.className ?? getIconColor(line.icon)}`}
+      title={sign?.word}
+    >
+      <AppIcon
+        name={sign?.icon ?? EVENT_ICON_NAMES[line.icon]}
+        size="inline"
+        aria-hidden="true"
+      />
+    </span>
+  );
+}
+
+/** One event's sentence with the log's icons for its words. */
+export function ReplayEventText({
+  line,
+  signed = false,
+}: {
+  readonly line: IReplayEventLine;
+  /** `ReplayEventIcon` stands ahead, so the opening word is only read out. */
+  readonly signed?: boolean;
+}): React.ReactElement {
+  const sign = openingSign(line.text);
   return (
     <>
       {line.actor && <span className="font-semibold">{line.actor}</span>}{' '}
       <span>
-        <RollText text={line.text} />
+        {sign &&
+          (signed ? (
+            <span className="sr-only">{sign.word}</span>
+          ) : (
+            <LogSign {...sign} title={sign.word} />
+          ))}
+        {sign && ' '}
+        <BattleLogWords text={sign ? sign.rest : line.text} />
       </span>
     </>
   );

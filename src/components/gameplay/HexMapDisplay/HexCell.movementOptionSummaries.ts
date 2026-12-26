@@ -6,7 +6,10 @@ import type {
 
 import { movementRangeOptionFor } from '@/lib/battle-session/planning/movementRangeOptions';
 import { MovementType } from '@/types/gameplay';
-import { movementOptionBlockedDetail } from '@/utils/gameplay/tacticalMapProjection.movementFormatting';
+import {
+  formatSignedCost,
+  movementOptionBlockedDetail,
+} from '@/utils/gameplay/tacticalMapProjection.movementFormatting';
 
 const MOVEMENT_TYPE_LABELS = {
   [MovementType.Walk]: 'W',
@@ -241,6 +244,47 @@ export function movementOptionAutomaticLandingsAttribute(
     : undefined;
 }
 
+/**
+ * The data-movement-option-* list attributes of a hex offering a choice,
+ * stamped on the hex and on the hover option rows. `options` is empty when
+ * there is no choice.
+ */
+export function movementOptionSetAttributes(
+  movementInfo: IMovementRangeHex | undefined,
+  options: readonly IMovementRangeModeOption[],
+): Record<string, string | undefined> {
+  return {
+    'data-movement-option-types': movementOptionTypesAttribute(movementInfo),
+    'data-movement-option-costs': movementOptionCostsAttribute(movementInfo),
+    'data-movement-option-states': movementOptionStatesAttribute(movementInfo),
+    'data-movement-option-terrain-costs':
+      movementOptionTerrainCostsAttribute(options),
+    'data-movement-option-turning-costs':
+      movementOptionTurningCostsAttribute(options),
+    'data-movement-option-elevation-deltas':
+      movementOptionElevationDeltasAttribute(options),
+    'data-movement-option-elevation-costs':
+      movementOptionElevationCostsAttribute(options),
+    'data-movement-option-heats': movementOptionHeatGeneratedAttribute(options),
+    'data-movement-option-conversion-step-counts':
+      movementOptionConversionStepCountsAttribute(options),
+    'data-movement-option-conversion-mp-costs':
+      movementOptionConversionMpCostsAttribute(options),
+    'data-movement-option-altitude-control-step-counts':
+      movementOptionAltitudeControlStepCountsAttribute(options),
+    'data-movement-option-altitude-control-mp-costs':
+      movementOptionAltitudeControlMpCostsAttribute(options),
+    'data-movement-option-automatic-landings':
+      movementOptionAutomaticLandingsAttribute(options),
+    'data-movement-option-blocked-reasons':
+      movementOptionBlockedReasonsAttribute(options),
+    'data-movement-option-invalid-reasons':
+      movementOptionInvalidReasonsAttribute(options),
+    'data-movement-option-invalid-details':
+      movementOptionInvalidDetailsAttribute(options),
+  };
+}
+
 export function movementOptionMaxReachableHeatGenerated(
   movementInfo?: IMovementRangeHex,
 ): number | undefined {
@@ -269,13 +313,13 @@ function movementOptionAttribute(
   return entries.length > 0 ? entries.join('|') : undefined;
 }
 
-function formatSignedCost(value: number): string {
-  return value >= 0 ? `+${value}` : `${value}`;
-}
-
-function formatMovementOptionCostBreakdown(
-  option: IMovementRangeModeOption,
-): string {
+/** The terrain, turning and elevation parts of a route's cost, as listed. */
+export function movementCostBreakdownParts(
+  option: Pick<
+    IMovementRangeModeOption,
+    'terrainCost' | 'turningCost' | 'elevationDelta' | 'elevationCost'
+  >,
+): string[] {
   const parts: string[] = [];
   if (option.terrainCost !== undefined) {
     parts.push(`terrain ${formatSignedCost(option.terrainCost)}`);
@@ -296,7 +340,7 @@ function formatMovementOptionCostBreakdown(
     }
     parts.push(`elevation ${elevationParts.join(' ')}`);
   }
-  return parts.length > 0 ? `, ${parts.join(', ')}` : '';
+  return parts;
 }
 
 function formatMovementOptionConversionDetail(
@@ -363,7 +407,9 @@ export function formatMovementOptionTitle(
       ? ` via ${formatMovementModeTitleLabel(option.movementMode)}`
       : '';
   const cost = Number.isFinite(option.mpCost) ? `${option.mpCost} MP` : 'X MP';
-  const costBreakdown = formatMovementOptionCostBreakdown(option);
+  const costBreakdown = movementCostBreakdownParts(option)
+    .map((part) => `, ${part}`)
+    .join('');
   const conversion = formatMovementOptionConversionDetail(option);
   const altitudeControl = formatMovementOptionAltitudeControlDetail(option);
   const automaticLanding = formatMovementOptionAutomaticLandingDetail(option);

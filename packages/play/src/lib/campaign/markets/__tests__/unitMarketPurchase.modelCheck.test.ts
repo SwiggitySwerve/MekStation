@@ -4,7 +4,7 @@
  * Every schedule of purchase clicks (including repeats of the same offer),
  * a one-off credit, the day-advance admission flag and the month rollover is
  * explored against `purchaseUnit`, `recordTransaction` and the registered
- * `unitMarketProcessor`. An independent oracle keeps its own balance and
+ * `createUnitMarketProcessor`. An independent oracle keeps its own balance and
  * stock and predicts every purchase outcome from the four offer prices
  * written below, never from production helpers.
  *
@@ -34,7 +34,7 @@ import {
 } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
 
-import { unitMarketProcessor } from '../../processors/marketProcessors';
+import { createUnitMarketProcessor } from '../../processors/marketProcessors';
 import { purchaseUnit } from '../unitMarket';
 
 const START_BALANCE = 650;
@@ -340,7 +340,10 @@ function step(
     case 'month-rollover': {
       if (s.rolledOver) return null;
       const advanced = { ...s.campaign, currentDate: NEXT_MONTH };
-      const processed = unitMarketProcessor.process(advanced, NEXT_MONTH);
+      const processed = createUnitMarketProcessor().process(
+        advanced,
+        NEXT_MONTH,
+      );
       return {
         ...s,
         campaign: processed.campaign as ICampaignWithCommand,
@@ -489,7 +492,6 @@ describe('unit market purchase exhaustive model check (money and stock)', () => 
     if (!result.proved) {
       throw new Error(formatModelCheckFailure(result, formatAction));
     }
-    expect(result.proved).toBe(true);
     expect(result).toMatchObject({
       statesExplored: 568,
       transitionsExplored: 3296,

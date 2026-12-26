@@ -12,11 +12,7 @@ import { join } from 'node:path';
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { BattleArmorUnitHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
-import {
-  BAArmorType,
-  BAManipulator,
-  BAWeightClass,
-} from '@/types/unit/BattleArmorInterfaces';
+import { BAArmorType, BAManipulator } from '@/types/unit/BattleArmorInterfaces';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 
 import {
@@ -25,7 +21,6 @@ import {
   calculateBattleArmorBV,
   getBAArmorBVMultiplier,
   getBAManipulatorMeleeBV,
-  getBAMoveClassMultiplier,
 } from '../battleArmorBV';
 import { buildBattleArmorBVInputFromUnit } from '../battleArmorBVAdapter';
 import { deriveBattleArmorSuitMassFromBlkSource } from '../suitMass';
@@ -41,16 +36,6 @@ describe('getBAArmorBVMultiplier', () => {
     expect(getBAArmorBVMultiplier(BAArmorType.REACTIVE)).toBe(1.4);
     expect(getBAArmorBVMultiplier(BAArmorType.REFLECTIVE)).toBe(1.4);
     expect(getBAArmorBVMultiplier(BAArmorType.FIRE_RESISTANT)).toBe(1.4);
-  });
-});
-
-describe('getBAMoveClassMultiplier', () => {
-  it('maps BA weight classes to move BV multipliers', () => {
-    expect(getBAMoveClassMultiplier(BAWeightClass.PA_L)).toBe(0.5);
-    expect(getBAMoveClassMultiplier(BAWeightClass.LIGHT)).toBe(0.5);
-    expect(getBAMoveClassMultiplier(BAWeightClass.MEDIUM)).toBe(0.75);
-    expect(getBAMoveClassMultiplier(BAWeightClass.HEAVY)).toBe(1.0);
-    expect(getBAMoveClassMultiplier(BAWeightClass.ASSAULT)).toBe(1.5);
   });
 });
 
@@ -77,7 +62,7 @@ describe('calculateBADefensiveBV', () => {
     expect(b.total).toBeCloseTo(17.55, 10);
     expect(b.total).toBeCloseTo(b.armorBV + b.moveBV + b.jumpBV, 10);
   });
-  it('uses the highest movement TMM and ignores clamps and weight class', () => {
+  it('uses the highest movement TMM', () => {
     const b = calculateBADefensiveBV(baseInput({ umuMP: 4 }));
     expect(b.total).toBeCloseTo(16.2, 10);
     expect(
@@ -85,8 +70,6 @@ describe('calculateBADefensiveBV', () => {
         baseInput({
           jumpMP: 2,
           umuMP: 4,
-          hasMagneticClamp: true,
-          weightClass: BAWeightClass.ASSAULT,
         }),
       ).total,
     ).toBeCloseTo(b.total, 10);
@@ -168,18 +151,6 @@ describe('calculateBattleArmorBV squad metadata', () => {
 });
 
 describe('IBABreakdown shape', () => {
-  it('exposes per-trooper, squad, pilot, and final fields', () => {
-    const b = calculateBattleArmorBV(baseInput());
-    expect(b).toHaveProperty('perTrooper');
-    expect(b.perTrooper).toHaveProperty('defensive');
-    expect(b.perTrooper).toHaveProperty('offensive');
-    expect(b).toHaveProperty('squadTotal');
-    expect(b).toHaveProperty('pilotMultiplier');
-    expect(b).toHaveProperty('final');
-    expect(typeof b.final).toBe('number');
-    expect(Number.isInteger(b.final)).toBe(true);
-  });
-
   it('offensive increases when an SRM-2 is added to each trooper', () => {
     const before =
       calculateBattleArmorBV(baseInput()).perTrooper.offensive.total;

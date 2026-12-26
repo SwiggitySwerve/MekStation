@@ -7,27 +7,22 @@ function appendNativeQuirk(
   result: Record<string, string[]>,
   entry: string,
 ): void {
-  const [quirk, location, rawSlot, weapon, ...extra] = entry
-    .split(':')
-    .map((part) => part.trim());
-  if (quirk === undefined || rawSlot === undefined || extra.length > 0) return;
-  const slot = Number(rawSlot);
-  if (
-    !location ||
-    !/^\d+$/.test(rawSlot) ||
-    !Number.isSafeInteger(slot) ||
-    !weapon
-  )
-    return;
-  appendQuirk(result, quirk, `${location}:${slot}:${weapon}`);
+  const [quirk, ...rest] = entry.split(':').map((part) => part.trim());
+  const key = parseNativeWeaponQuirkKey(rest.join(':'));
+  if (quirk === undefined || !key) return;
+  appendQuirk(result, quirk, `${key.location}:${key.slot}:${key.weapon}`);
 }
 
-/** Reads a native `LOCATION:SLOT:WEAPON_NAME` key; a legacy name key returns undefined. */
+/**
+ * Reads a native `LOCATION:SLOT:WEAPON_NAME` key; a legacy name key returns
+ * undefined. What follows the name is ignored, as BLKFile.java:225-230 does
+ * (MegaMek 48fcb2f64): saves once wrote a pod weapon as `ISMediumLaser:OMNI`.
+ */
 export function parseNativeWeaponQuirkKey(
   key: string,
 ): { location: string; slot: number; weapon: string } | undefined {
-  const [location, rawSlot, weapon, ...extra] = key.split(':');
-  if (rawSlot === undefined || extra.length > 0) return undefined;
+  const [location, rawSlot, weapon] = key.split(':');
+  if (rawSlot === undefined) return undefined;
   const slot = Number(rawSlot);
   return location &&
     /^\d+$/.test(rawSlot) &&

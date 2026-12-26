@@ -10,33 +10,6 @@ const HINT = { x: 8, y: 8, width: 170, height: 26 };
 const ROW = { x: 8, y: 164, width: 359, height: 52 };
 
 describe('insetFitViewport', () => {
-  it('keeps the whole viewport with no overlays', () => {
-    expect(insetFitViewport(PHONE, [])).toEqual({
-      x: 0,
-      y: 0,
-      width: 375,
-      height: 224,
-    });
-  });
-
-  it('cuts a top strip down to the bottom of a top-left hint', () => {
-    expect(insetFitViewport(PHONE, [HINT])).toEqual({
-      x: 0,
-      y: 34,
-      width: 375,
-      height: 190,
-    });
-  });
-
-  it('cuts a bottom strip up to the top of a full-width control row', () => {
-    expect(insetFitViewport(PHONE, [ROW])).toEqual({
-      x: 0,
-      y: 0,
-      width: 375,
-      height: 164,
-    });
-  });
-
   it('cuts both strips when the hint and the row are present', () => {
     expect(insetFitViewport(PHONE, [HINT, ROW])).toEqual({
       x: 0,

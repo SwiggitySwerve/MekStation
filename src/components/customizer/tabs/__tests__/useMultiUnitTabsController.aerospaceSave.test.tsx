@@ -46,7 +46,7 @@ import {
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { BayType } from '@/types/unit/CapitalShipInterfaces';
-import { aerospaceEngineRatingForDesign } from '@/unit-editor/aerospaceState';
+import { aerospaceEngineRatingForDesign } from '@/utils/construction/aerospace/engineRating';
 import {
   getEditorSaveEra,
   serializeCustomAerospaceState,
@@ -71,13 +71,6 @@ jest.mock('@/stores/aerospaceStoreRegistry', () => ({
   getAerospaceStore: jest.fn(),
 }));
 
-it.each([
-  UnitType.AEROSPACE,
-  UnitType.CONVENTIONAL_FIGHTER,
-  UnitType.SMALL_CRAFT,
-])('allows %s library saves', (type) =>
-  expect(isLibrarySaveSupported(type)).toBe(true),
-);
 it.each([
   UnitType.DROPSHIP,
   UnitType.JUMPSHIP,

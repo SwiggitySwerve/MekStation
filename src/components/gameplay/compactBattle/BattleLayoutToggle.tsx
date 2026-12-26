@@ -49,10 +49,8 @@ export function useBattlePresentation(
 
 export function BattleLayoutToggle({
   control,
-  iconOnly = false,
 }: {
   readonly control: IBattleLayoutToggle;
-  readonly iconOnly?: boolean;
 }): React.ReactElement {
   const label = control.showNavigation
     ? 'Hide site navigation'
@@ -67,7 +65,7 @@ export function BattleLayoutToggle({
       title={label}
       aria-pressed={control.showNavigation}
     >
-      {iconOnly ? <AppIcon name="folder" className="size-5" /> : label}
+      <AppIcon name="folder" className="size-5" />
     </button>
   );
 }

@@ -12,8 +12,8 @@ import {
 } from '../../packages/server/src/lib/server/serverRuntimeBundles.js';
 
 const script = path.resolve('scripts/ci/check-server-runtime.mjs');
-const outputs = Object.values(SERVER_RUNTIME_BUNDLES).map(
-  ({ output }) => output,
+const outputs = Object.values(SERVER_RUNTIME_BUNDLES).flatMap(
+  ({ output, map }) => (map ? [output, map] : [output]),
 );
 
 function writeRuntime(image) {
@@ -60,14 +60,16 @@ function run(...args) {
   return { status: result.status, out: result.stdout + result.stderr };
 }
 
-test('the server runtime has two bundles, so each check below covers both', () => {
+test('the server runtime has three bundles and one source map, so each check below covers all four', () => {
   assert.deepEqual(outputs.sort(), [
     'multiplayer-runtime.cjs',
+    'multiplayer-runtime.cjs.map',
     'same-host-guard.cjs',
+    'solo-start.cjs',
   ]);
 });
 
-test('passes when every packed app carries both bundles matching hydration', (t) => {
+test('passes when every packed app carries every bundle matching hydration', (t) => {
   const { release, standalone, images } = fixture(t);
   const result = run('--pack', release, '--expect', standalone);
   assert.equal(result.status, 0, result.out);
@@ -88,22 +90,6 @@ test('fails naming the file when one packed app lacks a bundle', (t) => {
     assert.ok(result.out.includes(`missing ${missing}`), result.out);
     fs.writeFileSync(missing, kept);
   }
-});
-
-test('fails when a packed app has no server-runtime directory at all', (t) => {
-  const { release, images } = fixture(t);
-  fs.rmSync(path.join(images[1], SERVER_RUNTIME_BUNDLE_DIR), {
-    recursive: true,
-  });
-  const result = run('--pack', release);
-  assert.equal(result.status, 1, result.out);
-  for (const index of outputs.keys())
-    assert.ok(
-      result.out.includes(
-        `missing ${path.join(images[1], SERVER_RUNTIME_BUNDLE_DIR, outputs[index])}`,
-      ),
-      result.out,
-    );
 });
 
 test('fails on an empty bundle and on one that differs from hydration', (t) => {
@@ -193,6 +179,7 @@ test('every CI job that packs the desktop app checks the packed server runtime',
   for (const [workflow, job, name] of [
     ['pr-checks.yml', 'simulation-checks', 'Verify linux build output'],
     ['pr-checks.yml', 'build-test', 'Verify build output'],
+    ['pr-checks.yml', 'build-test-mac', 'Verify build output'],
     ['desktop-packs.yml', 'pack', 'Verify build output'],
     ['release.yml', 'build', 'Validate installer inventory'],
   ])

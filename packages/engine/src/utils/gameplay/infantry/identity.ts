@@ -1,4 +1,8 @@
+import type { IUnitGameState, UnitOrder } from '@/types/gameplay';
+
 import { normalizedKey } from '@/utils/unit/mekUnitTypeTokens';
+
+import { hasSPA } from '../spaModifiers/canonicalize';
 
 /**
  * MegaMek 48fcb2f64, ConvInfantry.java:92 and BattleArmor.java:69.
@@ -29,4 +33,22 @@ export function isSmallUnit(
   return (
     infantryKind({ combatStateKind: unit?.combatState?.kind }) !== undefined
   );
+}
+
+/**
+ * Whether the troopers or the crew carry the implants. MegaMek does nothing
+ * for a ProtoMech (TWGameManager.java:14044-14056).
+ */
+export function carriesSuicideImplants(
+  unit: Pick<IUnitGameState, 'combatState' | 'abilities'>,
+): boolean {
+  return (
+    unit.combatState?.kind !== 'proto' &&
+    hasSPA(unit.abilities ?? [], 'suicide_implants')
+  );
+}
+
+/** An order to set the implants off, an attack of the weapon phase. */
+export function isDetonationOrder(order: UnitOrder): boolean {
+  return order === 'detonate' || order === 'detonate-half';
 }

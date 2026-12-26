@@ -1,8 +1,7 @@
 /**
  * Tactical Command type contract — UI adapter layer over engine actions.
  *
- * Wave 7.2 PR-D introduces the action menu system. A `ITacticalCommand`
- * is a single, dispatchable unit of UI intent that:
+ * An `ITacticalCommand` is a single, dispatchable unit of UI intent that:
  *
  *   1. Names a category (movement, facing, weapon attack, physical
  *      attack, heat/end, utility, GM/referee). The action dock groups
@@ -27,7 +26,7 @@
  * Menus Mirror Command Registry" requirement, no parallel dispatch
  * paths exist.
  *
- * Three-unit-reference decoupling rule (Wave 7.0 gate 4):
+ * Three-unit-reference decoupling rule:
  *   - `activeUnit`     — whose turn it is → drives command availability
  *   - `selectedUnit`   — map highlight cursor (NOT a command driver)
  *   - `inspectedUnit`  — right-tray record sheet (NOT a command driver)
@@ -37,10 +36,11 @@
  * bind to `activeUnit` only.
  */
 
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type {
   IPhysicalAttackOption,
   PhysicalAttackInvalidReason,
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -49,7 +49,10 @@ import type { ICombatRangeHex } from './CombatProjectionInterfaces';
 import type { IMovementRangeHex } from './GameplayUIInterfaces';
 import type { IAttackInvalidPayload } from './GameSessionAttackEvents';
 import type { GamePhase, LockState } from './GameSessionCoreTypes';
-import type { UnitOrder } from './GameSessionMovementEvents';
+import type {
+  IChargeChoice,
+  OfferedUnitOrder,
+} from './GameSessionMovementEvents';
 import type { IComponentDamageState } from './GameSessionStateTypes';
 import type {
   IHexCoordinate,
@@ -101,18 +104,35 @@ export type CommandAvailability =
   | { readonly available: true }
   | { readonly available: false; readonly reason: string };
 
+/** The order to set off one of several demolition charges. */
+export interface IChargeOrder {
+  readonly charge: IChargeChoice;
+  readonly label: string;
+  readonly detail: string;
+}
+
 export interface IEquipmentOrder {
   /** The PPC whose capacitor is ordered; absent for the Blue Shield. */
   readonly weaponId?: string;
   readonly on: boolean;
   readonly label: string;
   readonly detail: string;
+  /** Asks in fewer words than the label, which names the location too. */
+  readonly question?: IOrderQuestion;
+}
+
+/** The heading and the button of an order's confirmation step. */
+export interface IOrderQuestion {
+  readonly title: string;
+  readonly confirm: string;
+  /** Nothing is lost by it, so its button does not warn. */
+  readonly harmless?: boolean;
 }
 
 /**
  * Selection context passed into command availability/preview/commit.
  *
- * This is intentionally a NARROW projection of `ITacticalShellState`
+ * This is intentionally a NARROW projection of the selection
  * plus engine-derived facts the registry needs. The command adapter
  * functions do NOT pull from the store directly — that would defeat
  * unit-testability and make availability predicates non-pure.
@@ -139,8 +159,7 @@ export interface ITacticalCommandContext {
   readonly movementComposerActive?: boolean;
   /**
    * True while the Attack Intent Composer is the active weapon-attack
-   * surface (tactical-attack-intent 'Single Attack Authority',
-   * `attack-phase-intent-composer` design D9). Weapon builders drop the fire/clear verbs from the dock (the
+   * surface. Weapon builders drop the fire/clear verbs from the dock (the
    * composer's Volley Resolver is their only home) and the declare
    * command routes into composer state (target focus) instead of the
    * legacy attack plan.
@@ -161,7 +180,13 @@ export interface ITacticalCommandContext {
   /** The unit could spot; it is the chosen enemy it may not spot. */
   readonly activeUnitSpotTargetRefused?: boolean;
   /** The orders for its own systems that the active unit may give. */
-  readonly activeUnitOrders?: readonly UnitOrder[];
+  readonly activeUnitOrders?: readonly OfferedUnitOrder[];
+  /** The charges the active unit may set off one by one. */
+  readonly activeUnitCharges?: readonly IChargeOrder[];
+  /** How many may set off their suicide implants, and what each number does. */
+  readonly activeUnitDetonation?: ICommandAmount;
+  /** Clearing a jam leaves this unit its attacks (Core house rule). */
+  readonly activeUnitAttacksWhileClearing?: true;
   /** Map cursor selection — used only by preview, never by availability. */
   readonly selectedUnitId: string | null;
   /** Target the player is aiming at (attack commands). */
@@ -232,6 +257,8 @@ export interface ITacticalCommandContext {
   readonly activeUnitLockState?: LockState;
   /** Current heat on the active unit, used for heat-reduced movement MP gates. */
   readonly activeUnitHeat?: number;
+  /** MP used before a fall the active unit is moving on from. */
+  readonly activeUnitMpSpentBeforeFall?: number;
   /** True when the active unit already has a movement preview/plan queued. */
   readonly activeUnitHasPlannedMovement?: boolean;
   /**
@@ -246,9 +273,8 @@ export interface ITacticalCommandContext {
   /**
    * Vibro-claw count on the active BA squad (0 when the squad mounts none
    * or the active unit is not a BA squad). Equipment-reality gate for the
-   * vibro-claw physical command — the spec's "UI MUST hide the vibroclaw
-   * action button when the squad's vibroClaws === 0" clause
-   * (battle-armor-combat, per `wire-vibroclaw-attack-dispatch`).
+   * vibro-claw physical command: the UI MUST hide the vibroclaw action
+   * button when the squad's vibroClaws === 0.
    */
   readonly activeUnitVibroClawCount?: number;
   /** Runtime conversion mode for LAM / QuadVee style movement controls. */
@@ -257,6 +283,12 @@ export interface ITacticalCommandContext {
   readonly activeUnitVehicleMotionType?: GroundMotionType;
   /** Represented VTOL/WiGE vehicle altitude, where 0 means landed/hovering. */
   readonly activeUnitVehicleAltitude?: number;
+  /** A squad or platoon that may land: 0 landed, 1 flying. */
+  readonly activeUnitInfantryAltitude?: number;
+  /** MP its altitude orders and a change of mode have cost this turn. */
+  readonly activeUnitAltitudeMpSpent?: number;
+  /** Too many units stand on the ground of the hex it is above. */
+  readonly activeUnitLandingHexFull?: boolean;
   /** True when the active ProtoMek combat state is a represented Glider chassis. */
   readonly activeUnitProtoGlider?: boolean;
   /** Represented ProtoMek Glider altitude, where 0 means grounded. */
@@ -267,17 +299,16 @@ export interface ITacticalCommandContext {
   readonly activeUnitTerrain?: string;
   /** Active unit elevation at its current hex, when represented by the map. */
   readonly activeUnitElevation?: number;
-  /** Runtime mounted state for represented conventional infantry controls. */
-  readonly activeUnitInfantryMounted?: boolean;
-  /** Runtime or imported mount height for represented conventional infantry. */
-  readonly activeUnitInfantryMountHeight?: number;
   /** Source-backed reason the active unit cannot complete a stand-up attempt. */
   readonly activeUnitStandUpImpossibleReason?: string;
   /** Active unit component damage used by posture commands with damage-scaled costs. */
   readonly activeUnitComponentDamage?: IComponentDamageState;
+  /** The active unit's critical slots, for what a QuadVee pays to convert. */
+  readonly activeUnitCriticalSlots?: CriticalSlotManifest;
   /** Active unit gyro type used by damage-sensitive runtime movement gates. */
   readonly activeUnitGyroType?: string;
   /** Active unit destroyed locations used by posture commands with limb gates. */
+  /** With the legs that count as lost (`lostLocations`). */
   readonly activeUnitDestroyedLocations?: readonly string[];
   /** Active session optional-rule keys used by source-backed command gates. */
   readonly optionalRules?: readonly string[];
@@ -362,7 +393,7 @@ export interface IPhysicalAttackCommandPreview {
   readonly targetUnitId: string;
   readonly attackType: PhysicalAttackType;
   /** Selected limb for punch/kick rows and limb-specific restrictions. */
-  readonly limb?: PhysicalAttackLimb | null;
+  readonly limb?: PhysicalOrderLimb | null;
   /** True when the physical-attack projection says this row can commit. */
   readonly attackable: boolean;
   readonly toHit: number | null;
@@ -388,14 +419,21 @@ export type ICommandPreview =
 /**
  * Side-effect contract returned by `command.commit(state)`. Command
  * surfaces dispatch the underlying `actionId` through the existing
- * `onAction(actionId, payload?)` channel; the `engineMutation` is
- * reserved for the future direct-dispatch refactor.
+ * `onAction(actionId, payload?)` channel.
  */
 export interface ICommandCommitResult {
   /** Action id forwarded to `onAction` for the existing engine plumbing. */
   readonly actionId: string;
   /** Optional structured payload for downstream engine handlers. */
   readonly payload?: Readonly<Record<string, unknown>>;
+}
+
+/** A number the player picks as they confirm a command, from 1 to `max`. */
+export interface ICommandAmount {
+  readonly label: string;
+  readonly max: number;
+  /** What the command does with this number. */
+  readonly detail: (amount: number) => string;
 }
 
 /** Structured command payload forwarded alongside legacy action ids. */
@@ -421,6 +459,8 @@ export interface ITacticalCommand {
   readonly category: TacticalCommandCategory;
   /** Player-facing label ("Walk", "Fire Volley", "End Phase"). */
   readonly label: string;
+  /** What a player should know before giving the order, shown under it. */
+  readonly note?: string;
   /** Optional icon identifier (matches icon registry; today: opaque string). */
   readonly icon?: string;
   /** Optional hotkey hint shown in tooltip ("Space", "Ctrl+M"). */
@@ -446,7 +486,7 @@ export interface ITacticalCommand {
    * NOT touch the store directly. The dock takes the returned
    * `actionId` and optional `payload` and routes them through `onAction`.
    */
-  commit(ctx: ITacticalCommandContext): ICommandCommitResult;
+  commit(ctx: ITacticalCommandContext, amount?: number): ICommandCommitResult;
   /**
    * True if the command must show an explicit confirm step before
    * `commit` fires. Used for irreversible actions (charge, DFA,
@@ -458,6 +498,10 @@ export interface ITacticalCommand {
    * the command commits (for example, that it ends the unit's movement).
    */
   readonly confirmationDetail?: string;
+  /** The heading and the button of that step, where the label is too long. */
+  readonly confirmationWords?: IOrderQuestion;
+  /** Asks for a number in the confirmation step, and says what each one does. */
+  readonly confirmationAmount?: ICommandAmount;
   /** True if the command can be undone after commit. */
   readonly undoable: boolean;
   /**

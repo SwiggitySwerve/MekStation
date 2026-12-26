@@ -23,7 +23,7 @@ import {
 } from './autocannonModes';
 import { createEventBase } from './gameEvents/base';
 import { appendEvent } from './gameSessionEvents';
-import { rerollAttackCheck } from './spaModifiers/edgeTriggers';
+import { rerollWithEdge } from './spaModifiers/edgeTriggers';
 import { getUnitOperability } from './unitOperability';
 
 const DEFAULT_GUNNERY = 4;
@@ -39,7 +39,7 @@ export function jamOnAttackRoll(
   weapon: { readonly id: string; readonly name: string },
   shotsFired: number,
   roll: number,
-  unit: Parameters<typeof rerollAttackCheck>[0],
+  unit: Parameters<typeof rerollWithEdge>[0],
   d6: D6Roller,
 ): WeaponJam | undefined {
   const threshold = autocannonJamThreshold(weapon.id, weapon.name, shotsFired);
@@ -47,7 +47,7 @@ export function jamOnAttackRoll(
   // A prototype Ultra's handler offers no Edge.
   const edge = isClanPrototypeUltra(weapon.id)
     ? undefined
-    : rerollAttackCheck(unit, 'edge_when_uac_jams_or_malfunctions', d6);
+    : rerollWithEdge(unit, 'edge_when_uac_jams_or_malfunctions', d6);
   const gun = { weaponId: weapon.id, weaponName: weapon.name };
   return edge
     ? { ...gun, ...edge, jammed: edge.roll <= threshold }
@@ -75,6 +75,20 @@ export function clearableRotaryJams(
 }
 
 /**
+ * Whether the crew can work on a jam: a conscious crew of a unit that is not
+ * shut down, or of a tank shut down by hand (MoveStep.java:3705-3716).
+ */
+export function mayWorkOnJam(unit: IUnitGameState): boolean {
+  const { crewActive, canAct } = getUnitOperability(unit);
+  return (
+    canAct ||
+    (crewActive &&
+      unit.combatState?.kind === 'vehicle' &&
+      unit.manualShutdown === true)
+  );
+}
+
+/**
  * One roll for each jammed Rotary, 2d6 for Gunnery + 3 or more
  * (TWGameManager.java:11742-11780).
  */
@@ -82,7 +96,7 @@ export function rollRotaryJams(
   unit: IUnitGameState,
   d6: D6Roller,
 ): readonly WeaponJam[] {
-  if (!unit.clearingJams || !getUnitOperability(unit).canAct) return [];
+  if (!unit.clearingJams || !mayWorkOnJam(unit)) return [];
   const targetNumber = (unit.gunnery ?? DEFAULT_GUNNERY) + 3;
   return clearableRotaryJams(unit).map((gun) => {
     const roll = d6() + d6();

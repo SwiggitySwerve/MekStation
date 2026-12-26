@@ -35,18 +35,23 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 
-import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
+import {
+  selectActiveContracts,
+  selectSignedContracts,
+} from '@/lib/campaign/campaignCommandSelectors';
 import {
   campaignDay,
   lastBattleDay,
   offerBattle,
 } from '@/lib/campaign/contracts/contractBattles';
 import { recommendedVerdict } from '@/lib/campaign/contracts/contractCompletion';
+import { drawEmployerAllies } from '@/lib/campaign/contracts/employerAllies';
 import {
   type IDayEvent,
   type IDayProcessor,
   type IDayProcessorResult,
   DayPhase,
+  getDayEventsSoFar,
   isMonday,
 } from '@/lib/campaign/dayPipeline';
 import { formatScenarioType } from '@/lib/campaign/encounter/buildEncounterFromScenario';
@@ -57,7 +62,7 @@ import {
 } from '@/lib/campaign/scenario/battleChance';
 import { calculateOpForBV } from '@/lib/campaign/scenario/opForGeneration';
 import {
-  contractGravity,
+  contractPlanetConditions,
   generateRandomConditions,
 } from '@/lib/campaign/scenario/scenarioConditions';
 import { selectScenarioType } from '@/lib/campaign/scenario/scenarioTypeSelection';
@@ -70,10 +75,6 @@ import {
   type ICombatTeam,
   type IScenarioConditions,
 } from '@/types/campaign/scenario/scenarioTypes';
-
-// =============================================================================
-// Helper Functions
-// =============================================================================
 
 /**
  * Derive combat teams from the campaign's force structure (audit D-9).
@@ -93,9 +94,6 @@ function deriveCombatTeamsFromForces(
   campaign: ICampaign,
 ): readonly ICombatTeam[] {
   const teams: ICombatTeam[] = [];
-  // Array.from instead of direct Map-iterator for..of — the tsconfig
-  // target predates ES2015 iterator protocols (same pattern as
-  // getActiveContracts above).
   for (const force of Array.from(campaign.forces.values())) {
     // Non-combat force types (support, convoy, …) never field teams —
     // mirrors MekHQ isEligible's STANDARD force-type gate.
@@ -118,6 +116,8 @@ function deriveCombatTeamsFromForces(
  * standard force with units is on the front line. A force the player sent to a
  * contract (`ICombatTeam.contractId`) meets only that contract's enemy until
  * the contract is over; every other force meets the enemy of every contract.
+ * A force stood down for fatigue earlier the same day meets none
+ * (`fatigue/fatigueProcessor.ts`).
  *
  * @param campaign - The campaign (contains combat teams / forces)
  * @param contract - The contract to get teams for
@@ -127,7 +127,10 @@ export function getCombatTeamsForContract(
   campaign: ICampaign,
   contract: IContract,
 ): readonly ICombatTeam[] {
-  const running = new Set(selectActiveContracts(campaign).map(({ id }) => id));
+  const signed = new Set(selectSignedContracts(campaign).map(({ id }) => id));
+  const stoodDown = new Set(
+    getDayEventsSoFar(campaign).map(({ data }) => data?.standDownForceId),
+  );
   const assigned = (campaign.combatTeams ?? []).filter(({ forceId }) => {
     const force = campaign.forces.get(forceId);
     return (
@@ -140,10 +143,11 @@ export function getCombatTeamsForContract(
       ({ forceId }) => !assigned.some((team) => team.forceId === forceId),
     ),
   ].filter(
-    ({ contractId }) =>
-      contractId === undefined ||
-      contractId === contract.id ||
-      !running.has(contractId),
+    ({ forceId, contractId }) =>
+      !stoodDown.has(forceId) &&
+      (contractId === undefined ||
+        contractId === contract.id ||
+        !signed.has(contractId)),
   );
 }
 
@@ -193,7 +197,7 @@ function isTurningPoint(contract: IContract, random: RandomFn): boolean {
 }
 
 /**
- * Per `wire-encounter-to-campaign-round-trip` Wave 5 §8.1: every
+ * Every
  * generated scenario carries a stable id that downstream consumers
  * (encounter persistence, session launch, post-battle attribution) use
  * to thread linkage all the way back to the contract. The id format is
@@ -218,7 +222,7 @@ function buildScenarioId(
  * @param conditions - Scenario conditions
  * @param contract - The contract this scenario is for
  * @param team - The combat team
- * @param scenarioId - Generated scenario id (Wave 5 §8.1 linkage)
+ * @param scenarioId - Generated scenario id
  * @returns Event data object with scenario details
  */
 function createScenarioEventData({
@@ -246,15 +250,13 @@ function createScenarioEventData({
     teamId: team.forceId,
     contractId: contract.id,
     contractName: contract.name,
-    // Wave 5 §8.1: scenario + contract ids travel with every generated
+    // Scenario + contract ids travel with every generated
     // event so the encounter created downstream can persist both.
     scenarioId,
   };
 }
 
-// =============================================================================
 // Shared Core
-// =============================================================================
 
 /**
  * Run one day of scenario generation against an injected random stream.
@@ -274,6 +276,7 @@ function runScenarioGeneration(
   random: RandomFn,
 ): IDayProcessorResult {
   const commandRoll = createDailyRandom(campaign, date, 'turning-points');
+  const allyRoll = createDailyRandom(campaign, date, 'employer-allies');
   const events: IDayEvent[] = [];
   let missions = campaign.missions;
 
@@ -317,7 +320,7 @@ function runScenarioGeneration(
     // Check each team for battle
     for (const team of teams) {
       // Check if battle occurs for this team
-      if (!checkForBattle(team, contract, random)) {
+      if (!checkForBattle(team, random)) {
         continue;
       }
 
@@ -332,10 +335,10 @@ function runScenarioGeneration(
       // Generate conditions
       const conditions = generateRandomConditions(
         random,
-        contractGravity(contract, date),
+        contractPlanetConditions(contract, date),
       );
 
-      // Wave 5 §8.1: stamp the scenario with a stable id so the
+      // Stamp the scenario with a stable id so the
       // resulting encounter / session can record it for round-trip
       // attribution back to the contract.
       const scenarioId = buildScenarioId(contract, team, date);
@@ -350,12 +353,21 @@ function runScenarioGeneration(
         scenarioId,
       });
 
+      const allies = drawEmployerAllies(
+        campaign,
+        contract,
+        { role: team.role, conditions },
+        date,
+        allyRoll,
+      );
+
       offering = offerBattle(offering, {
         id: scenarioId,
         forceId: team.forceId,
         role: team.role,
         enemy: contract.targetId,
         scenarioType: scenarioResult.scenarioType,
+        isAttacker: scenarioResult.isAttacker,
         conditions,
         // `playerBV` is a stand-in, so only its share of the enemy is kept.
         // The launch applies that share to the units the player sends.
@@ -363,6 +375,7 @@ function runScenarioGeneration(
         ...(contract.terms && {
           turningPoint: isTurningPoint(contract, commandRoll),
         }),
+        ...(allies.length > 0 && { allies }),
         offeredOn: campaignDay(date),
         dueOn: lastBattleDay(date),
       });
@@ -384,9 +397,7 @@ function runScenarioGeneration(
     : { events, campaign: { ...campaign, missions } };
 }
 
-// =============================================================================
 // Processor Implementation
-// =============================================================================
 
 /**
  * Scenario Generation Day Processor

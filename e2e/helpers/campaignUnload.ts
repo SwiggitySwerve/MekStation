@@ -1,7 +1,10 @@
 /** Shared production-store mutation, warm-worker and discard probes. */
-import { expect, type Page } from '@playwright/test';
+import { errors, expect, type Page } from '@playwright/test';
 
 import { UNLOAD_TIMING_KEY } from './unloadFlushEvidence';
+
+/** Where the page notes the result it is about to queue. */
+const QUEUED_OUTCOME_KEY = 'campaign-unload-queued-outcome';
 
 interface CampaignSnapshot {
   campaign: { currentDate: string | Date } | null;
@@ -32,6 +35,8 @@ export interface ReloadTiming {
   editEpochMs: number;
   reloadCallMs: number;
   pagehideMs: number;
+  /** The battle result as it was queued; absent for a date and in old records. */
+  queued?: unknown;
 }
 
 export async function waitForCleanCampaign(page: Page): Promise<void> {
@@ -42,6 +47,38 @@ export async function waitForCleanCampaign(page: Page): Promise<void> {
     return state && !state.dirty && state.saveState === 'saved';
   });
   await expect(page.getByTestId('advance-day-btn')).toBeEnabled();
+}
+
+/** `unsettled`: the page still owed the server a save when the wait ended. */
+export type FinalSaveState = 'saved' | 'conflict' | 'unsettled';
+
+/**
+ * Waits until the page has nothing more to send (`saved`) or asks the player
+ * about a conflict. `unsettled` when that takes longer than the limit.
+ */
+export async function waitForFinalSave(
+  page: Page,
+  timeout: number,
+): Promise<FinalSaveState> {
+  try {
+    const settled = await page.waitForFunction(
+      () => {
+        const state = (
+          window as SweepWindow
+        ).__ZUSTAND_STORES__?.campaignPersistence.getState();
+        if (state?.saveState === 'conflict') return 'conflict' as const;
+        return state?.saveState === 'saved' && !state.dirty
+          ? ('saved' as const)
+          : null;
+      },
+      undefined,
+      { timeout },
+    );
+    return (await settled.jsonValue()) ?? 'unsettled';
+  } catch (error) {
+    if (error instanceof errors.TimeoutError) return 'unsettled';
+    throw error;
+  }
 }
 
 /**
@@ -130,42 +167,49 @@ export async function enqueueUnloadOutcome(
   page: Page,
   outcomeMatchId: string,
 ): Promise<void> {
-  await page.evaluate((outcomeMatchId) => {
-    const campaign = (window as SweepWindow).__ZUSTAND_STORES__?.campaign;
-    if (!campaign) throw new Error('Campaign store is not exposed');
-    // Same public action called by the combat-outcome bus subscriber.
-    // No setState, hand-written campaign edit, or direct dirty marking.
-    campaign.getState().enqueueOutcome({
-      version: 1,
-      matchId: outcomeMatchId,
-      contractId: null,
-      scenarioId: `unload-scenario-${outcomeMatchId}`,
-      endReason: 'objective',
-      capturedAt: new Date().toISOString(),
-      report: {
+  await page.evaluate(
+    ({ outcomeMatchId, queuedKey }) => {
+      const campaign = (window as SweepWindow).__ZUSTAND_STORES__?.campaign;
+      if (!campaign) throw new Error('Campaign store is not exposed');
+      // Same public action called by the combat-outcome bus subscriber.
+      // No setState, hand-written campaign edit, or direct dirty marking.
+      const outcome = {
         version: 1,
         matchId: outcomeMatchId,
-        winner: 'player',
-        reason: 'objective',
-        turnCount: 1,
-        units: [],
-        mvpUnitId: null,
-        log: [],
-      },
-      unitDeltas: [],
-    });
-    const state = campaign.getState();
-    if (
-      !state.pendingBattleOutcomes.some(
-        (outcome) => outcome.matchId === outcomeMatchId,
-      ) ||
-      !(
-        window as SweepWindow
-      ).__ZUSTAND_STORES__?.campaignPersistence.getState().dirty
-    ) {
-      throw new Error('Production outcome enqueue did not mark campaign dirty');
-    }
-  }, outcomeMatchId);
+        contractId: null,
+        scenarioId: `unload-scenario-${outcomeMatchId}`,
+        endReason: 'objective',
+        capturedAt: new Date().toISOString(),
+        report: {
+          version: 1,
+          matchId: outcomeMatchId,
+          winner: 'player',
+          reason: 'objective',
+          turnCount: 1,
+          units: [],
+          mvpUnitId: null,
+          log: [],
+        },
+        unitDeltas: [],
+      };
+      sessionStorage.setItem(queuedKey, JSON.stringify(outcome));
+      campaign.getState().enqueueOutcome(outcome);
+      const state = campaign.getState();
+      if (
+        !state.pendingBattleOutcomes.some(
+          (outcome) => outcome.matchId === outcomeMatchId,
+        ) ||
+        !(
+          window as SweepWindow
+        ).__ZUSTAND_STORES__?.campaignPersistence.getState().dirty
+      ) {
+        throw new Error(
+          'Production outcome enqueue did not mark campaign dirty',
+        );
+      }
+    },
+    { outcomeMatchId, queuedKey: QUEUED_OUTCOME_KEY },
+  );
 }
 
 /** One timer implementation for both arms; t0 is the mutation/arming task. */
@@ -175,7 +219,9 @@ export async function reloadAtOffset(
   controlTrial: string | null = null,
   outcomeMatchId: string | null = null,
 ): Promise<ReloadTiming> {
-  const navigation = page.waitForNavigation({ waitUntil: 'domcontentloaded' });
+  // Not waitForNavigation: that also ends when the router rewrites the address
+  // of the document that is still open, before the reload has happened.
+  const navigation = page.waitForEvent('domcontentloaded');
   const trigger = (async () => {
     await page.evaluate(
       ({ offsetMs, controlTrial, outcomeMatchId, timingKey }) => {
@@ -252,12 +298,18 @@ export async function reloadAtOffset(
     }
   })();
   await Promise.all([navigation, trigger]);
-  const timing = await page.evaluate(
-    (key) =>
-      JSON.parse(sessionStorage.getItem(key) ?? 'null') as ReloadTiming | null,
-    UNLOAD_TIMING_KEY,
+  const { timing, queued } = await page.evaluate(
+    ({ timingKey, queuedKey }) => {
+      const read = (key: string): unknown =>
+        JSON.parse(sessionStorage.getItem(key) ?? 'null');
+      return {
+        timing: read(timingKey) as ReloadTiming | null,
+        queued: read(queuedKey),
+      };
+    },
+    { timingKey: UNLOAD_TIMING_KEY, queuedKey: QUEUED_OUTCOME_KEY },
   );
   if (!timing || !timing.pagehideMs)
     throw new Error('Missing reload/pagehide timing');
-  return timing;
+  return outcomeMatchId ? { ...timing, queued } : timing;
 }

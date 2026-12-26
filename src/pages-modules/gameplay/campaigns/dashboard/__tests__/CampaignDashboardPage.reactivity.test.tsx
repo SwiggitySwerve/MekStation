@@ -193,9 +193,7 @@ const mockRosterState = {
   pilots: [],
   missionCount: 0,
   createMission: mockRosterCreateMission,
-  getUnitsWithReadiness: () => [],
   getMissionHistory: () => [],
-  getDeployableUnits: () => [],
 };
 jest.mock('@/stores/campaign/useCampaignRosterStore', () => ({
   useCampaignRosterStore: Object.assign(
@@ -330,12 +328,44 @@ describe('CampaignDashboardPage reactivity', () => {
     // Undamaged, but it cannot go out: never a green "Ready".
     expect(screen.queryByText('Ready')).not.toBeInTheDocument();
     expect(screen.getByText('blocked')).toBeInTheDocument();
-    const link = screen.getByRole('link', { name: 'Assign pilot' });
+    const link = screen.getByRole('link', { name: 'Assign Pilot' });
     expect(link).toHaveAttribute(
       'href',
       '/gameplay/campaigns/campaign-roster/personnel?intent=assign-pilot&unit=unit-light',
     );
     expect(link.closest('[role="alert"]')).toBeInTheDocument();
+  });
+
+  it('says the maxima are unavailable for a fought unit that has none', () => {
+    mockCampaignStore.getState().createCampaign('Alpha Lance', 'mercenary');
+    mockCampaignStore.getState().updateCampaign({
+      unitCombatStates: {
+        'unit-light': {
+          unitId: 'unit-light',
+          currentArmorPerLocation: { CT: 1 },
+          currentStructurePerLocation: {},
+          destroyedLocations: [],
+          destroyedComponents: [],
+          heatEnd: 0,
+          ammoRemaining: {},
+          combatReady: true,
+          lastCombatOutcomeId: null,
+          lastUpdated: '3025-06-15T00:00:00.000Z',
+        },
+      },
+    });
+    const units = ['unit-light', 'unit-fresh'].map((unitId) => ({
+      unitId,
+      unitRef: 'locust-lct-1v',
+      unitName: unitId,
+      chassisVariant: 'LCT-1V',
+      readiness: 'Ready' as const,
+    }));
+
+    render(<CampaignRosterCard units={units} />);
+
+    // Only the unit that has fought: the other has nothing to measure.
+    expect(screen.getAllByText('Maxima unavailable')).toHaveLength(1);
   });
 
   it('re-renders when the active campaign changes in the store', async () => {
@@ -413,7 +443,7 @@ describe('CampaignDashboardPage reactivity', () => {
       materializeInput?.missionId,
     );
     expect(mockRouterPush).toHaveBeenCalledWith(
-      `/gameplay/encounters/encounter-ready?campaignId=${mockRouteCampaignId}&missionId=${materializeInput?.missionId}`,
+      `/gameplay/encounters/encounter-ready/pre-battle?campaignId=${mockRouteCampaignId}&missionId=${materializeInput?.missionId}`,
     );
     expect(mockPersistCampaign).toHaveBeenCalledTimes(1);
     expect(mockPersistCampaign.mock.invocationCallOrder[0]).toBeLessThan(
@@ -463,10 +493,12 @@ describe('CampaignDashboardPage reactivity', () => {
     const missionId =
       mockMaterializeCampaignMissionEncounter.mock.calls[0]?.[0]?.missionId;
     expect(mockRouterPush).toHaveBeenCalledWith(
-      `/gameplay/encounters/enc%2F1%20%23a%26b?${new URLSearchParams({
-        campaignId: mockRouteCampaignId,
-        missionId,
-      }).toString()}`,
+      `/gameplay/encounters/enc%2F1%20%23a%26b/pre-battle?${new URLSearchParams(
+        {
+          campaignId: mockRouteCampaignId,
+          missionId,
+        },
+      ).toString()}`,
     );
   });
 

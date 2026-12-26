@@ -15,7 +15,7 @@ import { GamePhase, GameSide } from '@/types/gameplay';
 import { createGameSession } from '@/utils/gameplay/gameSession';
 import { baseGameUnit } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 
-import { buildCommandPreviewInputs } from '../GameplayLayout.commandPreview';
+import { buildLayoutPreviewInputs } from './GameplayLayout.commandPreview.test-helpers';
 
 const ATTACKER_HEX = { q: 0, r: 0 };
 // The live hex is projected before the ghost hex (projection order is by q).
@@ -77,7 +77,7 @@ function tokensFor(
 
 function previewHex(targetView: 'visible' | 'lastKnown') {
   const session = encounter();
-  return buildCommandPreviewInputs({
+  return buildLayoutPreviewInputs({
     currentState: session.currentState,
     events: session.events,
     selectedUnitId: 'attacker',
@@ -125,7 +125,7 @@ describe('physical command preview visibility', () => {
         physicalAttackType: 'punch' as const,
         physicalAttackLimb: 'leftArm' as const,
       };
-      const result = buildCommandPreviewInputs(params);
+      const result = buildLayoutPreviewInputs(params);
       if (visibility === 'visible') {
         expect(result.physicalAttackOption?.attackType).toBe('punch');
         expect(result.physicalTargetUnitId).toBe('target');

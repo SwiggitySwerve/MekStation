@@ -92,11 +92,34 @@ async function withCatalogFetch<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * Connect the host's seat with a socket that reads nothing. The host's orders
+ * go straight to `handleIntent` here, and a seated player who is not connected
+ * would pause the battle.
+ */
+export function seatHost(host: ServerMatchHost): void {
+  host.attachSocket(
+    { send: () => undefined, close: () => undefined, readyState: 1 },
+    WARM_RECONNECT_GM,
+  );
+}
+
 export interface IRewindableDuel {
   readonly host: ServerMatchHost;
   /** Opening revision, in Initiative; the rewind target. */
   readonly targetRevision: number;
 }
+
+const startedHosts: ServerMatchHost[] = [];
+
+/**
+ * Stops every duel's host when the file ends. A host left running finds its
+ * store closed a minute later, and its retries then fail the test file that
+ * Jest runs next in the same worker.
+ */
+afterAll(() => {
+  for (const host of startedHosts.splice(0)) host.stopServing();
+});
 
 export async function startRewindableDuel(
   store: DurableMatchStore,
@@ -113,6 +136,7 @@ export async function startRewindableDuel(
     store,
     bootstrap,
   );
+  startedHosts.push(host);
   await host.whenOpeningSaved();
   expect(host.isJournalAuthorityEnabled()).toBe(journalAuthority);
   const opening = host.getSessionForTests();
@@ -126,6 +150,8 @@ export async function startRewindableDuel(
   await turns.step(host, 'play');
   expect(host.getSessionForTests().currentState.phase).toBe(GamePhase.Movement);
   expect(canAdvancePhase(host.getSessionForTests())).toBe(true);
+  // Last, so that the silent seat collects no frames while the duel is set up.
+  seatHost(host);
   return { host, targetRevision };
 }
 
@@ -172,6 +198,8 @@ export async function commitRewind(
     effectiveRevision: targetRevision,
     effectiveGeneration: result.effectiveGeneration,
   });
+  // The rebuild drops a socket that declared no reader version.
+  seatHost(host);
   expect(host.servedBranchId()).toBe(result.activatedBranchId);
   expect(await store.getEvents(WARM_RECONNECT_MATCH_ID)).toHaveLength(
     targetRevision,

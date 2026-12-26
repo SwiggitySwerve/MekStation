@@ -124,27 +124,6 @@ describe('Snapshot Replay Integration', () => {
   });
 
   describe('Violation Persistence', () => {
-    it('should save violations with snapshots', () => {
-      const violation: IViolation = {
-        invariant: 'checkUnitPositionUniqueness',
-        severity: 'critical',
-        message: 'Multiple units at same position',
-        context: { position: { q: 0, r: 0 } },
-      };
-      const result = createTestResult(12345, [violation]);
-      const config = createTestConfig();
-
-      const filepath = manager.saveFailedScenario(result, config);
-
-      const content = fs.readFileSync(filepath, 'utf-8');
-      const snapshot = JSON.parse(content) as ISnapshot;
-
-      expect(snapshot.violations).toHaveLength(1);
-      expect(snapshot.violations[0].invariant).toBe(
-        'checkUnitPositionUniqueness',
-      );
-    });
-
     it('should handle multiple violations', () => {
       const violations: IViolation[] = [
         {
@@ -173,20 +152,6 @@ describe('Snapshot Replay Integration', () => {
   });
 
   describe('Replay Compatibility', () => {
-    it('produces the session fields used by the shared replay player', () => {
-      const result = createTestResult(12345);
-      const config = createTestConfig();
-
-      const filepath = manager.saveFailedScenario(result, config);
-      const session = manager.loadSnapshot(filepath);
-
-      expect(session.id).toBeDefined();
-      expect(session.config).toBeDefined();
-      expect(session.events).toBeDefined();
-      expect(Array.isArray(session.events)).toBe(true);
-      expect(session.currentState).toBeDefined();
-    });
-
     it('should include required IGameSession fields', () => {
       const result = createTestResult(12345);
       const config = createTestConfig();
@@ -218,16 +183,6 @@ describe('Snapshot Replay Integration', () => {
   });
 
   describe('Seed-Based Reproducibility', () => {
-    it('should preserve seed in snapshot ID', () => {
-      const result = createTestResult(99999);
-      const config = createTestConfig();
-
-      const filepath = manager.saveFailedScenario(result, config);
-      const session = manager.loadSnapshot(filepath);
-
-      expect(session.id).toContain('99999');
-    });
-
     it('should allow loading multiple snapshots with different seeds', () => {
       const config = createTestConfig();
 

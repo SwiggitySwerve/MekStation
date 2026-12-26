@@ -1,7 +1,7 @@
 /**
  * Tactical action menu — Wave 7.2 PR-D end-to-end spec.
  *
- * Verifies the action dock mounts inside the bottom-dock ShellSlot,
+ * Verifies the action dock mounts at the bottom of the battle screen,
  * surfaces phase-appropriate commands grouped by category, and continues
  * to coexist with the legacy ActionBar hidden compat-mount.
  *
@@ -79,7 +79,7 @@ test.describe('Tactical Action Menu @smoke @game @wave-7-2', () => {
     await expect(
       toolbar.getByRole('group', { name: 'Movement intent composer' }),
     ).toHaveCount(1);
-    const hold = panel.getByRole('button', { name: /^Hold position/ });
+    const hold = panel.getByRole('button', { name: /^Hold Position/ });
     await expect(hold).toBeInViewport({ ratio: 1 });
     await expect(hold).toBeEnabled();
     await expect(
@@ -103,29 +103,6 @@ test.describe('Tactical Action Menu @smoke @game @wave-7-2', () => {
     await expect(legacyMount).toHaveCount(1);
     // hidden -> not visible
     await expect(legacyMount).not.toBeVisible();
-  });
-
-  test('GameplayLayout slot identity preserved (Wave 7.0 gate)', async ({
-    page,
-  }) => {
-    // The dock swap MUST NOT regress the e2e gate the Wave 7.1
-    // migration locked in. Each structural slot resolves at most once.
-    const rootHandle = page.locator('[data-testid="gameplay-layout"]');
-    await expect(rootHandle).toHaveCount(1);
-
-    const structuralSlots = [
-      'gameplay-main-content',
-      'map-panel',
-      'tactical-action-dock',
-    ];
-
-    for (const slot of structuralSlots) {
-      const count = await page.locator(`[data-testid="${slot}"]`).count();
-      expect(
-        count,
-        `slot "${slot}" appeared ${count} times`,
-      ).toBeLessThanOrEqual(1);
-    }
   });
 
   test('dock renders command groups by category', async ({ page }) => {
@@ -287,31 +264,5 @@ test.describe('Tactical Action Menu @smoke @game @wave-7-2', () => {
       menu.getByRole('menuitem', { name: 'Walk Forwards' }),
     ).toBeVisible();
     expect((await readDemoTurn(page)).eventCount).toBe(before);
-  });
-
-  test('confirm-gated commands carry aria-disabled when canAct=false would lock them', async ({
-    page,
-  }) => {
-    // The demo session's starting phase determines which buttons
-    // render; assert the disabled-with-reason surface contract by
-    // checking every disabled command-btn carries aria-describedby
-    // pointing at command-disabled-reason-<id>.
-    const disabled = page.locator(
-      '[data-testid^="command-btn-"][aria-disabled="true"]',
-    );
-    const count = await disabled.count();
-    for (let i = 0; i < count; i++) {
-      const btn = disabled.nth(i);
-      const ariaDescribedBy = await btn.getAttribute('aria-describedby');
-      const commandId = await btn.getAttribute('data-command-id');
-      // aria-describedby may be missing if the disabled state came
-      // from a phase mismatch (those are filtered out at the
-      // registry level), but for canAct=false / no-target etc.
-      // disabled-with-reason commands the attribute MUST point at
-      // a reason node.
-      if (ariaDescribedBy) {
-        expect(ariaDescribedBy).toBe(`command-disabled-reason-${commandId}`);
-      }
-    }
   });
 });

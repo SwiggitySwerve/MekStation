@@ -10,31 +10,6 @@ import { generateUUID, isValidUUID } from '../uuid';
 // generateUUID Tests
 // =============================================================================
 
-describe('generateUUID', () => {
-  it('should generate a valid UUID v4 format', () => {
-    const uuid = generateUUID();
-    // UUID v4 format: xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx
-    const uuidV4Pattern =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-    expect(uuid).toMatch(uuidV4Pattern);
-  });
-
-  it('should generate unique UUIDs', () => {
-    const uuids = new Set<string>();
-    for (let i = 0; i < 100; i++) {
-      uuids.add(generateUUID());
-    }
-    // All 100 should be unique
-    expect(uuids.size).toBe(100);
-  });
-
-  it('should generate UUIDs of correct length', () => {
-    const uuid = generateUUID();
-    // Standard UUID length with hyphens: 36 characters
-    expect(uuid.length).toBe(36);
-  });
-});
-
 // =============================================================================
 // isValidUUID Tests
 // =============================================================================
@@ -76,25 +51,8 @@ describe('generateUUID bytes', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it.each([
-    [0x00, '00000000-0000-4000-8000-000000000000'],
-    [0xff, 'ffffffff-ffff-4fff-bfff-ffffffffffff'],
-  ])('formats random bytes of %d as %s', (byte, expected) => {
-    const spy = jest
-      .spyOn(globalThis.crypto, 'getRandomValues')
-      .mockImplementation(<T extends ArrayBufferView | null>(array: T): T => {
-        if (array instanceof Uint8Array) array.fill(byte);
-        return array;
-      });
-    try {
-      expect(generateUUID()).toBe(expected);
-    } finally {
-      spy.mockRestore();
-    }
-  });
-
   // Over plain http a browser has getRandomValues but no randomUUID.
-  it('produces ids when crypto.randomUUID is missing', () => {
+  describe('when crypto.randomUUID is missing', () => {
     // The method sits on the object or on its prototype, depending on the host.
     const owner: object = Object.prototype.hasOwnProperty.call(
       crypto,
@@ -103,13 +61,34 @@ describe('generateUUID bytes', () => {
       ? crypto
       : Object.getPrototypeOf(crypto);
     const original = Object.getOwnPropertyDescriptor(owner, 'randomUUID');
-    Reflect.deleteProperty(owner, 'randomUUID');
-    try {
+    beforeEach(() => {
+      Reflect.deleteProperty(owner, 'randomUUID');
+    });
+    afterEach(() => {
+      if (original) Object.defineProperty(owner, 'randomUUID', original);
+    });
+
+    it.each([
+      [0x00, '00000000-0000-4000-8000-000000000000'],
+      [0xff, 'ffffffff-ffff-4fff-bfff-ffffffffffff'],
+    ])('formats random bytes of %d as %s', (byte, expected) => {
+      const spy = jest
+        .spyOn(globalThis.crypto, 'getRandomValues')
+        .mockImplementation(<T extends ArrayBufferView | null>(array: T): T => {
+          if (array instanceof Uint8Array) array.fill(byte);
+          return array;
+        });
+      try {
+        expect(generateUUID()).toBe(expected);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('produces valid ids', () => {
       expect(crypto.randomUUID).toBeUndefined();
       expect(isValidUUID(generateUUID())).toBe(true);
-    } finally {
-      if (original) Object.defineProperty(owner, 'randomUUID', original);
-    }
+    });
   });
 });
 
@@ -145,20 +124,6 @@ describe('isValidUUID versions and forms', () => {
     ];
     for (const value of values) {
       expect(isValidUUID(value as string)).toBe(false);
-    }
-  });
-});
-
-// =============================================================================
-// Integration Tests
-// =============================================================================
-
-describe('UUID Integration', () => {
-  it('should validate generated UUIDs', () => {
-    // Every generated UUID should be valid
-    for (let i = 0; i < 10; i++) {
-      const uuid = generateUUID();
-      expect(isValidUUID(uuid)).toBe(true);
     }
   });
 });

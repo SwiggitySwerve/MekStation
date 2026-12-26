@@ -8,7 +8,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 
 import { isDefinitionForFamily } from '../definitionTypes';
-import { mapEquipment } from '../equipmentMapping';
+import { mapEquipmentWithDiagnostics } from '../equipmentMapping';
 import { mountedDefinitionFields } from '../mountedDefinitionFields';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
@@ -62,13 +62,13 @@ it.each([false, true])(
       { id: 'mrm-20', location: 'LEFT_TORSO', slots: [1, 2, 3], isAmmo: false },
     ];
     if (reverse) source.reverse();
-    const state = mapEquipment(
+    const state = mapEquipmentWithDiagnostics(
       source,
       TechBase.INNER_SPHERE,
       TechBaseMode.INNER_SPHERE,
       { LEFT_TORSO: ['IS MRM 20 Ammo', 'MRM 20', 'MRM 20', 'MRM 20'] },
       55,
-    );
+    ).equipment;
     expect(state).toHaveLength(2);
     expect(state.map((item) => item.category).sort()).toEqual(
       [EquipmentCategory.AMMUNITION, EquipmentCategory.MISSILE_WEAPON].sort(),
@@ -102,26 +102,27 @@ it.each([
 ])(
   'does not infer category from an incomplete or conflicting placement: %j',
   ({ slots, tokens }) => {
-    const items = mapEquipment(
+    const items = mapEquipmentWithDiagnostics(
       [{ id: 'mrm-20', location: 'LEFT_TORSO', slots }],
       TechBase.INNER_SPHERE,
       TechBaseMode.INNER_SPHERE,
       { LEFT_TORSO: tokens },
       55,
-    );
+    ).equipment;
     expect(items[0].category).toBe(EquipmentCategory.MISSILE_WEAPON);
   },
 );
 
 it('rejects a discriminator whose category has no catalog record', () => {
-  expect(() =>
-    mapEquipment(
-      [{ id: 'medium-laser', location: 'LEFT_ARM', isAmmo: true }],
-      TechBase.INNER_SPHERE,
-      TechBaseMode.INNER_SPHERE,
-      undefined,
-      55,
-    ),
+  expect(
+    () =>
+      mapEquipmentWithDiagnostics(
+        [{ id: 'medium-laser', location: 'LEFT_ARM', isAmmo: true }],
+        TechBase.INNER_SPHERE,
+        TechBaseMode.INNER_SPHERE,
+        undefined,
+        55,
+      ).equipment,
   ).toThrow(/ammunition definition/i);
 });
 

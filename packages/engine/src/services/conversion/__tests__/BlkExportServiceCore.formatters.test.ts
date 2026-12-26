@@ -21,17 +21,12 @@ import { EngineType } from '@/types/construction/EngineType';
 import {
   AerospaceLocation,
   ProtoMechLocation,
-  VTOLLocation,
-  VehicleLocation,
 } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 import { ConventionalFighterEngineType } from '@/types/unit/AerospaceInterfaces';
-import {
-  GroundMotionType,
-  SquadMotionType,
-} from '@/types/unit/BaseUnitInterfaces';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   BattleArmorChassisType,
@@ -39,8 +34,10 @@ import {
 } from '@/types/unit/PersonnelInterfaces';
 import { computeVehicleEngineWeight } from '@/utils/construction/vehicle/engine';
 
+import { encodeBlkArmorType } from '../BlkArmorCodes';
 import {
   decodeBlkConstructionEngine,
+  encodeBlkEngine,
   isClanBlkEngine,
 } from '../blkEngineIdentity';
 import {
@@ -48,19 +45,13 @@ import {
   exportAerospace,
 } from '../BlkExportServiceCore.exporters';
 import {
-  aerospaceLocationToBlockName,
   formatAerospaceArmor,
   formatArmorTechCode,
-  formatArmorTypeCode,
   formatBAChassisType,
-  formatBAMotionType,
   formatBAWeightClass,
-  formatEngineTypeCode,
-  formatInfantryMotionType,
   formatMotionType,
   formatProtoMechArmor,
   formatTechType,
-  formatVehicleArmor,
 } from '../BlkExportServiceCore.formatters';
 import { BlkParserService } from '../BlkParserService';
 import {
@@ -90,38 +81,6 @@ describe('BlkExportServiceCore.formatters', () => {
 
     it('falls back to "Tracked" for an unknown motion type', () => {
       expect(formatMotionType('UNKNOWN' as GroundMotionType)).toBe('Tracked');
-    });
-  });
-
-  // ============================================================================
-  // formatBAMotionType / formatInfantryMotionType — pass-through (with FOOT default)
-  // ============================================================================
-  describe('formatBAMotionType()', () => {
-    it('passes through known squad motion types', () => {
-      expect(formatBAMotionType(SquadMotionType.JUMP)).toBe(
-        SquadMotionType.JUMP,
-      );
-      expect(formatBAMotionType(SquadMotionType.UMU)).toBe(SquadMotionType.UMU);
-    });
-
-    it('falls back to FOOT for falsy input', () => {
-      expect(formatBAMotionType('' as SquadMotionType)).toBe(
-        SquadMotionType.FOOT,
-      );
-    });
-  });
-
-  describe('formatInfantryMotionType()', () => {
-    it('passes through known squad motion types', () => {
-      expect(formatInfantryMotionType(SquadMotionType.MECHANIZED)).toBe(
-        SquadMotionType.MECHANIZED,
-      );
-    });
-
-    it('falls back to FOOT for falsy input', () => {
-      expect(formatInfantryMotionType('' as SquadMotionType)).toBe(
-        SquadMotionType.FOOT,
-      );
     });
   });
 
@@ -199,9 +158,9 @@ describe('BlkExportServiceCore.formatters', () => {
   });
 
   // ============================================================================
-  // formatEngineTypeCode() — must emit numeric code "0".."8" per MegaMek
+  // encodeBlkEngine() — must emit numeric code "0".."8" per MegaMek
   // ============================================================================
-  describe('formatEngineTypeCode()', () => {
+  describe('encodeBlkEngine()', () => {
     it.each([
       [EngineType.STANDARD, '0'],
       [EngineType.XL_IS, '2'],
@@ -213,41 +172,41 @@ describe('BlkExportServiceCore.formatters', () => {
       [EngineType.FUEL_CELL, '6'],
       [EngineType.FISSION, '7'],
     ])('formats %s to "%s"', (input, expected) => {
-      expect(formatEngineTypeCode(input)).toBe(expected);
+      expect(encodeBlkEngine(input)).toBe(expected);
     });
 
     it('rejects an unsupported engine identity', () => {
-      expect(() => formatEngineTypeCode('UNKNOWN' as EngineType)).toThrow(
+      expect(() => encodeBlkEngine('UNKNOWN' as EngineType)).toThrow(
         /BLK engine/,
       );
     });
   });
 
   // ============================================================================
-  // formatArmorTypeCode() — MegaMek 48fcb2f6 EquipmentType.T_ARMOR_* codes
+  // encodeBlkArmorType() — MegaMek 48fcb2f6 EquipmentType.T_ARMOR_* codes
   // (EquipmentType.java:85-112). BLK stealth is the vehicle code 22
   // (T_ARMOR_STEALTH_VEHICLE); the Ferro-Fibrous side comes from the unit's
   // tech base (BLKTankFile.java:284-300, ArmorType.of(id, isClan)).
   // ============================================================================
-  describe('formatArmorTypeCode()', () => {
+  describe('encodeBlkArmorType()', () => {
     it.each([
-      [ArmorTypeEnum.STANDARD, '0'],
-      [ArmorTypeEnum.FERRO_FIBROUS_IS, '1'],
-      [ArmorTypeEnum.FERRO_FIBROUS_CLAN, '1'],
-      [ArmorTypeEnum.REACTIVE, '2'],
-      [ArmorTypeEnum.REFLECTIVE, '3'],
-      [ArmorTypeEnum.HARDENED, '4'],
-      [ArmorTypeEnum.LIGHT_FERRO, '5'],
-      [ArmorTypeEnum.HEAVY_FERRO, '6'],
-      [ArmorTypeEnum.FERRO_LAMELLOR, '16'],
-      [ArmorTypeEnum.STEALTH, '22'],
-      [ArmorTypeEnum.BALLISTIC_REINFORCED, '26'],
-    ])('formats %s to "%s"', (input, expected) => {
-      expect(formatArmorTypeCode(input)).toBe(expected);
+      [ArmorTypeEnum.STANDARD, 0],
+      [ArmorTypeEnum.FERRO_FIBROUS_IS, 1],
+      [ArmorTypeEnum.FERRO_FIBROUS_CLAN, 1],
+      [ArmorTypeEnum.REACTIVE, 2],
+      [ArmorTypeEnum.REFLECTIVE, 3],
+      [ArmorTypeEnum.HARDENED, 4],
+      [ArmorTypeEnum.LIGHT_FERRO, 5],
+      [ArmorTypeEnum.HEAVY_FERRO, 6],
+      [ArmorTypeEnum.FERRO_LAMELLOR, 16],
+      [ArmorTypeEnum.STEALTH, 22],
+      [ArmorTypeEnum.BALLISTIC_REINFORCED, 26],
+    ])('encodes %s to %i', (input, expected) => {
+      expect(encodeBlkArmorType(input)).toBe(expected);
     });
 
-    it('falls back to "0" (Standard) for unknown', () => {
-      expect(formatArmorTypeCode('UNKNOWN' as ArmorTypeEnum)).toBe('0');
+    it('falls back to 0 (Standard) for unknown', () => {
+      expect(encodeBlkArmorType('UNKNOWN' as ArmorTypeEnum)).toBe(0);
     });
   });
 
@@ -261,76 +220,6 @@ describe('BlkExportServiceCore.formatters', () => {
 
     it('returns "1" for Inner Sphere', () => {
       expect(formatArmorTechCode(TechBase.INNER_SPHERE)).toBe('1');
-    });
-  });
-
-  // ============================================================================
-  // formatVehicleArmor() — newline-joined BLK order: Front/Right/Left/Rear/Turret,
-  // or Front/Right/Left/Rear/Rotor/Turret for VTOLs
-  // ============================================================================
-  describe('formatVehicleArmor()', () => {
-    it('emits Front/Right/Left/Rear/Turret on a non-VTOL vehicle', () => {
-      const allocation = {
-        [VehicleLocation.FRONT]: 30,
-        [VehicleLocation.LEFT]: 24,
-        [VehicleLocation.RIGHT]: 26,
-        [VehicleLocation.REAR]: 20,
-        [VehicleLocation.TURRET]: 15,
-      };
-      expect(formatVehicleArmor(allocation, false, true)).toBe(
-        '30\n26\n24\n20\n15',
-      );
-    });
-
-    it('emits Rotor before Turret as lines 5 and 6 for VTOLs', () => {
-      const allocation: Record<string, number> = {
-        [VehicleLocation.FRONT]: 10,
-        [VehicleLocation.LEFT]: 9,
-        [VehicleLocation.RIGHT]: 11,
-        [VehicleLocation.REAR]: 10,
-        [VehicleLocation.TURRET]: 7,
-        [VTOLLocation.ROTOR]: 2,
-      };
-      expect(formatVehicleArmor(allocation, true, true)).toBe(
-        '10\n11\n9\n10\n2\n7',
-      );
-    });
-
-    // MegaMek reads a fifth Tank value (sixth for a VTOL) as a turret, so a
-    // turretless vehicle stops at four (VTOL five): BLKFile.java:947-965,
-    // BLKTankFile.java:185, BLKVTOLFile.java:132.
-    it('omits the Turret value of a turretless Tank', () => {
-      const allocation = {
-        [VehicleLocation.FRONT]: 30,
-        [VehicleLocation.LEFT]: 24,
-        [VehicleLocation.RIGHT]: 26,
-        [VehicleLocation.REAR]: 20,
-        [VehicleLocation.TURRET]: 15,
-      };
-      expect(formatVehicleArmor(allocation, false, false)).toBe(
-        '30\n26\n24\n20',
-      );
-    });
-
-    it('omits the Turret value of a turretless VTOL but keeps the Rotor', () => {
-      const allocation: Record<string, number> = {
-        [VehicleLocation.FRONT]: 10,
-        [VehicleLocation.LEFT]: 9,
-        [VehicleLocation.RIGHT]: 11,
-        [VehicleLocation.REAR]: 10,
-        [VehicleLocation.TURRET]: 7,
-        [VTOLLocation.ROTOR]: 2,
-      };
-      expect(formatVehicleArmor(allocation, true, false)).toBe(
-        '10\n11\n9\n10\n2',
-      );
-    });
-
-    it('emits zeros for missing locations', () => {
-      expect(formatVehicleArmor({}, false, true)).toBe('0\n0\n0\n0\n0');
-      expect(formatVehicleArmor({}, true, true)).toBe('0\n0\n0\n0\n0\n0');
-      expect(formatVehicleArmor({}, false, false)).toBe('0\n0\n0\n0');
-      expect(formatVehicleArmor({}, true, false)).toBe('0\n0\n0\n0\n0');
     });
   });
 
@@ -380,27 +269,6 @@ describe('BlkExportServiceCore.formatters', () => {
       expect(formatProtoMechArmor(unit)).toBe('0\n0\n0\n0\n0');
     });
   });
-
-  // ============================================================================
-  // aerospaceLocationToBlockName()
-  // ============================================================================
-  describe('aerospaceLocationToBlockName()', () => {
-    it.each([
-      [AerospaceLocation.NOSE, 'Nose'],
-      [AerospaceLocation.LEFT_WING, 'Left Wing'],
-      [AerospaceLocation.RIGHT_WING, 'Right Wing'],
-      [AerospaceLocation.AFT, 'Aft'],
-      [AerospaceLocation.FUSELAGE, 'Fuselage'],
-    ])('maps %s to "%s"', (input, expected) => {
-      expect(aerospaceLocationToBlockName(input)).toBe(expected);
-    });
-
-    it('falls back to "Nose" for unknown', () => {
-      expect(aerospaceLocationToBlockName('UNKNOWN' as AerospaceLocation)).toBe(
-        'Nose',
-      );
-    });
-  });
 });
 
 const parser = new BlkParserService();
@@ -410,7 +278,7 @@ const source = (
 ) => `<UnitType>${family}</UnitType>
 <Name>Engine fixture</Name><year>3060</year><Tonnage>${family === 'SmallCraft' ? 100 : 30}</Tonnage>
 <type>IS Level 2</type><cruiseMP>5</cruiseMP><SafeThrust>5</SafeThrust>
-<structural_integrity>5</structural_integrity>
+<structural_integrity>5</structural_integrity><crew>3</crew>
 ${family === 'Tank' ? '<armor>0\n0\n0\n0</armor>' : ''}
 ${code === undefined ? '' : `<engine_type>${code}</engine_type>`}`;
 

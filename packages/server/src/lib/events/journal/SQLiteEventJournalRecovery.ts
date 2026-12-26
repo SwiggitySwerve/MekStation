@@ -3,13 +3,14 @@ import type Database from 'better-sqlite3';
 import type * as Journal from '@/lib/events/journal/EventJournalContract';
 
 import { canonicalizeCommandIdentityV1 } from '@/lib/events/journal/EventJournalCommandIdentity';
+import { tableExists } from '@/services/persistence/sqliteSchema';
 
 import { SQLiteEventHistoryBranchStore } from './SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from './SQLiteEventJournal';
 import {
   SQLITE_EVENT_JOURNAL_EVENT_COLUMNS,
   type SQLiteEventRow,
-} from './SQLiteEventJournalWriter';
+} from './SQLiteEventJournalHydration';
 
 type PositionSummary = Readonly<{
   count: number;
@@ -104,13 +105,7 @@ function isTypedHead(head: HeadRow): head is HeadRow & {
 
 /** Pre-migration-23 databases have no branch table to reconcile against. */
 function historyBranchesTableExists(db: Database.Database): boolean {
-  return (
-    db
-      .prepare(
-        `SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'event_history_branches' LIMIT 1`,
-      )
-      .get() !== undefined
-  );
+  return tableExists(db, 'event_history_branches');
 }
 
 /**
@@ -257,15 +252,7 @@ class VerifyingSQLiteEventJournal<
     if (eventBacked.length !== lastByStream.size)
       corrupt('Stream head count differs');
     for (const head of eventBacked) {
-      if (
-        typeof head.streamType !== 'string' ||
-        typeof head.streamId !== 'string' ||
-        typeof head.branchId !== 'string' ||
-        !Number.isSafeInteger(head.streamRevision) ||
-        typeof head.eventDigest !== 'string'
-      ) {
-        corrupt('Stored stream head is invalid');
-      }
+      if (!isTypedHead(head)) corrupt('Stored stream head is invalid');
       const expected = lastByStream.get(
         streamKey(head.streamType, head.streamId, head.branchId),
       );

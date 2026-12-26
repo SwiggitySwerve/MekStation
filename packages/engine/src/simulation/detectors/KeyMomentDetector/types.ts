@@ -6,6 +6,7 @@ import type {
   IKeyMoment,
   KeyMomentType,
 } from '@/types/simulation-viewer/IKeyMoment';
+import type { BattleState, BattleUnit } from '@/types/simulation/BattleState';
 import type { IDamageCredit } from '@/utils/gameplay/combatStatistics';
 
 import {
@@ -17,31 +18,7 @@ import { countOperationalUnits, getUnitName } from '../shared/battleState';
 
 export { countOperationalUnits, getUnitName };
 
-// =============================================================================
-// Battle Context Types
-// =============================================================================
-
-/**
- * Static information about a unit in the battle.
- * Provided by the caller to give the detector context about each unit.
- */
-export interface BattleUnit {
-  readonly id: string;
-  readonly name: string;
-  readonly side: GameSide;
-  readonly bv: number;
-  readonly weaponIds: readonly string[];
-  readonly initialArmor: Readonly<Record<string, number>>;
-  readonly initialStructure: Readonly<Record<string, number>>;
-}
-
-/**
- * Static battle context provided to the detector.
- * Contains all participating units with their starting attributes.
- */
-export interface BattleState {
-  readonly units: readonly BattleUnit[];
-}
+export type { BattleUnit, BattleState };
 
 export type MomentFactory = (
   type: string,
@@ -59,9 +36,7 @@ export type KeyMomentHandler = (
   createMoment: MomentFactory,
 ) => IKeyMoment[];
 
-// =============================================================================
 // Event Payload Types
-// =============================================================================
 // Audit 2026-06-09 G (W5.1b): the detector-local payload duplicates
 // (ICriticalHitPayload / IAmmoExplosionPayload / IHeatEffectAppliedPayload /
 // IAttackResolvedExtended) that lived here "until added to
@@ -71,9 +46,7 @@ export type KeyMomentHandler = (
 // `@/types/gameplay/GameSessionInterfaces` and are consumed directly via
 // the typed `getPayload(event, GameEventType.X)` lookup — no local copies.
 
-// =============================================================================
 // Internal Tracking State
-// =============================================================================
 
 export interface DetectorTrackingState {
   // Tier 1 tracking
@@ -108,10 +81,6 @@ export interface DetectorTrackingState {
   // ID generation
   momentCounter: number;
 }
-
-// =============================================================================
-// Constants
-// =============================================================================
 
 /** Mapping from key moment type to its tier */
 export const TIER_MAP: Readonly<Record<KeyMomentType, 1 | 2 | 3>> = {
@@ -160,10 +129,6 @@ export const LEG_ACTUATOR_COMPONENTS = new Set([
   'lower_leg_actuator',
   'foot_actuator',
 ]);
-
-// =============================================================================
-// Utility Functions
-// =============================================================================
 
 /**
  * Calculates normalized BV advantage for the player side.

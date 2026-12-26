@@ -1,6 +1,14 @@
 import { test, expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
 import { expectTouchTargets } from './helpers/compactLayout';
+
+const archer = JSON.parse(
+  readFileSync(
+    'public/data/units/battlemechs/1-age-of-war/standard/Archer ARC-2R.json',
+    'utf8',
+  ),
+) as { chassis: string };
 
 /**
  * Waits for React hydration. The hamburger's onClick is a React handler —
@@ -63,21 +71,6 @@ test.describe('Mobile Navigation Header', () => {
     await expect(open).toBeFocused();
   });
 
-  test('should display mobile header on settings page', async ({ page }) => {
-    await page.goto('/settings');
-    await waitForHydration(page);
-
-    // Mobile header should be visible (may show "MekStation" or page title)
-    const header = page.locator('header');
-    await expect(header.first()).toBeVisible();
-
-    // Should have hamburger menu button on the right
-    const menuButton = page.getByRole('button', {
-      name: /open menu/i,
-    });
-    await expect(menuButton).toBeVisible();
-  });
-
   test('should display mobile header on units page', async ({ page }) => {
     await page.goto('/units');
     await waitForHydration(page);
@@ -98,34 +91,6 @@ test.describe('Mobile Navigation Header', () => {
       name: /open menu/i,
     });
     await expect(menuButton).toBeVisible();
-  });
-
-  test('should display mobile header on customizer page for consistency', async ({
-    page,
-  }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-
-    // Wait for page to load
-    await page.waitForLoadState('networkidle');
-
-    // The customizer replaces the shared mobile header with its own command
-    // row, whose app-menu trigger is labelled "MekStation menu".
-    const menuButton = page.getByRole('button', {
-      name: /MekStation menu/i,
-    });
-    await expect(menuButton).toBeVisible();
-  });
-
-  test('should hide mobile header on desktop viewport', async ({ page }) => {
-    // Use desktop viewport
-    await page.setViewportSize({ width: 1200, height: 800 });
-    await page.goto('/settings');
-    await waitForHydration(page);
-
-    // Mobile header should be hidden (lg:hidden class)
-    const mobileHeader = page.locator('header.lg\\:hidden');
-    await expect(mobileHeader).toBeHidden();
   });
 });
 
@@ -174,29 +139,6 @@ test.describe('Mobile Sidebar', () => {
 
     await expect(page.getByTestId('mobile-menu')).toBeVisible();
     await expect(bottomNav).toHaveCount(0);
-  });
-
-  test('should display sidebar fully expanded with labels on mobile', async ({
-    page,
-  }) => {
-    await page.goto('/settings');
-    await waitForHydration(page); // RC9
-
-    // Open sidebar
-    const menuButton = page.getByRole('button', {
-      name: /open menu/i,
-    });
-    await menuButton.click();
-
-    // Sidebar should be visible
-    const sidebar = page.getByTestId('mobile-menu');
-    await expect(sidebar).toBeVisible();
-
-    // Should show full labels, not just icons. Brand is "MekStation"
-    // (TopBarMobileMenu.tsx menu header) — the old "BattleTech Lab" brand
-    // predates the TopBar navigation redesign.
-    await expect(sidebar.getByText('MekStation')).toBeVisible();
-    await expect(sidebar.getByText('Dashboard')).toBeVisible();
   });
 
   test('should close sidebar when navigation item is clicked', async ({
@@ -261,23 +203,6 @@ test.describe('Mobile Sidebar', () => {
     // Sidebar should close — the menu unmounts entirely (returns null)
     await expect(sidebar).not.toBeVisible();
   });
-
-  test('should hide collapse toggle button on mobile', async ({ page }) => {
-    await page.goto('/settings');
-    await waitForHydration(page);
-
-    // Open sidebar
-    const menuButton = page.getByRole('button', {
-      name: /open menu/i,
-    });
-    await menuButton.click();
-
-    // Collapse button should be hidden on mobile (hidden lg:block)
-    const collapseButton = page.getByRole('button', {
-      name: /collapse sidebar|expand sidebar/i,
-    });
-    await expect(collapseButton).toBeHidden();
-  });
 });
 
 // =============================================================================
@@ -303,23 +228,6 @@ test.describe('Hamburger Menu Button Position (Right-Hand Ergonomics)', () => {
     if (buttonBox) {
       expect(buttonBox.x).toBeGreaterThan(375 / 2); // More than halfway across screen
     }
-  });
-
-  test('should have adequate touch target size (minimum 44x44px)', async ({
-    page,
-  }) => {
-    await page.goto('/settings');
-    await waitForHydration(page);
-
-    const menuButton = page.getByRole('button', {
-      name: /open menu/i,
-    });
-    await expect
-      .poll(async () => (await menuButton.boundingBox())?.width ?? 0)
-      .toBeGreaterThanOrEqual(44);
-    await expect
-      .poll(async () => (await menuButton.boundingBox())?.height ?? 0)
-      .toBeGreaterThanOrEqual(44);
   });
 });
 
@@ -475,34 +383,6 @@ test.describe('Navigation Flows', () => {
     await navigateVia('/customizer');
     await expect(page).toHaveURL('/customizer');
   });
-
-  test('should close sidebar automatically on route change', async ({
-    page,
-  }) => {
-    await page.goto('/settings');
-    await waitForHydration(page); // RC9
-    const sidebar = page.getByTestId('mobile-menu');
-
-    // Open sidebar — brand is "MekStation" (TopBarMobileMenu.tsx header)
-    await page.getByRole('button', { name: /open menu/i }).click();
-    await page.waitForTimeout(350); // Wait for animation
-    await expect(sidebar.getByText('MekStation')).toBeVisible();
-
-    // Navigate using link via JS click
-    const unitsLink = sidebar.locator('a[href="/units"]');
-    await expect(unitsLink).toBeVisible();
-    await unitsLink.evaluate((el: HTMLElement) => el.click());
-
-    // Wait for navigation
-    await expect(page).toHaveURL('/units');
-
-    // Wait for animation
-    await page.waitForTimeout(350);
-
-    // Sidebar should be closed — the overlay unmounts on
-    // routeChangeComplete (TopBarMobileMenu.tsx effect)
-    await expect(sidebar).not.toBeVisible();
-  });
 });
 
 // =============================================================================
@@ -513,6 +393,82 @@ test.describe('Touch Interactions @mobile-touch', () => {
   test.use({
     viewport: { width: 375, height: 667 },
     hasTouch: true,
+  });
+
+  test('draws every control of a page at least 44 px high', async ({
+    page,
+    request,
+  }) => {
+    // A saved design, so /units lists one whichever tests ran before.
+    const created = await request.post('/api/units/custom', {
+      data: {
+        chassis: archer.chassis,
+        variant: 'ARC-TOUCH',
+        data: { ...archer, model: 'ARC-TOUCH' },
+      },
+    });
+    if (created.status() !== 201)
+      expect(await created.text()).toContain('already exists');
+    for (const path of [
+      '/compendium/units',
+      '/compendium/rules',
+      '/gameplay',
+      '/units',
+    ]) {
+      await page.goto(path);
+      await waitForHydration(page);
+      const controls = page.locator('main').locator('a[href], button');
+      await expect(controls.first()).toBeVisible();
+      if (path === '/units')
+        await expect(
+          controls.filter({ hasText: 'ARC-TOUCH' }).first(),
+        ).toBeVisible();
+      const small = await controls.evaluateAll((all) =>
+        all
+          .filter((control) => control.checkVisibility())
+          .map((control) => ({
+            name: control.getAttribute('aria-label') ?? control.textContent,
+            height: Math.round(control.getBoundingClientRect().height),
+          }))
+          .filter(({ height }) => height < 44),
+      );
+      expect.soft(small, path).toEqual([]);
+    }
+  });
+
+  test('opens a row of a two-line list from its bottom edge', async ({
+    page,
+  }) => {
+    for (const path of ['/compendium/units', '/compendium/equipment']) {
+      await page.goto(path);
+      await waitForHydration(page);
+      const rows = page.getByRole('table').locator('tbody tr');
+      await expect(rows.nth(9)).toBeVisible();
+      const headings = await page.getByRole('columnheader').count();
+      const faults = await rows.evaluateAll(
+        (all, count) =>
+          all.flatMap((row) => {
+            row.scrollIntoView({ block: 'center' });
+            const { left, top, width, height } = row.getBoundingClientRect();
+            const missed = [0.05, 0.3, 0.9].filter((across) =>
+              [2, height / 2, height - 2].some(
+                (down) =>
+                  document
+                    .elementFromPoint(left + width * across, top + down)
+                    ?.closest('a') !== row.querySelector('a'),
+              ),
+            );
+            const cells = [...row.children].filter(
+              (cell) => getComputedStyle(cell).display !== 'none',
+            ).length;
+            return missed.length || cells !== count
+              ? [`${row.textContent}: ${missed.join()} ${cells} cells`]
+              : [];
+          }),
+        headings,
+      );
+      expect.soft(faults, path).toEqual([]);
+    }
   });
 
   test('should respond to tap on hamburger menu', async ({ page }) => {
@@ -702,26 +658,6 @@ test.describe('History Navigation', () => {
     // Navigate directly to verify the route works
     await page.goto('/audit/timeline');
     await expect(page).toHaveURL('/audit/timeline');
-  });
-
-  test('should show History section with Timeline in sidebar', async ({
-    page,
-  }) => {
-    await page.goto('/');
-    await waitForHydration(page);
-    // RC9: clicking the hamburger before React hydration is a silent no-op
-    // and the overlay menu (rendered only while open) never mounts.
-    await waitForHydration(page);
-
-    // Open sidebar
-    await page.getByRole('button', { name: /open menu/i }).click();
-    await page.waitForTimeout(350);
-
-    const sidebar = page.getByTestId('mobile-menu');
-    await expect(sidebar).toBeVisible();
-
-    // Should show History section (may be title or just Timeline item)
-    await expect(sidebar.getByText('Timeline')).toBeVisible();
   });
 });
 

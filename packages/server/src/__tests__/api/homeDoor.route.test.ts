@@ -4,12 +4,13 @@
 import { createMocks } from 'node-mocks-http';
 
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
+import { MatchNotFoundError } from '@/lib/multiplayer/server/IMatchStore';
 import { setHomeDoor } from '@/lib/server/homeDoorRegistry';
 import handler from '@/pages/api/multiplayer/home-door';
 
-const mockGetByRoomCode = jest.fn();
+const mockGetMeta = jest.fn();
 jest.mock('@/lib/multiplayer/server/getDefaultMatchStore', () => ({
-  getDefaultMatchStore: () => ({ getMatchByRoomCode: mockGetByRoomCode }),
+  getDefaultMatchStore: () => ({ getMatchMeta: mockGetMeta }),
 }));
 jest.mock('@/lib/multiplayer/server/auth', () => ({
   authenticateRequest: jest.fn(),
@@ -19,10 +20,17 @@ const door = {
   addresses: jest.fn(() => [{ name: 'eno1', address: '192.168.1.20' }]),
   status: jest.fn(() => ({ open: false as const })),
   open: jest.fn(async () => ({ ok: true as const })),
+  share: jest.fn(async () => ({ ok: true as const })),
+  unshare: jest.fn(async () => undefined),
   close: jest.fn(async () => undefined),
 };
-const meta = { matchId: 'match-1', hostPlayerId: 'pid_host' };
-const body = { address: '192.168.1.20', roomCode: 'abc234' };
+const meta = {
+  matchId: 'match-1',
+  hostPlayerId: 'pid_host',
+  status: 'lobby',
+  roomCode: 'ABC234',
+};
+const body = { address: '192.168.1.20', matchId: 'match-1' };
 
 async function call(
   method: 'GET' | 'POST' | 'DELETE' | 'PUT',
@@ -39,7 +47,7 @@ beforeEach(() => {
   jest
     .mocked(authenticateRequest)
     .mockResolvedValue({ ok: true, playerId: 'pid_host' } as never);
-  mockGetByRoomCode.mockResolvedValue(meta);
+  mockGetMeta.mockResolvedValue(meta);
 });
 afterAll(() => setHomeDoor(undefined));
 
@@ -66,21 +74,76 @@ it('opens for the host of the battle', async () => {
   });
 });
 
-it('refuses anyone else, a missing battle and a co-op campaign', async () => {
+it('opens for a running battle, whose page goes by the match id', async () => {
+  mockGetMeta.mockResolvedValue({
+    ...meta,
+    status: 'active',
+    roomCode: undefined,
+  });
+  expect((await call('POST')).status).toBe(200);
+  expect(door.open).toHaveBeenCalledWith({
+    address: '192.168.1.20',
+    matchId: 'match-1',
+    roomCode: 'match-1',
+  });
+});
+
+describe('once somebody else is the host', () => {
+  const moved = {
+    ...meta,
+    hostPlayerId: 'pid_friend',
+    status: 'active',
+    firstHost: { playerId: 'pid_host' },
+  };
+
+  it('still opens a running battle for whoever hosted first', async () => {
+    mockGetMeta.mockResolvedValue(moved);
+    expect((await call('POST')).status).toBe(200);
+  });
+
+  it.each([
+    ['a lobby', { status: 'lobby' }],
+    ['a campaign', { coopCampaign: { campaignId: 'camp-1' } }],
+    ['a battle somebody else hosted first', { firstHost: { playerId: 'x' } }],
+    ['a battle whose first host nobody noted', { firstHost: undefined }],
+  ])('does not open %s', async (_name, change) => {
+    mockGetMeta.mockResolvedValue({ ...moved, roomCode: 'ABC234', ...change });
+    expect((await call('POST')).status).toBe(403);
+    expect(door.open).not.toHaveBeenCalled();
+  });
+});
+
+it('opens for a co-op campaign with the campaign it is for', async () => {
+  mockGetMeta.mockResolvedValue({
+    ...meta,
+    coopCampaign: { campaignId: 'camp-1' },
+  });
+  expect((await call('POST')).status).toBe(200);
+  expect(door.open).toHaveBeenCalledWith(
+    expect.objectContaining({ matchId: 'match-1', campaignId: 'camp-1' }),
+  );
+});
+
+it('refuses anyone else, a missing battle and one battle of a campaign', async () => {
   jest
     .mocked(authenticateRequest)
     .mockResolvedValueOnce({ ok: false, reason: 'expired' });
   expect((await call('POST')).status).toBe(401);
-  mockGetByRoomCode.mockResolvedValueOnce({ ...meta, hostPlayerId: 'other' });
+  mockGetMeta.mockResolvedValueOnce({ ...meta, hostPlayerId: 'other' });
   expect((await call('POST')).status).toBe(403);
-  mockGetByRoomCode.mockResolvedValueOnce(null);
-  expect((await call('POST')).status).toBe(404);
-  for (const coop of [{ coopCampaign: {} }, { coopMission: {} }]) {
-    mockGetByRoomCode.mockResolvedValueOnce({ ...meta, ...coop });
-    const reply = await call('POST');
-    expect(reply.status).toBe(409);
-    expect(reply.data).toContain('co-op campaign from another computer');
+  for (const gone of [
+    { ...meta, status: 'completed' },
+    { ...meta, coopCampaign: {}, roomCode: undefined },
+  ]) {
+    mockGetMeta.mockResolvedValueOnce(gone);
+    expect((await call('POST')).status).toBe(404);
   }
+  mockGetMeta.mockRejectedValueOnce(new MatchNotFoundError('match-1'));
+  expect((await call('POST')).status).toBe(404);
+  mockGetMeta.mockResolvedValueOnce({ ...meta, coopMission: {} });
+  const reply = await call('POST');
+  expect(reply.status).toBe(409);
+  expect(reply.data).toContain('from the campaign page');
   expect(door.open).not.toHaveBeenCalled();
 });
 

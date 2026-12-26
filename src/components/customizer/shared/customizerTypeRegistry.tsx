@@ -24,7 +24,6 @@ import type { StoreApi } from 'zustand';
 
 import React, { useMemo } from 'react';
 
-import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 import type { ActiveTabInfo } from '@/stores/UnitStoreProvider';
 import type { AerospaceStore } from '@/stores/useAerospaceStore';
 import type { BattleArmorStore } from '@/stores/useBattleArmorStore';
@@ -32,9 +31,13 @@ import type { InfantryStore } from '@/stores/useInfantryStore';
 import type { ProtoMechStore } from '@/stores/useProtoMechStore';
 import type { TabInfo } from '@/stores/useTabManagerStore';
 import type { VehicleStore } from '@/stores/useVehicleStore';
-import type { PaperSize } from '@/types/printing';
 
 import { ErrorBoundary } from '@/components/common';
+import {
+  type CustomizerRouteTabId,
+  DEFAULT_TAB,
+  isMechTabId,
+} from '@/hooks/useCustomizerRouter';
 import {
   getAerospaceStore,
   hydrateOrCreateAerospace,
@@ -65,31 +68,33 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import type { TabSpec } from './TabSpec';
 
-import { AerospaceArmorDiagram } from '../aerospace/AerospaceArmorDiagram';
-import { AerospaceCustomizer } from '../aerospace/AerospaceCustomizer';
+import {
+  AerospaceCustomizer,
+  type AerospaceTabId,
+} from '../aerospace/AerospaceCustomizer';
 import { AerospacePreviewTab } from '../aerospace/AerospacePreviewTab';
-import { AerospaceRecordSheetPreview } from '../aerospace/AerospaceRecordSheetPreview';
-import { BattleArmorCustomizer } from '../battlearmor/BattleArmorCustomizer';
-import { BattleArmorPipGrid } from '../battlearmor/BattleArmorPipGrid';
+import {
+  BattleArmorCustomizer,
+  type BattleArmorTabId,
+} from '../battlearmor/BattleArmorCustomizer';
 import { BattleArmorPreviewTab } from '../battlearmor/BattleArmorPreviewTab';
-import { BattleArmorRecordSheetPreview } from '../battlearmor/BattleArmorRecordSheetPreview';
 import {
   CAPITAL_SHIP_TABS,
-  CapitalArmorPanel,
   CapitalOverviewPanel,
   CapitalRecordSheetPreview,
   CapitalShipShell,
 } from '../capital/CapitalShipCustomizer';
 import { CustomizerLoadingSkeleton } from '../CustomizerLoadingSkeleton';
-import { InfantryCustomizer } from '../infantry/InfantryCustomizer';
-import { InfantryPlatoonCounter } from '../infantry/InfantryPlatoonCounter';
+import {
+  InfantryCustomizer,
+  type InfantryTabId,
+} from '../infantry/InfantryCustomizer';
 import { InfantryPreviewTab } from '../infantry/InfantryPreviewTab';
-import { InfantryRecordSheetPreview } from '../infantry/InfantryRecordSheetPreview';
-import { RecordSheetPreview } from '../preview/RecordSheetPreview';
-import { ProtoMechArmorDiagram } from '../protomech/ProtoMechArmorDiagram';
-import { ProtoMechCustomizer } from '../protomech/ProtoMechCustomizer';
+import {
+  ProtoMechCustomizer,
+  type ProtoMechTabId,
+} from '../protomech/ProtoMechCustomizer';
 import { ProtoMechPreviewTab } from '../protomech/ProtoMechPreviewTab';
-import { ProtoMechRecordSheetPreview } from '../protomech/ProtoMechRecordSheetPreview';
 import {
   AerospaceOverviewTab,
   BattleArmorOverviewTab,
@@ -100,12 +105,13 @@ import {
 import { OverviewTab } from '../tabs/OverviewTab';
 import { PreviewTab } from '../tabs/PreviewTab';
 import { UnitEditorWithRouting } from '../UnitEditorWithRouting';
-import { VehicleArmorDiagram } from '../vehicle/VehicleArmorDiagram';
-import { VehicleCustomizer } from '../vehicle/VehicleCustomizer';
+import {
+  VehicleCustomizer,
+  type VehicleTabId,
+} from '../vehicle/VehicleCustomizer';
 import { VehiclePreviewTab } from '../vehicle/VehiclePreviewTab';
-import { VehicleRecordSheetPreview } from '../vehicle/VehicleRecordSheetPreview';
 import { CustomizerCatalogBoundary } from './CustomizerCatalogBoundary';
-import { MechLoadingDiagram } from './MechLoadingDiagram';
+import { tabInFamily } from './tabInFamily';
 import { getTabSpecsForUnitType } from './tabRegistry';
 
 // =============================================================================
@@ -116,10 +122,10 @@ import { getTabSpecsForUnitType } from './tabRegistry';
 export interface CustomizerShellProps {
   /** The active customizer tab (unit identity + type). */
   activeTab: TabInfo;
-  /** The active sub-tab id (mech editor only; non-mech shells self-manage). */
-  activeTabId: CustomizerTabId;
-  /** Sub-tab change callback (mech editor only). */
-  onTabChange: (tabId: CustomizerTabId) => void;
+  /** The sub-tab the address names; it may belong to another unit family. */
+  activeTabId: CustomizerRouteTabId;
+  /** Puts the chosen sub-tab in the address. */
+  onTabChange: (tabId: CustomizerRouteTabId) => void;
 }
 
 /** Props the Overview-tab dispatcher forwards to a descriptor's Overview. */
@@ -132,18 +138,6 @@ export interface DispatchedOverviewProps {
 /** Props the Preview-tab dispatcher forwards to a descriptor's Preview. */
 export interface DispatchedPreviewProps {
   _readOnly?: boolean;
-  className?: string;
-}
-
-/** Props the armor-diagram dispatcher forwards to a descriptor's diagram. */
-export interface DispatchedArmorDiagramProps {
-  className?: string;
-}
-
-/** Props the record-sheet-preview dispatcher forwards to a descriptor canvas. */
-export interface DispatchedRecordSheetPreviewProps {
-  paperSize?: PaperSize;
-  scale?: number;
   className?: string;
 }
 
@@ -168,10 +162,6 @@ export interface CustomizerTypeDescriptor {
   readonly OverviewComponent: React.ComponentType<DispatchedOverviewProps>;
   /** Component rendered by `PreviewTabForType`. */
   readonly PreviewComponent: React.ComponentType<DispatchedPreviewProps>;
-  /** Armor diagram the non-mech shell renders. */
-  readonly ArmorDiagramComponent: React.ComponentType<DispatchedArmorDiagramProps>;
-  /** Record-sheet preview canvas for the family. No screen reads it. */
-  readonly RecordSheetPreviewComponent: React.ComponentType<DispatchedRecordSheetPreviewProps>;
 }
 
 // =============================================================================
@@ -184,34 +174,47 @@ export interface CustomizerTypeDescriptor {
  * is the consolidation of the five byte-identical blocks that lived in
  * `UnitTypeRouter`.
  */
-function createNonMechShell<S>(config: {
+function createNonMechShell<S, T extends CustomizerRouteTabId>(config: {
   label: string;
   getStore: (id: string) => StoreApi<S> | undefined;
   hydrateOrCreate: (id: string, tab: TabInfo) => StoreApi<S>;
   StoreContext: React.Context<StoreApi<S> | null>;
-  Customizer: React.ComponentType<{ store: StoreApi<S>; className?: string }>;
+  Customizer: React.ComponentType<{
+    store: StoreApi<S>;
+    initialTab?: T;
+    onTabChange?: (tabId: T) => void;
+    className?: string;
+  }>;
 }): React.FC<CustomizerShellProps> {
   const { label, getStore, hydrateOrCreate, StoreContext, Customizer } = config;
 
   function NonMechShell({
     activeTab,
+    activeTabId,
+    onTabChange,
   }: CustomizerShellProps): React.ReactElement {
     // Reuse a registered store for this unit id, else hydrate/create one.
     const store = useMemo(
       () => getStore(activeTab.id) ?? hydrateOrCreate(activeTab.id, activeTab),
       [activeTab],
     );
-    const descriptor = getCustomizerDescriptor(activeTab.unitType);
-    const Diagram = descriptor.ArmorDiagramComponent;
     return (
       <ErrorBoundary key={activeTab.id} componentName={label}>
         <StoreContext.Provider value={store}>
-          <CustomizerCatalogBoundary
-            family={activeTab.unitType}
-            tabs={descriptor.tabs}
-            diagram={<Diagram />}
-          >
-            <Customizer store={store} className="flex-1" />
+          <CustomizerCatalogBoundary>
+            <Customizer
+              store={store}
+              // One of this family's own tabs: its opening tab is one too.
+              initialTab={
+                tabInFamily(
+                  getCustomizerDescriptor(activeTab.unitType).tabs,
+                  activeTab.unitType,
+                  activeTabId,
+                ) as T
+              }
+              onTabChange={onTabChange}
+              className="flex-1"
+            />
           </CustomizerCatalogBoundary>
         </StoreContext.Provider>
       </ErrorBoundary>
@@ -244,14 +247,10 @@ function MechShell({
         activeTab={mechActiveTab}
         fallback={<CustomizerLoadingSkeleton label="Loading unit" />}
       >
-        <CustomizerCatalogBoundary
-          family={activeTab.unitType}
-          tabs={getCustomizerDescriptor(activeTab.unitType).tabs}
-          diagram={<MechLoadingDiagram />}
-        >
+        <CustomizerCatalogBoundary>
           <UnitEditorWithRouting
             key={activeTab.id}
-            activeTabId={activeTabId}
+            activeTabId={isMechTabId(activeTabId) ? activeTabId : DEFAULT_TAB}
             onTabChange={onTabChange}
           />
         </CustomizerCatalogBoundary>
@@ -260,24 +259,6 @@ function MechShell({
   );
 }
 MechShell.displayName = 'MechShell';
-
-/**
- * Placeholder armor diagram for the mech descriptor. The mech shell never
- * renders it: the mech Armor tab builds its own diagram.
- */
-function MechArmorDiagramPlaceholder({
-  className = '',
-}: DispatchedArmorDiagramProps): React.ReactElement {
-  return (
-    <div
-      className={`text-text-theme-secondary p-4 text-center text-sm ${className}`}
-    >
-      Use <code className="font-mono text-xs">&lt;ArmorDiagram&gt;</code> for
-      mech-type units.
-    </div>
-  );
-}
-MechArmorDiagramPlaceholder.displayName = 'MechArmorDiagramPlaceholder';
 
 // =============================================================================
 // Lazy descriptor registry
@@ -299,8 +280,6 @@ function buildDescriptors(): CustomizerTypeDescriptor[] {
     Shell: MechShell,
     OverviewComponent: OverviewTab,
     PreviewComponent: PreviewTab,
-    ArmorDiagramComponent: MechArmorDiagramPlaceholder,
-    RecordSheetPreviewComponent: RecordSheetPreview,
   };
   MECH_DESCRIPTOR = mech;
 
@@ -308,7 +287,7 @@ function buildDescriptors(): CustomizerTypeDescriptor[] {
     unitTypes: [UnitType.VEHICLE, UnitType.VTOL, UnitType.SUPPORT_VEHICLE],
     label: 'Vehicle',
     tabs: getTabSpecsForUnitType(UnitType.VEHICLE),
-    Shell: createNonMechShell<VehicleStore>({
+    Shell: createNonMechShell<VehicleStore, VehicleTabId>({
       label: 'VehicleCustomizer',
       getStore: getVehicleStore,
       hydrateOrCreate: (id, tab) =>
@@ -326,8 +305,6 @@ function buildDescriptors(): CustomizerTypeDescriptor[] {
     }),
     OverviewComponent: VehicleOverviewTab,
     PreviewComponent: VehiclePreviewTab,
-    ArmorDiagramComponent: VehicleArmorDiagram,
-    RecordSheetPreviewComponent: VehicleRecordSheetPreview,
   };
 
   const aerospace: CustomizerTypeDescriptor = {
@@ -338,7 +315,7 @@ function buildDescriptors(): CustomizerTypeDescriptor[] {
     ],
     label: 'Aerospace',
     tabs: getTabSpecsForUnitType(UnitType.AEROSPACE),
-    Shell: createNonMechShell<AerospaceStore>({
+    Shell: createNonMechShell<AerospaceStore, AerospaceTabId>({
       label: 'AerospaceCustomizer',
       getStore: getAerospaceStore,
       hydrateOrCreate: (id, tab) =>
@@ -354,15 +331,13 @@ function buildDescriptors(): CustomizerTypeDescriptor[] {
     }),
     OverviewComponent: AerospaceOverviewTab,
     PreviewComponent: AerospacePreviewTab,
-    ArmorDiagramComponent: AerospaceArmorDiagram,
-    RecordSheetPreviewComponent: AerospaceRecordSheetPreview,
   };
 
   const battleArmor: CustomizerTypeDescriptor = {
     unitTypes: [UnitType.BATTLE_ARMOR],
     label: 'BattleArmor',
     tabs: getTabSpecsForUnitType(UnitType.BATTLE_ARMOR),
-    Shell: createNonMechShell<BattleArmorStore>({
+    Shell: createNonMechShell<BattleArmorStore, BattleArmorTabId>({
       label: 'BattleArmorCustomizer',
       getStore: getBattleArmorStore,
       hydrateOrCreate: (id, tab) =>
@@ -375,15 +350,13 @@ function buildDescriptors(): CustomizerTypeDescriptor[] {
     }),
     OverviewComponent: BattleArmorOverviewTab,
     PreviewComponent: BattleArmorPreviewTab,
-    ArmorDiagramComponent: BattleArmorPipGrid,
-    RecordSheetPreviewComponent: BattleArmorRecordSheetPreview,
   };
 
   const infantry: CustomizerTypeDescriptor = {
     unitTypes: [UnitType.INFANTRY],
     label: 'Infantry',
     tabs: getTabSpecsForUnitType(UnitType.INFANTRY),
-    Shell: createNonMechShell<InfantryStore>({
+    Shell: createNonMechShell<InfantryStore, InfantryTabId>({
       label: 'InfantryCustomizer',
       getStore: getInfantryStore,
       hydrateOrCreate: (id, tab) =>
@@ -396,15 +369,13 @@ function buildDescriptors(): CustomizerTypeDescriptor[] {
     }),
     OverviewComponent: InfantryOverviewTab,
     PreviewComponent: InfantryPreviewTab,
-    ArmorDiagramComponent: InfantryPlatoonCounter,
-    RecordSheetPreviewComponent: InfantryRecordSheetPreview,
   };
 
   const protoMech: CustomizerTypeDescriptor = {
     unitTypes: [UnitType.PROTOMECH],
     label: 'ProtoMech',
     tabs: getTabSpecsForUnitType(UnitType.PROTOMECH),
-    Shell: createNonMechShell<ProtoMechStore>({
+    Shell: createNonMechShell<ProtoMechStore, ProtoMechTabId>({
       label: 'ProtoMechCustomizer',
       getStore: getProtoMechStore,
       hydrateOrCreate: (id, tab) =>
@@ -417,8 +388,6 @@ function buildDescriptors(): CustomizerTypeDescriptor[] {
     }),
     OverviewComponent: ProtoMechOverviewTab,
     PreviewComponent: ProtoMechPreviewTab,
-    ArmorDiagramComponent: ProtoMechArmorDiagram,
-    RecordSheetPreviewComponent: ProtoMechRecordSheetPreview,
   };
 
   // Read-only: a frozen view per tab, no store and no edit controls (UL-14).
@@ -434,8 +403,6 @@ function buildDescriptors(): CustomizerTypeDescriptor[] {
     Shell: CapitalShipShell,
     OverviewComponent: CapitalOverviewPanel,
     PreviewComponent: CapitalRecordSheetPreview,
-    ArmorDiagramComponent: CapitalArmorPanel,
-    RecordSheetPreviewComponent: CapitalRecordSheetPreview,
   };
 
   return [

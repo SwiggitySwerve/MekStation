@@ -8,17 +8,14 @@ import {
   maintenanceToday,
   recordTransaction,
 } from '@/lib/finances/FinanceService';
+import { financialYearEndedBefore } from '@/lib/finances/financialYear';
 import { makePayment, isLoanPaidOff } from '@/lib/finances/loanService';
 import { isSelfMaintained } from '@/lib/finances/maintenanceCost';
-import { calculateTotalMonthlySalary } from '@/lib/finances/salaryService';
-import {
-  calculateTaxes,
-  calculateMonthlyOverhead,
-  calculateFoodAndHousing,
-} from '@/lib/finances/taxService';
+import { calculateTaxes } from '@/lib/finances/taxService';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { getAllUnits } from '@/types/campaign/Force';
 import { Money } from '@/types/campaign/Money';
+import { plural } from '@/utils/formatting/plural';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
 
@@ -29,9 +26,10 @@ import {
   DayPhase,
   isFirstOfMonth,
   isFirstOfQuarter,
-  isFirstOfYear,
 } from '../dayPipeline';
-import { housingStandingMultiplier } from '../factionStanding/housingStanding';
+import { monthlyBills } from '../monthlyBills';
+import { planetaryCostShare } from '../planetaryCostReductions';
+import { buildPilotLookup } from '../utils/pilotLookup';
 
 interface FinancialStepResult {
   readonly events: IDayEvent[];
@@ -46,7 +44,7 @@ function createTransactionEvent(
 ): IDayEvent {
   return {
     type: 'transaction',
-    description,
+    description: `${description}: ${amount.format()}`,
     severity: balance.isNegative() ? 'warning' : 'info',
     data: {
       transactionType: txType,
@@ -75,65 +73,44 @@ function charge(campaign: ICampaign, cost: Transaction): FinancialStepResult {
   };
 }
 
-function processMonthlySalaries(
+/** Charges the bills that come with pay by role. */
+function processMonthlyBills(
   campaign: ICampaign,
   date: Date,
   entries: readonly ICampaignRosterEntry[],
   pilots: ReadonlyMap<string, IPilot>,
 ): FinancialStepResult {
-  const salaryBreakdown = calculateTotalMonthlySalary(
-    entries,
-    pilots,
-    campaign.options,
+  const bills = monthlyBills(campaign, date, entries, pilots);
+  const costs: readonly Transaction[] = [
+    {
+      id: `tx-salary-${date.toISOString()}`,
+      type: TransactionType.Salary,
+      amount: bills.salaries,
+      date,
+      description: `Monthly salaries for ${bills.people} personnel`,
+    },
+    {
+      id: `tx-overhead-${date.toISOString()}`,
+      type: TransactionType.Overhead,
+      amount: bills.overhead,
+      date,
+      description: `Monthly overhead (${campaign.options.overheadPercent}% of salary)`,
+    },
+    {
+      id: `tx-food-housing-${date.toISOString()}`,
+      type: TransactionType.FoodAndHousing,
+      amount: bills.foodAndHousing,
+      date,
+      description: `Monthly ${bills.foodAndHousingName} costs`,
+    },
+  ];
+  return costs.reduce<FinancialStepResult>(
+    (done, cost) => {
+      const step = charge(done.campaign, cost);
+      return { ...step, events: [...done.events, ...step.events] };
+    },
+    { events: [], campaign },
   );
-
-  return charge(campaign, {
-    id: `tx-salary-${date.toISOString()}`,
-    type: TransactionType.Salary,
-    amount: salaryBreakdown.total,
-    date,
-    description: `Monthly salaries for ${salaryBreakdown.personnelCount} personnel`,
-  });
-}
-
-function processOverhead(
-  campaign: ICampaign,
-  date: Date,
-  entries: readonly ICampaignRosterEntry[],
-  pilots: ReadonlyMap<string, IPilot>,
-): FinancialStepResult {
-  const overhead = calculateMonthlyOverhead(entries, pilots, campaign.options);
-
-  return charge(campaign, {
-    id: `tx-overhead-${date.toISOString()}`,
-    type: TransactionType.Overhead,
-    amount: overhead,
-    date,
-    description: `Monthly overhead (${campaign.options.overheadPercent}% of salary)`,
-  });
-}
-
-function processFoodAndHousing(
-  campaign: ICampaign,
-  date: Date,
-  entries: readonly ICampaignRosterEntry[],
-): FinancialStepResult {
-  if (campaign.options.useFoodAndHousing === false) {
-    return { events: [], campaign };
-  }
-
-  const foodCost = calculateFoodAndHousing(
-    entries,
-    housingStandingMultiplier(campaign, date),
-  );
-
-  return charge(campaign, {
-    id: `tx-food-housing-${date.toISOString()}`,
-    type: TransactionType.FoodAndHousing,
-    amount: foodCost,
-    date,
-    description: 'Monthly food and housing costs',
-  });
 }
 
 function processLoanPayments(
@@ -152,6 +129,18 @@ function processLoanPayments(
   for (const loan of loans) {
     if (isLoanPaidOff(loan)) {
       updatedLoans.push(loan);
+      continue;
+    }
+
+    // As in `applyLoanRepayments`: it stays owed, and is tried again next month.
+    if (paid.finances.balance.amount < loan.monthlyPayment.amount) {
+      updatedLoans.push(loan);
+      events.push({
+        type: 'loan_missed',
+        description: `Loan payment missed: ${loan.monthlyPayment.format()} for the loan of ${loan.principal.format()}`,
+        severity: 'warning',
+        data: { loanId: loan.id, amount: loan.monthlyPayment.amount },
+      });
       continue;
     }
 
@@ -182,7 +171,7 @@ function isTaxDay(campaign: ICampaign, date: Date): boolean {
     case 'quarterly':
       return isFirstOfQuarter(date);
     default:
-      return isFirstOfYear(date);
+      return financialYearEndedBefore(campaign.options, date) !== undefined;
   }
 }
 
@@ -218,14 +207,16 @@ function processDailyMaintenance(
     return { events: [], campaign };
   }
 
-  const totalMaintenance = new Money(today.costOf(allUnitIds));
+  const totalMaintenance = new Money(
+    today.costOf(allUnitIds, planetaryCostShare(campaign, 'maintenance', date)),
+  );
 
   return charge(campaign, {
     id: `tx-maintenance-${date.toISOString()}`,
     type: TransactionType.Maintenance,
     amount: totalMaintenance,
     date,
-    description: `Daily maintenance for ${unitCount} units`,
+    description: `Daily maintenance for ${plural(unitCount, 'unit')}`,
   });
 }
 
@@ -249,42 +240,20 @@ export function createFinancialProcessor(
       const events: IDayEvent[] = [];
       let updatedCampaign = campaign;
 
-      // Per PR4 of `wire-iperson-hard-cutover`: read entries directly from
-      // the roster store and pilots from the vault store. The legacy
-      // `campaign.personnel` Map is gone.
       const entries: readonly ICampaignRosterEntry[] =
         stores.roster.getState().pilots;
       const vault = stores.vault.getState().pilots;
-      const pilots: ReadonlyMap<string, IPilot> = new Map(
-        vault.map((p) => [p.id, p]),
-      );
+      const pilots = buildPilotLookup(vault);
 
       if (isFirstOfMonth(date)) {
-        const salaryResult = processMonthlySalaries(
+        const billsResult = processMonthlyBills(
           updatedCampaign,
           date,
           entries,
           pilots,
         );
-        updatedCampaign = salaryResult.campaign;
-        events.push(...salaryResult.events);
-
-        const overheadResult = processOverhead(
-          updatedCampaign,
-          date,
-          entries,
-          pilots,
-        );
-        updatedCampaign = overheadResult.campaign;
-        events.push(...overheadResult.events);
-
-        const foodResult = processFoodAndHousing(
-          updatedCampaign,
-          date,
-          entries,
-        );
-        updatedCampaign = foodResult.campaign;
-        events.push(...foodResult.events);
+        updatedCampaign = billsResult.campaign;
+        events.push(...billsResult.events);
 
         const loanResult = processLoanPayments(updatedCampaign, date);
         updatedCampaign = loanResult.campaign;

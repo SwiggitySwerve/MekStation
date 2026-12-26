@@ -15,7 +15,7 @@ import type { ChassisArchetype, SpriteWeightBucket } from '@/types/gameplay';
 
 import { WeightClass } from '@/types/enums/WeightClass';
 
-import { ALL_SPRITE_COMBOS, selectSprite } from '../spriteSelector';
+import { selectSprite } from '../spriteSelector';
 
 // =============================================================================
 // Helpers
@@ -27,6 +27,14 @@ const WEIGHT_BY_BUCKET: Record<SpriteWeightBucket, WeightClass> = {
   heavy: WeightClass.HEAVY,
   assault: WeightClass.ASSAULT,
 };
+
+const ALL_SPRITE_COMBOS = (['humanoid', 'quad', 'lam'] as const).flatMap(
+  (archetype) =>
+    (['light', 'medium', 'heavy', 'assault'] as const).map((weight) => ({
+      archetype,
+      weight,
+    })),
+);
 
 function inputFor(archetype: ChassisArchetype, bucket: SpriteWeightBucket) {
   return {
@@ -64,22 +72,6 @@ describe('selectSprite — full catalog coverage', () => {
 // =============================================================================
 
 describe('selectSprite — archetype resolution', () => {
-  it('isQuad → quad archetype', () => {
-    const bundle = selectSprite({
-      weightClass: WeightClass.MEDIUM,
-      isQuad: true,
-    });
-    expect(bundle.archetype).toBe('quad');
-  });
-
-  it('isLAM → lam archetype', () => {
-    const bundle = selectSprite({
-      weightClass: WeightClass.HEAVY,
-      isLAM: true,
-    });
-    expect(bundle.archetype).toBe('lam');
-  });
-
   it('no archetype flags → humanoid fallback', () => {
     const bundle = selectSprite({ weightClass: WeightClass.LIGHT });
     expect(bundle.archetype).toBe('humanoid');

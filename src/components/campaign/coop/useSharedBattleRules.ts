@@ -120,8 +120,6 @@ export function useSharedBattleRules(
     [refresh, send],
   );
 
-  const save = useCallback((command: SetHouseRules) => act(command), [act]);
-
   const acknowledge = useCallback(async () => {
     if (!view?.offerId) return false;
     return act({
@@ -147,5 +145,13 @@ export function useSharedBattleRules(
     };
   }, [refresh]);
 
-  return { view, loadError, actionError, busy, refresh, save, acknowledge };
+  return {
+    view,
+    loadError,
+    actionError,
+    busy,
+    refresh,
+    save: act,
+    acknowledge,
+  };
 }

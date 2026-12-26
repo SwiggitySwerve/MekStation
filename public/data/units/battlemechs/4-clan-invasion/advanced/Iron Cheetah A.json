@@ -209,5 +209,7 @@
   },
   "mulId": 8320,
   "role": "Juggernaut",
-  "source": "RG19"
+  "source": "RG19",
+  "isOmni": true,
+  "baseChassisHeatSinks": 16
 }

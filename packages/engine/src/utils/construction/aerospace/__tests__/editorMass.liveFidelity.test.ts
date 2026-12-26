@@ -1,7 +1,7 @@
 /**
  * Focused fidelity tests for live aerospace editor mass, BLK import, and BLK
  * export across explicit zeros, unknown/sparse inputs, bay-edit invalidation,
- * live-state precedence over sourceOnly overrides, Mixed armor tech sides,
+ * Mixed armor tech sides,
  * ConvFighter VSTOL, Primitive originalBuildYear, and Omni FWS fire control.
  * The cases that edit the aerospace store are in
  * `useAerospaceStore.editorMass.liveFidelity.test.ts`.
@@ -27,10 +27,10 @@ import {
 import { BayType } from '@/types/unit/CapitalShipInterfaces';
 import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import {
-  loadCatalogState,
   importAerospaceBlk,
   parseBlkOrThrow,
 } from '@/utils/construction/aerospace/__tests__/editorMass.liveFidelity.test-helpers';
+import { loadCatalogState } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
 
 import { computeAerospaceEditorMass } from '../editorMass';
 
@@ -55,15 +55,7 @@ describe('aerospace live-state, explicit-zero, sparse, bay-edit, and BLK fidelit
       expect(state.lifeBoats).toBe(0);
       expect(state.escapePods).toBe(0);
 
-      // Live explicit zeros must win over conflicting sourceOnly values.
-      const mass = computeAerospaceEditorMass(state, {
-        sourceOnly: {
-          designType: 1,
-          lifeBoat: 4,
-          escapePod: 3,
-          transporters: ['steeragequarters:20.0:0:-1::-1:0'],
-        },
-      });
+      const mass = computeAerospaceEditorMass(state);
       expect(mass.available).toBe(true);
       if (!mass.available) return;
       expect(mass.document.designType).toBe(0);
@@ -116,7 +108,7 @@ describe('aerospace live-state, explicit-zero, sparse, bay-edit, and BLK fidelit
       expect(doc.originalBuildYear).toBeUndefined();
     });
 
-    it('retains explicit zero FWS armorTechRating (A=0) and baseChassisFireConWeight (0) over stale sourceOnly overrides', () => {
+    it('retains explicit zero FWS armorTechRating (A=0) and baseChassisFireConWeight (0)', () => {
       const base = createDefaultAerospaceState({
         name: 'Omni Zero FWS',
         tonnage: 50,
@@ -135,12 +127,7 @@ describe('aerospace live-state, explicit-zero, sparse, bay-edit, and BLK fidelit
         armorAllocation: { ...base.armorAllocation, Nose: 10 },
       };
 
-      const mass = computeAerospaceEditorMass(state, {
-        sourceOnly: {
-          armorTechRating: 4,
-          baseChassisFireConWeight: 5.5,
-        },
-      });
+      const mass = computeAerospaceEditorMass(state);
       expect(mass.available).toBe(true);
       if (!mass.available) return;
       expect(mass.document.rawTags.armor_tech_rating).toBe('0');
@@ -291,11 +278,10 @@ describe('aerospace live-state, explicit-zero, sparse, bay-edit, and BLK fidelit
       // ceilHalf(0.05 * 90) = 4.5t (TestAero.java:473-480)
       expect(mass.terms.getWeightMisc).toBe(4.5);
 
-      // Live explicit vstol: false overrides stale sourceOnly.vstol: true
-      const disabledMass = computeAerospaceEditorMass(
-        { ...state, vstol: false },
-        { sourceOnly: { vstol: true } },
-      );
+      const disabledMass = computeAerospaceEditorMass({
+        ...state,
+        vstol: false,
+      });
       expect(disabledMass.available).toBe(true);
       if (disabledMass.available) {
         expect(disabledMass.terms.getWeightMisc).toBe(0);

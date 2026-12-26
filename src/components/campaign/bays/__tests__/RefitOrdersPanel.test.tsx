@@ -9,7 +9,8 @@ import React from 'react';
 
 import type { IRefitOrder } from '@/types/campaign/Refit';
 
-import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
 import { RefitClass } from '@/types/campaign/Refit';
 
 import { RefitOrdersPanel } from '../RefitOrdersPanel';
@@ -17,7 +18,7 @@ import { RefitOrdersPanel } from '../RefitOrdersPanel';
 const order: IRefitOrder = {
   id: 'first',
   unitId: 'unit-1',
-  targetConfiguration: DEFAULT_UNIT_CONFIGURATION,
+  targetConfiguration: STANDARD_50_TON_CONFIGURATION,
   refitClass: RefitClass.EquipmentSwap,
   status: 'in-progress',
   estimatedCost: 1000,
@@ -89,6 +90,23 @@ describe('RefitOrdersPanel', () => {
       />,
     );
     expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it('names the technician of a refit that has one', () => {
+    render(
+      <RefitOrdersPanel
+        refundOf={(paid) => paid}
+        orders={[order, { ...order, id: 'second', unitId: 'unit-2' }]}
+        technicianNames={new Map([['first', 'Mara Voss']])}
+        onCancel={jest.fn()}
+      />,
+    );
+    expect(screen.getByTestId('refit-order-first')).toHaveTextContent(
+      'Technician: Mara Voss',
+    );
+    expect(screen.getByTestId('refit-order-second')).not.toHaveTextContent(
+      'Technician',
+    );
   });
 
   it('keeps a failed cancellation retryable and does not claim success', async () => {
@@ -205,4 +223,32 @@ it('says before the click what a cancelled order gives back', () => {
   expect(screen.getByTestId('refit-order-free')).not.toHaveTextContent(
     /refund/i,
   );
+});
+
+it('says a failed roll started the work over, and pays nothing back', () => {
+  render(
+    <RefitOrdersPanel
+      refundOf={(paid) => paid}
+      orders={[{ ...order, hoursCompleted: 0, failedCheck: true, price: 1000 }]}
+      onCancel={jest.fn()}
+    />,
+  );
+  const row = screen.getByTestId('refit-order-first');
+  expect(row).toHaveTextContent('so the work started over');
+  expect(row).toHaveTextContent('No refund: work has started.');
+});
+
+it('says which parts an order waits for and when they arrive', () => {
+  render(
+    <RefitOrdersPanel
+      refundOf={(paid) => paid}
+      orders={[{ ...order, hoursCompleted: 0 }]}
+      waitFor={() => ({ parts: ['2 × PPC'], arrivesOn: '3025-03-01' })}
+      onCancel={jest.fn()}
+    />,
+  );
+  const row = screen.getByTestId('refit-order-first');
+  expect(row).toHaveTextContent('Waiting For Parts');
+  expect(row).toHaveTextContent('2 × PPC');
+  expect(row).toHaveTextContent(formatCampaignDate('3025-03-01'));
 });

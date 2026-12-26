@@ -7,16 +7,8 @@
  * @module campaign/events/randomEventTypes
  */
 
-// =============================================================================
-// Core Types
-// =============================================================================
-
 /** Function type for random number generation (returns 0-1) */
 export type RandomFn = () => number;
-
-// =============================================================================
-// Enums
-// =============================================================================
 
 /** Categories of random events */
 export enum RandomEventCategory {
@@ -32,10 +24,6 @@ export enum RandomEventSeverity {
   MAJOR = 'major',
   CRITICAL = 'critical',
 }
-
-// =============================================================================
-// Effect Types (Discriminated Union)
-// =============================================================================
 
 /** Discriminated union of all possible random event effects */
 export type IRandomEventEffect =
@@ -64,10 +52,6 @@ export type IRandomEventEffect =
       readonly severity: string;
     };
 
-// =============================================================================
-// Event Interface
-// =============================================================================
-
 /** A random event that occurred during campaign advancement */
 export interface IRandomEvent {
   readonly id: string;
@@ -78,10 +62,6 @@ export interface IRandomEvent {
   readonly effects: readonly IRandomEventEffect[];
   readonly timestamp: string;
 }
-
-// =============================================================================
-// Prisoner Event Types (30 total: 20 minor + 10 major)
-// =============================================================================
 
 export enum PrisonerEventType {
   // Minor events (20)
@@ -118,10 +98,6 @@ export enum PrisonerEventType {
   UNITED = 'united',
 }
 
-// =============================================================================
-// Life Event Types
-// =============================================================================
-
 export enum LifeEventType {
   NEW_YEARS = 'new_years',
   COMMANDERS_DAY = 'commanders_day',
@@ -129,21 +105,6 @@ export enum LifeEventType {
   WINTER_HOLIDAY = 'winter_holiday',
   COMING_OF_AGE = 'coming_of_age',
 }
-
-// =============================================================================
-// Historical Event Types
-// =============================================================================
-
-export enum HistoricalEventType {
-  GRAY_MONDAY_START = 'gray_monday_start',
-  GRAY_MONDAY_BANKRUPTCY = 'gray_monday_bankruptcy',
-  GRAY_MONDAY_EMPLOYER_BEGGING = 'gray_monday_employer_begging',
-  GRAY_MONDAY_END = 'gray_monday_end',
-}
-
-// =============================================================================
-// Prisoner Event Classification
-// =============================================================================
 
 /** All 20 minor prisoner event types */
 export const MINOR_PRISONER_EVENTS: readonly PrisonerEventType[] = [
@@ -188,38 +149,3 @@ export const ALL_PRISONER_EVENT_TYPES: readonly PrisonerEventType[] = [
   ...MINOR_PRISONER_EVENTS,
   ...MAJOR_PRISONER_EVENTS,
 ] as const;
-
-// =============================================================================
-// Type Guards
-// =============================================================================
-
-const randomEventCategoryValues = new Set<string>(
-  Object.values(RandomEventCategory),
-);
-const randomEventSeverityValues = new Set<string>(
-  Object.values(RandomEventSeverity),
-);
-const prisonerEventTypeValues = new Set<string>(
-  Object.values(PrisonerEventType),
-);
-
-/** Type guard for RandomEventCategory */
-export function isRandomEventCategory(
-  value: unknown,
-): value is RandomEventCategory {
-  return typeof value === 'string' && randomEventCategoryValues.has(value);
-}
-
-/** Type guard for RandomEventSeverity */
-export function isRandomEventSeverity(
-  value: unknown,
-): value is RandomEventSeverity {
-  return typeof value === 'string' && randomEventSeverityValues.has(value);
-}
-
-/** Type guard for PrisonerEventType */
-export function isPrisonerEventType(
-  value: unknown,
-): value is PrisonerEventType {
-  return typeof value === 'string' && prisonerEventTypeValues.has(value);
-}

@@ -24,8 +24,6 @@ interface SPATooltipProps {
   children: React.ReactNode;
   /** Tooltip body — usually the SPA description + source line. */
   content: React.ReactNode;
-  /** Optional class for the wrapper span. */
-  className?: string;
 }
 
 /**
@@ -36,7 +34,6 @@ interface SPATooltipProps {
 export function SPATooltip({
   children,
   content,
-  className = '',
 }: SPATooltipProps): React.ReactElement {
   const tooltipId = useId();
   const [visible, setVisible] = useState(false);
@@ -61,7 +58,7 @@ export function SPATooltip({
 
   return (
     <span
-      className={`relative inline-block ${className}`}
+      className="relative inline-block"
       onMouseEnter={show}
       onMouseLeave={hide}
       onFocus={show}

@@ -2,12 +2,11 @@ import type {
   IHexCoordinate,
   IHexGrid,
   IMovementRangeHex,
+  MovementTravelMode,
 } from '@/types/gameplay';
 import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMovementEvents';
 
 import { MovementType } from '@/types/gameplay';
-
-import type { UnitMovementType } from './types';
 
 import { getJumpElevationDelta } from './calculations';
 
@@ -23,7 +22,7 @@ export function immobileMovementRangeHex({
   readonly origin: IHexCoordinate;
   readonly hex: IHexCoordinate;
   readonly mpType: MovementType;
-  readonly movementMode: UnitMovementType;
+  readonly movementMode: MovementTravelMode;
   readonly reason: string;
 }): IMovementRangeHex {
   const invalidReason: IMovementInvalidPayload['reason'] = 'UnitImmobile';

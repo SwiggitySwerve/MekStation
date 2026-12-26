@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { executeSoloCampaignCommand } from '@/lib/campaign/authority/campaignCommandPipeline';
+import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
+import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
 import { readSharedRuleSource } from '@/lib/campaign/authority/sharedCampaignRules';
 import { readSoloAuthority } from '@/lib/campaign/authority/soloAuthority';
 import { buildSoloEnrollment } from '@/lib/campaign/authority/soloEnrollment';
@@ -13,7 +15,11 @@ import {
   freshAccess,
 } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
 import { soloOperationDesk } from '@/lib/campaign/battle/soloOperations';
+import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
+import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { seedCoopCampaign } from '@/lib/multiplayer/server/__tests__/coopMissionCreate.fixture';
+import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
   readCampaign,
   saveCampaign,
@@ -40,6 +46,7 @@ import { hashState } from '@/utils/events/hashUtils';
 import { HISTORICAL_BATTLE_SOURCE } from '@/utils/gameplay/battleOpening';
 
 import { createSqliteCopyRun, verifySqliteCopyRun } from '../../sqlite';
+import { storedCampaignClaim } from '../campaignClaim';
 import { prepareCampaignCutover } from '../prepareCampaignCutover';
 
 let root: string;
@@ -128,6 +135,17 @@ it('preserves old events, commits one equivalent selection, defers other launche
   const db = open(stage.databases.campaign);
   expect(history(db).slice(0, events.length)).toEqual(events);
   expect(history(db)).toHaveLength(events.length + 1);
+  // Converted or not, each campaign can still be saved.
+  for (const id of ['same', 'changed', 'unknown']) {
+    const authority = await resolveCampaignAuthorityFromStores(
+      {
+        readMarker: readCampaignMigrationMarker,
+        journal: () => new SQLiteEventJournal(db),
+      },
+      id,
+    );
+    expect(authority).toMatchObject({ kind: 'journal' });
+  }
   for (const id of ['changed', 'unknown'])
     expect(
       readSharedRuleSource(db, { campaignId: id }).selection,
@@ -277,6 +295,36 @@ it('upgrades a pre-identity envelope in staging without granting a solo credenti
       )
       .get(),
   ).toBeUndefined();
+});
+it('recognizes an ordinary campaign created here, but not a copy of another host', () => {
+  const saved = saveOrdinaryCampaign(
+    buildSerializedCampaign(
+      { ...buildPopulatedCampaign(), id: 'ordinary' },
+      'here',
+      0,
+    ),
+    0,
+  );
+  assert.ok(saved.kind === 'ok');
+  const { record } = saved;
+  expect(storedCampaignClaim(database(), record).kind).toBe(
+    'ordinary-snapshot',
+  );
+  expect(
+    storedCampaignClaim(database(), {
+      ...record,
+      authority: {
+        role: 'replica',
+        sourceInstanceId: 'another-host',
+        grantId: 'grant-1',
+        scopes: ['campaign'],
+      },
+    }).kind,
+  ).toBe('unclaimed');
+  expect(
+    storedCampaignClaim(database(), { ...record, instanceId: 'another-host' })
+      .kind,
+  ).toBe('unclaimed');
 });
 it('refuses an in-place edit to a valid staging database before converting any campaign', async () => {
   await seedCoopCampaign('same');

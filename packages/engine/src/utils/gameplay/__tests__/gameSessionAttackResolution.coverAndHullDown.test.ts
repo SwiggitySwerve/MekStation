@@ -462,7 +462,7 @@ function runSimulatedHit(options: {
     weapon: MEDIUM_LASER,
     attackRoll: options.attackRoll ?? 8,
     toHitNumber: options.toHitNumber ?? 6,
-    firingArc: options.arc,
+    firingArc: options.arc as FiringArc,
     partialCover: options.partialCover,
     hullDown: options.hullDown,
     d6Roller: dice.roller,
@@ -742,7 +742,7 @@ describe('gameSessionAttackResolution — covered and hull-down BattleMech hit-l
       expect(
         interactive.resolvedSession.currentState.terrainOverrides?.['1,0'],
       ).toMatchObject({
-        terrain: TerrainType.Clear,
+        terrain: TerrainType.Rubble,
         reason: 'damageable_cover_hit',
       });
       expect(
@@ -1091,7 +1091,7 @@ describe('gameSessionAttackResolution — covered and hull-down BattleMech hit-l
     expect(
       coveredTripod.resolvedSession.currentState.terrainOverrides?.['1,0']
         ?.terrain,
-    ).toBe(TerrainType.Clear);
+    ).toBe(TerrainType.Rubble);
   });
 
   it('preserves Edge spend metadata and ammo consumption when an Edge head-hit reroll lands on a covered leg', () => {

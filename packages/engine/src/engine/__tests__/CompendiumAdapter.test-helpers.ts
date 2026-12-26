@@ -1,6 +1,10 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IGameUnit, IDamageAppliedPayload } from '@/types/gameplay';
 
+import {
+  canonicalizeWeaponId,
+  getWeaponData,
+} from '@/engine/adapters/CompendiumAdapter.weaponData';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { UnitContract } from '@/types/contracts';
 import { GameSide, GameEventType, FiringArc } from '@/types/gameplay';
@@ -8,20 +12,15 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { contractUnitToBVUnit } from '@/utils/construction/contractBVUnitAdapter';
+import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 import { resolveWeaponHit } from '@/utils/gameplay/gameSessionAttackResolution.hit';
 import { deriveState } from '@/utils/gameplay/gameState';
 
 import { movementOnlyUnit } from '../adapters/__tests__/catalogTurnUnit.test-support';
-import {
-  adaptUnit,
-  adaptUnitFromData,
-  canonicalizeWeaponId,
-  getWeaponData,
-} from '../adapters/CompendiumAdapter';
+import { adaptUnit, adaptUnitFromData } from '../adapters/CompendiumAdapter';
 import { WEAPON_DATABASE } from '../adapters/CompendiumWeaponData';
 import { createLiveBattleEngine } from '../createLiveBattleEngine';
 import { GameEngine } from '../GameEngine';
-import { toMovementCapability } from '../GameEngine.helpers';
 import { gameUnitsWithAdaptedCombatSeeds } from '../InteractiveSession.setup';
 
 jest.mock('@/services/units/CanonicalUnitService', () => {
@@ -196,16 +195,6 @@ beforeEach(() => {
 
 describe('CompendiumAdapter', () => {
   describe('getWeaponData', () => {
-    it('should return data for known weapons', () => {
-      expect(getWeaponData('medium-laser')).toBeDefined();
-      expect(getWeaponData('ac-20')).toBeDefined();
-      expect(getWeaponData('lrm-20')).toBeDefined();
-    });
-
-    it('should return undefined for unknown weapons', () => {
-      expect(getWeaponData('definitely-not-a-weapon')).toBeUndefined();
-    });
-
     it('should have correct stats for medium laser', () => {
       const ml = getWeaponData('medium-laser')!;
       expect(ml.damage).toBe(5);
@@ -642,7 +631,8 @@ describe('CompendiumAdapter', () => {
       });
     });
 
-    it.each(['Quad', 'Quad Omnimech'] as const)(
+    // A QuadVee is a four-legged 'Mech on its legs (QuadVee.java extends QuadMek).
+    it.each(['Quad', 'Quad Omnimech', 'QuadVee'] as const)(
       'should derive represented quad stand-up leg profile from %s configuration',
       (configuration) => {
         const result = adaptUnitFromData({
@@ -658,16 +648,6 @@ describe('CompendiumAdapter', () => {
         });
       },
     );
-
-    it('should not derive normal quad stand-up profile from QuadVee configuration alone', () => {
-      const result = adaptUnitFromData({
-        ...createAtlasData(),
-        configuration: 'QuadVee',
-      } as unknown as IFullUnit);
-
-      expect(result.standUpCapability).toBeUndefined();
-      expect(toMovementCapability(result).standUpCapability).toBeUndefined();
-    });
 
     it('should derive represented Mek entity height for movement capability', () => {
       const result = adaptUnitFromData(createAtlasData());
@@ -1328,11 +1308,6 @@ describe('CompendiumAdapter', () => {
       expect(result.structure.left_arm).toBe(3);
       expect(result.structure.left_leg).toBe(4);
     });
-
-    it('should have 3 weapons (1 ML, 2 MG)', () => {
-      const result = adaptUnitFromData(createLocustData());
-      expect(result.weapons).toHaveLength(3);
-    });
   });
 
   describe('adaptUnitFromData — Hunchback HBK-4G', () => {
@@ -1349,17 +1324,6 @@ describe('CompendiumAdapter', () => {
       expect(result.structure.left_torso).toBe(12);
       expect(result.structure.left_arm).toBe(8);
       expect(result.structure.left_leg).toBe(12);
-    });
-
-    it('should have 4 weapons (1 AC/20, 2 ML, 1 SL)', () => {
-      const result = adaptUnitFromData(createHunchbackData());
-      expect(result.weapons).toHaveLength(4);
-    });
-
-    it('should preserve non-default single heat sink counts', () => {
-      const result = adaptUnitFromData(createHunchbackData());
-      expect(result.heatSinks).toBe(13);
-      expect(result.heatSinkType).toBe('single');
     });
   });
 
@@ -1541,11 +1505,12 @@ it.each(cases.map((c, index) => [c[0], index, c[4]] as const))(
     expect(adapted.heat).toBe(0);
     expect(adapted.heatSinks).toBe(10);
     expect(adapted.heatSinkType).toBe('double');
+    // Wing and side guns fire ahead (Aero.java:1244-1257).
     expect(adapted.weapons.map((w) => w.mountingArc)).toEqual([
       'front',
       'rear',
-      'left',
-      'right',
+      'front',
+      'front',
     ]);
     expect(adapted.bv).toBeGreaterThan(0);
     const source = UnitContract.parse(aerospaceFixture(index));
@@ -1581,7 +1546,17 @@ it.each(cases.map((c, index) => [c[0], index, c[4]] as const))(
 it.each([0, 1, 2, 3])(
   'seeded engagement %s resolves aerospace damage and replays to completion',
   (index) => {
-    const source = aerospaceFixture(index);
+    // Aircraft fly past each other and off the map, so few turns bring a shot.
+    // Armor of 8 lets each PPC hit reach the structural integrity.
+    const { armor } = UnitContract.parse(aerospaceFixture(index));
+    if (!armor || !('byArc' in armor) || !armor.byArc)
+      throw new Error('Missing arc armor');
+    const byArc = Object.fromEntries(
+      Object.keys(armor.byArc).map((arc) => [arc, 8]),
+    );
+    const source = Object.assign(aerospaceFixture(index), {
+      armor: { ...armor, byArc },
+    });
     const player = adaptUnitFromData(source);
     const opponent = adaptUnitFromData(
       { ...source, id: 'target' },

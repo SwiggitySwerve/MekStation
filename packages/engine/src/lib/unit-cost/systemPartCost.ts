@@ -7,44 +7,31 @@
  */
 import type { IDesignTechnology } from '@/lib/finances/equipmentPrice';
 
-import {
-  mapGyroType,
-  mapStructureType,
-  mapTechBase,
-  resolveArmorType,
-} from '@/services/units/unitLoaderService/componentMappers';
+import { mapTechBase } from '@/services/units/unitLoaderService/componentMappers';
 import {
   unitPriceGroup,
   type IGroupedDesign,
 } from '@/types/campaign/options/priceGroups';
 import {
-  ArmorTypeEnum,
-  getArmorDefinition,
-  getUniformArmorMassType,
-} from '@/types/construction/ArmorType';
-import {
-  CockpitType,
-  getNativeCockpitType,
-} from '@/types/construction/CockpitType';
-import { GyroType } from '@/types/construction/GyroType';
-import {
   getStructurePoints,
   InternalStructureType,
+  mapSerializedStructureType,
 } from '@/types/construction/InternalStructureType';
-import { isSuperHeavy } from '@/utils/construction/constructionRules/tonnage';
 
 import { battleArmorPartCost } from './battleArmorCost';
 import { catalogPrice } from './catalogPrice';
 import { mechCostSlots, type IMechCostUnit } from './mechCostSlots';
 import { catalogItem, mechEquipmentCost } from './mechEquipmentCost';
 import {
-  COCKPIT_COST,
+  armorDefinitionOf,
+  cockpitCost,
   engineCost,
   fellBack,
-  GYRO_COST,
-  STRUCTURE_COST,
+  frameCost,
+  gyroCost,
 } from './mechSystemCost';
 import { VARIABLE_PRICES } from './mechVariablePrices';
+import { ACTUATOR_COST } from './ratedActuator';
 import { isSuit, isSuitArmor } from './smallUnitParts';
 
 /** A unit file or saved design; a field it lacks leaves its parts unpriced. */
@@ -57,16 +44,6 @@ type ISizedDesign = IMechCostUnit;
 
 const words = (text: string): string =>
   text.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
-
-/** parts/meks/MekActuator.java:118-124: C-bills per ton of the unit. */
-const ACTUATOR_COST: Readonly<Record<string, number>> = {
-  'upper arm actuator': 100,
-  'lower arm actuator': 50,
-  'hand actuator': 80,
-  'upper leg actuator': 150,
-  'lower leg actuator': 80,
-  'foot actuator': 120,
-};
 
 /** Location abbreviations, as `getStructurePoints` names them. */
 const SHORT_NAMES: Readonly<Record<string, string>> = {
@@ -93,23 +70,16 @@ const SHORT_NAMES: Readonly<Record<string, string>> = {
 function armorPoint(unit: ISizedDesign): number | undefined {
   const source = unit.armor?.type;
   if (source === undefined || /patchwork/i.test(source)) return undefined;
-  const type = getUniformArmorMassType(
-    resolveArmorType(source, mapTechBase(unit.techBase)) ??
-      ArmorTypeEnum.STANDARD,
-    source,
-  );
-  if (fellBack(type === ArmorTypeEnum.STANDARD, source)) return undefined;
-  const definition = getArmorDefinition(type);
+  const definition = armorDefinitionOf(source, unit.techBase);
   return (
     definition && (definition.costMultiplier * 10_000) / definition.pointsPerTon
   );
 }
 
 /**
- * One structure point of a location. MekHQ prices a whole location at a tenth
- * of the unit's structure and muscle (parts/meks/MekLocation.java:242-247);
- * tickets count points, so a point is that over the location's points. Sensors
- * and life support in a head are their own parts.
+ * One structure point of a location: tickets count points, so a point is the
+ * price of the whole frame over the location's points. Sensors and life support
+ * in a head are their own parts.
  */
 function structurePoint(
   unit: ISizedDesign,
@@ -117,7 +87,7 @@ function structurePoint(
 ): number | undefined {
   const source = unit.structure?.type;
   if (source === undefined) return undefined;
-  const type = mapStructureType(source, mapTechBase(unit.techBase));
+  const type = mapSerializedStructureType(source, mapTechBase(unit.techBase));
   if (fellBack(type === InternalStructureType.STANDARD, source))
     return undefined;
   const name = location.replace(/[^a-z]/g, '');
@@ -126,33 +96,16 @@ function structurePoint(
   const tsm = mechCostSlots(unit).some((slot) =>
     slot.key.endsWith('triplestrengthmyomer'),
   );
-  const whole =
-    0.1 * (STRUCTURE_COST[type][0] + (tsm ? 16_000 : 2_000)) * unit.tonnage;
-  return whole / points;
+  return frameCost(type, tsm, unit.tonnage) / points;
 }
 
-/** parts/meks/MekGyro.java:134-145, by the gyro's own tons (:96-98). */
-function gyro(unit: ISizedDesign): number | undefined {
-  const source = unit.gyro?.type;
-  const walk = unit.movement?.walk;
-  if (source === undefined || walk === undefined) return undefined;
-  const type = mapGyroType(source);
-  if (fellBack(type === GyroType.STANDARD, source)) return undefined;
-  return GYRO_COST[type] * Math.ceil((walk * unit.tonnage) / 100);
-}
-
-/** parts/meks/MekCockpit.java:108-126. */
-function cockpit(unit: ISizedDesign): number | undefined {
-  const type = getNativeCockpitType(unit.cockpit ?? '');
-  if (type === undefined) return undefined;
-  return isSuperHeavy(unit.tonnage) && type === CockpitType.COMMAND_CONSOLE
-    ? COCKPIT_COST[CockpitType.SUPER_HEAVY_COMMAND_CONSOLE]
-    : COCKPIT_COST[type];
-}
-
-function engine(unit: ISizedDesign): number | undefined {
+/** A 'Mech cost term for the unit; undefined where it leaves it unpriced. */
+function priced(
+  unit: ISizedDesign,
+  term: (unit: ISizedDesign, unpriced: Set<string>) => number,
+): number | undefined {
   const unpriced = new Set<string>();
-  const cost = engineCost(unit, unpriced);
+  const cost = term(unit, unpriced);
   return unpriced.size ? undefined : cost;
 }
 
@@ -207,13 +160,15 @@ export function systemPartCost(
   const name = words(part).trim();
   // `partIdFor` answers `standard-armor` for the `standard-armor-pt` of tickets.
   if (/^standard armor(?: pt)?$/.test(name)) return armorPoint(unit);
-  if (/(?:^| )engine$/.test(name)) return engine(unit);
+  if (/(?:^| )engine$/.test(name)) return priced(unit, engineCost);
   if (!mech) return undefined;
 
   const structure = /^internal structure (.+)$/.exec(name);
   if (structure) return structurePoint(unit, structure[1]!);
-  if (/(?:^| )gyro$/.test(name)) return gyro(unit);
-  if (/(?:^| )cockpit$/.test(name)) return cockpit(unit);
+  // parts/meks/MekGyro.java:134-145, by the gyro's own tons (:96-98).
+  if (/(?:^| )gyro$/.test(name)) return priced(unit, gyroCost);
+  // parts/meks/MekCockpit.java:108-126.
+  if (/(?:^| )cockpit$/.test(name)) return priced(unit, cockpitCost);
   // parts/meks/MekSensor.java:83 and MekLifeSupport.java:81.
   if (name === 'sensors') return 2_000 * tonnage;
   if (name === 'life support') return 50_000;

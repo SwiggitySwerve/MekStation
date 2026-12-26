@@ -186,5 +186,7 @@
   },
   "mulId": 9348,
   "role": "Striker",
-  "source": "RG27"
+  "source": "RG27",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12
 }

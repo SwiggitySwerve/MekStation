@@ -5,7 +5,7 @@ import {
   canUseEdge,
   type EdgeTriggerType,
   type IEdgeState,
-  useEdge as consumeEdgePoint,
+  spendEdgePoint as consumeEdgePoint,
 } from '@/utils/gameplay/spaModifiers';
 
 import type { IMovementEnhancementCheck } from './movementEnhancementPlan';

@@ -1,16 +1,13 @@
 import type { CombatLocation } from '@/types/gameplay';
-import type { D6Roller } from '@/utils/gameplay/diceTypes';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { getMaxTechHeatCriticalDamageAvoidTN } from '@/constants/heat';
+import { GamePhase } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
-import type {
-  CriticalHitEvent,
-  CriticalSlotManifest,
-  IComponentDamageState,
-} from './criticalHitResolution/types';
+import type { D6Roller } from './diceTypes';
 
-import { resolveCriticalHits } from './criticalHitResolution';
+import { appendPhysicalCriticalChecks } from './gameSessionPhysicalCriticals';
 
 const MAXTECH_HEAT_CRITICAL_LOCATIONS: readonly CombatLocation[] = [
   'head',
@@ -33,85 +30,37 @@ export function getMaxTechHeatCriticalLocation(
   return itemAt(MAXTECH_HEAT_CRITICAL_LOCATIONS, normalizedIndex);
 }
 
-export interface IMaxTechHeatCriticalDamageResult {
-  readonly targetNumber: number;
-  readonly roll: number;
-  readonly applied: boolean;
-  readonly location?: CombatLocation;
-  readonly events: readonly CriticalHitEvent[];
-  readonly updatedManifest: CriticalSlotManifest;
-  readonly updatedComponentDamage: IComponentDamageState;
-  readonly unitDestroyed: boolean;
-  readonly destructionCause?: 'engine_destroyed' | 'pilot_death';
-}
-
-export function resolveMaxTechHeatCriticalDamage(options: {
-  readonly unitId: string;
-  readonly heat: number;
-  readonly manifest: CriticalSlotManifest;
-  readonly componentDamage: IComponentDamageState;
-  readonly d6Roller: D6Roller;
-  readonly locationIndexRoller: () => number;
-  readonly targetNumberModifier?: number;
-}): IMaxTechHeatCriticalDamageResult {
-  const {
-    componentDamage,
-    d6Roller,
-    heat,
-    locationIndexRoller,
-    manifest,
-    targetNumberModifier = 0,
-    unitId,
-  } = options;
+/**
+ * Roll for the critical hit of the advanced heat scale, and append what it does
+ * to the unit's own slots: one hit in a random location, as from any other
+ * cause (MegaMek 48fcb2f64 HeatResolver.java:938-960, `oneCriticalEntity`).
+ */
+export function appendMaxTechHeatCritical<Log extends ICombatLog>(
+  session: Log,
+  options: {
+    readonly unitId: string;
+    readonly heat: number;
+    readonly d6Roller: D6Roller;
+    readonly locationIndexRoller: () => number;
+    readonly targetNumberModifier?: number;
+  },
+): Log {
+  const { d6Roller, heat, unitId } = options;
   const targetNumber = getMaxTechHeatCriticalDamageAvoidTN(
     heat,
-    targetNumberModifier,
+    options.targetNumberModifier ?? 0,
   );
 
-  if (targetNumber <= 0) {
-    return {
-      targetNumber,
-      roll: 0,
-      applied: false,
-      events: [],
-      updatedManifest: manifest,
-      updatedComponentDamage: componentDamage,
-      unitDestroyed: false,
-    };
+  if (targetNumber <= 0 || d6Roller() + d6Roller() >= targetNumber) {
+    return session;
   }
 
-  const roll = d6Roller() + d6Roller();
-  if (roll >= targetNumber) {
-    return {
-      targetNumber,
-      roll,
-      applied: false,
-      events: [],
-      updatedManifest: manifest,
-      updatedComponentDamage: componentDamage,
-      unitDestroyed: false,
-    };
-  }
-
-  const location = getMaxTechHeatCriticalLocation(locationIndexRoller());
-  const criticalResult = resolveCriticalHits(
+  return appendPhysicalCriticalChecks(session, {
     unitId,
-    location,
-    manifest,
-    componentDamage,
+    sourceUnitId: unitId,
+    locations: [getMaxTechHeatCriticalLocation(options.locationIndexRoller())],
+    hits: 1,
     d6Roller,
-    1,
-  );
-
-  return {
-    targetNumber,
-    roll,
-    applied: true,
-    location,
-    events: criticalResult.events,
-    updatedManifest: criticalResult.updatedManifest,
-    updatedComponentDamage: criticalResult.updatedComponentDamage,
-    unitDestroyed: criticalResult.unitDestroyed,
-    destructionCause: criticalResult.destructionCause,
-  };
+    phase: GamePhase.Heat,
+  });
 }

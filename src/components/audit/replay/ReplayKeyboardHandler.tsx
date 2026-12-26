@@ -1,6 +1,6 @@
 /**
- * ReplayKeyboardHandler Component
- * Hook-based component for keyboard shortcuts in replay player.
+ * Replay Keyboard Shortcuts
+ * The keyboard hook of the replay player and the help list of its keys.
  */
 
 import { useEffect, useCallback } from 'react';
@@ -66,7 +66,6 @@ const SHORTCUTS: Record<string, readonly string[]> = {
 
 /**
  * Custom hook for handling replay keyboard shortcuts.
- * Returns the handlers and can be used standalone.
  */
 export function useReplayKeyboardShortcuts({
   onPlay,
@@ -83,8 +82,12 @@ export function useReplayKeyboardShortcuts({
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
       // Let the focused control own its keys, including a native Space click.
+      // Ctrl, Meta and Alt combinations belong to the browser.
       const { target } = event;
       if (
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
         event.defaultPrevented ||
         event.isComposing ||
         isInteractiveControl(target) ||
@@ -196,19 +199,6 @@ export function useReplayKeyboardShortcuts({
 }
 
 // =============================================================================
-// Component (Wrapper)
-// =============================================================================
-
-/**
- * Component wrapper for keyboard shortcuts.
- * Renders nothing - just attaches keyboard listeners.
- */
-export function ReplayKeyboardHandler(props: ReplayKeyboardHandlerProps): null {
-  useReplayKeyboardShortcuts(props);
-  return null;
-}
-
-// =============================================================================
 // Keyboard Shortcut Help
 // =============================================================================
 
@@ -222,12 +212,12 @@ export interface KeyboardShortcut {
  */
 export const KEYBOARD_SHORTCUTS: KeyboardShortcut[] = [
   { key: 'Space', description: 'Play / Pause' },
-  { key: '←', description: 'Step backward' },
-  { key: '→', description: 'Step forward' },
-  { key: 'Home', description: 'Go to start' },
-  { key: 'End', description: 'Go to end' },
-  { key: '+', description: 'Speed up' },
-  { key: '-', description: 'Slow down' },
+  { key: '←', description: 'Step Backward' },
+  { key: '→', description: 'Step Forward' },
+  { key: 'Home', description: 'Go to Start' },
+  { key: 'End', description: 'Go to End' },
+  { key: '+', description: 'Speed Up' },
+  { key: '-', description: 'Slow Down' },
 ];
 
 /**

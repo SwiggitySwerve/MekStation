@@ -14,11 +14,16 @@ import type { ICampaignOptions } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums';
 import { PilotType, PilotStatus } from '@/types/pilot/PilotInterfaces';
 
-import { awardScenarioXP, awardKillXP, awardVocationalXP } from '../xpAwards';
+import {
+  awardKillXP,
+  awardScenarioXP,
+  awardVocationalXP,
+  battleXP,
+} from '../xpAwards';
 
 // =============================================================================
 // Test Factories
@@ -35,7 +40,7 @@ function makeEntry(
     recoveryTime: 0,
     xp: 500,
     campaignXpEarned: 1500,
-    campaignKills: 8,
+    campaignKills: 0,
     campaignMissions: 12,
     hireDate: new Date('3000-01-01'),
     primaryRole: CampaignPersonnelRole.PILOT,
@@ -135,19 +140,10 @@ function makeOptions(
 // =============================================================================
 
 describe('awardScenarioXP', () => {
-  it('should award scenario XP to NPC entries (pilot === null) — campaign XP is roster-side', () => {
-    const entry = makeEntry();
-    const options = makeOptions({ scenarioXP: 2 });
-    const event = awardScenarioXP(entry, null, options);
-    expect(event).not.toBeNull();
-    expect(event?.amount).toBe(2);
-  });
-
   it('should return event with scenarioXP amount from options', () => {
     const entry = makeEntry();
-    const pilot = makePilot();
     const options = makeOptions({ scenarioXP: 2 });
-    const event = awardScenarioXP(entry, pilot, options);
+    const event = awardScenarioXP(entry, options);
     expect(event).not.toBeNull();
     expect(event?.personId).toBe('pilot-001');
     expect(event?.source).toBe('scenario');
@@ -157,9 +153,8 @@ describe('awardScenarioXP', () => {
 
   it('should default to 1 if scenarioXP not set', () => {
     const entry = makeEntry();
-    const pilot = makePilot();
     const options = makeOptions({ scenarioXP: undefined });
-    const event = awardScenarioXP(entry, pilot, options);
+    const event = awardScenarioXP(entry, options);
     expect(event?.amount).toBe(1);
   });
 });
@@ -169,34 +164,17 @@ describe('awardScenarioXP', () => {
 // =============================================================================
 
 describe('awardKillXP', () => {
-  it('should award kill XP to NPC entries (pilot === null) — campaign kills are roster-side', () => {
-    const entry = makeEntry();
-    const options = makeOptions({ killsForXP: 2, killXPAward: 1 });
-    const event = awardKillXP(entry, null, 5, options);
-    expect(event).not.toBeNull();
-    expect(event?.amount).toBe(2);
-  });
-
   it('should return null if killCount < threshold', () => {
     const entry = makeEntry();
-    const pilot = makePilot();
     const options = makeOptions({ killsForXP: 2, killXPAward: 1 });
-    expect(awardKillXP(entry, pilot, 1, options)).toBeNull();
-  });
-
-  it('should return null if killCount exactly below threshold', () => {
-    const entry = makeEntry();
-    const pilot = makePilot();
-    const options = makeOptions({ killsForXP: 3, killXPAward: 1 });
-    expect(awardKillXP(entry, pilot, 2, options)).toBeNull();
+    expect(awardKillXP(entry, 1, options)).toBeNull();
   });
 
   it('should award floor(kills/threshold)*award at threshold', () => {
     const entry = makeEntry();
-    const pilot = makePilot();
     // threshold=2, award=1, kills=2 → floor(2/2)*1 = 1
     const options = makeOptions({ killsForXP: 2, killXPAward: 1 });
-    const event = awardKillXP(entry, pilot, 2, options);
+    const event = awardKillXP(entry, 2, options);
     expect(event?.amount).toBe(1);
     expect(event?.source).toBe('kill');
     expect(event?.description).toBe('2 kills');
@@ -204,29 +182,66 @@ describe('awardKillXP', () => {
 
   it('should calculate floor correctly: kills=5, threshold=2, award=1 → 2', () => {
     const entry = makeEntry();
-    const pilot = makePilot();
     const options = makeOptions({ killsForXP: 2, killXPAward: 1 });
-    const event = awardKillXP(entry, pilot, 5, options);
+    const event = awardKillXP(entry, 5, options);
     expect(event?.amount).toBe(2); // floor(5/2)*1 = 2
   });
 
   it('should scale with killXPAward: kills=4, threshold=2, award=3 → 6', () => {
     const entry = makeEntry();
-    const pilot = makePilot();
     const options = makeOptions({ killsForXP: 2, killXPAward: 3 });
-    const event = awardKillXP(entry, pilot, 4, options);
+    const event = awardKillXP(entry, 4, options);
     expect(event?.amount).toBe(6); // floor(4/2)*3 = 6
   });
 
   it('should default threshold=1 and award=1 if not set', () => {
     const entry = makeEntry();
-    const pilot = makePilot();
     const options = makeOptions({
       killsForXP: undefined,
       killXPAward: undefined,
     });
-    const event = awardKillXP(entry, pilot, 3, options);
+    const event = awardKillXP(entry, 3, options);
     expect(event?.amount).toBe(3); // floor(3/1)*1 = 3
+  });
+});
+
+// MekHQ e7adc2c6f Campaign.addKill (Campaign.java:5252-5264).
+describe('kill experience over the career', () => {
+  const battle = { killed: false, kills: 1 };
+
+  it.each([
+    // before, kills, needed, times
+    [0, 1, 2, 0],
+    [1, 1, 2, 1],
+    [1, 4, 2, 2],
+    [4, 1, 5, 1],
+    [5, 4, 5, 0],
+  ])(
+    '%i kills before, %i now, %i needed: %i awards',
+    (before, kills, killsForXP, times) => {
+      const event = awardKillXP(
+        makeEntry({ campaignKills: before }),
+        kills,
+        makeOptions({ killsForXP, killXPAward: 3 }),
+      );
+      expect(event?.amount ?? 0).toBe(times * 3);
+    },
+  );
+
+  it('gives none when no number of kills is set', () => {
+    expect(
+      awardKillXP(makeEntry(), 3, makeOptions({ killsForXP: 0 })),
+    ).toBeNull();
+  });
+
+  it('counts whichever side won', () => {
+    expect(
+      battleXP(
+        makeEntry(),
+        makeOptions({ scenarioXP: 0, killXPAward: 2 }),
+        battle,
+      ),
+    ).toBe(2);
   });
 });
 

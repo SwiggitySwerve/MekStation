@@ -39,6 +39,7 @@ jest.mock('@/services/vault/IdentityRepository', () => ({
 const mockCreateIdentity = jest.fn<Promise<unknown>, unknown[]>();
 
 jest.mock('@/services/vault/IdentityService', () => ({
+  ...jest.requireActual('@/services/vault/IdentityService'),
   createIdentity: (...args: unknown[]): Promise<unknown> =>
     mockCreateIdentity(...args),
 }));
@@ -79,8 +80,7 @@ describe('/api/vault/identity', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(405);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('Method not allowed');
+      expect(res._getJSONData()).toEqual({ error: 'Method not allowed' });
     });
 
     it('should set Allow header for 405 responses', async () => {
@@ -106,12 +106,10 @@ describe('/api/vault/identity', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(200);
-      const data = parseApiResponse<{
-        hasIdentity: boolean;
-        publicIdentity: null;
-      }>(res);
-      expect(data.hasIdentity).toBe(false);
-      expect(data.publicIdentity).toBeNull();
+      expect(res._getJSONData()).toEqual({
+        hasIdentity: false,
+        publicIdentity: null,
+      });
     });
 
     it('should return public identity when identity exists', async () => {
@@ -127,18 +125,14 @@ describe('/api/vault/identity', () => {
       expect(res._getStatusCode()).toBe(200);
       const data = parseApiResponse<{
         hasIdentity: boolean;
-        publicIdentity: {
-          displayName: string;
-          publicKey: string;
-          friendCode: string;
-        };
+        publicIdentity: unknown;
       }>(res);
       expect(data.hasIdentity).toBe(true);
-      expect(data.publicIdentity.displayName).toBe('TestUser');
-      expect(data.publicIdentity.publicKey).toBe(mockStoredIdentity.publicKey);
-      expect(data.publicIdentity.friendCode).toBe(
-        mockStoredIdentity.friendCode,
-      );
+      expect(data.publicIdentity).toEqual({
+        displayName: mockStoredIdentity.displayName,
+        publicKey: mockStoredIdentity.publicKey,
+        friendCode: mockStoredIdentity.friendCode,
+      });
     });
 
     it('should not expose encrypted private key in response', async () => {
@@ -166,8 +160,7 @@ describe('/api/vault/identity', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(500);
-      const data = parseErrorResponse(res);
-      expect(data.error).toBe('Database error');
+      expect(res._getJSONData()).toEqual({ error: 'Database error' });
     });
   });
 
@@ -190,15 +183,19 @@ describe('/api/vault/identity', () => {
       expect(res._getStatusCode()).toBe(201);
       const data = parseApiResponse<{
         success: boolean;
-        publicIdentity: { displayName: string };
+        publicIdentity: unknown;
       }>(res);
       expect(data.success).toBe(true);
-      expect(data.publicIdentity).toBeDefined();
+      expect(data.publicIdentity).toEqual({
+        displayName: mockStoredIdentity.displayName,
+        publicKey: mockStoredIdentity.publicKey,
+        friendCode: mockStoredIdentity.friendCode,
+      });
       expect(mockCreateIdentity).toHaveBeenCalledWith(
         'NewUser',
         'securePassword123',
       );
-      expect(mockSave).toHaveBeenCalled();
+      expect(mockSave).toHaveBeenCalledWith(mockStoredIdentity);
     });
 
     it('should reject missing display name', async () => {
@@ -212,8 +209,7 @@ describe('/api/vault/identity', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(400);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('Display name is required');
+      expect(res._getJSONData()).toEqual({ error: 'Display name is required' });
     });
 
     it('should reject empty display name', async () => {
@@ -228,8 +224,9 @@ describe('/api/vault/identity', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(400);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('cannot be empty');
+      expect(res._getJSONData()).toEqual({
+        error: 'Display name cannot be empty',
+      });
     });
 
     it('should reject display name too long', async () => {
@@ -244,8 +241,9 @@ describe('/api/vault/identity', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(400);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('too long');
+      expect(res._getJSONData()).toEqual({
+        error: 'Display name too long (max 100 characters)',
+      });
     });
 
     it('should reject missing password', async () => {
@@ -259,8 +257,7 @@ describe('/api/vault/identity', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(400);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('Password is required');
+      expect(res._getJSONData()).toEqual({ error: 'Password is required' });
     });
 
     it('should reject password too short', async () => {
@@ -275,8 +272,9 @@ describe('/api/vault/identity', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(400);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('at least 8 characters');
+      expect(res._getJSONData()).toEqual({
+        error: 'Password must be at least 8 characters',
+      });
     });
 
     it('should reject if identity already exists', async () => {
@@ -293,8 +291,9 @@ describe('/api/vault/identity', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(409);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('already exists');
+      expect(res._getJSONData()).toEqual({
+        error: 'Identity already exists. Use unlock endpoint.',
+      });
     });
 
     it('should trim display name', async () => {
@@ -337,10 +336,9 @@ describe('/api/vault/identity', () => {
       expect(res._getStatusCode()).toBe(200);
       const data = parseApiResponse<{ success: boolean }>(res);
       expect(data.success).toBe(true);
-      expect(mockUpdate).toHaveBeenCalledWith(
-        mockStoredIdentity.id,
-        expect.objectContaining({ displayName: 'UpdatedName' }),
-      );
+      expect(mockUpdate).toHaveBeenCalledWith(mockStoredIdentity.id, {
+        displayName: 'UpdatedName',
+      });
     });
 
     it('should update avatar', async () => {
@@ -357,10 +355,9 @@ describe('/api/vault/identity', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(200);
-      expect(mockUpdate).toHaveBeenCalledWith(
-        mockStoredIdentity.id,
-        expect.objectContaining({ avatar: 'avatar-id-123' }),
-      );
+      expect(mockUpdate).toHaveBeenCalledWith(mockStoredIdentity.id, {
+        avatar: 'avatar-id-123',
+      });
     });
 
     it('should reject empty display name on update', async () => {
@@ -369,15 +366,14 @@ describe('/api/vault/identity', () => {
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'PATCH',
         body: {
-          displayName: '',
+          displayName: '  ',
         },
       });
 
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(400);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('Invalid display name');
+      expect(res._getJSONData()).toEqual({ error: 'Invalid display name' });
     });
 
     it('should reject display name too long on update', async () => {
@@ -410,8 +406,7 @@ describe('/api/vault/identity', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(404);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('No active identity');
+      expect(res._getJSONData()).toEqual({ error: 'No active identity found' });
     });
   });
 });

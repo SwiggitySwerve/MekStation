@@ -1,11 +1,9 @@
 /**
  * BattleMech sheet rows come from the mount's catalog identity, not its name.
  *
- * The editor preview hands the sheet each mount's instance id. Before the
- * mount's catalog id travelled with it, the extractor guessed weapon figures
- * from the display name: an Enhanced PPC printed as a PPC, a Primitive
- * Prototype PPC lost its extra heat and artillery such as the Sniper vanished.
- * The catalog weapon entry owns heat, damage and ranges.
+ * The catalog weapon entry owns heat, damage and ranges. Display names
+ * mislead: matched by name, an Enhanced PPC prints as a PPC, a Primitive
+ * Prototype PPC loses its extra heat and artillery such as the Sniper vanishes.
  */
 import fs from 'fs';
 import path from 'path';

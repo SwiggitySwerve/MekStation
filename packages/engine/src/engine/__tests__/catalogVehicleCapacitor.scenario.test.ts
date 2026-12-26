@@ -38,10 +38,16 @@ const damage = (events: readonly IGameEvent[]) =>
     (hit) => hit.damage,
   );
 
+/** The unit's orders but its ammunition dumps, which every vehicle has too. */
+const gearOrders = (battle: ICatalogBattle, id = 'attacker') =>
+  equipmentOrders(session(battle), id).filter(
+    ({ weaponId }) => !weaponId?.startsWith('dump-ammo:'),
+  );
+
 /** Charge in its own activation; the opponent holds its fire first. */
 function charge(battle: ICatalogBattle, id: 'attacker' | 'target') {
   if (id === 'attacker') battle.session.applyAttack('target', 'attacker', []);
-  const [order] = equipmentOrders(session(battle), id);
+  const [order] = gearOrders(battle, id);
   if (!order?.weaponId) throw new Error('No capacitor to charge');
   battle.session.switchEquipment(id, true, order.weaponId);
   battle.nextWeaponPhase();
@@ -52,7 +58,7 @@ describe('a vehicle with PPC capacitors', () => {
   it('may charge the first three of its six PPCs', () => {
     const battle = catalogBattle(SCHREK, 9);
     battle.session.applyAttack('target', 'attacker', []);
-    const orders = equipmentOrders(session(battle), 'attacker');
+    const orders = gearOrders(battle);
     expect(orders.map(({ weaponId }) => weaponId)).toEqual(
       ppcs(battle.attacker).slice(0, 3),
     );
@@ -110,8 +116,11 @@ describe('a fighter with a PPC capacitor', () => {
   it('may charge it', () => {
     const battle = catalogBattle(LUCIFER, 9);
     battle.session.applyAttack('target', 'attacker', []);
+    // Its two ATM launchers may also choose between their ER and HE rounds.
     expect(
-      equipmentOrders(session(battle), 'attacker').map((o) => o.weaponId),
+      equipmentOrders(session(battle), 'attacker')
+        .map((order) => order.weaponId)
+        .filter((id) => !id?.startsWith('feed:lucifer-iii-c-clatm9-')),
     ).toEqual(ppcs(battle.attacker));
   });
 });

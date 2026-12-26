@@ -3,15 +3,14 @@ import {
   type GamePhase,
   type GameSide,
   type GameEventPayload,
-  type GameEventVisibility,
   type IAttackResolvedPayload,
   type IGameCreatedPayload,
   type IGameEvent,
   type IGameState,
-  type IRedactedAttackResolvedPayload,
   type IUnitGameState,
 } from '@/types/gameplay';
 import { classifyGameEventVisibility } from '@/utils/gameplay/gameEventVisibility';
+import { battleUnit } from '@/utils/gameplay/gameState/reinforcementState';
 import {
   canPlayerSeeUnit,
   optionalRulesEqual,
@@ -19,17 +18,18 @@ import {
 } from '@/utils/gameplay/visibility';
 
 import {
+  filterAttacksRevealedForViewer,
   filterDamageAppliedForViewer,
   filterUnitDestroyedForViewer,
+  redactAttackResolvedPayload,
   withoutEventActor,
   withoutHiddenShooter,
   withoutHiddenSource,
+  withoutHiddenLitUnits,
   withoutHiddenSpotter,
   withoutHiddenSweptUnits,
 } from './fogOfWarCreditRedaction';
 import { redactNonOwnerGameCreatedUnit } from './fogOfWarUnitRedaction';
-
-export type FogEventVisibility = GameEventVisibility;
 
 export interface IFogOfWarConfig {
   readonly fogOfWar?: boolean;
@@ -113,22 +113,12 @@ export class FogOfWarVisibilityCache {
     }
   }
 
-  clear(): void {
-    this.entries.clear();
-  }
-
   get size(): number {
     return this.entries.size;
   }
 }
 
 const stateCaches = new WeakMap<IGameState, FogOfWarVisibilityCache>();
-
-export function classifyEventVisibility(
-  event: Pick<IGameEvent, 'type' | 'visibility'>,
-): FogEventVisibility {
-  return classifyGameEventVisibility(event);
-}
 
 export function filterEventForPlayer(
   event: IGameEvent,
@@ -174,9 +164,9 @@ export function filterEventForPlayer(
   invalidateCacheForEvent(event, cache);
   const context = createFilterContext(playerId, state, options, cache);
 
-  switch (classifyEventVisibility(event)) {
+  switch (classifyGameEventVisibility(event)) {
     case 'public':
-      return withoutHiddenSweptUnits(event, (id) => isUnitKnown(context, id));
+      return filterPublicEvent(event, context);
     case 'actor-only':
       return isEventActorOwnedByPlayer(event, context) ? event : null;
     case 'observer-visible':
@@ -240,6 +230,17 @@ interface IFilterContext {
   ) => boolean;
 }
 
+/** Everyone is sent a public event, less what it tells of unknown units. */
+function filterPublicEvent(
+  event: IGameEvent,
+  context: IFilterContext,
+): IGameEvent | null {
+  const isKnown = (id: string) => isUnitKnown(context, id);
+  return event.type === GameEventType.AttacksRevealed
+    ? filterAttacksRevealedForViewer(event, isKnown)
+    : withoutHiddenSweptUnits(event, isKnown);
+}
+
 function filterObserverVisibleEvent(
   event: IGameEvent,
   context: IFilterContext,
@@ -261,7 +262,10 @@ function filterObserverVisibleEvent(
   if (!isUnitKnown(context, unitId)) return null;
 
   const isKnown = (id: string) => isUnitKnown(context, id);
-  const shown = withoutHiddenShooter(event, isKnown);
+  const shown = withoutHiddenShooter(
+    withoutHiddenLitUnits(event, isKnown),
+    isKnown,
+  );
   return (
     shown && withoutHiddenSpotter(withoutHiddenSource(shown, isKnown), isKnown)
   );
@@ -316,30 +320,6 @@ function isUnitKnown(context: IFilterContext, unitId: string): boolean {
     isUnitOwnedByPlayer(context.playerId, unitId, context.state) ||
     canSeeUnitCached(context, unitId)
   );
-}
-
-/**
- * What a viewer who does not know the shooter may learn. The number the shot
- * needed is left out because it follows from the shooter's range, movement
- * and gunnery.
- */
-function redactAttackResolvedPayload(
-  payload: IAttackResolvedPayload,
-): IRedactedAttackResolvedPayload {
-  return {
-    targetId: payload.targetId,
-    roll: payload.roll,
-    hit: payload.hit,
-    ...(payload.location !== undefined ? { location: payload.location } : {}),
-    ...(payload.damage !== undefined ? { damage: payload.damage } : {}),
-    ...(payload.targetHeat !== undefined
-      ? { targetHeat: payload.targetHeat }
-      : {}),
-    ...(payload.hitGroups !== undefined
-      ? { hitGroups: payload.hitGroups }
-      : {}),
-    ...(payload.rolls !== undefined ? { rolls: payload.rolls } : {}),
-  };
 }
 
 function invalidateCacheForEvent(
@@ -432,8 +412,7 @@ function isUnitOwnedByPlayer(
   unitId: string,
   state: IGameState,
 ): boolean {
-  if (playerId === SPECTATOR_FOG_AUDIENCE) return false;
-  const unit = state.units[unitId];
+  const unit = battleUnit(state, unitId);
   return (
     unit !== undefined && ownerIdForUnit(unit, state as FogState) === playerId
   );
@@ -462,50 +441,4 @@ function getStateCache(state: IGameState): FogOfWarVisibilityCache {
 
 function cacheKey(playerId: string, unitId: string): string {
   return `${playerId}\u0000${unitId}`;
-}
-
-// =============================================================================
-// Spectator audience (M3 - add-matchmaking-and-spectator, design D6)
-// =============================================================================
-
-/**
- * Sentinel `playerId` used to filter events for a spectator audience.
- * It can never equal a real `pid_*` identity, a `sideAssignments`
- * entry, or a `unit.side` fallback, so `isUnitOwnedByPlayer` is always
- * false for a spectator - a spectator owns no game units.
- */
-export const SPECTATOR_FOG_AUDIENCE = '__spectator__';
-
-/**
- * Filter an event for a spectator audience - design D6.
- *
- * A spectator owns no game side, so it has no natural side-based
- * visibility. The defined scope is the most-redacted view: a spectator
- * of a fog-on match never sees more than the least-informed
- * participant - only `public`-classified events survive. A spectator of
- * a fog-off match receives the identical unredacted event.
- *
- * Implemented by routing through `filterEventForPlayer` with two
- * guarantees that pin the spectator to the most-redacted view
- * regardless of side metadata: the sentinel `SPECTATOR_FOG_AUDIENCE`
- * playerId (so `isUnitOwnedByPlayer` is always false) and a
- * `canSeeUnit` override that always returns false (so no
- * observer-visible / target-visible event is revealed by a
- * line-of-sight check a participant would have).
- *
- * Net effect: only `public` events pass when fog is on; when fog is
- * off, `filterEventForPlayer` short-circuits and returns the event
- * verbatim - the spectator sees everything, like any participant.
- */
-export function filterEventForSpectator(
-  event: IGameEvent,
-  state: IGameState,
-  options: Pick<IFogOfWarFilterOptions, 'fogOfWar' | 'config' | 'cache'> = {},
-): IGameEvent | null {
-  return filterEventForPlayer(event, SPECTATOR_FOG_AUDIENCE, state, {
-    fogOfWar: options.fogOfWar,
-    config: options.config,
-    cache: options.cache,
-    canSeeUnit: () => false,
-  });
 }

@@ -1,23 +1,21 @@
 /**
- * useGuestProposals — guest-side proposal state hook (CO2).
+ * useGuestProposals — guest-side proposal state hook.
  *
  * A guest in a shared co-op campaign does NOT mutate campaign state — a
- * guest campaign action is an `IGuestProposal` the GM arbitrates
- * (design D4). This hook owns the guest-side proposal lifecycle:
+ * guest campaign action is an `IGuestProposal` the GM arbitrates.
+ * This hook owns the guest-side proposal lifecycle:
  *
  *   - `submit(intent)` raises a proposal and marks it PENDING — the
  *     guest UI shows a pending indicator and a duplicate submit of the
- *     same action is disabled while it is unresolved (spec "Guest
- *     Proposal Feedback Surface");
+ *     same action is disabled while it is unresolved;
  *   - `resolve(result)` clears the pending indicator and records the
  *     outcome — `committed`, `vetoed`, or `mechanically-rejected` — so
- *     the UI can tell a GM veto apart from an impossible action
- *     (spec scenario "Veto is distinct from a mechanical rejection").
+ *     the UI can tell a GM veto apart from an impossible action.
  *
  * The hook is transport-agnostic: it tracks state and exposes a
  * `submit` callback that the caller wires to the real proposal
- * transport (the CO1 campaign-broadcast channel). It introduces no
- * transport of its own (design D7).
+ * transport (the campaign-broadcast channel). It introduces no
+ * transport of its own.
  */
 
 import { useCallback, useMemo, useState } from 'react';
@@ -55,7 +53,7 @@ export interface ITrackedProposal {
 // =============================================================================
 
 /**
- * The submit transport — the caller wires this to the real CO1 campaign
+ * The submit transport — the caller wires this to the real campaign
  * broadcast channel. It MUST return the eventual `GuestProposalResult`.
  */
 export type ProposalSubmitTransport = (
@@ -71,8 +69,7 @@ export interface IGuestProposalsApi {
    * `pending` immediately; when the transport resolves it the tracked
    * proposal's status is updated. A `kind` whose previous proposal is
    * still `pending` is a duplicate — `submit` is a no-op and returns
-   * `null` (spec "a duplicate submission of that action SHALL be
-   * disabled").
+   * `null`.
    */
   submit: (intent: ICampaignIntent) => Promise<GuestProposalResult | null>;
   /**
@@ -89,8 +86,7 @@ export interface IGuestProposalsApi {
 /**
  * Map a resolved `GuestProposalResult` to a short outcome label and
  * status. The label distinguishes a GM veto from a mechanical rejection
- * so the guest UI presents them differently (spec scenario "Veto is
- * distinct from a mechanical rejection").
+ * so the guest UI presents them differently.
  */
 function describeResolution(result: GuestProposalResult): {
   readonly status: ProposalResolutionStatus;
@@ -152,15 +148,8 @@ export function useGuestProposals(
   const submit = useCallback(
     async (intent: ICampaignIntent): Promise<GuestProposalResult | null> => {
       // Duplicate guard — a proposal of this kind is still pending, so a
-      // second submit of the same action is disabled (spec).
-      const duplicate = proposals.some(
-        (tracked) =>
-          tracked.status === 'pending' &&
-          tracked.proposal.intent.kind === intent.kind,
-      );
-      if (duplicate) {
-        return null;
-      }
+      // second submit of the same action is disabled.
+      if (isPending(intent.kind)) return null;
 
       const proposal: IGuestProposal = {
         proposalId: `proposal-${intent.intentId}`,
@@ -177,8 +166,7 @@ export function useGuestProposals(
       ]);
 
       // Submit through the caller-supplied transport and record the
-      // resolution when it lands — the pending indicator clears (spec
-      // "Indicator clears on resolution").
+      // resolution when it lands — the pending indicator clears.
       let result: GuestProposalResult;
       try {
         result = await transport(proposal);
@@ -208,7 +196,7 @@ export function useGuestProposals(
       );
       return result;
     },
-    [proposals, proposingPlayerId, transport],
+    [isPending, proposingPlayerId, transport],
   );
 
   return useMemo(

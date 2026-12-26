@@ -8,8 +8,10 @@
 // evicts least-recently-used entries, warm ones included.
 // Per ref and family: the newest entry is always kept; the one before it is
 // kept while it was used in the last day (a restore in flight when the newer
-// one landed); the rest are deleted. A closed pull request's caches are all
-// deleted.
+// one landed); the rest are deleted. The caches of a closed pull request
+// or a deleted branch are all deleted: no later run can read them. A branch
+// counts as deleted only when a full branch listing that has main in it does
+// not have the branch; any other branch listing deletes nothing at all.
 // Deletes only when PRUNE_LIVE is "true" (the workflow's go-live constant)
 // and --dry-run is absent; otherwise it lists and logs the same plan.
 // A run spends at most REQUEST_BUDGET (250) API requests, listing and retries
@@ -71,14 +73,28 @@ export function prNumber(ref) {
   return /^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? null;
 }
 
-/** Pure plan: which listed caches to delete, given the open PR numbers. */
-export function planPrune(caches, { now, openPrs }) {
+/** The branch a cache belongs to; null for main, a pull request or a tag. */
+function sideBranch(ref) {
+  const name = /^refs\/heads\/(.+)$/.exec(ref)?.[1] ?? null;
+  return name === 'main' ? null : name;
+}
+
+/**
+ * Pure plan: which listed caches to delete, given the open PR numbers and the
+ * existing branch names. Without `branches` no branch counts as deleted.
+ */
+export function planPrune(caches, { now, openPrs, branches }) {
   const doomed = [];
   const groups = new Map();
   for (const cache of caches) {
     const pr = prNumber(cache.ref);
     if (pr && !openPrs.has(pr)) {
       doomed.push({ cache, reason: 'closed-pr' });
+      continue;
+    }
+    const branch = sideBranch(cache.ref);
+    if (branch && branches && !branches.has(branch)) {
+      doomed.push({ cache, reason: 'deleted-branch' });
       continue;
     }
     const group = `${cache.ref}\n${cacheFamily(cache.key)}`;
@@ -106,7 +122,7 @@ async function listAll(send, endpoint, field) {
   const all = [];
   for (let page = 1; ; page++) {
     const { response, stop, error } = await send(
-      `${endpoint}&per_page=100&page=${page}`,
+      `${endpoint}${endpoint.includes('?') ? '&' : '?'}per_page=100&page=${page}`,
     );
     if (stop) return { stop, error };
     if (error) throw error;
@@ -229,9 +245,15 @@ export async function pruneCaches(
   const open = listed.stop
     ? listed
     : await listAll(send, `repos/${repo}/pulls?state=open`);
-  const listStop = listed.stop ?? open.stop;
+  // Read after the caches, so a branch made meanwhile is in it; skipped when
+  // no cache belongs to a side branch.
+  const heads =
+    !listed.stop && !open.stop && listed.all.some((c) => sideBranch(c.ref))
+      ? await listAll(send, `repos/${repo}/branches`)
+      : {};
+  const listStop = listed.stop ?? open.stop ?? heads.stop;
   if (listStop) {
-    const error = listed.error ?? open.error;
+    const error = listed.error ?? open.error ?? heads.error;
     if (error) warn(`Could not list: ${error.message}`);
     log(
       `Stopped at ${stopReason(listStop)} after ${requests} requests while listing; nothing was deleted, the next run lists again.`,
@@ -240,7 +262,10 @@ export async function pruneCaches(
   }
   const caches = [...new Map(listed.all.map((c) => [c.id, c])).values()];
   const openPrs = new Set(open.all.map((pr) => String(pr.number)));
-  const doomed = planPrune(caches, { now, openPrs });
+  const branches = heads.all && new Set(heads.all.map((b) => b.name));
+  if (branches && !branches.has('main'))
+    throw new Error('Branch listing without main: nothing was deleted.');
+  const doomed = planPrune(caches, { now, openPrs, branches });
   const outcome = new Map();
   let stopped = null;
   for (const { cache, reason } of doomed) {

@@ -218,9 +218,9 @@ function makeAppendEvents(): readonly IGameEvent[] {
   ];
 }
 
-async function settlePersistenceRejection(): Promise<void> {
-  await Promise.resolve();
-  await Promise.resolve();
+/** Lets a save run its promise steps, the fetch of the log among them. */
+async function settlePersistence(): Promise<void> {
+  for (let step = 0; step < 20; step += 1) await Promise.resolve();
 }
 
 function buildTwentyEventSession(): IGameSession {
@@ -340,9 +340,10 @@ describe('InteractiveSession match log persistence wiring', () => {
     interactiveSession.concede(GameSide.Player);
     const ended = interactiveSession.getSession().events.at(-1)!;
     expect(ended.type).toBe(GameEventType.GameEnded);
+    await settlePersistence();
     expect(matchLogStorage.markMatchCompleted).not.toHaveBeenCalled();
     finish();
-    await settlePersistenceRejection();
+    await settlePersistence();
     expect(matchLogStorage.markMatchCompleted).toHaveBeenCalledWith(
       matchId,
       ended.timestamp,
@@ -355,7 +356,7 @@ describe('InteractiveSession match log persistence wiring', () => {
     );
     const interactiveSession = makeInteractiveSession();
     interactiveSession.concede(GameSide.Player);
-    await settlePersistenceRejection();
+    await settlePersistence();
     expect(matchLogStorage.markMatchCompleted).not.toHaveBeenCalled();
     expect(interactiveSession.hasMatchLogDiverged()).toBe(true);
   });
@@ -367,8 +368,8 @@ describe('InteractiveSession match log persistence wiring', () => {
     );
     const interactiveSession = makeInteractiveSession();
     interactiveSession.abortMatch();
-    await settlePersistenceRejection();
-    await settlePersistenceRejection();
+    await settlePersistence();
+    await settlePersistence();
     expect(interactiveSession.getSession().events.at(-1)?.type).toBe(
       GameEventType.GameEnded,
     );
@@ -382,7 +383,7 @@ describe('InteractiveSession match log persistence wiring', () => {
   it('does not mark completion for an ordinary event', async () => {
     const interactiveSession = makeInteractiveSession();
     interactiveSession.advancePhase();
-    await settlePersistenceRejection();
+    await settlePersistence();
     expect(matchLogStorage.markMatchCompleted).not.toHaveBeenCalled();
   });
 
@@ -408,8 +409,9 @@ describe('InteractiveSession match log persistence wiring', () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-10-01T00:00:00.000Z'));
     try {
       interactiveSession.concede(GameSide.Player);
+      await settlePersistence();
       await storage.flushPendingWrites();
-      await settlePersistenceRejection();
+      await settlePersistence();
       expect(await storage.getMatchMetadata(launch.id)).toEqual(
         expect.objectContaining({
           status: 'completed',
@@ -442,6 +444,7 @@ describe('InteractiveSession match log persistence wiring', () => {
     );
 
     interactiveSession.advancePhase();
+    await settlePersistence();
     await storage.flushPendingWrites();
 
     const liveSession = interactiveSession.getSession();
@@ -454,7 +457,7 @@ describe('InteractiveSession match log persistence wiring', () => {
     storage.close();
   });
 
-  it('persists five successful in-memory appends to match log storage by match id and sequence', () => {
+  it('persists five successful in-memory appends to match log storage by match id and sequence', async () => {
     const records: { matchId: string; sequence: number }[] = [];
     mockAppendMatchEvent.mockImplementation(
       async (matchId: string, event: IGameEvent) => {
@@ -472,6 +475,7 @@ describe('InteractiveSession match log persistence wiring', () => {
     for (const event of makeAppendEvents()) {
       harness.appendEvent(event);
     }
+    await settlePersistence();
 
     expect(harness.session.events).toHaveLength(6);
     expect(records).toEqual(
@@ -484,7 +488,7 @@ describe('InteractiveSession match log persistence wiring', () => {
 
   it.each(['truncated', 'rewritten'] as const)(
     'rejects a %s same-match history before it can corrupt the persisted suffix',
-    (replacement) => {
+    async (replacement) => {
       const harness = makeAppendHarness();
       const previous = harness.session;
       const events =
@@ -500,6 +504,7 @@ describe('InteractiveSession match log persistence wiring', () => {
       harness.runtimeContext.setSession({ ...previous, events });
       const [nextEvent] = makeAppendEvents();
       harness.appendEvent({ ...nextEvent, sequence: events.length });
+      await settlePersistence();
 
       expect(mockAppendMatchEvent).not.toHaveBeenCalled();
       expect(harness.hasMatchLogDiverged()).toBe(true);
@@ -516,9 +521,14 @@ describe('InteractiveSession match log persistence wiring', () => {
     const harness = makeAppendHarness();
     const [event] = makeAppendEvents();
 
-    harness.appendEvent(event);
-    await settlePersistenceRejection();
+    expect(harness.hasMatchLogDiverged()).toBe(false);
+    expect(harness.isMatchLogHealthy()).toBe(true);
 
+    harness.appendEvent(event);
+    await settlePersistence();
+
+    expect(harness.hasMatchLogDiverged()).toBe(true);
+    expect(harness.isMatchLogHealthy()).toBe(false);
     expect(harness.session.events).toContain(event);
     expect(consoleErrorSpy).toHaveBeenCalledWith(
       MATCH_LOG_DIVERGENCE_MESSAGE,
@@ -528,25 +538,5 @@ describe('InteractiveSession match log persistence wiring', () => {
       message: MATCH_LOG_DIVERGENCE_MESSAGE,
       variant: 'error',
     });
-  });
-
-  it('marks the session match log diverged when persistence rejects', async () => {
-    const error = new Error('IndexedDB write failed');
-    mockAppendMatchEvent.mockRejectedValueOnce(error);
-    const harness = makeAppendHarness();
-    const [event] = makeAppendEvents();
-
-    expect(harness.hasMatchLogDiverged()).toBe(false);
-    expect(harness.isMatchLogHealthy()).toBe(true);
-
-    harness.appendEvent(event);
-    await settlePersistenceRejection();
-
-    expect(harness.hasMatchLogDiverged()).toBe(true);
-    expect(harness.isMatchLogHealthy()).toBe(false);
-    expect(consoleErrorSpy).toHaveBeenCalledWith(
-      MATCH_LOG_DIVERGENCE_MESSAGE,
-      error,
-    );
   });
 });

@@ -7,21 +7,14 @@ import type {
   IHexTerrain,
   MapProjectionMode,
 } from '@/types/gameplay';
-import type {
-  ITacticalMapProjectionSourceReference,
-  ITacticalMapCombatLosBlockerReference,
-  TacticalMapCombatProjectionStatus,
-  TacticalMapHexProjectionIntent,
-  TacticalMapHexProjectionStatus,
-  TacticalMapMovementHazardProjectionStatus,
-  TacticalMapMovementCostProjectionStatus,
-  TacticalMapMovementProjectionStatus,
-} from '@/utils/gameplay/tacticalMapProjection';
+import type { ITacticalMapCombatLosBlockerReference } from '@/utils/gameplay/tacticalMapProjection';
 
 import { TERRAIN_GRID_STROKE } from '@/components/gameplay/terrain/TerrainArtLayer.layers';
 import { HEX_COLORS } from '@/constants/hexMap';
 import { MovementType } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+
+import type { HexTacticalProjectionProps } from './HexCell.overlayAttributes';
 
 import { TabletopTile } from '../tabletop/TabletopTile';
 import { HexCellBadgeStack } from './HexCell.badgeStack';
@@ -91,19 +84,17 @@ function hasRenderableIsometricOccluder(
   );
 }
 
-export interface HexCellProps {
+export interface HexCellProps extends HexTacticalProjectionProps {
   hex: IHexCoordinate;
   terrain?: IHexTerrain;
   /**
-   * Per `add-terrain-rendering` tasks 4-5: the terrain art layer
-   * needs access to neighbor elevations to render contour edges and
-   * to keep the visual-key lookup consistent with the parent map.
-   * `HexMapDisplay` already maintains this Map; `HexCell` threads it
-   * through to `TerrainArtLayer` without re-deriving it per cell.
+   * The terrain art layer needs access to neighbor elevations to render contour
+   * edges and to keep the visual-key lookup consistent with the parent map.
+   * `HexMapDisplay` already maintains this Map; `HexCell` threads it through to
+   * `TerrainArtLayer` without re-deriving it per cell.
    *
-   * Optional: when omitted (legacy / test callers), the cell renders
-   * without terrain art — the flat polygon stands alone exactly like
-   * the Phase 1 MVP.
+   * Optional: when omitted, the cell renders without terrain art, as a
+   * flat polygon.
    */
   terrainLookup?: ReadonlyMap<string, IHexTerrain>;
   isSelected: boolean;
@@ -115,47 +106,30 @@ export interface HexCellProps {
   isInAttackRange: boolean;
   isInPath: boolean;
   pathIndex?: number;
-  tacticalProjectionIntent?: TacticalMapHexProjectionIntent;
-  tacticalProjectionStatus?: TacticalMapHexProjectionStatus;
-  tacticalProjectionMovementStatus?: TacticalMapMovementProjectionStatus;
-  tacticalProjectionMovementCostStatus?: TacticalMapMovementCostProjectionStatus;
-  tacticalProjectionMovementCostReasons?: readonly string[];
-  tacticalProjectionMovementHazardStatus?: TacticalMapMovementHazardProjectionStatus;
-  tacticalProjectionMovementHazardReasons?: readonly string[];
-  tacticalProjectionCombatStatus?: TacticalMapCombatProjectionStatus;
-  tacticalProjectionBlockedReasons?: readonly string[];
-  tacticalProjectionSourceReferences?: readonly ITacticalMapProjectionSourceReference[];
-  tacticalProjectionExplanation?: string;
   isometricOccluderInfo?: IsometricTerrainOccluderInfo;
   showCoordinate: boolean;
   showElevationBadge?: boolean;
   elevationOrigin?: number;
   projectionMode?: MapProjectionMode;
   /**
-   * Per `add-movement-phase-ui` § 4.3: when the user hovers a
-   * reachable hex the destination tile shows the cumulative MP cost
-   * in a readable badge. We pass the MP cost explicitly (rather than
-   * lifting it off `movementInfo`) because the path-preview feature
-   * must display the number even when the hovered tile is the path
+   * When the user hovers a reachable hex the destination tile shows the
+   * cumulative MP cost in a readable badge. We pass the MP cost explicitly
+   * (rather than lifting it off `movementInfo`) because the path-preview
+   * feature must display the number even when the hovered tile is the path
    * terminus with pathHighlight overlay.
    */
   hoverMpCost?: number;
   /**
-   * Per § 4.4 / spec delta "Hover unreachable hex shows tooltip":
-   * when the user hovers a hex outside the reachable set we surface
-   * the canonical `"Unreachable"` tooltip. The cell itself doesn't
-   * render the tooltip DOM — the parent `HexMapDisplay` renders a
-   * shared tooltip layer — but we mark the cell with
-   * `data-unreachable` so the tooltip layer can key off it.
+   * True while the user hovers this hex and it is outside the reachable
+   * set. The cell only marks itself with `data-unreachable`; the parent
+   * `HexMapDisplay` renders the "Unreachable" tooltip.
    */
   isUnreachableHover?: boolean;
   /**
-   * Audit 2026-06-09 G (W5.1a): the click/hover callbacks receive the
-   * cell's own `hex` so the parent can pass ONE referentially stable
-   * handler to every cell. The previous `() => void` contract forced
-   * `renderHexCell` to allocate fresh per-hex arrow closures each
-   * render, which defeated this component's `React.memo` on every
-   * camera pan/zoom event.
+   * The click/hover callbacks receive the cell's own `hex` so the parent
+   * can pass ONE referentially stable handler to every cell. Fresh per-hex
+   * closures would defeat this component's `React.memo` on every camera
+   * pan/zoom event.
    */
   onClick: (hex: IHexCoordinate) => void;
   onMouseEnter: (hex: IHexCoordinate) => void;
@@ -260,13 +234,11 @@ export const HexCell = React.memo(function HexCell({
     : '';
 
   /*
-   * Per `add-terrain-rendering` task 5: the terrain art layer
-   * renders BENEATH the hex polygon. When art is present the
-   * polygon fill becomes transparent so the art shows through, but
-   * the polygon keeps its grid stroke AND stays the primary
-   * hit-test target (pointer events fire on the polygon via the
-   * enclosing <g>). When `terrainLookup` is absent we fall back to
-   * the Phase 1 MVP flat color.
+   * The terrain art layer renders BENEATH the hex polygon. When art is present
+   * the polygon fill becomes transparent so the art shows through, but the
+   * polygon keeps its grid stroke AND stays the primary hit-test target
+   * (pointer events fire on the polygon via the enclosing <g>). When
+   * `terrainLookup` is absent we fall back to a flat terrain color.
    */
   const hasTerrainArt = Boolean(terrainLookup);
   const polygonFill = hasTerrainArt ? 'transparent' : terrainFill;
@@ -283,7 +255,6 @@ export const HexCell = React.memo(function HexCell({
     elevationLabel,
     elevationStackMetrics,
     hex,
-    isInPath,
     isIsometricOccluder,
     isUnreachableHover,
     movementInfo,
@@ -313,7 +284,7 @@ export const HexCell = React.memo(function HexCell({
     <g
       // Arrow wrappers here are BELOW the memo boundary, so they are
       // re-created only when this cell genuinely re-renders — the
-      // parent's handler props stay referentially stable (W5.1a).
+      // parent's handler props stay referentially stable.
       onClick={() => onClick(hex)}
       onMouseEnter={() => onMouseEnter(hex)}
       onMouseLeave={onMouseLeave}

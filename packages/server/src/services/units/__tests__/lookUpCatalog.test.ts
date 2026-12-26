@@ -26,14 +26,28 @@ afterEach(() => {
   resetSQLiteService();
 });
 
+// Published units, those with a Battle Value, and one of them with its value.
 const SHIPPED = {
-  gunemplacements: [1035, UnitType.GUN_EMPLACEMENT],
-  buildings: [106, UnitType.BUILDING],
-  handheld: [32, UnitType.HANDHELD_WEAPON],
+  gunemplacements: [
+    1035,
+    UnitType.GUN_EMPLACEMENT,
+    1022,
+    'calliope-turret-2800-is-level-3',
+    204,
+  ],
+  buildings: [
+    106,
+    UnitType.BUILDING,
+    92,
+    'medium-missile-gun-emplacement-3039-fusion',
+    280,
+  ],
+  handheld: [32, UnitType.HANDHELD_WEAPON, 29, 'mml-weapon', 107],
 } as const;
 
 describe.each(UNIT_FAMILIES.filter(isLookUpOnlyFamily))('%s', (family) => {
-  const [count, unitType] = SHIPPED[family as keyof typeof SHIPPED];
+  const [count, unitType, valued, sample, sampleBV] =
+    SHIPPED[family as keyof typeof SHIPPED];
 
   it('lists every published one, and only when asked', () => {
     const units = catalog.getIndexSync({ family, strict: true });
@@ -47,13 +61,11 @@ describe.each(UNIT_FAMILIES.filter(isLookUpOnlyFamily))('%s', (family) => {
     ).toBe(false);
   });
 
-  it('answers the list with no Battle Value and without opening its files', async () => {
-    const service = new NodeCanonicalUnitService();
-    const open = jest.spyOn(service, 'getByIdSync');
-    const units = await service.getIndexWithBV({ family });
+  it('answers the list with a Battle Value for each unit whose items all have one', async () => {
+    const units = await catalog.getIndexWithBV({ family });
     expect(units).toHaveLength(count);
-    expect(units.every(({ bv }) => bv === undefined)).toBe(true);
-    expect(open).not.toHaveBeenCalled();
+    expect(units.filter(({ bv }) => bv !== undefined)).toHaveLength(valued);
+    expect(units.find(({ id }) => id === sample)?.bv).toBe(sampleBV);
   });
 
   it('opens every one by its id', () => {

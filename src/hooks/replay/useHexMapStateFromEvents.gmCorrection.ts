@@ -4,12 +4,14 @@ import {
   TokenUnitType,
 } from '@/types/gameplay';
 
-import type { UnitAccumulator } from './useHexMapStateFromEvents.tokens';
-
 import {
   applyDamageAppliedToPips,
   applyLocationDestroyedToPips,
 } from './useHexMapStateFromEvents.pips';
+import {
+  correctTroopers,
+  type UnitAccumulator,
+} from './useHexMapStateFromEvents.tokens';
 
 /**
  * Sets the pip of a corrected location, which may improve it. The token holds
@@ -22,7 +24,10 @@ function setCorrectedPip(
     location,
     armor,
     structure,
-  }: Extract<IGmCorrectionAppliedPayload, { family: 'damage' }>,
+  }: Pick<
+    Extract<IGmCorrectionAppliedPayload, { family: 'damage' }>,
+    'location' | 'armor' | 'structure'
+  >,
 ): void {
   // An otherwise empty pip state holding only this location names its pip.
   const marked = applyLocationDestroyedToPips(
@@ -34,19 +39,22 @@ function setCorrectedPip(
     ([, state]) => state === 'destroyed',
   )?.[0];
   if (!pip) return;
-  const corrected = applyDamageAppliedToPips(
-    undefined,
-    acc.mechArchetype,
-    {
-      unitId: acc.unitId,
-      location,
-      damage: 1,
-      armorRemaining: armor,
-      structureRemaining: structure,
-      locationDestroyed: false,
-    },
-    acc.initialStructureByCode,
-  );
+  const corrected =
+    structure === 0
+      ? marked
+      : applyDamageAppliedToPips(
+          undefined,
+          acc.mechArchetype,
+          {
+            unitId: acc.unitId,
+            location,
+            damage: 1,
+            armorRemaining: armor,
+            structureRemaining: structure,
+            locationDestroyed: false,
+          },
+          acc.initialStructureByCode,
+        );
   if (!corrected) return;
   const value = Object.entries(corrected.locations).find(
     ([name]) => name === pip,
@@ -60,7 +68,8 @@ function setCorrectedPip(
 
 /**
  * Puts the values of a GM correction on the replayed unit's token. A token
- * shows nothing of initiative or objectives, and a rescued unit's is removed.
+ * shows nothing of ammunition, initiative or objectives, and a rescued unit's
+ * is removed.
  */
 export function applyGmCorrectionToToken(
   event: IGameEvent,
@@ -77,10 +86,20 @@ export function applyGmCorrectionToToken(
   } else if (payload.family === 'position-facing') {
     acc.position = payload.position;
     acc.facing = payload.facing;
-  } else if (
-    payload.family === 'damage' &&
-    acc.unitType === TokenUnitType.Mech
-  ) {
-    setCorrectedPip(acc, payload);
+  } else if (acc.unitType === TokenUnitType.Mech) {
+    if (payload.family === 'damage') setCorrectedPip(acc, payload);
+    if (payload.family === 'attack')
+      // The list is absent where hidden information cut it.
+      for (const change of payload.changes ?? []) setCorrectedPip(acc, change);
+  } else {
+    // Of the other kinds, a token shows only how many troopers are left.
+    const changes =
+      payload.family === 'damage'
+        ? [payload]
+        : payload.family === 'attack'
+          ? (payload.changes ?? [])
+          : [];
+    for (const { location, structure } of changes)
+      if (location !== undefined) correctTroopers(acc, location, structure);
   }
 }

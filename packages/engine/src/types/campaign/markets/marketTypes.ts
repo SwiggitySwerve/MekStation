@@ -14,10 +14,6 @@
 
 import type { CampaignPersonnelRole } from '../enums/CampaignPersonnelRole';
 
-// =============================================================================
-// Unit Market Enums
-// =============================================================================
-
 /**
  * Rarity levels for unit market offers.
  *
@@ -79,10 +75,6 @@ export const MARKET_TYPE_QUALITY: Record<UnitMarketType, string> = {
   [UnitMarketType.CIVILIAN]: 'F',
 };
 
-// =============================================================================
-// Personnel Market Enums
-// =============================================================================
-
 /**
  * Personnel market generation styles.
  *
@@ -107,10 +99,6 @@ export enum MarketExperienceLevel {
   VETERAN = 'veteran',
   ELITE = 'elite',
 }
-
-// =============================================================================
-// Unit Market Offer Interface
-// =============================================================================
 
 /**
  * A unit available for purchase on the unit market.
@@ -166,10 +154,6 @@ export interface IUnitDelivery {
   readonly arrivesOn: string;
 }
 
-// =============================================================================
-// Personnel Market Offer Interface
-// =============================================================================
-
 /**
  * A person available for hire on the personnel market.
  *
@@ -197,54 +181,4 @@ export interface IPersonnelMarketOffer {
 
   /** ISO date string when this offer expires */
   readonly expirationDate: string;
-}
-
-// =============================================================================
-// Type Guards
-// =============================================================================
-
-/**
- * Type guard for UnitMarketRarity values.
- */
-export function isUnitMarketRarity(value: unknown): value is UnitMarketRarity {
-  return (
-    typeof value === 'string' &&
-    Object.values(UnitMarketRarity).includes(value as UnitMarketRarity)
-  );
-}
-
-/**
- * Type guard for UnitMarketType values.
- */
-export function isUnitMarketType(value: unknown): value is UnitMarketType {
-  return (
-    typeof value === 'string' &&
-    Object.values(UnitMarketType).includes(value as UnitMarketType)
-  );
-}
-
-/**
- * Type guard for PersonnelMarketStyle values.
- */
-export function isPersonnelMarketStyle(
-  value: unknown,
-): value is PersonnelMarketStyle {
-  return (
-    typeof value === 'string' &&
-    Object.values(PersonnelMarketStyle).includes(value as PersonnelMarketStyle)
-  );
-}
-
-/**
- * Type guard for MarketExperienceLevel values.
- */
-export function isMarketExperienceLevel(
-  value: unknown,
-): value is MarketExperienceLevel {
-  return (
-    typeof value === 'string' &&
-    Object.values(MarketExperienceLevel).includes(
-      value as MarketExperienceLevel,
-    )
-  );
 }

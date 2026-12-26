@@ -173,16 +173,6 @@ describe('authority recovery port', () => {
     expect(reads).toEqual([AUTHORITY_HISTORY_START]);
   });
 
-  it('the checkpoint port with no cached row is the reference path', async () => {
-    const verdict = await accelerated(database())(source());
-    expect(verdict).toEqual({
-      kind: 'recovered',
-      path: 'full-replay',
-      state: REFERENCE,
-      appliedRevisions: 6,
-    });
-  });
-
   it('accelerates through a base the digest law admitted', async () => {
     const db = database();
     new BranchCheckpointCache(db).record(

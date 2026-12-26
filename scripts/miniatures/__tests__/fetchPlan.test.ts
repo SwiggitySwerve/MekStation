@@ -186,19 +186,20 @@ describe('pin and index contract', () => {
     );
   });
 
-  it('decodes a bundle to exactly its recorded raw size, and no further', () => {
+  it('decodes a bundle to exactly its recorded raw size, and no further', async () => {
     const raw = Buffer.from('raw member bytes '.repeat(40));
     const data = brotliCompressSync(raw);
-    expect(decodeBundle('b.bin.br', data, raw.length).equals(raw)).toBe(true);
-    expect(() => decodeBundle('b.bin.br', data, raw.length + 1)).toThrow(
-      /b\.bin\.br.*decodes to/,
-    );
-    expect(() => decodeBundle('b.bin.br', data, raw.length - 1)).toThrow(
-      /b\.bin\.br/,
-    );
-    expect(() =>
+    const decoded = await decodeBundle('b.bin.br', data, raw.length);
+    expect(decoded.equals(raw)).toBe(true);
+    await expect(
+      decodeBundle('b.bin.br', data, raw.length + 1),
+    ).rejects.toThrow(/b\.bin\.br.*decodes to/);
+    await expect(
+      decodeBundle('b.bin.br', data, raw.length - 1),
+    ).rejects.toThrow(/b\.bin\.br/);
+    await expect(
       decodeBundle('b.bin.br', Buffer.from('not brotli'), raw.length),
-    ).toThrow(/b\.bin\.br/);
+    ).rejects.toThrow(/b\.bin\.br/);
   });
 });
 
@@ -327,14 +328,14 @@ describe('bundles implied by the manifests', () => {
     );
   });
 
-  it('cuts a bundle into members and checks each against the manifest', () => {
+  it('cuts a bundle into members and checks each against the manifest', async () => {
     writePack(fixture);
     const index = parseIndex(readJson(join(fixture.pack, 'index.json')));
     const plan = planFetch(manifests, { bodies: null, thumbnails: false });
     const entries = checkIndex(index, manifests, plan);
     const bundle = plan.bundles[0];
     const data = readFileSync(join(fixture.pack, bundle.name));
-    const files = openBundle(bundle, entries.get(bundle.name)!, data);
+    const files = await openBundle(bundle, entries.get(bundle.name)!, data);
     expect(files.map((f) => f.path)).toEqual(
       fixture.bundles[0].files.map((f) => f.path),
     );
@@ -344,19 +345,19 @@ describe('bundles implied by the manifests', () => {
 
     const flipped = Buffer.from(data);
     flipped[5] ^= 1;
-    expect(() =>
+    await expect(
       openBundle(bundle, entries.get(bundle.name)!, flipped),
-    ).toThrow(/gallery\.alpha-a1\.bin\.br/);
-    expect(() =>
+    ).rejects.toThrow(/gallery\.alpha-a1\.bin\.br/);
+    await expect(
       openBundle(
         bundle,
         entries.get(bundle.name)!,
         data.subarray(0, data.length - 1),
       ),
-    ).toThrow(/gallery\.alpha-a1\.bin\.br/);
+    ).rejects.toThrow(/gallery\.alpha-a1\.bin\.br/);
   });
 
-  it('checks every member even when the bundle hash agrees with tampered bytes', () => {
+  it('checks every member even when the bundle hash agrees with tampered bytes', async () => {
     writePack(fixture, {
       rewrite: (name, data) => {
         if (name !== 'thumbnails.bin.br') return data;
@@ -369,9 +370,9 @@ describe('bundles implied by the manifests', () => {
     const plan = planFetch(manifests, { bodies: null, thumbnails: true });
     const entries = checkIndex(index, manifests, plan);
     const data = readFileSync(join(fixture.pack, 'thumbnails.bin.br'));
-    expect(() =>
+    await expect(
       openBundle(plan.bundles[0], entries.get('thumbnails.bin.br')!, data),
-    ).toThrow(/miniature-mounts\/trial-bravo-z\.webp/);
+    ).rejects.toThrow(/miniature-mounts\/trial-bravo-z\.webp/);
   });
 });
 
@@ -420,18 +421,18 @@ describe('command line', () => {
 });
 
 describe('committed manifests', () => {
-  it('plan 173 gallery bundles, 3 mount bundles and the thumbnails for all 1,956 files', () => {
+  it('plan 174 gallery bundles, 3 mount bundles and the thumbnails for all 1,959 files', () => {
     const manifests = manifestsAt('public');
     const plan = planFetch(manifests, { bodies: null, thumbnails: false });
     const names = plan.bundles.map((b) => b.name);
-    expect(names.filter((n) => n.startsWith('gallery.'))).toHaveLength(173);
+    expect(names.filter((n) => n.startsWith('gallery.'))).toHaveLength(174);
     expect(names.filter((n) => n.startsWith('mounts.'))).toEqual([
       'mounts.panther-alley-cat-1.bin.br',
       'mounts.wasp-wsp-1l.bin.br',
       'mounts.catapult-cplt-c1.bin.br',
     ]);
     expect(names[names.length - 1]).toBe('thumbnails.bin.br');
-    expect(names).toHaveLength(177);
+    expect(names).toHaveLength(178);
 
     const gallery = readJson('public/miniatures/manifest.json') as {
       bodies: {
@@ -454,7 +455,7 @@ describe('committed manifests', () => {
       for (const m of body.models) add('miniatures', m);
     for (const m of mounts.models) add('miniature-mounts', m);
     const members = plan.bundles.flatMap((b) => b.files.map((f) => f.path));
-    expect(described).toHaveLength(1956);
+    expect(described).toHaveLength(1959);
     expect(new Set(members).size).toBe(members.length);
     expect([...members].sort()).toEqual([...described].sort());
   });

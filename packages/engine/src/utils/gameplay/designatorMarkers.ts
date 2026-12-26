@@ -13,7 +13,10 @@ import type {
 } from '@/types/gameplay';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
+
 import { findAvailableAmmoBin } from './ammoTracking/state';
+import { hasActiveCommander } from './crewSeats';
 import {
   electronicWarfareFromUnits,
   getECMProtectedFlag,
@@ -32,6 +35,7 @@ import {
   isNarcCompatibleMissileWeapon,
   isTAG,
 } from './specialWeaponMechanics';
+import { getUnitOperability } from './unitOperability';
 import { weaponTypeText } from './weaponTypeText';
 
 interface IMarkingWeapon {
@@ -47,16 +51,39 @@ export function isTagDesignatorWeapon(weapon: IMarkingWeapon): boolean {
 }
 
 /**
+ * Whether this is an enemy of `side`, still on the field, that a TAG of `side`
+ * marked this turn: what homing rounds and laser-guided bombs follow.
+ * Semi-guided rounds follow anyone's TAG (ComputeTargetToHitMods.java:259).
+ */
+export function isMarkedFor(
+  unit: IUnitGameState,
+  side: IUnitGameState['side'] | undefined,
+): boolean {
+  return (
+    side !== undefined &&
+    unit.taggedBy?.includes(side) === true &&
+    unit.side !== side &&
+    getUnitOperability(unit).onField
+  );
+}
+
+/**
  * Whether spotting costs this unit its +1 to hit. Not when it fired TAG this
- * turn, or fires one in `volley` (ComputeAttackerToHitMods.java:214-218,
+ * turn, or fires one in `volley`, nor while a command console's second crew
+ * member does the spotting (ComputeAttackerToHitMods.java:214-218,
  * PhysicalAttackAction.java:253-254).
  */
 export function paysForSpotting(
-  unit: Pick<IUnitGameState, 'isSpotting' | 'firedTag'>,
+  unit: Pick<
+    IUnitGameState,
+    'isSpotting' | 'firedTag' | 'crewType' | 'crewSeats'
+  >,
   volley: readonly IMarkingWeapon[] = [],
 ): boolean | undefined {
   return (
-    unit.isSpotting && !(unit.firedTag || volley.some(isTagDesignatorWeapon))
+    unit.isSpotting &&
+    !hasActiveCommander(unit) &&
+    !(unit.firedTag || volley.some(isTagDesignatorWeapon))
   );
 }
 
@@ -509,16 +536,13 @@ export function boardNarcPodModifiers(
   const guided = {
     attackerTeamId: attacker.side,
     targetEcmProtected: getECMProtectedFlag(
-      attacker.position,
-      attacker.side,
-      attackerId,
       target.position,
       target.side,
-      targetId,
+      attacker.side,
       electronicWarfareFromUnits(units),
     ),
     weapon,
-    ammoState: attacker.ammoState,
+    ammoState: usableAmmo(attacker),
   };
   return [
     ...own,

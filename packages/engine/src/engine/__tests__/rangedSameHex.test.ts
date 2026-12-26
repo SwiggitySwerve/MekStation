@@ -17,6 +17,7 @@ import {
   RangeBracket,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { deriveSharedCombatRangeHexes } from '@/utils/gameplay/combatProjection.shared';
 import { combatProjectionStateInputs } from '@/utils/gameplay/combatProjection.state';
 import { roll2d6 } from '@/utils/gameplay/diceTypes';
@@ -33,7 +34,6 @@ import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
 import blackWolf from '../../../../../public/data/units/battlearmor/Black Wolf Battle Armor [Heavy Mortar](Sqd4).json';
 import { applyInteractiveSessionAttack } from '../InteractiveSession.actions.attack';
-import { deriveCommittedAttackProjection } from '../InteractiveSession.actions.attackProjection';
 import {
   buildWeaponAttackSession,
   makeGrid,
@@ -103,7 +103,7 @@ function inputFor(session: IGameSession, weapons: readonly IWeapon[]) {
 
 function project(session: IGameSession, weapons: readonly IWeapon[]) {
   const input = inputFor(session, weapons);
-  return deriveCommittedAttackProjection({
+  return projectCommittedAttack({
     input,
     weaponAttacks: buildWeaponAttacks(input.weaponIds, weapons),
     targetHex: hex,
@@ -519,15 +519,16 @@ it('charges an adapted Black Wolf its minimum range instead of a platoon discoun
       },
     ],
   });
-  expect(project(session, [mortar])?.toHitNumber).toBe(7);
-  expect(forecast(session, mortar)).toBe(7);
+  // The minimum range, and +3 for a mortar on direct fire.
+  expect(project(session, [mortar])?.toHitNumber).toBe(10);
+  expect(forecast(session, mortar)).toBe(10);
   for (const path of [
     'interactive',
     'gridless',
     'complete',
     'runner',
   ] as const) {
-    expect(declaredBy(path, session, mortar).toHitNumber).toBe(7);
+    expect(declaredBy(path, session, mortar).toHitNumber).toBe(10);
   }
 });
 

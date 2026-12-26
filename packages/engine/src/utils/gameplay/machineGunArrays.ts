@@ -14,6 +14,7 @@ import {
   linkMachineGunArrayBVWeapons,
   type IMachineGunArrayBVWeapon,
 } from '@/utils/construction/equipmentBV/weaponLinks';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 
 import {
   getTotalAmmo,
@@ -46,11 +47,12 @@ interface IArrayMount extends ILiveWeaponCandidate {
 
 /**
  * Link each array to the guns it fires: up to four of its caliber in its own
- * location, following the critical slots (MekFileParser.java:894-945).
+ * location, following the critical slots (MekFileParser.java:894-945). The
+ * slots are only asked for when the unit has an array.
  */
 export function linkMachineGunArrays(
   weapons: readonly IWeapon[],
-  weaponIdsBySlot: WeaponIdsBySlot = new Map(),
+  weaponIdsBySlot: () => WeaponIdsBySlot = () => new Map(),
 ): readonly IWeapon[] {
   if (!weapons.some((weapon) => ARRAY.test(weapon.name))) return weapons;
   const mounts = new Map(
@@ -59,7 +61,7 @@ export function linkMachineGunArrays(
   linkMachineGunArrayBVWeapons(
     [...mounts.values()],
     new Map(
-      [...weaponIdsBySlot].map(([location, ids]) => [
+      [...weaponIdsBySlot()].map(([location, ids]) => [
         location,
         ids.map((id) => (id === undefined ? undefined : mounts.get(id))),
       ]),
@@ -120,9 +122,10 @@ export function workingMachineGunArray<T extends IArrayMount>(
     const live = getLiveWeaponLegality(gun, unit, { roster });
     return live.legal || live.cause === 'linked_to_array';
   }).length;
+  const ammoState = usableAmmo(unit);
   const rounds =
-    unit?.ammoState && hasBinFor(unit.ammoState, [weapon.name])
-      ? getTotalAmmo(unit.ammoState, weapon.name)
+    ammoState && hasBinFor(ammoState, [weapon.name])
+      ? getTotalAmmo(ammoState, weapon.name)
       : working;
   const guns = Math.min(working, rounds);
   return guns > 0 ? withGunCount(weapon, guns) : weapon;

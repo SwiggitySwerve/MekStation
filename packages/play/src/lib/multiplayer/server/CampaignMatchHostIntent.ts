@@ -1,5 +1,5 @@
 /**
- * Shared Campaign State — campaign intent validation (CO1).
+ * Shared Campaign State — campaign intent validation.
  *
  * The pure validate-and-derive core of the `CampaignMatchHost`. Given a
  * structurally-valid `ICampaignIntent` and the host's current
@@ -15,7 +15,7 @@
  * This function is the campaign analogue of the combat engine's
  * intent-acceptance step. It is PURE — it never mutates the state, never
  * touches the log, never broadcasts. The host orchestrates the commit +
- * broadcast around it (design D4 steps 4-6). Keeping the validation
+ * broadcast around it. Keeping the validation
  * pure makes the spec scenario "an over-balance spend mutates nothing"
  * structurally true: a rejected intent simply never produces an event.
  */
@@ -100,6 +100,8 @@ export interface IAuthoritativeContractOffer {
   readonly employerFactionId: string;
   /** The offer is in the market's `declinedOfferIds`. */
   readonly declined: boolean;
+  /** What the employer pays at signing for the journey, if anything. */
+  readonly journeyPay?: number;
   /** The contract's end date, when it has one. */
   readonly endDate?: string;
   /** The authority's campaign date; required to judge a dated offer. */
@@ -167,7 +169,7 @@ function event<T extends CampaignEventType>(
  * Validate one campaign intent against the host's authoritative state
  * and, on success, derive the resulting unsequenced event(s).
  *
- * Per design D4 step 3, this is where the balance / standing / salvage
+ * This is where the balance / standing / salvage
  * checks live — and per the spec scenario "Stale-mirror intent is
  * validated against host state", the checks always run against the
  * `state` passed in (the host's CURRENT authoritative state), never
@@ -210,7 +212,7 @@ export function validateCampaignIntent(
   switch (intent.kind) {
     case 'SpendFunds': {
       const { amount, reason } = intent.payload;
-      // Ledger invariant: the balance never goes negative (design D1).
+      // Ledger invariant: the balance never goes negative.
       if (amount > state.balance) {
         return reject('insufficient-funds');
       }
@@ -315,7 +317,18 @@ export function validateCampaignIntent(
       };
       return {
         ok: true,
-        events: [mk('ContractAccepted', { contract })],
+        events: [
+          mk('ContractAccepted', { contract }),
+          ...(offer.journeyPay
+            ? [
+                mk('FundsChanged', {
+                  delta: offer.journeyPay,
+                  reason: `Journey money at the signing of ${offer.name}`,
+                  balance: state.balance + offer.journeyPay,
+                }),
+              ]
+            : []),
+        ],
       };
     }
 

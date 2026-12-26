@@ -38,10 +38,13 @@ import {
   SCENARIO_TEMPLATES,
   type ScenarioTemplateType,
 } from '@/types/encounter';
+import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
+import { importedBoardError } from '@/utils/gameplay/importedBoard';
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { createMinimalGrid } from '@/utils/gameplay/sessionTerrain';
 import { generateUUID } from '@/utils/uuid';
 
@@ -49,6 +52,7 @@ import { getForceRepository } from '../forces/ForceRepository';
 import { getPilotService } from '../pilots/PilotService';
 import {
   hydrateEncounter,
+  hydrateEncounters,
   resetOrphanWarnDedup,
   type IEncounterWithForces,
 } from './encounterHydration';
@@ -58,21 +62,15 @@ import {
   type IEncounterOperationResult,
 } from './EncounterRepository';
 
-// =============================================================================
-// Launch Options
-// =============================================================================
-
 /**
- * Per `wire-encounter-to-campaign-round-trip` Wave 5: round-trip linkage
- * the campaign orchestrator passes when launching a scenario-generated
- * encounter. The fields are threaded onto the `IGameSession.config` so
- * `InteractiveSession.getOutcome()` can stamp the resulting
- * `ICombatOutcome` with the contract/scenario IDs the post-battle
+ * Round-trip linkage the campaign orchestrator passes when launching a
+ * scenario-generated encounter. The fields are threaded onto the
+ * `IGameSession.config` so `InteractiveSession.getOutcome()` can stamp the
+ * resulting `ICombatOutcome` with the contract/scenario IDs the post-battle
  * processors need to advance contract status and award salvage.
  *
- * Standalone (non-campaign) encounters omit these — they default to null
- * on the config and the spec scenario "Standalone encounter has encounter
- * id only" passes naturally.
+ * Standalone (non-campaign) encounters omit these; they default to
+ * null on the config.
  */
 export interface ILaunchEncounterOptions {
   readonly campaignId?: string | null;
@@ -84,8 +82,6 @@ export interface ILaunchEncounterOptions {
    */
   readonly readCustom?: ReadCustomCombatDefinition;
 }
-
-const deriveSeededGameUnits = deriveCombatSeededGameUnits;
 
 async function resolveEncounterCustomCombatReader(
   explicit?: ReadCustomCombatDefinition,
@@ -101,24 +97,12 @@ async function resolveEncounterCustomCombatReader(
   return readServerCustomCombatDefinition;
 }
 
-// =============================================================================
-// Service Interface
-// =============================================================================
-
-// =============================================================================
-// Service Implementation
-// =============================================================================
-
 export class EncounterService {
   private readonly repository: EncounterRepository;
 
   constructor() {
     this.repository = getEncounterRepository();
   }
-
-  // ===========================================================================
-  // Encounter CRUD
-  // ===========================================================================
 
   createEncounter = (
     input: ICreateEncounterInput,
@@ -146,28 +130,17 @@ export class EncounterService {
   };
 
   getAllEncounters = (): readonly IEncounter[] => {
-    return this.repository
-      .getAllEncounters()
-      .map((e) => hydrateEncounter(e).encounter);
-  };
-
-  getReadyEncounters = (): readonly IEncounter[] => {
-    return this.repository
-      .getEncountersByStatus(EncounterStatus.Ready)
-      .map((e) => hydrateEncounter(e).encounter);
-  };
-
-  getDraftEncounters = (): readonly IEncounter[] => {
-    return this.repository
-      .getEncountersByStatus(EncounterStatus.Draft)
-      .map((e) => hydrateEncounter(e).encounter);
+    return hydrateEncounters(this.repository.getAllEncounters());
   };
 
   updateEncounter = (
     id: string,
     input: IUpdateEncounterInput,
   ): IEncounterOperationResult => {
-    const error = battlePatchError(input);
+    const board = input.mapConfig?.board;
+    const error =
+      battlePatchError(input) ??
+      (board ? importedBoardError(board) : undefined);
     if (error) return { success: false, error };
     return this.repository.updateEncounter(id, input);
   };
@@ -176,25 +149,11 @@ export class EncounterService {
     return this.repository.deleteEncounter(id);
   };
 
-  // ===========================================================================
-  // Configuration
-  // ===========================================================================
-
   setPlayerForce = (
     encounterId: string,
     forceId: string,
   ): IEncounterOperationResult => {
-    // Validate force exists
-    const forceRepo = getForceRepository();
-    const force = forceRepo.getForceById(forceId);
-    if (!force) {
-      return {
-        success: false,
-        error: 'Force not found',
-      };
-    }
-
-    return this.repository.updateEncounter(encounterId, {
+    return this.updateWithForce(encounterId, forceId, {
       playerForceId: forceId,
     });
   };
@@ -203,25 +162,30 @@ export class EncounterService {
     encounterId: string,
     forceId: string,
   ): IEncounterOperationResult => {
-    // Validate force exists
-    const forceRepo = getForceRepository();
-    const force = forceRepo.getForceById(forceId);
-    if (!force) {
+    return this.updateWithForce(encounterId, forceId, {
+      opponentForceId: forceId,
+      opForConfig: null, // Clear OpFor config when setting explicit force
+    });
+  };
+
+  /** Applies `patch` to the encounter, or refuses when the force does not exist. */
+  private updateWithForce(
+    encounterId: string,
+    forceId: string,
+    patch: IUpdateEncounterInput,
+  ): IEncounterOperationResult {
+    if (!getForceRepository().getForceById(forceId)) {
       return {
         success: false,
         error: 'Force not found',
       };
     }
-
-    return this.repository.updateEncounter(encounterId, {
-      opponentForceId: forceId,
-      opForConfig: undefined, // Clear OpFor config when setting explicit force
-    });
-  };
+    return this.repository.updateEncounter(encounterId, patch);
+  }
 
   clearOpponentForce = (encounterId: string): IEncounterOperationResult => {
     return this.repository.updateEncounter(encounterId, {
-      opponentForceId: undefined,
+      opponentForceId: null,
     });
   };
 
@@ -243,10 +207,6 @@ export class EncounterService {
     });
   };
 
-  // ===========================================================================
-  // Validation
-  // ===========================================================================
-
   validateEncounter = (id: string): IEncounterValidationResult => {
     const encounter = this.getEncounter(id);
     if (!encounter) {
@@ -259,15 +219,6 @@ export class EncounterService {
 
     return validateEncounter(encounter);
   };
-
-  canLaunch = (id: string): boolean => {
-    const validation = this.validateEncounter(id);
-    return validation.valid;
-  };
-
-  // ===========================================================================
-  // Launch
-  // ===========================================================================
 
   launchEncounter = async (
     id: string,
@@ -349,9 +300,8 @@ export class EncounterService {
     // but its id is what we persist on the encounter — the UI rehydrates
     // play state from the encounter + forces, using this id as the handle.
     //
-    // Per `wire-encounter-to-campaign-round-trip` Wave 5: thread campaign
-    // linkage (campaignId, contractId, scenarioId) into the config so the
-    // eventual `ICombatOutcome` is self-describing. The encounter id is always
+    // Thread campaign linkage (campaignId, contractId, scenarioId) into the
+    // config so the eventual `ICombatOutcome` is self-describing. The encounter id is always
     // stamped by `buildGameConfigFromEncounter`. Contract-bound launches
     // were validated above so incomplete linkage cannot produce a session.
     const config = buildGameConfigFromEncounter(encounter, {
@@ -360,9 +310,9 @@ export class EncounterService {
       scenarioId: normalizeLaunchId(options.scenarioId),
     });
 
-    // Per `link-encounters-to-replays` PR 3: stamp the encounter snapshot
-    // onto the GameCreated event payload. This is what the replay-library
-    // backfill scan reads when rebuilding the manifest from disk.
+    // Stamp the encounter snapshot onto the GameCreated event payload: the
+    // replay-library backfill scan reads it when rebuilding the manifest
+    // from disk.
     const encounterMeta = buildEncounterMeta(encounter, units);
 
     // Adapt catalog/custom construction and record a detached snapshot
@@ -374,7 +324,7 @@ export class EncounterService {
       const readCustom = await resolveEncounterCustomCombatReader(
         options.readCustom,
       );
-      const seededUnits = await deriveSeededGameUnits(units, readCustom);
+      const seededUnits = await deriveCombatSeededGameUnits(units, readCustom);
       recordedUnits = await attachRecordedCustomCombatSnapshots(
         seededUnits,
         readCustom,
@@ -407,6 +357,10 @@ export class EncounterService {
           createMinimalGrid(config.mapRadius),
           identitySeed(matchId),
           encounter.mapConfig.minefields,
+          convoyDeployRow(
+            recordedMission(config.victoryConditions),
+            config.mapRadius,
+          ),
         ),
       },
     );
@@ -437,11 +391,6 @@ export class EncounterService {
   ): boolean =>
     this.repository.canPublishEncounter(encounterId, matchId, events);
 
-  /** The published replay library cannot accept a development match,
-   * even if a client replaces its opening with a published one. */
-  isSoloBattle = (encounterId: string, matchId: string): boolean =>
-    this.repository.hasSoloBattle(encounterId, matchId);
-
   completeEncounter = (
     id: string,
     gameSessionId: string,
@@ -457,10 +406,6 @@ export class EncounterService {
       ? { success: false, error }
       : this.repository.completeEncounter(id, gameSessionId, events);
   };
-
-  // ===========================================================================
-  // Cloning
-  // ===========================================================================
 
   cloneEncounter = (id: string, newName: string): IEncounterOperationResult => {
     const encounter = this.getEncounter(id);
@@ -502,10 +447,6 @@ export class EncounterService {
     return result;
   };
 }
-
-// =============================================================================
-// Singleton Instance
-// =============================================================================
 
 const encounterServiceFactory: SingletonFactory<EncounterService> =
   createSingleton((): EncounterService => new EncounterService());

@@ -43,10 +43,6 @@ import {
   resolveInfantryWeapon,
 } from './infantryWeaponResolver';
 
-// =============================================================================
-// Public Types
-// =============================================================================
-
 /**
  * A single trooper weapon reference — primary or secondary.
  *
@@ -122,10 +118,6 @@ export interface InfantryBVInput {
 
 export type { IInfantryBVBreakdown } from '@/types/unit/BVBreakdownTypes';
 
-// =============================================================================
-// Constant tables
-// =============================================================================
-
 /**
  * Motive-type BV multiplier.
  *
@@ -172,10 +164,6 @@ const ARMOR_KIT_PER_TROOPER_BV: Record<InfantryArmorKit, number> = {
  */
 const ANTI_MECH_MULTIPLIER = 1.1;
 
-// =============================================================================
-// Weapon BV helpers
-// =============================================================================
-
 /**
  * An infantry weapon's BV per shooter: `bvOverride`, else its catalog weapon's.
  * Throws `UnresolvedInfantryWeaponError` for an id that names no weapon.
@@ -213,31 +201,10 @@ export function calculateInfantrySecondaryBV(
   return (resolveWeaponBV(weapon) / weapon.damageDivisor) * (1 / ratio);
 }
 
-/**
- * Per-trooper BV — primary + secondary (ratio) + armor-kit additive.
- *
- * Clamped to 0 at the floor — the sum cannot go negative even if a weapon
- * has a negative override (sanity guard for catalog quirks).
- */
-export function calculateInfantryPerTrooperBV(input: InfantryBVInput): number {
-  const primary = calculateInfantryPrimaryBV(input.primaryWeapon);
-  const secondary = calculateInfantrySecondaryBV(input.secondaryWeapon);
-  const armor = ARMOR_KIT_PER_TROOPER_BV[input.armorKit] ?? 0;
-  return Math.max(0, primary + secondary + armor);
-}
-
-// =============================================================================
-// Platoon / motive helpers
-// =============================================================================
-
 /** Return the motive multiplier for a given motive type. */
 export function getInfantryMotiveMultiplier(motive: InfantryMotive): number {
   return MOTIVE_MULTIPLIERS[motive] ?? 1.0;
 }
-
-// =============================================================================
-// Field gun BV
-// =============================================================================
 
 export type InfantryAmmoBVPools = Readonly<
   Pick<ReturnType<typeof calculateAmmoBVPools>, 'cap' | 'available'>
@@ -301,10 +268,6 @@ export function calculateInfantryFieldGunBV(
   onAmmo?.({ cap, available: pools.available });
   return { weaponBV, ammoBV, total: weaponBV + ammoBV };
 }
-
-// =============================================================================
-// Pilot multiplier
-// =============================================================================
 
 /** Pilot skill multiplier — reuses the shared 9×9 gunnery × piloting table. */
 export function getInfantryPilotMultiplier(
@@ -418,10 +381,6 @@ function infantrySourceWeaponStage(
     fieldGunWeapons,
   };
 }
-
-// =============================================================================
-// Top-level calculator
-// =============================================================================
 
 /**
  * Compute the full infantry BV breakdown.

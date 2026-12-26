@@ -24,6 +24,7 @@ import { battleArmorCapabilities } from '@/utils/construction/battlearmor/battle
 import { battleArmorManipulatorSheetNames } from '@/utils/construction/battlearmor/manipulators';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { mountedSourceQuirks } from '@/utils/serialization/designQuirks';
+import { smallUnitQuirks } from '@/utils/serialization/smallUnitQuirks';
 
 import {
   buildRecordSheetUnitIdentity,
@@ -70,7 +71,10 @@ export function buildBattleArmorUnitObject(
 
   return {
     ...buildRecordSheetUnitIdentity({ ...input, tonnage: input.squadSize }),
-    ...mountedSourceQuirks(source?.librarySource, source?.equipment ?? []),
+    ...mountedSourceQuirks(
+      source && smallUnitQuirks(source),
+      source?.equipment ?? [],
+    ),
     battleValue: bv?.breakdown.final,
     // Dispatch hint — resolves to the 'battlearmor' kind.
     unitType: 'battlearmor',
@@ -94,10 +98,8 @@ export function buildBattleArmorUnitObject(
 // MegaMekLab 62bf1936, PrintBattleArmor.java:135-137. The numeric
 // selection distinguishes native variants collapsed by the editor enum.
 function armorLabel(source: BattleArmorState): string | undefined {
-  const { armorTypeCode, armorEdited } = resolveBattleArmorArmorSelection(
-    source,
-    { normalizeLegacyZeroToStandard: true },
-  );
+  const { armorTypeCode, armorEdited } =
+    resolveBattleArmorArmorSelection(source);
   const tech = resolveBattleArmorSourceArmorTech(source, armorEdited);
   const clan =
     tech === undefined

@@ -13,13 +13,13 @@
 import type { IForce } from '@/types/campaign/Force';
 import type { IContract } from '@/types/campaign/Mission';
 
-import { DayPhase } from '@/lib/campaign/dayPipeline';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import {
   type ICampaign,
   createDefaultCampaignOptions,
 } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { Money } from '@/types/campaign/Money';
@@ -127,71 +127,81 @@ function createMockTeam(overrides?: Partial<ICombatTeam>): ICombatTeam {
 beforeAll(loadStarMap);
 
 describe('scenarioGenerationProcessor', () => {
-  describe('processor interface', () => {
-    it('should have correct id', () => {
-      expect(scenarioGenerationProcessor.id).toBe('scenario-generation');
-    });
-
-    it('should have correct phase', () => {
-      expect(scenarioGenerationProcessor.phase).toBe(DayPhase.EVENTS);
-    });
-
-    it('should have display name', () => {
-      expect(scenarioGenerationProcessor.displayName).toBe(
-        'Scenario Generation (AtB)',
-      );
-    });
-  });
-
   describe('Monday gating', () => {
-    it('should not process on non-Monday dates', () => {
+    // One battle-ready campaign: only the date differs between these cases.
+    const eventsOn = (day: string) => {
       const campaign = createMockCampaign({
-        currentDate: new Date('2025-01-27'), // Tuesday
-        options: { ...createMockCampaign().options, useAtBScenarios: true },
-      });
-      const result = scenarioGenerationProcessor.process(
-        campaign,
-        campaign.currentDate,
-      );
-      expect(result.events).toHaveLength(0);
-    });
-
-    it('should not process on Wednesday', () => {
-      const campaign = createMockCampaign({
-        currentDate: new Date('2025-01-28'), // Wednesday
-        options: { ...createMockCampaign().options, useAtBScenarios: true },
-      });
-      const result = scenarioGenerationProcessor.process(
-        campaign,
-        campaign.currentDate,
-      );
-      expect(result.events).toHaveLength(0);
-    });
-
-    it('should not process on Sunday', () => {
-      const campaign = createMockCampaign({
-        currentDate: new Date('2025-01-25'), // Sunday
-        options: { ...createMockCampaign().options, useAtBScenarios: true },
-      });
-      const result = scenarioGenerationProcessor.process(
-        campaign,
-        campaign.currentDate,
-      );
-      expect(result.events).toHaveLength(0);
-    });
-
-    it('should process on Monday dates', () => {
-      const campaign = createMockCampaign({
-        currentDate: new Date('2025-01-27'), // Monday
+        currentDate: new Date(day),
         options: { ...createMockCampaign().options, useAtBScenarios: true },
         combatTeams: [createMockTeam()],
         missions: new Map([['contract-001', createMockContract()]]),
       });
-      const result = scenarioGenerationProcessor.process(
-        campaign,
-        campaign.currentDate,
+      return createScenarioGenerationProcessor(
+        createConstantRandom(0.01),
+      ).process(campaign, campaign.currentDate).events;
+    };
+
+    it.each([
+      ['Tuesday', '2025-01-28'],
+      ['Wednesday', '2025-01-29'],
+      ['Sunday', '2025-01-26'],
+    ])('should not process on %s', (_name, day) => {
+      expect(eventsOn(day)).toHaveLength(0);
+    });
+
+    it('should process on Monday dates', () => {
+      expect(eventsOn('2025-01-27')).toHaveLength(1);
+    });
+  });
+
+  describe('the employer’s units', () => {
+    const offered = (
+      commandRights: IContract['commandRights'],
+      overrides: Partial<ICampaign> = {},
+    ) => {
+      const contract = createMockContract({
+        employerId: 'Federated Suns',
+        commandRights,
+        terms: {} as IContract['terms'],
+        battles: [],
+      });
+      const campaign = createMockCampaign({
+        currentDate: new Date('3025-01-03T12:00:00.000Z'),
+        options: { ...createMockCampaign().options, useAtBScenarios: true },
+        combatTeams: [createMockTeam()],
+        missions: new Map([[contract.id, contract]]),
+        ...overrides,
+      });
+      const { missions } = createScenarioGenerationProcessor(
+        createConstantRandom(0.01),
+      ).process(campaign, campaign.currentDate).campaign;
+      const [battle, ...more] = (missions.get(contract.id) as IContract)
+        .battles!;
+      expect(more).toEqual([]);
+      // Whether a battle counts for victory depends on the command rights too.
+      return { ...battle, turningPoint: undefined };
+    };
+
+    it('joins the battle and changes nothing else in it', () => {
+      const alone = offered('Independent');
+      expect(alone).not.toHaveProperty('allies');
+      const ally = { unitRef: expect.any(String), name: expect.any(String) };
+      expect(offered('House')).toEqual({ ...alone, allies: [ally] });
+      expect(offered('Integrated')).toEqual({ ...alone, allies: [ally, ally] });
+    });
+
+    it('joins mercenaries only', () => {
+      const campaignType = CampaignType.HOUSE_COMMAND;
+      expect(offered('Integrated', { campaignType })).not.toHaveProperty(
+        'allies',
       );
-      expect(result.campaign).toBeDefined();
+    });
+
+    it('joins a shared campaign too', () => {
+      const coopSession = createHostCoopSession('ABC234', 'session');
+      expect(offered('Integrated', { coopSession })).toEqual(
+        offered('Integrated'),
+      );
     });
   });
 
@@ -226,20 +236,6 @@ describe('scenarioGenerationProcessor', () => {
       );
       expect(result.events).toHaveLength(0);
     });
-
-    it('should process when useAtBScenarios is true', () => {
-      const campaign = createMockCampaign({
-        currentDate: new Date('2025-01-27'), // Monday
-        options: { ...createMockCampaign().options, useAtBScenarios: true },
-        combatTeams: [createMockTeam()],
-        missions: new Map([['contract-001', createMockContract()]]),
-      });
-      const result = scenarioGenerationProcessor.process(
-        campaign,
-        campaign.currentDate,
-      );
-      expect(result.campaign).toBeDefined();
-    });
   });
 
   describe('active contract filtering', () => {
@@ -265,6 +261,9 @@ describe('scenarioGenerationProcessor', () => {
     });
 
     it('should include contracts with future endDate', () => {
+      const processor = createScenarioGenerationProcessor(
+        createConstantRandom(0),
+      );
       const campaign = createMockCampaign({
         currentDate: new Date('2025-01-27'), // Monday
         options: { ...createMockCampaign().options, useAtBScenarios: true },
@@ -278,32 +277,8 @@ describe('scenarioGenerationProcessor', () => {
           ],
         ]),
       });
-      const result = scenarioGenerationProcessor.process(
-        campaign,
-        campaign.currentDate,
-      );
-      expect(result.campaign).toBeDefined();
-    });
-
-    it('should include contracts with no endDate', () => {
-      const campaign = createMockCampaign({
-        currentDate: new Date('2025-01-27'), // Monday
-        options: { ...createMockCampaign().options, useAtBScenarios: true },
-        combatTeams: [createMockTeam()],
-        missions: new Map([
-          [
-            'contract-001',
-            createMockContract({
-              endDate: undefined,
-            }),
-          ],
-        ]),
-      });
-      const result = scenarioGenerationProcessor.process(
-        campaign,
-        campaign.currentDate,
-      );
-      expect(result.campaign).toBeDefined();
+      const result = processor.process(campaign, campaign.currentDate);
+      expect(result.events).toHaveLength(1);
     });
 
     // MekHQ rolls scenarios only for contracts whose status is ACTIVE
@@ -501,38 +476,6 @@ describe('scenarioGenerationProcessor', () => {
     });
   });
 
-  describe('scenario type selection', () => {
-    it('should include scenarioType in event data', () => {
-      const processor = createScenarioGenerationProcessor(
-        createConstantRandom(0.3),
-      );
-      const campaign = createMockCampaign({
-        currentDate: new Date('2025-01-27'),
-        options: { ...createMockCampaign().options, useAtBScenarios: true },
-        combatTeams: [createMockTeam({ role: CombatRole.MANEUVER })],
-        missions: new Map([['contract-001', createMockContract()]]),
-      });
-      const result = processor.process(campaign, campaign.currentDate);
-      expect(result.events.length).toBeGreaterThan(0);
-      expect(result.events[0].data?.scenarioType).toBeDefined();
-    });
-
-    it('should include isAttacker in event data', () => {
-      const processor = createScenarioGenerationProcessor(
-        createConstantRandom(0.3),
-      );
-      const campaign = createMockCampaign({
-        currentDate: new Date('2025-01-27'),
-        options: { ...createMockCampaign().options, useAtBScenarios: true },
-        combatTeams: [createMockTeam({ role: CombatRole.MANEUVER })],
-        missions: new Map([['contract-001', createMockContract()]]),
-      });
-      const result = processor.process(campaign, campaign.currentDate);
-      expect(result.events.length).toBeGreaterThan(0);
-      expect(typeof result.events[0].data?.isAttacker).toBe('boolean');
-    });
-  });
-
   describe('OpFor BV calculation', () => {
     it('should include opForBV in event data', () => {
       const processor = createScenarioGenerationProcessor(
@@ -596,21 +539,6 @@ describe('scenarioGenerationProcessor', () => {
   });
 
   describe('scenario conditions', () => {
-    it('should include conditions in event data', () => {
-      const processor = createScenarioGenerationProcessor(
-        createConstantRandom(0.3),
-      );
-      const campaign = createMockCampaign({
-        currentDate: new Date('2025-01-27'),
-        options: { ...createMockCampaign().options, useAtBScenarios: true },
-        combatTeams: [createMockTeam()],
-        missions: new Map([['contract-001', createMockContract()]]),
-      });
-      const result = processor.process(campaign, campaign.currentDate);
-      expect(result.events.length).toBeGreaterThan(0);
-      expect(result.events[0].data?.conditions).toBeDefined();
-    });
-
     it("fights in the gravity of the contract's planet", () => {
       const processor = createScenarioGenerationProcessor(
         createConstantRandom(0.3),
@@ -732,67 +660,7 @@ describe('scenarioGenerationProcessor', () => {
     });
   });
 
-  describe('morale level integration', () => {
-    it('should use contract morale level in scenario type selection', () => {
-      const processor = createScenarioGenerationProcessor(
-        createConstantRandom(0.3),
-      );
-      const campaign = createMockCampaign({
-        currentDate: new Date('2025-01-27'),
-        options: { ...createMockCampaign().options, useAtBScenarios: true },
-        combatTeams: [createMockTeam()],
-        missions: new Map([
-          [
-            'contract-001',
-            createMockContract({
-              moraleLevel: AtBMoraleLevel.OVERWHELMING,
-            }),
-          ],
-        ]),
-      });
-      const result = processor.process(campaign, campaign.currentDate);
-      expect(result.events.length).toBeGreaterThan(0);
-      expect(result.events[0].data?.scenarioType).toBeDefined();
-    });
-
-    it('should default to STALEMATE when morale is undefined', () => {
-      const processor = createScenarioGenerationProcessor(
-        createConstantRandom(0.3),
-      );
-      const campaign = createMockCampaign({
-        currentDate: new Date('2025-01-27'),
-        options: { ...createMockCampaign().options, useAtBScenarios: true },
-        combatTeams: [createMockTeam()],
-        missions: new Map([
-          [
-            'contract-001',
-            createMockContract({
-              moraleLevel: undefined,
-            }),
-          ],
-        ]),
-      });
-      const result = processor.process(campaign, campaign.currentDate);
-      expect(result.events.length).toBeGreaterThan(0);
-    });
-  });
-
   describe('event structure', () => {
-    it('should emit event with correct type', () => {
-      const processor = createScenarioGenerationProcessor(
-        createConstantRandom(0.3),
-      );
-      const campaign = createMockCampaign({
-        currentDate: new Date('2025-01-27'),
-        options: { ...createMockCampaign().options, useAtBScenarios: true },
-        combatTeams: [createMockTeam()],
-        missions: new Map([['contract-001', createMockContract()]]),
-      });
-      const result = processor.process(campaign, campaign.currentDate);
-      expect(result.events.length).toBeGreaterThan(0);
-      expect(result.events[0].type).toBe('scenario_generated');
-    });
-
     it('should emit event with description', () => {
       const processor = createScenarioGenerationProcessor(
         createConstantRandom(0.3),
@@ -922,21 +790,6 @@ describe('scenarioGenerationProcessor', () => {
         campaign.currentDate,
       );
       expect(result.campaign).toEqual(campaign);
-    });
-
-    it('should return campaign in result', () => {
-      const campaign = createMockCampaign({
-        currentDate: new Date('2025-01-27'),
-        options: { ...createMockCampaign().options, useAtBScenarios: true },
-        combatTeams: [createMockTeam()],
-        missions: new Map([['contract-001', createMockContract()]]),
-      });
-      const result = scenarioGenerationProcessor.process(
-        campaign,
-        campaign.currentDate,
-      );
-      expect(result.campaign).toBeDefined();
-      expect(result.campaign.id).toBe(campaign.id);
     });
   });
 

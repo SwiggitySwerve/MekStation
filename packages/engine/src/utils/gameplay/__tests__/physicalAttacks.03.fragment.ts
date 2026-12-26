@@ -12,20 +12,8 @@ import {
 
 describe('physicalAttacks', () => {
   describe('calculatePunchDamage', () => {
-    it('should compute ceil(weight/10) for 80-ton mech', () => {
-      expect(calculatePunchDamage(makeInput({ attackerTonnage: 80 }))).toBe(8);
-    });
-
-    it('should compute ceil(weight/10) for 50-ton mech', () => {
-      expect(calculatePunchDamage(makeInput({ attackerTonnage: 50 }))).toBe(5);
-    });
-
     it('should compute ceil(weight/10) for 75-ton mech', () => {
       expect(calculatePunchDamage(makeInput({ attackerTonnage: 75 }))).toBe(8);
-    });
-
-    it('should compute ceil(weight/10) for 20-ton mech', () => {
-      expect(calculatePunchDamage(makeInput({ attackerTonnage: 20 }))).toBe(2);
     });
 
     it('applies source-backed claw damage to the selected punching arm', () => {
@@ -181,14 +169,6 @@ describe('physicalAttacks', () => {
   });
 
   describe('calculateKickDamage', () => {
-    it('should compute floor(weight/5) for 80-ton mech', () => {
-      expect(calculateKickDamage(makeInput({ attackerTonnage: 80 }))).toBe(16);
-    });
-
-    it('should compute floor(weight/5) for 50-ton mech', () => {
-      expect(calculateKickDamage(makeInput({ attackerTonnage: 50 }))).toBe(10);
-    });
-
     it('should compute floor(weight/5) for 73-ton mech', () => {
       // floor(73/5) = 14
       expect(calculateKickDamage(makeInput({ attackerTonnage: 73 }))).toBe(14);

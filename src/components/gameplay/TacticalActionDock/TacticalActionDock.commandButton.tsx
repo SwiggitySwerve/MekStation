@@ -17,6 +17,7 @@ import type {
 } from '@/types/gameplay';
 
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+import { ARM_FLIP_ORDER_ID } from '@/utils/gameplay/armFlip';
 import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
@@ -30,9 +31,15 @@ import {
   RISKY_BUTTON,
 } from './TacticalActionDock.theme';
 
-/** A refusal in view under its button, on the board's own ground. */
-const REFUSAL_LINE =
+/** A refusal or a note in view under its button, on the board's own ground. */
+const LINE_BELOW =
   'bg-tactical-surface/90 text-tactical-text mt-1 block w-max max-w-60 rounded-md px-2 py-0.5 text-xs';
+
+/**
+ * Every game master order ends with it. The corner panel says it once in its
+ * title, and a phone has no room to repeat it.
+ */
+const GM_SUFFIX = ' (GM)';
 
 export type CommandButtonVariant = 'order' | 'advance' | 'risky';
 
@@ -56,17 +63,21 @@ const COMPACT_ICONS: Readonly<Partial<Record<string, AppIconName>>> = {
   'movement.activate-supercharger': 'flame',
   'movement.altitudeUp': 'arrow-up',
   'movement.altitudeDown': 'arrow-down',
-  'movement.infantryMount': 'panel-right-open',
-  'movement.infantryDismount': 'panel-right-close',
   'movement.convert.mek': 'mech',
   'movement.convert.airmek': 'chevron-up',
   'movement.convert.fighter': 'play',
   'movement.convert.vehicle': 'chevrons-right',
 };
 
-/** An order whose icon stands before its words; a phone may drop the words. */
+/**
+ * An order whose icon stands before its words. On a small screen two or more of
+ * them share one row as icons (`data-icon-order` in CompactBattle.module.css);
+ * an order without an icon takes a row of its own there.
+ */
 const leadingIcon = (id: string): AppIconName | undefined => {
   if (id === 'utility.request-spot') return 'spotter';
+  if (id === `${SWITCH_EQUIPMENT_COMMAND}.${ARM_FLIP_ORDER_ID}`)
+    return 'firing-arc';
   return isMountOrder(id.slice(SWITCH_EQUIPMENT_COMMAND.length + 1))
     ? 'rotate-right'
     : undefined;
@@ -82,8 +93,8 @@ export function CommandButton({
   const [hover, setHover] = useState(false);
   const disabled = !availability.available;
   const danger = isDangerCommand(command);
-  const icon =
-    useBattleSurface() !== null ? COMPACT_ICONS[command.id] : undefined;
+  const surface = useBattleSurface();
+  const icon = surface !== null ? COMPACT_ICONS[command.id] : undefined;
   const leading = leadingIcon(command.id);
   const tone = danger ? 'risky' : variant;
   const className = disabled
@@ -97,6 +108,7 @@ export function CommandButton({
   return (
     <div
       className="relative"
+      data-icon-order={(leading && !showReason) || undefined}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onFocus={() => setHover(true)}
@@ -114,7 +126,9 @@ export function CommandButton({
         data-command-tone={tone}
         aria-disabled={disabled}
         aria-describedby={
-          disabled ? `command-disabled-reason-${command.id}` : undefined
+          disabled
+            ? `command-disabled-reason-${command.id}`
+            : command.note && `command-note-${command.id}`
         }
         aria-label={
           danger ? `${command.label} (requires confirmation)` : command.label
@@ -126,6 +140,13 @@ export function CommandButton({
           <AppIcon name={icon} className="size-5" />
         ) : leading ? (
           <span data-order-words>{command.label}</span>
+        ) : command.category === 'gm' ? (
+          <span>
+            {command.label.replace(GM_SUFFIX, '')}
+            {!surface?.gmTools && (
+              <span className="max-sm:hidden">{GM_SUFFIX}</span>
+            )}
+          </span>
         ) : (
           command.label
         )}
@@ -151,10 +172,15 @@ export function CommandButton({
       {!availability.available && (
         <span
           id={`command-disabled-reason-${command.id}`}
-          className={showReason ? REFUSAL_LINE : 'sr-only'}
+          className={showReason ? LINE_BELOW : 'sr-only'}
           data-refusal={showReason || undefined}
         >
           {availability.reason}
+        </span>
+      )}
+      {!disabled && command.note && (
+        <span id={`command-note-${command.id}`} className={LINE_BELOW}>
+          {command.note}
         </span>
       )}
       {hover && !icon && !(disabled && showReason) && (

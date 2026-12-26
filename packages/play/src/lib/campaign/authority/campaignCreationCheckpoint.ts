@@ -1,18 +1,9 @@
 /**
- * The awaited authority checkpoint for campaign creation (umbrella 10.1).
+ * The awaited authority checkpoint for campaign creation.
  *
- * Creation already awaits two of its six authority pieces. The stored
- * campaign record is awaited on both creation paths - the wizard at
- * `CreateCampaignPage.submit.ts` and the co-op host at
- * `CampaignCoopEntryPanel.tsx` - and the genesis branch is awaited inside
- * the PUT route before the create ack (#1263). The other four are not
- * awaited at all: the GM's seat, the two tactical player-slot
- * placeholders and force ownership are first written when a socket
- * connects, and unit references are never resolved. A process restart
- * between the acknowledgement and the first socket leaves a campaign
- * that reports itself created and has no durable GM.
- *
- * This is the checkpoint that closes that gap. It runs the six stages IN
+ * A process restart between the acknowledgement and the first socket must not
+ * leave a campaign that reports itself created and has no durable GM. So
+ * creation awaits all six authority pieces first. This runs the six stages IN
  * ORDER, awaits each one, and returns `failed` with the stage that
  * refused - so a caller that has not yet acknowledged creation can stay
  * on a truthful failure rather than exposing a half-built campaign. It
@@ -86,7 +77,6 @@ export type CampaignCreationCheckpointStage =
   | 'campaign-record'
   | 'genesis-branch'
   | 'gm-membership'
-  | 'player-slots'
   | 'force-ownership'
   | 'unit-references';
 
@@ -183,12 +173,6 @@ export interface ICampaignCreationCheckpointInput {
   readonly gmParticipantId: string;
   readonly journalAuthorityEnabled: boolean;
   readonly committedAt: string;
-  /**
-   * Explicit slot assignment. Omitted at creation, where no GM command
-   * has assigned anything yet, and the checkpoint derives it from the
-   * campaign's own forces in stable id order.
-   */
-  readonly playerSlotForceIds?: Partial<Record<TacticalPlayerSlot, string>>;
 }
 
 function failed(
@@ -252,11 +236,7 @@ async function awaitGenesisBranch(
  */
 function deriveSlotForceIds(
   forces: ReadonlyArray<readonly [string, IForce]>,
-  explicit: Partial<Record<TacticalPlayerSlot, string>> | undefined,
 ): Record<TacticalPlayerSlot, string | null> {
-  if (explicit) {
-    return { 1: explicit[1] ?? null, 2: explicit[2] ?? null };
-  }
   const ordered = [...forces]
     .map(([forceId]) => forceId)
     .sort((left, right) => left.localeCompare(right));
@@ -264,37 +244,16 @@ function deriveSlotForceIds(
 }
 
 /**
- * Stage 4 - the two tactical player-slot placeholders. The slots are
- * minted here; the only way this stage refuses is a map that gives both
- * tactical players the SAME force, which is not a two-player campaign
- * and would make ownership unanswerable the moment either of them moved.
+ * Stage 4 - the two tactical player-slot placeholders, minted here.
  */
 function mintPlayerSlots(
   slotForceIds: Record<TacticalPlayerSlot, string | null>,
-):
-  | { readonly kind: 'minted'; readonly slots: readonly ICommittedPlayerSlot[] }
-  | {
-      readonly kind: 'failed';
-      readonly result: CampaignCreationCheckpointResult;
-    } {
-  const first = slotForceIds[1];
-  if (first !== null && first === slotForceIds[2]) {
-    return {
-      kind: 'failed',
-      result: failed(
-        'player-slots',
-        `both tactical slots were assigned force ${first}`,
-      ),
-    };
-  }
-  const slots: readonly ICommittedPlayerSlot[] = TACTICAL_PLAYER_SLOTS.map(
-    (slot) => ({
-      slot,
-      placeholderParticipantId: playerSlotPlaceholderId(slot),
-      forceId: slotForceIds[slot],
-    }),
-  );
-  return { kind: 'minted', slots };
+): readonly ICommittedPlayerSlot[] {
+  return TACTICAL_PLAYER_SLOTS.map((slot) => ({
+    slot,
+    placeholderParticipantId: playerSlotPlaceholderId(slot),
+    forceId: slotForceIds[slot],
+  }));
 }
 
 /**
@@ -333,7 +292,7 @@ async function commitSlotOwnership(
  * Stage 6 - canonical unit references. Every roster unit the campaign
  * adopted must resolve, and a custom design must resolve to its recorded
  * assignment (or, unbound, its durable record) with its construction
- * identity intact (task 10.2). One unresolved unit fails the whole
+ * identity intact. One unresolved unit fails the whole
  * checkpoint: adopting the rest would publish a campaign whose roster
  * silently lost a player's design. Reads only; it runs before any write.
  */
@@ -409,14 +368,11 @@ export async function commitCampaignCreationCheckpoint(
     return failed('gm-membership', `gm seat refused: ${gm.kind}`);
   }
 
-  const slotForceIds = deriveSlotForceIds(
-    campaign.record.body.forces,
-    input.playerSlotForceIds,
+  const slots = mintPlayerSlots(
+    deriveSlotForceIds(campaign.record.body.forces),
   );
-  const minted = mintPlayerSlots(slotForceIds);
-  if (minted.kind === 'failed') return minted.result;
 
-  const ownership = await commitSlotOwnership(ports, input, minted.slots);
+  const ownership = await commitSlotOwnership(ports, input, slots);
   if (ownership !== null) return ownership;
 
   return {
@@ -425,7 +381,7 @@ export async function commitCampaignCreationCheckpoint(
     sessionId: input.sessionId,
     gmParticipantId: input.gmParticipantId,
     genesisBranch: genesis,
-    slots: minted.slots,
+    slots,
     adoptedUnits: units.units,
   };
 }

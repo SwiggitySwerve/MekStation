@@ -1,5 +1,5 @@
 /**
- * The door surface a multi-door campaign batch drives (finding #78).
+ * The door surface a multi-door campaign batch drives.
  *
  * A post-battle reconcile is three host doors - funds, salvage, roster -
  * that describe ONE battle. Walked through the host's public doors they
@@ -19,18 +19,21 @@
  * `CampaignMatchHostOutcomeInbox` were lifted out before it.
  */
 
-import type { CampaignIntentResult } from '@/types/campaign/CampaignSync';
-import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
+import type {
+  CampaignIntentResult,
+  ICampaignIntent,
+  ICampaignRosterUnit,
+  IRosterUnitChangedPayload,
+} from '@/types/campaign/CampaignSync';
 
 /** The roster-unit facts a `RosterUnitChanged` event carries. */
-export interface ICampaignRosterUnitChange {
-  readonly unitId: string;
-  readonly designation: string;
-  readonly status: 'operational' | 'damaged' | 'destroyed';
-}
+export type ICampaignRosterUnitChange = Pick<
+  ICampaignRosterUnit,
+  'unitId' | 'designation' | 'status'
+>;
 
 /** How a roster unit moved: added to, removed from, or repaired on the roster. */
-export type CampaignRosterChangeKind = 'added' | 'removed' | 'repaired';
+export type CampaignRosterChangeKind = IRosterUnitChangedPayload['change'];
 
 /**
  * The doors a batch body may drive. Already inside the caller's critical
@@ -41,14 +44,10 @@ export interface ICampaignHostBatchDoors {
   readonly applyHostIntent: (
     intent: ICampaignIntent,
   ) => Promise<CampaignIntentResult>;
-  readonly creditSalvagePool: (
-    value: number,
-    reason: string,
-  ) => Promise<CampaignIntentResult>;
+  readonly creditSalvagePool: (value: number) => Promise<CampaignIntentResult>;
   readonly applyRosterUnitChange: (
     campaignId: string,
     change: CampaignRosterChangeKind,
     unit: ICampaignRosterUnitChange,
-    intentTag: string,
   ) => Promise<CampaignIntentResult>;
 }

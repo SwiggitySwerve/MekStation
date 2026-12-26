@@ -10,7 +10,7 @@ import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
 import {
-  computeVehicleMountedWeightBreakdown,
+  computeVehicleMountedWeightFigures,
   type VehicleMountedWeightState,
 } from '../mountedWeight';
 import { validateVehicleConstruction } from '../vehicleValidation';
@@ -79,7 +79,7 @@ it('uses a resolved launcher mass and keeps a missing registry record unknown', 
   };
   // InfantrySupportWireGuidedMissileWeapon.java:63 at MegaMek48fcb2f6.
   expect(
-    computeVehicleMountedWeightBreakdown(input, (id) =>
+    computeVehicleMountedWeightFigures(input, (id) =>
       item(id, 0.095, EquipmentCategory.MISSILE_WEAPON),
     ),
   ).toMatchObject({
@@ -88,7 +88,7 @@ it('uses a resolved launcher mass and keeps a missing registry record unknown', 
     unresolvedMountIds: [],
   });
   expect(
-    computeVehicleMountedWeightBreakdown(input, () => undefined),
+    computeVehicleMountedWeightFigures(input, () => undefined),
   ).toMatchObject({
     equipment: null,
     energyWeapons: null,
@@ -96,7 +96,7 @@ it('uses a resolved launcher mass and keeps a missing registry record unknown', 
   });
 });
 it('uses resolved mass independently and ignores obsolete capacity/usage estimates', () => {
-  expect(computeVehicleMountedWeightBreakdown(state, resolved)).toMatchObject({
+  expect(computeVehicleMountedWeightFigures(state, resolved)).toMatchObject({
     equipment: 5,
     turretEquipment: 2.5,
     secondaryTurretEquipment: 2.5,
@@ -112,32 +112,10 @@ it('uses resolved mass independently and ignores obsolete capacity/usage estimat
   });
 });
 
-it('retains ammunition in total/mounted mass, excluding it only from mechanism basis', () => {
-  const input = { ...state, equipment: [...state.equipment, mount('ammo')] };
-  expect(
-    computeVehicleMountedWeightBreakdown(input, (id) =>
-      item(
-        id,
-        id === 'ammo' ? 5 : 2.5,
-        id === 'ammo'
-          ? EquipmentCategory.AMMUNITION
-          : EquipmentCategory.ENERGY_WEAPON,
-      ),
-    ),
-  ).toMatchObject({
-    equipment: 10,
-    turretMounted: 7.5,
-    secondaryTurretMounted: 2.5,
-    turretEquipment: 2.5,
-    turret: 0.5,
-    energyWeapons: 5,
-  });
-});
-
 it.each([undefined, -1, NaN, Infinity])(
   'keeps unresolved or invalid mass %s unknown, preserving the other turret',
   (weight) => {
-    const result = computeVehicleMountedWeightBreakdown(state, (id) =>
+    const result = computeVehicleMountedWeightFigures(state, (id) =>
       id === 'secondary'
         ? weight === undefined
           ? undefined
@@ -162,7 +140,7 @@ it.each([undefined, -1, NaN, Infinity])(
 
 it('reports instance ids when multiple unresolved mounts share one definition', () => {
   expect(
-    computeVehicleMountedWeightBreakdown(
+    computeVehicleMountedWeightFigures(
       {
         ...state,
         equipment: [
@@ -177,7 +155,7 @@ it('reports instance ids when multiple unresolved mounts share one definition', 
 
 it('does not make ammo classification uncertain when only its mass is invalid', () => {
   expect(
-    computeVehicleMountedWeightBreakdown(state, (id) =>
+    computeVehicleMountedWeightFigures(state, (id) =>
       id === 'primary'
         ? item(id, NaN, EquipmentCategory.AMMUNITION)
         : resolved(id),
@@ -193,7 +171,7 @@ it('does not make ammo classification uncertain when only its mass is invalid', 
 });
 
 it('preserves real zero and includes all retained hull mounts', () => {
-  const result = computeVehicleMountedWeightBreakdown(
+  const result = computeVehicleMountedWeightFigures(
     {
       ...state,
       equipment: [mount('zero'), mount('body', VehicleLocation.BODY)],
@@ -221,7 +199,7 @@ it.each([
   'charges Omni allowances %s/%s independently',
   (primary, secondary, mass, secondaryMass, overload, secondaryOverload) => {
     expect(
-      computeVehicleMountedWeightBreakdown(
+      computeVehicleMountedWeightFigures(
         {
           ...state,
           isOmni: true,
@@ -241,13 +219,13 @@ it.each([
 
 it('ignores a non-Omni allowance', () => {
   expect(
-    computeVehicleMountedWeightBreakdown(
+    computeVehicleMountedWeightFigures(
       { ...state, baseChassisTurretWeight: 20 },
       resolved,
     ).turret,
   ).toBe(0.5);
   expect(
-    computeVehicleMountedWeightBreakdown(
+    computeVehicleMountedWeightFigures(
       {
         ...state,
         baseChassisTurretWeight: 20,
@@ -289,7 +267,7 @@ it.each([
       },
     ]) {
       expect(
-        computeVehicleMountedWeightBreakdown(
+        computeVehicleMountedWeightFigures(
           { ...absent, ...turrets },
           () => undefined,
         ),
@@ -306,7 +284,7 @@ it.each([
 
 it('charges an absent primary allowance without disturbing an installed secondary', () => {
   expect(
-    computeVehicleMountedWeightBreakdown(
+    computeVehicleMountedWeightFigures(
       {
         ...state,
         isOmni: true,
@@ -346,42 +324,9 @@ it('removes an absent-turret Omni allowance from remaining weight', () => {
   expect(charged.remaining).toBe((without.remaining as number) - 1);
 });
 
-it.each([NaN, Infinity, -Infinity])(
-  'rejects nonfinite Omni allowance %s on an absent turret',
-  (allowance) => {
-    const result = computeVehicleMountedWeightBreakdown(
-      {
-        ...state,
-        isOmni: true,
-        baseChassisTurretWeight: allowance,
-        turret: null,
-      },
-      resolved,
-    );
-    expect(result.turret).toBeNull();
-    expect(result.primaryAllowanceOverloaded).toBeNull();
-    expect(result.issues.join(' ')).toMatch(/allowance/i);
-  },
-);
-
-it('reports an unsupported Omni support allowance on an absent turret', () => {
-  const result = computeVehicleMountedWeightBreakdown(
-    {
-      ...state,
-      unitType: UnitType.SUPPORT_VEHICLE,
-      isOmni: true,
-      baseChassisTurretWeight: 1,
-      turret: null,
-    },
-    resolved,
-  );
-  expect(result.turret).toBeNull();
-  expect(result.issues.join(' ')).toMatch(/unsupported/i);
-});
-
 it('keeps an assigned mechanism known while its overload basis is unknown', () => {
   expect(
-    computeVehicleMountedWeightBreakdown(
+    computeVehicleMountedWeightFigures(
       { ...state, isOmni: true, baseChassisTurretWeight: 0.25 },
       (id) => (id === 'primary' ? undefined : resolved(id)),
     ),
@@ -397,7 +342,7 @@ it('keeps an assigned mechanism known while its overload basis is unknown', () =
 it.each([NaN, Infinity, -Infinity])(
   'rejects nonfinite Omni allowance %s',
   (allowance) => {
-    const result = computeVehicleMountedWeightBreakdown(
+    const result = computeVehicleMountedWeightFigures(
       { ...state, isOmni: true, baseChassisTurretWeight: allowance },
       resolved,
     );
@@ -413,7 +358,7 @@ it.each([NaN, Infinity, -Infinity])(
 it.each([UnitType.SUPPORT_VEHICLE, UnitType.VEHICLE] as const)(
   'reports unsupported Omni family/turret context %s',
   (unitType) => {
-    const result = computeVehicleMountedWeightBreakdown(
+    const result = computeVehicleMountedWeightFigures(
       {
         ...state,
         unitType,
@@ -466,7 +411,7 @@ it.each(reference.cases)(
             : VehicleLocation.BODY,
       ),
     );
-    const result = computeVehicleMountedWeightBreakdown(
+    const result = computeVehicleMountedWeightFigures(
       {
         equipment,
         turret: referenceCase.primaryInstalled ? config : null,
@@ -499,12 +444,12 @@ it.each(reference.cases)(
 );
 
 it('rejects finite inputs whose summed or rounded masses overflow', () => {
-  const sum = computeVehicleMountedWeightBreakdown(state, (id) =>
+  const sum = computeVehicleMountedWeightFigures(state, (id) =>
     item(id, Number.MAX_VALUE),
   );
   expect(sum.equipment).toBeNull();
   expect(sum.issues.join(' ')).toMatch(/nonfinite/);
-  const assigned = computeVehicleMountedWeightBreakdown(
+  const assigned = computeVehicleMountedWeightFigures(
     { ...state, isOmni: true, baseChassisTurretWeight: Number.MAX_VALUE },
     resolved,
   );

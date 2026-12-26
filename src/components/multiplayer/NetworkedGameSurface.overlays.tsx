@@ -16,11 +16,21 @@ import type {
   IMatchClosedInfo,
   IMatchPausedInfo,
 } from '@/hooks/useMultiplayerSession';
+import type { MatchLoadFailure } from '@/lib/multiplayer/client';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
-import { AppIcon, Button, IconButton, Notice } from '@/components/ui';
+import {
+  AppIcon,
+  Button,
+  IconButton,
+  Notice,
+  type NoticeTone,
+} from '@/components/ui';
 import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
+import { SIGN_IN_EXPIRED, SIGN_IN_REFUSED } from '@/lib/multiplayer/client';
 import { MATCH_PAUSE_MESSAGES } from '@/lib/multiplayer/matchPauseCopy';
+import { playerLabel } from '@/lib/multiplayer/playerLabel';
+import { MATCH_LOAD_FAILED_TEXTS } from '@/lib/multiplayer/tacticalLifecycleState';
 import {
   fieldCommands,
   mayTakeOverSeat,
@@ -37,7 +47,15 @@ import {
  * `GameCreated` event has rebuilt the mirror. Task 3.3 — the board is
  * committed in one render once the mirror is ready.
  */
-export function MatchLoadingState(): React.ReactElement {
+export function MatchLoadingState({
+  loadFailed = false,
+  onReconnect,
+}: {
+  /** The server answered that it could not load the match. */
+  readonly loadFailed?: MatchLoadFailure;
+  /** Set while the server does not answer. */
+  readonly onReconnect?: (() => void) | null;
+}): React.ReactElement {
   return (
     <section
       data-testid="networked-game-loading"
@@ -52,8 +70,17 @@ export function MatchLoadingState(): React.ReactElement {
         Loading match…
       </h2>
       <p className="text-text-theme-secondary mt-1 text-xs">
-        Rebuilding the board from the match event stream.
+        {loadFailed
+          ? MATCH_LOAD_FAILED_TEXTS[loadFailed]
+          : onReconnect
+            ? 'The server does not answer. Trying again...'
+            : 'Rebuilding the board from the match event stream.'}
       </p>
+      {onReconnect && (
+        <Button variant="secondary" className="mt-4" onClick={onReconnect}>
+          Reconnect
+        </Button>
+      )}
     </section>
   );
 }
@@ -94,9 +121,15 @@ export function WaitingForOpponentIndicator(): React.ReactElement {
  */
 export function SpectatorIndicator({
   compact = false,
+  gameMaster = false,
 }: {
   readonly compact?: boolean;
+  /** The host who runs the battle without a side. */
+  readonly gameMaster?: boolean;
 }): React.ReactElement {
+  const watching = compact
+    ? 'Spectating'
+    : 'Spectating — you are watching this match';
   return (
     <div
       data-testid="spectator-indicator"
@@ -104,7 +137,7 @@ export function SpectatorIndicator({
       className="flex items-center gap-2 rounded border border-sky-700/60 bg-sky-900/20 px-3 py-2 text-sm text-sky-200"
     >
       <span className="h-2 w-2 rounded-full bg-sky-400" aria-hidden="true" />
-      {compact ? 'Spectating' : 'Spectating — you are watching this match'}
+      {gameMaster ? 'Game Master' : watching}
     </div>
   );
 }
@@ -141,6 +174,20 @@ function useGraceCountdown(info: IMatchPausedInfo): number {
 
 const isPlayer = (seat: IMatchSeat): boolean =>
   seat.kind === 'human' && seat.occupant !== null;
+
+/** The awaited seats, grouped by the player who holds them. */
+function awaitedPlayers(
+  seats: readonly IMatchSeat[],
+  pendingSlots: readonly string[],
+): readonly (readonly IMatchSeat[])[] {
+  const held = new Map<string, IMatchSeat[]>();
+  for (const seat of seats) {
+    if (!isPlayer(seat) || !pendingSlots.includes(seat.slotId)) continue;
+    const { playerId } = seat.occupant!;
+    held.set(playerId, [...(held.get(playerId) ?? []), seat]);
+  }
+  return Array.from(held.values());
+}
 
 /** What happens to the awaited seats when their reconnect time runs out. */
 function graceOutcomes(
@@ -196,13 +243,15 @@ export function MatchPauseOverlay({
   const slotLabel = !seatsPending
     ? 'an opponent'
     : teammates === 0
-      ? info.pendingSlots
-          .map(
+      ? [
+          ...awaitedPlayers(seats, info.pendingSlots).map(([seat]) =>
+            playerLabel(seat.occupant),
+          ),
+          ...info.pendingSlots.filter(
             (slot) =>
-              seats.find(({ slotId }) => slotId === slot)?.occupant
-                ?.displayName ?? slot,
-          )
-          .join(', ')
+              !seats.some((seat) => isPlayer(seat) && seat.slotId === slot),
+          ),
+        ].join(', ')
       : teammates === 1
         ? 'a teammate'
         : `${teammates} teammates`;
@@ -313,18 +362,19 @@ export function AwaitedSeatActions({
           },
         ];
       })
-    : seats
-        .filter((seat) => isPlayer(seat) && pendingSlots.includes(seat.slotId))
-        .map((seat) => ({
-          slotId: seat.slotId,
-          name: seat.occupant?.displayName,
-          label: `Take Over For ${seat.occupant?.displayName}`,
+    : awaitedPlayers(seats, pendingSlots).map((held) => {
+        const [{ slotId, occupant }] = held;
+        const mine = held.find((seat) =>
+          mayTakeOverSeat(seats, pendingSlots, seat.slotId, hostPlayerId),
+        );
+        return {
+          slotId,
+          name: playerLabel(occupant),
+          label: `Take Over For ${playerLabel(occupant)}`,
           takeOver:
-            onTakeOver &&
-            mayTakeOverSeat(seats, pendingSlots, seat.slotId, hostPlayerId)
-              ? onTakeOver
-              : undefined,
-        }));
+            onTakeOver && mine ? () => onTakeOver(mine.slotId) : undefined,
+        };
+      });
   if (awaited.length === 0 || !(onTakeOver || onMarkSeatAi)) return null;
   return (
     <div className="my-3 flex max-w-sm flex-col items-center gap-2">
@@ -368,6 +418,42 @@ export interface IMatchClosedPanelProps {
   readonly info: IMatchClosedInfo;
 }
 
+/** The end of a connection in the player's words, by the code it ended with. */
+function closedText(info: IMatchClosedInfo): {
+  readonly title: string;
+  readonly text: string;
+} {
+  switch (info.code) {
+    case SIGN_IN_EXPIRED:
+      return {
+        title: 'Signed Out',
+        text: 'Your sign-in has expired. Sign in again to return to the match.',
+      };
+    case SIGN_IN_REFUSED:
+      return {
+        title: 'Signed Out',
+        text: 'The server did not accept your sign-in. Sign in again to return to the match.',
+      };
+    case 'AUTH_REJECTED':
+      return {
+        title: 'No Seat in This Match',
+        text: 'The server refused the connection, because you have no seat in this match.',
+      };
+    case 'UNKNOWN_MATCH':
+      // The server says the same of a battle that ended while this page was
+      // cut off and of one that was deleted.
+      return {
+        title: 'Match Closed',
+        text: 'The server no longer runs this match. If the battle ended while you were disconnected, Match History shows the result.',
+      };
+    default:
+      return {
+        title: 'Match ended',
+        text: info.reason ?? 'The match has been closed by the server.',
+      };
+  }
+}
+
 /**
  * Terminal panel rendered on `Close` (D6). Offers a route back to the
  * multiplayer hub — the surface is no longer playable once the server
@@ -376,18 +462,14 @@ export interface IMatchClosedPanelProps {
 export function MatchClosedPanel({
   info,
 }: IMatchClosedPanelProps): React.ReactElement {
+  const { title, text } = closedText(info);
   return (
     <section
       data-testid="match-closed-panel"
       className="border-border-theme bg-surface-deep/60 flex min-h-[480px] flex-col items-center justify-center rounded-lg border p-8 text-center"
     >
-      <h2 className="text-text-theme-primary text-xl font-semibold">
-        Match ended
-      </h2>
-      <p className="text-text-theme-secondary mt-2 max-w-sm text-sm">
-        {info.reason ?? 'The match has been closed by the server.'}
-        {info.code ? ` (${info.code})` : ''}
-      </p>
+      <h2 className="text-text-theme-primary text-xl font-semibold">{title}</h2>
+      <p className="text-text-theme-secondary mt-2 max-w-sm text-sm">{text}</p>
       <Link
         href="/multiplayer"
         data-testid="match-closed-hub-link"
@@ -431,6 +513,12 @@ const REFUSAL_WORDS: Readonly<Record<string, string>> = {
     'The record of this battle is damaged, so it takes no more orders.',
 };
 
+/** A new host is news, orders dropped by a rewind a warning, the rest refusals. */
+function noticeTone(kind: IntentNoticeKind | undefined): NoticeTone {
+  if (kind === IntentNoticeKind.HostChanged) return 'info';
+  return kind === IntentNoticeKind.PendingOrdersCleared ? 'warning' : 'error';
+}
+
 /**
  * Non-fatal notification for a rejected intent (D3). The connection
  * stays open and the mirror is unchanged — this only tells the player
@@ -447,32 +535,37 @@ export function IntentErrorToast({
   const informational =
     kind !== undefined && kind !== IntentNoticeKind.Rejection;
   return (
-    <Notice
-      tone={informational ? 'warning' : 'error'}
-      data-testid={informational ? 'intent-notice-toast' : 'intent-error-toast'}
-      className="!py-1"
-      action={
-        <IconButton
-          icon="close"
-          iconSize="inline"
-          label={informational ? 'Dismiss notice' : 'Dismiss rejected action'}
-          onClick={onDismiss}
-          // 44px touch target (WCAG 2.5.5) with any pointer.
-          className="-my-1 -mr-2 min-h-11 min-w-11"
-        />
-      }
-    >
-      <span data-code={code}>
-        {informational ? (
-          reason
-        ) : (
-          <>
-            {(code && REFUSAL_WORDS[code]) ??
-              reason ??
-              'The server refused that order.'}
-          </>
-        )}
-      </span>
-    </Notice>
+    // The board lies under this notice.
+    <div className="bg-tactical-surface rounded-lg">
+      <Notice
+        tone={noticeTone(kind)}
+        data-testid={
+          informational ? 'intent-notice-toast' : 'intent-error-toast'
+        }
+        className="!py-1"
+        action={
+          <IconButton
+            icon="close"
+            iconSize="inline"
+            label={informational ? 'Dismiss notice' : 'Dismiss rejected action'}
+            onClick={onDismiss}
+            // 44px touch target (WCAG 2.5.5) with any pointer.
+            className="-my-1 -mr-2 min-h-11 min-w-11"
+          />
+        }
+      >
+        <span data-code={code}>
+          {informational ? (
+            reason
+          ) : (
+            <>
+              {(code && REFUSAL_WORDS[code]) ??
+                reason ??
+                'The server refused that order.'}
+            </>
+          )}
+        </span>
+      </Notice>
+    </div>
   );
 }

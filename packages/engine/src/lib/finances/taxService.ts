@@ -5,7 +5,7 @@
  * - calculateTaxes: Calculate taxes on profits (0 if negative/zero profit or useTaxes=false)
  * - calculateProfits: Calculate profits = currentBalance - startingCapital - principal owed
  * - calculateMonthlyOverhead: Calculate overhead = 5% of total salary
- * - calculateFoodAndHousing: Calculate food/housing costs per roster entry (2 tiers: officer, enlisted)
+ * - calculateFoodAndHousing: Calculate food and housing costs per roster entry (2 tiers: officer, enlisted)
  *
  * Tax formula:
  *   taxes = (profits + taxes paid) × (taxRate / 100) - taxes paid,
@@ -14,13 +14,8 @@
  * Overhead formula:
  *   overhead = totalSalary × (overheadPercent / 100)
  *
- * Food/Housing tiers:
- *   - Officer (ADMIN_COMMAND role): 1,260 C-bills/month
- *   - Enlisted: 552 C-bills/month
- *
- * Note: The prisoner tier (348 C-bills/month) is not active because
- * CampaignPilotStatus has no POW value (only Active/Wounded/Critical/MIA/KIA).
- * The constant is retained for when the status enum is extended.
+ * Prisoners and dependents have a cheaper tier in MekHQ; nobody on a roster is
+ * one here.
  *
  * NPC domain matrix (finance = PROCESS): NPC roster entries (statblockData present)
  * still incur food/housing costs — all living entries consume resources.
@@ -40,50 +35,21 @@ import { Money } from '@/types/campaign/Money';
 
 import { calculateTotalMonthlySalary } from './salaryService';
 
-// =============================================================================
 // Food and Housing Costs
-// =============================================================================
 
-/**
- * Food and housing cost tiers per person per month
- */
-export const FOOD_AND_HOUSING_COSTS = {
-  /** Officer (ADMIN_COMMAND role): 1,260 C-bills/month */
-  officer: 1260,
-  /** Enlisted personnel: 552 C-bills/month */
-  enlisted: 552,
-  /**
-   * Prisoner/Dependent (POW status): 348 C-bills/month.
-   * Reserved for when CampaignPilotStatus gains a POW value.
-   */
-  prisoner: 348,
+/** What one person costs a month (MekHQ e7adc2c6f Accountant.java:82-86). */
+const MONTHLY = {
+  food: { officer: 480, enlisted: 240 },
+  housing: { officer: 780, enlisted: 312 },
 } as const;
 
-// =============================================================================
-// Officer Role Detection
-// =============================================================================
-
-/**
- * Roles that qualify as officers for food/housing cost purposes
- */
-const OFFICER_ROLES = new Set<CampaignPersonnelRole>([
-  CampaignPersonnelRole.ADMIN_COMMAND,
-]);
-
-/**
- * Checks if a roster entry is an officer for food/housing cost purposes.
- * Officers are those with ADMIN_COMMAND role (commander/second-in-command).
- *
- * @param entry - The roster entry to check
- * @returns True if entry is an officer
- */
-function isOfficer(entry: ICampaignRosterEntry): boolean {
-  return OFFICER_ROLES.has(entry.primaryRole);
+/** The bills to pay. */
+export interface IFoodAndHousing {
+  readonly food: boolean;
+  readonly housing: boolean;
 }
 
-// =============================================================================
 // Tax Calculation
-// =============================================================================
 
 /**
  * Calculates the tax still due on the campaign's profits.
@@ -192,11 +158,8 @@ export function calculateMonthlyOverhead(
 }
 
 /**
- * Calculates the monthly food and housing costs for all campaign roster entries.
- *
- * Costs are tiered by role/status:
- * - Officer (ADMIN_COMMAND role): 1,260 C-bills/month
- * - Enlisted (all other roles): 552 C-bills/month
+ * Calculates the monthly cost of food, housing or both for all campaign roster
+ * entries. The ADMIN_COMMAND role pays the officer's price.
  *
  * Charged for everyone who draws a salary: not the dead or departed.
  *
@@ -204,16 +167,19 @@ export function calculateMonthlyOverhead(
  * incur food/housing costs at the enlisted tier unless they hold ADMIN_COMMAND.
  *
  * @param rosterEntries - The campaign roster entries
+ * @param pays - Which of the two is paid for
  * @param standingMultiplier - What standing on the planet multiplies the bill
  *   by, food included (MekHQ e7adc2c6f Accountant.java:609)
  * @returns Total food and housing cost as Money
  *
  * @example
  * // 1 officer + 5 enlisted
- * calculateFoodAndHousing(entries) // => Money(1260 + 5*552) = Money(4020)
+ * calculateFoodAndHousing(entries, { food: true, housing: true })
+ * // => Money(1260 + 5*552) = Money(4020)
  */
 export function calculateFoodAndHousing(
   rosterEntries: readonly ICampaignRosterEntry[],
+  { food, housing }: IFoodAndHousing,
   standingMultiplier = 1,
 ): Money {
   let total = 0;
@@ -224,7 +190,12 @@ export function calculateFoodAndHousing(
     }
 
     // Determine cost tier: officer or enlisted (no prisoner tier — no POW status)
-    total += FOOD_AND_HOUSING_COSTS[isOfficer(entry) ? 'officer' : 'enlisted'];
+    const tier =
+      entry.primaryRole === CampaignPersonnelRole.ADMIN_COMMAND
+        ? 'officer'
+        : 'enlisted';
+    if (food) total += MONTHLY.food[tier];
+    if (housing) total += MONTHLY.housing[tier];
   }
 
   return new Money(total * standingMultiplier);

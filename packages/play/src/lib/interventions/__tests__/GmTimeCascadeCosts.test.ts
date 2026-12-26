@@ -13,7 +13,7 @@ import {
 } from '@/lib/campaign/processors';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { createCampaign } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import {
   ALL_PRESETS,
   type CampaignPreset,

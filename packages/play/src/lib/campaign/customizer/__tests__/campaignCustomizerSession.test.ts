@@ -1,4 +1,4 @@
-import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
@@ -11,7 +11,7 @@ import {
 describe('campaignCustomizerSession', () => {
   it('keeps the conversion and jet subtypes when reopening a refit', () => {
     const currentConfiguration = {
-      ...DEFAULT_UNIT_CONFIGURATION,
+      ...STANDARD_50_TON_CONFIGURATION,
       configuration: MechConfiguration.LAM,
       lamType: 'Bimodal',
       jumpMP: 3,
@@ -35,7 +35,7 @@ describe('campaignCustomizerSession', () => {
 
   it('retains stored configuration and donor sections when reopening a refit', () => {
     const currentConfiguration = {
-      ...DEFAULT_UNIT_CONFIGURATION,
+      ...STANDARD_50_TON_CONFIGURATION,
       configuration: MechConfiguration.TRIPOD,
       frankenStructure: {
         type: 'STANDARD',
@@ -73,7 +73,7 @@ describe('campaignCustomizerSession', () => {
         readiness: 'Ready',
       },
       currentConfiguration: {
-        ...DEFAULT_UNIT_CONFIGURATION,
+        ...STANDARD_50_TON_CONFIGURATION,
         tonnage: 100,
         engineRating: 300,
         totalArmorPoints: 250,
@@ -89,32 +89,5 @@ describe('campaignCustomizerSession', () => {
     expect(state.engineRating).toBe(300);
     expect(state.rulesLevel).toBe(RulesLevel.ADVANCED);
     expect(state.isModified).toBe(false);
-  });
-
-  it('extracts a refit target config from the editor state without campaign ids', () => {
-    const state = buildCampaignEditorUnitState({
-      editorUnitId: '11111111-1111-4111-8111-111111111111',
-      unit: {
-        unitId: 'campaign-unit-atlas',
-        unitName: 'Atlas',
-        chassisVariant: 'AS7-D',
-        readiness: 'Ready',
-      },
-      currentConfiguration: DEFAULT_UNIT_CONFIGURATION,
-      rulesLevel: RulesLevel.STANDARD,
-    });
-
-    const config = extractMechBuildConfigFromUnitState({
-      ...state,
-      engineRating: 275,
-      jumpMP: 3,
-    });
-
-    expect(config).toMatchObject({
-      tonnage: DEFAULT_UNIT_CONFIGURATION.tonnage,
-      engineRating: 275,
-      jumpMP: 3,
-      engineType: DEFAULT_UNIT_CONFIGURATION.engineType,
-    });
   });
 });

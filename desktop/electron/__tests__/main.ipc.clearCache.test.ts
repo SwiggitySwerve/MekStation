@@ -1,9 +1,8 @@
 const mockIpcHandle = jest.fn();
+const mockFromWebContents = jest.fn();
 
 jest.mock('electron', () => ({
-  app: { getVersion: jest.fn(() => '0.0.0-test') },
-  BrowserWindow: jest.fn(),
-  dialog: { showOpenDialog: jest.fn(), showSaveDialog: jest.fn() },
+  BrowserWindow: { fromWebContents: mockFromWebContents },
   ipcMain: { handle: mockIpcHandle },
 }));
 
@@ -39,25 +38,23 @@ function windowDouble(destroyed = false): IWindowDouble {
 // Every saved-data path is a mock; nothing touches real storage.
 const localStorage = { clear: jest.fn(async () => undefined) };
 
-function serviceCall(mainWindow: IWindowDouble | null): Handler {
+function serviceCall(sender: IWindowDouble | null): Handler {
+  mockFromWebContents.mockReturnValue(sender);
   const handlers = new Map<string, Handler>();
   mockIpcHandle.mockImplementation((channel: string, handler: Handler) => {
     handlers.set(channel, handler);
   });
   const context = {
     checkForUpdates: jest.fn(),
-    developmentMode: false,
     getLocalStorage: jest.fn(() => localStorage),
-    getMainWindow: jest.fn(() => mainWindow),
-    getMenuManager: jest.fn(() => null),
+    setPageCommands: jest.fn(),
     getRecentFilesService: jest.fn(() => null),
     getSettingsService: jest.fn(() => null),
-    userDataPath: 'unused-user-data',
   };
   setupIpcHandlers(context as never);
   const handler = handlers.get('service-call');
   if (!handler) throw new Error('Missing service-call handler');
-  return handler;
+  return (_event, ...args) => handler({ sender: {} }, ...args);
 }
 
 describe('desktop clearCache service call', () => {
@@ -70,7 +67,7 @@ describe('desktop clearCache service call', () => {
     jest.restoreAllMocks();
   });
 
-  it('clears only the main window web cache', async () => {
+  it('clears only the web cache of the window that asks', async () => {
     const mainWindow = windowDouble();
 
     await expect(serviceCall(mainWindow)(null, 'clearCache')).resolves.toEqual({
@@ -84,7 +81,7 @@ describe('desktop clearCache service call', () => {
     expect(localStorage.clear).not.toHaveBeenCalled();
   });
 
-  it('fails clearly without a main window and deletes nothing', async () => {
+  it('fails clearly without a window and deletes nothing', async () => {
     const result = (await serviceCall(null)(null, 'clearCache')) as {
       success: boolean;
       error?: string;
@@ -95,7 +92,7 @@ describe('desktop clearCache service call', () => {
     expect(localStorage.clear).not.toHaveBeenCalled();
   });
 
-  it('fails clearly when the main window is destroyed', async () => {
+  it('fails clearly when the window is destroyed', async () => {
     const mainWindow = windowDouble(true);
 
     const result = (await serviceCall(mainWindow)(null, 'clearCache')) as {

@@ -1,9 +1,9 @@
 /**
- * ServerMatchHostOutcomePublisher — the Wave 5 server-side
+ * ServerMatchHostOutcomePublisher — the server-side
  * `CombatOutcomeReady` publish safety net for one `ServerMatchHost`.
  *
  * Why a separate collaborator: outcome publishing is a self-contained
- * Wave 5 responsibility with its own idempotency guard. Extracting it
+ * responsibility with its own idempotency guard. Extracting it
  * keeps `ServerMatchHost` a thin orchestrator while preserving the
  * exact double-emit protection — the host now owns one of these and
  * calls `tryPublish()` from `closeMatch` and the `ForfeitMatch` path.
@@ -18,6 +18,7 @@ import {
   publishCombatOutcome,
   type ICombatOutcomeReadyEvent,
 } from '@/engine/combatOutcomeBus';
+import { logger } from '@/utils/logger';
 
 export class ServerMatchHostOutcomePublisher {
   /**
@@ -76,9 +77,14 @@ export class ServerMatchHostOutcomePublisher {
     let outcome;
     try {
       outcome = this.session.getOutcome();
-    } catch {
-      // Defensive: derivation should be safe post-game-over, but if
-      // anything throws we don't want to crash the host.
+    } catch (error) {
+      // A failed derivation is logged and nothing is published by this
+      // call; it does not crash the host.
+      const { matchId, id } = this.session.getSession();
+      logger.warn(
+        `[ServerMatchHost] no combat outcome published for match ${matchId ?? id}`,
+        error,
+      );
       return;
     }
     // `getOutcome()` itself routes through `tryFinalizeAndPublish`,

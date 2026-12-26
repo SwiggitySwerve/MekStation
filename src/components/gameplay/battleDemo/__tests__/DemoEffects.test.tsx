@@ -26,7 +26,8 @@ import { GamePhase } from '@/types/gameplay';
 import { resolveWeaponEffect } from '@/utils/effects/weaponEffectMap';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
-import { DemoEffects, DemoLossBadges } from '../DemoEffects';
+import { DemoLossBadges } from '../DemoContact';
+import { DemoEffects } from '../DemoEffects';
 import { demoShotGeometry } from '../demoShotGeometry';
 import { createDemoScenario } from '../scenario';
 import {

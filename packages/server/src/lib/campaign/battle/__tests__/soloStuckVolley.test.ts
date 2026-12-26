@@ -16,7 +16,6 @@ import { playCampaignBattle } from '../campaignAutomation';
 import {
   campaignOutcome,
   resolveCampaignAction,
-  rewindCampaignBattle,
   saveCampaignBattle,
   type ICampaignBattle,
 } from '../campaignBattle';
@@ -26,7 +25,7 @@ import {
   prepareSoloOperation,
   soloOperationDesk,
 } from '../soloOperations';
-import { recoverNewBattle } from './replayCampaignBattle';
+import { recoverNewBattle, rewindCampaignBattle } from './replayCampaignBattle';
 import { findSoloBattle, restart, withSoloDatabase } from './soloFixture';
 import {
   enrollSeededPair,
@@ -82,7 +81,7 @@ function headHitOnUnconsciousPilot(battle: ICampaignBattle) {
 it('finishes the last volley when a skipped, unconscious pilot is hit in the head and reproduces it after rewind', async () => {
   const { access, finished } = await findSoloBattle({
     needs: 'an unconscious pilot who is hit in the head and survives',
-    firstSeed: 18,
+    firstSeed: 161,
     seeds: 120,
     play: async (rngSeed) => {
       const access = freshAccess();

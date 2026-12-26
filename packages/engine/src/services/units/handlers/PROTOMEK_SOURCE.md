@@ -40,4 +40,4 @@ upstream-validity claim.
 
 Not established: internal structure, resolved equipment/mount
 qualifiers, mass, cost, BV, native import-to-store, save/reload or full export
-parity. The handler's standard-format deserializer is unimplemented.
+parity. The handler has no standard-format deserializer.

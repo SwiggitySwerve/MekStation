@@ -8,12 +8,10 @@
  *   - useGameplayStore.interactions.ts — selectUnit/move/fire/click handlers
  *   - useGameplayStore.combatFlows.ts  — movement + attack plan helpers
  *   - useGameplayStore.helpers.ts      — phase advance / AI turn / skip
- *   - useGameplayStore.selectors.ts    — useSelectedUnit, useIsGameCompleted
  *
  * The split keeps each file under the per-file LOC budget while
  * leaving the public hook surface (`useGameplayStore`,
- * `InteractivePhase`, `useSelectedUnit`, `selectIsGameCompleted`,
- * `useIsGameCompleted`) unchanged.
+ * `InteractivePhase`, `useSelectedUnit`) unchanged.
  */
 
 import { createContext, useContext } from 'react';
@@ -26,13 +24,18 @@ import {
 } from 'zustand';
 
 import type { InteractiveSession } from '@/engine/GameEngine';
+import type { IStrafeOrder } from '@/engine/InteractiveSession.strafing';
 import type { IWeapon } from '@/simulation/ai/types';
+import type { ExtraMoveOrder } from '@/types/gameplay/CargoOrder';
 import type {
   AimedLocation,
   CalledShot,
 } from '@/types/gameplay/CombatLocationTypes';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
+import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
+import type { IBombOrder } from '@/utils/gameplay/bombAttack';
 import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
+import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import { recoverInteractiveSession } from '@/engine/InteractiveSession';
@@ -54,6 +57,7 @@ import {
   appendWaypointReducer,
   INITIAL_MOVEMENT_INTENT_STATE,
   intentToMovementDeclaration,
+  moveWithOrder,
   lockInReducer,
   popWaypointReducer,
   removeIntentItemReducer,
@@ -86,27 +90,26 @@ import {
   type StandUpMode,
 } from '@/types/gameplay';
 import { RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';
-import { shakeOffSwarmMove } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { logger } from '@/utils/logger';
 
 import {
   clearAttackComposerState,
   commitComposedVolleyLogic,
-  commitHexAttackLogic,
+  commitAntiMekOrderLogic,
+  commitFireLogic,
   holdFireLogic,
 } from './useGameplayStore.attackIntent';
 import {
   clearAttackPlanLogic,
   clearPlannedMovementLogic,
   commitAttackLogic,
+  commitFlightLogic,
   commitPlannedMovementLogic,
   enterHullDownActiveUnitLogic,
-  getAttackPlanFor,
   goProneActiveUnitLogic,
   applyRuntimeMovementStateForSelectedUnitLogic,
   setAttackTargetLogic,
   setPlannedMovementLogic,
-  setPlannedWeaponModeLogic,
   standActiveUnitLogic,
   togglePlannedWeaponLogic,
   usePhysicalAttackPlanStore,
@@ -121,31 +124,22 @@ import {
   type IGameplayActionPayload,
 } from './useGameplayStore.helpers';
 import {
-  fireWeaponsLogic,
   handleInteractiveHexClickLogic,
   moveUnitLogic,
   selectAttackTargetLogic,
   selectUnitForMovementLogic,
   selectUnitLogic,
-  selectWeaponLogic,
-  setTargetLogic,
-  toggleWeaponLogic,
 } from './useGameplayStore.interactions';
 import { withMirrorDiceNotice } from './useGameplayStore.mirrorDice';
 import {
-  selectIsGameCompleted,
-  selectLocalMatchGraceRemainingMs,
-  selectLocalMatchStatus,
-} from './useGameplayStore.selectors';
-import {
+  deriveSupplementalDisplayData,
   loadSessionLogic,
   setInteractiveSessionLogic,
   setSpectatorModeLogic,
   type SpectatorMode,
 } from './useGameplayStore.session';
 
-export { InteractivePhase, selectIsGameCompleted };
-export { selectLocalMatchGraceRemainingMs, selectLocalMatchStatus };
+export { InteractivePhase };
 export type { SpectatorMode };
 
 // =============================================================================
@@ -157,6 +151,12 @@ export type LocalMatchStatus =
   | 'guestPending'
   | 'hostPending'
   | 'aborted';
+
+/** The flight, landing or take-off drafted for one aircraft. */
+export interface IFlightDraft {
+  readonly unitId: string;
+  readonly orders: IAircraftOrders;
+}
 
 interface GameplayState {
   session: IGameSession | null;
@@ -201,16 +201,6 @@ interface GameplayState {
    */
   attackPlan: IAttackPlan;
   /**
-   * Per `add-what-if-to-hit-preview`: session-scoped UI toggle the
-   * weapon-picker reads to decide whether to show the "Exp. Dmg /
-   * stddev / Crit %" preview columns. Pure UI flag — flipping it
-   * never appends a `AttackDeclared` event, mutates session state,
-   * or clears the attack plan. Resets to `false` on `reset()` and
-   * does NOT persist across page reloads (intentionally
-   * session-scoped per the change's non-goals).
-   */
-  previewEnabled: boolean;
-  /**
    * Per `tactical-movement-intent-composer` (design D5): the intent-first
    * movement composition the active player is building — Posture Actions plus
    * at most one waypointed Locomotion Path — plus the mode locked in at
@@ -226,6 +216,8 @@ interface GameplayState {
    * ledger totals) are NOT stored; selectors compute them live.
    */
   attackIntent: IAttackIntentState;
+  /** The orders being drafted for an aircraft in flight; null until edited. */
+  flightOrders: IFlightDraft | null;
 }
 
 interface GameplayActions {
@@ -245,22 +237,14 @@ interface GameplayActions {
     deadlineMs: number | null,
     nowMs?: number,
   ) => void;
-  setLocalMatchGraceRemaining: (
-    remainingMs: number | null,
-    nowMs?: number,
-  ) => void;
   selectUnit: (unitId: string | null) => void;
-  setTarget: (unitId: string | null) => void;
   handleAction: (actionId: string, payload?: IGameplayActionPayload) => void;
-  toggleWeapon: (weaponId: string) => void;
   clearError: () => void;
   reset: () => void;
   clearComposerState: () => void;
   selectUnitForMovement: (unitId: string) => void;
   moveUnit: (unitId: string, targetHex: { q: number; r: number }) => void;
-  selectWeapon: (weaponId: string) => void;
   selectAttackTarget: (unitId: string) => void;
-  fireWeapons: () => void;
   runAITurn: (unitId?: string) => void;
   advanceInteractivePhase: () => void;
   handleInteractiveHexClick: (hex: { q: number; r: number }) => void;
@@ -305,24 +289,8 @@ interface GameplayActions {
    */
   setAttackTarget: (unitId: string | null) => void;
   togglePlannedWeapon: (weaponId: string) => void;
-  setPlannedWeaponMode: (weaponId: string, mode: WeaponFireMode) => void;
   clearAttackPlan: () => void;
   commitAttack: () => void;
-  /**
-   * Per `add-attack-phase-ui` task 1.3: returns the current attack
-   * plan scoped to the passed `attackerId`. Returns `null` when the
-   * active attacker (the store's selected unit) isn't the requested
-   * attacker — callers use this to avoid rendering another unit's
-   * target lock/weapon selection on a sibling panel.
-   */
-  getAttackPlan: (attackerId: string) => IAttackPlan | null;
-  /**
-   * Per `add-what-if-to-hit-preview` § 8: flip the "Preview Damage"
-   * toggle. The weapon-picker subscribes to `previewEnabled` and
-   * shows the expected-damage / stddev / crit% columns when ON.
-   * NEVER calls `applyAction` or appends an event — pure UI flag.
-   */
-  setPreviewEnabled: (enabled: boolean) => void;
   /**
    * Per `tactical-movement-intent-composer` (design D5): Movement Intent
    * Composer actions. Reducers mutate `movementIntent.items` (each edit clears
@@ -358,8 +326,7 @@ interface GameplayActions {
   commitComposedMovement: (
     intent: IMovementIntentState,
     lockedMode: MovementType,
-    /** The driver of a swarmed vehicle shakes the squad off with the move. */
-    order?: { readonly shakeOffSwarm: true },
+    order?: ExtraMoveOrder,
   ) => void;
   /**
    * Per `attack-phase-intent-composer` (design D6/D7): Attack Intent
@@ -383,10 +350,24 @@ interface GameplayActions {
   commitComposedVolley: () => void;
   /** Explicit decline-to-attack: lock with no declarations, then reset. */
   holdFire: () => void;
+  /** Infantry's leg attack, swarm or letting go, in place of its volley. */
+  commitAntiMekOrder: (
+    targetId: string,
+    attackType: PhysicalAttackType,
+  ) => void;
   /** The weapons of a unit this screen may order to shoot at a hex. */
   hexAttackWeapons: (unitId: string) => readonly IWeapon[];
+  /** The unit's weight, for the strikes at a building. */
+  hexAttackTonnage: (unitId: string) => number | undefined;
   /** Declare the unit's fire at a hex. */
   commitHexAttack: (order: IHexAttackOrder) => void;
+  /** Fly a strafing run with the aircraft's energy weapons. */
+  commitStrafe: (order: IStrafeOrder) => void;
+  /** Drop an aircraft's bombs on hexes it flew over. */
+  commitBombing: (order: IBombOrder) => void;
+  setFlightOrders: (draft: IFlightDraft | null) => void;
+  /** Fly an aircraft by `orders`; null passes, which flies it straight on. */
+  commitFlight: (unitId: string, orders: IAircraftOrders | null) => void;
 }
 
 type GameplayStore = GameplayState & GameplayActions;
@@ -423,9 +404,9 @@ const initialState: GameplayState = {
     selectedWeapons: [],
     weaponModeError: null,
   },
-  previewEnabled: false,
   movementIntent: INITIAL_MOVEMENT_INTENT_STATE,
   attackIntent: INITIAL_ATTACK_INTENT_STATE,
+  flightOrders: null,
 };
 
 /** Discard local drafts without changing the session or selected unit. */
@@ -435,6 +416,7 @@ function clearedComposerState(
   return {
     ...clearAttackComposerState(state.ui),
     movementIntent: resetCompositionReducer(),
+    flightOrders: null,
     plannedMovement: null,
     validMovementHexes: [],
   };
@@ -511,14 +493,6 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
         deadlineMs === null ? null : Math.max(0, deadlineMs - nowMs),
     });
   },
-  setLocalMatchGraceRemaining: (remainingMs, nowMs = Date.now()) => {
-    set({
-      localMatchGraceDeadlineMs:
-        remainingMs === null ? null : nowMs + Math.max(0, remainingMs),
-      localMatchGraceRemainingMs:
-        remainingMs === null ? null : Math.max(0, remainingMs),
-    });
-  },
   clearError: () => {
     set({ error: null });
   },
@@ -531,15 +505,11 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
   // Interaction actions (delegated to useGameplayStore.interactions)
   // -------------------------------------------------------------------------
   selectUnit: (unitId) => selectUnitLogic(unitId, set),
-  setTarget: (unitId) => setTargetLogic(unitId, set),
-  toggleWeapon: (weaponId) => toggleWeaponLogic(weaponId, set),
-  selectWeapon: (weaponId) => selectWeaponLogic(weaponId, set),
   selectUnitForMovement: (unitId) =>
     selectUnitForMovementLogic(unitId, get, set),
   moveUnit: (unitId, targetHex) => moveUnitLogic(unitId, targetHex, get, set),
   selectAttackTarget: (targetUnitId) =>
     selectAttackTargetLogic(targetUnitId, get, set),
-  fireWeapons: () => fireWeaponsLogic(get, set),
   handleInteractiveHexClick: (hex) =>
     handleInteractiveHexClickLogic(
       hex,
@@ -657,23 +627,8 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
     applyRuntimeMovementStateForSelectedUnitLogic(get, set, patch),
   setAttackTarget: (unitId) => setAttackTargetLogic(unitId, set),
   togglePlannedWeapon: (weaponId) => togglePlannedWeaponLogic(weaponId, set),
-  setPlannedWeaponMode: (weaponId, mode) =>
-    setPlannedWeaponModeLogic(weaponId, mode, set),
   clearAttackPlan: () => clearAttackPlanLogic(set),
   commitAttack: () => commitAttackLogic(get, set),
-  getAttackPlan: (attackerId) => {
-    const state = get();
-    return getAttackPlanFor(
-      state.attackPlan,
-      state.ui.selectedUnitId,
-      attackerId,
-    );
-  },
-  // Pure UI flag — flipping it intentionally never touches session
-  // state, the attack plan, or the interactive session. The
-  // weapon-picker subscribes via the `previewEnabled` selector.
-  setPreviewEnabled: (enabled) => set({ previewEnabled: enabled }),
-
   // -------------------------------------------------------------------------
   // Movement Intent Composer (tactical-movement-intent-composer, design D5)
   // -------------------------------------------------------------------------
@@ -717,7 +672,8 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
     set((state) => ({
       movementIntent: setBackwardReducer(state.movementIntent, backward),
     })),
-  resetComposition: () => set({ movementIntent: resetCompositionReducer() }),
+  resetComposition: () =>
+    set({ movementIntent: resetCompositionReducer(), flightOrders: null }),
   lockIn: (mode) =>
     set((state) => ({
       movementIntent: lockInReducer(state.movementIntent, mode),
@@ -740,7 +696,7 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
       unitState.facing,
     );
     const declaration = order
-      ? shakeOffSwarmMove(composed, unitState)
+      ? moveWithOrder(composed, unitState, lockedMode)
       : composed;
     if (!declaration) {
       // Nothing to commit — still reset the composition so a stale intent
@@ -761,6 +717,7 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
         path: declaration.path,
         backward: declaration.backward,
         backwardHexes: declaration.backwardHexes,
+        stayProne: declaration.stayProne,
       },
     });
     if (commitPlannedMovementLogic(get, set, order)) {
@@ -822,9 +779,28 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
   clearAttackIntent: () => set({ attackIntent: clearAttackIntentReducer() }),
   commitComposedVolley: () => commitComposedVolleyLogic(get, set),
   holdFire: () => holdFireLogic(get, set),
+  commitAntiMekOrder: (targetId, attackType) =>
+    commitAntiMekOrderLogic(get, set, targetId, attackType),
   hexAttackWeapons: (unitId) =>
     get().interactiveSession?.getUnitWeapons(unitId) ?? [],
-  commitHexAttack: (order) => commitHexAttackLogic(get, set, order),
+  hexAttackTonnage: (unitId) =>
+    get().interactiveSession?.getUnitTonnage(unitId),
+  commitHexAttack: (order) =>
+    commitFireLogic(
+      get,
+      set,
+      (battle) => battle.applyHexAttack(order),
+      order.keepsFiring,
+    ),
+  commitStrafe: (order) =>
+    commitFireLogic(get, set, (battle) => battle.strafe(order)),
+  commitBombing: (order) =>
+    commitFireLogic(get, set, (battle) => battle.bomb(order)),
+  setFlightOrders: (flightOrders) => set({ flightOrders }),
+  commitFlight: (unitId, orders) => {
+    if (commitFlightLogic(get, set, unitId, orders))
+      set({ flightOrders: null });
+  },
 });
 
 export const useGameplayStore = create<GameplayStore>(gameplayStateCreator);
@@ -901,6 +877,17 @@ export function useGameplaySelector<T>(
  * preserve those replacements while dropping overlays carried from the old unit.
  */
 useGameplayStore.subscribe((state, previous) => {
+  // An enemy just found has armor and weapons to show from now on, and once
+  // the battle is over all of them have.
+  if (
+    previous.session?.currentState.fogView &&
+    state.session !== previous.session &&
+    state.interactiveSession &&
+    state.interactiveSession === previous.interactiveSession
+  )
+    useGameplayStore.setState(
+      deriveSupplementalDisplayData(state.interactiveSession),
+    );
   const sessionChanged = state.session?.id !== previous.session?.id;
   const phaseChanged =
     state.session?.currentState.phase !== previous.session?.currentState.phase;

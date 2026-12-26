@@ -1,16 +1,15 @@
 /**
- * BudgetResolver (change `tactical-movement-intent-composer`, phase 4,
- * tactical-movement-intent capability, task 4.4).
+ * BudgetResolver
  *
  * Presents every Movement Budget that affords the composed intent, each with
- * its consequence lines (heat generated per `movement-system`, attacker to-hit
+ * its consequence lines (heat generated, attacker to-hit
  * modifier). The resolver NEVER auto-selects a mode — not even the cheapest —
  * because heat can be a strategic resource (TSM); mode choice is an explicit
  * player click that sets the pending mode, and an explicit Lock-In button
  * commits the whole composed sequence atomically. When exactly one budget
  * affords the intent it renders as Forced Mode (a single option that STILL
  * requires the explicit Lock-In). All heat / to-hit values originate from the
- * phase-1 `selectBudgetOptions` selector — no UI-local math.
+ * `selectBudgetOptions` selector — no UI-local math.
  *
  * Each option also states the mode's defensive evasion and own-attack cost,
  * and any piloting roll its route forecasts is listed under the modes (with
@@ -48,7 +47,7 @@ import { MovementSpeed } from './MovementSpeed';
 import { useEffortStops } from './useEffortStops';
 
 export interface BudgetResolverProps {
-  /** The affordable budgets (Live Intersection's affordable set). */
+  /** The affordable budgets. */
   readonly affordableBudgets: readonly IBudgetOption[];
   /** The player's currently-highlighted mode (null until they pick one). */
   readonly pendingMode: MovementType | null;
@@ -141,7 +140,14 @@ function BudgetOptionRow({
               }`
         }
       >
-        {compact && <MovementSpeed budget={budget} />}
+        {compact && (
+          <>
+            <MovementSpeed budget={budget} />
+            <span data-button-word aria-hidden="true">
+              {MOVEMENT_TYPE_LABEL[budget.mode]}
+            </span>
+          </>
+        )}
         <span
           className={
             compact ? 'sr-only' : 'flex items-center gap-1.5 font-semibold'
@@ -285,6 +291,13 @@ export function BudgetResolver({
     compact && !lockBlocked && !stationaryLockIn && pendingMode !== null
       ? affordableBudgets.find((budget) => budget.mode === pendingMode)
       : undefined;
+  const lockInLabel = lockBlocked
+    ? 'Lock in movement (blocked: no valid movement mode)'
+    : stationaryLockIn
+      ? 'Hold Position (lock in as Stationary)'
+      : pendingMode === null
+        ? 'Lock in movement (select a budget first)'
+        : `Lock in movement at ${MOVEMENT_TYPE_LABEL[pendingMode]}`;
   const lockInDescribedBy =
     [
       summaryBudget ? (surface?.directSummaryId ?? summaryId) : null,
@@ -355,7 +368,6 @@ export function BudgetResolver({
             disabled={lockInDisabled}
             onBlur={lockInFocus.onBlur}
             onClick={(event) => {
-              if (lockBlocked) return;
               lockInFocus.armFromClick(event);
               if (stationaryLockIn) onLockIn(MovementType.Stationary);
               else if (pendingMode !== null) onLockIn(pendingMode);
@@ -364,33 +376,33 @@ export function BudgetResolver({
             data-lock-tone={lockInDisabled ? 'disabled' : 'primary'}
             aria-disabled={lockInDisabled}
             aria-describedby={lockInDescribedBy}
-            aria-label={
-              lockBlocked
-                ? 'Lock in movement (blocked: no valid movement mode)'
-                : stationaryLockIn
-                  ? 'Hold position (lock in as Stationary)'
-                  : pendingMode === null
-                    ? 'Lock in movement (select a budget first)'
-                    : `Lock in movement at ${MOVEMENT_TYPE_LABEL[pendingMode]}`
-            }
+            aria-label={lockInLabel}
+            // A round button shows only the first word of a long name
+            // (CompactBattle.module.css); the tooltip has all of it.
+            title={effortStops ? lockInLabel : undefined}
             // Override the global button fade. A newly enabled commit must
             // show its actionable state on the same frame as the chosen mode.
-            className={`focus-visible:ring-tactical-primary focus-visible:ring-offset-tactical-surface ml-auto min-h-11 shrink-0 rounded-md border px-4 text-sm !font-semibold !transition-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none pointer-fine:min-h-10 ${
+            className={`focus-visible:ring-tactical-primary focus-visible:ring-offset-tactical-surface ml-auto inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md border px-4 text-sm !font-semibold !transition-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none pointer-fine:min-h-10 ${
               lockInDisabled
                 ? 'border-tactical-border bg-tactical-surface-raised/60 text-tactical-text-muted cursor-not-allowed'
                 : 'border-tactical-primary bg-tactical-primary text-tactical-surface hover:bg-tactical-primary-hover cursor-pointer'
             }`}
           >
-            {effortStops ? (
+            {effortStops && (
               <AppIcon
                 name={stationaryLockIn ? 'pause' : 'check'}
                 className="size-6"
               />
-            ) : stationaryLockIn ? (
-              'Hold position'
-            ) : (
-              'Lock In'
             )}
+            <span data-commit-name>
+              {stationaryLockIn ? (
+                <>
+                  Hold<span data-long-name> Position</span>
+                </>
+              ) : (
+                'Lock In'
+              )}
+            </span>
           </button>
         </BattleOutlet>
       </div>
@@ -401,8 +413,7 @@ export function BudgetResolver({
           selected={effortStops ? pendingMode : null}
         />
       </BattleOutlet>
-      {/* The enablement hint sits directly under Lock In and describes it
-          (re-audit VD-03/UXF-03). */}
+      {/* The enablement hint sits directly under Lock In and describes it. */}
       {visibleHint && (
         <span
           id={hintId}

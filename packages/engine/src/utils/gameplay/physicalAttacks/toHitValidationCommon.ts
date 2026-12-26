@@ -28,7 +28,11 @@ import {
   TSM_ACTIVATION_HEAT,
   UPPER_ARM_PUNCH_MODIFIER,
 } from './constants';
-import { selectedArmActuatorDown } from './restrictionLimbValidationHelpers';
+import {
+  actuatorDestroyedAt,
+  selectedArm,
+  selectedArmActuatorDown,
+} from './restrictionLimbValidationHelpers';
 import { meleeWeaponIsArmMounted } from './restrictionMeleeWeaponValidationHelpers';
 import { legacyOrMekUnitType } from './restrictionValidationShared';
 import { appendBuildModifiers } from './toHitBuildModifiers';
@@ -37,21 +41,6 @@ export const AUTOMATIC_SUCCESS_TO_HIT = 0;
 const GUN_EMPLACEMENT_AUTOMATIC_HIT_REASON =
   'Targeting adjacent gun emplacement.';
 export const THRASH_AUTOMATIC_HIT_REASON = 'Thrash attacks always hit.';
-const PLAYTEST_3_OPTIONAL_RULES = new Set([
-  'playtest_3',
-  'playtest3',
-  'tacops_playtest_3',
-]);
-
-export function hasPlaytest3Rule(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return (
-    optionalRules?.some((rule) =>
-      PLAYTEST_3_OPTIONAL_RULES.has(rule.toLowerCase()),
-    ) ?? false
-  );
-}
 
 export function gunEmplacementAutomaticSuccess(
   input: IPhysicalAttackInput,
@@ -251,29 +240,6 @@ export function appendDarknessPhysicalModifiers(
   });
 }
 
-function selectedPunchArmLocation(
-  input: IPhysicalAttackInput,
-): 'left_arm' | 'right_arm' {
-  if (input.arm === 'left' || input.limb === 'leftArm') return 'left_arm';
-  return 'right_arm';
-}
-
-function oppositeArmLocation(
-  location: 'left_arm' | 'right_arm',
-): 'left_arm' | 'right_arm' {
-  return location === 'left_arm' ? 'right_arm' : 'left_arm';
-}
-
-function locationActuatorDestroyed(
-  input: IPhysicalAttackInput,
-  location: 'left_arm' | 'right_arm',
-  actuator: ActuatorType,
-): boolean {
-  return (
-    input.componentDamage.actuatorsByLocation?.[location]?.[actuator] === true
-  );
-}
-
 /**
  * +2 each for a destroyed upper and lower arm actuator on the arm that swings
  * the weapon (ClubAttackAction.java:532-539, 48fcb2f64).
@@ -306,8 +272,8 @@ export function appendZweihanderOffArmActuatorModifiers(
 ): void {
   if (input.twoHandedZweihander !== true) return;
 
-  const offArm = oppositeArmLocation(selectedPunchArmLocation(input));
-  if (locationActuatorDestroyed(input, offArm, ActuatorType.UPPER_ARM)) {
+  const offArm = selectedArm(input) === 'left' ? 'right_arm' : 'left_arm';
+  if (actuatorDestroyedAt(input, offArm, ActuatorType.UPPER_ARM)) {
     modifiers.push({
       name: 'Off-arm upper arm actuator destroyed',
       value: UPPER_ARM_PUNCH_MODIFIER,
@@ -315,7 +281,7 @@ export function appendZweihanderOffArmActuatorModifiers(
     });
   }
 
-  if (locationActuatorDestroyed(input, offArm, ActuatorType.LOWER_ARM)) {
+  if (actuatorDestroyedAt(input, offArm, ActuatorType.LOWER_ARM)) {
     modifiers.push({
       name: 'Off-arm lower arm actuator destroyed',
       value: LOWER_ARM_PUNCH_MODIFIER,
@@ -380,13 +346,6 @@ export function selectedPunchArmHasClaw(input: IPhysicalAttackInput): boolean {
   return input.rightArmHasClaw === true || input.leftArmHasClaw === true;
 }
 
-export function selectedPunchArm(
-  input: IPhysicalAttackInput,
-): 'left' | 'right' {
-  if (input.arm === 'left' || input.limb === 'leftArm') return 'left';
-  return 'right';
-}
-
 export function selectedBrushOffArmHasClaw(
   input: IPhysicalAttackInput,
 ): boolean {
@@ -423,15 +382,6 @@ export function breakGrappleModifierSource(reasonCode: string): string {
   return 'physical-action';
 }
 
-export function selectedGrappleSide(
-  input: IPhysicalAttackInput,
-): 'left' | 'right' | 'both' {
-  if (input.grappleSide) return input.grappleSide;
-  if (input.limb === 'leftArm' || input.arm === 'left') return 'left';
-  if (input.limb === 'rightArm' || input.arm === 'right') return 'right';
-  return 'both';
-}
-
 export function attackerHasActiveTsm(input: IPhysicalAttackInput): boolean {
   return input.hasTSM === true && (input.heat ?? 0) >= TSM_ACTIVATION_HEAT;
 }
@@ -465,7 +415,7 @@ export function appendBattleFistModifier(
 
   const modifier = getBattleFistPunchToHitModifier(
     input.unitQuirks ?? [],
-    selectedPunchArm(input),
+    selectedArm(input),
   );
   if (modifier === 0) return;
 

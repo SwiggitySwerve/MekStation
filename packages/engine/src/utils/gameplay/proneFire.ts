@@ -1,21 +1,19 @@
 /**
  * What a prone 'Mech may fire, and its to-hit modifier (MegaMek 48fcb2f64a1b
  * Compute.java:2309-2505, `getProneMods`).
- *
- * MegaMek takes 1 off for a dual cockpit with a dedicated gunner; no unit here
- * records such a gunner.
  */
 import type { IUnitGameState } from '@/types/gameplay/GameSessionStateTypes';
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 
+import { hasDualCockpitGunner } from './crewSeats';
 import {
   candidateWeaponId,
   type IWeaponIdentityCandidate,
   weaponCandidateLocations,
 } from './criticalWeaponManifestStatus';
 import { normalizeWeaponMountLocation } from './hullDownRestrictions';
-import { legDamage } from './legDamage';
+import { legDamage, lostLocations } from './legDamage';
 import { PRONE_FIRE_ONE_ARM } from './proneFireId';
 
 type Arm = 'left_arm' | 'right_arm';
@@ -30,8 +28,11 @@ export type ProneShooter = Partial<
     | 'combatState'
     | 'destroyedLocations'
     | 'componentDamage'
+    | 'coreBreachedLeg'
     | 'weaponLocationById'
     | 'criticalSlotManifest'
+    | 'crewType'
+    | 'crewSeats'
   >
 >;
 
@@ -94,9 +95,10 @@ function hasSoundLegs(unit: ProneShooter): boolean {
 /** What being prone adds to each of the unit's shots. */
 export function proneFireModifier(unit: ProneShooter): number {
   if (unit.prone !== true) return 0;
-  if (unit.combatState || !hasSoundLegs(unit)) return 2;
+  const gunner = hasDualCockpitGunner(unit) ? 1 : 0;
+  if (unit.combatState || !hasSoundLegs(unit)) return 2 - gunner;
   if (unit.isQuad) return 0;
-  return unit.isTripod ? 1 : 2;
+  return (unit.isTripod ? 1 : 2) - gunner;
 }
 
 /** Whether firing one arm's weapons keeps the other arm's from firing. */
@@ -114,7 +116,7 @@ function placeBlockedReason(
 ): string | undefined {
   const sound = hasSoundLegs(unit);
   if (unit.isQuad && sound) return undefined;
-  const lost = (arm: Arm) => unit.destroyedLocations?.includes(arm) ?? false;
+  const lost = (arm: Arm) => lostLocations(unit).includes(arm);
   const armsLost = [lost('left_arm'), lost('right_arm')].filter(Boolean).length;
   if (unit.isQuad) {
     if (legDamage(unit, true).lost.length >= 3)

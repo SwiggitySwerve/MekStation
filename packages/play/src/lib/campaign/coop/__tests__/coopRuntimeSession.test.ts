@@ -13,11 +13,10 @@ import {
   _resetCoopRuntimeSessions,
   decideGuestProposal,
   closeCoopRuntimeSession,
-  getCoopPendingProposals,
   openCoopRuntimeSession,
   publishCoopParticipation,
-  getCoopParticipationRecords,
   getCoopRuntimeSessionByMatch,
+  subscribeCoopParticipation,
   submitGuestProposalToHost,
 } from '../coopRuntimeSession';
 
@@ -184,7 +183,11 @@ describe('coopRuntimeSession', () => {
     );
     await Promise.resolve();
 
-    expect(getCoopPendingProposals('match-runtime-1')).toHaveLength(1);
+    expect(
+      getCoopRuntimeSessionByMatch(
+        'match-runtime-1',
+      )?.arbiter.getPendingProposals(),
+    ).toHaveLength(1);
     const decision = await decideGuestProposal(
       'match-runtime-1',
       'proposal-spend',
@@ -195,7 +198,11 @@ describe('coopRuntimeSession', () => {
       status: 'committed',
       proposalId: 'proposal-spend',
     });
-    expect(getCoopPendingProposals('match-runtime-1')).toHaveLength(0);
+    expect(
+      getCoopRuntimeSessionByMatch(
+        'match-runtime-1',
+      )?.arbiter.getPendingProposals(),
+    ).toHaveLength(0);
   });
 
   it('resolves a host-review guest proposal with a typed veto', async () => {
@@ -243,9 +250,10 @@ describe('coopRuntimeSession', () => {
       forceId: 'force-guest',
     });
 
-    expect(
-      getCoopParticipationRecords('match-runtime-1', 'mission-alpha'),
-    ).toEqual([
+    const listener = jest.fn();
+    subscribeCoopParticipation('match-runtime-1', 'mission-alpha', listener);
+
+    expect(listener).toHaveBeenLastCalledWith([
       expect.objectContaining({
         playerId: 'guest',
         choice: 'deploy',

@@ -14,7 +14,6 @@
  */
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
-import { EngineType } from '@/types/construction/EngineType';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { isClanTechLevel } from '@/types/formats/ArmorTechSide';
@@ -24,7 +23,7 @@ import {
   resolveFighterArmor,
   resolveSmallCraftArmor,
   resolveSmallCraftArmorTag,
-} from '@/utils/construction/aerospace/editorMassMappings';
+} from '@/utils/construction/aerospace/aerospaceArmorIdentity';
 import {
   INVALID_FWS_FUEL_POINTS,
   isFwsFuelPointCount,
@@ -44,7 +43,6 @@ import {
   readBlkFieldLines,
   readBlkInteger,
 } from './blkConstructionFields';
-import { blkEngineName } from './blkEngineIdentity';
 import {
   FIGHTER_BLOCK_ORDER,
   formatAerospaceEquipmentLine,
@@ -76,9 +74,9 @@ import {
 import {
   formatAerospaceArmor,
   formatArmorTechCode,
-  formatEngineTypeCode,
 } from './BlkExportServiceCore.formatters';
 import { tag } from './BlkExportServiceCore.writers';
+import { writeEngineTags } from './BlkExportVehicleHelpers';
 
 export type { ExportableAerospaceUnit };
 
@@ -300,28 +298,13 @@ export function exportAerospaceUnit(
 
     // Engine (BLKSmallCraftFile.java:147-152 ignores engine_type)
     if (!isSmallCraft) {
-      if (typeof unit.engineType === 'number') {
-        blkEngineName(unit.engineType);
-        lines.push(tag('engine_type', String(unit.engineType)));
-        const clanEngine = 'clanEngine' in unit ? unit.clanEngine : undefined;
-        if (
-          clanEngine !== undefined &&
-          (unit.engineType === 2 || clanEngine !== isClanChassis)
-        ) {
-          lines.push(tag('clan_engine', String(clanEngine)));
-        }
-      } else {
-        const effectiveEngine = resolveAerospaceStateEngine(unit);
-        lines.push(tag('engine_type', formatEngineTypeCode(effectiveEngine)));
-        if (
-          effectiveEngine === EngineType.XL_IS ||
-          effectiveEngine === EngineType.XL_CLAN
-        ) {
-          lines.push(
-            tag('clan_engine', String(effectiveEngine === EngineType.XL_CLAN)),
-          );
-        }
-      }
+      writeEngineTags(
+        lines,
+        typeof unit.engineType === 'number'
+          ? unit
+          : { engineType: resolveAerospaceStateEngine(unit) },
+        isClanChassis,
+      );
       lines.push('');
     }
 

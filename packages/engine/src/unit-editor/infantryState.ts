@@ -7,6 +7,10 @@ import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfigu
  */
 import type { IUnitContract } from '@/types/contracts';
 import type { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
+import type {
+  ICarriedQuirks,
+  ISmallUnitQuirkActions,
+} from '@/types/unit/CarriedQuirks';
 import type { IInfantryFieldGun } from '@/types/unit/InfantryInterfaces';
 import type { UnitIdentityActions } from '@/unit-editor/unitStoreIdentityActions';
 import type { IInfantryBVBreakdown } from '@/utils/construction/infantry/infantryBV';
@@ -46,15 +50,13 @@ export type InfantryFieldGunAssignment = IInfantryFieldGun & {
   readonly sourceRow?: number | null;
 };
 
-// =============================================================================
 // Infantry State Interface
-// =============================================================================
 
 /**
  * Complete state for a single Infantry platoon
  */
 export interface InfantryState
-  extends IUnitSaveMetadata, IUnitTechBaseIdentity {
+  extends IUnitSaveMetadata, IUnitTechBaseIdentity, ICarriedQuirks {
   /** Original catalog facts not expressible by the legacy editor enums. */
   librarySource?: IUnitContract;
   /** Explicit mounted installations (`TROOPERS` and `FIELD_GUNS`) with per-row assignment identities. */
@@ -82,9 +84,7 @@ export interface InfantryState
   /** True when the user explicitly overrode MP via `setGroundMP`/`setJumpMP`. */
   manualMPOverride?: boolean;
   umuMP?: number;
-  // =========================================================================
   // Identity
-  // =========================================================================
 
   /** Unique unit identifier */
   readonly id: string;
@@ -107,9 +107,7 @@ export interface InfantryState
   /** Rules level */
   rulesLevel: RulesLevel;
 
-  // =========================================================================
   // Classification
-  // =========================================================================
 
   /** Tech base */
   techBase: TechBase;
@@ -117,9 +115,7 @@ export interface InfantryState
   /** Unit type (always INFANTRY) */
   unitType: UnitType.INFANTRY;
 
-  // =========================================================================
   // Platoon Configuration
-  // =========================================================================
 
   /** Squad size (soldiers per squad) */
   squadSize: number;
@@ -151,9 +147,7 @@ export interface InfantryState
   /** Jump MP (0 if no jump capability) */
   jumpMP: number;
 
-  // =========================================================================
   // Weapons
-  // =========================================================================
 
   /** Primary weapon type name */
   primaryWeapon: string;
@@ -170,9 +164,7 @@ export interface InfantryState
   /** Number of secondary weapons in squad */
   secondaryWeaponCount: number;
 
-  // =========================================================================
   // Protection
-  // =========================================================================
 
   /** Armor kit type */
   armorKit: InfantryArmorKit;
@@ -180,9 +172,7 @@ export interface InfantryState
   /** Damage divisor (typically 1 for unarmored, higher for armored) */
   damageDivisor: number;
 
-  // =========================================================================
   // Specialization
-  // =========================================================================
 
   /** Specialization type */
   specialization: InfantrySpecialization;
@@ -196,16 +186,12 @@ export interface InfantryState
   /** Augmentation type */
   augmentationType?: string;
 
-  // =========================================================================
   // Field Guns
-  // =========================================================================
 
   /** Field guns (if any) */
   fieldGuns: InfantryFieldGunAssignment[];
 
-  // =========================================================================
   // Computed Battle Value
-  // =========================================================================
 
   /**
    * Computed BV breakdown — recomputed reactively by the store on every action
@@ -224,9 +210,7 @@ export interface InfantryState
   /** The weapon field whose selection BV cannot price, when one is known. */
   bvUnavailableWeapon?: IInfantryBVUnavailableWeapon;
 
-  // =========================================================================
   // Metadata
-  // =========================================================================
 
   /** Unit has been modified from original */
   isModified: boolean;
@@ -238,14 +222,13 @@ export interface InfantryState
   lastModifiedAt: number;
 }
 
-// =============================================================================
 // Infantry Store Actions
-// =============================================================================
 
 /**
  * Actions available on an Infantry store
  */
-export interface InfantryStoreActions extends UnitIdentityActions<InfantryState> {
+export interface InfantryStoreActions
+  extends ISmallUnitQuirkActions, UnitIdentityActions<InfantryState> {
   // Classification Actions
   setTechBase: (techBase: TechBase) => void;
 
@@ -297,7 +280,6 @@ export interface InfantryStoreActions extends UnitIdentityActions<InfantryState>
   removeFieldGun: (equipmentId: string) => void;
   removeFieldGunAssignment: (assignmentId: string) => void;
   removeMountedInstallation: (id: string) => void;
-  clearFieldGuns: () => void;
 
   // Metadata Actions
   markModified: (modified?: boolean) => void;
@@ -308,9 +290,7 @@ export interface InfantryStoreActions extends UnitIdentityActions<InfantryState>
  */
 export type InfantryStore = InfantryState & InfantryStoreActions;
 
-// =============================================================================
 // Factory Functions
-// =============================================================================
 
 /**
  * Options for creating new Infantry
@@ -398,7 +378,7 @@ export function createDefaultInfantryState(
  * Normalize newly hydrated or externally provided infantry state.
  *
  * Keeps legacy squad fields synchronized with the construction composition
- * and fills field-gun spec aliases introduced by add-infantry-construction.
+ * and fills field-gun spec aliases.
  */
 export function normalizeInfantryState(state: InfantryState): InfantryState {
   const platoonComposition = state.platoonComposition ?? {
@@ -540,14 +520,3 @@ export function infantryStateBVForDisplay(
     };
   }
 }
-
-export {
-  buildInfantryAntiMechPatch,
-  buildInfantryArmorKitPatch,
-  buildInfantryAugmentedPatch,
-  buildInfantryBeastMountPatch,
-  buildInfantryDamageDivisorPatch,
-  buildInfantryMotionTypePatch,
-  buildInfantryMotivePatch,
-  buildInfantrySpecializationPatch,
-} from './infantryStatePatches';

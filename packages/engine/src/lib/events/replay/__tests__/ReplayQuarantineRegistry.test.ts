@@ -4,12 +4,10 @@
  * Pins: every quarantine reason class carries a typed frozen record
  * with evidence; the command/publication gate fails typed for exactly
  * the quarantined scope while a healthy CONTROL scope keeps accepting
- * and publishing (present in every corruption case here); the guarded
- * projection blocks a quarantined scope BEFORE any work, classifies
- * replay failures into quarantine reasons, and never yields partial
- * state; first quarantine wins; release is explicit and records the
- * recovery action; and the failure classifier is total over the
- * replay error-code union.
+ * and publishing (present in every corruption case here); first
+ * quarantine wins; release is explicit and records the recovery
+ * action; and the failure classifier is total over the replay
+ * error-code union.
  *
  * Branch parent/base/supersession lineage checks stay deferred to
  * `add-authoritative-history-branches` (verified: its proposal owns
@@ -17,64 +15,19 @@
  * `broken-root-continuity` remains a first-class reason today.
  */
 
-import { ReplayProjector } from '../ReplayProjectorRegistry';
 import {
   classifyReplayFailure,
-  guardedProject,
   ReplayQuarantineRegistry,
   ReplayScopeQuarantinedError,
   type ReplayQuarantineReason,
 } from '../ReplayQuarantineRegistry';
 import {
-  ReplaySchemaRegistry,
   UnsupportedReplayHistoryError,
   type UnsupportedReplayHistoryCode,
 } from '../ReplaySchemaRegistry';
 
 const SCOPE_A = { authorityType: 'campaign', authorityId: 'alpha' };
 const SCOPE_B = { authorityType: 'campaign', authorityId: 'bravo' };
-
-const registry = new ReplaySchemaRegistry({
-  events: [
-    {
-      eventType: 'probe_event',
-      targetSchemaVersion: 1,
-      schemas: [
-        {
-          schemaVersion: 1,
-          schemaId: 'probe.v1',
-          parse: (payload: unknown) => {
-            const record = payload as { value?: unknown };
-            if (typeof record?.value !== 'number')
-              throw new Error('invalid probe payload');
-            return payload;
-          },
-        },
-      ],
-      transitions: [],
-    },
-  ],
-});
-
-interface ICountState {
-  readonly applied: number;
-}
-
-const projector = () =>
-  new ReplayProjector<ICountState>({
-    projectorId: 'quarantine.probe',
-    projectorVersion: 1,
-    initialState: () => ({ applied: 0 }),
-    decisions: [
-      {
-        eventType: 'probe_event',
-        decision: {
-          kind: 'apply',
-          apply: (state) => ({ applied: state.applied + 1 }),
-        },
-      },
-    ],
-  });
 
 const ALL_REASONS: readonly ReplayQuarantineReason[] = [
   'broken-root-continuity',
@@ -143,58 +96,6 @@ describe('per-authority-scope quarantine', () => {
 
     // The healthy control scope keeps accepting and publishing.
     expect(() => quarantine.assertScopeOperational(SCOPE_B)).not.toThrow();
-    const control = guardedProject(
-      quarantine,
-      registry,
-      projector(),
-      SCOPE_B,
-      { applied: 0 },
-      { eventType: 'probe_event', schemaVersion: 1, payload: { value: 1 } },
-    );
-    expect(control).toEqual({ kind: 'applied', state: { applied: 1 } });
-  });
-
-  it('guarded projection quarantines the failing scope only and yields no partial state', () => {
-    const quarantine = new ReplayQuarantineRegistry();
-    const stateA = Object.freeze({ applied: 3 });
-
-    const failure = guardedProject(
-      quarantine,
-      registry,
-      projector(),
-      SCOPE_A,
-      stateA,
-      { eventType: 'unknown_event', schemaVersion: 1, payload: {} },
-    );
-    expect(failure.kind).toBe('blocked');
-    if (failure.kind === 'blocked')
-      expect(failure.record.reason).toBe('unsupported-event-type');
-    expect(stateA).toEqual({ applied: 3 });
-    expect(quarantine.isQuarantined(SCOPE_A)).toBe(true);
-    expect(quarantine.isQuarantined(SCOPE_B)).toBe(false);
-
-    // Once quarantined, the scope is blocked BEFORE any work - even for
-    // an event that would otherwise be valid.
-    const afterwards = guardedProject(
-      quarantine,
-      registry,
-      projector(),
-      SCOPE_A,
-      stateA,
-      { eventType: 'probe_event', schemaVersion: 1, payload: { value: 1 } },
-    );
-    expect(afterwards.kind).toBe('blocked');
-
-    // The control scope processes the same stream shape untouched.
-    const control = guardedProject(
-      quarantine,
-      registry,
-      projector(),
-      SCOPE_B,
-      { applied: 0 },
-      { eventType: 'probe_event', schemaVersion: 1, payload: { value: 2 } },
-    );
-    expect(control.kind).toBe('applied');
   });
 
   it('classifies every replay failure code into a quarantine reason', () => {
@@ -216,56 +117,6 @@ describe('per-authority-scope quarantine', () => {
         ),
       ).toBe(reason);
     }
-  });
-
-  it('a bad payload quarantines as invalid-payload with named evidence', () => {
-    const quarantine = new ReplayQuarantineRegistry();
-    const result = guardedProject(
-      quarantine,
-      registry,
-      projector(),
-      SCOPE_A,
-      { applied: 0 },
-      { eventType: 'probe_event', schemaVersion: 1, payload: { value: 'x' } },
-    );
-    expect(result.kind).toBe('blocked');
-    if (result.kind === 'blocked') {
-      expect(result.record.reason).toBe('invalid-payload');
-      expect(result.record.evidence).toEqual(['probe_event', 'v1']);
-    }
-    // Control scope untouched by the corruption.
-    const control = guardedProject(
-      quarantine,
-      registry,
-      projector(),
-      SCOPE_B,
-      { applied: 0 },
-      { eventType: 'probe_event', schemaVersion: 1, payload: { value: 4 } },
-    );
-    expect(control.kind).toBe('applied');
-  });
-
-  it('a programmer-bug throw propagates instead of quarantining', () => {
-    const quarantine = new ReplayQuarantineRegistry();
-    // No decision registered for probe_event: ReplayProjectionError is a
-    // code defect, not unsupported history - it must propagate.
-    const undecided = new ReplayProjector<ICountState>({
-      projectorId: 'quarantine.undecided',
-      projectorVersion: 1,
-      initialState: () => ({ applied: 0 }),
-      decisions: [],
-    });
-    expect(() =>
-      guardedProject(
-        quarantine,
-        registry,
-        undecided,
-        SCOPE_A,
-        { applied: 0 },
-        { eventType: 'probe_event', schemaVersion: 1, payload: { value: 1 } },
-      ),
-    ).toThrow(/no decision/);
-    expect(quarantine.isQuarantined(SCOPE_A)).toBe(false);
   });
 
   it('first quarantine wins; release is explicit and records the recovery action', () => {

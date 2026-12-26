@@ -21,7 +21,7 @@ import type { InfantryState } from '@/unit-editor/infantryState';
 import {
   getBlkExportService,
   type ExportableBlkUnit,
-} from '@/services/conversion/BlkExportService';
+} from '@/services/conversion/BlkExportServiceCore';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import {
   diffNumericTerms,

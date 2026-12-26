@@ -27,9 +27,8 @@ import type {
 } from './storeCapabilityPorts';
 
 import { InMemoryHistoryBranchPort } from './inMemoryHistoryBranchPort';
+import { TACTICAL_SEAT_LIMIT } from './storeCapabilityPorts';
 
-/** Must stay equal to CampaignSessionParticipantStore.TACTICAL_SEAT_LIMIT. */
-const TACTICAL_SEAT_LIMIT = 2;
 function membershipKey(
   campaignId: string,
   sessionId: string,
@@ -176,6 +175,7 @@ export class InMemoryStoreCapabilityPorts
     );
     const row = this.memberships.get(key);
     if (row === undefined || row.revokedAt !== null) return false;
+    if (row.boundAt > input.revokedAt) return false;
     this.memberships.set(key, { ...row, revokedAt: input.revokedAt });
     return true;
   }

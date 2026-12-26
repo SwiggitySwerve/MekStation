@@ -24,6 +24,7 @@ import type {
 } from '@/types/gameplay/MapMovementLegend';
 import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterfaces';
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
+import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 
 /**
  * Intent-first map surface (tactical-movement-intent-composer, phase 3). Drives
@@ -74,8 +75,12 @@ export interface IServerBattleControls {
   /** Who commands a unit of this side that is not this player's to order. */
   readonly commandedBy?: (unitId: string) => string | undefined;
   readonly paused?: boolean;
+  /** Where the game master last went back to, for the battle log. */
+  readonly wentBackTo?: IWentBackTo | null;
   /** Stands in the orders' place for somebody who only watches. */
   readonly watching?: React.ReactNode;
+  /** Names what a watcher can do in the details; then a button opens them. */
+  readonly detailsAction?: React.ReactNode;
   readonly source: IGameplaySessionPort;
   readonly details: React.ReactNode;
   readonly detailsLabel: string;
@@ -86,7 +91,8 @@ export interface IServerBattleControls {
   >;
   readonly tonnageByUnit: ReadonlyMap<string, number>;
   readonly advance?: import('./TacticalTurnRail').PhaseAdvanceControlProps;
-  readonly missingProfile?: boolean;
+  /** Why the acting unit has no equipment data here; it can only pass. */
+  readonly missingProfile?: 'loading' | 'unavailable';
 }
 
 export interface GameplayLayoutProps {
@@ -103,8 +109,6 @@ export interface GameplayLayoutProps {
   onAction: TacticalActionHandler;
   /** Callback when hex is clicked */
   onHexClick?: (hex: { q: number; r: number }) => void;
-  /** Can the player undo? */
-  canUndo?: boolean;
   /** Is it the player's turn? */
   isPlayerTurn?: boolean;
   /** Unit weapon data for record sheet */
@@ -134,22 +138,12 @@ export interface GameplayLayoutProps {
   hitChance?: number | null;
   /** Valid target unit IDs */
   validTargetIds?: readonly string[];
-  /** Movement range hexes for map display */
-  movementRange?: readonly IMovementRangeHex[];
-  hoveredHex?: IHexCoordinate | null;
-  hoverMovementInfo?: IMovementRangeHex;
-  highlightPath?: readonly IHexCoordinate[];
-  hoverMpCost?: number;
-  hoverUnreachable?: boolean;
   mpLegend?: MapMovementPointLegendState;
   onMovementModeSelect?: (mode: MapMovementKind) => void;
-  onHexHover?: (hex: IHexCoordinate | null) => void;
   /**
-   * Hover-derived movement outputs for a hovered hex (perf P2). When given,
-   * the layout owns the hovered hex and derives `movementRange`,
-   * `hoverMovementInfo`, `highlightPath`, `hoverMpCost` and
-   * `hoverUnreachable` from it, so a hover never re-renders the page; the
-   * matching props and `onHexHover` are then ignored.
+   * The hexes to move to and what the hovered hex adds (perf P2). The layout
+   * owns the hovered hex, so a hover never re-renders the page. Without it
+   * the map shows no movement.
    */
   resolveMovementHover?: (
     hoveredHex: IHexCoordinate | null,
@@ -166,8 +160,6 @@ export interface GameplayLayoutProps {
    * Default 'combat' for live play; pass 'replay' from the replay route,
    * 'gm' for referee mode, 'spectator' for a hosted match somebody watches.
    * The watched AI battle renders through `SpectatorView`, not this layout.
-   * Shell mode flows into `TacticalCommandShell` and
-   * drives mode-aware slot owner selection.
    */
   shellMode?: ShellMode;
   /** Optional GM intervention surface used by the tactical command dock. */

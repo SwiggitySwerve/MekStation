@@ -24,6 +24,7 @@ import path from 'node:path';
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
+import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
 import { readCampaignJournalEvents } from '@/lib/campaign/sync/campaignJournalReads';
 import { JournalCampaignEventStore } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -109,11 +110,13 @@ describe('readCampaignActivityForViewer', () => {
         () => new Date().toISOString(),
       ),
     );
-    await store.appendEvent(
+    await appendCampaignEvent(
+      store,
       CAMPAIGN_ID,
       event(0, 'CampaignDayAdvanced', { newDay: 2 }),
     );
-    await store.appendEvent(
+    await appendCampaignEvent(
+      store,
       CAMPAIGN_ID,
       event(1, 'FundsChanged', {
         delta: -1_000,
@@ -121,7 +124,8 @@ describe('readCampaignActivityForViewer', () => {
         balance: 9_000,
       }),
     );
-    await store.appendEvent(
+    await appendCampaignEvent(
+      store,
       CAMPAIGN_ID,
       event(
         2,
@@ -130,7 +134,8 @@ describe('readCampaignActivityForViewer', () => {
         'gm',
       ),
     );
-    await store.appendEvent(
+    await appendCampaignEvent(
+      store,
       CAMPAIGN_ID,
       event(3, 'ParticipantRemoved', {
         participantId: 'player-2',
@@ -182,15 +187,15 @@ describe('readCampaignActivityForViewer', () => {
     expect(result.kind).toBe('activity');
     if (result.kind !== 'activity') return;
     expect(result.viewerSeat).toBe('player');
-    // The gm-scoped spend is gone, and the removal's audited rationale
-    // is withheld while the removal itself stays.
-    expect(result.entries).toHaveLength(2);
-    expect(result.entries.map((entry) => entry.ordinal)).toEqual([0, 1]);
-    expect(
-      result.entries.some((entry) => entry.message.includes('Informant')),
-    ).toBe(false);
-    expect(result.entries[1].message).toContain('player-2');
-    expect(result.entries[1].message).not.toContain('Left the session');
+    // The gm-scoped spend leaves only the notice that there was one, and the
+    // removal's audited rationale is withheld while the removal itself stays.
+    expect(result.entries.map((entry) => entry.ordinal)).toEqual([0, 1, 2]);
+    expect(result.entries[1]).toMatchObject({
+      category: 'game-master',
+      message: 'The game master made a private change',
+    });
+    expect(result.entries[2].message).toContain('player-2');
+    expect(result.entries[2].message).not.toContain('Left the session');
     // Through the ONE scanner, over the bytes a player would actually be
     // handed: neither withheld text nor any journal-position key.
     expect(

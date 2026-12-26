@@ -6,75 +6,24 @@
  * state changes.
  */
 
-import type {
-  IAttackDeclaredPayload,
-  IAttackInvalidPayload,
-} from '@/types/gameplay/GameSessionAttackEvents';
-import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
-
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  LockState,
-  MovementType,
-  type IGameEvent,
-  type IGameState,
-  type IHex,
-  type IMovementCapability,
-  type IHexGrid,
-  type IUnitGameState,
-} from '@/types/gameplay';
-import {
-  TerrainType,
-  type ITerrainFeature,
-} from '@/types/gameplay/TerrainTypes';
+import { GameEventType, GameSide, type IGameState } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 
-import type {
-  IAIPlayer,
-  IAIUnitState,
-  IAttackEvent,
-  IMovementEvent,
-  IPhysicalAttackEvent,
-  IRetreatEvent,
-} from '../../ai/IAIPlayer';
-import type { IWeapon } from '../../ai/types';
-import type { IViolation } from '../../invariants/types';
-
-import { BotPlayer } from '../../ai/BotPlayer';
-import { SeededRandom } from '../../core/SeededRandom';
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { runAttackPhase } from '../phases/weaponAttack';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
-import { toAIUnitState } from '../SimulationRunnerSupport';
 import {
   AC20_WEAPON_ID,
-  LRM15_WEAPON_ID,
-  DeclaresWeaponAttackAI,
   createAC20,
-  createLRM15,
   createAmmoBin,
   createUnit,
-  createHex,
-  createBlockedGrid,
   createGroundedDropShipBlockedGrid,
   createLandToUnderwaterGrid,
   createUnderwaterSeparatedByClearGrid,
   createSameBuildingBlockedGrid,
   createSameBuildingLevelBlockedGrid,
-  createBuildingHeightBlockedGrid,
-  createSinglePathElevationBlockedGrid,
-  createDividedLosBlockedGrid,
-  createDividedElevationBlockedGrid,
-  createDiagramOnlyHeavyWoodsGrid,
   createWeaponAttackState,
   runInvalidationScenario,
   withAttackerAmmo,
   assertNoCombatSideEffects,
-  attackDeclaredPayload,
 } from './weaponAttackInvalidation.behavior.test-helpers';
 
 describe('runAttackPhase invalid attacks', () => {

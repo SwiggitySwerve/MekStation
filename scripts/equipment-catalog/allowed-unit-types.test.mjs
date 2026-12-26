@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { hash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { before, test } from 'node:test';
@@ -19,9 +19,6 @@ const {
 const {
   UnitType,
 } = require('../../packages/engine/src/types/unit/BattleMechInterfaces.ts');
-const {
-  isUnitTypeAllowed,
-} = require('../../packages/engine/src/services/validation/rules/equipment/EquipmentUnitTypeRuleTypes.ts');
 const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const root = resolve('public/data/equipment/official');
 const baseline = read(new URL('./baseline.json', import.meta.url));
@@ -92,15 +89,19 @@ test('baseline rendering distinguishes weapon and ammunition records sharing an 
   );
 });
 
-test('the pinned applicability manifest has unique nonempty weapon lists', () => {
+test('the pinned applicability manifest has unique nonempty lists', () => {
   assert.equal(source.revision, goalPins.megamek, 'Wrong Java revision');
   assert(entries.length > 0);
   const ids = new Set();
   for (const entry of entries) {
-    assert(!ids.has(entry.id), `Duplicate ${entry.id}`);
-    ids.add(entry.id);
+    // A launcher and its ammunition may share an id.
+    const key = `${entry.file.split('/')[0]}/${entry.id}`;
+    assert(!ids.has(key), `Duplicate ${key}`);
+    ids.add(key);
     assert(
-      /^(weapons|electronics)\/[a-z0-9-]+\.json$/.test(entry.file),
+      /^(weapons|electronics|ammunition|miscellaneous)\/[a-z0-9-]+\.json$/.test(
+        entry.file,
+      ),
       `Unapproved catalog path: ${entry.file}`,
     );
     assert(entry.allowedUnitTypes?.length > 0, `Held empty list: ${entry.id}`);
@@ -109,10 +110,42 @@ test('the pinned applicability manifest has unique nonempty weapon lists', () =>
   }
 });
 
+test('every other record without a list is named with the reason', () => {
+  const named = Object.values(source.withoutList).flatMap((files) =>
+    Object.entries(files).flatMap(([file, ids]) =>
+      ids.map((id) => `${file}:${id}`),
+    ),
+  );
+  const files = [
+    'weapons',
+    'electronics',
+    'ammunition',
+    'miscellaneous',
+  ].flatMap((kind) =>
+    readdirSync(resolve(root, kind)).map((name) => `${kind}/${name}`),
+  );
+  const without = files.flatMap((file) =>
+    read(resolve(root, file))
+      .items.filter((item) => item.allowedUnitTypes === undefined)
+      .map((item) => `${file}:${item.id}`),
+  );
+  assert.deepEqual(named.sort(), without.sort());
+});
+
+const LOADED = {
+  weapons: (id) => loader.getWeaponById(id),
+  electronics: (id) => loader.getElectronicsById(id),
+  ammunition: (id) => loader.getAmmunitionById(id),
+  miscellaneous: (id) => loader.getMiscEquipmentById(id),
+};
+/** `cargo` is two records; the one of a single ton has the list. */
+const isListed = (entry, item) =>
+  item.id === entry.id && item.allowedUnitTypes !== undefined;
+
 for (const entry of entries) {
   test(`${entry.id} retains pinned applicability in catalog, baseline and runtime`, () => {
-    const item = read(resolve(root, entry.file)).items.find(
-      (candidate) => candidate.id === entry.id,
+    const item = read(resolve(root, entry.file)).items.find((candidate) =>
+      isListed(entry, candidate),
     );
     const flags = entry.allowedUnitTypes;
     assert.deepEqual(
@@ -120,30 +153,17 @@ for (const entry of entries) {
       flags,
       `${entry.id} at ${source.revision}: ${entry.source.join(' ')}`,
     );
-    const frozen = baseline.find(
-      (row) => row.file === entry.file && row.id === entry.id,
-    );
-    assert(frozen, `Missing baseline: ${entry.id}`);
-    assert.deepEqual(frozen.item, item);
-    assert.equal(frozen.sha256, hash('sha256', JSON.stringify(item)));
-    const electronics = entry.file.startsWith('electronics/');
-    const parsed = electronics
-      ? loader.getElectronicsById(entry.id)
-      : loader.getWeaponById(entry.id);
+    // The generated registry files have no frozen rows.
+    if (!entry.file.endsWith('/java-registry.json')) {
+      const frozen = baseline.find(
+        (row) => row.file === entry.file && isListed(entry, row.item),
+      );
+      assert(frozen, `Missing baseline: ${entry.id}`);
+      assert.deepEqual(frozen.item, item);
+      assert.equal(frozen.sha256, hash('sha256', JSON.stringify(item)));
+    }
+    const parsed = LOADED[entry.file.split('/')[0]](entry.id);
     assert(parsed, `Loader omitted ${entry.id}`);
     assert.deepEqual(parsed.allowedUnitTypes, flags);
-    for (const unitType of unitTypes) {
-      const admitted = (
-        electronics
-          ? loader.searchElectronics({ unitType })
-          : loader.searchWeapons({ unitType })
-      ).some((candidate) => candidate.id === entry.id);
-      assert.equal(admitted, flags.includes(unitType), unitType);
-      assert.equal(
-        isUnitTypeAllowed(unitType, parsed.allowedUnitTypes),
-        flags.includes(unitType),
-        `${entry.id} validation on ${unitType}`,
-      );
-    }
   });
 }

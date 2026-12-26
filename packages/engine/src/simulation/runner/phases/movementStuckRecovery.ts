@@ -35,6 +35,7 @@ export function runStuckRecoveryRolls(options: {
   readonly gameId: string;
   readonly grid: IHexGrid;
   readonly d6Roller: D6Roller;
+  readonly optionalRules: readonly string[] | undefined;
 }): IGameState {
   let currentState = options.currentState;
   for (const unitId of stuckUnitIdsForRecovery(currentState.units)) {
@@ -49,6 +50,7 @@ function rollStuckRecovery(options: {
   readonly gameId: string;
   readonly grid: IHexGrid;
   readonly d6Roller: D6Roller;
+  readonly optionalRules: readonly string[] | undefined;
   readonly unitId: string;
 }): IGameState {
   const { currentState, d6Roller, events, gameId, grid, unitId } = options;
@@ -57,18 +59,18 @@ function rollStuckRecovery(options: {
   const psr = createStuckRecoveryPSR(grid, unitId, unit);
 
   events.push(
-    createPSRTriggeredEvent(
+    createPSRTriggeredEvent({
       gameId,
-      events.length,
-      currentState.turn,
-      GamePhase.Movement,
+      sequence: events.length,
+      turn: currentState.turn,
+      phase: GamePhase.Movement,
       unitId,
-      psr.reason,
-      psr.additionalModifier,
-      psr.triggerSource,
-      piloting,
-      psr.reasonCode,
-    ),
+      reason: psr.reason,
+      additionalModifier: psr.additionalModifier,
+      triggerSource: psr.triggerSource,
+      basePilotingSkill: piloting,
+      reasonCode: psr.reasonCode,
+    }),
   );
 
   const result = rollStuckRecoveryPSR({
@@ -77,21 +79,26 @@ function rollStuckRecovery(options: {
     piloting,
     componentDamage: unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
     d6Roller,
+    grid,
+    optionalRules: options.optionalRules,
   });
   events.push(
-    createPSRResolvedEvent(
+    createPSRResolvedEvent({
       gameId,
-      events.length,
-      currentState.turn,
-      GamePhase.Movement,
+      sequence: events.length,
+      turn: currentState.turn,
+      phase: GamePhase.Movement,
       unitId,
-      result.targetNumber,
-      result.roll,
-      result.modifiers.reduce((total, modifier) => total + modifier.value, 0),
-      result.passed,
-      psr.reason,
-      psr.reasonCode,
-    ),
+      targetNumber: result.targetNumber,
+      roll: result.roll,
+      modifiers: result.modifiers.reduce(
+        (total, modifier) => total + modifier.value,
+        0,
+      ),
+      passed: result.passed,
+      reason: psr.reason,
+      reasonCode: psr.reasonCode,
+    }),
   );
 
   if (!result.passed) return currentState;

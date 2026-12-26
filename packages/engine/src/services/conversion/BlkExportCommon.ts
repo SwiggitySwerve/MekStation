@@ -16,6 +16,7 @@ import { isSupportBarRating } from '@/types/construction/SupportArmorCodes';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
+import { isStillUnofficial } from '@/utils/serialization/unofficialRulesLevel';
 import { parseNativeWeaponQuirkKey } from '@/utils/serialization/weaponQuirkParsing';
 
 import { formatTechType } from './BlkExportServiceCore.formatters';
@@ -54,19 +55,6 @@ type IdentityCandidate = Partial<IUnitTechBaseIdentity> & {
   /** The same facts in a vehicle or aircraft editor. */
   readonly sourcePublication?: IUnitPublication;
 };
-
-/**
- * Whether the design was loaded as Unofficial and its level has not been
- * changed since. The editors read Unofficial as Standard (`mapRulesLevel` in
- * componentMappers.ts), so any other level is the player's own choice.
- */
-function isStillUnofficial(unit: IdentityCandidate): boolean {
-  const { librarySource, sourcePublication } = unit;
-  const [tag, loadedLevel] = librarySource
-    ? [librarySource.rulesLevel, RulesLevel.STANDARD]
-    : [sourcePublication?.rulesTag, sourcePublication?.rulesLevel];
-  return tag === 'UNOFFICIAL' && unit.rulesLevel === loadedLevel;
-}
 
 /**
  * Extract common BLK header identity from either an editor store state or a

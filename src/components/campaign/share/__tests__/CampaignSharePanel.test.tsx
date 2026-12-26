@@ -11,7 +11,7 @@
  *   fails would be its own lie.
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
@@ -33,8 +33,11 @@ function grant(overrides: Partial<ICampaignGrant> = {}): ICampaignGrant {
 }
 
 describe('CampaignSharePanel', () => {
-  it('lists a grant with its scopes and offers revoke', () => {
-    const onRevoke = jest.fn();
+  it('lists a grant with its scopes and offers revoke', async () => {
+    const onRevoke = jest
+      .fn<Promise<boolean>, [string]>()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
     render(
       <CampaignSharePanel
         authority={{ role: 'source' }}
@@ -48,13 +51,63 @@ describe('CampaignSharePanel', () => {
     expect(screen.getByTestId('share-grant-scopes-grant-1')).toHaveTextContent(
       'Whole Campaign, Team alpha',
     );
-    fireEvent.click(screen.getByTestId('share-grant-revoke-grant-1'));
+    const press = () =>
+      act(async () => {
+        fireEvent.click(screen.getByTestId('share-grant-revoke-grant-1'));
+      });
+    await press();
     expect(onRevoke).toHaveBeenCalledWith('grant-1');
+    expect(screen.getByText(/could not be revoked/i)).toBeVisible();
+    await press();
+    expect(screen.queryByText(/could not be revoked/i)).toBeNull();
+  });
+
+  it('asks before it revokes a player of the running session', async () => {
+    let answer: (revoked: boolean) => void = () => undefined;
+    const onRevoke = jest.fn(
+      () => new Promise<boolean>((resolve) => (answer = resolve)),
+    );
+    render(
+      <CampaignSharePanel
+        authority={{ role: 'source' }}
+        grants={[
+          grant({ grantId: 'grant-2', participantId: 'pid_later' }),
+          grant(),
+        ]}
+        onRevoke={onRevoke}
+        playersInSession={['pid_later']}
+      />,
+    );
+    const press = (name: string) =>
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name }),
+      );
+
+    fireEvent.click(screen.getByTestId('share-grant-revoke-grant-2'));
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'Guest 2 stops receiving this campaign',
+    );
+    press('Keep Player');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onRevoke).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('share-grant-revoke-grant-2'));
+    press('Remove Player');
+    expect(onRevoke).toHaveBeenCalledWith('grant-2');
+    await act(async () => answer(false));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The player could not be removed.',
+    );
+
+    press('Remove Player');
+    await act(async () => answer(true));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('names a player in words and tells two apart, oldest first', () => {
     const { rerender } = render(
       <CampaignSharePanel
+        onRevoke={jest.fn()}
         authority={{ role: 'source' }}
         grants={[grant({ scopes: ['gm', 'player:participant-guest'] })]}
       />,
@@ -68,6 +121,7 @@ describe('CampaignSharePanel', () => {
 
     rerender(
       <CampaignSharePanel
+        onRevoke={jest.fn()}
         authority={{ role: 'source' }}
         grants={[
           grant({ grantId: 'grant-2', participantId: 'pid_later' }),
@@ -85,6 +139,7 @@ describe('CampaignSharePanel', () => {
   it('keeps a revoked grant visible and marked, with no revoke control', () => {
     render(
       <CampaignSharePanel
+        onRevoke={jest.fn()}
         authority={{ role: 'source' }}
         grants={[grant({ revokedAt: '2026-08-25T00:00:00.000Z' })]}
       />,
@@ -100,12 +155,17 @@ describe('CampaignSharePanel', () => {
 
   it('distinguishes never-shared from all-revoked', () => {
     const { rerender } = render(
-      <CampaignSharePanel authority={{ role: 'source' }} grants={[]} />,
+      <CampaignSharePanel
+        onRevoke={jest.fn()}
+        authority={{ role: 'source' }}
+        grants={[]}
+      />,
     );
     expect(screen.getByTestId('campaign-share-empty')).toBeInTheDocument();
 
     rerender(
       <CampaignSharePanel
+        onRevoke={jest.fn()}
         authority={{ role: 'source' }}
         grants={[grant({ revokedAt: '2026-08-25T00:00:00.000Z' })]}
       />,
@@ -122,6 +182,7 @@ describe('CampaignSharePanel', () => {
   it('offers no share controls on a replica, and says why', () => {
     render(
       <CampaignSharePanel
+        onRevoke={jest.fn()}
         authority={{
           role: 'replica',
           sourceInstanceId: 'other-host',
@@ -147,7 +208,14 @@ describe('CampaignSharePanel', () => {
     // A campaign this server has never held has no authority at all, so
     // the panel used to render blank and leave the owner guessing why the
     // share controls were missing.
-    render(<CampaignSharePanel authority={null} grants={[]} legacyUnadopted />);
+    render(
+      <CampaignSharePanel
+        onRevoke={jest.fn()}
+        authority={null}
+        grants={[]}
+        legacyUnadopted
+      />,
+    );
 
     expect(
       screen.getByTestId('campaign-share-legacy-notice'),
@@ -156,7 +224,11 @@ describe('CampaignSharePanel', () => {
 
   it('renders nothing at all when the authority is simply not loaded yet', () => {
     const { container } = render(
-      <CampaignSharePanel authority={null} grants={[grant()]} />,
+      <CampaignSharePanel
+        onRevoke={jest.fn()}
+        authority={null}
+        grants={[grant()]}
+      />,
     );
 
     // Distinct from the legacy case: unknown is not the same as legacy,

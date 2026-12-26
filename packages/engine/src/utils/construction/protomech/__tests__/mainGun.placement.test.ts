@@ -20,7 +20,7 @@ import {
 import {
   getProtoLocationSlotLimit,
   getProtoLocationWeightLimit,
-  validateProtoMainGun,
+  getProtoPlacementErrors,
 } from '@/utils/construction/protomech';
 
 type Placement = { equipmentId: string; location: P };
@@ -30,10 +30,12 @@ function check(
   chassisType: ProtoChassis,
   equipmentPlacements: Placement[],
 ) {
-  return validateProtoMainGun({ tonnage, chassisType, equipmentPlacements });
+  return getProtoPlacementErrors(
+    tonnage,
+    chassisType === ProtoChassis.QUAD,
+    equipmentPlacements,
+  );
 }
-const messages = (r: ReturnType<typeof check>) =>
-  r.findings.map((f) => f.message);
 
 const MICRO = 'CLERMicroLaser'; // 0.25 t
 const SMALL = 'CLERSmallLaser'; // 0.5 t
@@ -62,12 +64,12 @@ describe('Main Gun', () => {
     expect(
       check(5, ProtoChassis.BIPED, [
         { equipmentId: PULSE, location: P.MAIN_GUN },
-      ]).passed,
-    ).toBe(true);
+      ]),
+    ).toEqual([]);
   });
 
   it('accepts an enabled Main Gun with nothing in it, as Java does', () => {
-    expect(check(5, ProtoChassis.BIPED, []).passed).toBe(true);
+    expect(check(5, ProtoChassis.BIPED, [])).toEqual([]);
   });
 
   it('no longer rejects weapons that were missing from the hand-written list', () => {
@@ -76,8 +78,8 @@ describe('Main Gun', () => {
       expect(
         check(5, ProtoChassis.BIPED, [
           { equipmentId: id, location: P.MAIN_GUN },
-        ]).passed,
-      ).toBe(true);
+        ]),
+      ).toEqual([]);
     }
   });
 
@@ -86,10 +88,8 @@ describe('Main Gun', () => {
       { equipmentId: MICRO, location: P.MAIN_GUN },
       { equipmentId: SMALL, location: P.MAIN_GUN },
     ]);
-    expect(result.passed).toBe(false);
-    expect(messages(result)).toEqual([
-      'Exceeds 1 slot limit in Main Gun (2 mounted).',
-    ]);
+    expect(result).not.toEqual([]);
+    expect(result).toEqual(['Exceeds 1 slot limit in Main Gun (2 mounted).']);
   });
 
   it('allows two on a quad ultraheavy and rejects a third', () => {
@@ -97,13 +97,13 @@ describe('Main Gun', () => {
       { equipmentId: MICRO, location: P.MAIN_GUN },
       { equipmentId: SMALL, location: P.MAIN_GUN },
     ];
-    expect(check(10, ProtoChassis.QUAD, two).passed).toBe(true);
+    expect(check(10, ProtoChassis.QUAD, two)).toEqual([]);
     expect(
       check(10, ProtoChassis.QUAD, [
         ...two,
         { equipmentId: MEDIUM, location: P.MAIN_GUN },
-      ]).passed,
-    ).toBe(false);
+      ]),
+    ).not.toEqual([]);
   });
 
   it('does not allow two on a quad at 9 t (not ultraheavy) or on a biped ultraheavy', () => {
@@ -111,8 +111,8 @@ describe('Main Gun', () => {
       { equipmentId: MICRO, location: P.MAIN_GUN },
       { equipmentId: SMALL, location: P.MAIN_GUN },
     ];
-    expect(check(9, ProtoChassis.QUAD, two).passed).toBe(false);
-    expect(check(10, ProtoChassis.ULTRAHEAVY, two).passed).toBe(false);
+    expect(check(9, ProtoChassis.QUAD, two)).not.toEqual([]);
+    expect(check(10, ProtoChassis.ULTRAHEAVY, two)).not.toEqual([]);
   });
 
   it('does not count ammunition, jump jets or the EI interface as slots', () => {
@@ -123,8 +123,8 @@ describe('Main Gun', () => {
         { equipmentId: 'ProtoMechJumpJet', location: P.MAIN_GUN },
         { equipmentId: 'EIInterface', location: P.MAIN_GUN },
         { equipmentId: 'CLMyomerBooster', location: P.MAIN_GUN },
-      ]).passed,
-    ).toBe(true);
+      ]),
+    ).toEqual([]);
   });
 });
 
@@ -133,26 +133,26 @@ describe('arms', () => {
     expect(
       check(9, ProtoChassis.BIPED, [
         { equipmentId: SMALL, location: P.LEFT_ARM },
-      ]).passed,
-    ).toBe(true);
+      ]),
+    ).toEqual([]);
   });
 
   it('rejects a weapon over the limit, in kilograms as Java reports it', () => {
     const result = check(9, ProtoChassis.BIPED, [
       { equipmentId: MEDIUM, location: P.LEFT_ARM },
     ]);
-    expect(messages(result)).toEqual(['Exceeds 500 kg limit in Left Arm.']);
+    expect(result).toEqual(['Exceeds 500 kg limit in Left Arm.']);
   });
 
   it('raises the weight limit to 1.0 t just above 9 t', () => {
     const arm: Placement[] = [{ equipmentId: MEDIUM, location: P.RIGHT_ARM }];
-    expect(check(9, ProtoChassis.BIPED, arm).passed).toBe(false);
-    expect(check(10, ProtoChassis.ULTRAHEAVY, arm).passed).toBe(true);
+    expect(check(9, ProtoChassis.BIPED, arm)).not.toEqual([]);
+    expect(check(10, ProtoChassis.ULTRAHEAVY, arm)).toEqual([]);
     expect(
       check(10, ProtoChassis.ULTRAHEAVY, [
         { equipmentId: PULSE, location: P.RIGHT_ARM },
-      ]).passed,
-    ).toBe(false);
+      ]),
+    ).not.toEqual([]);
   });
 
   it('rejects a second weapon in one arm even when both are light', () => {
@@ -160,9 +160,7 @@ describe('arms', () => {
       { equipmentId: MICRO, location: P.LEFT_ARM },
       { equipmentId: MICRO, location: P.LEFT_ARM },
     ]);
-    expect(messages(result)).toEqual([
-      'Exceeds 1 slot limit in Left Arm (2 mounted).',
-    ]);
+    expect(result).toEqual(['Exceeds 1 slot limit in Left Arm (2 mounted).']);
   });
 
   it('counts each arm separately', () => {
@@ -170,17 +168,15 @@ describe('arms', () => {
       check(5, ProtoChassis.BIPED, [
         { equipmentId: MICRO, location: P.LEFT_ARM },
         { equipmentId: MICRO, location: P.RIGHT_ARM },
-      ]).passed,
-    ).toBe(true);
+      ]),
+    ).toEqual([]);
   });
 
   it('gives a quad no arm capacity at all', () => {
     const result = check(5, ProtoChassis.QUAD, [
       { equipmentId: MICRO, location: P.LEFT_ARM },
     ]);
-    expect(messages(result)).toContain(
-      'Exceeds 0 slot limit in Left Arm (1 mounted).',
-    );
+    expect(result).toContain('Exceeds 0 slot limit in Left Arm (1 mounted).');
   });
 
   it('replaces the invented heavy-weapon rule with the pinned weight limit', () => {
@@ -188,12 +184,12 @@ describe('arms', () => {
     const arm = check(5, ProtoChassis.BIPED, [
       { equipmentId: 'CLGaussRifle', location: P.LEFT_ARM },
     ]);
-    expect(messages(arm)).toEqual(['Exceeds 500 kg limit in Left Arm.']);
+    expect(arm).toEqual(['Exceeds 500 kg limit in Left Arm.']);
     expect(
       check(5, ProtoChassis.BIPED, [
         { equipmentId: 'CLGaussRifle', location: P.MAIN_GUN },
-      ]).passed,
-    ).toBe(true);
+      ]),
+    ).toEqual([]);
   });
 
   it('does not invent a weight for equipment whose weight depends on the unit', () => {
@@ -201,8 +197,8 @@ describe('arms', () => {
     expect(
       check(5, ProtoChassis.BIPED, [
         { equipmentId: 'ProtoMagneticClamp', location: P.LEFT_ARM },
-      ]).passed,
-    ).toBe(true);
+      ]),
+    ).toEqual([]);
   });
 });
 
@@ -211,7 +207,7 @@ describe('weapon legality (F_PROTO_WEAPON through the catalog)', () => {
     const result = check(5, ProtoChassis.BIPED, [
       { equipmentId: 'autocannon-5-primitive-registry', location: P.TORSO },
     ]);
-    expect(messages(result)).toEqual([
+    expect(result).toEqual([
       '"autocannon-5-primitive-registry" is not a legal ProtoMech weapon.',
     ]);
   });
@@ -220,8 +216,20 @@ describe('weapon legality (F_PROTO_WEAPON through the catalog)', () => {
     expect(
       check(5, ProtoChassis.BIPED, [
         { equipmentId: 'clheavyflamer-registry', location: P.TORSO },
-      ]).passed,
-    ).toBe(true);
+      ]),
+    ).toEqual([]);
+  });
+
+  // MegaMek refuses the first two (TestProtoMek.java:314-320); a saved design
+  // that carries one stays legal here.
+  it.each([
+    ['bulldozer', []],
+    ['harjel', []],
+    ['partial-wing', ['"partial-wing" is not a legal ProtoMech weapon.']],
+  ])('judges the miscellaneous item %s as before', (equipmentId, errors) => {
+    expect(
+      check(5, ProtoChassis.BIPED, [{ equipmentId, location: P.TORSO }]),
+    ).toEqual(errors);
   });
 
   it('does not reject a weapon the catalog does not describe', () => {
@@ -230,12 +238,12 @@ describe('weapon legality (F_PROTO_WEAPON through the catalog)', () => {
     expect(
       check(5, ProtoChassis.BIPED, [
         { equipmentId: 'CLSRM2', location: P.TORSO },
-      ]).passed,
-    ).toBe(true);
+      ]),
+    ).toEqual([]);
     expect(
       check(5, ProtoChassis.BIPED, [
         { equipmentId: 'not-in-the-catalog', location: P.TORSO },
-      ]).passed,
-    ).toBe(true);
+      ]),
+    ).toEqual([]);
   });
 });

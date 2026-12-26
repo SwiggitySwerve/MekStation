@@ -126,6 +126,11 @@ export const LOG_KINDS = kinds({
     word: 'Day',
     className: 'text-text-theme-secondary',
   },
+  gameMaster: {
+    icon: 'lock',
+    word: 'Game master',
+    className: 'text-violet-400',
+  },
   campaign: { icon: 'campaign', word: 'Campaign', className: 'text-cyan-400' },
   system: {
     icon: 'settings',
@@ -134,6 +139,72 @@ export const LOG_KINDS = kinds({
   },
   news: { icon: 'info', word: 'News', className: 'text-cyan-400' },
   warning: { icon: 'warning', word: 'Warning', className: 'text-red-400' },
+  better: {
+    icon: 'arrow-up',
+    word: 'Improved',
+    className: 'text-emerald-400',
+  },
+  worse: {
+    icon: 'arrow-down',
+    word: 'Worsened',
+    className: 'text-red-400',
+  },
+  passed: { icon: 'check', word: 'Passed', className: 'text-emerald-400' },
+  failed: { icon: 'close', word: 'Failed', className: 'text-red-400' },
+  gameOver: {
+    icon: 'game-over',
+    word: 'Game ended',
+    className: 'text-text-theme-secondary',
+  },
+  objectiveMissed: {
+    icon: 'objective-missed',
+    word: 'Objective not met',
+    className: 'text-red-400',
+  },
+  captured: { icon: 'prisoner', word: 'Captured', className: 'text-amber-400' },
+  rescued: { icon: 'rescued', word: 'Rescued', className: 'text-emerald-400' },
+  shutdown: { icon: 'power', word: 'Shut down', className: 'text-amber-400' },
+  mission: { icon: 'mission', word: 'Mission', className: 'text-cyan-400' },
+  unit: { icon: 'mech', word: 'Unit', className: 'text-cyan-400' },
+  pilotCheck: {
+    icon: 'pilot',
+    word: 'Pilots',
+    className: 'text-text-theme-secondary',
+  },
+  roll: { icon: 'roll', word: 'Rolled', className: '' },
+  target: { icon: 'to-hit', word: 'Needed', className: '' },
+  search: { icon: 'search', word: 'Searched for', className: 'text-cyan-400' },
+  ordered: { icon: 'ordered', word: 'Ordered', className: 'text-cyan-400' },
+  delivered: {
+    icon: 'inbox',
+    word: 'Delivered',
+    className: 'text-emerald-400',
+  },
+  restocked: {
+    icon: 'refresh',
+    word: 'Restocked',
+    className: 'text-emerald-400',
+  },
+  cancelled: { icon: 'close', word: 'Cancelled', className: 'text-red-400' },
+  overhead: { icon: 'overhead', word: 'Overhead', className: 'text-amber-400' },
+  food: { icon: 'food', word: 'Food and housing', className: 'text-amber-400' },
+  tax: { icon: 'tax', word: 'Taxes', className: 'text-amber-400' },
+  rent: { icon: 'home', word: 'Rent', className: 'text-amber-400' },
+  tired: { icon: 'tired', word: 'Tired', className: 'text-amber-400' },
+  standing: { icon: 'standing', word: 'Standing', className: 'text-cyan-400' },
+  morale: { icon: 'morale', word: 'Morale', className: 'text-amber-400' },
+  auction: { icon: 'auction', word: 'Auction', className: 'text-amber-400' },
+  difficulty: {
+    icon: 'difficulty',
+    word: 'Difficulty',
+    className: 'text-text-theme-secondary',
+  },
+  turns: {
+    icon: 'clock',
+    word: 'Turns',
+    className: 'text-text-theme-secondary',
+  },
+  undone: { icon: 'undo', word: 'Undone', className: 'text-amber-400' },
 });
 
 export type LogKind = keyof typeof LOG_KINDS;
@@ -142,13 +213,16 @@ export type LogKind = keyof typeof LOG_KINDS;
 export function KindSign({
   kind,
   word = LOG_KINDS[kind].word,
+  title = word,
 }: {
   readonly kind: LogKind;
+  /** Read out; empty when the text beside the icon says it. */
   readonly word?: string;
+  readonly title?: string;
 }): React.ReactElement {
   const { icon, className } = LOG_KINDS[kind];
   return (
-    <span title={word.replace(/:$/, '')}>
+    <span title={title.replace(/^[\s.,:;]+|[\s:;]+$/g, '')}>
       <LogSign icon={icon} word={word} className={className} />
     </span>
   );
@@ -163,6 +237,8 @@ const UNIT_END_KINDS: Readonly<Record<string, LogKind>> = {
   ejected: 'ejected',
   retreated: 'withdrawal',
   withdrawn: 'withdrawal',
+  shutdown: 'shutdown',
+  operational: 'intact',
 };
 
 /**

@@ -1,13 +1,9 @@
 /**
- * Source-instance campaign grant contract (design D5, task 2.1).
+ * Source-instance campaign grant contract.
  *
- * A grant is the durable authorization fact task 3.2 filters by and
- * task 3.3 authenticates with. Scopes are a closed set of
+ * A grant is a durable authorization fact. Scopes are a closed set of
  * CampaignEventScope values; they are canonicalized (sort + dedupe)
  * before persist and sign so the stored row and the signed bytes agree.
- *
- * Live share UI, replica durability, and the campaign-sync channel are
- * owned by tasks 2.2, 2.3, and 3.3. This module is the model only.
  */
 
 import type { CampaignEventScope } from '@/types/campaign/CampaignSync';
@@ -20,10 +16,9 @@ import type { CampaignEventScope } from '@/types/campaign/CampaignSync';
 export type CampaignGrantScopes = readonly CampaignEventScope[];
 
 /**
- * Base GM/all-scopes set: gm AND campaign. Team/player members are
- * added by createGmGrantScopes; membership stays exact-string (no
- * prefix wildcards). Task 3.2 enumerates extra scopes at issue time
- * when the GM needs the raw stream over known teams/players.
+ * Base GM/all-scopes set: gm AND campaign. Membership is exact-string (no
+ * prefix wildcards), so a GM who needs the raw stream over known
+ * teams/players needs those scopes listed as well.
  */
 export const GM_GRANT_BASE_SCOPES: readonly CampaignEventScope[] =
   Object.freeze(['campaign', 'gm']);
@@ -54,7 +49,7 @@ export class CampaignGrantError extends Error {
 
 /**
  * Durable grant row. participantId is the participant identity the
- * grant is issued to (task 2.1 participantIdentity). revokedAt is
+ * grant is issued to. revokedAt is
  * null while active; a signature cannot un-sign, so verifiers MUST
  * read this field from the store, never from the token.
  */
@@ -85,13 +80,7 @@ export interface ICampaignGrant {
 export interface IIssueCampaignGrant {
   readonly campaignId: string;
   readonly participantId: string;
-  /**
-   * The issuing identity's Ed25519 public key, base64. Pinned at issue
-   * time and immutable: verification checks a presented token against
-   * THIS key. Verifying against a key the token carries would make the
-   * grant id a bearer secret - anyone who learned one could sign with
-   * their own keypair and pass.
-   */
+  /** See ICampaignGrant.issuerPublicKey. */
   readonly issuerPublicKey: string;
   readonly scopes: readonly string[];
   readonly issuedAt: string;
@@ -100,7 +89,7 @@ export interface IIssueCampaignGrant {
 
 /**
  * Unlocked vault key material used to sign a grant token. Matches the
- * publicKey/privateKey pair unlockIdentity returns. Routes (task 2.2)
+ * publicKey/privateKey pair unlockIdentity returns. Routes
  * unlock in-process; this seam never holds a password.
  */
 export interface ICampaignGrantSigner {
@@ -110,9 +99,7 @@ export interface ICampaignGrantSigner {
 
 /**
  * Signed grant token. Scopes sit inside the signed payload so a holder
- * cannot widen them on the wire. publicKey is embedded so signature
- * verification does not consult a holder-influenced key directory;
- * revocation still requires a store lookup.
+ * cannot widen them on the wire. Revocation still requires a store lookup.
  */
 export interface ICampaignGrantToken {
   readonly grantId: string;

@@ -41,10 +41,14 @@ function token(unitType: TokenUnitType, facing: number, extra = {}) {
   } as unknown as IUnitToken;
 }
 
-/** Screen bearing of a marker's tip: its first point plus every rotate above it. */
+/** Screen bearing of a marker's tip, its outermost point, with every rotate above it. */
 function bearing(marker: Element): number {
-  const [x, y] = marker.getAttribute('points')!.split(' ')[0].split(',');
-  let degrees = (Math.atan2(Number(x), -Number(y)) * 180) / Math.PI;
+  const [[x, y]] = marker
+    .getAttribute('points')!
+    .split(' ')
+    .map((point) => point.split(',').map(Number))
+    .sort((a, b) => Math.hypot(b[0], b[1]) - Math.hypot(a[0], a[1]));
+  let degrees = (Math.atan2(x, -y) * 180) / Math.PI;
   for (let node: Element | null = marker; node; node = node.parentElement) {
     const turn = /rotate\((-?[\d.]+)/.exec(
       node.getAttribute('transform') ?? '',
@@ -85,6 +89,49 @@ describe('front marker', () => {
       expect(screen.queryByTestId('front-marker')).toBeNull();
     });
   });
+
+  describe.each([TokenUnitType.Mech, TokenUnitType.ProtoMech])(
+    'the torso of a %s token',
+    (unitType) => {
+      it.each([1, 3, 5])('points at hex side %i', (secondaryFacing) => {
+        show(token(unitType, 0, { secondaryFacing }));
+        expect(bearing(screen.getByTestId('torso-marker'))).toBe(
+          secondaryFacing * 60,
+        );
+        // The legs keep their own marker.
+        expect(bearing(screen.getByTestId('front-marker'))).toBe(0);
+        expect(screen.getByTestId('unit-token-u')).toHaveAccessibleName(
+          new RegExp(`torso facing ${secondaryFacing}`),
+        );
+      });
+
+      it.each([
+        ['it is not turned', {}],
+        ['on a wreck', { secondaryFacing: 1, isDestroyed: true }],
+      ])('has no marker when %s', (_, extra) => {
+        show(token(unitType, 0, extra));
+        expect(screen.queryByTestId('torso-marker')).toBeNull();
+      });
+
+      it('dots the turn being chosen, beside the declared one', () => {
+        show(token(unitType, 0, { secondaryFacing: 1, plannedTorso: 5 }));
+        const dotted = screen.getByTestId('planned-torso-marker');
+        const declared = screen.getByTestId('torso-marker');
+        expect(bearing(dotted)).toBe(300);
+        expect(bearing(declared)).toBe(60);
+        expect(dotted.getAttribute('stroke-dasharray')).toBeTruthy();
+        expect(declared.getAttribute('stroke-dasharray')).toBeNull();
+        expect(screen.getByTestId('unit-token-u')).toHaveAccessibleName(
+          /torso about to turn to 5/,
+        );
+      });
+
+      it('dots nothing on a wreck', () => {
+        show(token(unitType, 0, { plannedTorso: 5, isDestroyed: true }));
+        expect(screen.queryByTestId('planned-torso-marker')).toBeNull();
+      });
+    },
+  );
 
   it.each([TokenUnitType.Infantry, TokenUnitType.BattleArmor])(
     '%s has no facing and so no marker',

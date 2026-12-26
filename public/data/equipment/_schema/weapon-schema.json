@@ -177,10 +177,10 @@
       "description": "Year the weapon was introduced"
     },
     "clanIntroductionYear": {
-      "type": "integer",
+      "type": ["integer", "null"],
       "minimum": 1000,
       "maximum": 9999,
-      "description": "Year the Clans introduced a shared item, when it differs from introductionYear"
+      "description": "Year the Clans introduced a shared item, when it differs from introductionYear; null when they have no date for it"
     },
     "extinctionYear": {
       "type": "integer",

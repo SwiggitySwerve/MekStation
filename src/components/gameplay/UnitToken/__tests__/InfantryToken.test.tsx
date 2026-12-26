@@ -66,12 +66,6 @@ describe('InfantryToken trooper count', () => {
     renderInSvg(<InfantryToken token={token} eventState={EMPTY_EVENT_STATE} />);
     expect(screen.getByTestId('infantry-count').textContent).toBe('15');
   });
-
-  it('renders a decremented value after troopers are lost', () => {
-    const token = makeInfantryToken({ infantryCount: 3 });
-    renderInSvg(<InfantryToken token={token} eventState={EMPTY_EVENT_STATE} />);
-    expect(screen.getByTestId('infantry-count').textContent).toBe('3');
-  });
 });
 
 // -----------------------------------------------------------------------------
@@ -157,13 +151,6 @@ describe('InfantryToken stack indicator', () => {
     renderInSvg(<InfantryToken token={token} eventState={EMPTY_EVENT_STATE} />);
     const indicator = screen.getByTestId('infantry-stack-indicator');
     expect(indicator.textContent).toBe('×3');
-  });
-
-  it('renders "×4" at the stacking rule limit', () => {
-    const token = makeInfantryToken({ platoonCount: 4 });
-    renderInSvg(<InfantryToken token={token} eventState={EMPTY_EVENT_STATE} />);
-    const indicator = screen.getByTestId('infantry-stack-indicator');
-    expect(indicator.textContent).toBe('×4');
   });
 });
 

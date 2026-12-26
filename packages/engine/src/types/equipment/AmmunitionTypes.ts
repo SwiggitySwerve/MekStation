@@ -28,6 +28,7 @@ export enum AmmoCategory {
   ARTILLERY = 'Artillery',
   AMS = 'AMS',
   CAPITAL = 'Capital',
+  ENERGY = 'Energy',
   OTHER = 'Other',
 }
 
@@ -69,6 +70,8 @@ export interface IAmmunition extends Pick<
   readonly rulesLevel: RulesLevel;
   readonly compatibleWeaponIds: readonly string[];
   readonly shotsPerTon: number;
+  /** Kilograms of one shot, where MegaMek counts rounds by the shot. */
+  readonly kgPerShot?: number;
   readonly weight: number;
   readonly criticalSlots: number;
   readonly costPerTon: number;
@@ -102,6 +105,4 @@ export interface IAmmunition extends Pick<
  */
 export const ALL_AMMUNITION: readonly IAmmunition[] = [] as const;
 
-// ============================================================================
 // CASE PROTECTION - Kept as these are structural, not equipment
-// ============================================================================

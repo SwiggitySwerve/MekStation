@@ -14,21 +14,12 @@ import {
   createMockSlot,
   createMockSvgDoc,
   getCreatedElements,
-  mockConsoleWarn,
 } from './criticals.test-helpers';
 
 /** US Letter biped `crits_LA` from public/record-sheets/templates_us/mek_biped_default.svg */
 const US_LA = { x: 24, y: 35.25, width: 94.397003, height: 103.5 };
 /** US Letter biped `crits_HD` */
 const US_HD = { x: 139.397, y: 24.9, width: 94.397003, height: 50.025002 };
-
-beforeEach(() => {
-  mockConsoleWarn.mockClear();
-});
-
-afterAll(() => {
-  mockConsoleWarn.mockRestore();
-});
 
 function createRealCritDoc(
   areas: Record<
@@ -81,13 +72,12 @@ describe('critical table text fit (presentation)', () => {
     expect(contentEl!.textContent).not.toMatch(/\.\.$/);
 
     const fittedWidth = contentEl!.attributes.textLength;
-    if (fittedWidth !== undefined) {
-      const contentX = parseFloat(contentEl!.attributes.x);
-      const maxRight = US_LA.x + US_LA.width - 2;
-      expect(contentX + parseFloat(fittedWidth)).toBeLessThanOrEqual(
-        maxRight + 0.01,
-      );
-    }
+    expect(fittedWidth).toBeDefined();
+    const contentX = parseFloat(contentEl!.attributes.x);
+    const maxRight = US_LA.x + US_LA.width - 2;
+    expect(contentX + parseFloat(fittedWidth)).toBeLessThanOrEqual(
+      maxRight + 0.01,
+    );
 
     const fontPx = parseFloat(contentEl!.attributes['font-size']);
     expect(fontPx).toBeGreaterThanOrEqual(6);

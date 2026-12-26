@@ -508,6 +508,22 @@ describe('unitStateToToken — fog redaction (isHidden=true)', () => {
     expect((token as { hasMainGun?: boolean }).hasMainGun).toBeUndefined();
   });
 
+  it('shows a turned torso only of a unit in sight', () => {
+    const torsoOf = (fog: IFogProjection, isHidden: boolean) =>
+      unitStateToToken(
+        'u1',
+        baseState({ secondaryFacing: Facing.Northeast }),
+        UNIT_INFO,
+        {},
+        fog,
+        isHidden,
+      ).secondaryFacing;
+    expect(torsoOf({}, false)).toBe(Facing.Northeast);
+    expect(torsoOf(FOG_PROJECTION, true)).toBeUndefined();
+    // Remembered as it was last seen, facing and all.
+    expect(torsoOf({ facing: Facing.North }, false)).toBeUndefined();
+  });
+
   it('does NOT redact when isHidden=false (visible enemies render normally)', () => {
     const state = baseState({
       combatState: {
@@ -530,24 +546,6 @@ describe('unitStateToToken — fog redaction (isHidden=true)', () => {
       FOG_PROJECTION,
       false,
     );
-    expect((token as { infantryCount?: number }).infantryCount).toBe(22);
-  });
-
-  it('does NOT redact when caller omits isHidden (defaults to false)', () => {
-    const state = baseState({
-      combatState: {
-        kind: 'platoon',
-        state: {
-          ...createInfantryCombatState({
-            startingTroopers: 28,
-            armorKit: InfantryArmorKit.STANDARD,
-            hasAntiMechTraining: true,
-          }),
-          survivingTroopers: 22,
-        },
-      },
-    });
-    const token = unitStateToToken('u1', state, UNIT_INFO);
     expect((token as { infantryCount?: number }).infantryCount).toBe(22);
   });
 });

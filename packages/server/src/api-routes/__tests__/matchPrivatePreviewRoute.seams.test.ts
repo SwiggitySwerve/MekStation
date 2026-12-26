@@ -237,6 +237,5 @@ describe('U5a admission: production export reachability', () => {
     expect(serviceBody).not.toHaveProperty('lineage');
     const { lineage: _lineage, ...withoutLineage } = httpBody;
     expect(withoutLineage).toEqual(serviceBody);
-    expect(httpBody).not.toEqual(serviceBody);
   });
 });

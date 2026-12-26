@@ -35,20 +35,6 @@ const tacticalMapIndirectFireSpotterHex = { q: 3, r: -1 } as const;
 export const tacticalMapIndirectFireTargetId = 'indirect-target';
 export const tacticalMapIndirectFireTargetHex = { q: 3, r: 0 } as const;
 export const tacticalMapIndirectFireSelectedWeaponIds = ['minimum-lrm'];
-export const tacticalMapForwardObserverIndirectFireTargetId =
-  tacticalMapIndirectFireTargetId;
-export const tacticalMapForwardObserverIndirectFireSelectedWeaponIds =
-  tacticalMapIndirectFireSelectedWeaponIds;
-export const tacticalMapNarcBeaconIndirectFireTargetId =
-  tacticalMapIndirectFireTargetId;
-export const tacticalMapNarcBeaconIndirectFireSelectedWeaponIds =
-  tacticalMapIndirectFireSelectedWeaponIds;
-export const tacticalMapINarcBeaconIndirectFireTargetId =
-  tacticalMapIndirectFireTargetId;
-export const tacticalMapINarcBeaconIndirectFireSelectedWeaponIds =
-  tacticalMapIndirectFireSelectedWeaponIds;
-export const tacticalMapSemiGuidedTagIndirectFireTargetId =
-  tacticalMapIndirectFireTargetId;
 export const tacticalMapSemiGuidedTagIndirectFireSelectedWeaponIds = [
   'semi-guided-lrm-15',
 ];
@@ -109,10 +95,6 @@ export const tacticalMapNarcBeaconIndirectFireTokens: readonly IUnitToken[] = [
   tacticalMapIndirectFireAttackerToken,
   tacticalMapIndirectFireTargetToken,
 ];
-export const tacticalMapINarcBeaconIndirectFireTokens =
-  tacticalMapNarcBeaconIndirectFireTokens;
-export const tacticalMapSemiGuidedTagIndirectFireTokens =
-  tacticalMapNarcBeaconIndirectFireTokens;
 
 export const tacticalMapIndirectFireCombatState: IGameState = {
   ...tacticalMapCombatState,
@@ -142,10 +124,6 @@ export const tacticalMapIndirectFireCombatState: IGameState = {
   },
 };
 
-export const tacticalMapForwardObserverIndirectFireTokens =
-  tacticalMapIndirectFireTokens;
-export const tacticalMapForwardObserverIndirectFireHexTerrain =
-  tacticalMapIndirectFireHexTerrain;
 export const tacticalMapForwardObserverIndirectFireCombatState: IGameState = {
   ...tacticalMapIndirectFireCombatState,
   units: {
@@ -161,8 +139,6 @@ export const tacticalMapForwardObserverIndirectFireCombatState: IGameState = {
   },
 };
 
-export const tacticalMapNarcBeaconIndirectFireHexTerrain =
-  tacticalMapIndirectFireHexTerrain;
 export const tacticalMapNarcBeaconIndirectFireCombatState: IGameState = {
   ...tacticalMapIndirectFireCombatState,
   units: {
@@ -178,8 +154,6 @@ export const tacticalMapNarcBeaconIndirectFireCombatState: IGameState = {
     },
   },
 };
-export const tacticalMapINarcBeaconIndirectFireHexTerrain =
-  tacticalMapIndirectFireHexTerrain;
 export const tacticalMapINarcBeaconIndirectFireCombatState: IGameState = {
   ...tacticalMapIndirectFireCombatState,
   units: {
@@ -195,8 +169,6 @@ export const tacticalMapINarcBeaconIndirectFireCombatState: IGameState = {
     },
   },
 };
-export const tacticalMapSemiGuidedTagIndirectFireHexTerrain =
-  tacticalMapIndirectFireHexTerrain;
 export const tacticalMapSemiGuidedTagIndirectFireCombatState: IGameState = {
   ...tacticalMapIndirectFireCombatState,
   units: {
@@ -243,15 +215,15 @@ export const tacticalMapForwardObserverIndirectFireCombatProjection: ICombatRang
   requireCombatProjection(
     deriveCombatRangeHexes({
       attacker: tacticalMapIndirectFireAttackerToken,
-      targetUnitId: tacticalMapForwardObserverIndirectFireTargetId,
+      targetUnitId: tacticalMapIndirectFireTargetId,
       hexes: Array.from(
         tacticalMapIndirectFireGrid().hexes.values(),
         (hex) => hex.coord,
       ),
       grid: tacticalMapIndirectFireGrid(),
-      tokens: tacticalMapForwardObserverIndirectFireTokens,
+      tokens: tacticalMapIndirectFireTokens,
       weapons: tacticalMapSelectedWeapons(
-        tacticalMapForwardObserverIndirectFireSelectedWeaponIds,
+        tacticalMapIndirectFireSelectedWeaponIds,
       ),
       combatState: tacticalMapForwardObserverIndirectFireCombatState,
     }).find(
@@ -265,7 +237,7 @@ export const tacticalMapNarcBeaconIndirectFireCombatProjection: ICombatRangeHex 
   requireCombatProjection(
     deriveCombatRangeHexes({
       attacker: tacticalMapIndirectFireAttackerToken,
-      targetUnitId: tacticalMapNarcBeaconIndirectFireTargetId,
+      targetUnitId: tacticalMapIndirectFireTargetId,
       hexes: Array.from(
         tacticalMapIndirectFireGrid().hexes.values(),
         (hex) => hex.coord,
@@ -273,7 +245,7 @@ export const tacticalMapNarcBeaconIndirectFireCombatProjection: ICombatRangeHex 
       grid: tacticalMapIndirectFireGrid(),
       tokens: tacticalMapNarcBeaconIndirectFireTokens,
       weapons: tacticalMapSelectedWeapons(
-        tacticalMapNarcBeaconIndirectFireSelectedWeaponIds,
+        tacticalMapIndirectFireSelectedWeaponIds,
       ),
       combatState: tacticalMapNarcBeaconIndirectFireCombatState,
     }).find(
@@ -287,15 +259,15 @@ export const tacticalMapINarcBeaconIndirectFireCombatProjection: ICombatRangeHex
   requireCombatProjection(
     deriveCombatRangeHexes({
       attacker: tacticalMapIndirectFireAttackerToken,
-      targetUnitId: tacticalMapINarcBeaconIndirectFireTargetId,
+      targetUnitId: tacticalMapIndirectFireTargetId,
       hexes: Array.from(
         tacticalMapIndirectFireGrid().hexes.values(),
         (hex) => hex.coord,
       ),
       grid: tacticalMapIndirectFireGrid(),
-      tokens: tacticalMapINarcBeaconIndirectFireTokens,
+      tokens: tacticalMapNarcBeaconIndirectFireTokens,
       weapons: tacticalMapSelectedWeapons(
-        tacticalMapINarcBeaconIndirectFireSelectedWeaponIds,
+        tacticalMapIndirectFireSelectedWeaponIds,
       ),
       combatState: tacticalMapINarcBeaconIndirectFireCombatState,
     }).find(
@@ -309,13 +281,13 @@ export const tacticalMapSemiGuidedTagIndirectFireCombatProjection: ICombatRangeH
   requireCombatProjection(
     deriveCombatRangeHexes({
       attacker: tacticalMapIndirectFireAttackerToken,
-      targetUnitId: tacticalMapSemiGuidedTagIndirectFireTargetId,
+      targetUnitId: tacticalMapIndirectFireTargetId,
       hexes: Array.from(
         tacticalMapIndirectFireGrid().hexes.values(),
         (hex) => hex.coord,
       ),
       grid: tacticalMapIndirectFireGrid(),
-      tokens: tacticalMapSemiGuidedTagIndirectFireTokens,
+      tokens: tacticalMapNarcBeaconIndirectFireTokens,
       weapons: tacticalMapSelectedWeapons(
         tacticalMapSemiGuidedTagIndirectFireSelectedWeaponIds,
       ),
@@ -344,13 +316,13 @@ export function tacticalMapIndirectFireCommitInput(): IApplyAttackInput {
 export function tacticalMapForwardObserverIndirectFireCommitInput(): IApplyAttackInput {
   return {
     session: tacticalMapCombatSession({
-      tokens: tacticalMapForwardObserverIndirectFireTokens,
+      tokens: tacticalMapIndirectFireTokens,
       combatState: tacticalMapForwardObserverIndirectFireCombatState,
     }),
     weaponsByUnit: tacticalMapWeaponsByUnit(),
     attackerId: 'attacker',
-    targetId: tacticalMapForwardObserverIndirectFireTargetId,
-    weaponIds: tacticalMapForwardObserverIndirectFireSelectedWeaponIds,
+    targetId: tacticalMapIndirectFireTargetId,
+    weaponIds: tacticalMapIndirectFireSelectedWeaponIds,
     grid: tacticalMapIndirectFireGrid(),
   };
 }
@@ -363,8 +335,8 @@ export function tacticalMapNarcBeaconIndirectFireCommitInput(): IApplyAttackInpu
     }),
     weaponsByUnit: tacticalMapWeaponsByUnit(),
     attackerId: 'attacker',
-    targetId: tacticalMapNarcBeaconIndirectFireTargetId,
-    weaponIds: tacticalMapNarcBeaconIndirectFireSelectedWeaponIds,
+    targetId: tacticalMapIndirectFireTargetId,
+    weaponIds: tacticalMapIndirectFireSelectedWeaponIds,
     grid: tacticalMapIndirectFireGrid(),
   };
 }
@@ -372,13 +344,13 @@ export function tacticalMapNarcBeaconIndirectFireCommitInput(): IApplyAttackInpu
 export function tacticalMapINarcBeaconIndirectFireCommitInput(): IApplyAttackInput {
   return {
     session: tacticalMapCombatSession({
-      tokens: tacticalMapINarcBeaconIndirectFireTokens,
+      tokens: tacticalMapNarcBeaconIndirectFireTokens,
       combatState: tacticalMapINarcBeaconIndirectFireCombatState,
     }),
     weaponsByUnit: tacticalMapWeaponsByUnit(),
     attackerId: 'attacker',
-    targetId: tacticalMapINarcBeaconIndirectFireTargetId,
-    weaponIds: tacticalMapINarcBeaconIndirectFireSelectedWeaponIds,
+    targetId: tacticalMapIndirectFireTargetId,
+    weaponIds: tacticalMapIndirectFireSelectedWeaponIds,
     grid: tacticalMapIndirectFireGrid(),
   };
 }
@@ -386,12 +358,12 @@ export function tacticalMapINarcBeaconIndirectFireCommitInput(): IApplyAttackInp
 export function tacticalMapSemiGuidedTagIndirectFireCommitInput(): IApplyAttackInput {
   return {
     session: tacticalMapCombatSession({
-      tokens: tacticalMapSemiGuidedTagIndirectFireTokens,
+      tokens: tacticalMapNarcBeaconIndirectFireTokens,
       combatState: tacticalMapSemiGuidedTagIndirectFireCombatState,
     }),
     weaponsByUnit: tacticalMapWeaponsByUnit(),
     attackerId: 'attacker',
-    targetId: tacticalMapSemiGuidedTagIndirectFireTargetId,
+    targetId: tacticalMapIndirectFireTargetId,
     weaponIds: tacticalMapSemiGuidedTagIndirectFireSelectedWeaponIds,
     grid: tacticalMapIndirectFireGrid(),
   };

@@ -9,7 +9,6 @@
  * entry is missing. A missing or deleted design leaves the entry absent;
  * nothing is ever substituted.
  */
-import { render, screen } from '@testing-library/react';
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -20,14 +19,17 @@ import type {
 } from '@/types/campaign/UnitCombatState';
 
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
+import { sparesOf } from '@/lib/campaign/maxState/knownSpares';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { crewSeats } from '@/lib/campaign/personnel/vehicleCrew';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import atlas from '../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
+import ares from '../../../../public/data/units/battlemechs/6-dark-age/experimental/Ares ARS-V1 Zeus.json';
 import scorpion from '../../../../public/data/units/vehicles/Scorpion Light Tank.json';
 
 jest.mock('@/services/units/CanonicalUnitService', () => {
@@ -73,7 +75,7 @@ const canonicalMock = jest.requireMock(
 /** The accessor signature `registerCampaignStoreAccessor` expects. */
 type MockAccessor = Parameters<typeof registerCampaignStoreAccessor>[0];
 
-import { RosterUnitCard } from '@/components/campaign/RosterStateCards';
+import { computeDamagePercent } from '@/components/campaign/RosterStateCards';
 
 import {
   installCampaignPersistenceWiring,
@@ -87,6 +89,7 @@ import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
 import {
   ensureCampaignUnitMaxStates,
   prepareCampaignUnitMaxStates,
+  readSeats,
 } from '../campaignUnitMaxStates';
 import {
   AUTO_SAVE_DEBOUNCE_MS,
@@ -255,7 +258,10 @@ describe('campaign unit max-state population', () => {
         persisted,
       );
 
-      expect(loaded!['unit-1']).toEqual({ ...older, newPrice });
+      // The names of the spares are known, but not written into an older save.
+      const { spares, ...price } = newPrice!;
+      expect(loaded!['unit-1']).toEqual({ ...older, newPrice: price });
+      expect(sparesOf(loaded!['unit-1'])).toEqual(spares);
       // Nothing left to fill, so a second load writes nothing.
       expect(
         await prepareCampaignUnitMaxStates([unit], loaded, persisted),
@@ -421,7 +427,7 @@ describe('campaign unit max-state population', () => {
     expect(customUnitApiService.getById).not.toHaveBeenCalled();
   });
 
-  it('names the unavailable revision on the roster even before the unit takes damage', async () => {
+  it('leaves the entry absent when the recorded revision is unavailable', async () => {
     seedCampaign();
     const unit = projection({
       unitSource: 'custom',
@@ -431,10 +437,10 @@ describe('campaign unit max-state population', () => {
     useCampaignRosterStore.getState().addUnit(unit);
     jest.mocked(customUnitApiService.getVersion).mockResolvedValue(null);
     await ensureCampaignUnitMaxStates();
-    render(<RosterUnitCard unit={unit} />);
+    expect(customUnitApiService.getVersion).toHaveBeenCalledWith(CUSTOM_REF, 7);
     expect(
-      screen.getByTestId('roster-unit-damage-unavailable'),
-    ).toHaveTextContent(/repair limits unavailable for version 7/i);
+      store.getState().campaign?.unitMaxStates?.['unit-1'],
+    ).toBeUndefined();
   });
 
   it.each(['capital', 'battlearmor', 'infantry', 'protomechs'])(
@@ -522,7 +528,7 @@ describe('campaign unit max-state population', () => {
     expect(store.getState().campaign?.unitMaxStates?.['unit-1']).toBeDefined();
   });
 
-  it('renders a real damage percentage on the roster card once maxima are populated', async () => {
+  it('yields a real damage percentage once maxima are populated', async () => {
     seedCampaign();
     useCampaignRosterStore.getState().addUnit(projection());
     await ensureCampaignUnitMaxStates();
@@ -546,12 +552,10 @@ describe('campaign unit max-state population', () => {
       },
     });
 
-    render(<RosterUnitCard unit={projection()} />);
-
-    expect(screen.getByTestId('roster-unit-damage-percent')).toHaveTextContent(
-      `${Math.round((100 * armor) / (armor + structure))}%`,
+    const state = store.getState().campaign!.unitCombatStates['unit-1'];
+    expect(computeDamagePercent(state, maxState)).toBe(
+      Math.round((100 * armor) / (armor + structure)),
     );
-    expect(screen.queryByTestId('roster-unit-damage-unavailable')).toBeNull();
   });
 
   describe('a persisted roster reads its assigned copies (task 1.2.2)', () => {
@@ -1010,6 +1014,33 @@ describe('campaign unit max-state population', () => {
       expect(useCampaignRosterStore.getState().units[0].pilotId).toBe('ann');
     });
 
+    it("reads an older save's seats for a page and changes nothing", async () => {
+      const campaign = buildPopulatedCampaign();
+      const old = limits('ares', 1, { crewRole: CampaignPersonnelRole.PILOT });
+      store.setState({
+        campaign: { ...campaign, unitMaxStates: { ares: old } },
+      });
+      const before = store.getState().campaign;
+      const roster = useCampaignRosterStore.getState();
+      roster.addUnit(projection({ unitId: 'ares', unitRef: ares.id }));
+      roster.addUnit(canonicalRow);
+      jest.mocked(fetchAssignedDesign).mockResolvedValue({
+        kind: 'bound',
+        unitSource: 'canonical',
+        design: ares as never,
+        digest: CANONICAL_DIGEST,
+      });
+      expect(crewSeats(old)).toBe(1);
+
+      await readSeats(['ares']);
+      expect(crewSeats(old)).toBe(3);
+      await readSeats(['ares']);
+
+      // Once, and only the unit asked for.
+      expect(fetchAssignedDesign).toHaveBeenCalledTimes(1);
+      expect(store.getState().campaign).toBe(before);
+    });
+
     it('keeps the legacy fallback only for a truly unbound unit', async () => {
       jest.mocked(customUnitApiService.getVersion).mockResolvedValue({
         version: 1,
@@ -1034,6 +1065,7 @@ describe('campaign unit max-state population', () => {
             },
           },
           crewRole: CampaignPersonnelRole.PILOT,
+          mechCrew: null,
         }),
       };
 

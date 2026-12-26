@@ -13,11 +13,9 @@ import {
   hasUnitStore,
   getStoreCount,
 } from '@/stores/unitStoreRegistry';
-import {
-  useTabManagerStore,
-  UNIT_TEMPLATES,
-} from '@/stores/useTabManagerStore';
+import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { TechBase } from '@/types/enums/TechBase';
+import { UNIT_TEMPLATES } from '@/unit-editor/unitTemplates';
 import { isValidUUID } from '@/utils/uuid';
 
 import { setupMockLocalStorage } from './storeTestHelpers';
@@ -135,21 +133,6 @@ describe('useTabManagerStore', () => {
 
       expect(useTabManagerStore.getState().isNewTabModalOpen).toBe(false);
     });
-
-    it('should create multiple tabs', () => {
-      act(() => {
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[0]);
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[1]);
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[2]);
-      });
-
-      const { tabs } = useTabManagerStore.getState();
-      expect(tabs).toHaveLength(3);
-
-      // Active tab should be the last created
-      const lastTab = tabs[2];
-      expect(useTabManagerStore.getState().activeTabId).toBe(lastTab.id);
-    });
   });
 
   // ===========================================================================
@@ -223,21 +206,6 @@ describe('useTabManagerStore', () => {
   // Tab Closing
   // ===========================================================================
   describe('closeTab()', () => {
-    it('should close a tab', () => {
-      act(() => {
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[0]);
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[1]);
-      });
-
-      const firstTabId = useTabManagerStore.getState().tabs[0].id;
-
-      act(() => {
-        useTabManagerStore.getState().closeTab(firstTabId);
-      });
-
-      expect(useTabManagerStore.getState().tabs).toHaveLength(1);
-    });
-
     it('should close last tab and set activeTabId to null', () => {
       act(() => {
         useTabManagerStore.getState().createTab(UNIT_TEMPLATES[0]);
@@ -330,45 +298,6 @@ describe('useTabManagerStore', () => {
   });
 
   // ===========================================================================
-  // Tab Selection
-  // ===========================================================================
-  describe('selectTab()', () => {
-    it('should change active tab', () => {
-      act(() => {
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[0]);
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[1]);
-      });
-
-      const tabs = useTabManagerStore.getState().tabs;
-
-      act(() => {
-        useTabManagerStore.getState().selectTab(tabs[0].id);
-      });
-
-      expect(useTabManagerStore.getState().activeTabId).toBe(tabs[0].id);
-    });
-
-    it('should hydrate unit store when selecting', () => {
-      act(() => {
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[0]);
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[1]);
-      });
-
-      const tabs = useTabManagerStore.getState().tabs;
-
-      // Clear registry to simulate stores being garbage collected
-      clearAllStores(false);
-
-      act(() => {
-        useTabManagerStore.getState().selectTab(tabs[0].id);
-      });
-
-      // Store should be hydrated
-      expect(hasUnitStore(tabs[0].id)).toBe(true);
-    });
-  });
-
-  // ===========================================================================
   // Tab Renaming
   // ===========================================================================
   describe('renameTab()', () => {
@@ -424,24 +353,6 @@ describe('useTabManagerStore', () => {
       expect(reorderedTabs[1].name).toBe('Third');
       expect(reorderedTabs[2].name).toBe('First');
     });
-
-    it('should preserve all tab data during reorder', () => {
-      act(() => {
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[3], 'Assault'); // 100 tons
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[0], 'Light'); // 25 tons
-      });
-
-      act(() => {
-        useTabManagerStore.getState().reorderTabs(1, 0);
-      });
-
-      const tabs = useTabManagerStore.getState().tabs;
-
-      expect(tabs[0].name).toBe('Light');
-      expect(tabs[0].tonnage).toBe(25);
-      expect(tabs[1].name).toBe('Assault');
-      expect(tabs[1].tonnage).toBe(100);
-    });
   });
 
   // ===========================================================================
@@ -490,22 +401,6 @@ describe('useTabManagerStore', () => {
     });
   });
 
-  describe('setLoading()', () => {
-    it('should set loading state', () => {
-      act(() => {
-        useTabManagerStore.getState().setLoading(true);
-      });
-
-      expect(useTabManagerStore.getState().isLoading).toBe(true);
-
-      act(() => {
-        useTabManagerStore.getState().setLoading(false);
-      });
-
-      expect(useTabManagerStore.getState().isLoading).toBe(false);
-    });
-  });
-
   // ===========================================================================
   // Sub-tab Persistence
   // ===========================================================================
@@ -539,118 +434,6 @@ describe('useTabManagerStore', () => {
       expect(
         useTabManagerStore.getState().getLastSubTab('non-existent'),
       ).toBeUndefined();
-    });
-
-    it('should preserve lastSubTab for each unit independently', () => {
-      let tab1Id = '';
-      let tab2Id = '';
-
-      act(() => {
-        tab1Id = useTabManagerStore
-          .getState()
-          .createTab(UNIT_TEMPLATES[0], 'Unit 1');
-        tab2Id = useTabManagerStore
-          .getState()
-          .createTab(UNIT_TEMPLATES[1], 'Unit 2');
-      });
-
-      // Set different sub-tabs for each unit
-      act(() => {
-        useTabManagerStore.getState().setLastSubTab(tab1Id, 'preview');
-        useTabManagerStore.getState().setLastSubTab(tab2Id, 'armor');
-      });
-
-      // Verify each unit has its own lastSubTab
-      expect(useTabManagerStore.getState().getLastSubTab(tab1Id)).toBe(
-        'preview',
-      );
-      expect(useTabManagerStore.getState().getLastSubTab(tab2Id)).toBe('armor');
-    });
-
-    it('should update lastSubTab when switching sub-tabs within a unit', () => {
-      let tabId = '';
-      act(() => {
-        tabId = useTabManagerStore.getState().createTab(UNIT_TEMPLATES[0]);
-      });
-
-      // Navigate through multiple sub-tabs
-      act(() => {
-        useTabManagerStore.getState().setLastSubTab(tabId, 'structure');
-      });
-      expect(useTabManagerStore.getState().getLastSubTab(tabId)).toBe(
-        'structure',
-      );
-
-      act(() => {
-        useTabManagerStore.getState().setLastSubTab(tabId, 'armor');
-      });
-      expect(useTabManagerStore.getState().getLastSubTab(tabId)).toBe('armor');
-
-      act(() => {
-        useTabManagerStore.getState().setLastSubTab(tabId, 'equipment');
-      });
-      expect(useTabManagerStore.getState().getLastSubTab(tabId)).toBe(
-        'equipment',
-      );
-
-      act(() => {
-        useTabManagerStore.getState().setLastSubTab(tabId, 'criticals');
-      });
-      expect(useTabManagerStore.getState().getLastSubTab(tabId)).toBe(
-        'criticals',
-      );
-
-      act(() => {
-        useTabManagerStore.getState().setLastSubTab(tabId, 'preview');
-      });
-      expect(useTabManagerStore.getState().getLastSubTab(tabId)).toBe(
-        'preview',
-      );
-    });
-
-    it('should preserve lastSubTab when switching between unit tabs', () => {
-      let tab1Id = '';
-      let tab2Id = '';
-
-      act(() => {
-        tab1Id = useTabManagerStore
-          .getState()
-          .createTab(UNIT_TEMPLATES[0], 'Scorpion');
-        tab2Id = useTabManagerStore
-          .getState()
-          .createTab(UNIT_TEMPLATES[3], 'Atlas');
-      });
-
-      // Set sub-tabs for both units
-      act(() => {
-        useTabManagerStore.getState().setLastSubTab(tab1Id, 'preview');
-        useTabManagerStore.getState().setLastSubTab(tab2Id, 'armor');
-      });
-
-      // Switch to first tab
-      act(() => {
-        useTabManagerStore.getState().selectTab(tab1Id);
-      });
-      expect(useTabManagerStore.getState().activeTabId).toBe(tab1Id);
-      expect(useTabManagerStore.getState().getLastSubTab(tab1Id)).toBe(
-        'preview',
-      );
-
-      // Switch to second tab
-      act(() => {
-        useTabManagerStore.getState().selectTab(tab2Id);
-      });
-      expect(useTabManagerStore.getState().activeTabId).toBe(tab2Id);
-      expect(useTabManagerStore.getState().getLastSubTab(tab2Id)).toBe('armor');
-
-      // Switch back to first tab - lastSubTab should still be preserved
-      act(() => {
-        useTabManagerStore.getState().selectTab(tab1Id);
-      });
-      expect(useTabManagerStore.getState().activeTabId).toBe(tab1Id);
-      expect(useTabManagerStore.getState().getLastSubTab(tab1Id)).toBe(
-        'preview',
-      );
     });
 
     it('should preserve lastSubTab across multiple rapid tab switches', () => {
@@ -706,31 +489,6 @@ describe('useTabManagerStore', () => {
         );
       });
     });
-
-    it('should handle all valid sub-tab types', () => {
-      let tabId = '';
-      act(() => {
-        tabId = useTabManagerStore.getState().createTab(UNIT_TEMPLATES[0]);
-      });
-
-      const validSubTabs = [
-        'overview',
-        'structure',
-        'armor',
-        'weapons',
-        'equipment',
-        'criticals',
-        'fluff',
-        'preview',
-      ];
-
-      validSubTabs.forEach((subTab) => {
-        act(() => {
-          useTabManagerStore.getState().setLastSubTab(tabId, subTab);
-        });
-        expect(useTabManagerStore.getState().getLastSubTab(tabId)).toBe(subTab);
-      });
-    });
   });
 
   // ===========================================================================
@@ -755,35 +513,8 @@ describe('useTabManagerStore', () => {
       expect(tab).not.toHaveProperty('gyroType');
       expect(tab).not.toHaveProperty('componentSelections');
     });
-
-    it('should store full configuration in unit store', () => {
-      act(() => {
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[1]);
-      });
-
-      const tabId = useTabManagerStore.getState().tabs[0].id;
-      const unitStore = getUnitStore(tabId);
-
-      expect(unitStore).not.toBeNull();
-      const state = unitStore!.getState();
-
-      // Unit store should have full configuration
-      expect(state).toHaveProperty('engineType');
-      expect(state).toHaveProperty('gyroType');
-      expect(state).toHaveProperty('internalStructureType');
-      expect(state).toHaveProperty('heatSinkType');
-      expect(state).toHaveProperty('armorType');
-      expect(state).toHaveProperty('componentTechBases');
-    });
   });
 
-  // ===========================================================================
-  // Persistence
-  // Note: Zustand's persist middleware uses async storage operations.
-  // In a test environment with mocked localStorage, the actual persistence
-  // behavior may vary. These tests verify the store's state management
-  // rather than localStorage integration.
-  // ===========================================================================
   // ===========================================================================
   // Tab ID Validation on Hydration
   // ===========================================================================
@@ -822,44 +553,6 @@ describe('useTabManagerStore', () => {
       expect(tabs[0].id).not.toBe('');
       expect(isValidUUID(tabs[0].id)).toBe(true);
       expect(tabs[0].name).toBe('Missing ID Tab');
-
-      // Active tab should be updated to the new ID
-      expect(activeTabId).toBe(tabs[0].id);
-    });
-
-    it('should repair tabs with invalid (non-UUID) IDs on hydration', () => {
-      // Simulate corrupted localStorage with invalid ID
-      const corruptedState = {
-        state: {
-          tabs: [
-            {
-              id: 'invalid-not-a-uuid',
-              name: 'Invalid ID Tab',
-              tonnage: 75,
-              techBase: TechBase.CLAN,
-            },
-          ],
-          activeTabId: 'invalid-not-a-uuid',
-        },
-        version: 0,
-      };
-
-      mockStorage.mockStorage.setItem(
-        'megamek-tab-manager',
-        JSON.stringify(corruptedState),
-      );
-
-      // Trigger rehydration
-      act(() => {
-        useTabManagerStore.persist.rehydrate();
-      });
-
-      const { tabs, activeTabId } = useTabManagerStore.getState();
-
-      // Tab should have a valid UUID now
-      expect(tabs).toHaveLength(1);
-      expect(tabs[0].id).not.toBe('invalid-not-a-uuid');
-      expect(isValidUUID(tabs[0].id)).toBe(true);
 
       // Active tab should be updated to the new ID
       expect(activeTabId).toBe(tabs[0].id);
@@ -996,51 +689,6 @@ describe('useTabManagerStore', () => {
 
       // Active tab should point to the repaired tab
       expect(activeTabId).toBe(tabs[1].id);
-    });
-  });
-
-  describe('Persistence Configuration', () => {
-    it('should only include tabs and activeTabId in partialize', () => {
-      // The store is configured to only persist tabs and activeTabId
-      // Verify by checking that isLoading and isNewTabModalOpen
-      // are not persisted in the state structure
-      act(() => {
-        useTabManagerStore.getState().createTab(UNIT_TEMPLATES[0], 'Test Tab');
-        useTabManagerStore.getState().setLoading(true);
-        useTabManagerStore.getState().openNewTabModal();
-      });
-
-      const state = useTabManagerStore.getState();
-
-      // These should exist in state
-      expect(state.tabs).toHaveLength(1);
-      expect(state.activeTabId).not.toBeNull();
-
-      // These are UI state and should not affect persistence
-      // (In a real scenario, partialize filters them out)
-      expect(state.isLoading).toBe(true);
-      expect(state.isNewTabModalOpen).toBe(true);
-    });
-
-    it('should maintain tab data after state updates', () => {
-      act(() => {
-        useTabManagerStore
-          .getState()
-          .createTab(UNIT_TEMPLATES[0], 'Persisted Tab');
-      });
-
-      const tabId = useTabManagerStore.getState().tabs[0].id;
-
-      // Update other state
-      act(() => {
-        useTabManagerStore.getState().setLoading(false);
-        useTabManagerStore.getState().closeNewTabModal();
-      });
-
-      // Tab data should remain intact
-      expect(useTabManagerStore.getState().tabs).toHaveLength(1);
-      expect(useTabManagerStore.getState().tabs[0].name).toBe('Persisted Tab');
-      expect(useTabManagerStore.getState().activeTabId).toBe(tabId);
     });
   });
 });

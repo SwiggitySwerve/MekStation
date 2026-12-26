@@ -24,11 +24,14 @@ import {
   SectionId,
   sectionTreeForConfiguration,
 } from '../../miniatureHierarchy/sectionHierarchy';
-import { MechPartGroup as G } from '../../tabletop/mechKitParts';
+import {
+  MechPartGroup as G,
+  MechPartMaterial,
+} from '../../tabletop/mechKitParts';
 import { assembleCustomMount } from '../assembleCustomMount';
 import { seatHardware } from '../seatHardware';
 import { groupBounds } from '../surfaces';
-import { LEVELS, transformByFrame } from '../weaponGeometry';
+import { LEVELS, MountLevel, transformByFrame } from '../weaponGeometry';
 import { gunExtents } from '../weaponSize';
 
 const TONNAGE = 75;
@@ -250,4 +253,31 @@ describe('an extra point which names the side a gun lies on', () => {
     });
     expect(hardpointTableErrors(table([wrong])).join()).toMatch(/side/);
   });
+});
+
+describe('the paint of a support', () => {
+  const saddle = { center: [0, -0.2, 0], size: [4, 0.6, 3] } as const;
+  it.each([undefined, MechPartMaterial.Armor])(
+    'is %s on the saddle and the bracket, and not on the gun',
+    (supportMaterial) => {
+      const paint = supportMaterial ? { supportMaterial } : {};
+      for (const more of [
+        { saddle, ...paint },
+        { extraPoint: { ...room, side: GunSide.Bottom }, ...paint },
+      ]) {
+        const { supports, weapons } = seatHardware(
+          seat('ra-top', 18, more),
+          ['laser.s2'],
+          MountLevel.Studio,
+          sizing,
+        );
+        expect(supports.map((s) => s.material)).toEqual([
+          supportMaterial ?? MechPartMaterial.Frame,
+        ]);
+        expect(new Set(weapons[0].map((s) => s.material)).size).toBeGreaterThan(
+          1,
+        );
+      }
+    },
+  );
 });

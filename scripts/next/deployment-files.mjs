@@ -3,6 +3,12 @@ import path from 'node:path';
 import picomatch from 'picomatch';
 
 import { nativeModules } from '../../desktop/scripts/electron-native-modules.js';
+import {
+  SERVER_RUNTIME_BUNDLE_DIR,
+  SERVER_RUNTIME_BUNDLES,
+} from '../../packages/server/src/lib/server/serverRuntimeBundles.js';
+
+const matchServerMap = `${SERVER_RUNTIME_BUNDLE_DIR}/${SERVER_RUNTIME_BUNDLES.multiplayerRuntime.map}`;
 
 const nativeOutputs = nativeModules.map(({ name, runtimeBinding }) => {
   const file = `node_modules/${name}/${runtimeBinding.replaceAll('\\', '/')}`;
@@ -14,6 +20,8 @@ const nativeOutputs = nativeModules.map(({ name, runtimeBinding }) => {
 export const deploymentTraceExcludes = [
   // Never trace a previous desktop build or its caches back into the image.
   './desktop/{dist,release,release-test,.tmp,.electron-cache,.electron-native-cache}{,/**/*}',
+  // Saves of whoever builds here; Next traced their `-wal` files into the image.
+  './{data,simulation-reports}{,/**/*}',
   // Hydration owns the complete public copy; avoid tracing it for every route.
   './public/**/*',
   '**/*.nft.json',
@@ -36,6 +44,21 @@ export const deploymentTraceExcludes = [
   ...nativeOutputs.map(({ root }) => `**/${root}/**`),
 ];
 
+/**
+ * Every file an image may hold under src/ and packages/: what server.js
+ * requires directly, and the env file its start command names. All other code is
+ * in the Next build or in server-runtime/.
+ * Hydration copies these and package-contents.mjs refuses any other.
+ */
+export const imageSourceFiles = [
+  'devClientMiddlewareManifest.js',
+  'multiplayerHttpServer.js',
+  'reservedPorts.js',
+  'server.env',
+  'serverRuntimeBundles.js',
+  'socketCredential.js',
+].map((name) => `packages/server/src/lib/server/${name}`);
+
 const excluded = picomatch(deploymentTraceExcludes, { dot: true });
 
 /** @param {string} relative */
@@ -43,6 +66,8 @@ export function isDeploymentFile(relative) {
   const normalized = relative.replaceAll('\\', '/');
   // Every public file and path must stay byte-identical, including catalogs.
   if (normalized === 'public' || normalized.startsWith('public/')) return true;
+  // The only source map an image needs: stack traces name src/ files with it.
+  if (normalized === matchServerMap) return true;
   const native = nativeOutputs.find(
     ({ root }) => normalized === root || normalized.startsWith(`${root}/`),
   );

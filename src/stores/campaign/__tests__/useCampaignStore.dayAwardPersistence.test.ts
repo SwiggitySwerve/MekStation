@@ -58,7 +58,7 @@ import { usePilotStore } from '@/stores/usePilotStore';
 import { resetPilotRequestsForTests } from '@/stores/usePilotStore.api';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { PilotType } from '@/types/pilot/PilotInterfaces';
 
@@ -70,9 +70,6 @@ const autoAwardsProcessor = createAutoAwardsProcessor(campaignDayStores);
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { toast } = require('@/components/shared/Toast') as {
-  toast: jest.Mock;
-};
 
 const FIRST_OF_MONTH = new Date('3025-06-01T00:00:00Z');
 
@@ -203,7 +200,6 @@ function resetWorld(): void {
   resetSQLiteService();
   clientSafeStorage.removeItem('campaign-store');
   resetPilotRequestsForTests();
-  toast.mockClear();
   useAwardNoticeStore.setState({ notices: [] });
 }
 
@@ -232,13 +228,15 @@ function buildWorld(extra: readonly IDayProcessor[] = []) {
   });
   useCampaignRosterStore.getState().initRoster(campaign.id);
   useCampaignRosterStore.getState().addPilot(rosterEntry(pilotId));
-  usePilotStore.setState({ pilots: [serverPilot(pilotId)!] });
+  usePilotStore.setState({
+    pilots: [serverPilot(pilotId)!],
+    vaultLoaded: true,
+  });
   registerBuiltinProcessors(campaignDayStores);
   const pipeline = getDayPipeline();
   pipeline.getProcessors().forEach((p) => pipeline.unregister(p.id));
   [autoAwardsProcessor, ...extra].forEach(pipeline.register);
   requests.length = 0;
-  toast.mockClear();
   return { store, requests, pilotId };
 }
 

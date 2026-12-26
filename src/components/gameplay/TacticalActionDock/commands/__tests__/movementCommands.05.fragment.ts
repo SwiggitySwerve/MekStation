@@ -2,20 +2,13 @@ import * as H from './movementCommands.test-helpers';
 
 const {
   ActuatorType,
-  GamePhase,
-  GroundMotionType,
-  LockState,
-  MovementType,
   TerrainType,
   buildMovementCommands,
   makeComponentDamage,
   makeCtx,
-  makeMovementProjection,
   terrainStringFromFeatures,
 } = H;
 
-type IComponentDamageState = H.IComponentDamageState;
-type IMovementRangeHex = H.IMovementRangeHex;
 type ITacticalCommandContext = H.ITacticalCommandContext;
 describe('movementCommands', () => {
   const commands = buildMovementCommands();
@@ -269,5 +262,48 @@ describe('movementCommands', () => {
       available: false,
       reason: 'Unit cannot convert while underwater.',
     });
+  });
+
+  it('offers a flying squad Descend over open ground only, and a landed one Climb', () => {
+    const ctx = makeCtx({
+      activeUnitProne: false,
+      activeUnitInfantryAltitude: 1,
+      movementCapability: {
+        walkMP: 5,
+        runMP: 5,
+        jumpMP: 0,
+        movementMode: 'vtol',
+        landedMP: 1,
+      },
+    });
+    const offered = (change: Partial<ITacticalCommandContext>) =>
+      buildMovementCommands({ ...ctx, ...change })
+        .filter((command) => command.id.startsWith('movement.altitude'))
+        .map((command) => [
+          command.label,
+          command.availability({ ...ctx, ...change }).available,
+        ]);
+
+    expect(offered({})).toEqual([
+      ['Climb', false],
+      ['Descend', true],
+    ]);
+    expect(offered({ activeUnitInfantryAltitude: 0 })).toEqual([
+      ['Climb', true],
+      ['Descend', false],
+    ]);
+    const woods = terrainStringFromFeatures([
+      { type: TerrainType.LightWoods, level: 1 },
+    ]);
+    const descend = buildMovementCommands(ctx).find(
+      (command) => command.id === 'movement.altitudeDown',
+    );
+    expect(descend?.availability({ ...ctx, activeUnitTerrain: woods })).toEqual(
+      {
+        available: false,
+        reason: 'The squad cannot land in this hex.',
+      },
+    );
+    expect(offered({ activeUnitInfantryAltitude: undefined })).toEqual([]);
   });
 });

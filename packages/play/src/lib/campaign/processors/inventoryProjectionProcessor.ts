@@ -1,7 +1,7 @@
 /**
  * Inventory Projection Processor
  *
- * Per `add-campaign-combat-loop` D5: a `CLEANUP`-phase day processor
+ * A `CLEANUP`-phase day processor
  * that runs `projectCampaignInventory` after the battle-effects
  * processor block (`postBattleProcessor` → `salvageProcessor` →
  * `repairQueueBuilderProcessor`) has drained, and attaches the frozen
@@ -32,10 +32,6 @@ import {
   type IDayProcessorResult,
 } from '../dayPipeline';
 
-// =============================================================================
-// Campaign Extension
-// =============================================================================
-
 /**
  * Campaign field written by the inventory projection processor. Optional
  * so existing `ICampaign` consumers are unaffected.
@@ -43,17 +39,13 @@ import {
 export interface IInventoryCampaignExtensions {
   /**
    * The frozen post-battle inventory aggregate. Derived
-   * and recomputed each day; CP2a (`add-campaign-bay-ui`) renders it.
+   * and recomputed each day; CP2a renders it.
    */
   readonly campaignInventory?: ICampaignInventory;
 }
 
 /** Campaign narrowed to the projection processor's write surface. */
 export type ICampaignWithInventory = ICampaign & IInventoryCampaignExtensions;
-
-// =============================================================================
-// Pure Apply Helper
-// =============================================================================
 
 /**
  * Attach a freshly-projected `ICampaignInventory` to a campaign.
@@ -81,10 +73,6 @@ export function attachCampaignInventory(
     campaignInventory: inventory,
   };
 }
-
-// =============================================================================
-// Day Processor
-// =============================================================================
 
 /**
  * Inventory projection day processor.

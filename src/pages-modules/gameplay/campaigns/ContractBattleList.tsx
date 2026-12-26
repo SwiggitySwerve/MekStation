@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useStore } from 'zustand';
 
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IContract } from '@/types/campaign/Mission';
 
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
@@ -11,12 +12,19 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import {
   openBattles,
   refusalCounts,
+  waitingResult,
 } from '@/lib/campaign/contracts/contractBattles';
 import { declineContractBattle } from '@/stores/campaign/contractBattleActions';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
+import { useUnfinishedBattles } from '../games/useUnfinishedBattles';
 import { battleFacts } from './missionContractDisplay';
-import { SettleBattleButton } from './SettleBattleButton';
+import {
+  GIVES_UP_RUNNING,
+  MAY_GIVE_UP_RUNNING,
+  SettleBattleButton,
+} from './SettleBattleButton';
+import { UncheckedBattleNotice } from './UncheckedBattleNotice';
 
 export function ContractBattleList({
   campaignId,
@@ -29,10 +37,33 @@ export function ContractBattleList({
   readonly next?: boolean;
 }): React.ReactElement | null {
   const campaign = useStore(useCampaignStore(), (state) => state.campaign);
+  const outcomes = useStore(
+    useCampaignStore(),
+    (state) => state.pendingBattleOutcomes,
+  );
   const [error, setError] = useState<string | null>(null);
   const [declining, setDeclining] = useState<string | null>(null);
   const battles = openBattles(contract);
+  const {
+    battles: running,
+    incomplete,
+    retry,
+  } = useUnfinishedBattles({
+    encounterIds: battles.flatMap(({ encounterId }) => encounterId ?? []),
+  });
   if (battles.length === 0) return null;
+  const startedOf = ({ encounterId }: IContractBattle) =>
+    running?.find((one) => encounterId && one.encounterId === encounterId);
+  /** It was launched once, and the check for running battles failed. */
+  const isUnchecked = (battle: IContractBattle): boolean =>
+    incomplete && !!battle.encounterId && !startedOf(battle);
+  const givesUp = (battle: IContractBattle): string | undefined =>
+    startedOf(battle)
+      ? GIVES_UP_RUNNING
+      : isUnchecked(battle)
+        ? MAY_GIVE_UP_RUNNING
+        : undefined;
+  const declined = battles.find(({ id }) => id === declining);
   const guest = campaign?.coopSession?.mode === 'guest';
   const launchHref = `/gameplay/campaigns/${encodeURIComponent(
     campaignId,
@@ -48,8 +79,13 @@ export function ContractBattleList({
         {battles.map((battle, index) => {
           const [name, ...facts] = battleFacts(
             battle,
-            campaign?.forces ?? new Map(),
+            campaign ?? { forces: new Map() },
           );
+          // A fought battle offers only its result, which the settle button
+          // links to.
+          const fought = waitingResult(battle, outcomes) !== undefined;
+          const started = startedOf(battle);
+          const unchecked = !fought && isUnchecked(battle);
           return (
             <li
               key={battle.id}
@@ -61,7 +97,7 @@ export function ContractBattleList({
               </p>
               <CampaignFactList className="mt-1 sm:grid-cols-2" facts={facts} />
               <div className="mt-2 flex flex-wrap justify-end gap-2">
-                {!guest && (
+                {!guest && !fought && (
                   <Button
                     onClick={() => setDeclining(battle.id)}
                     data-testid={`contract-battle-decline-${battle.id}`}
@@ -69,22 +105,32 @@ export function ContractBattleList({
                     Decline
                   </Button>
                 )}
-                <SettleBattleButton contract={contract} battle={battle} />
-                <Link
-                  prefetch={false}
-                  className={buttonClasses(
-                    next && index === 0 ? 'primary' : 'secondary',
-                  )}
-                  href={`${launchHref}?battle=${encodeURIComponent(battle.id)}`}
-                  data-testid={
-                    index === 0
-                      ? `mission-launch-${contract.id}`
-                      : `contract-battle-fight-${battle.id}`
-                  }
-                >
-                  <AppIcon name="swords" size="inline" />
-                  Fight
-                </Link>
+                <SettleBattleButton
+                  contract={contract}
+                  battle={battle}
+                  givesUp={givesUp(battle)}
+                />
+                {unchecked && <UncheckedBattleNotice onRetry={retry} />}
+                {!fought && !unchecked && (
+                  <Link
+                    prefetch={false}
+                    className={buttonClasses(
+                      next && index === 0 ? 'primary' : 'secondary',
+                    )}
+                    href={
+                      started?.href ??
+                      `${launchHref}?battle=${encodeURIComponent(battle.id)}`
+                    }
+                    data-testid={
+                      index === 0
+                        ? `mission-launch-${contract.id}`
+                        : `contract-battle-fight-${battle.id}`
+                    }
+                  >
+                    <AppIcon name="swords" size="inline" />
+                    {started ? 'Continue Battle' : 'Fight'}
+                  </Link>
+                )}
               </div>
             </li>
           );
@@ -103,11 +149,10 @@ export function ContractBattleList({
           setDeclining(null);
         }}
       >
-        {battles.some(
-          (battle) => battle.id === declining && !refusalCounts(battle),
-        )
-          ? 'It does not count against the contract.'
-          : "It counts as a lost battle on this contract and can raise the enemy's morale at the start of the next month."}
+        {declined && givesUp(declined)}{' '}
+        {declined && !refusalCounts(declined)
+          ? 'Declining does not count against the contract.'
+          : "Declining counts as a lost battle on this contract and can raise the enemy's morale at the start of the next month."}
       </ConfirmDialog>
     </section>
   );

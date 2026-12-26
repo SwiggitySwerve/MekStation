@@ -9,14 +9,16 @@ import type {
   IPendingPSR,
   IUnitGameState,
 } from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { GamePhase, MovementType } from '@/types/gameplay';
 import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
 import { entryAt } from '@/utils/indexed';
+import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
+import { skillsInBattle } from './crewSeats';
 import { createPSRTriggeredEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
-import { isBattleMechLikeUnitType } from './minefields/mineEntry';
 
 /**
  * The roll's modifier by weight class: +2 up to 35 tons, +1 up to 55, 0 up to
@@ -50,27 +52,25 @@ export function heavyGaussRecoilPsr(
 }
 
 /** Records the piloting roll a heavy Gauss rifle's recoil asks of its firer. */
-export function queueHeavyGaussRecoil(
-  session: IGameSession,
-  attackerId: string,
-  weaponName: string,
-): IGameSession {
+export function queueHeavyGaussRecoil<
+  Log extends ICombatLog & Partial<Pick<IGameSession, 'units'>>,
+>(session: Log, attackerId: string, weaponName: string): Log {
   const attacker = entryAt(session.currentState.units, attackerId);
   const psr = heavyGaussRecoilPsr(attacker, weaponName);
   if (!psr) return session;
   return appendEvent(
     session,
-    createPSRTriggeredEvent(
-      session.id,
-      session.events.length,
-      session.currentState.turn,
-      GamePhase.WeaponAttack,
-      attackerId,
-      psr.reason,
-      psr.additionalModifier,
-      psr.reasonCode ?? psr.triggerSource,
-      session.units.find((unit) => unit.id === attackerId)?.piloting,
-      psr.reasonCode,
-    ),
+    createPSRTriggeredEvent({
+      gameId: session.id,
+      sequence: session.events.length,
+      turn: session.currentState.turn,
+      phase: GamePhase.WeaponAttack,
+      unitId: attackerId,
+      reason: psr.reason,
+      additionalModifier: psr.additionalModifier,
+      triggerSource: psr.reasonCode ?? psr.triggerSource,
+      basePilotingSkill: skillsInBattle(session, attackerId).piloting,
+      reasonCode: psr.reasonCode,
+    }),
   );
 }

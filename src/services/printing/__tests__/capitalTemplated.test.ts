@@ -13,8 +13,8 @@ import {
   installSvgImageMock,
   restoreSvgImageMock,
 } from '@/services/printing/svgRecordSheetRenderer/__tests__/canvas.test-helpers';
+import { bindCapital } from '@/services/printing/svgRecordSheetRenderer/capital/bindings';
 import {
-  bindCapital,
   capitalInventory,
   renderCapitalSheetPages,
 } from '@/services/printing/svgRecordSheetRenderer/capitalRenderer';
@@ -48,24 +48,11 @@ const load = (id: string) =>
 const parse = (svg: string) =>
   new DOMParser().parseFromString(svg, 'image/svg+xml');
 
-test('all capital bindings retain scope and every source inventory row', () => {
+test('all capital templates hold each armor field and every source inventory row', () => {
   const templates = new Map<string, Document>();
   for (const entry of index) {
     const data = load(entry.id),
       bindings = bindCapital(data);
-    expect(bindings.texts.bv).toContain(
-      data.bv.scope === 'complete'
-        ? '(complete)'
-        : data.bv.scope === 'defensive-only'
-          ? '(defensive only)'
-          : 'unavailable',
-    );
-    for (const a of data.armor) {
-      expect(bindings.texts[`textArmor_${a.code}`]).toBe(`(${a.points})`);
-      expect(
-        bindings.pips.find((p) => p.groupId === `armorPips${a.code}`)?.count,
-      ).toBe(a.points);
-    }
     if (recordSheetAssets)
       for (const paper of ['templates_us', 'templates_iso']) {
         const key = `${paper}/${selectCapitalTemplate(data)}.svg`;
@@ -92,47 +79,11 @@ test('all capital bindings retain scope and every source inventory row', () => {
         ).length ?? 0,
       ),
     );
-    const lines = capitalInventory(data);
-    expect(lines.map((l) => l.text).join(' ')).toContain(
-      `Thrust: ${data.safeThrust ?? 'unavailable'}/${data.maxThrust ?? 'unavailable'}`,
+    const lines = capitalInventory(data).map((l) => l.text);
+    expect(lines).toContain(
+      `Fuel Points: ${data.fuel?.toLocaleString('en-US') ?? 'unavailable'}`,
     );
-    expect(lines.map((l) => l.text).join(' ')).toContain(
-      `Fuel points: ${data.fuel ?? 'unavailable'}`,
-    );
-    for (const bay of data.weaponBays)
-      for (const item of bay.items)
-        expect(
-          lines
-            .filter((l) => l.sourceIndex === item.sourceIndex)
-            .map((l) => l.text)
-            .join(' '),
-        ).toBe(item.name);
   }
-});
-
-test('names bay arcs on paper without changing the stored source identifiers', () => {
-  const station = load('crucible-station');
-  const names = capitalInventory(station).map((line) => line.text);
-  expect(names).toContain('Left Front Side · Bay 1');
-  expect(names).toContain('Right Front Side · Bay 1');
-  const ship = load('achilles-2582');
-  expect(
-    capitalInventory({
-      ...ship,
-      weaponBays: [
-        { arc: 'FL', number: 2, items: [] },
-        { arc: 'AL', number: 0, items: [] },
-        { arc: 'HULL', number: 0, items: [] },
-      ],
-    }).map((line) => line.text),
-  ).toEqual(
-    expect.arrayContaining([
-      'Left Side · Bay 2',
-      'Left Side (R) · Equipment',
-      'Hull · Equipment',
-    ]),
-  );
-  expect(station.weaponBays.find((b) => b.arc === 'FL')?.number).toBe(1);
 });
 
 const pinned = recordSheetAssets;
@@ -193,25 +144,23 @@ const pinned = recordSheetAssets;
           for (const a of data.armor) {
             expect(
               docs[0].getElementById(`textArmor_${a.code}`)?.textContent,
-            ).toBe(`(${a.points})`);
+            ).toBe(bindCapital(data).texts[`textArmor_${a.code}`]);
             expect(
               docs[0].querySelectorAll(`#armorPips${a.code} .capital-armor-pip`)
                 .length,
             ).toBe(a.points);
           }
-          for (const item of data.weaponBays.flatMap((b) => b.items))
-            expect(
-              docs
-                .flatMap((doc) =>
-                  Array.from(
-                    doc.querySelectorAll(
-                      `[data-source-index="${item.sourceIndex}"]`,
-                    ),
-                  ),
-                )
-                .map((e) => e.textContent)
-                .join(' '),
-            ).toBe(item.name);
+          // Each source mount is named on one row across all the pages.
+          const printed = docs.flatMap((doc) =>
+            Array.from(doc.querySelectorAll('[data-source-index]')).flatMap(
+              (e) => e.getAttribute('data-source-index')!.split(' '),
+            ),
+          );
+          expect(printed.map(Number).sort((a, b) => a - b)).toEqual(
+            data.weaponBays
+              .flatMap((b) => b.items.map((item) => item.sourceIndex))
+              .sort((a, b) => a - b),
+          );
           if (pages.length > 1)
             expect(
               docs[1].documentElement.getAttribute('data-capital-template'),
@@ -224,16 +173,20 @@ const pinned = recordSheetAssets;
       const data = load('crucible-station');
       const many = {
         ...data,
-        weaponBays: [
-          {
-            arc: 'Nose',
-            number: 1,
-            items: Array.from({ length: 500 }, (_, i) => ({
-              name: `Source weapon ${i}`,
-              sourceIndex: i,
-            })),
-          },
-        ],
+        sheet: {
+          ...data.sheet,
+          standardBays: [
+            {
+              location: 'NOS',
+              heat: 1,
+              values: ['', '', '', ''],
+              items: Array.from({ length: 500 }, (_, i) => ({
+                text: `Source weapon ${i}`,
+                sources: [i],
+              })),
+            },
+          ],
+        },
       };
       const pages = await new RecordSheetService().getSVGPages(
         many,

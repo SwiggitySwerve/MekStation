@@ -15,7 +15,6 @@ import type {
   IGameSession,
   IGameState,
   IHexCoordinate,
-  IHexGrid,
 } from '@/types/gameplay';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
@@ -27,10 +26,7 @@ import {
   MovementType,
 } from '@/types/gameplay';
 
-import type { IObjectiveLancePlan } from '../ai/AIObjectivePlanner';
-import type { IAILanceContext } from '../ai/BotPlayer';
-import type { IScoreMoveContext } from '../ai/MoveAI';
-import type { IAIUnitState, IBotBehavior, IMove, IWeapon } from '../ai/types';
+import type { IAIUnitState, IWeapon } from '../ai/types';
 
 import { planTurn } from '../ai/AILancePlanner';
 import {
@@ -42,11 +38,7 @@ import {
   AI_TIER_REGISTRY,
   INERT_OBJECTIVE_PARAMETERS,
   getTierParameters,
-  resolveObjectiveParameters,
 } from '../ai/AITierRegistry';
-import { BotPlayer } from '../ai/BotPlayer';
-import { scoreMove } from '../ai/MoveAI';
-import { SeededRandom } from '../core/SeededRandom';
 
 // =============================================================================
 // Fixtures
@@ -130,23 +122,6 @@ function session(objectives?: Record<string, IObjectiveMarker>): IGameSession {
   };
 }
 
-/** A flat clear-terrain hex grid of the given radius. */
-function makeGrid(radius: number): IHexGrid {
-  const hexes = new Map();
-  for (let q = -radius; q <= radius; q++) {
-    for (let r = -radius; r <= radius; r++) {
-      if (Math.abs(q + r) > radius) continue;
-      hexes.set(`${q},${r}`, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: 'clear',
-        elevation: 0,
-      });
-    }
-  }
-  return { config: { radius }, hexes };
-}
-
 /** Straight hex-distance cost function for role assignment in tests. */
 function hexCost(u: IAIUnitState, hex: IHexCoordinate): number {
   const dq = hex.q - u.position.q;
@@ -154,20 +129,6 @@ function hexCost(u: IAIUnitState, hex: IHexCoordinate): number {
   const ds = -dq - dr;
   return (Math.abs(dq) + Math.abs(dr) + Math.abs(ds)) / 2;
 }
-
-const ELITE: IBotBehavior = {
-  retreatThreshold: 0.3,
-  retreatEdge: 'nearest',
-  safeHeatThreshold: 13,
-  tier: 'Elite',
-};
-
-const VETERAN: IBotBehavior = {
-  retreatThreshold: 0.3,
-  retreatEdge: 'nearest',
-  safeHeatThreshold: 13,
-  tier: 'Veteran',
-};
 
 // =============================================================================
 // Requirement: Objective-Awareness Tier Parameters
@@ -178,7 +139,7 @@ describe('Objective-Awareness Tier Parameters', () => {
   it('every tier returns a populated objective block', () => {
     for (const name of ['Green', 'Regular', 'Veteran', 'Elite'] as const) {
       const params = getTierParameters(name);
-      const objective = resolveObjectiveParameters(params);
+      const objective = params.objective;
       expect(objective).toBeDefined();
       expect(typeof objective.objectiveAwareness).toBe('boolean');
       expect(typeof objective.objectiveSeekingWeight).toBe('number');
@@ -188,7 +149,7 @@ describe('Objective-Awareness Tier Parameters', () => {
 
   it('Green / Regular / Veteran leave objective awareness inert', () => {
     for (const name of ['Green', 'Regular', 'Veteran'] as const) {
-      const objective = resolveObjectiveParameters(getTierParameters(name));
+      const objective = getTierParameters(name).objective;
       expect(objective.objectiveAwareness).toBe(false);
       expect(objective.objectiveSeekingWeight).toBe(0);
       expect(objective.objectiveHoldWeight).toBe(0);
@@ -196,7 +157,7 @@ describe('Objective-Awareness Tier Parameters', () => {
   });
 
   it('Elite populates the objective block with active values', () => {
-    const objective = resolveObjectiveParameters(AI_TIER_REGISTRY.Elite);
+    const objective = AI_TIER_REGISTRY.Elite.objective;
     expect(objective.objectiveAwareness).toBe(true);
     expect(objective.objectiveSeekingWeight).toBeGreaterThan(0);
     expect(objective.objectiveHoldWeight).toBeGreaterThan(0);
@@ -206,16 +167,6 @@ describe('Objective-Awareness Tier Parameters', () => {
     expect(INERT_OBJECTIVE_PARAMETERS.objectiveAwareness).toBe(false);
     expect(INERT_OBJECTIVE_PARAMETERS.objectiveSeekingWeight).toBe(0);
     expect(INERT_OBJECTIVE_PARAMETERS.objectiveHoldWeight).toBe(0);
-  });
-
-  it('a tier record without an objective block resolves to inert', () => {
-    const noBlock = {
-      tier: 'Veteran' as const,
-      movement: AI_TIER_REGISTRY.Veteran.movement,
-    };
-    expect(resolveObjectiveParameters(noBlock)).toBe(
-      INERT_OBJECTIVE_PARAMETERS,
-    );
   });
 });
 

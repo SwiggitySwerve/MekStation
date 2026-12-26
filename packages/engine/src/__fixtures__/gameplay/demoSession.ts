@@ -24,9 +24,7 @@ import {
 } from '@/types/gameplay';
 import { createGameCreatedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
 
-// =============================================================================
 // Demo Session Factory
-// =============================================================================
 
 /**
  * Creates a demo game session with sample units and game state.
@@ -145,16 +143,16 @@ export function createDemoSession(): IGameSession {
     lockState: LockState.Pending,
   };
 
-  const opening = createGameCreatedEvent(
+  const opening = createGameCreatedEvent({
     gameId,
-    {
+    config: {
       mapRadius: 5,
       turnLimit: 0,
       victoryConditions: ['destroy_all'],
       optionalRules: [],
     },
-    [playerUnit, opponentUnit],
-  ).payload as IGameCreatedPayload;
+    units: [playerUnit, opponentUnit],
+  }).payload as IGameCreatedPayload;
   const config: IGameConfig = opening.config;
   // Create game state
   const gameState: IGameState = {
@@ -238,9 +236,7 @@ export function createDemoSession(): IGameSession {
   };
 }
 
-// =============================================================================
 // Demo Weapons Factory
-// =============================================================================
 
 /**
  * Creates demo weapon data for the demo session units.
@@ -328,9 +324,7 @@ export function createDemoWeapons(): Record<string, readonly IWeaponStatus[]> {
   };
 }
 
-// =============================================================================
 // Demo Armor/Structure Factories
-// =============================================================================
 
 /**
  * Creates max armor values for demo units.
@@ -397,9 +391,7 @@ export function createDemoMaxStructure(): Record<
   };
 }
 
-// =============================================================================
 // Demo Pilot Data
-// =============================================================================
 
 /**
  * Creates pilot name mapping for demo units.
@@ -422,7 +414,7 @@ export function createDemoHeatSinks(): Record<string, number> {
 }
 
 /**
- * Per `add-interactive-combat-core-ui` § 8: demo Special Pilot Ability
+ * Demo Special Pilot Ability
  * projections. Seeds one unit with two representative SPAs so the
  * happy-path render exercises the list layout and description
  * tooltips, and leaves the opponent without SPAs so the "No SPAs"

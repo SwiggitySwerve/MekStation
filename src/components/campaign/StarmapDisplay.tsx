@@ -81,8 +81,6 @@ export function StarmapDisplay({
   jumpRangeLy,
   systemAnnotations,
   onSystemClick,
-  onSystemHover,
-  className = '',
 }: StarmapDisplayProps): React.ReactElement {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -221,9 +219,8 @@ export function StarmapDisplay({
     (system: IStarmapDisplaySystem | null) => {
       if (system?.id === hovered?.id) return;
       setHovered(system);
-      onSystemHover?.(system?.id ?? null);
     },
-    [hovered, onSystemHover],
+    [hovered],
   );
 
   const currentView = (): IStarmapView =>
@@ -277,7 +274,7 @@ export function StarmapDisplay({
 
   return (
     <div
-      className={`flex flex-col overflow-hidden bg-slate-900 ${className}`}
+      className="flex flex-col overflow-hidden bg-slate-900"
       style={{ width: '100%', height: '100%' }}
     >
       <div ref={containerRef} className="relative min-h-0 flex-1">

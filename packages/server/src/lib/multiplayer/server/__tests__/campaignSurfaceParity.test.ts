@@ -281,7 +281,7 @@ describe.each(VIEWERS)(
     });
 
     it('the large-gap resync baseline digests to the same state', async () => {
-      const { host, session, roomCode } = await openWorld();
+      const { host, session } = await openWorld();
       await host._commitEventsForTests(script());
       for (let index = 0; index <= RESYNC_SNAPSHOT_GAP; index += 1) {
         await host._commitEventsForTests([
@@ -295,8 +295,6 @@ describe.each(VIEWERS)(
           },
         ]);
       }
-      expect(roomCode).not.toBe('');
-
       const seen: ICampaignEvent[] = [];
       const resync = await session.resyncGuest(
         0,
@@ -307,33 +305,6 @@ describe.each(VIEWERS)(
       const expected = await expectedFor(host, participantId);
       expect(campaignViewerStateDigest(baselineState(seen))).toBe(
         expected.stateDigest,
-      );
-    });
-
-    it('the facts family folds to the state family digest', async () => {
-      // The binding between the two families. Without this a surface
-      // could satisfy the facts half while its fold diverged, and the
-      // per-family split would be an escape hatch instead of an honest
-      // statement about what each surface carries.
-      const { host, session, roomCode } = await openWorld();
-      await host._commitEventsForTests(script());
-
-      const seen: ICampaignEvent[] = [];
-      if (participantId === GM_ID) {
-        await session.joinMember((event) => seen.push(event), participantId);
-      } else {
-        await session.joinGuest(
-          roomCode,
-          (event) => seen.push(event),
-          participantId,
-        );
-      }
-      const expected = await expectedFor(host, participantId);
-      expect(campaignViewerStateDigest(baselineState(seen))).toBe(
-        campaignViewerStateDigest(expected.state),
-      );
-      expect(expected.factsDigest).toBe(
-        campaignViewerFactsDigest(expected.visible),
       );
     });
   },

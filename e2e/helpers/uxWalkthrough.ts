@@ -292,6 +292,12 @@ interface WalkthroughSurface {
   pageErrorBuffer: string[];
 }
 
+/** When this process loaded the helper, as a directory name. */
+const fallbackRunId = new Date()
+  .toISOString()
+  .replace(/\.\d+Z$/, '')
+  .replace(/:/g, '-');
+
 /** Resolve the per-run catalog directory injected by the runner script. */
 export function resolveRunDir(): string {
   const runDir = process.env.MEKSTATION_UX_WALKTHROUGH_RUN_DIR;
@@ -299,15 +305,12 @@ export function resolveRunDir(): string {
     return path.resolve(runDir);
   }
   // Direct `npx playwright test` invocation (no runner): still produce a
-  // catalog so the spec is debuggable standalone, keyed by process start.
-  const fallbackId = new Date()
-    .toISOString()
-    .replace(/\.\d+Z$/, '')
-    .replace(/:/g, '-');
+  // catalog so the spec is debuggable standalone. One directory per worker
+  // process, so journeys run by one worker land together.
   return path.resolve(
     process.cwd(),
     '.sisyphus/evidence/ux-walkthrough',
-    fallbackId,
+    fallbackRunId,
   );
 }
 
@@ -414,16 +417,6 @@ export function createWalkthroughRecorder(
   function step(
     title: string,
     action: (page: Page) => Promise<void>,
-    options?: { readonly note?: string },
-  ): Promise<number>;
-  function step(
-    title: string,
-    action: (page: Page) => Promise<void>,
-    options?: WalkthroughStepOptions,
-  ): Promise<number>;
-  function step(
-    title: string,
-    action: (page: Page) => Promise<void>,
     options?: WalkthroughStepOptions,
   ): Promise<number> {
     return recordStep(title, action, options);
@@ -436,16 +429,6 @@ export function createWalkthroughRecorder(
    * the assigned step index so callers (e.g. flow-audit findings) can
    * reference it without maintaining a parallel counter of their own.
    */
-  function checkpoint(
-    name: string,
-    action: (page: Page) => Promise<void>,
-    options?: { readonly note?: string },
-  ): Promise<number>;
-  function checkpoint(
-    name: string,
-    action: (page: Page) => Promise<void>,
-    options?: WalkthroughStepOptions,
-  ): Promise<number>;
   function checkpoint(
     name: string,
     action: (page: Page) => Promise<void>,

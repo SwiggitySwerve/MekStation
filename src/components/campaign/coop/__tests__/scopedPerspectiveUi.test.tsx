@@ -75,7 +75,7 @@ describe('scoped-perspective UI', () => {
     const label = screen.getByTestId('guest-scoped-perspective-label');
     expect(label).toBeInTheDocument();
     // The omission is stated...
-    expect(label.textContent ?? '').toMatch(/scoped view/i);
+    expect(label.textContent ?? '').toMatch(/private and not shown to you/i);
     // ...but its SIZE never is. A future "3 events hidden" addition
     // fails here, which is the point of asserting the absence.
     const banner = screen.getByTestId(
@@ -116,6 +116,15 @@ describe('scoped-perspective UI', () => {
     );
 
     expect(screen.getByTestId('gm-scope-audit')).toBeInTheDocument();
+    // Events are named in words, not by the type they are stored under.
+    expect(screen.getByTestId('gm-scope-audit-row-1')).toHaveTextContent(
+      'Funds Changed',
+    );
+    expect(
+      screen
+        .getByTestId('gm-scope-audit-row-1')
+        .querySelector('[data-icon-name]'),
+    ).toHaveAttribute('data-icon-name', 'money');
     expect(screen.getByTestId('gm-scope-audit-scope-1')).toHaveTextContent(
       'Whole Campaign',
     );

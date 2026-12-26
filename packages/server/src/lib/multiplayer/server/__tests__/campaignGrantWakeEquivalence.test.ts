@@ -1,23 +1,20 @@
 /**
- * U98 equivalence row: what a room-code guest's live grant session delivers
- * is byte-identical to a fresh full projection of the host log.
+ * U98 equivalence row: what a live grant session delivers
+ * is byte-identical to a fresh full projection of the journal.
  *
  * The U89 harness setup (real SQLite on a temp file, a journal-native
- * campaign, the co-op host in the shared registry, the GM and a guest bound
- * as server.js binds them, the guest by room code). The live session's
- * delivery pages are captured where they reach the replica
- * (SQLiteCampaignReplicaStore.ingest, the replica offset removed). After
+ * campaign, the co-op host in the shared registry, the GM and a grantee
+ * bound as server.js binds them, the grantee by grant token). The live
+ * session's delivery pages are read off the grantee's socket. After
  * each step the captured items must serialise exactly as the items a fresh
- * projectCampaignStreamForGrant (no kept position, a null cursor, an adapter
- * over the whole host log) returns after the join cursor, and the replica's
- * last delivery sequence must be the last of them. The steps: a batch of
+ * projectCampaignStreamForGrant (no kept position, a null cursor)
+ * returns. The steps: a batch of
  * 600 events committed at once (a read of it crosses the 500-row page
  * boundary), a checkpoint adoption through the host PUT, a participant
  * removal committed with a gm-scoped fact the guest may not see, and a
  * second adoption.
  */
 
-import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';
 import type { UnsequencedCampaignEvent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 
 import {
@@ -25,20 +22,9 @@ import {
   useTempCampaignDatabase,
 } from '@/__tests__/api/campaigns/campaignJournalEffectsFixture';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
-import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
-import { ROOM_CODE_GUEST_REPLICA_SEQUENCE_OFFSET } from '@/lib/campaign/coop/roomCodeGuestHydration';
-import {
-  canonicalizeCampaignJson,
-  foldCampaignGrantDeliveryItems,
-} from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
 import { projectCampaignStreamForGrant } from '@/lib/campaign/delivery/projectCampaignStreamForGrant';
-import { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
-import { createHostCampaignEventJournal } from '@/lib/campaign/sync/hostCampaignEventJournal';
 import { mintVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
-import {
-  createCampaignGrantChannelDepsFromSqlite,
-  createCampaignReplicaStoreFromSqlite,
-} from '@/lib/multiplayer/server/campaignGrantChannelDeps';
+import { createCampaignGrantChannelDepsFromSqlite } from '@/lib/multiplayer/server/campaignGrantChannelDeps';
 import {
   _resetCampaignHostRegistry,
   getCampaignHostRegistry,
@@ -46,24 +32,25 @@ import {
 import { nowIso } from '@/types/multiplayer/Protocol';
 
 import {
-  GUEST,
+  GRANTEE,
   HOST,
   MATCH_ID,
   ROOM,
   clearMeasurement,
   hostPut,
   joined,
+  joinedByGrant,
   seed,
 } from './campaignHostIntentServerTime.test-helpers';
 
 /** Resolves once `read()` answered the same value for 500 ms (20 ms polls), or after 20 s. */
-async function quiet(read: () => Promise<number>): Promise<void> {
+async function quiet(read: () => number): Promise<void> {
   const deadline = Date.now() + 20_000;
-  let last = await read();
+  let last = read();
   let stable = 0;
   while (stable < 25 && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 20));
-    const value = await read();
+    const value = read();
     stable = value === last ? stable + 1 : 0;
     last = value;
   }
@@ -95,7 +82,6 @@ describe('U98 grant wake: the live session equals a fresh full projection', () =
   afterEach(() => {
     clearMeasurement();
     _resetCampaignHostRegistry();
-    _resetActiveCoopHosts();
   });
 
   it('after a 600-event batch, an adoption, a removal and a second adoption', async () => {
@@ -109,84 +95,33 @@ describe('U98 grant wake: the live session equals a fresh full projection', () =
     });
     await seed(entry, 20);
     await joined(HOST, 'host');
-    await joined(GUEST, 'guest');
+    const { socket, grantId } = await joinedByGrant(id);
+    /** Every item the live session sent, in order. */
+    const delivered = () =>
+      socket.sent.flatMap(({ frame }) =>
+        frame.kind === 'CampaignGrantDelivery' ? frame.items : [],
+      );
 
     const channel = createCampaignGrantChannelDepsFromSqlite({
       clock: nowIso,
       nowMs: () => Date.parse(nowIso()),
       nowIso,
     });
-    const grant = channel.projectDeps.grantStore
-      .listGrants(id)
-      .find((row) => row.participantId === GUEST);
-    if (grant === undefined) throw new Error('no guest grant');
-    const replica = createCampaignReplicaStoreFromSqlite(nowIso);
-    const lastReplicaSequence = async (): Promise<number> =>
-      (await replica.readReplicaState(id, grant.grantId)).lastDeliverySequence;
-    await quiet(lastReplicaSequence);
-    const joinSequence =
-      (await lastReplicaSequence()) - ROOM_CODE_GUEST_REPLICA_SEQUENCE_OFFSET;
 
-    const captured: ICampaignGrantDeliveryItem[] = [];
-    const origIngest = SQLiteCampaignReplicaStore.prototype.ingest;
-    jest
-      .spyOn(SQLiteCampaignReplicaStore.prototype, 'ingest')
-      .mockImplementation(function (this: SQLiteCampaignReplicaStore, ...args) {
-        for (const item of args[2].items) {
-          captured.push({
-            ...item,
-            deliverySequence:
-              item.deliverySequence - ROOM_CODE_GUEST_REPLICA_SEQUENCE_OFFSET,
-          });
-        }
-        return origIngest.apply(this, args);
-      });
-
-    // The reference: no kept position, a null cursor, the whole host log.
-    const fullDeps = {
-      ...channel.projectDeps,
-      journal: createHostCampaignEventJournal(id, () =>
-        entry.host.getEventLog().getCampaignEvents(0),
-      ),
-    };
     const steps: Record<string, unknown>[] = [];
     const compare = async (step: string): Promise<void> => {
-      await quiet(lastReplicaSequence);
-      const full = await projectCampaignStreamForGrant(fullDeps, {
-        principal: mintVerifiedPrincipal(GUEST),
-        grantId: grant.grantId,
+      await quiet(() => delivered().length);
+      const full = await projectCampaignStreamForGrant(channel.projectDeps, {
+        principal: mintVerifiedPrincipal(GRANTEE),
+        grantId,
         cursor: null,
       });
       if (full.kind !== 'page') throw new Error(full.kind);
-      const expected = full.items.filter(
-        (item) => item.deliverySequence > joinSequence,
-      );
-      const read = await replica.readReplicaState(id, grant.grantId);
-      const last = read.lastDeliverySequence;
-      steps.push({
+      steps.push({ step, delivered: delivered().length });
+      expect({ step, items: JSON.stringify(delivered()) }).toEqual({
         step,
-        delivered: captured.length,
-        expected: expected.length,
-        lastReplicaSequence: last,
+        items: JSON.stringify(full.items),
       });
-      expect({ step, items: JSON.stringify(captured) }).toEqual({
-        step,
-        items: JSON.stringify(expected),
-      });
-      // The guest's durable campaign state against the full fold.
-      expect({
-        step,
-        state: canonicalizeCampaignJson(read.state),
-      }).toEqual({
-        step,
-        state: canonicalizeCampaignJson(
-          foldCampaignGrantDeliveryItems(id, full.items),
-        ),
-      });
-      expect(last).toBe(
-        (expected.at(-1)?.deliverySequence ?? joinSequence) +
-          ROOM_CODE_GUEST_REPLICA_SEQUENCE_OFFSET,
-      );
     };
 
     await entry.host._commitEventsForTests(
@@ -228,9 +163,9 @@ describe('U98 grant wake: the live session equals a fresh full projection', () =
       const { writeFile } = await import('node:fs/promises');
       await writeFile(
         process.env.U98_EQUIVALENCE_OUT,
-        JSON.stringify({ joinSequence, steps }, null, 2),
+        JSON.stringify({ steps }, null, 2),
       );
     }
-    expect(captured.length).toBeGreaterThan(600);
+    expect(delivered().length).toBeGreaterThan(600);
   }, 120_000);
 });

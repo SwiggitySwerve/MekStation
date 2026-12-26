@@ -211,33 +211,12 @@ function targetRefsForCorrection(
     case 'turn-order':
       return ['game:game-1:turn-order'];
     case 'attack-resolution':
-      return targetRefsForAttackResolution(correction);
+      return [`unit:${correction.unitId}`];
     case 'objective-state':
       return targetRefsForObjectiveState(correction);
     default:
       return [`unit:${correction.unitId}`];
   }
-}
-
-function targetRefsForAttackResolution(
-  correction: Extract<
-    IGmCombatInterventionCommandPayload['correction'],
-    { readonly family: 'attack-resolution' }
-  >,
-): readonly string[] {
-  const refs = [
-    typeof correction.attackId === 'string'
-      ? `attack-resolution:${correction.attackId}`
-      : undefined,
-    typeof correction.attackerId === 'string'
-      ? `unit:${correction.attackerId}`
-      : undefined,
-    typeof correction.targetId === 'string'
-      ? `unit:${correction.targetId}`
-      : undefined,
-  ].filter((ref): ref is string => typeof ref === 'string');
-
-  return refs.length > 0 ? refs : ['game:game-1:attack-resolution'];
 }
 
 function targetRefsForObjectiveState(
@@ -261,35 +240,6 @@ function targetRefsForObjectiveState(
 }
 
 describe('GM combat intervention implementer', () => {
-  it('registers the combat domain and leaves unregistered domains unsupported', () => {
-    const ledger = makeLedger();
-    const state = makeState();
-
-    const preview = ledger.preview(
-      makeCommand(
-        payload({
-          family: 'reposition-facing',
-          unitId: 'atlas-1',
-          position: { q: 3, r: 2 },
-          facing: Facing.South,
-        }),
-      ),
-      state,
-    );
-    const unsupported = ledger.preview(
-      {
-        domain: 'economy',
-        kind: 'undo',
-        actorId: 'gm-1',
-        targetRefs: ['merchant-tx:1'],
-      },
-      state,
-    );
-
-    expect(preview.status).toBe('ready');
-    expect(unsupported.status).toBe('unsupported');
-  });
-
   it.each([
     [
       { family: 'reposition-facing', unitId: 'atlas-1' },
@@ -420,7 +370,7 @@ describe('GM combat intervention implementer', () => {
     expect(unit.ammo.ac20).toBe(2);
     expect(unit.ammoState?.ac20Bin.remainingRounds).toBe(2);
     expect(playerRecord.publicEffect.summary).toBe(
-      'Unit atlas-1 heat/ammo corrected by the GM.',
+      'The game master corrected the battle.',
     );
     expect(JSON.stringify(playerRecord)).not.toContain('defaultOutcome');
     expect(JSON.stringify(playerRecord)).not.toContain('hiddenNotes');
@@ -503,119 +453,89 @@ describe('GM combat intervention implementer', () => {
 
       expect(result.state.units['atlas-1']).toMatchObject(expectedPatch);
       expect(result.record.publicEffect.summary).toBe(
-        `Unit atlas-1 lifecycle state corrected to ${lifecycle}.`,
+        'The game master corrected the battle.',
       );
     },
   );
 
-  it('previews and applies attack-resolution corrections as GM override state', () => {
+  it('previews and applies the values a corrected attack leaves', () => {
     const result = approveCommand(
       makeCommand(
         payload(
           {
             family: 'attack-resolution',
-            attackId: 'attack-1',
-            attackerId: 'atlas-1',
-            targetId: 'locust-1',
+            unitId: 'atlas-1',
+            attackerId: 'locust-1',
+            attackSequence: 12,
             weaponId: 'medium-laser-1',
-            roll: 8,
-            toHitNumber: 7,
-            hit: true,
-            location: 'centerTorso',
-            damage: 5,
-            relatedEventIds: ['attack-declared-1'],
-            supersededEventIds: ['attack-resolved-1'],
+            hit: false,
+            changes: [{ location: 'centerTorso', armor: 40, structure: 31 }],
           },
-          'Medium laser hit corrected to CT for 5 damage.',
+          'GM correction of an attack on Atlas.',
         ),
       ),
     );
-    const corrected = result.state.attackResolutionCorrections?.['attack-1'];
+    const unit = result.state.units['atlas-1'];
+    expect(unit.armor.centerTorso).toBe(40);
+    expect(unit.structure.centerTorso).toBe(31);
     const playerRecord = projectInterventionRecordForPlayer(result.record);
-
-    expect(corrected).toMatchObject({
-      attackerId: 'atlas-1',
-      targetId: 'locust-1',
-      weaponId: 'medium-laser-1',
-      roll: 8,
-      toHitNumber: 7,
-      hit: true,
-      location: 'centerTorso',
-      damage: 5,
-      relatedEventIds: ['attack-declared-1'],
-      supersededEventIds: ['attack-resolved-1'],
-    });
     expect(playerRecord.publicEffect.summary).toBe(
-      'Medium laser hit corrected to CT for 5 damage.',
+      'GM correction of an attack on Atlas.',
     );
     expect(JSON.stringify(playerRecord)).not.toContain('Hidden GM');
     expect(JSON.stringify(playerRecord)).not.toContain('Secret scenario');
   });
 
-  it('blocks attack-resolution corrections that reference unknown units', () => {
-    const ledger = makeLedger();
-    const state = makeState();
-    const command = makeCommand(
-      payload({
-        family: 'attack-resolution',
-        attackId: 'attack-unknown',
-        attackerId: 'missing-attacker',
-        targetId: 'locust-1',
-        weaponId: 'medium-laser-1',
-        roll: 8,
-        toHitNumber: 7,
-        hit: false,
-      }),
-    );
-
+  it('blocks a corrected attack that changes nothing', () => {
     const preview = createGmCascadePreview({
-      ledger,
-      command,
-      state,
+      ledger: makeLedger(),
+      command: makeCommand(
+        payload({
+          family: 'attack-resolution',
+          unitId: 'atlas-1',
+          attackerId: 'locust-1',
+          attackSequence: 12,
+          hit: false,
+          changes: [],
+        }),
+      ),
+      state: makeState(),
       authority: gmAuthority,
       interventionId: 'gm-int-attack-resolution',
     });
-
     expect(preview.status).toBe('blocked');
     expect(preview.conflicts).toContainEqual(
-      expect.objectContaining({
-        code: 'combat-attack-attacker-not-found',
-      }),
+      expect.objectContaining({ code: 'combat-attack-resolution-invalid' }),
     );
   });
 
-  it('blocks malformed attack-resolution corrections before projection', () => {
-    const ledger = makeLedger();
-    const state = makeState();
-    const command = makeCommand(
-      payload({
-        family: 'attack-resolution',
-        attackerId: 'atlas-1',
-        targetId: 'locust-1',
-        weaponId: 'medium-laser-1',
-        roll: 8,
-        toHitNumber: 7,
-        hit: true,
-      } as unknown as IGmCombatInterventionCommandPayload['correction']),
+  it('previews and applies equipment that works again', () => {
+    const result = approveCommand(
+      makeCommand(
+        payload(
+          {
+            family: 'equipment-restore',
+            unitId: 'atlas-1',
+            hitSequence: 12,
+            location: 'left_arm',
+            componentName: 'Medium Laser',
+            componentDamage: { weaponsDestroyed: ['ac-20-1'] },
+            gear: { destroyedEquipment: ['ECM'] },
+            slots: [{ location: 'left_arm', slotIndex: 5 }],
+          },
+          'Medium Laser, Left Arm: hit taken back',
+        ),
+      ),
     );
-
-    const preview = createGmCascadePreview({
-      ledger,
-      command,
-      state,
-      authority: gmAuthority,
-      interventionId: 'gm-int-attack-resolution-malformed',
+    expect(result.state.units['atlas-1']).toMatchObject({
+      componentDamage: { weaponsDestroyed: ['ac-20-1'], engineHits: 0 },
+      destroyedEquipment: ['ECM'],
     });
-
-    expect(preview.status).toBe('blocked');
-    expect(preview.conflicts).toContainEqual(
-      expect.objectContaining({
-        code: 'combat-attack-resolution-invalid',
-      }),
+    const seen = projectInterventionRecordForPlayer(result.record);
+    expect(seen.publicEffect.summary).toBe(
+      'Medium Laser, Left Arm: hit taken back',
     );
-    expect(JSON.stringify(preview)).not.toContain(
-      'attack-resolution:undefined',
-    );
+    expect(JSON.stringify(seen)).not.toContain('Hidden GM');
   });
 
   it('previews and applies objective marker state corrections', () => {
@@ -767,15 +687,12 @@ describe('GM combat intervention implementer', () => {
     }),
     payload({
       family: 'attack-resolution',
-      attackId: 'attack-1',
-      attackerId: 'atlas-1',
-      targetId: 'locust-1',
+      unitId: 'atlas-1',
+      attackerId: 'locust-1',
+      attackSequence: 12,
       weaponId: 'medium-laser-1',
-      roll: 8,
-      toHitNumber: 7,
-      hit: true,
-      location: 'centerTorso',
-      damage: 5,
+      hit: false,
+      changes: [{ location: 'centerTorso', armor: 40, structure: 31 }],
     }),
     payload({
       family: 'objective-state',

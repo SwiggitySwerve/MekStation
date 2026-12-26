@@ -93,7 +93,7 @@ const show = (
 ) => render(<BattleLosses report={report} />);
 const row = (name: string) => screen.getByRole('listitem', { name });
 const figure = (name: string, label: string) =>
-  within(row(name)).getByText(label).nextElementSibling;
+  within(row(name)).getByText(label).closest('dt')!.nextElementSibling;
 
 describe('BattleLosses', () => {
   it('separates damage taken, armor and structure lost, and excess', () => {
@@ -125,6 +125,15 @@ describe('BattleLosses', () => {
     expect(row('Stinger STG-3R')).toHaveTextContent(
       'Destroyed. Killer unknown (center torso destroyed).',
     );
+  });
+
+  it.each([
+    ['automatic', 'Ejected. Kill: Wolverine WVR-6R'],
+    ['player_declared', 'Ejected. No Kill'],
+  ])('tells a pilot who left (%s) from a wreck', (reason, text) => {
+    show(battle(hit, [GameEventType.UnitEjected, { unitId: 'sting', reason }]));
+    expect(row('Stinger STG-3R')).toHaveTextContent(text);
+    expect(row('Stinger STG-3R')).not.toHaveTextContent('Destroyed');
   });
 
   it('shows losses it cannot read as not recorded, never as zero', () => {

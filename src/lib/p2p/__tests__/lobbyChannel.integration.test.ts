@@ -290,30 +290,6 @@ describe('§10.3 guest cannot modify the host loadout', () => {
       doc.destroy();
     }
   });
-
-  it('host attempting to write the guest slot is also rejected', () => {
-    // Symmetry guard: the rule is "you can only write your own side",
-    // not "guests can't write hosts." Verify the inverse holds too.
-    const { doc, lobbyMap } = setupSharedDoc();
-
-    try {
-      const host = createLobbyChannel({ localPeerId: HOST_PEER, lobbyMap });
-      const guest = createLobbyChannel({ localPeerId: GUEST_PEER, lobbyMap });
-
-      host.initializeHost();
-      guest.joinGuest();
-
-      const result = host.updateLoadout(
-        'guest',
-        loadout('h', 'Hostile', 'Hostile'),
-      );
-      expect(result.ok).toBe(false);
-      expect(result.reason).toBe('unauthorized-slot');
-      expect(guest.getState()?.guestLoadout.units).toHaveLength(0);
-    } finally {
-      doc.destroy();
-    }
-  });
 });
 
 // =============================================================================

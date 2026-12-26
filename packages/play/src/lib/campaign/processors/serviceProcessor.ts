@@ -12,7 +12,7 @@ import type { IMission } from '@/types/campaign/Mission';
 
 import {
   isRosterPilotDeployable,
-  isRosterPilotSalaryEligible,
+  isRosterPilotPresent,
 } from '@/lib/campaign/personnel/statusRules';
 import {
   EXPERIENCE_RANK,
@@ -22,11 +22,14 @@ import {
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { rollVeteranAbility } from '@/lib/spa/random';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
 
+import {
+  CLOSURE_PAYMENT,
+  SETTLEMENT_PAYMENT,
+} from '../contracts/contractPaymentIds';
 import {
   DayPhase,
   PERSONNEL_NEWS,
@@ -53,19 +56,20 @@ function repairsFinished(campaign: ICampaign, date: Date): number {
   ).length;
 }
 
+/** Whether a transaction is the last payment of this contract. */
+export const isFinalPayment = (txId: string, contractId: string): boolean =>
+  txId === `${SETTLEMENT_PAYMENT}${contractId}` ||
+  /^\d{4}-\d\d-\d\dT/.test(
+    txId.split(`${CLOSURE_PAYMENT}${contractId}-`)[1] ?? '',
+  );
+
 /** The contracts whose last payment is dated today. */
 function contractsEnded(campaign: ICampaign): IMission[] {
   const today = campaign.finances.transactions
     .filter((tx) => calendarDay(tx.date) === calendarDay(campaign.currentDate))
     .map(({ id }) => id);
   return Array.from(campaign.missions.values()).filter(({ id }) =>
-    today.some(
-      (txId) =>
-        txId === `tx-contract-settlement-${id}` ||
-        /^\d{4}-\d\d-\d\dT/.test(
-          txId.split(`tx-contract-close-${id}-`)[1] ?? '',
-        ),
-    ),
+    today.some((txId) => isFinalPayment(txId, id)),
   );
 }
 
@@ -119,11 +123,7 @@ export function createServiceProcessor(
       }
 
       for (const entry of entries) {
-        if (
-          !isRosterPilotSalaryEligible(entry) ||
-          entry.status === CampaignPilotStatus.MIA
-        )
-          continue;
+        if (!isRosterPilotPresent(entry)) continue;
         const worked = finishJobs(entry, jobs.get(entry.pilotId) ?? 0, options);
         const patch: Partial<ICampaignRosterEntry> = {
           ...worked,

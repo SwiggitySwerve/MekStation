@@ -26,8 +26,6 @@ import {
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
-import { prepareEncounterBattle } from './prepareEncounterBattle';
-
 /** A forecast that cannot match the battle the launch would fight. */
 export class EncounterForecastRefused extends Error {
   constructor(message: string) {
@@ -99,11 +97,14 @@ async function prepareEncounterForecast(
     campaignId: input.routeCampaignId,
     missionId: input.routeMissionId,
   });
+  // Loaded on demand: it brings the unit adapters and the catalog.
+  const { prepareEncounterBattle } = await import('./prepareEncounterBattle');
   const { roster, prepared, engineConfig } = await prepareEncounterBattle({
     playerForce,
     opponentForce,
     pilots,
     resolved,
+    encounterId: encounter.id,
     mapConfig: encounter.mapConfig,
     gameConfig: buildGameConfigFromEncounter(encounter, linkage),
     reviewedRules: (id) => forecastHouseRules(input, id),

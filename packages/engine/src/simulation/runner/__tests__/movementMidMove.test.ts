@@ -16,24 +16,35 @@ import {
   type IGameEvent,
   type IGameState,
 } from '@/types/gameplay';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import {
+  TerrainType,
+  type ITerrainFeature,
+} from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { coordToKey, hexNeighbor } from '@/utils/gameplay/hexMath';
+import { backwardCapability } from '@/utils/gameplay/movement/backwardMove';
+import { WALK_BACKWARDS_LEVELS } from '@/utils/gameplay/movement/movementRuleIds';
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 
 const START = { q: 0, r: 0 };
 const MIDDLE = { q: 0, r: -1 };
 const END = { q: 0, r: -2 };
 
-/** Walk two hexes north through water, with another unit at `bystander`. */
-function walk(die: number, bystander = { q: 4, r: 0 }) {
+const WATER = { type: TerrainType.Water, level: 1 };
+
+/** Walk two hexes north through `feature`, another unit at `bystander`. */
+function walk(
+  die: number,
+  bystander = { q: 4, r: 0 },
+  feature: ITerrainFeature = WATER,
+) {
   const grid = createHexGrid({ radius: 6 });
   const wet = grid.hexes.get(coordToKey(MIDDLE))!;
   grid.hexes.set(coordToKey(MIDDLE), {
     ...wet,
-    terrain: JSON.stringify([{ type: TerrainType.Water, level: 1 }]),
+    terrain: JSON.stringify([feature]),
   });
   const unit = (id: string, side: GameSide, at: typeof START) => ({
     ...createMinimalUnitState(id, side, at),
@@ -101,6 +112,31 @@ describe('a movement check the simulator rolls where it is met', () => {
     expect(types).not.toContain(GameEventType.MovementInterrupted);
     expect(next.units.mover.position).toEqual(END);
     expect(next.units.mover.prone).toBeFalsy();
+  });
+});
+
+describe('a wall the simulator breaks through', () => {
+  const house = {
+    type: TerrainType.Building,
+    level: 2,
+    constructionFactor: 40,
+  };
+
+  it('hurts the unit that fails its roll and the building, and stops nobody', () => {
+    const { next, types } = walk(1, undefined, house);
+
+    expect(types).toContain(GameEventType.DamageApplied);
+    expect(types).toContain(GameEventType.TerrainChanged);
+    expect(types).not.toContain(GameEventType.MovementInterrupted);
+    expect(next.units.mover.position).toEqual(END);
+    expect(next.units.mover.pendingPSRs ?? []).toEqual([]);
+  });
+
+  it('hurts only the building when the roll is made', () => {
+    const { types } = walk(6, undefined, house);
+
+    expect(types).not.toContain(GameEventType.DamageApplied);
+    expect(types).toContain(GameEventType.TerrainChanged);
   });
 });
 
@@ -186,5 +222,85 @@ describe('a vehicle in the simulator', () => {
     const { tank, end } = drive(6);
 
     expect(tank.position).toEqual(end);
+  });
+});
+
+/** A tank facing north backs one hex south, up a level. */
+function backUp(die: number) {
+  const grid = createHexGrid({ radius: 4 });
+  const behind = { q: 0, r: 1 };
+  grid.hexes.set(coordToKey(behind), {
+    ...grid.hexes.get(coordToKey(behind))!,
+    elevation: 1,
+  });
+  const tank = {
+    ...createMinimalUnitState('tank', GameSide.Player, START),
+    facing: Facing.North,
+    piloting: 5,
+    tonnage: 40,
+    unitType: UnitType.VEHICLE,
+    combatState: {
+      kind: 'vehicle',
+      state: createVehicleCombatState({
+        unitId: 'tank',
+        motionType: GroundMotionType.TRACKED,
+        originalCruiseMP: 4,
+        armor: {},
+        structure: {},
+      }),
+    },
+  };
+  const state = {
+    gameId: 'back-up',
+    turn: 1,
+    phase: GamePhase.Movement,
+    units: { tank },
+  } as unknown as IGameState;
+  const events: IGameEvent[] = [];
+  const next = commitValidatedMovement({
+    currentState: state,
+    events,
+    gameId: state.gameId,
+    grid,
+    unitId: 'tank',
+    unit: state.units.tank!,
+    payload: {
+      unitId: 'tank',
+      from: START,
+      to: behind,
+      facing: Facing.North,
+      movementType: MovementType.Walk,
+      mpUsed: 3,
+      heatGenerated: 0,
+      backward: true,
+    },
+    validationCapability: backwardCapability(
+      { walkMP: 4, runMP: 6, jumpMP: 0, movementMode: 'tracked' },
+      [WALK_BACKWARDS_LEVELS],
+    ),
+    optionalRules: [WALK_BACKWARDS_LEVELS],
+    mpCost: 3,
+    heatGenerated: 0,
+    path: [START, behind],
+    d6Roller: () => die,
+  });
+  return { tank: next.units.tank!, behind, events };
+}
+
+describe('a vehicle backing up a level in the simulator', () => {
+  it('stays where it was when its driving roll fails', () => {
+    const { tank, events } = backUp(1);
+
+    expect(tank.position).toEqual(START);
+    expect(tank.prone).toBeFalsy();
+    expect(events.map((event) => event.type)).toContain(
+      GameEventType.MovementInterrupted,
+    );
+  });
+
+  it('gets up there when it passes', () => {
+    const { tank, behind } = backUp(6);
+
+    expect(tank.position).toEqual(behind);
   });
 });

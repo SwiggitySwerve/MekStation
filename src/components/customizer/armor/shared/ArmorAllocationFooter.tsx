@@ -8,6 +8,7 @@
 import React from 'react';
 
 import { ArmorStatusLegend } from '@/components/armor/shared/ArmorStatusLegend';
+import { plural } from '@/utils/formatting/plural';
 
 export interface ArmorAllocationFooterProps {
   /** Points the armor tonnage buys that are not placed yet (negative = over). */
@@ -31,7 +32,7 @@ export function ArmorAllocationFooter({
             {over ? 'Over allocated' : 'Unallocated:'}
           </span>
           <span className="text-text-theme-primary font-semibold tabular-nums">
-            {Math.abs(unallocatedPoints)} points
+            {plural(Math.abs(unallocatedPoints), 'point')}
           </span>
         </div>
         <span className="text-text-theme-secondary">

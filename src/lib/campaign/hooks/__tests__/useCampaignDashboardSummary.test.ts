@@ -10,11 +10,10 @@ import type {
   ICombatOutcome,
 } from '@/types/combat/CombatOutcome';
 
-import {
-  selectActiveContract,
-  selectDailyCostProjection,
-} from '@/lib/campaign/campaignCommandSelectors';
+import { selectActiveContract } from '@/lib/campaign/campaignCommandSelectors';
+import { stagedContract } from '@/lib/campaign/contracts/__tests__/contractCompletion.fixtures';
 import { rememberHostedCoopMatch } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import { selectDailyCostProjection } from '@/lib/campaign/dailyCostProjection';
 import {
   extractForceSnapshot,
   useCampaignDashboardSummary,
@@ -103,7 +102,7 @@ describe('dashboard force snapshot roster counts', () => {
       [makePilot()],
     );
 
-    expect(snapshot.mechCount).toBe(1);
+    expect(snapshot.unitCount).toBe(1);
     expect(snapshot.pilotCount).toBe(1);
   });
 });
@@ -201,6 +200,34 @@ describe('campaign dashboard active-contract summary', () => {
     unmount();
   });
 
+  it('counts the days until a contract starts', () => {
+    const contract = {
+      ...stagedContract(),
+      lifecycleRulesVersion: 3,
+      startDate: '3025-01-19T00:00:00.000Z',
+    };
+    const startsInDays = (day: string) => {
+      act(() => {
+        useCampaignStore().setState({
+          campaign: {
+            ...createCampaign('Far Away Co.', 'mercenary'),
+            currentDate: new Date(`${day}T00:00:00.000Z`),
+            missions: new Map([[contract.id, contract]]),
+          },
+        });
+      });
+      const { result, unmount } = renderHook(() =>
+        useCampaignDashboardSummary(),
+      );
+      const summary = result.current?.activeContract.contract;
+      expect(summary?.name).toBe('S1');
+      unmount();
+      return summary?.startsInDays;
+    };
+    expect(startsInDays('3025-01-01')).toBe(18);
+    expect(startsInDays('3025-01-19')).toBeUndefined();
+  });
+
   it('counts no days of money in debt', () => {
     const campaign = createCampaign('Debt Co.', 'mercenary');
     act(() => {
@@ -215,7 +242,7 @@ describe('campaign dashboard active-contract summary', () => {
 
     const { result } = renderHook(() => useCampaignDashboardSummary());
 
-    expect(result.current?.finances.runwayDays).toBe(0);
+    expect(result.current?.finances.dailyCost.runwayDays).toBe(0);
   });
 
   it('counts the battles fought for the active contract, each once', () => {
@@ -288,15 +315,14 @@ describe('campaign dashboard active-contract summary', () => {
     });
 
     const { result, unmount } = renderHook(() => useCampaignDashboardSummary());
-    const expected = selectDailyCostProjection(campaign, rosterPilots.length);
+    const expected = selectDailyCostProjection(
+      campaign,
+      rosterPilots,
+      new Map(),
+    );
 
-    expect(result.current?.finances.dailyTotalAmount).toBe(expected.total);
-    expect(result.current?.finances.dailySalariesAmount).toBe(
-      expected.salaries,
-    );
-    expect(result.current?.finances.dailyMaintenanceAmount).toBe(
-      expected.maintenance,
-    );
+    expect(expected.total).toBeGreaterThan(0);
+    expect(result.current?.finances.dailyCost).toEqual(expected);
 
     act(() => {
       useCampaignRosterStore.setState({
@@ -310,31 +336,13 @@ describe('campaign dashboard active-contract summary', () => {
         ],
       });
     });
-    const expectedWithKia = selectDailyCostProjection(campaign, 3);
-
-    expect(result.current?.finances.dailyTotalAmount).toBe(
-      expectedWithKia.total,
+    const expectedWithKia = selectDailyCostProjection(
+      campaign,
+      rosterPilots.slice(0, 3),
+      new Map(),
     );
-    unmount();
-  });
 
-  it('no longer exposes activityLog on the dashboard summary', () => {
-    const campaign = createCampaign('Summary Feed Cutover Co.', 'mercenary');
-    const store = useCampaignStore();
-    act(() => {
-      store.setState({ campaign });
-    });
-
-    const { result, unmount } = renderHook(() => useCampaignDashboardSummary());
-    expect(result.current).not.toBeNull();
-    expect(result.current !== null && 'activityLog' in result.current).toBe(
-      false,
-    );
-    if (result.current) {
-      // @ts-expect-error activityLog was removed so the FIFO cannot compile into the card
-      const removed = result.current.activityLog;
-      void removed;
-    }
+    expect(result.current?.finances.dailyCost).toEqual(expectedWithKia);
     unmount();
   });
 });

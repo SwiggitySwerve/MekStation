@@ -17,20 +17,7 @@ import {
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
-export {
-  buildActivateMovementEnhancementIntent,
-  buildConcedeIntent,
-  buildDeclareAttackIntent,
-  buildDeclareMovementIntent,
-  buildDeclarePhysicalIntent,
-  buildEjectIntent,
-  buildEndPhaseIntent,
-  buildGoProneIntent,
-  buildRequestSpotIntent,
-  buildStandIntent,
-  buildTorsoTwistIntent,
-  buildWithdrawIntent,
-} from './intentTranslationBuilders';
+import { isRecord } from './gameSessionEnvelope';
 
 /**
  * Payload the guest UI sends with a `declareMovement` intent. Mirrors
@@ -50,6 +37,8 @@ export interface IDeclareMovementIntentPayload {
   /** The unit walks backwards. */
   readonly backward?: boolean;
   readonly backwardHexes?: readonly number[];
+  /** A prone unit turns in its hex and does not get up. */
+  readonly stayProne?: boolean;
 }
 
 export interface IStandIntentPayload {
@@ -58,6 +47,11 @@ export interface IStandIntentPayload {
 
 export interface IGoProneIntentPayload {
   readonly unitId: string;
+}
+
+export interface IChangeAltitudeIntentPayload {
+  readonly unitId: string;
+  readonly direction: 'up' | 'down';
 }
 
 export interface IActivateMovementEnhancementIntentPayload {
@@ -150,10 +144,14 @@ export function asMovementPayload(
     ...(Array.isArray(payload.backwardHexes)
       ? { backwardHexes: payload.backwardHexes.map(Number) }
       : {}),
+    ...(payload.stayProne === true ? { stayProne: true } : {}),
   };
 }
 
-export function asStandPayload(payload: unknown): IStandIntentPayload | null {
+/** An order that names only its unit: stand, go prone, eject, pass. */
+export function asUnitIdPayload(
+  payload: unknown,
+): { readonly unitId: string } | null {
   if (!isRecord(payload)) return null;
   if (typeof payload.unitId !== 'string' || payload.unitId.length === 0) {
     return null;
@@ -161,14 +159,15 @@ export function asStandPayload(payload: unknown): IStandIntentPayload | null {
   return { unitId: payload.unitId };
 }
 
-export function asGoPronePayload(
+export function asChangeAltitudePayload(
   payload: unknown,
-): IGoProneIntentPayload | null {
+): IChangeAltitudeIntentPayload | null {
   if (!isRecord(payload)) return null;
   if (typeof payload.unitId !== 'string' || payload.unitId.length === 0) {
     return null;
   }
-  return { unitId: payload.unitId };
+  if (payload.direction !== 'up' && payload.direction !== 'down') return null;
+  return { unitId: payload.unitId, direction: payload.direction };
 }
 
 export function asActivateMovementEnhancementPayload(
@@ -284,14 +283,6 @@ export function asEndPhasePayload(
   return { phase: payload.phase };
 }
 
-export function asEjectPayload(payload: unknown): IEjectIntentPayload | null {
-  if (!isRecord(payload)) return null;
-  if (typeof payload.unitId !== 'string' || payload.unitId.length === 0) {
-    return null;
-  }
-  return { unitId: payload.unitId };
-}
-
 export function asWithdrawPayload(
   payload: unknown,
 ): IWithdrawIntentPayload | null {
@@ -342,10 +333,6 @@ function isWeaponAttackData(value: unknown): value is IWeaponAttackData {
     isFiniteNumber(value.damage) &&
     isFiniteNumber(value.heat)
   );
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isPhysicalAttackLimb(value: unknown): value is PhysicalAttackLimb {

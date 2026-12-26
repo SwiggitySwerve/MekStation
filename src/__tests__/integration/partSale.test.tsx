@@ -15,6 +15,7 @@ import {
 import { orderedPartPrice } from '@/lib/campaign/repair/supplyPrice';
 import { sellParts } from '@/stores/campaign/partSaleActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
@@ -67,28 +68,51 @@ function stock(
 beforeEach(() => {
   useCampaignPersistenceStore.getState().reset();
   resetCampaignStore();
-  campaignStore().getState().createCampaign('Stores', 'mercenary');
+  const id = campaignStore().getState().createCampaign('Stores', 'mercenary');
+  useCampaignRosterStore.getState().initRoster(id);
+  jest
+    .spyOn(useCampaignPersistenceStore.getState(), 'saveCampaign')
+    .mockResolvedValue({ status: 'saved' } as never);
 });
 
 afterEach(() => {
+  jest.restoreAllMocks();
   useCampaignPersistenceStore.getState().reset();
   resetCampaignStore();
 });
 
-it('pays the used price once and takes the parts from stores', () => {
+it('pays the used price once and takes the parts from stores', async () => {
   stock([lot('a', 1), lot('b', 3, { quality: 'F' })]);
   // Order price 40,000; half for standard quality, nine tenths for the best.
   expect(orderedPartPrice(live().options, 'Medium Laser', 1)).toBe(40_000);
-  expect(sellParts('medium-laser', 2)).toEqual({ applied: true });
+  expect(await sellParts('medium-laser', 2)).toEqual({ applied: true });
   expect(live().finances.balance.amount).toBe(56_000);
   expect(live().partsInventory).toEqual([lot('b', 2, { quality: 'F' })]);
   expect(live().finances.transactions).toEqual([
     expect.objectContaining({ description: 'Sold 2 Medium Laser' }),
   ]);
-  expect(sellParts('medium-laser', 2)).toEqual({ applied: true });
+  expect(await sellParts('medium-laser', 2)).toEqual({ applied: true });
   expect(live().finances.balance.amount).toBe(128_000);
-  expect(sellParts('medium-laser', 1)).toMatchObject({ applied: false });
+  expect(await sellParts('medium-laser', 1)).toMatchObject({ applied: false });
   expect(live().finances.transactions).toHaveLength(2);
+});
+
+it('takes a sale back when it cannot be saved', async () => {
+  stock([lot('a', 1)]);
+  const before = live();
+  jest
+    .spyOn(useCampaignPersistenceStore.getState(), 'saveCampaign')
+    .mockImplementation(async () =>
+      live() === before
+        ? ({ status: 'saved' } as never)
+        : { status: 'error', errorMessage: 'Refused' },
+    );
+  expect(await sellParts('medium-laser', 1)).toEqual({
+    applied: false,
+    reason: 'Refused',
+  });
+  expect(live().finances.balance.amount).toBe(0);
+  expect(live().partsInventory).toHaveLength(1);
 });
 
 it('never pays more than an order costs', () => {
@@ -113,27 +137,27 @@ it.each([
     1,
     /./,
   ],
-])('refuses %s', (_what, updates, quantity, reason) => {
+])('refuses %s', async (_what, updates, quantity, reason) => {
   stock([lot('a', 4)], updates);
   const before = live();
-  expect(sellParts('medium-laser', quantity)).toEqual({
+  expect(await sellParts('medium-laser', quantity)).toEqual({
     applied: false,
     reason: expect.stringMatching(reason),
   });
   expect(live()).toBe(before);
 });
 
-it('refuses parts that cost nothing to order', () => {
+it('refuses parts that cost nothing to order', async () => {
   stock([lot('a', 4)], {
     options: { ...live().options, payForRepairs: false },
   });
-  expect(sellParts('medium-laser', 1)).toMatchObject({
+  expect(await sellParts('medium-laser', 1)).toMatchObject({
     applied: false,
     reason: expect.stringMatching(/costs nothing/),
   });
 });
 
-it('shows the price before the sale and what repairs keep back', () => {
+it('shows the price before the sale and what repairs keep back', async () => {
   stock([lot('a', 4)], { repairQueue: [repair(1)] });
   function Stores(): React.ReactElement {
     const campaign = useStore(campaignStore(), (state) => state.campaign)!;
@@ -142,7 +166,7 @@ it('shows the price before the sale and what repairs keep back', () => {
         parts={storedParts(campaign)}
         priceOf={(id, n) => partSalePrice(campaign, id, n)}
         refusalFor={(id, n) => partSaleRefusal(campaign, id, n, false)}
-        onSell={sellParts}
+        onSell={(id, n) => void sellParts(id, n)}
       />
     );
   }
@@ -155,6 +179,7 @@ it('shows the price before the sale and what repairs keep back', () => {
   fireEvent.change(quantity, { target: { value: '3' } });
   expect(screen.getByText(/Sells for .*60,000/)).toBeInTheDocument();
   fireEvent.click(sell);
+  await screen.findByText(/In Stores: 1/);
   expect(live().finances.balance.amount).toBe(60_000);
   expect(screen.getByText(/In Stores: 1/)).toBeInTheDocument();
 });

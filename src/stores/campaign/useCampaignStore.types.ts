@@ -1,11 +1,12 @@
 import type { StateCreator, StoreApi } from 'zustand';
 
-import type { DayReport } from '@/lib/campaign/dayAdvancement';
+import type { DayReport } from '@/lib/campaign/dayReportTypes';
 import type { ICampaignCacheKey } from '@/lib/campaign/persistence/campaignCacheKey';
 import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
-import type { IStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
+import type { IStarmapTravelPreview } from '@/lib/starmap/starmapTravelTypes';
 import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICampaign, ICampaignOptions } from '@/types/campaign/Campaign';
+import type { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { CampaignType } from '@/types/campaign/CampaignType';
@@ -15,6 +16,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IGmTimeCascadeProjectedEffect } from '@/types/interventions';
 
 import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState';
+import type { ICampaignSaveOptions } from './useCampaignPersistenceStore';
 import type { ForcesStore } from './useForcesStore';
 import type { MissionsStore } from './useMissionsStore';
 
@@ -30,10 +32,16 @@ export interface CampaignCommitResult {
    * uncommitted result is a rejection the persistence layer has rolled back.
    */
   readonly recoverable?: boolean;
+  /** The server's code for a typed refusal. */
+  readonly refusalCode?: string;
+  /** Another write was first; the server's record is live now. */
+  readonly isConflict?: boolean;
 }
 
 /** What a new campaign is made with, apart from its in-game options. */
 export interface ICreateCampaignSetup {
+  /** The preset its options come from. */
+  readonly preset?: CampaignPreset;
   /** Stamped on `campaign.coopSession` at creation time. */
   readonly coopSession?: ICoopSession;
   /** A mercenary company when absent. */
@@ -145,9 +153,18 @@ export interface CampaignActions {
     campaign: ICampaign,
     pendingSource?: CampaignPendingOutcomeSource,
   ) => void;
-  saveCampaign: () => MaybePromise<CampaignCommitResult>;
-  advanceDay: () => MaybePromise<DayReport | null>;
-  advanceDays: (count: number) => MaybePromise<DayReport[] | null>;
+  saveCampaign: (
+    options?: ICampaignSaveOptions,
+  ) => MaybePromise<CampaignCommitResult>;
+  /**
+   * Days need the pilots' records. When these cannot be loaded nothing changes,
+   * unless the player chose `withoutPilotRecords` (useDayWarningGate asks).
+   */
+  advanceDay: (withoutPilotRecords?: boolean) => MaybePromise<DayReport | null>;
+  advanceDays: (
+    count: number,
+    withoutPilotRecords?: boolean,
+  ) => MaybePromise<DayReport[] | null>;
   /**
    * Play the time jump a game master accepted, as one commit of ordinary
    * days. Null once it stands, else why it was refused.
@@ -156,7 +173,10 @@ export interface CampaignActions {
     effect: IGmTimeCascadeProjectedEffect,
   ) => MaybePromise<string | null>;
   getCampaign: () => ICampaign | null;
-  updateCampaign: (updates: Partial<ICampaign>) => MaybePromise<void>;
+  /** A co-op campaign saves at once; a refused save is rolled back. */
+  updateCampaign: (
+    updates: Partial<ICampaign>,
+  ) => MaybePromise<CampaignCommitResult | void>;
   /**
    * Commit a roster change with the campaign changes that belong to it,
    * rolling back a refused save. `change` gives no roster to refuse.
@@ -175,24 +195,21 @@ export interface CampaignActions {
   getForcesStore: () => StoreApi<ForcesStore> | null;
   getMissionsStore: () => StoreApi<MissionsStore> | null;
   enqueueOutcome: (outcome: ICombatOutcome) => void;
-  dequeueOutcome: (matchId: string) => boolean;
   getPendingOutcomes: () => readonly ICombatOutcome[];
   reviewReady: (matchId: string) => boolean;
   getPendingOutcomeCount: () => number;
   getProcessedBattleIds: () => readonly string[];
   markBattleReviewed: (matchId: string) => void;
-  getReviewedAt: (matchId: string) => number | null;
   getOutcomeApplyErrors: () => Readonly<Record<string, string>>;
   retryOutcomeApplication: (matchId: string) => MaybePromise<boolean>;
   /**
-   * Append an activity log entry, evicting the oldest entry when the
+   * Append activity log entries in order and in one store write, which puts
+   * the whole campaign into browser storage. Evicts the oldest entry when the
    * cap (`ACTIVITY_LOG_MAX_ENTRIES`) would be exceeded. FIFO,
    * last-write-wins on id collisions
    * (`add-campaign-command-center` Wave 6.1.B, task 1.2).
    */
-  appendActivityLogEntry: (entry: IActivityLogEntry) => void;
-  /** Read the current activity log (newest last). */
-  getActivityLog: () => readonly IActivityLogEntry[];
+  appendActivityLogEntry: (...entries: IActivityLogEntry[]) => void;
   /**
    * Preview campaign travel to a different star system.
    *
@@ -208,7 +225,10 @@ export interface CampaignActions {
    * Advance Day does, and saves the whole journey once. Returns `false` on
    * blocked/no-op/invalid previews and when the journey was not saved.
    */
-  travelToSystem: (systemId: string) => MaybePromise<boolean>;
+  travelToSystem: (
+    systemId: string,
+    withoutPilotRecords?: boolean,
+  ) => MaybePromise<boolean>;
 }
 
 export type CampaignStore = CampaignState & CampaignActions;

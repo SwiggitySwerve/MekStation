@@ -8,9 +8,7 @@ import type { IAerospaceUnit, AerospaceMotionType } from './BaseUnitInterfaces';
 import type { UnitType } from './BattleMechInterfaces';
 import type { IUnitMountedEquipmentIdentity } from './MountedEquipmentInterfaces';
 
-// ============================================================================
 // Transporter/Bay Definitions
-// ============================================================================
 
 /**
  * Transporter bay type
@@ -64,9 +62,7 @@ export interface ICrewQuarters {
   readonly capacity: number;
 }
 
-// ============================================================================
 // Capital Ship Equipment
-// ============================================================================
 
 /**
  * Capital weapon arc
@@ -98,9 +94,7 @@ export interface ICapitalMountedEquipment extends IUnitMountedEquipmentIdentity 
   readonly linkedAmmoId?: string;
 }
 
-// ============================================================================
 // Crew Configuration
-// ============================================================================
 
 /**
  * Capital ship crew configuration
@@ -124,9 +118,7 @@ export interface ICapitalCrewConfiguration {
   readonly other: number;
 }
 
-// ============================================================================
 // DropShip Interface
-// ============================================================================
 
 /**
  * DropShip design type
@@ -178,9 +170,7 @@ export interface IDropShip extends IAerospaceUnit {
   readonly lifeBoats: number;
 }
 
-// ============================================================================
 // JumpShip Interface
-// ============================================================================
 
 /**
  * K-F Drive type
@@ -190,9 +180,7 @@ export enum KFDriveType {
   COMPACT = 'Compact',
 }
 
-// ============================================================================
 // WarShip Interface
-// ============================================================================
 
 /**
  * Gravity deck configuration
@@ -265,11 +253,3 @@ export interface IWarShip extends IAerospaceUnit {
   /** HPG class */
   readonly hpgClass?: string;
 }
-
-// ============================================================================
-// Space Station Interface
-// ============================================================================
-
-// ============================================================================
-// Type Guards
-// ============================================================================

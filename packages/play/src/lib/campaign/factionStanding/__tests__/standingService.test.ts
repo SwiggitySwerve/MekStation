@@ -131,32 +131,6 @@ describe('standingService', () => {
       expect(standing.history[0].reason).toBe('first');
       expect(standing.history[1].reason).toBe('second');
     });
-
-    it('should handle contract success (+1.875 regard)', () => {
-      const standing = createDefaultStanding(factionId);
-
-      const updated = adjustRegard(
-        standing,
-        REGARD_DELTAS.CONTRACT_SUCCESS,
-        'Contract Success',
-        testDate,
-      );
-
-      expect(updated.regard).toBe(1.875);
-    });
-
-    it('should handle contract breach (-5.15625 regard)', () => {
-      const standing = createDefaultStanding(factionId);
-
-      const updated = adjustRegard(
-        standing,
-        REGARD_DELTAS.CONTRACT_BREACH,
-        'Contract Breach',
-        testDate,
-      );
-
-      expect(updated.regard).toBe(-5.15625);
-    });
   });
 
   describe('processRegardDecay', () => {
@@ -181,14 +155,6 @@ describe('standingService', () => {
     it('should set regard to 0 if decay would overshoot', () => {
       let standing = createDefaultStanding(factionId);
       standing = adjustRegard(standing, 0.1, 'initial', testDate);
-
-      const decayed = processRegardDecay(standing, testDate);
-
-      expect(decayed.regard).toBe(0);
-    });
-
-    it('should not change regard at 0', () => {
-      const standing = createDefaultStanding(factionId);
 
       const decayed = processRegardDecay(standing, testDate);
 

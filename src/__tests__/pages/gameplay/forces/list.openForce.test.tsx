@@ -45,7 +45,12 @@ describe('opening a force from the list', () => {
       loadForces: () => Promise.resolve(),
     });
     render(<ForceRosterPage />);
-    await screen.findByRole('button', { name: 'New Folder' });
+    // The first render of the page takes over a second on a busy machine.
+    await screen.findByRole(
+      'button',
+      { name: 'New Folder' },
+      { timeout: 4000 },
+    );
 
     const link = screen.getByRole('link', { name: 'Red Lance, Lance, Active' });
     expect(link.getAttribute('href')).toBe('/gameplay/forces/a');

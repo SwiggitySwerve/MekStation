@@ -1,24 +1,13 @@
-import type { IUnitGameState } from '@/types/gameplay';
+import type { IAmmoConstructionData } from '@/types/gameplay/AmmoTypes';
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
   initializeAmmoState,
   consumeAmmo,
   hasAmmoForWeapon,
-  getFireableWeapons,
-  resolveAmmoExplosion,
-  getCASEProtection,
-  getHeatAmmoExplosionTN,
-  checkHeatAmmoExplosion,
-  selectRandomAmmoBin,
   getTotalAmmo,
-  getAmmoBinsAtLocation,
   findAvailableAmmoBin,
-  isEnergyWeapon,
   normalizeAmmoWeaponType,
-  type IAmmoConstructionData,
-  caseProtectionForLocation,
-  resolveBattleMechAmmoExplosionPilotDamage,
 } from '../ammoTracking';
 
 // =============================================================================
@@ -50,18 +39,6 @@ function makeConstructionData(
     ...overrides,
   };
 }
-
-function makeCaseUnit(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
-  return {
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    caseProtection: {},
-    ...overrides,
-  } as IUnitGameState;
-}
-
-const fixedDiceRoller = (value: number) => () => value;
 
 // =============================================================================
 // Task 6.3: Initialize Ammo State
@@ -360,23 +337,3 @@ describe('hasAmmoForWeapon', () => {
     expect(getTotalAmmo(ammoState, 'AC/20')).toBe(7);
   });
 });
-
-describe('getFireableWeapons', () => {
-  it('filters out weapons with no ammo', () => {
-    const ammoState = {
-      'bin-1': makeAmmoBin({ weaponType: 'AC/10', remainingRounds: 5 }),
-    };
-    const weapons = [
-      { weaponId: 'w1', weaponType: 'AC/10', isEnergy: false },
-      { weaponId: 'w2', weaponType: 'SRM 6', isEnergy: false },
-      { weaponId: 'w3', weaponType: 'Medium Laser', isEnergy: true },
-    ];
-
-    const fireable = getFireableWeapons(ammoState, weapons);
-    expect(fireable).toEqual(['w1', 'w3']);
-  });
-});
-
-// =============================================================================
-// Task 6.6: Ammo Explosion
-// =============================================================================

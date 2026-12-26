@@ -3,7 +3,7 @@
  *
  * Wraps a serialized campaign body in a `SerializedCampaign` envelope —
  * stamping the schema version, ids, save timestamp, origin device, and
- * the monotonic write `version` used for conflict detection (design D5).
+ * the monotonic write `version` used for conflict detection.
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -62,7 +62,7 @@ export function buildSerializedCampaign(
 }
 
 /**
- * Project a stored envelope to the list summary (design D7). Includes
+ * Project a stored envelope to the list summary. Includes
  * stored authority so list UI can state source vs replica without
  * inferring from connection state.
  */

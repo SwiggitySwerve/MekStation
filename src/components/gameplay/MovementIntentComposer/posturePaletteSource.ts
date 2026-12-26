@@ -16,7 +16,10 @@
  * shrinks the placeable-hex set on its own.
  */
 
-import { MovementPostureCommands } from '@/components/gameplay/TacticalActionDock/commands/movementPostureCommands';
+import {
+  MovementPostureCommands,
+  turnWhileProneAvailability,
+} from '@/components/gameplay/TacticalActionDock/commands/movementPostureCommands';
 import { MovementTraversalCommands } from '@/components/gameplay/TacticalActionDock/commands/movementTraversalCommands';
 import {
   type CommandAvailability,
@@ -42,14 +45,14 @@ interface HullDownUnitState {
 }
 
 /**
- * Static descriptor binding a `PostureActionType` to the dock command that owns
- * its legality predicate and to the movement-system cost function that owns its
- * MP. Keeping the palette bound to the dock commands means posture legality has
+ * Static descriptor binding a `PostureActionType` to the legality predicate of
+ * its dock command (Turn While Prone has the predicate and no dock button) and
+ * to the movement-system cost function that owns its MP. Keeping the palette bound to the dock commands means posture legality has
  * exactly one authority; labels and keys come from `tacticalShortcuts`.
  */
 interface IPostureDescriptor {
   readonly action: PostureActionType;
-  readonly commandId: string;
+  readonly availability: ITacticalCommand['availability'] | undefined;
   /** Rules-derived MP cost for the action given capability + unit state. */
   readonly cost: (
     capability: IMovementCapability | null,
@@ -59,48 +62,56 @@ interface IPostureDescriptor {
 
 const POSTURE_DESCRIPTORS: readonly IPostureDescriptor[] = [
   {
+    action: 'TURN_PRONE',
+    availability: turnWhileProneAvailability,
+    // The turn is charged by the hexsides of the facing picked next.
+    cost: () => 0,
+  },
+  {
     action: 'STAND_UP',
-    commandId: 'movement.stand',
+    availability: commandAvailability('movement.stand'),
     cost: (capability) =>
       capability ? getStandingCost(capability, 'normal') : 0,
   },
   {
     action: 'CAREFUL_STAND',
-    commandId: 'movement.carefulStand',
+    availability: commandAvailability('movement.carefulStand'),
     cost: (capability) =>
       capability ? getStandingCost(capability, 'careful') : 0,
   },
   {
     action: 'HULL_DOWN',
-    commandId: 'movement.hullDown',
+    availability: commandAvailability('movement.hullDown'),
     cost: (capability, unit) =>
       capability ? getHullDownEntryCost(unit, capability) : 0,
   },
   {
     action: 'GO_PRONE',
-    commandId: 'movement.goProne',
+    availability: commandAvailability('movement.goProne'),
     // Go Prone from hull-down is a posture flip with no MP charge in the
     // movement-system rules the go-prone command encodes.
     cost: () => 0,
   },
   {
     action: 'EVADE',
-    commandId: 'movement.evade',
+    availability: commandAvailability('movement.evade'),
     // Evade has no path MP — the run/evade budget is what the resolver charges.
     cost: () => 0,
   },
 ];
 
-function findCommand(commandId: string): ITacticalCommand | undefined {
+function commandAvailability(
+  commandId: string,
+): ITacticalCommand['availability'] | undefined {
   return (
     MovementPostureCommands.find((command) => command.id === commandId) ??
     MovementTraversalCommands.find((command) => command.id === commandId)
-  );
+  )?.availability;
 }
 
 /**
  * Build the posture palette entries for the unit's current state. An entry is
- * `offered: false` (skipped) when its command is unavailable for a *state*
+ * skipped when its command is unavailable for a *state*
  * reason (not a transient budget reason). Offered entries are `disabled` when
  * Live Intersection finds their `mpCost` exceeds every remaining budget
  * (`bestRemainingMp`), OR when the command is unavailable for a reason that is
@@ -125,9 +136,8 @@ export function buildPosturePaletteEntries({
 
   const entries: IPosturePaletteEntry[] = [];
   for (const descriptor of POSTURE_DESCRIPTORS) {
-    const command = findCommand(descriptor.commandId);
-    if (!command) continue;
-    const availability = command.availability(commandContext);
+    if (!descriptor.availability) continue;
+    const availability = descriptor.availability(commandContext);
     const classification = classifyPostureAvailability(availability);
     // Not offered: illegal for the unit's current state.
     if (classification === 'illegal') continue;
@@ -149,7 +159,6 @@ export function buildPosturePaletteEntries({
       label: shortcut.label,
       hotkey: shortcut.key,
       mpCost,
-      offered: true,
       disabled,
       disabledReason,
     });

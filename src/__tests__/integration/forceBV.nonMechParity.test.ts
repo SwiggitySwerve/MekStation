@@ -96,8 +96,8 @@ describe('canonical force BV for every non-Mek family', () => {
       totalTonnage: 4507,
       unitCount: 4,
       heatDissipation: 124,
-      // Of the squad and the platoon; the other two have no battle model.
-      weaponDamagePerTurnPotential: 15,
+      // All but the capital ship, which has no battle model.
+      weaponDamagePerTurnPotential: 25,
     });
     expect(summary.warnings.filter((w) => w.includes('damage'))).toHaveLength(
       1,
@@ -105,11 +105,9 @@ describe('canonical force BV for every non-Mek family', () => {
     expect((await buildForceSummaryInput(args)).units[3].designation).toBe(
       'AA Jump Infantry 292nd League Regulars',
     );
-    for (const id of [cases[1][0], cases[2][0]]) {
-      expect(() => adaptUnitFromData(preloadedUnits.get(id)!)).toThrow(
-        'Unsupported combat unit family',
-      );
-    }
+    expect(() => adaptUnitFromData(preloadedUnits.get(cases[2][0])!)).toThrow(
+      'Unsupported combat unit family',
+    );
   });
 
   it.each(cases)(

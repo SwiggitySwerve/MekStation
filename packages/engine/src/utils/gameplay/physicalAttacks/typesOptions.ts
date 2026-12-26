@@ -8,7 +8,7 @@ import type {
   IPhysicalDamageResult,
   IPhysicalToHitResult,
   PhysicalAttackInvalidReason,
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
   PhysicalTargetObjectType,
 } from './types';
@@ -35,6 +35,8 @@ export interface IChooseBestPhysicalAttackOptions {
   attackerStuck?: boolean;
   attackerUnitType?: string;
   targetUnitType?: string;
+  /** A charge's damage to its own maker grows with it. */
+  targetTonnage?: number;
   targetDistance?: number;
   targetIsSwarming?: boolean;
   targetIsSwarmingInfantryOnAttacker?: boolean;
@@ -86,6 +88,8 @@ export interface IChooseBestPhysicalAttackOptions {
   attackerIsGrappleAttacker?: boolean;
   targetIsGrappleAttacker?: boolean;
   attackerChainWhipGrappled?: boolean;
+  attackerChainWhipArm?: 'left' | 'right';
+  targetChainWhipGrappled?: boolean;
   leftArmAesFunctional?: boolean;
   rightArmAesFunctional?: boolean;
   attackerWeightClass?: number;
@@ -113,10 +117,9 @@ export interface IPhysicalAttackUnitStatePair {
 }
 
 /**
- * Per `add-physical-attack-phase-ui` task 3.2 + `physical-attack-system`
- * delta "Self-Risk Summary in Options": attacker-side consequences
- * surfaced in the forecast modal. Kept deliberately thin so the UI can
- * render it without importing rule engine internals.
+ * `physical-attack-system` "Self-Risk Summary in Options": attacker-side
+ * consequences surfaced in the forecast modal. Kept deliberately thin so the UI
+ * can render it without importing rule engine internals.
  */
 export interface IPhysicalAttackSelfRisk {
   /**
@@ -142,18 +145,19 @@ export interface IPhysicalAttackSelfRisk {
 }
 
 /**
- * Per `add-physical-attack-phase-ui` task 3.1-3.3 + `physical-attack-system`
- * delta ADDED requirement "UI-Facing Eligibility Projection": one row
- * per eligible physical attack surfaced to the sub-panel. The UI renders
- * both eligible options (empty `restrictionsFailed`) and ineligible
- * options (non-empty `restrictionsFailed`) so restriction copy lives on
- * the engine side, not the client.
+ * `physical-attack-system` requirement "UI-Facing Eligibility Projection":
+ * one row per eligible physical attack surfaced to the sub-panel. The UI
+ * renders both eligible options (empty `restrictionsFailed`) and ineligible
+ * options (non-empty `restrictionsFailed`) so restriction copy lives on the
+ * engine side, not the client.
  */
 export interface IPhysicalAttackOption {
   /** Attack type (punch / kick / charge / dfa / push / hatchet / ...). */
   readonly attackType: PhysicalAttackType;
   /** Limb for punches / kicks; undefined for whole-body attacks. */
-  readonly limb?: PhysicalAttackLimb;
+  readonly limb?: PhysicalOrderLimb;
+  /** The row of each arm, when one punch order uses both. */
+  readonly arms?: readonly IPhysicalAttackOption[];
   /**
    * Full to-hit breakdown. `allowed: false` when the attack type is
    * eligible only for restriction-adjacent reasons (the UI still shows

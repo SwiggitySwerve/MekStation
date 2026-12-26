@@ -61,30 +61,28 @@ export const BIOWARE_SPAS: readonly ISPADefinition[] = [
   }),
   bioware({
     id: 'pl_glider',
-    missingSystem: 'infantry',
     displayName: 'Prosthetic Wings, Glider',
-    description: 'Parafoil glide capability for infantry.',
+    description:
+      'Infantry: the platoon may drop any number of levels. No use in a trace atmosphere or a vacuum.',
     pipelines: ['movement'],
   }),
   bioware({
     id: 'pl_flight',
-    missingSystem: 'infantry',
     displayName: 'Prosthetic Wings, Powered Flight',
-    description: 'Limited VTOL flight capability.',
+    description:
+      'Infantry: the platoon flies on 2 MP, 1 with support weapons, in place of its own movement. No use in a trace atmosphere or a vacuum.',
     pipelines: ['movement'],
   }),
   bioware({
     id: 'cyber_imp_audio',
-    missingSystem: 'infantry',
     displayName: 'Sensory Implant: Enhanced Audio',
-    description: 'Functions as a 2-hex active probe for infantry detection.',
+    description: 'Infantry: the platoon has an active probe of 2 hexes.',
     pipelines: ['sensors'],
   }),
   bioware({
     id: 'cyber_imp_visual',
-    missingSystem: 'infantry',
     displayName: 'Sensory Implant: IR/EM Optical',
-    description: 'Functions as a 2-hex active probe and ignores smoke.',
+    description: 'Infantry: the platoon has an active probe of 2 hexes.',
     pipelines: ['sensors'],
   }),
   bioware({
@@ -108,7 +106,8 @@ export const BIOWARE_SPAS: readonly ISPADefinition[] = [
   bioware({
     id: 'comm_implant',
     displayName: 'Cybernetic Comm Implant',
-    description: '-1 LRM spotting; -1 mine spotting.',
+    description:
+      'As a spotter, 1 less on the roll of indirect LRM fire. Infantry with it sets mines off on a roll 1 higher.',
     pipelines: ['to-hit'],
   }),
   bioware({
@@ -169,9 +168,9 @@ export const BIOWARE_SPAS: readonly ISPADefinition[] = [
   }),
   bioware({
     id: 'suicide_implants',
-    missingSystem: 'infantry',
     displayName: 'Explosive Suicide Implants',
-    description: 'Self-destruct on capture. Not simulated in combat.',
+    description:
+      'A weapon phase order to detonate: any number of troopers, or a crew with its unit. Enemies in its hex are also hurt by every trooper a platoon loses.',
     pipelines: ['special'],
   }),
 ];

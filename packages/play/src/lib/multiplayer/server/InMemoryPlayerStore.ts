@@ -74,23 +74,9 @@ export class InMemoryPlayerStore implements IPlayerStore {
   getProfile = async (playerId: string): Promise<IPlayerProfile | null> => {
     return this.profiles.get(playerId) ?? null;
   };
-
-  // ---------------------------------------------------------------------------
-  // Test/observability helpers — not part of the IPlayerStore contract.
-  // ---------------------------------------------------------------------------
-
-  size = (): number => {
-    return this.profiles.size;
-  };
-
-  _reset = (): void => {
-    this.profiles.clear();
-  };
 }
 
-// =============================================================================
 // Singleton accessor (mirrors InMemoryMatchStore)
-// =============================================================================
 
 const PLAYER_STORE_SINGLETON_KEY = Symbol.for(
   'mekstation.multiplayer.playerStore',

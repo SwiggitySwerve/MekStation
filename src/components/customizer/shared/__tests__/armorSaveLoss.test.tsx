@@ -85,13 +85,29 @@ afterEach(() => {
 });
 
 const cases = [
-  ['HEAVY_INDUSTRIAL', '2-star-league/advanced/Copper CPK-19 SecurityMech'],
-  ['PRIMITIVE', '1-age-of-war/experimental/Gladiator GLD-1R'],
-  ['INDUSTRIAL', '1-age-of-war/advanced/DemolitionMech WI-DM'],
-  ['IMPACT_RESISTANT', '6-dark-age/experimental/Storm Raider STM-R4'],
-  ['PATCHWORK', '4-clan-invasion/standard/Zeus-X ZEU-X'],
-  ['HEAT_DISSIPATING', '6-dark-age/experimental/Striker STC-2L'],
-  ['ANTI_PENETRATIVE_ABLATION', '6-dark-age/experimental/Nyx NX-110'],
+  [
+    'HEAVY_INDUSTRIAL',
+    'Heavy Industrial',
+    '2-star-league/advanced/Copper CPK-19 SecurityMech',
+  ],
+  ['PRIMITIVE', 'Primitive', '1-age-of-war/experimental/Gladiator GLD-1R'],
+  ['INDUSTRIAL', 'Industrial', '1-age-of-war/advanced/DemolitionMech WI-DM'],
+  [
+    'IMPACT_RESISTANT',
+    'Impact-Resistant',
+    '6-dark-age/experimental/Storm Raider STM-R4',
+  ],
+  ['PATCHWORK', 'Patchwork', '4-clan-invasion/standard/Zeus-X ZEU-X'],
+  [
+    'HEAT_DISSIPATING',
+    'Heat-Dissipating',
+    '6-dark-age/experimental/Striker STC-2L',
+  ],
+  [
+    'ANTI_PENETRATIVE_ABLATION',
+    'Anti-Penetrative Ablation',
+    '6-dark-age/experimental/Nyx NX-110',
+  ],
 ] as const;
 
 function open(file: string, sourceOnlyDraft = false) {
@@ -168,7 +184,7 @@ function openSource(
 
 it.each(cases)(
   'explains the editor fallback and preserves %s armor without a loss prompt',
-  async (type, file) => {
+  async (type, name, file) => {
     const { store, source, onSave, openSaveDialog } = open(file);
     const before = store.getState();
     expect(source.armor?.type).toBe(type);
@@ -188,7 +204,7 @@ it.each(cases)(
     expect(warnings).toHaveLength(1);
     for (const warning of warnings) {
       expect(warning).toHaveTextContent(
-        `The editor shows Standard armor. Saving keeps ${type} unless you change the armor type.`,
+        `The editor shows Standard armor. Saving keeps ${name} armor unless you change the armor type.`,
       );
       expect(warning).toHaveTextContent(
         'Displayed weight and BV may differ from the original.',
@@ -200,14 +216,14 @@ it.each(cases)(
           .getAllByRole('listitem')
           .map((item) => item.textContent),
       ).toEqual([
-        'Left Arm: REACTIVE',
-        'Right Arm: REACTIVE',
-        'Left Torso: STANDARD',
-        'Right Torso: STANDARD',
-        'Center Torso: STANDARD',
-        'Head: STANDARD',
-        'Left Leg: REACTIVE',
-        'Right Leg: REACTIVE',
+        'Left Arm: Reactive',
+        'Right Arm: Reactive',
+        'Left Torso: Standard',
+        'Right Torso: Standard',
+        'Center Torso: Standard',
+        'Head: Standard',
+        'Left Leg: Reactive',
+        'Right Leg: Reactive',
       ]);
     }
     if (type === 'PRIMITIVE') {
@@ -295,7 +311,7 @@ it('Striker STC-2L distinguishes the armor warning from its six preserved marker
     });
     expect(
       within(armor).getByText(
-        'The editor shows Standard armor. Saving keeps HEAT_DISSIPATING unless you change the armor type.',
+        'The editor shows Standard armor. Saving keeps Heat-Dissipating armor unless you change the armor type.',
         { exact: true },
       ),
     ).toBeVisible();
@@ -304,7 +320,7 @@ it('Striker STC-2L distinguishes the armor warning from its six preserved marker
     ).toBeNull();
   }
   const markers = screen.getByRole('note', {
-    name: 'Source placements kept read-only',
+    name: 'Slots kept from the original file',
   });
   expect(within(markers).getAllByRole('listitem')).toHaveLength(6);
   expect(screen.queryByRole('dialog')).toBeNull();
@@ -415,7 +431,7 @@ it.each([['Heavy Industrial', 'HEAVY_INDUSTRIAL']] as const)(
     expect(
       screen.getByRole('note', { name: 'Source armor kept read-only' }),
     ).toHaveTextContent(
-      `The editor shows Standard armor. Saving keeps ${type} unless you change the armor type.`,
+      `The editor shows Standard armor. Saving keeps ${mtfArmor} armor unless you change the armor type.`,
     );
     expect(onSave).not.toHaveBeenCalled();
     openSaveDialog();

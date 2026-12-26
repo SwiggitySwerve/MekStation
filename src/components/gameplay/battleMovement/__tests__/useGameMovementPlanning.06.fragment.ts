@@ -1,41 +1,8 @@
 import * as H from '../useGameMovementPlanning.test-helpers';
 
-const {
-  Facing,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  LockState,
-  MovementType,
-  act,
-  appendHoveredMovementProjection,
-  beforeEach,
-  buildMovementLegendState,
-  buildMovementModeSeedPlan,
-  buildMovementModeSeedPlanFromCommandPayload,
-  buildMovementPlan,
-  buildMovementPlanningHookFixture,
-  canProjectMovementForSelectedUnit,
-  createHexGrid,
-  describe,
-  expect,
-  getEffectiveMovementMps,
-  getPlannedMovementForSelectedUnit,
-  it,
-  mergeJumpMovementRangeHexes,
-  mergeRunMovementRangeHexes,
-  movementPathFromRangeHex,
-  movementTypeFromCommandPayload,
-  movementTypeFromLegendSelection,
-  renderHook,
-  useGameMovementPlanning,
-  useGameplayStore,
-} = H;
+const { MovementType, describe, expect, it, mergeRunMovementRangeHexes } = H;
 
-type IGameSession = H.IGameSession;
-type IMovementCapability = H.IMovementCapability;
 type IMovementRangeHex = H.IMovementRangeHex;
-type InteractiveSession = H.InteractiveSession;
 describe('mergeRunMovementRangeHexes', () => {
   const runRangeHex: IMovementRangeHex = {
     hex: { q: 2, r: 0 },
@@ -129,6 +96,26 @@ describe('mergeRunMovementRangeHexes', () => {
         blockedReason: 'Elevation change exceeds movement mode limit',
         movementInvalidReason: 'InvalidPath',
       }),
+    ]);
+  });
+
+  it('keeps the automatic landing consequence on every merged option', () => {
+    const landing = {
+      automaticLandingRequired: true,
+      automaticLandingReason: 'WiGE moved fewer than 5 hexes.',
+      automaticLandingMode: 'wige' as const,
+      automaticLandingDistance: 2,
+      automaticLandingMinimumDistance: 5,
+    };
+
+    const merged = mergeRunMovementRangeHexes(
+      [{ ...runRangeHex, ...landing }],
+      [{ ...walkRangeHex, ...landing }],
+    );
+
+    expect(merged[0].movementModeOptions).toEqual([
+      expect.objectContaining({ movementType: MovementType.Run, ...landing }),
+      expect.objectContaining({ movementType: MovementType.Walk, ...landing }),
     ]);
   });
 });

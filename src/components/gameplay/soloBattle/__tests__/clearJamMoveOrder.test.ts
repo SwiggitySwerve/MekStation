@@ -5,12 +5,12 @@
 import { catalogBattle } from '@/engine/__tests__/catalogBattle';
 import { GamePhase, MovementType } from '@/types/gameplay';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
+import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
 import { MovementTraversalCommands } from '../../TacticalActionDock/commands/movementTraversalCommands';
 import {
   previewMoveOrder,
   reachableDestinations,
-  soloBattleGrid,
 } from '../soloBattleBoard.model';
 
 const ARGUS = 'battlemechs/4-clan-invasion/advanced/Argus AGS-4D';
@@ -39,7 +39,7 @@ it('offers a unit clearing a jam a walk, and refuses a run in plain words', () =
       to,
       unit.facing,
       type,
-      soloBattleGrid(session),
+      createRecoveredGridFromSession(session),
       true,
     );
 
@@ -51,7 +51,7 @@ it('offers a unit clearing a jam a walk, and refuses a run in plain words', () =
       capabilities,
       'attacker',
       MovementType.Run,
-      soloBattleGrid(session),
+      createRecoveredGridFromSession(session),
     ),
   ).toEqual([]);
 

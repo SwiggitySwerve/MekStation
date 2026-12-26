@@ -36,12 +36,15 @@ import {
   pilotMovementFacts,
 } from './costContext';
 import { buildMovementEventPath } from './eventPath';
-import { lateralShiftMpSurcharge } from './eventPathDecomposition';
 import { groundTurnRulesForUnit } from './groundTurnRules';
 import { clearingJamMoveRefusal } from './jamClearingMove';
-import { lateralShiftUnitContextForUnit } from './lateralShift';
+import {
+  lateralShiftUnitContextForUnit,
+  resolveSingleForwardLateralShiftSurcharge,
+} from './lateralShift';
 import { moveGears } from './mixedMove';
 import { validateMixedMovement } from './mixedMoveValidation';
+import { validateProneTurn } from './proneTurn';
 import { projectMovementRangeHexForDestination } from './reachableDestination';
 import { resolveRuntimeMovementCapability } from './runtimeCapability';
 import { sprintBlockedReason } from './sprint';
@@ -61,6 +64,8 @@ export interface ICommittedMovementValidationInput {
   /** Path indexes entered backwards, for a move that mixes the two. */
   readonly backwardHexes?: readonly number[];
   readonly standUpMode?: StandUpMode;
+  /** A prone unit turns in its hex and does not get up (`proneTurn.ts`). */
+  readonly stayProne?: boolean;
   /**
    * True when the unit already completed a standalone successful stand-up
    * (`UnitStood`) in the current Movement phase and has not yet consumed it.
@@ -106,6 +111,7 @@ export function validateCommittedMovement(
   input: ICommittedMovementValidationInput,
 ): CommittedMovementValidationResult {
   const from = input.unit.position;
+  if (input.stayProne) return validateProneTurn(input);
   if (input.backwardHexes?.length) return validateGearedMovement(input);
   if (input.backward && !hexEquals(from, input.to)) {
     const capability = input.capability
@@ -163,6 +169,7 @@ export function validateCommittedMovement(
     const details = sprintBlockedReason(
       context.movementCapability,
       input.optionalRules,
+      context.stoodEarlierInPhase,
     );
     if (details) return { valid: false, reason: 'InvalidDestination', details };
   }
@@ -199,7 +206,7 @@ export function validateCommittedMovement(
   );
   const movementContext = committedMovementCostContext(input, context);
   const lateralShiftQualifies =
-    lateralShiftMpSurcharge({
+    resolveSingleForwardLateralShiftSurcharge({
       from,
       to: input.to,
       fromFacing: input.unit.facing,
@@ -439,26 +446,18 @@ function resolveAcceptedCommittedPath(input: {
     path: plannedPath!,
   });
 
-  if (
-    plannedResult.kind === 'accepted' &&
-    (projectionResult.kind === 'rejected' ||
-      (plannedResult.mpCost ?? Infinity) <
-        (projectionResult.mpCost ?? Infinity))
-  ) {
+  if (projectionResult.kind === 'accepted') {
+    return plannedResult.kind === 'accepted' &&
+      (plannedResult.mpCost ?? Infinity) < (projectionResult.mpCost ?? Infinity)
+      ? plannedResult
+      : projectionResult;
+  }
+  if (plannedResult.kind === 'accepted') {
     return plannedResult;
   }
-  if (projectionResult.kind === 'accepted') {
-    return projectionResult;
-  }
-  if (
-    plannedResult.kind === 'rejected' &&
-    projectionResult.kind === 'rejected'
-  ) {
-    const plannedCost = plannedResult.result.mpCost ?? Infinity;
-    const projectionCost = projectionResult.result.mpCost ?? Infinity;
-    return plannedCost < projectionCost ? plannedResult : projectionResult;
-  }
-  return projectionResult;
+  const plannedCost = plannedResult.result.mpCost ?? Infinity;
+  const projectionCost = projectionResult.result.mpCost ?? Infinity;
+  return plannedCost < projectionCost ? plannedResult : projectionResult;
 }
 
 function validateCandidateCommittedPath(input: {
@@ -468,13 +467,27 @@ function validateCandidateCommittedPath(input: {
   readonly context: ICommittedMovementContext;
   readonly heatGenerated: number;
 }): AcceptedCommittedPathResolution {
-  const pathValidation = validateOptionalCommittedPath(input);
-  if (pathValidation?.valid === false) {
-    return { kind: 'rejected', result: pathValidation };
+  const pathValidation = validateCommittedSuppliedPath({
+    input: input.input,
+    path: input.path,
+    from: input.from,
+    context: input.context,
+  });
+  if (!pathValidation.valid) {
+    return {
+      kind: 'rejected',
+      result: {
+        valid: false,
+        reason: pathValidation.reason,
+        details: pathValidation.details,
+        mpCost: pathValidation.mpCost,
+        heatGenerated: input.heatGenerated,
+      },
+    };
   }
   return {
     kind: 'accepted',
-    mpCost: pathValidation?.mpCost,
+    mpCost: pathValidation.mpCost,
     path: input.path,
   };
 }
@@ -555,32 +568,6 @@ function validateCommittedSuppliedPath(input: {
       input.context.movementCapability,
     ),
   });
-}
-
-function validateOptionalCommittedPath(input: {
-  readonly input: ICommittedMovementValidationInput;
-  readonly path: readonly IHexCoordinate[] | undefined;
-  readonly from: IHexCoordinate;
-  readonly context: ICommittedMovementContext;
-  readonly heatGenerated: number;
-}): ISuppliedMovementPathValidation | null {
-  if (input.path === undefined) return null;
-
-  const pathValidation = validateCommittedSuppliedPath({
-    input: input.input,
-    path: input.path,
-    from: input.from,
-    context: input.context,
-  });
-  if (pathValidation.valid) return pathValidation;
-
-  return {
-    valid: false,
-    reason: pathValidation.reason,
-    details: pathValidation.details,
-    mpCost: pathValidation.mpCost,
-    heatGenerated: input.heatGenerated,
-  };
 }
 
 function resolveValidatorRejection(input: {

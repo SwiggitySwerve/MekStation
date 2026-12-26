@@ -122,6 +122,12 @@ export interface IMechFrameFacts {
   readonly legs: readonly ILegGear[];
   /** The two arms; empty for a configuration without arms. */
   readonly arms: readonly IArmGear[];
+  /** MASC; a supercharger does not count. */
+  readonly masc: boolean;
+  /** Each kind of advanced myomer once, by its display name. */
+  readonly myomers: readonly string[];
+  /** What MegaMek refuses in this FrankenMek (`frankenMekFaults`). */
+  readonly frankenFaults: readonly string[];
 }
 
 /** One arm's optional actuators and the gear mounted in it. */
@@ -135,9 +141,6 @@ export interface IArmGear {
   }[];
 }
 
-/**
- * Single armor location entry with current and max values
- */
 export interface ICriticalSlotIssue {
   readonly instanceId: string;
   readonly location?: string;
@@ -145,6 +148,7 @@ export interface ICriticalSlotIssue {
   readonly severity: UnitValidationSeverity;
 }
 
+/** Single armor location entry with current and max values */
 export interface IArmorLocationEntry {
   readonly current: number;
   readonly max: number;
@@ -214,14 +218,6 @@ export interface IUnitValidationOptions extends IValidationOptions {
   readonly campaignPartLimits?: readonly string[];
   /** Maximum rules level allowed */
   readonly rulesLevelFilter?: RulesLevel;
-  /** Skip specific rule IDs */
-  readonly skipRules?: string[];
-  /** Maximum errors before stopping */
-  readonly maxErrors?: number;
-  /** Include only specific categories */
-  readonly categories?: ValidationCategory[];
-  /** Include only specific unit categories */
-  readonly unitCategories?: UnitCategory[];
 }
 
 /**
@@ -240,12 +236,6 @@ export interface IUnitValidationRule {
   readonly priority: number;
   /** Which unit types this rule applies to, or 'ALL' for universal */
   readonly applicableUnitTypes: readonly UnitType[] | 'ALL';
-  /** ID of rule this overrides (if any) */
-  readonly overrides?: string;
-  /** ID of rule this extends (if any) */
-  readonly extends?: string;
-  /** Whether the rule is currently enabled */
-  readonly isEnabled: boolean;
 
   /** Execute the validation */
   validate(context: IUnitValidationContext): IUnitValidationRuleResult;
@@ -338,8 +328,6 @@ export interface IUnitValidationRuleDefinition {
   readonly category: ValidationCategory;
   readonly priority?: number;
   readonly applicableUnitTypes?: readonly UnitType[] | 'ALL';
-  readonly overrides?: string;
-  readonly extends?: string;
   readonly validate: (
     context: IUnitValidationContext,
   ) => IUnitValidationRuleResult;
@@ -368,7 +356,7 @@ export interface IUnitValidationRegistry {
   /** Unregister a rule by ID */
   unregister(ruleId: string): void;
 
-  /** Get all rules applicable to a unit type (resolved with inheritance) */
+  /** Get all rules applicable to a unit type, in execution order */
   getRulesForUnitType(unitType: UnitType): readonly IUnitValidationRule[];
 
   /** Get a specific rule by ID */
@@ -383,50 +371,11 @@ export interface IUnitValidationRegistry {
   /** Get unit-type-specific rules */
   getUnitTypeRules(unitType: UnitType): readonly IUnitValidationRule[];
 
-  /** Enable a rule */
-  enableRule(ruleId: string): void;
-
-  /** Disable a rule */
-  disableRule(ruleId: string): void;
-
   /** Clear all rules */
   clear(): void;
 
   /** Clear cached rule sets */
   clearCache(): void;
-}
-
-/**
- * Unit validation orchestrator interface
- */
-export interface IUnitValidationOrchestrator {
-  /** Validate a unit with full rule set */
-  validate(
-    unit: IValidatableUnit,
-    options?: IUnitValidationOptions,
-  ): IUnitValidationResult;
-
-  /** Validate using only rules from a specific category */
-  validateCategory(
-    unit: IValidatableUnit,
-    category: ValidationCategory,
-  ): IUnitValidationResult;
-
-  /** Validate using only rules from a specific unit category */
-  validateUnitCategory(
-    unit: IValidatableUnit,
-    unitCategory: UnitCategory,
-  ): IUnitValidationResult;
-
-  /** Run a specific rule */
-  validateRule(
-    unit: IValidatableUnit,
-    ruleId: string,
-    options?: IUnitValidationOptions,
-  ): IUnitValidationRuleResult | null;
-
-  /** Get the registry */
-  getRegistry(): IUnitValidationRegistry;
 }
 
 /**
@@ -480,22 +429,4 @@ export function createUnitValidationRuleResult(
     infos,
     executionTime,
   };
-}
-
-/**
- * Helper to create a passing rule result
- */
-export function createPassingResult(
-  ruleId: string,
-  ruleName: string,
-  executionTime: number = 0,
-): IUnitValidationRuleResult {
-  return createUnitValidationRuleResult(
-    ruleId,
-    ruleName,
-    [],
-    [],
-    [],
-    executionTime,
-  );
 }

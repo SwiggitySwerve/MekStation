@@ -12,14 +12,13 @@ import {
   getEquipmentDependencyRevision,
   getLowerMappingsCache,
   getNameMappingsCache,
+  getOrBuildLowerMappings,
   initializeCatalog,
   loadAmmunitionCatalog,
   loadEquipmentCatalog,
   loadNameMappings,
   resetCatalogCache,
-  setLowerMappingsCache,
 } from '../catalogLoader';
-import { getOrBuildLowerMappings } from '../normalization';
 
 function makeEntry(
   id: string,
@@ -159,7 +158,7 @@ describe('catalogLoader single passive equipment dependency revision owner', () 
     delete mappings['Probe Alias'];
     expectBump();
 
-    // Lower alias map .set / .delete / .clear / custom replacement / null clear
+    // Lower alias map .set / .delete / .clear
     getOrBuildLowerMappings(mappings);
     expect(getEquipmentDependencyRevision()).toBe(prev);
 
@@ -171,12 +170,6 @@ describe('catalogLoader single passive equipment dependency revision owner', () 
     expectBump();
 
     lower.clear();
-    expectBump();
-
-    setLowerMappingsCache(new Map([['custom-lower', 'medium-laser']]));
-    expectBump();
-
-    setLowerMappingsCache(null);
     expectBump();
 
     // initializeCatalog()
@@ -198,12 +191,8 @@ describe('catalogLoader single passive equipment dependency revision owner', () 
     const callerMappings: Record<string, string> = {
       CallerLaser: 'caller-laser',
     };
-    const callerLowerMap = new Map<string, string>([
-      ['callerlaser', 'caller-laser'],
-    ]);
 
     initializeCatalog([callerEntry], callerMappings, []);
-    setLowerMappingsCache(callerLowerMap);
 
     // Caller-owned objects must remain untouched and unfrozen.
     expect(Object.isFrozen(callerEntry)).toBe(false);
@@ -215,7 +204,6 @@ describe('catalogLoader single passive equipment dependency revision owner', () 
     callerEntry.battleValue = 9999;
     callerSpecial.push('caller-only');
     callerMappings.Extra = 'caller-laser';
-    callerLowerMap.set('extra', 'caller-laser');
 
     // Catalog-stored snapshots are isolated from caller's external mutations.
     const stored = loadEquipmentCatalog().get('caller-laser')!;
@@ -228,7 +216,6 @@ describe('catalogLoader single passive equipment dependency revision owner', () 
       (stored.special as string[]).push('illegal-mutation');
     }).toThrow(TypeError);
     expect(loadNameMappings().Extra).toBeUndefined();
-    expect(getLowerMappingsCache()?.has('extra')).toBe(false);
 
     // Replacing a readonly field on the stored entry works, freezes a copy, and bumps revision.
     const revBefore = getEquipmentDependencyRevision();

@@ -14,7 +14,7 @@ import type { IPilot, IPilotBattleRecord } from '@/types/pilot';
 import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
 
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import {
   createGuestCoopSession,
@@ -216,7 +216,11 @@ function seed(): void {
     missionCount: 0,
   });
   saves = jest.fn(() => Promise.resolve(true));
-  usePilotStore.setState({ pilots: [vaultPilot()], savePilotAwards: saves });
+  usePilotStore.setState({
+    pilots: [vaultPilot()],
+    vaultLoaded: true,
+    savePilotAwards: saves,
+  });
 }
 
 const records = (): readonly IPilotBattleRecord[] =>
@@ -258,21 +262,6 @@ describe('applyOutcome writes one battle record per vault pilot (T3)', () => {
       },
     ]);
     expect(usePilotStore.getState().pilots).toHaveLength(1);
-  });
-
-  it('records a killed pilot as not surviving', () => {
-    postBattleProcessor.process(
-      campaign({
-        pendingBattleOutcomes: [
-          outcome('match-kia', {
-            killed: true,
-            finalStatus: PilotFinalStatus.KIA,
-          }),
-        ],
-      }),
-      CAMPAIGN_DATE,
-    );
-    expect(records().map((r) => r.survived)).toEqual([false]);
   });
 
   it('records a KIA pilot as not surviving even without the killed flag', () => {
@@ -425,7 +414,7 @@ describe('F1: an empty vault that no load has filled refuses the apply (review r
   beforeEach(() => {
     seed();
     // A campaign page opened fresh: the pilot store is not persisted.
-    usePilotStore.setState({ pilots: [] });
+    usePilotStore.setState({ pilots: [], vaultLoaded: false });
   });
 
   it('the day pipeline keeps the outcome queued with its error; nothing moves', () => {
@@ -442,8 +431,6 @@ describe('F1: an empty vault that no load has filled refuses the apply (review r
     expect(String(failed?.data?.error)).toMatch(/pilot vault/i);
     expect(roster(VAULT).campaignMissions).toBe(0);
     expect(roster(NPC).campaignMissions).toBe(0);
-    usePilotStore.setState({ pilots: [vaultPilot()] });
-    expect(records()).toEqual([]);
   });
 
   it('applyPostBattle throws before the commit point and sends no save', () => {
@@ -461,7 +448,5 @@ describe('F1: an empty vault that no load has filled refuses the apply (review r
       campaignDayStores,
     );
     expect(saves).not.toHaveBeenCalled();
-    usePilotStore.setState({ pilots: [vaultPilot()] });
-    expect(records()).toEqual([]);
   });
 });

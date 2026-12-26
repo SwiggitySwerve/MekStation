@@ -19,8 +19,6 @@ export interface BreadcrumbProps {
   items: BreadcrumbItem[];
   /** Additional CSS classes */
   className?: string;
-  /** Separator style between items */
-  separator?: 'chevron' | 'slash';
 }
 
 /** Chevron separator icon */
@@ -34,25 +32,13 @@ function ChevronSeparator() {
   );
 }
 
-/** Slash separator */
-function SlashSeparator() {
-  return (
-    <span className="text-text-theme-muted flex-shrink-0" aria-hidden="true">
-      /
-    </span>
-  );
-}
-
 export function Breadcrumb({
   items,
   className = '',
-  separator = 'chevron',
 }: BreadcrumbProps): React.ReactElement {
   if (items.length === 0) {
     return <nav aria-label="Breadcrumb" className="hidden" />;
   }
-
-  const Separator = separator === 'chevron' ? ChevronSeparator : SlashSeparator;
 
   return (
     <nav
@@ -66,12 +52,12 @@ export function Breadcrumb({
 
           return (
             <li key={index} className="flex items-center gap-1.5">
-              {index > 0 && <Separator />}
+              {index > 0 && <ChevronSeparator />}
               {isClickable ? (
                 <Link
                   prefetch={false}
                   href={item.href!}
-                  className="hover:text-accent text-text-theme-secondary max-w-[150px] truncate transition-colors duration-150 sm:max-w-none"
+                  className="hover:text-accent text-text-theme-secondary max-w-[150px] truncate transition-colors duration-150 sm:max-w-none pointer-coarse:-mx-1.5 pointer-coarse:px-1.5 pointer-coarse:py-3 max-sm:pointer-coarse:max-w-[162px]"
                   title={item.label}
                 >
                   {item.label}

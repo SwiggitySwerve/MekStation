@@ -1,18 +1,13 @@
 /**
  * Room-code guest path: grant resolve-or-issue, genesis-seeded
- * snapshot-plus-tail, replica backing, rejoin cursor, and scope filter
- * (task 3.5). Intent/veto/arbitration still uses CampaignProposal.
+ * baseline and scope filter (task 3.5); rejoins are in
+ * handleRoomCodeGuestJoin.rejoin.test.ts. Intent/veto/arbitration still uses CampaignProposal.
  */
 
 import type { ICampaignSessionMembershipPort } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
-import type { CampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
-import { foldRoomCodeGuestReplica } from '@/lib/campaign/coop/roomCodeGuestHydration';
-import { EVENT_TS } from '@/lib/campaign/delivery/__tests__/grantProjectionHarness';
-import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { roomCodeAdmitsGuest } from '@/lib/multiplayer/server/handleRoomCodeGuestJoin';
-import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
 import {
@@ -23,7 +18,6 @@ import {
 import {
   MATCH_ID,
   CAMPAIGN_ID,
-  HOST_ID,
   GUEST_ID,
   ROOM_CODE,
   GM_MARKER,
@@ -32,13 +26,13 @@ import {
   COMMITTED_RULES,
   harness,
   registry,
-  replica,
   openRoomCodeGuestSession,
   closeRoomCodeGuestSession,
   bindGuest,
   joinGuest,
   joinEnvelope,
-  activeGuestGrantId,
+  appendGmFunds,
+  appendWithheldRulesSave,
   guestSnapshotState,
 } from './handleRoomCodeGuestJoin.test-helpers';
 
@@ -56,10 +50,6 @@ describe('roomCodeAdmitsGuest', () => {
       syncSession: { getRoomCode: () => live },
     } as unknown as Parameters<typeof roomCodeAdmitsGuest>[0];
   }
-
-  it('admits the live invite', () => {
-    expect(roomCodeAdmitsGuest(entry(ROOM_CODE), ROOM_CODE)).toBe(true);
-  });
 
   it('refuses the original code once the invite expired', () => {
     // Was admitted before: the predicate fell back to `entry.roomCode`,
@@ -181,19 +171,19 @@ describe('room-code guest grant path', () => {
         result: expect.objectContaining({ status: 'committed' }),
       }),
     );
-    const grantId = activeGuestGrantId();
-    const replicaState = await replica.readReplicaState(CAMPAIGN_ID, grantId);
-    expect(replicaState.state.balance).toBe(950_000);
+    expect(
+      framesOf(socket, 'CampaignEvent').map((frame) => frame.event.payload),
+    ).toEqual([expect.objectContaining({ balance: 950_000 })]);
   });
 
   it('carries committed rules hidden behind a GM fact into join and rejoin', async () => {
     // The save that commits the rules follows a GM-only fact, so the
     // baseline law withholds it from this campaign-scope guest. Only its
-    // validated rules may cross, on first join and on a replica rejoin.
+    // validated rules may cross, on first join and on a rejoin.
     const entry = registry.get(MATCH_ID);
     expect(entry).not.toBeNull();
     await appendGmFunds(entry!.host, GM_MARKER, 42);
-    await appendWithheldRulesSave(entry!.host);
+    await appendWithheldRulesSave(entry!.host, COMMITTED_RULES);
     await entry!.host.applyHostIntent({
       kind: 'AdvanceDay',
       campaignId: CAMPAIGN_ID,
@@ -209,14 +199,6 @@ describe('room-code guest grant path', () => {
     expect(joined.pilots[SAVE_SECRET_PILOT]).toBeUndefined();
     expect(JSON.stringify(first.sent)).not.toContain(GM_MARKER);
     expect(JSON.stringify(first.sent)).not.toContain(SAVE_SECRET_PILOT);
-    // The replica re-folds the admitted genesis after its hydration row;
-    // the room-code reader keeps the rules that row carries.
-    const read = await replica.readReplicaState(
-      CAMPAIGN_ID,
-      activeGuestGrantId(),
-      foldRoomCodeGuestReplica,
-    );
-    expect(read.state).toEqual(joined);
     first.close();
 
     const second = new MockWireSocket();
@@ -342,55 +324,4 @@ function isCommittedDecision(message: IServerMessage): boolean {
   const result = message.result;
   if (typeof result !== 'object' || result === null) return false;
   return Reflect.get(result, 'status') === 'committed';
-}
-
-/**
- * Appends a campaign-scope SetHouseRules save. Its whole state carries a
- * GM-only pilot and balance, so only its committed rules may reach a guest.
- */
-async function appendWithheldRulesSave(
-  host: NonNullable<ReturnType<CampaignHostRegistry['get']>>['host'],
-): Promise<void> {
-  const sequence = await host.getEventLog().nextSequence();
-  await host.getEventLog().append(
-    freezeCampaignEvent({
-      type: 'CampaignSnapshotPublished',
-      sequence,
-      campaignId: CAMPAIGN_ID,
-      ts: EVENT_TS,
-      authorPlayerId: HOST_ID,
-      scope: 'campaign',
-      payload: {
-        state: {
-          ...createEmptyCampaignState(CAMPAIGN_ID),
-          balance: 42,
-          pilots: {
-            [SAVE_SECRET_PILOT]: { pilotId: SAVE_SECRET_PILOT, name: 'Ghost' },
-          },
-          houseRules: COMMITTED_RULES,
-        },
-        revision: sequence,
-      },
-    }),
-  );
-}
-
-/** Appends a gm-scope funds marker that must never reach the guest. */
-async function appendGmFunds(
-  host: NonNullable<ReturnType<CampaignHostRegistry['get']>>['host'],
-  reason: string,
-  balance: number,
-): Promise<void> {
-  const sequence = await host.getEventLog().nextSequence();
-  await host.getEventLog().append(
-    freezeCampaignEvent({
-      type: 'FundsChanged',
-      sequence,
-      campaignId: CAMPAIGN_ID,
-      ts: EVENT_TS,
-      authorPlayerId: HOST_ID,
-      scope: 'gm',
-      payload: { delta: 0, reason, balance },
-    }),
-  );
 }

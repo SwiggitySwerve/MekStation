@@ -1,7 +1,6 @@
 import type { NextRouter } from 'next/router';
 
-import { act, render, renderHook, screen } from '@testing-library/react';
-import { createElement } from 'react';
+import { act, renderHook } from '@testing-library/react';
 
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
@@ -15,8 +14,8 @@ import { usePilotStore } from '@/stores/usePilotStore';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { PilotStatus, PilotType, type IPilot } from '@/types/pilot';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import type {
   PilotAssignments,
@@ -26,7 +25,6 @@ import type {
 
 import scorpion from '../../../../../../public/data/units/vehicles/Scorpion Light Tank.json';
 import { useCampaignRosterDraft } from '../CreateCampaignPage.hooks';
-import { RosterStep } from '../CreateCampaignPage.RosterStep';
 import {
   resetCampaignCreationSubmitState,
   submitCampaignCreation,
@@ -116,8 +114,6 @@ function makeVaultPilot(id: string, name: string): IPilot {
       defeats: 0,
       draws: 0,
       totalKills: 0,
-      killRecords: [],
-      missionHistory: [],
       xp: 0,
       totalXpEarned: 0,
       rank: 'MechWarrior',
@@ -287,7 +283,7 @@ describe('CreateCampaignPage submit roster persistence', () => {
     );
   });
 
-  it('gives the crew of a tank its trade, and keeps a reserve a Mech pilot', async () => {
+  it('gives the crew of a tank its trade, and a reserve the one chosen for them', async () => {
     const design = jest
       .spyOn(getCanonicalUnitService(), 'getById')
       .mockResolvedValue(scorpion as never);
@@ -300,13 +296,21 @@ describe('CreateCampaignPage submit roster persistence', () => {
           unitRef: 'vehicles:scorpion-light-tank',
         },
       ],
-      selectedPilots: [pilotOne, { id: 'pilot-two', name: 'MechWarrior 2' }],
+      selectedPilots: [
+        pilotOne,
+        { id: 'pilot-two', name: 'MechWarrior 2' },
+        {
+          id: 'pilot-three',
+          name: 'MechWarrior 3',
+          trade: CampaignPersonnelRole.VEHICLE_CREW_VTOL,
+        },
+      ],
       pilotAssignments: { tank: 'pilot-two' },
     });
     design.mockRestore();
     expect(
       useCampaignRosterStore.getState().pilots.map((p) => p.primaryRole),
-    ).toEqual(['Pilot', 'Vehicle Driver']);
+    ).toEqual(['Pilot', 'Vehicle Driver', 'VTOL Pilot']);
   });
 
   it('leaves multi-unit assignment explicit and preserves the readiness blocker', async () => {
@@ -340,7 +344,7 @@ describe('CreateCampaignPage submit roster persistence', () => {
         severity: 'blocker',
         subjectId: 'unit-light',
         message: 'No pilot assigned. Assign one before launch.',
-        actionLabel: 'Assign pilot',
+        actionLabel: 'Assign Pilot',
         actionHref:
           '/gameplay/campaigns/campaign-roster/personnel?intent=assign-pilot&unit=unit-light',
       },
@@ -458,32 +462,6 @@ describe('CreateCampaignPage submit roster persistence', () => {
     const rootIds =
       useCampaignStore().getState().getForcesStore()?.getState().getRootForce()
         ?.unitIds ?? [];
-    const noop = jest.fn();
-    render(
-      createElement(RosterStep, {
-        selectedUnits: [customMech],
-        selectedPilots: [],
-        pilotAssignments: {},
-        onAddTemplateUnit: noop,
-        onRemoveUnit: noop,
-        onAddPilot: noop,
-        onRemovePilot: noop,
-        onAssignPilot: noop,
-        loadSavedDesignIndex: async () => [
-          { id: savedId, name, tonnage: 70, unitType: UnitType.BATTLEMECH },
-        ],
-      }),
-    );
-    expect(
-      await screen.findByRole('button', { name: `Add saved design ${name}` }),
-    ).toBeTruthy();
-    expect(document.querySelector('.grid-cols-1')).toBeTruthy();
-    expect(screen.getByRole('status')).toBeTruthy();
-    expect(screen.getByText('Stock Templates')).toBeTruthy();
-    expect(screen.getByText('Saved Designs')).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: `Remove ${name} from roster` }),
-    ).toBeTruthy();
     expect(rootIds).toContain(customMech.id);
     expect(first?.id).toBeTruthy();
     expect(first?.id).not.toBe(second?.id);

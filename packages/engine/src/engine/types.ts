@@ -17,6 +17,8 @@ import type {
   IHexGrid,
   IMovementCapability,
 } from '@/types/gameplay/HexGridInterfaces';
+import type { IBattleMissionSetting } from '@/types/scenario/BattleMission';
+import type { IAirDoom } from '@/types/unit/CombatUnitFamily';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
@@ -29,9 +31,7 @@ export type CustomUnitDefinitionReader = (
   id: string,
 ) => unknown | Promise<unknown>;
 
-// =============================================================================
 // Engine Configuration
-// =============================================================================
 
 /**
  * Configuration for the GameEngine.
@@ -60,13 +60,15 @@ export interface IGameEngineConfig {
   readonly minefields?: IGameCreatedPayload['minefields'];
   /** Fields to lay from the seed, when `minefields` names none. */
   readonly minefieldSetting?: IMinefieldSetting | null;
+  /** What to fight over; absent means the enemy force alone. */
+  readonly mission?: IBattleMissionSetting | null;
+  /** Each side sees only what its own units see, and starts further back. */
+  readonly hidden?: Pick<IGameConfig, 'fogOfWar' | 'fogDetail' | 'deployRow'>;
   /** When present, stamp the match conditions into GameCreated for replay. */
   readonly environmentalConditions?: IGameConfig['environmentalConditions'];
 }
 
-// =============================================================================
 // Adapted Unit
-// =============================================================================
 
 /**
  * Extended unit game state with engine-specific data.
@@ -81,12 +83,13 @@ export type IVehiclePod = Pick<
   'id' | 'name' | 'heat' | 'destroyed' | 'vehicleMountLocation'
 > & { readonly name: 'B-Pod' | 'M-Pod' };
 
-export interface IAdaptedUnit extends IUnitGameState {
-  /** Seats of a multi-crew cockpit (`mekCrewSlots`); absent means one. */
+export interface IAdaptedUnit extends IUnitGameState, IAirDoom {
+  /** Seats of a multi-crew cockpit (`mekCrewType`); absent means one. */
   readonly crewSlots?: number;
   readonly vehicleInit?: IGameUnit['vehicleInit'];
   readonly vehiclePods?: readonly IVehiclePod[];
   readonly infantryInit?: IGameUnit['infantryInit'];
+  readonly protoMechInit?: IGameUnit['protoMechInit'];
   readonly battleArmorInit?: IGameUnit['battleArmorInit'];
   readonly bv?: number;
   /** Actual mounted bins, including an authoritative empty construction. */
@@ -99,6 +102,7 @@ export interface IAdaptedUnit extends IUnitGameState {
   /** Walking movement points */
   readonly walkMP: number;
   readonly landMP?: IMovementCapability['landMP'];
+  readonly landedMP?: IMovementCapability['landedMP'];
   /** Running movement points (ceil(walkMP * 1.5), less 1 for hardened legs) */
   readonly runMP: number;
   readonly hardenedLegArmor?: IMovementCapability['hardenedLegArmor'];
@@ -116,16 +120,12 @@ export interface IAdaptedUnit extends IUnitGameState {
   readonly infantryTraits?: IMovementCapability['infantryTraits'];
 }
 
-// =============================================================================
 // Interactive Session
-// =============================================================================
 
 /**
  * Available actions for a unit in the current phase.
  */
 export interface IAvailableActions {
-  /** Valid movement destinations */
-  readonly validMoves: readonly IHexCoordinate[];
   /** Valid attack targets with selectable weapons */
   readonly validTargets: readonly {
     readonly unitId: string;
@@ -133,42 +133,27 @@ export interface IAvailableActions {
   }[];
 }
 
-// =============================================================================
 // Weapon Data (for adapter)
-// =============================================================================
 
 /**
- * Static weapon data for the compendium adapter.
- * Matches IWeapon from the AI system but used for initial construction.
+ * The IWeapon fields a weapon has when first built from catalog data.
  */
-export interface IWeaponData {
-  /** Weapon identifier (e.g. "medium-laser") */
-  readonly id: string;
-  /** Display name */
-  readonly name: string;
-  /** Short range in hexes */
-  readonly shortRange: number;
-  /** Medium range in hexes */
-  readonly mediumRange: number;
-  /** Long range in hexes */
-  readonly longRange: number;
-  /** Extreme range in hexes, when catalog data provides it */
-  readonly extremeRange?: number;
-  /** Damage per hit */
-  readonly damage: number;
-  /** Heat generated when fired */
-  readonly heat: number;
-  /** Minimum range (0 = no minimum) */
-  readonly minRange: number;
-  /** Ammo per ton (-1 = energy weapon) */
-  readonly ammoPerTon: number;
-  /** Whether this weapon is destroyed */
-  readonly destroyed: boolean;
-}
+export type IWeaponData = Pick<
+  IWeapon,
+  | 'id'
+  | 'name'
+  | 'shortRange'
+  | 'mediumRange'
+  | 'longRange'
+  | 'extremeRange'
+  | 'damage'
+  | 'heat'
+  | 'minRange'
+  | 'ammoPerTon'
+  | 'destroyed'
+>;
 
-// =============================================================================
 // Adapter Options
-// =============================================================================
 
 /**
  * Options for adapting a unit from compendium data.

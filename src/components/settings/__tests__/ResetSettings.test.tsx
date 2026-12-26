@@ -8,6 +8,8 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
+import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
+
 import { ResetSettings } from '../ResetSettings';
 
 const mockOrder: string[] = [];
@@ -141,12 +143,17 @@ describe('ResetSettings in-app confirmation', () => {
     expect(mockAppearance).toHaveBeenCalledTimes(2);
   });
 
-  it('does not retain a pending decision after unmount', () => {
-    const view = render(<ResetSettings />);
-    open();
-    view.unmount();
+  it('restores the tactical settings the settings page writes', () => {
+    const tactical = useTacticalSettingsStore.getState();
+    tactical.setAutomaticSteps(false);
+    tactical.setCenterOnActiveUnit(true);
     render(<ResetSettings />);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(mockOrder).toEqual([]);
+    fireEvent.click(
+      within(open()).getByRole('button', { name: 'Reset Settings' }),
+    );
+    expect(useTacticalSettingsStore.getState()).toMatchObject({
+      automaticSteps: true,
+      centerOnActiveUnit: false,
+    });
   });
 });

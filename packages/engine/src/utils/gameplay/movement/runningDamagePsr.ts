@@ -1,7 +1,6 @@
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
   MovementType,
-  type CombatLocation,
   type IComponentDamageState,
   type IPendingPSR,
   type MovementMekLegProfile,
@@ -17,18 +16,17 @@ import {
   isQuadMekStandUpUnitType,
   isQuadVeeUnitType,
   normalizedKey,
+  isBattleMechLikeUnitType,
 } from '@/utils/unit/mekUnitTypeTokens';
 
 import { isHeavyDutyGyro } from '../gyroRules';
+import { isLegLost } from '../legDamage';
+import { legLocations } from '../legLocations';
 import {
   isExplicitQuadVeeVehicleMode,
   isRuntimeConversionInProgress,
 } from './runtimeConversionMode';
-import {
-  canFall,
-  isBattleMechLikeUnitType,
-  type ITerrainPsrMover,
-} from './terrainPsrTriggers';
+import { canFall, type ITerrainPsrMover } from './terrainPsrTriggers';
 
 export type RunningDamageStep = {
   readonly kind: string;
@@ -40,6 +38,7 @@ export interface IRunningDamageMover extends ITerrainPsrMover {
   readonly componentDamage?: IComponentDamageState;
   readonly gyroType?: string;
   readonly destroyedLocations?: readonly string[];
+  readonly coreBreachedLeg?: true;
   readonly isQuad?: boolean;
 }
 
@@ -50,24 +49,6 @@ export interface IRunningDamageContextOptions {
   readonly standUpLegProfile?: MovementStandUpLegProfile;
   readonly convertingNow?: boolean;
 }
-
-const STANDARD_LEG_LOCATIONS: readonly CombatLocation[] = [
-  'left_leg',
-  'right_leg',
-  'center_leg',
-];
-
-/**
- * MegaMek 48fcb2f64 `QuadMek.locationIsLeg` (QuadMek.java:265-268): QuadMek
- * (and `QuadVee extends QuadMek`, QuadVee.java:58) front legs are `left_arm`
- * and `right_arm`.
- */
-const QUAD_LEG_LOCATIONS: readonly CombatLocation[] = [
-  'left_leg',
-  'right_leg',
-  'left_arm',
-  'right_arm',
-];
 
 /**
  * MegaMek 48fcb2f64 `TWRulesPSR.checkRunningWithDamage` (L62-L77) rolls for a
@@ -146,16 +127,16 @@ export function hasHipCrit(
   if (!isBattleMechLikeUnitType(unit.unitType)) return false;
   if (isQuadVeeVehicleHipCritSuppressed(unit, options)) return false;
   const damage = unit.componentDamage;
-  const legLocations = isProvenQuadForHipCrit(unit, options)
-    ? QUAD_LEG_LOCATIONS
-    : STANDARD_LEG_LOCATIONS;
-  const hipLegs = legLocations.filter(
+  const legs = legLocations({
+    isQuad: isProvenQuadForHipCrit(unit, options),
+    isTripod: true,
+  });
+  const hipLegs = legs.filter(
     (location) =>
       damage?.actuatorsByLocation?.[location]?.[ActuatorType.HIP] === true,
   );
   if (hipLegs.length > 0) {
-    const destroyed = new Set(unit.destroyedLocations ?? []);
-    return hipLegs.some((location) => !destroyed.has(location));
+    return hipLegs.some((location) => !isLegLost(unit, location));
   }
   return damage?.actuators?.[ActuatorType.HIP] === true;
 }

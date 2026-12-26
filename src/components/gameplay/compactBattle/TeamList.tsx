@@ -14,6 +14,7 @@ import {
   deriveUnitStatus,
   railStatusLabel,
 } from '../TacticalTurnRail/TacticalTurnRail.status';
+import { pilotInName } from '../unitDesignNames';
 import styles from './CompactBattle.module.css';
 import teamStyles from './TeamList.module.css';
 
@@ -24,7 +25,6 @@ interface ITeamListProps {
   >;
   readonly allies: ReadonlySet<string>;
   readonly focusedId: string | null;
-  readonly compact?: boolean;
   readonly onFocus: (id: string) => void;
 }
 
@@ -52,11 +52,10 @@ export function TeamList({
   allies,
   focusedId,
   onFocus,
-  compact,
 }: ITeamListProps): React.ReactElement {
   const { session, phaseQueueProjection: queue } = view;
   const units = session.units.filter((unit) => allies.has(unit.id));
-  const labels = shortUnitLabels(units, compact ? 'pill' : 'rail');
+  const labels = shortUnitLabels(units, 'pill');
   const list = useRef<HTMLUListElement>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const ids = units.map((unit) => unit.id);
@@ -95,7 +94,8 @@ export function TeamList({
 
   return (
     <ul ref={list} className={styles.teamList} onKeyDown={onKeyDown}>
-      {units.map(({ id, name, side }) => {
+      {units.map((unit) => {
+        const { id, name, side, playedBy } = unit;
         const status = deriveUnitStatus(id, queue, session.currentState.units);
         const summary = railStatusLabel(
           { status, prone: session.currentState.units[id]?.prone === true },
@@ -103,6 +103,7 @@ export function TeamList({
         );
         const focused = focusedId === id;
         const short = labels.get(id);
+        const pilot = pilotInName(unit);
         const label =
           short && !name.includes(short) ? name + ' · ' + short : name;
         return (
@@ -118,6 +119,7 @@ export function TeamList({
               aria-label={
                 (focused ? 'Show battlefield from ' : 'Focus on ') +
                 label +
+                (playedBy ? ', played by the computer' : '') +
                 ', ' +
                 summary
               }
@@ -128,11 +130,16 @@ export function TeamList({
                 name={focused ? 'location' : 'mech'}
                 className="size-5 shrink-0"
               />
-              <span>{compact ? (short ?? name) : label}</span>
-              <span
-                className={compact ? 'sr-only' : teamStyles.status}
-                data-status={status}
-              >
+              <span>
+                {short ?? name}
+                {playedBy && ' (AI)'}
+                {pilot && (
+                  <small className="text-text-theme-secondary block">
+                    {pilot}
+                  </small>
+                )}
+              </span>
+              <span className="sr-only" data-status={status}>
                 {summary}
               </span>
               {status === 'active' && (

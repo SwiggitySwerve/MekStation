@@ -10,7 +10,13 @@ import type {
   IActivityAbout,
 } from '@/types/campaign/ActivityLog';
 
+import { INSTALLMENT_PAYMENT } from '@/lib/campaign/contracts/contractPaymentIds';
+import { TransactionType } from '@/types/campaign/enums/TransactionType';
+import { formatCBills } from '@/types/campaign/Money';
+
 import type { CampaignStore } from './useCampaignStore.types';
+
+import { installmentEntryId } from './contractPaymentActivity';
 
 /** Event types the day commit logs with its own entries. */
 const LOGGED_ELSEWHERE: ReadonlySet<string> = new Set([
@@ -20,6 +26,12 @@ const LOGGED_ELSEWHERE: ReadonlySet<string> = new Set([
   'contract_payment',
   'contract_closed',
   'daily_costs',
+]);
+
+/** Bills the day's cost line names with their amounts. */
+const IN_DAY_COSTS: ReadonlySet<unknown> = new Set([
+  TransactionType.Salary,
+  TransactionType.Maintenance,
 ]);
 
 /** Daily work ticking along and markets restocking: nothing has happened. */
@@ -34,6 +46,7 @@ const STANDING: ReadonlySet<string> = new Set([
   'repair_blocked',
   'refit-conflict',
   'post_battle_apply_failed',
+  'loan_missed',
 ]);
 
 const BATTLE_APPLIED = 'post_battle_applied';
@@ -76,6 +89,11 @@ function aboutOf(data: IDayEvent['data']): IActivityAbout | undefined {
     : undefined;
 }
 
+/** What was paid to somebody who left, or nothing. */
+function leavingPay({ type, data }: IDayEvent): number {
+  return type === 'turnover_departure' ? Number(data?.payout ?? 0) : 0;
+}
+
 /** The id of a battle's own line, the same whoever writes it and when. */
 const battleEntryId = (campaignId: string, matchId: unknown): string =>
   `act-battle-${campaignId}-${String(matchId)}`;
@@ -96,14 +114,20 @@ function* loggedEvents(
     if (!description || LOGGED_ELSEWHERE.has(type) || ROUTINE.has(type)) {
       continue;
     }
+    if (type === 'transaction' && IN_DAY_COSTS.has(event.data?.transactionType))
+      continue;
     const matchId = event.data?.matchId;
     if (type === BATTLE_APPLIED && matchId !== undefined) {
       yield [event, battleEntryId(campaignId, matchId)];
       continue;
     }
-    const key = [type, matchId, description].filter(Boolean).join('-');
+    // The number of repairs that wait changes; the line about them is one.
+    const words = type === 'repair_blocked' ? event.data?.unitId : undefined;
+    const key = [type, matchId, words ?? description].filter(Boolean).join('-');
     const nth = seen.get(key) ?? 0;
     seen.set(key, nth + 1);
+    // One line a unit, however many of its repairs wait.
+    if (nth > 0 && type === 'repair_blocked') continue;
     const when = STANDING.has(type) ? 'standing' : dayId;
     yield [event, `act-day-${campaignId}-${when}-${key}-${nth}`];
   }
@@ -114,9 +138,10 @@ function* loggedEvents(
  * entry, read from the match and contract the events carry:
  * - a line naming a match follows from that battle's own line, which can be
  *   of an earlier day;
- * - a contract's final payment and standing change follow from its fulfilled
- *   line, and failing that the standing change from `ended`, the entry that
- *   closed or expired the contract.
+ * - a contract's final payment, standing change and follow-up offer follow from
+ *   its fulfilled line, and failing that the last two from `ended`, the entry that
+ *   closed or expired the contract;
+ * - profit shares follow from the payment that is shared out.
  */
 export function dayEventCauses(
   events: readonly IDayEvent[],
@@ -130,7 +155,13 @@ export function dayEventCauses(
   }
   return ({ type, data }) => {
     if (type === 'contract_payment') return fulfilled.get(data?.contractId);
-    if (type === 'faction_standing_changed') {
+    if (typeof data?.paymentId === 'string') {
+      const installment = data.paymentId.split(INSTALLMENT_PAYMENT)[1];
+      return installment
+        ? installmentEntryId(campaignId, installment)
+        : ended.get(data.contractId);
+    }
+    if (type === 'faction_standing_changed' || type === 'contract_follow_up') {
       return fulfilled.get(data?.contractId) ?? ended.get(data?.contractId);
     }
     return type === BATTLE_APPLIED || data?.matchId === undefined
@@ -172,5 +203,21 @@ export function appendDayEventActivityEntries(
       message: named(event, units),
       payload: { event: 'day-event', dayEventType: type, severity },
     });
+    const paid = leavingPay(event);
+    if (paid > 0)
+      append({
+        id: `${id}-payout`,
+        causedBy: id,
+        ...(about && { about }),
+        category: 'finances',
+        timestamp: day.timestamp,
+        campaignDay: day.campaignDay,
+        message: `Paid ${formatCBills(paid)} to ${String(event.data?.personName)} on leaving`,
+        payload: {
+          event: 'spend',
+          amount: -paid,
+          currency: 'C-bills',
+        },
+      });
   }
 }

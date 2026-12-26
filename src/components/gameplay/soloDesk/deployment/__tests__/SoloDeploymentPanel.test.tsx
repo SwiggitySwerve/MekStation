@@ -3,7 +3,7 @@
  * server owns every decision, so these tests check only what is shown and
  * what the panel asks the caller to send.
  */
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
@@ -15,10 +15,21 @@ import type {
   SoloOperationStatus,
 } from '@/types/campaign/SoloOperations';
 
-import { TerrainPreset } from '@/types/encounter';
+import { battleConditions } from '@/constants/scenario/battleConditions';
+import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
+import { ORDINARY_PLANET } from '../soloDeploymentModel';
 import { SoloDeploymentPanel } from '../SoloDeploymentPanel';
+
+// The designs come from the catalog, which this page test does not read.
+jest.mock('@/lib/campaign/readiness/airReadiness', () => ({
+  ...jest.requireActual<typeof import('@/lib/campaign/readiness/airReadiness')>(
+    '@/lib/campaign/readiness/airReadiness',
+  ),
+  readAirRefusals: () =>
+    Promise.resolve(new Map([['unit-hunch', 'Cannot fight in toxic air.']])),
+}));
 
 function rosterUnit(
   unitId: string,
@@ -140,6 +151,28 @@ function desk(
   };
 }
 
+it('marks the follow-up among the offered contracts', () => {
+  const [raid, garrison] = offers;
+  renderPanel(
+    desk(null, { offers: [raid!, { ...garrison!, followUp: true }] }),
+  );
+  expect(screen.getAllByText('Follow-Up')).toHaveLength(1);
+  expect(
+    screen.getByRole('radio', { name: /Garrison Duty\s*Follow-Up/ }),
+  ).toBeInTheDocument();
+});
+
+it('warns of fighters unless the player chooses the opponent', async () => {
+  renderPanel(desk(null, { offers: [{ ...offers[0]!, airSupport: true }] }));
+  const terms = () => screen.getByRole('region', { name: 'Offered Terms' });
+  expect(terms()).toHaveTextContent('Fighters seen nearby');
+  await userEvent.selectOptions(
+    screen.getByRole('combobox', { name: 'Opponent' }),
+    'locust-lct-1v',
+  );
+  expect(terms()).not.toHaveTextContent('Fighters seen nearby');
+});
+
 function renderPanel(deskValue: ISoloOperationDesk, busy = false) {
   const handlers = {
     onPrepare: jest.fn(),
@@ -243,9 +276,14 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
       screen.getByRole('combobox', { name: 'Minefields' }),
       'Few (8)',
     );
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Objective' }),
+      'Base Defense',
+    );
     await user.click(screen.getByRole('button', { name: 'Review Deployment' }));
     expect(onPrepare).toHaveBeenCalledWith({
       minefields: { count: 8, density: 10 },
+      mission: { kind: 'base', attacker: 'opponent' },
       offerId: 'offer-garrison',
       forceId: 'force-alpha',
       rosterUnitIds: ['unit-hunch', 'unit-locust'],
@@ -254,6 +292,95 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
       turnLimit: 10,
       opponentRef: 'marauder-mad-3r',
     });
+  });
+
+  it('sends the battle conditions and a custom objective, once it is described', async () => {
+    const user = userEvent.setup();
+    const { onPrepare } = renderPanel(desk());
+    await user.click(screen.getByText('Battle Conditions'));
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Light' }),
+      'Moonless Night',
+    );
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Weather' }),
+      'Blowing Sand',
+    );
+    expect(
+      screen.getByText(
+        'Battle Conditions · Moonless Night, Blowing Sand, Moderate Gale',
+      ),
+    ).toBeInTheDocument();
+
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Objective' }),
+      'Custom Objective',
+    );
+    const submit = screen.getByRole('button', { name: 'Review Deployment' });
+    expect(submit).toBeDisabled();
+    expect(submit).toHaveAccessibleDescription(
+      'Describe the custom objective above.',
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: /Objective Description/ }),
+      ' Hold the bridge ',
+    );
+    await user.click(submit);
+    const sent = onPrepare.mock.calls[0][0];
+    expect(sent).toMatchObject({
+      customObjective: 'Hold the bridge',
+      conditions: {
+        light: 'moonless',
+        blowingSand: true,
+        wind: 'moderate',
+        gravity: 1,
+      },
+    });
+    expect(sent).not.toHaveProperty('mission');
+  });
+
+  it('takes gravity and air from the planet of the chosen contract', async () => {
+    const user = userEvent.setup();
+    const toxic = {
+      gravity: 0.7,
+      atmosphere: 'thin',
+      taint: 'toxic',
+      temperature: 'extreme_heat',
+    } as const;
+    const { onPrepare } = renderPanel(
+      desk(null, {
+        offers: [
+          { ...offers[0]!, planet: toxic },
+          { ...offers[1]!, planet: ORDINARY_PLANET },
+        ],
+      }),
+    );
+    // The unit that would die there says why and is not sent.
+    const barred = await screen.findByRole('checkbox', { name: /Hunchback/ });
+    await waitFor(() => expect(barred).toBeDisabled());
+    expect(barred).not.toBeChecked();
+    expect(barred).toHaveAccessibleDescription(/Cannot fight in toxic air/);
+    expect(
+      screen.getByText(
+        'From the planet: 0.7 G, Thin Air, Toxic Air, Extreme Heat',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Gravity (G)')).toBeNull();
+    expect(screen.queryByLabelText('Air Pressure')).toBeNull();
+    expect(screen.queryByLabelText('Temperature')).toBeNull();
+
+    // The first unit that can go there is chosen instead.
+    expect(screen.getByRole('checkbox', { name: /Locust/ })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Review Deployment' }));
+    expect(onPrepare.mock.calls[0][0]).toMatchObject({
+      rosterUnitIds: ['unit-locust'],
+      conditions: toxic,
+    });
+
+    await user.click(screen.getByRole('radio', { name: /Garrison Duty/ }));
+    expect(barred).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Review Deployment' }));
+    expect(onPrepare.mock.calls[1][0]).not.toHaveProperty('conditions');
   });
 
   it('switching force starts from that force’s first ready unit', async () => {
@@ -461,6 +588,22 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
     expect(onCancel).toHaveBeenCalledWith('launch-7');
   });
 
+  it('shows the conditions and the custom objective of the reviewed battle', () => {
+    renderPanel(
+      desk({
+        ...review,
+        settings: {
+          ...review.settings,
+          conditions: battleConditions({ light: 'dusk', gravity: 1.4 }),
+          customObjective: 'Hold the bridge',
+        },
+      }),
+    );
+    const settings = screen.getByRole('region', { name: 'Battle Settings' });
+    expect(settings).toHaveTextContent('Custom Objective: Hold the bridge');
+    expect(settings).toHaveTextContent('Dusk, Clear, 1.4 G');
+  });
+
   it('names opposing units by their design name and keeps an unknown reference as sent', () => {
     renderPanel(
       desk({ ...review, opponents: ['locust-lct-1v', 'custom-ref-9'] }),
@@ -502,6 +645,55 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
     expect(
       screen.getByRole('region', { name: 'Battle Settings' }),
     ).toHaveTextContent('Matched by the server');
+  });
+
+  it('shows a battle that was edited after it was prepared, and launches it', async () => {
+    const user = userEvent.setup();
+    const { onLaunch } = renderPanel(
+      desk({
+        ...review,
+        edited: {
+          mapName: 'Ridge',
+          mapConfig: {
+            radius: 8,
+            terrain: TerrainPreset.Rough,
+            playerDeploymentZone: 'south',
+            opponentDeploymentZone: 'north',
+            minefields: { count: 8, density: 10 },
+          },
+          victoryConditions: [
+            { type: VictoryConditionType.Custom, description: 'Hold on' },
+            { type: VictoryConditionType.Cripple, threshold: 50 },
+          ],
+        },
+      }),
+    );
+    expect(screen.getByText(/has changed since you prepared/)).toBeVisible();
+    const settings = screen.getByRole('region', { name: 'Battle Settings' });
+    for (const [label, value] of [
+      ['Map', 'Ridge'],
+      ['Map Radius', '8 hexes'],
+      ['Objective', 'Custom Objective: Hold on, Cripple Enemy Force'],
+      ['Turn Limit', 'None'],
+      ['Minefields', '8 hidden'],
+    ])
+      expect(
+        within(settings).getByText(label).nextElementSibling,
+      ).toHaveTextContent(new RegExp(`^${value}$`));
+    expect(within(settings).queryByText('Terrain')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Launch Battle' }));
+    expect(onLaunch).toHaveBeenCalledWith(request);
+  });
+
+  it('leads to the page where the map and conditions can be changed', () => {
+    renderPanel(desk(review));
+    expect(screen.queryByText(/has changed since you prepared/)).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Change Map or Conditions' }),
+    ).toHaveAttribute(
+      'href',
+      `/gameplay/encounters/${request.selection.encounterId}/pre-battle`,
+    );
   });
 
   it('disables launch and cancel while busy', () => {

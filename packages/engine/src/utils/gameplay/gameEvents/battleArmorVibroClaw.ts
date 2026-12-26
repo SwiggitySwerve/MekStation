@@ -1,7 +1,7 @@
 /**
  * VibroClawAttackResolved event factory.
  *
- * Per `wire-vibroclaw-attack-dispatch`: emitted once per resolved BA
+ * Emitted once per resolved BA
  * vibro-claw melee attack. Record event — damage application flows through
  * standard `DamageApplied` events emitted by the same dispatch (one per
  * claw-sized cluster), never through a side-channel.

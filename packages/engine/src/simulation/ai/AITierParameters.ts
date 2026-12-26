@@ -1,17 +1,16 @@
 /**
  * AI Difficulty Tier Registry.
  *
- * Per `add-ai-terrain-aware-movement` design D3: a frozen registry mapping
+ * A frozen registry mapping
  * each difficulty tier — `Green`, `Regular`, `Veteran`, `Elite` — to an
  * `IAITierParameters` record. The tier is player-selectable per scenario and
  * controls how much depth the bot's decision-making runs at.
  *
- * This registry is the single, all-ADDED extension point for Wave 2 AI work.
- * A1 (this change) defines the `movement` parameter block. Later changes
- * (A2 resource planning, A3a coordination, A3b objectives, A4 advanced
- * systems) each ADD their own optional block to `IAITierParameters` —
- * registration is additive only, and no later change MODIFIES the movement
- * block or A1's requirement. The registry merges blocks by key.
+ * This registry is the single extension point for AI tier work. Beside
+ * the `movement` parameter block, each capability (resource planning,
+ * coordination, objectives, advanced systems) ADDS its own block to
+ * `IAITierParameters` — registration is additive only and does not
+ * MODIFY the movement block. The registry merges blocks by key.
  *
  * `getTierParameters(name)` mirrors `getBehaviorVariant` from
  * `behaviorVariants.ts`: it throws an explicit, diagnostic error on an
@@ -46,7 +45,7 @@ export interface IAITierMovementParameters {
 
 /**
  * Resource-planning parameter block — the A2 contribution to a tier's
- * parameter set (`add-ai-resource-planning` design D5).
+ * parameter set.
  *
  *   - `heatLookaheadTurns`: how many turns ahead `AIHeatPlanner.projectHeat`
  *     projects the heat curve. `0` disables multi-turn projection entirely —
@@ -71,7 +70,7 @@ export interface IAITierResourceParameters {
 
 /**
  * Coordination parameter block — the A3a contribution to a tier's
- * parameter set (`add-ai-coordination-tactics` design D5).
+ * parameter set.
  *
  *   - `lanceCoordination`: when `false`, the lance planner is never
  *     consulted — `BotPlayer` runs the per-unit decisions exactly as the
@@ -98,7 +97,7 @@ export interface IAITierCoordinationParameters {
 
 /**
  * Objective-awareness parameter block — the A3b contribution to a tier's
- * parameter set (`add-ai-objective-awareness` design D5).
+ * parameter set.
  *
  *   - `objectiveAwareness`: when `false`, the bot is blind to the scenario
  *     objective map — `AIObjectivePlanner` is never consulted, the lance
@@ -120,7 +119,7 @@ export interface IAITierObjectiveParameters {
 
 /**
  * Advanced-systems parameter block — the A4 contribution to a tier's
- * parameter set (`add-ai-advanced-systems` design D5).
+ * parameter set.
  *
  *   - `advancedSystems`: when `false`, the jump-tactics, ECM-awareness, and
  *     vision advisors are never consulted — `BotPlayer.selectMovementType`
@@ -150,40 +149,19 @@ export interface IAITierAdvancedParameters {
 /**
  * Full parameter set for one difficulty tier.
  *
- * Open by design: A1 defines `tier` and `movement`. A2 ADDs the optional
- * `resource` block. A3a ADDs the optional `coordination` block. A3b ADDs the
- * optional `objective` block. A4 ADDs the optional `advanced` block below,
- * without touching the fields declared above it.
+ * A1 defines `tier` and `movement`. A2 adds the `resource` block, A3a the
+ * `coordination` block, A3b the `objective` block and A4 the `advanced`
+ * block.
  */
 export interface IAITierParameters {
   readonly tier: AITierName;
   readonly movement: IAITierMovementParameters;
-  /**
-   * A2 resource-planning block. Optional so a tier record built before A2
-   * (or a hand-rolled test fixture) still type-checks; every entry in
-   * `AI_TIER_REGISTRY` populates it. Resolve it through
-   * `resolveResourceParameters` to get the inert default when absent.
-   */
-  readonly resource?: IAITierResourceParameters;
-  /**
-   * A3a coordination block. Optional so a tier record built before A3a
-   * (or a hand-rolled test fixture) still type-checks; every entry in
-   * `AI_TIER_REGISTRY` populates it. Resolve it through
-   * `resolveCoordinationParameters` to get the inert default when absent.
-   */
-  readonly coordination?: IAITierCoordinationParameters;
-  /**
-   * A3b objective-awareness block. Optional so a tier record built before
-   * A3b (or a hand-rolled test fixture) still type-checks; every entry in
-   * `AI_TIER_REGISTRY` populates it. Resolve it through
-   * `resolveObjectiveParameters` to get the inert default when absent.
-   */
-  readonly objective?: IAITierObjectiveParameters;
-  /**
-   * A4 advanced-systems block. Optional so a tier record built before A4
-   * (or a hand-rolled test fixture) still type-checks; every entry in
-   * `AI_TIER_REGISTRY` populates it. Resolve it through
-   * `resolveAdvancedParameters` to get the inert default when absent.
-   */
-  readonly advanced?: IAITierAdvancedParameters;
+  /** A2 resource-planning block. */
+  readonly resource: IAITierResourceParameters;
+  /** A3a coordination block. */
+  readonly coordination: IAITierCoordinationParameters;
+  /** A3b objective-awareness block. */
+  readonly objective: IAITierObjectiveParameters;
+  /** A4 advanced-systems block. */
+  readonly advanced: IAITierAdvancedParameters;
 }

@@ -111,7 +111,7 @@ describe('computeDamageableCoverTerrainChange', () => {
     expect(grid.hexes.get('1,0')?.terrain).toBe(initialTerrain);
   });
 
-  it('removes exhausted fuel tank while preserving sibling terrain features or falling back to clear', () => {
+  it('turns an exhausted fuel tank to rubble and keeps the other terrain', () => {
     const stackedTerrain = terrainStringFromFeatures([
       { type: TerrainType.Pavement, level: 1 },
       {
@@ -141,7 +141,10 @@ describe('computeDamageableCoverTerrainChange', () => {
       attackerId: 'attacker-1',
       damage: 5,
     });
-    expect(stackedPayload?.terrain).toBe(TerrainType.Pavement);
+    expect(terrainFeaturesFromString(stackedPayload!.terrain)).toEqual([
+      { type: TerrainType.Pavement, level: 1 },
+      { type: TerrainType.Rubble, level: 1 },
+    ]);
     expect(stackedPayload?.elevation).toBe(1);
     expect(stackedGrid.hexes.get('1,0')?.terrain).toBe(stackedTerrain);
 
@@ -161,7 +164,7 @@ describe('computeDamageableCoverTerrainChange', () => {
       attackerId: 'attacker-1',
       damage: 5,
     });
-    expect(soloPayload?.terrain).toBe(TerrainType.Clear);
+    expect(soloPayload?.terrain).toBe(TerrainType.Rubble);
   });
 
   it('distinguishes a building from a fuel tank sharing its footprint and height', () => {

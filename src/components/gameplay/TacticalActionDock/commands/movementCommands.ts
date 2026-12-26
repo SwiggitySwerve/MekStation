@@ -2,17 +2,14 @@
  * Movement command family - walk, run, sprint, evade, jump, stand-up,
  * posture transitions, MASC/Supercharger activation, cancel.
  *
- * Wave 7.2 PR-D: command adapters bind to `activeUnitId` (whose turn it is)
+ * Command adapters bind to `activeUnitId` (whose turn it is)
  * from the tactical shell. Availability predicates are PURE - same input,
  * same output, no store reads. The dock and context menus call these
  * factories with the same context and surface the same commands.
  *
  * Engine integration is via the existing `onAction(actionId, payload?)`
  * channel - `commit()` returns the actionId string and mode payload the
- * dock forwards to the existing `GameplayLayout` plumbing. The future
- * direct-dispatch refactor (Wave 7.4+) replaces this thin adapter with
- * an `engineMutation` payload; today's PR-D stays compatible with the
- * existing `getPhaseActions` action ids.
+ * dock forwards to the `GameplayLayout` plumbing.
  */
 
 import type {
@@ -21,6 +18,7 @@ import type {
   MovementEnhancementActivationKind,
 } from '@/types/gameplay';
 
+import { runtimeStateUnavailableReason } from '@/lib/battle-session/planning/runtimeMovementStateAvailability';
 import { GamePhase } from '@/types/gameplay';
 
 import * as movementAvailability from './movementCommandAvailability';
@@ -31,24 +29,20 @@ import { buildRuntimeMovementStateCommands } from './runtimeMovementStateCommand
 /**
  * Build the movement-family command list for the current active unit.
  *
- * Wave 8 authorization note: gate by `viewerPlayerId === activeUnit.ownerId`
- * once multi-viewer command authorization lands. Today every movement command
- * is visible to the local viewer when an active unit exists.
+ * No owner check happens here: the list does not depend on whether the
+ * viewer owns the active unit.
  */
 export function buildMovementCommands(
   ctx?: ITacticalCommandContext,
 ): readonly ITacticalCommand[] {
-  // Single Movement Authority (tactical-movement-intent spec): while the
-  // Movement Intent Composer is active it is the SOLE home for posture and
-  // traversal verbs (its PosturePalette imports the command arrays directly,
-  // so legality stays single-sourced). The dock keeps only equipment/state
-  // commands so the same verb never renders on two surfaces (re-audit
-  // VD-01/UXF-01/IS-02).
+  // While the Movement Intent Composer is active it is the SOLE home for
+  // posture and traversal verbs (its PosturePalette imports the command arrays
+  // directly, so legality stays single-sourced). The dock keeps only
+  // equipment/state commands so the same verb never renders on two surfaces.
   const composerOwnsComposition = ctx?.movementComposerActive === true;
-  // Equipment-reality gate (re-audit DC-03): a unit that mounts no MASC /
-  // Supercharger must not surface the activation affordance at all — the
-  // engine refuses the action anyway, so the button was a dead promise.
-  // `undefined` (legacy contexts without the flag) keeps the old behavior.
+  // A unit that mounts no MASC / Supercharger must not surface the
+  // activation button at all — the engine refuses the action anyway.
+  // `undefined` (contexts without the flag) shows the button.
   const showMASC = ctx?.activeUnitHasMASC !== false;
   const showSupercharger = ctx?.activeUnitHasSupercharger !== false;
   return [
@@ -74,19 +68,16 @@ export function buildBoosterCommands(
   );
 }
 
-// Audit 2026-06-09 A-3 restoration: MASC/Supercharger activation routes
-// through the existing `activate-masc` / `activate-supercharger` action ids
-// that `useGameplayStore` forwards to
-// `InteractiveSession.activateMovementEnhancement`. Installed-equipment
-// gating stays engine-side - the engine refuses activation for units
-// without the equipment, matching the stack-side command surface.
+// MASC/Supercharger activation routes through the `activate-masc` /
+// `activate-supercharger` action ids that `useGameplayStore` forwards to
+// `InteractiveSession.activateMovementEnhancement`. The engine refuses
+// activation for units without the equipment.
 const MovementActivateMASCCommand: ITacticalCommand = {
   ...movementSupportCommandBase(true),
   id: 'movement.activate-masc',
   label: 'Activate MASC',
   availability(ctx) {
-    const unavailable =
-      movementAvailability.movementActiveTurnUnavailableReason(ctx);
+    const unavailable = runtimeStateUnavailableReason(ctx);
     return unavailable
       ? { available: false, reason: unavailable }
       : { available: true };
@@ -101,8 +92,7 @@ const MovementActivateSuperchargerCommand: ITacticalCommand = {
   id: 'movement.activate-supercharger',
   label: 'Activate Supercharger',
   availability(ctx) {
-    const unavailable =
-      movementAvailability.movementActiveTurnUnavailableReason(ctx);
+    const unavailable = runtimeStateUnavailableReason(ctx);
     return unavailable
       ? { available: false, reason: unavailable }
       : { available: true };

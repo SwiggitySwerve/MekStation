@@ -18,7 +18,6 @@
 import type { ResultType } from '@/types/common/result';
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
-import { Era, getUnitEra } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { getWeightClass, type WeightClass } from '@/types/enums/WeightClass';
@@ -29,6 +28,7 @@ import {
   type IUnitOperationError,
   UnitErrorCode,
 } from '@/types/persistence/UnitPersistence';
+import { Era, getUnitEra } from '@/types/temporal/Era';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { isUnitFamily } from '@/types/unit/UnitIndex';
@@ -145,6 +145,7 @@ export function mapCustomUnitRowToIndexEntry(
     ...unitTechFields(row.tech_base),
     // The list shows the year's era; the record keeps the saved string.
     era: getUnitEra(row.year, row.era as Era) as Era,
+    ...(typeof row.year === 'number' ? { year: row.year } : {}),
     rulesLevel: row.rules_level as RulesLevel,
     unitType: row.unit_type,
     weightClass: getSavedCustomUnitWeightClass({

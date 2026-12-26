@@ -13,19 +13,16 @@ import {
   type IGameEvent,
   type IGameState,
   type IHexGrid,
-  type IUnitGameState,
 } from '@/types/gameplay';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import {
   resolveCriticalHits,
   type CriticalSlotManifest,
   type ICriticalResolutionResult,
 } from '@/utils/gameplay/criticalHitResolution';
+import { lostThisPhase } from '@/utils/gameplay/criticalHitResolution/phaseLosses';
 import { createUnitDestroyedEvent } from '@/utils/gameplay/gameEvents';
-import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
-import {
-  physicalCriticalLocationEvents,
-  retainPhysicalCriticalPayloads,
-} from '@/utils/gameplay/gameSessionPhysicalCriticals';
+import { physicalCriticalLocationEvents } from '@/utils/gameplay/gameSessionPhysicalCriticals';
 import { applyEvent } from '@/utils/gameplay/gameState';
 import {
   hasNativeHitTable,
@@ -35,20 +32,18 @@ import {
   determineDfaAttackerLegLocation,
   rollMeleeHitLocation,
 } from '@/utils/gameplay/physicalAttacks';
-import { applyPhysicalEquipmentCriticalEvents } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 import { spikedBlow } from '@/utils/gameplay/physicalAttacks/spikes';
+import { chargerHitLocation } from '@/utils/gameplay/shields';
 import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
 import { entryAt } from '@/utils/indexed';
 
 import { applyNativeRunnerEvents } from '../SimulationRunner.nativeUnits';
-import { emitPhysicalCriticalEvents } from './physicalAttackCriticalEvents';
 import {
   applyPhysicalAmmoExplosions,
   applyPhysicalDamage,
-  getOrSeedPhysicalCriticalManifest,
 } from './physicalAttackDamageApplication';
 import { appendUnitDestroyedEvent } from './utils';
-import { applyCriticalPSRTriggers } from './weaponAttackPsrTriggers';
+import { emitCritEvents } from './weaponAttackCriticalEvents';
 
 export function applyPhysicalDamageClusters(options: {
   state: IGameState;
@@ -71,6 +66,8 @@ export function applyPhysicalDamageClusters(options: {
   gas?: boolean;
   /** Set when spikes on the struck unit answer the unit on the other side. */
   spikes?: ISpikedCluster;
+  /** What a charge does to the charger, which its raised shield may take. */
+  chargersOwn?: boolean;
   /** The blow takes off the rotor of a VTOL it hits. */
   destroysRotor?: boolean;
 }): IGameState {
@@ -114,7 +111,13 @@ export function applyPhysicalDamageClusters(options: {
       events: options.events,
       gameId: options.gameId,
       unitId: options.unitId,
-      hitLocation: location,
+      hitLocation: options.chargersOwn
+        ? chargerHitLocation(
+            entryAt(spiked.state.units, options.unitId),
+            location,
+            options,
+          )
+        : location,
       damage: spiked.damage,
       d6Roller: options.d6Roller,
       optionalRules: options.optionalRules,
@@ -226,8 +229,6 @@ export function applyPhysicalCriticalHits(options: {
   gameId: string;
   unitId: string;
   locations: readonly CombatLocation[];
-  /** Omitted preserves existing forced-single callers; true rolls the table. */
-  rollNumber?: boolean;
   d6Roller: () => number;
   optionalRules?: readonly string[];
   sourceUnitId?: string;
@@ -240,14 +241,10 @@ export function applyPhysicalCriticalHits(options: {
     const unitBefore = currentState.units[options.unitId];
     if (!unitBefore || unitBefore.destroyed) continue;
 
-    const kept = options.rollNumber
-      ? options.manifestsByUnit?.get(options.unitId)
-      : getOrSeedPhysicalCriticalManifest(
-          options.manifestsByUnit,
-          options.unitId,
-        );
-    if (!kept && !options.rollNumber) continue;
-    const manifest = criticalSlotsNow(unitBefore, kept);
+    const manifest = criticalSlotsNow(
+      unitBefore,
+      options.manifestsByUnit?.get(options.unitId),
+    );
 
     const criticalResult = resolveCriticalHits(
       options.unitId,
@@ -255,15 +252,24 @@ export function applyPhysicalCriticalHits(options: {
       manifest,
       unitBefore.componentDamage ?? buildDefaultComponentDamageState(),
       options.d6Roller,
-      options.rollNumber ? undefined : 1,
       undefined,
       {
         optionalRules: options.optionalRules,
         pilotAbilities: unitBefore.abilities,
         edgePointsRemaining: unitBefore.edgePointsRemaining,
+        destroyedLocations: unitBefore.destroyedLocations,
+        lostThisPhase: lostThisPhase(
+          options.events,
+          options.unitId,
+          currentState.turn,
+          GamePhase.PhysicalAttack,
+        ),
         turn: currentState.turn,
         unitId: options.unitId,
         criticalHitModifier: options.criticalHitModifier,
+        target: unitBefore,
+        gyroType: unitBefore.gyroType,
+        crewSeats: unitBefore.crewSeats,
       },
     );
 
@@ -273,7 +279,7 @@ export function applyPhysicalCriticalHits(options: {
     );
 
     const eventStart = options.events.length;
-    emitPhysicalCriticalEvents({
+    emitCritEvents({
       events: options.events,
       gameId: options.gameId,
       turn: currentState.turn,
@@ -281,73 +287,35 @@ export function applyPhysicalCriticalHits(options: {
       targetId: options.unitId,
       critEvents: criticalResult.events,
       targetPilotingSkill: unitBefore.piloting,
+      phase: GamePhase.PhysicalAttack,
     });
-    if (options.rollNumber) {
-      const resolvedEvents = retainPhysicalCriticalPayloads(
-        options.events.slice(eventStart),
-        criticalResult.events,
-      );
-      options.events.splice(
-        eventStart,
-        resolvedEvents.length,
-        ...resolvedEvents,
-      );
-      options.events.push(
-        ...physicalCriticalLocationEvents({
-          gameId: options.gameId,
-          sequence: options.events.length,
-          turn: currentState.turn,
-          unitId: options.unitId,
-          location,
-          result: criticalResult,
-        }),
-      );
-      if (criticalResult.unitDestroyed && criticalResult.destructionCause) {
-        options.events.push(
-          createUnitDestroyedEvent(
-            options.gameId,
-            options.events.length,
-            currentState.turn,
-            GamePhase.PhysicalAttack,
-            options.unitId,
-            criticalResult.destructionCause,
-          ),
-        );
-      }
-      currentState = options.events
-        .slice(eventStart)
-        .reduce(applyEvent, currentState);
-      currentState = explodeAmmunition(
-        { ...options, state: currentState },
-        criticalResult.events,
-      );
-      continue;
-    }
-
-    let unitAfterCritical: IUnitGameState = {
-      ...unitBefore,
-      componentDamage: criticalResult.updatedComponentDamage,
-      ...(criticalResult.edgePointsRemaining !== undefined
-        ? { edgePointsRemaining: criticalResult.edgePointsRemaining }
-        : {}),
-    };
-    unitAfterCritical = applyPhysicalEquipmentCriticalEvents(
-      unitAfterCritical,
-      criticalResult.events,
+    options.events.push(
+      ...physicalCriticalLocationEvents({
+        gameId: options.gameId,
+        sequence: options.events.length,
+        turn: currentState.turn,
+        unitId: options.unitId,
+        location,
+        result: criticalResult,
+      }),
     );
-
-    currentState = {
-      ...currentState,
-      units: {
-        ...currentState.units,
-        [options.unitId]: unitAfterCritical,
-      },
-    };
+    if (criticalResult.unitDestroyed && criticalResult.destructionCause) {
+      options.events.push(
+        createUnitDestroyedEvent(
+          options.gameId,
+          options.events.length,
+          currentState.turn,
+          GamePhase.PhysicalAttack,
+          options.unitId,
+          criticalResult.destructionCause,
+        ),
+      );
+    }
+    currentState = options.events
+      .slice(eventStart)
+      .reduce(applyEvent, currentState);
     currentState = explodeAmmunition(
-      {
-        ...options,
-        state: applyCriticalPSRTriggers(currentState, criticalResult.events),
-      },
+      { ...options, state: currentState },
       criticalResult.events,
     );
   }

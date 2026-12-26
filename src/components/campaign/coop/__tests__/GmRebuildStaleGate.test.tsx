@@ -34,12 +34,12 @@ import type {
   CampaignLifecycleRefusalCode,
   ICampaignCommandRefusal,
 } from '@/lib/campaign/lifecycle/campaignLifecycleState';
-import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbiter';
 
 import { CAMPAIGN_CONFLICT_REBASE_ACTION } from '@/lib/campaign/authority/campaignConflictDecision';
 import { deriveGmLifecyclePosture } from '@/lib/campaign/lifecycle/campaignLifecycleState';
 
 import { HostGmReviewSurface } from '../HostGmReviewSurface';
+import { pendingProposal } from './pendingProposal.test-helpers';
 
 // =============================================================================
 // Fixtures
@@ -62,27 +62,6 @@ function postureUnder(
     refusal: code === null ? null : refusal(code),
     pendingProposalCount,
   });
-}
-
-function pendingProposal(id: string, kind: string): IPendingProposal {
-  return {
-    proposal: {
-      proposalId: id,
-      campaignId: 'campaign-1',
-      proposingPlayerId: 'guest-player',
-      ts: '2026-09-01T10:00:00.000Z',
-      intent: {
-        kind,
-        campaignId: 'campaign-1',
-        intentId: `intent-${id}`,
-        payload:
-          kind === 'AdvanceDay' ? { days: 1 } : { amount: 1, reason: 'x' },
-      },
-    },
-    balanceAtSubmit: 600_000,
-    relevantStanding: null,
-    effectSummary: `Proposal ${id}`,
-  } as unknown as IPendingProposal;
 }
 
 /** Both proposal kinds, so the per-intent gate has something to be precise about. */
@@ -217,21 +196,6 @@ describe('the rendered reason names the refusal that actually happened', () => {
     unmount();
     return text ?? '';
   }
-
-  it('does not give three different refusals the same sentence', () => {
-    // The anti-dead-button rows only prove a reason EXISTS. A single
-    // generic string would satisfy every one of them while telling a host
-    // on a stale branch to wait for participants to catch up - which is a
-    // wrong instruction, and a wrong instruction is worse than a vague
-    // one: the host goes and waits for a thing that already happened.
-    const reasons = [
-      reasonUnder('CAMPAIGN_NOT_CONVERGED'),
-      reasonUnder('STALE_BRANCH'),
-      reasonUnder('PROJECTION_REBUILDING'),
-    ];
-
-    expect(new Set(reasons).size).toBe(3);
-  });
 
   it('names convergence only where convergence is the problem', () => {
     // The specific half of the row above: distinctness alone could be

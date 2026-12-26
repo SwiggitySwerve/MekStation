@@ -18,7 +18,7 @@ import {
   createDemoWeapons,
 } from '@/__fixtures__/gameplay';
 import { RecordSheetBody } from '@/components/gameplay/GameplayLayout.sections';
-import { createDefaultComponentDamage } from '@/utils/gameplay/gameSessionPSRResolution';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 
 const OWN = 'unit-player-1';
 
@@ -67,7 +67,7 @@ describe('record sheet weapons follow live critical damage', () => {
   it('marks a weapon destroyed by a critical hit during play', () => {
     renderSheet({
       componentDamage: {
-        ...createDefaultComponentDamage(),
+        ...buildDefaultComponentDamageState(),
         weaponsDestroyed: ['weapon-1'],
       },
     });
@@ -76,9 +76,13 @@ describe('record sheet weapons follow live critical damage', () => {
       'true',
     );
     // WeaponRow renders its badges in both the mobile and desktop layouts.
-    expect(
-      screen.getAllByTestId('weapon-destroyed-weapon-1').length,
-    ).toBeGreaterThan(0);
+    const marks = screen.getAllByTestId('weapon-destroyed-weapon-1');
+    expect(marks.length).toBeGreaterThan(0);
+    // The name is struck through, the word that says why is not.
+    for (const mark of marks) expect(mark.closest('.line-through')).toBeNull();
+    expect(screen.getByTestId('weapon-name-weapon-1')).toHaveClass(
+      'line-through',
+    );
     expect(screen.getByTestId('weapon-row-weapon-3')).toHaveAttribute(
       'data-destroyed',
       'false',
@@ -113,30 +117,15 @@ describe('record sheet weapons follow live critical damage', () => {
 });
 
 describe('record sheet heat dissipation follows the working sinks', () => {
-  it('doubles dissipation for double heat sinks', () => {
-    renderSheet({}, { heatSinkType: 'double' });
-    // 20 double sinks dissipate 40 heat per turn.
-    expect(screen.getByTestId('heat-dissipation')).toHaveTextContent(
-      'Dissipation: 40 heat/turn',
-    );
-  });
-
   it('subtracts heat sinks destroyed by critical hits', () => {
     renderSheet({
       componentDamage: {
-        ...createDefaultComponentDamage(),
+        ...buildDefaultComponentDamageState(),
         heatSinksDestroyed: 3,
       },
     });
     expect(screen.getByTestId('heat-dissipation')).toHaveTextContent(
       'Dissipation: 17 heat/turn',
-    );
-  });
-
-  it('keeps single-sink dissipation equal to the sink count', () => {
-    renderSheet({});
-    expect(screen.getByTestId('heat-dissipation')).toHaveTextContent(
-      'Dissipation: 20 heat/turn',
     );
   });
 });

@@ -6,20 +6,25 @@ import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { deserialize, serialize } from 'node:v8';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
+import type { IGameSession, IMovementRangeHex } from '@/types/gameplay';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { GameEngine } from '@/engine/GameEngine';
-import GameSessionPage from '@/pages/gameplay/games/[id]';
+import GameSessionPage from '@/pages-modules/gameplay/games/GameSessionPage';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import {
+  Facing,
   GameEventType,
   GamePhase,
   GameSide,
   MovementType,
 } from '@/types/gameplay';
-import { createMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
+import {
+  createMovementDeclaredEvent,
+  createUnitFellEvent,
+} from '@/utils/gameplay/gameEvents';
 import { createMovementInterruptedEvent } from '@/utils/gameplay/gameEvents/movementInterrupted';
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
@@ -49,16 +54,37 @@ jest.mock('@/pages-modules/gameplay/games/GameSessionPage.lifecycle', () => ({
 jest.mock('@/hooks/useP2PCommandGate', () => ({
   useP2PCommandGate: () => undefined,
 }));
+const mockMap: { movementRange?: readonly IMovementRangeHex[] } = {};
 jest.mock('../../HexMapDisplay/HexMapDisplay', () => {
   const { useBattleSurface } = jest.requireActual<
     typeof import('../../compactBattle/BattleSurface')
   >('../../compactBattle/BattleSurface');
-  return { HexMapDisplay: () => useBattleSurface()?.hud ?? null };
+  return {
+    HexMapDisplay: ({
+      movementRange,
+    }: {
+      readonly movementRange?: readonly IMovementRangeHex[];
+    }) => {
+      mockMap.movementRange = movementRange;
+      return useBattleSurface()?.hud ?? null;
+    },
+  };
 });
 
 const MINE = 'mine';
 
-function start(seed: number): InteractiveSession {
+/** A 'Mech on the player's side that the computer plays. */
+interface IAlly {
+  readonly id: string;
+  readonly arrivesOnTurn?: number;
+  readonly unarmed?: boolean;
+}
+
+function start(
+  seed: number,
+  piloting = 4,
+  allies: readonly IAlly[] = [],
+): InteractiveSession {
   const mine = {
     ...adaptUnitFromData(JSON.parse(JSON.stringify(locust)), {
       side: GameSide.Player,
@@ -71,21 +97,37 @@ function start(seed: number): InteractiveSession {
     }),
     id: 'theirs',
   };
-  const units = [mine, theirs].map((unit) => ({
+  const allied = allies.map(({ id, unarmed }) => {
+    const unit = adaptUnitFromData(JSON.parse(JSON.stringify(awesome)), {
+      side: GameSide.Player,
+    });
+    return { ...unit, id, weapons: unarmed ? [] : unit.weapons };
+  });
+  const units = [mine, ...allied, theirs].map((unit) => ({
     id: unit.id,
     name: unit.id === MINE ? 'Locust' : 'Awesome',
     unitRef: unit.id,
     side: unit.side!,
     pilotRef: unit.id,
     gunnery: 3,
-    piloting: 4,
+    piloting: unit.id === MINE ? piloting : 4,
+    ...allies.flatMap(({ id, arrivesOnTurn }) =>
+      id === unit.id
+        ? [
+            {
+              playedBy: 'computer' as const,
+              ...(arrivesOnTurn && { arrivesOnTurn }),
+            },
+          ]
+        : [],
+    )[0],
   }));
   return new GameEngine({
     sequencedTurns: true,
     seed,
     turnLimit: 8,
     mapRadius: 6,
-  }).createInteractiveSession([mine], [theirs], units);
+  }).createInteractiveSession([mine, ...allied], [theirs], units);
 }
 
 const store = () => useGameplayStore.getState();
@@ -157,6 +199,39 @@ it.each([3, 21])(
   },
 );
 
+it('plays the allies of the computer itself and asks no order for them', () => {
+  useTacticalSettingsStore.getState().setAutomaticSteps(false);
+  const allies = [
+    { id: 'ally' },
+    { id: 'escort', unarmed: true },
+    { id: 'late', arrivesOnTurn: 2 },
+  ];
+  const battle = start(3, 4, allies);
+  store().setInteractiveSession(battle);
+  render(<GameSessionPage />);
+  expect(screen.queryByTestId('arrival-orders')).toBeNull();
+  while (!battle.isGameOver() && battle.getState().turn <= 3) {
+    // Whatever waits, waits for the player's own unit or a phase button.
+    const active = battle.getActiveUnitId();
+    expect([MINE, null]).toContain(active);
+    if (active === MINE && battle.getState().phase === GamePhase.Movement) {
+      act(() => store().handleInteractiveTokenClick('ally'));
+      expect(store().ui.selectedUnitId).toBe(MINE);
+    }
+    if (playersChoice(battle)) choose(battle);
+    else press();
+  }
+  const { events } = battle.getSession();
+  const did = (id: string, type: GameEventType) =>
+    events.some((event) => event.type === type && event.actorId === id);
+  for (const { id } of allies)
+    expect(did(id, GameEventType.MovementLocked)).toBe(true);
+  expect(did('ally', GameEventType.AttackDeclared)).toBe(true);
+  expect(did('escort', GameEventType.AttackDeclared)).toBe(false);
+  expect(did('late', GameEventType.UnitArrived)).toBe(true);
+  expect(did('late', GameEventType.ArrivalHexChosen)).toBe(false);
+});
+
 it('stops for a new injury and lists every event it passed', () => {
   const battle = start(3);
   store().setInteractiveSession(battle);
@@ -203,6 +278,26 @@ it('stops for a new injury and lists every event it passed', () => {
   // A unit may stand under the reasons, so they can be put away too.
   act(() => screen.getByRole('button', { name: 'Dismiss' }).click());
   expect(strip()).toBeNull();
+});
+
+it('tells the controls while the strip is folded, for the map key stands clear of it', () => {
+  const battle = start(3);
+  store().setInteractiveSession(battle);
+  render(<GameSessionPage />);
+  const strip = () => screen.queryByTestId('automatic-steps');
+  const folded = () =>
+    screen.getByTestId('compact-controls').hasAttribute('data-steps-folded');
+  choose(battle);
+  expect(strip()).toHaveAttribute('data-folded');
+  expect(folded()).toBe(true);
+  const list = () => screen.getByRole('button', { name: /Skipped Events/ });
+  act(() => list().click());
+  expect(folded()).toBe(false);
+  act(() => list().click());
+  expect(folded()).toBe(true);
+  act(() => screen.getByRole('button', { name: 'Dismiss' }).click());
+  expect(strip()).toBeNull();
+  expect(folded()).toBe(false);
 });
 
 it('leaves every step to the player once switched off', () => {
@@ -275,4 +370,102 @@ it('gives a unit that fell on the way back to the player with its MP left', () =
     }),
   );
   expect(store().ui.selectedUnitId).toBe(MINE);
+});
+
+/** The player's Locust, to move and lying where it stands. */
+function proneBattle(piloting: number, mpSpent?: number): InteractiveSession {
+  const battle = start(3, piloting);
+  store().setInteractiveSession(battle);
+  render(<GameSessionPage />);
+  for (let step = 0; step < 6 && battle.getActiveUnitId() !== MINE; step++) {
+    if (playersChoice(battle)) choose(battle);
+    else press();
+  }
+  expect(battle.getState().phase).toBe(GamePhase.Movement);
+  const before = battle.getSession();
+  const { turn, phase } = before.currentState;
+  let session = appendEvent(
+    before,
+    createUnitFellEvent(
+      before.id,
+      before.events.length,
+      turn,
+      phase,
+      MINE,
+      0,
+      Facing.North,
+      0,
+      'test',
+    ),
+  );
+  if (mpSpent !== undefined) {
+    const { position, facing } = session.currentState.units[MINE];
+    session = appendEvent(
+      session,
+      createMovementInterruptedEvent({
+        gameId: session.id,
+        sequence: session.events.length,
+        turn,
+        payload: {
+          unitId: MINE,
+          cause: 'fall',
+          at: position,
+          facing,
+          hexesMoved: 2,
+          mpSpent,
+          path: [position],
+        },
+      }),
+    );
+  }
+  (battle as unknown as { session: IGameSession }).session = session;
+  act(() => store().setSession(session));
+  act(() => screen.getByTestId('compact-orders').click());
+  return battle;
+}
+
+const reachedBeyondOwnHex = (battle: InteractiveSession) => {
+  const { position } = battle.getState().units[MINE];
+  return (mockMap.movementRange ?? []).filter(
+    ({ hex, reachable }) =>
+      reachable && (hex.q !== position.q || hex.r !== position.r),
+  );
+};
+
+const NO_REACH =
+  'Not enough MP left to move. You can still stand up or hold position.';
+
+it('offers the next stand-up beside the other moves after a failed try', () => {
+  const battle = proneBattle(12);
+  // Before the first try the stand-up waits under More movement options.
+  expect(screen.getByTestId('posture-action-STAND_UP')).not.toBeVisible();
+
+  act(() => store().standActiveUnit());
+  expect(battle.getState().units[MINE].prone).toBe(true);
+  expect(battle.getState().units[MINE].movingOnAfterFall?.mpSpent).toBe(2);
+
+  const stand = screen.getByRole('button', { name: 'Stand Up, 2 MP' });
+  expect(stand).toBeVisible();
+  expect(reachedBeyondOwnHex(battle).length).toBeGreaterThan(0);
+  expect(screen.queryByText(NO_REACH)).toBeNull();
+
+  act(() => stand.click());
+  act(() => screen.getByTestId('budget-option-run').click());
+  act(() => screen.getByTestId('movement-lock-in-btn').click());
+  const tries = battle
+    .getSession()
+    .events.filter(
+      ({ type, payload }) =>
+        type === GameEventType.MovementDeclared &&
+        'standUpAttempt' in payload &&
+        payload.standUpAttempt === true,
+    );
+  expect(tries).toHaveLength(2);
+});
+
+it('says so when the MP left only pays for standing up', () => {
+  const battle = proneBattle(4, 10);
+  expect(reachedBeyondOwnHex(battle)).toEqual([]);
+  expect(screen.getByText(NO_REACH)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Stand Up, 2 MP' })).toBeVisible();
 });

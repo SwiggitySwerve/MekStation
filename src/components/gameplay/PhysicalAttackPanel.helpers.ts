@@ -2,8 +2,9 @@ import type { IComponentDamageState } from '@/types/gameplay';
 
 import {
   physicalAttackTypeLabel,
+  type IPhysicalDamageResult,
   type PhysicalAttackInvalidReason,
-  type PhysicalAttackLimb,
+  type PhysicalOrderLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -60,6 +61,8 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   LimbMissing: 'Limb is missing',
   NoArmsQuirk: 'No Arms quirk prevents this attack',
   LowArmsQuirk: 'Low Arms has no source-backed combat restriction',
+  AttackerCarriesClub: 'Already carrying a club',
+  NoClubInHex: 'Nothing in this hex to use as a club',
   AttackerProne: 'Attacker is prone',
   AttackerHullDown: 'Attacker is hull-down',
   AttackerCannotUsePhysical: 'This unit cannot make physical attacks',
@@ -73,7 +76,6 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   TargetRetreated: 'Target has retreated',
   TargetEjected: 'Target has ejected',
   DifferentBoard: 'Target is on another board',
-  TargetPassenger: 'Target is being transported',
   TargetSwarming: 'Target is swarming another unit',
   TargetMakingDFA: 'Target is making a DFA attack',
   TargetMakingDisplacementAttack: 'Target is making a displacement attack',
@@ -100,7 +102,7 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   TacOpsJumpJetAttackDisabled: 'TacOps Jump Jet Attack option is disabled',
   TacOpsGrapplingDisabled: 'Grappling is switched off in this battle',
   CommonImpossible: 'Common physical attack state blocks this attack',
-  ChainWhipGrappled: 'Chain-whip grapple must use chain-whip release rules',
+  ChainWhipGrappled: 'Blocked by the chain whip grip',
   InvalidLegSelection: 'Jump jet attack must select a leg',
   BothLegsRequiresProne: 'Both-leg jump jet attacks require a prone attacker',
   JumpJetsMissingOrDestroyed: 'Selected leg has no ready jump jets',
@@ -123,6 +125,8 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   TargetNotInArc: 'Target is outside the arc of the attack',
   RequiredSpaMissing: 'Required pilot ability is missing',
   DestinationBlocked: 'Push destination is blocked',
+  AttackerConverted: "Attacker is not in its 'Mech mode",
+  AttackerNotProto: 'Only a ProtoMech can go into a frenzy',
   AttackerNotSquad: 'Only infantry can make this attack',
   SquadFiredThisTurn: 'The unit fired weapons this turn',
   SquadFlying: 'The unit is above the target',
@@ -130,6 +134,8 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   SquadCannotClimb: "This unit is not able to attack a 'Mech this way",
   SquadJumpedOnBooster: 'The squad jumped on its mechanical booster',
   SquadSwarming: 'The squad is swarming a unit',
+  LaidMines: 'It laid mines this turn',
+  LayingCharges: 'This unit is laying demolition charges',
   AttackerHasNoEffuser: 'No gas effuser of that kind',
   TargetNotPlatoon: 'Gas affects only infantry platoons',
   TargetProtectedFromGas: 'The target is protected from gas',
@@ -140,7 +146,7 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
 
 export function attackTypeLabel(
   attackType: PhysicalAttackType,
-  limb?: PhysicalAttackLimb,
+  limb?: PhysicalOrderLimb,
 ): string {
   // Hand weapons are named by their one owner.
   const base: Partial<Record<PhysicalAttackType, string>> = {
@@ -158,7 +164,7 @@ export function attackTypeLabel(
   };
   const label = base[attackType] ?? physicalAttackTypeLabel(attackType);
   if (!limb) return label;
-  const limbLabel: Record<PhysicalAttackLimb, string> = {
+  const limbLabel: Record<PhysicalOrderLimb, string> = {
     leftArm: 'L Arm',
     rightArm: 'R Arm',
     leftLeg: 'L Leg',
@@ -166,6 +172,7 @@ export function attackTypeLabel(
     leftTorso: 'L Torso',
     rightTorso: 'R Torso',
     centerTorso: 'C Torso',
+    bothArms: 'Both Arms',
   };
   return `${label} (${limbLabel[limb]})`;
 }
@@ -185,13 +192,32 @@ export function intentVariantFor(
   }
 }
 
-/** Letting go needs no roll (StopSwarmAttackHandler.java). */
-export const needsNoRoll = (attackType: string): boolean =>
-  attackType === 'stop-swarm';
+/**
+ * Letting go needs no roll (StopSwarmAttackHandler.java), nor does picking up a
+ * club, unless it is a girder, which has a number to beat.
+ */
+export const needsNoRoll = (
+  attackType: string,
+  toHit?: number | null,
+): boolean =>
+  attackType === 'stop-swarm' || (attackType === 'find-club' && toHit === 0);
+
+/** What a location with spikes takes; clusters of a charge one by one. */
+export const spikeDamageText = ({
+  damageOnSpikes,
+  spikesPerCluster,
+}: IPhysicalDamageResult): string | undefined => {
+  if (damageOnSpikes === undefined) return undefined;
+  return spikesPerCluster === undefined
+    ? String(damageOnSpikes)
+    : `${damageOnSpikes} of every ${spikesPerCluster}`;
+};
 
 /**
  * A swarm order damages nothing itself: attaching is DAMAGE_NONE
  * (SwarmAttackHandler.java:64) and the squad's hits follow turn by turn.
  */
 export const dealsNoDamage = (attackType: string): boolean =>
-  attackType === 'swarm' || attackType === 'stop-swarm';
+  attackType === 'swarm' ||
+  attackType === 'stop-swarm' ||
+  attackType === 'find-club';

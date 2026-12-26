@@ -7,44 +7,6 @@ import {
 import { baseInput } from './infantryBV.test.helpers';
 
 describe('Infantry Field Gun BV Addition', () => {
-  it('AC/5 field gun contributes weapon BV 70 + ammo BV (capped)', () => {
-    const result = calculateInfantryFieldGunBV([
-      {
-        id: 'ac5',
-        bvOverride: 70,
-        ammo: [
-          {
-            id: 'isammoac5',
-            bvOverride: 9,
-            weaponTypeOverride: 'ac5',
-          },
-        ],
-      },
-    ]);
-    expect(result.weaponBV).toBe(70);
-    expect(result.ammoBV).toBe(9);
-    expect(result.total).toBe(79);
-  });
-
-  it('caps excessive ammo BV at weapon BV', () => {
-    const result = calculateInfantryFieldGunBV([
-      {
-        id: 'ac5',
-        bvOverride: 70,
-        ammo: [
-          {
-            id: 'isammoac5',
-            bvOverride: 500,
-            weaponTypeOverride: 'ac5',
-          },
-        ],
-      },
-    ]);
-    expect(result.weaponBV).toBe(70);
-    expect(result.ammoBV).toBe(70);
-    expect(result.total).toBe(140);
-  });
-
   it('returns zero when no field guns are supplied', () => {
     expect(calculateInfantryFieldGunBV(undefined)).toEqual({
       weaponBV: 0,

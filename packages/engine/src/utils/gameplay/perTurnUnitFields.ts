@@ -1,15 +1,18 @@
 import type { IUnitGameState } from '@/types/gameplay';
 
+import { nextTurnImpHits } from './damage/improvedMagneticPulse';
 import { attachPendingPods } from './designatorMarkers';
 import {
   markSwitchedGear,
   nextTurnSwitchedGear,
 } from './gameState/switchedEquipmentState';
+import { nextTurnGhostTargets } from './ghostTargetState';
 import {
   clearPendingMovementCosts,
   perTurnMovementFields,
 } from './movement/perTurnMovementState';
 import { advanceEmpShutdownTurns } from './shutdownStartup';
+import { nextTurnShock } from './tasers';
 
 /**
  * How a turn-boundary reset writes the fields it clears.
@@ -54,7 +57,7 @@ export function resetPerTurnUnitFields(
 ): IUnitGameState {
   const explicit = options.presence === 'explicit';
   const next = clearPendingMovementCosts({
-    ...attachPendingPods(unit),
+    ...nextTurnGhostTargets(attachPendingPods(unit)),
     ...perTurnMovementFields(unit),
     weaponsFiredThisTurn: [],
     pendingPSRs: [],
@@ -76,15 +79,22 @@ export function resetPerTurnUnitFields(
         }
       : {}),
     ...nextTurnSwitchedGear(unit),
+    ...nextTurnImpHits(unit),
+    ...nextTurnShock(unit),
     ...(unit.clearingJams ? { clearingJams: undefined } : {}),
+    ...(unit.cameOffHost ? { cameOffHost: undefined } : {}),
+    ...(unit.minelaying ? { minelaying: undefined } : {}),
     ...(unit.madeMovementAttackThisTurn
       ? { madeMovementAttackThisTurn: undefined }
       : {}),
     ...(unit.firedTag ? { firedTag: undefined } : {}),
+    // Mek.java:1270: a grapple made last round is this round's to keep.
+    ...(unit.grappledThisRound ? { grappledThisRound: false } : {}),
     ...(explicit || unit.isLoadingOrUnloadingCargo !== undefined
       ? { isLoadingOrUnloadingCargo: false }
       : {}),
     tagDesignated: false,
+    ...(unit.taggedBy ? { taggedBy: undefined } : {}),
     externalHeatThisTurn: 0,
     pendingExternalHeat: 0,
     ...(explicit
@@ -95,7 +105,7 @@ export function resetPerTurnUnitFields(
           empShutdownTurns: advanceEmpShutdownTurns(unit.empShutdownTurns),
           isSpotting: false,
           spotTargetId: undefined,
-          // C7 PR3 / D8: a bare TurnStarted (the runner's log has no
+          // A bare TurnStarted (the runner's log has no
           // PhaseChanged) must not leave damage from the last phase of the
           // previous turn behind.
           damageThisPhase: 0,

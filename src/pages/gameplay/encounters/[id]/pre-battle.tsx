@@ -6,7 +6,8 @@ import type { NextRouter } from 'next/router';
 
 import Head from 'next/head';
 import { useRouter } from 'next/router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useStore } from 'zustand';
 
 import type { IEncounter } from '@/types/encounter';
 import type { IForce } from '@/types/force';
@@ -16,6 +17,9 @@ import type { IForceSummary } from '@/utils/gameplay/forceSummary';
 import { ForceComparisonPanel } from '@/components/gameplay/ForceComparisonPanel';
 import { useToast } from '@/components/shared/Toast';
 import { Card, PageLayout, Notice } from '@/components/ui';
+import { useBattleWorkerEarly } from '@/hooks/useBattleWorkerEarly';
+import { encounterAllies } from '@/lib/campaign/contracts/contractBattles';
+import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import {
   buildPreBattleLaunchLinkage,
   resolveLaunchCampaign,
@@ -23,6 +27,7 @@ import {
 import {
   buildEncounterBreadcrumbs,
   buildEncounterDetailHref,
+  encounterHome,
   encounterRouteIdentityFromRouter,
 } from '@/lib/encounters/encounterRouteIdentity';
 import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
@@ -31,51 +36,77 @@ import {
   EncounterBattleRules,
   useEncounterBattleRules,
 } from '@/pages-modules/gameplay/encounters/EncounterBattleRules';
+import { ModeSelection } from '@/pages-modules/gameplay/encounters/ModeSelection';
+import {
+  PilotsNotLoadedNotice,
+  usePilotsMissing,
+} from '@/pages-modules/gameplay/encounters/PilotsNotLoadedNotice';
 import {
   BattlefieldCard,
   BVComparison,
   ForceCard,
   MapConfigEditor,
-  ModeSelection,
-  ScenarioRulesEditor,
-  ScenarioTemplateCard,
-  SkirmishLauncher,
 } from '@/pages-modules/gameplay/encounters/PreBattlePage.sections';
 import {
   PreBattleLoadError,
   PreBattleLoading,
   PreBattleNotFound,
 } from '@/pages-modules/gameplay/encounters/PreBattlePageStates';
+import { ScenarioRulesEditor } from '@/pages-modules/gameplay/encounters/ScenarioRulesEditor';
+import { ScenarioTemplateCard } from '@/pages-modules/gameplay/encounters/ScenarioTemplateCard';
+import { SkirmishLauncher } from '@/pages-modules/gameplay/encounters/SkirmishLauncher';
 import { useEncounterEdits } from '@/pages-modules/gameplay/encounters/useEncounterEdits';
+import { useIsContractBattle } from '@/pages-modules/gameplay/encounters/useIsContractBattle';
 import {
   usePreBattleLaunch,
   type ILaunchRetry,
 } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import { usePreBattleSkirmish } from '@/pages-modules/gameplay/encounters/usePreBattleSkirmish';
+import { useStartRides } from '@/pages-modules/gameplay/encounters/useStartRides';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
-import { SCENARIO_TEMPLATES } from '@/types/encounter';
-import { buildPreBattleForceSummaries } from '@/utils/gameplay/forceSummaryBuilder';
+import { EncounterStatus, SCENARIO_TEMPLATES } from '@/types/encounter';
+import { encounterForceName } from '@/utils/encounterForceName';
+import {
+  buildPreBattleForceSummaries,
+  type IBriefedAlly,
+} from '@/utils/gameplay/forceSummaryBuilder';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { logger } from '@/utils/logger';
 
+/**
+ * Loads what the page shows. A battle that is over, or fought on the server,
+ * is `leave`d instead. One left unfinished stays, and can be started again.
+ */
 function usePreBattleInitialization(
   loadEncounters: () => Promise<void> | void,
   loadForces: () => Promise<void> | void,
   loadPilots: () => Promise<void> | void,
+  isOver: () => boolean,
+  leave: () => void,
 ): boolean {
   const [isInitialized, setIsInitialized] = useState(false);
+  const latest = useRef({ isOver, leave });
+  latest.current = { isOver, leave };
 
   useEffect(() => {
+    let open = true;
     const initialize = async () => {
       await Promise.all([loadEncounters(), loadForces(), loadPilots()]);
-      setIsInitialized(true);
+      if (!open) return;
+      if (latest.current.isOver()) latest.current.leave();
+      else setIsInitialized(true);
     };
 
     void initialize();
+    return () => {
+      open = false;
+    };
   }, [loadEncounters, loadForces, loadPilots]);
 
   return isInitialized;
@@ -86,14 +117,17 @@ function useForceSummaries({
   opponentForce,
   pilots,
   campaignId,
+  encounterId,
 }: {
   readonly playerForce: IForce | undefined;
   readonly opponentForce: IForce | undefined;
   readonly pilots: readonly IPilot[];
   readonly campaignId?: string | null;
+  readonly encounterId: string | undefined;
 }): {
   readonly playerSummary: IForceSummary | null;
   readonly opponentSummary: IForceSummary | null;
+  readonly briefedAllies: readonly IBriefedAlly[];
 } {
   const rosterCampaignId = useCampaignRosterStore((state) => state.campaignId);
   const rosterUnits = useCampaignRosterStore((state) => state.units);
@@ -104,6 +138,18 @@ function useForceSummaries({
     null,
   );
 
+  const [briefedAllies, setBriefedAllies] = useState<readonly IBriefedAlly[]>(
+    [],
+  );
+  const campaign = useStore(useCampaignStore(), (state) => state.campaign);
+  const allies = useMemo(
+    () =>
+      encounterId && campaign && campaign.id === campaignId
+        ? encounterAllies(campaign, encounterId)
+        : [],
+    [campaign, campaignId, encounterId],
+  );
+
   useEffect(() => {
     let cancelled = false;
     void buildPreBattleForceSummaries({
@@ -111,10 +157,12 @@ function useForceSummaries({
       opponentForce,
       pilots,
       campaignId,
-    }).then(({ playerSummary: nextPlayer, opponentSummary: nextOpponent }) => {
+      allies,
+    }).then((next) => {
       if (cancelled) return;
-      setPlayerSummary(nextPlayer);
-      setOpponentSummary(nextOpponent);
+      setPlayerSummary(next.playerSummary);
+      setOpponentSummary(next.opponentSummary);
+      setBriefedAllies(next.briefedAllies);
     });
     return () => {
       cancelled = true;
@@ -124,11 +172,12 @@ function useForceSummaries({
     opponentForce,
     pilots,
     campaignId,
+    allies,
     rosterCampaignId,
     rosterUnits,
   ]);
 
-  return { playerSummary, opponentSummary };
+  return { playerSummary, opponentSummary, briefedAllies };
 }
 
 /**
@@ -223,11 +272,25 @@ export default function PreBattlePage(): React.ReactElement {
   const setSpectatorMode = useGameplaySelector((s) => s.setSpectatorMode);
   const createSyncRoom = useSyncRoomSelector((state) => state.createRoom);
 
+  // Return with the route's own campaign and mission, even if the list failed.
+  const encounterHref = encounterId
+    ? buildEncounterDetailHref(encounterId, { campaignId, missionId })
+    : '/gameplay/encounters';
+  const getEncounter = useEncounterSelector((state) => state.getEncounter);
   const isInitialized = usePreBattleInitialization(
     loadEncounters,
     loadForces,
     loadPilots,
+    () => {
+      const loaded = encounterId ? getEncounter(encounterId) : undefined;
+      return (
+        loaded?.status === EncounterStatus.Completed ||
+        isCoopMissionMatchId(loaded?.gameSessionId)
+      );
+    },
+    () => void router.replace(encounterHref),
   );
+  const isContractBattle = useIsContractBattle(encounterId);
   const [isResolving, setIsResolving] = useState(false);
   const [unfinished, setUnfinished] = useState<ILaunchRetry | null>(null);
   const retry = unfinished?.encounterId === encounterId ? unfinished : null;
@@ -241,6 +304,8 @@ export default function PreBattlePage(): React.ReactElement {
   const opponentForce = encounter?.opponentForce
     ? forces.find((force) => force.id === encounter.opponentForce?.forceId)
     : undefined;
+  const vaultLoaded = usePilotSelector((state) => state.vaultLoaded);
+  const pilotsMissing = usePilotsMissing(playerForce, opponentForce);
   const launchLinkage = encounter
     ? buildPreBattleLaunchLinkage({ encounter, campaignId, missionId })
     : undefined;
@@ -249,13 +314,17 @@ export default function PreBattlePage(): React.ReactElement {
     playerForce,
     opponentForce,
   );
-  const { withEdits, change, isSaving } = useEncounterEdits(async (edit) => {
-    if (encounterId) await updateEncounter(encounterId, edit);
-  });
+  const { withEdits, change, isSaving } = useEncounterEdits(
+    encounter?.id,
+    async (edit) => {
+      if (encounterId) await updateEncounter(encounterId, edit);
+    },
+  );
   const rules = useEncounterBattleRules(encounter?.id, resolvedCampaign);
   const launchGameConfig = encounter
     ? buildGameConfigFromEncounter(encounter, launchLinkage)
     : undefined;
+  const mission = recordedMission(launchGameConfig?.victoryConditions);
 
   const {
     playerUnits: skirmishPlayerUnits,
@@ -276,12 +345,22 @@ export default function PreBattlePage(): React.ReactElement {
     seedOverride,
   });
 
-  const { playerSummary, opponentSummary } = useForceSummaries({
+  const { playerSummary, opponentSummary, briefedAllies } = useForceSummaries({
     playerForce,
     opponentForce,
     pilots,
     campaignId: launchLinkage?.campaignId,
+    encounterId: encounter?.id,
   });
+  // For display: the enemy was measured against the force alone.
+  const playerSide = encounter?.playerForce && {
+    ...encounter.playerForce,
+    unitCount: encounter.playerForce.unitCount + briefedAllies.length,
+    totalBV: briefedAllies.reduce(
+      (sum, { battleValue }) => sum + battleValue,
+      encounter.playerForce.totalBV,
+    ),
+  };
 
   const launchBattle = usePreBattleLaunch({
     playerForce,
@@ -302,6 +381,11 @@ export default function PreBattlePage(): React.ReactElement {
     seedOverride,
   });
 
+  // Does not wait for the rules check: the engine loads while that runs.
+  useBattleWorkerEarly(
+    Boolean(playerForce && opponentForce) && !retry && !pilotsMissing,
+  );
+
   const startAutoResolve = useCallback(() => {
     void launchBattle('auto');
   }, [launchBattle]);
@@ -319,6 +403,21 @@ export default function PreBattlePage(): React.ReactElement {
     router,
   });
 
+  // Its units always need pilots of the vault.
+  const offersSkirmish =
+    !resolvedCampaign.campaignId && !resolvedCampaign.conflict;
+  const edited = encounter && withEdits(encounter);
+  // A campaign battle takes nobody aboard (`transport/carrier.ts`).
+  const aboard = offersSkirmish ? edited?.mapConfig.aboard : undefined;
+  const playerRides = useStartRides(
+    offersSkirmish ? playerForce : undefined,
+    aboard,
+  );
+  const opponentRides = useStartRides(
+    offersSkirmish ? opponentForce : undefined,
+    aboard,
+  );
+
   // Saving a setting reloads the encounter; the open page stays as it is.
   if (!isInitialized || (encountersLoading && !encounter)) {
     // Hydration constraint: this branch is server-rendered, where
@@ -330,10 +429,6 @@ export default function PreBattlePage(): React.ReactElement {
     return <PreBattleLoading backLink="/gameplay/encounters" />;
   }
 
-  // Return with the route's own campaign and mission, even if the list failed.
-  const encounterHref = encounterId
-    ? buildEncounterDetailHref(encounterId, { campaignId, missionId })
-    : '/gameplay/encounters';
   if (encounterError) {
     return (
       <PreBattleLoadError
@@ -346,18 +441,37 @@ export default function PreBattlePage(): React.ReactElement {
     );
   }
 
-  if (!encounter) {
-    return <PreBattleNotFound />;
+  if (!encounter || !edited) {
+    return <PreBattleNotFound home={encounterHome(campaignId)} />;
   }
 
-  const edited = withEdits(encounter);
   const hasBothForces = Boolean(
     encounter.playerForce && encounter.opponentForce,
   );
-  const breadcrumbs = buildEncounterBreadcrumbs(encounter.name, {
-    label: 'Pre-Battle',
-    encounterHref,
-  });
+  const settingsLocked = isResolving || isSkirmishLaunching || !!retry;
+  const startSettings = {
+    arrivals: edited.mapConfig.arrivals,
+    onGround: edited.mapConfig.onGround,
+    // A campaign works its arrivals out itself.
+    ...(offersSkirmish &&
+      !settingsLocked && {
+        onArrivals: (arrivals: Readonly<Record<string, number>>) =>
+          change({ mapConfig: { ...edited.mapConfig, arrivals } }),
+        onOnGround: (onGround: readonly string[]) =>
+          change({ mapConfig: { ...edited.mapConfig, onGround } }),
+        onAboard: (next: Readonly<Record<string, string>>) =>
+          change({ mapConfig: { ...edited.mapConfig, aboard: next } }),
+      }),
+    aboard,
+  };
+  const breadcrumbs = buildEncounterBreadcrumbs(
+    encounter.name,
+    resolvedCampaign.campaignId,
+    {
+      label: 'Pre-Battle',
+      encounterHref,
+    },
+  );
 
   return (
     <>
@@ -375,7 +489,7 @@ export default function PreBattlePage(): React.ReactElement {
       >
         {template && <ScenarioTemplateCard template={template} />}
 
-        {hasBothForces && encounter.playerForce && encounter.opponentForce && (
+        {hasBothForces && playerSide && encounter.opponentForce && (
           <>
             <div
               className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2"
@@ -383,21 +497,28 @@ export default function PreBattlePage(): React.ReactElement {
             >
               <ForceCard
                 title="Player Force"
-                forceRef={encounter.playerForce}
+                name={encounterForceName(encounter, 'player')}
+                forceRef={playerSide}
                 force={playerForce}
                 side="player"
+                allies={briefedAllies}
+                rides={playerRides}
+                {...startSettings}
               />
               <ForceCard
                 title="Opponent Force"
+                name={encounterForceName(encounter, 'opponent')}
                 forceRef={encounter.opponentForce}
                 force={opponentForce}
                 side="opponent"
+                rides={opponentRides}
+                {...startSettings}
               />
             </div>
 
             <div className="mb-6">
               <BVComparison
-                playerBV={encounter.playerForce.totalBV}
+                playerBV={playerSide.totalBV}
                 opponentBV={encounter.opponentForce.totalBV}
               />
             </div>
@@ -415,7 +536,9 @@ export default function PreBattlePage(): React.ReactElement {
 
         <MapConfigEditor
           mapConfig={edited.mapConfig}
-          disabled={isResolving || isSkirmishLaunching || !!retry}
+          disabled={settingsLocked}
+          showMap={!offersSkirmish}
+          mission={mission}
           onChange={(next) => {
             change({ mapConfig: { ...edited.mapConfig, ...next } });
           }}
@@ -426,17 +549,25 @@ export default function PreBattlePage(): React.ReactElement {
             <h3 className="text-text-theme-secondary mb-3 text-sm font-medium">
               Scenario Rules
             </h3>
+            {isContractBattle && (
+              <p className="text-text-theme-muted mb-3 text-sm">
+                The contract sets the objective, and the campaign its rules.
+              </p>
+            )}
             <ScenarioRulesEditor
               victoryConditions={edited.victoryConditions}
               optionalRules={edited.optionalRules}
-              disabled={isResolving || isSkirmishLaunching || !!retry}
+              disabled={settingsLocked || isContractBattle}
               onChange={change}
             />
           </div>
         </Card>
 
-        <EncounterBattleRules {...rules} />
-        {!resolvedCampaign.campaignId && !resolvedCampaign.conflict && (
+        <EncounterBattleRules {...rules} chosen={edited.optionalRules} />
+        {(pilotsMissing || (offersSkirmish && !vaultLoaded)) && (
+          <PilotsNotLoadedNotice className="mb-6" />
+        )}
+        {offersSkirmish && (
           <div className="mb-6" data-testid="skirmish-launcher-section">
             <h2 className="text-text-theme-primary mb-3 text-lg font-medium">
               Skirmish Setup
@@ -446,7 +577,11 @@ export default function PreBattlePage(): React.ReactElement {
             </p>
             <SkirmishLauncher
               encounterId={encounter.id}
-              mapConfig={encounter.mapConfig}
+              mapConfig={edited.mapConfig}
+              onNewMap={(mapNumber) =>
+                change({ mapConfig: { ...edited.mapConfig, mapNumber } })
+              }
+              mission={mission}
               pilots={pilots}
               playerUnits={skirmishPlayerUnits}
               opponentUnits={skirmishOpponentUnits}
@@ -486,7 +621,7 @@ export default function PreBattlePage(): React.ReactElement {
             </button>
           </div>
         )}
-        {!retry && hasBothForces && rules.ready && (
+        {!retry && hasBothForces && rules.ready && !pilotsMissing && (
           <div className="mb-6">
             <ModeSelection
               onAutoResolve={startAutoResolve}

@@ -76,9 +76,7 @@ export function buildC3Member(
       !unit.destroyed &&
       !unit.hasEjected &&
       !unit.hasRetreated &&
-      !unit.isWithdrawing &&
-      unit.shutdown !== true &&
-      unit.isPassenger !== true,
+      unit.shutdown !== true,
   });
 }
 
@@ -137,83 +135,74 @@ function buildC3Members(
   return entries.map(({ unitId, unit }) => buildC3Member(unitId, unit, role));
 }
 
-function evaluateC3iFamily(
-  side: GameSide,
-  entries: readonly RoleEntry[],
-): SideEvaluation {
-  const members = buildC3Members(entries, 'c3i');
-
-  if (members.length === 1) {
-    return {
-      networks: [],
-      denials: [
-        createDenial(
-          side,
-          'insufficient-c3i-members',
-          members.map((member) => member.entityId),
-          ['c3i'],
-          'Mounted C3i equipment has no peer to form a network.',
-        ),
-      ],
-    };
-  }
-
-  if (members.length > C3I_MAX_UNITS) {
-    return {
-      networks: [],
-      denials: [
-        createDenial(
-          side,
-          'oversized-c3i-network',
-          members.map((member) => member.entityId),
-          ['c3i'],
-          'Mounted C3i equipment exceeds the maximum automatic C3i network size.',
-        ),
-      ],
-    };
-  }
-
-  const network = createC3iNetwork(`${side}-c3i-1`, members);
-  return network ? { networks: [network], denials: [] } : EMPTY_EVALUATION;
+/** What sets one kind of peer network apart from another. */
+interface PeerFamily {
+  readonly role: C3UnitRole;
+  readonly maxUnits: number;
+  readonly idSuffix: string;
+  readonly create: typeof createC3iNetwork;
+  readonly loneReason: C3EquipmentNetworkFormationDenialReason;
+  readonly loneMessage: string;
+  readonly oversizedReason: C3EquipmentNetworkFormationDenialReason;
+  readonly oversizedMessage: string;
 }
 
-function evaluateNovaFamily(
+const C3I_FAMILY: PeerFamily = {
+  role: 'c3i',
+  maxUnits: C3I_MAX_UNITS,
+  idSuffix: 'c3i-1',
+  create: createC3iNetwork,
+  loneReason: 'insufficient-c3i-members',
+  loneMessage: 'Mounted C3i equipment has no peer to form a network.',
+  oversizedReason: 'oversized-c3i-network',
+  oversizedMessage:
+    'Mounted C3i equipment exceeds the maximum automatic C3i network size.',
+};
+
+const NOVA_FAMILY: PeerFamily = {
+  role: 'nova',
+  maxUnits: C3_NOVA_MAX_UNITS,
+  idSuffix: 'nova-cews-1',
+  create: createC3NovaNetwork,
+  loneReason: 'insufficient-nova-members',
+  loneMessage: 'Mounted Nova CEWS equipment has no peer to form a network.',
+  oversizedReason: 'oversized-nova-network',
+  oversizedMessage:
+    'Mounted Nova CEWS equipment exceeds the maximum automatic Nova network size.',
+};
+
+/** One network of a peer kind, or the denial for too few or too many units. */
+function evaluatePeerFamily(
+  family: PeerFamily,
   side: GameSide,
   entries: readonly RoleEntry[],
 ): SideEvaluation {
-  const members = buildC3Members(entries, 'nova');
+  const members = buildC3Members(entries, family.role);
+  const deny = (
+    reason: C3EquipmentNetworkFormationDenialReason,
+    message: string,
+  ): SideEvaluation => ({
+    networks: [],
+    denials: [
+      createDenial(
+        side,
+        reason,
+        members.map((member) => member.entityId),
+        [family.role],
+        message,
+      ),
+    ],
+  });
 
   if (members.length === 1) {
-    return {
-      networks: [],
-      denials: [
-        createDenial(
-          side,
-          'insufficient-nova-members',
-          members.map((member) => member.entityId),
-          ['nova'],
-          'Mounted Nova CEWS equipment has no peer to form a network.',
-        ),
-      ],
-    };
+    return deny(family.loneReason, family.loneMessage);
   }
 
-  if (members.length > C3_NOVA_MAX_UNITS) {
-    return {
-      networks: [],
-      denials: [
-        createDenial(
-          side,
-          'oversized-nova-network',
-          members.map((member) => member.entityId),
-          ['nova'],
-          'Mounted Nova CEWS equipment exceeds the maximum automatic Nova network size.',
-        ),
-      ],
-    };
+  if (members.length > family.maxUnits) {
+    return deny(family.oversizedReason, family.oversizedMessage);
   }
 
-  const network = createC3NovaNetwork(`${side}-nova-cews-1`, members);
+  const network = family.create(`${side}-${family.idSuffix}`, members);
   return network ? { networks: [network], denials: [] } : EMPTY_EVALUATION;
 }
 
@@ -287,8 +276,14 @@ const C3_FAMILIES: readonly {
     entries: readonly RoleEntry[],
   ) => SideEvaluation;
 }[] = [
-  { roles: ['c3i'], evaluate: evaluateC3iFamily },
-  { roles: ['nova'], evaluate: evaluateNovaFamily },
+  {
+    roles: ['c3i'],
+    evaluate: (side, entries) => evaluatePeerFamily(C3I_FAMILY, side, entries),
+  },
+  {
+    roles: ['nova'],
+    evaluate: (side, entries) => evaluatePeerFamily(NOVA_FAMILY, side, entries),
+  },
   { roles: ['master', 'slave'], evaluate: evaluateStandardFamily },
 ];
 

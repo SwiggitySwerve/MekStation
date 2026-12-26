@@ -51,6 +51,15 @@ jest.mock('@/engine/adapters/CompendiumAdapter', () => {
   };
 });
 
+import Database from 'better-sqlite3';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import type { IServerMessage } from '@/types/multiplayer/Protocol';
+
+import { bindMultiplayerSocketConnection } from '../bindMultiplayerSocketConnection';
+import { DurableMatchStore } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { MatchHostRegistry } from '../MatchHostRegistry';
 import { buildDefaultMatchUnitBootstrap } from '../matchUnitBootstrap';
@@ -75,6 +84,140 @@ async function seedHealthyAndGapped(): Promise<InMemoryMatchStore> {
   return store;
 }
 
+/** What a page that connects to the match is told, up to the socket's end. */
+async function answerTo(
+  registry: MatchHostRegistry,
+  matchId: string,
+): Promise<{ readonly bound: boolean; readonly frames: IServerMessage[] }> {
+  const frames: IServerMessage[] = [];
+  const bound = await bindMultiplayerSocketConnection({
+    socket: {
+      readyState: 1,
+      send: (data: string) => void frames.push(JSON.parse(data)),
+      close: () => undefined,
+      on: () => undefined,
+    } as never,
+    registry,
+    matchId,
+    verifiedPlayerId: 'pA',
+    logger: { error: jest.fn(), log: jest.fn(), warn: jest.fn() },
+  });
+  return { bound: bound !== null, frames };
+}
+
+const LOAD_FAILED = [
+  expect.objectContaining({
+    kind: 'Close',
+    code: 'INTERNAL_ERROR',
+    reason: 'match-load-failed',
+  }),
+];
+
+describe('a running match that is not in memory', () => {
+  /** A stored battle and a registry that has not read it yet. */
+  async function storedBattle() {
+    const store = await seedHealthyAndGapped();
+    return { store, registry: new MatchHostRegistry({ store }) };
+  }
+
+  it.each(['getMatchMeta', 'getEvents', 'listActiveMatches'] as const)(
+    'can be tried again after one failed %s',
+    async (read) => {
+      const { store, registry } = await storedBattle();
+      jest.spyOn(store, read).mockRejectedValueOnce(new Error('disk busy'));
+
+      const first = await answerTo(registry, 'match-healthy');
+      expect(first).toEqual({ bound: false, frames: LOAD_FAILED });
+
+      expect((await answerTo(registry, 'match-healthy')).bound).toBe(true);
+    },
+  );
+
+  it('is unknown only when the store does not have it', async () => {
+    const { store, registry } = await storedBattle();
+    const unknown = expect.objectContaining({ code: 'UNKNOWN_MATCH' });
+    expect((await answerTo(registry, 'no-such-match')).frames).toEqual([
+      unknown,
+      unknown,
+    ]);
+    await store.closeMatch('match-healthy');
+    expect((await answerTo(registry, 'match-healthy')).frames).toEqual([
+      unknown,
+      unknown,
+    ]);
+  });
+
+  it('is called damaged, not unknown, when its record is', async () => {
+    const { registry } = await storedBattle();
+    const damaged = expect.objectContaining({ code: 'MATCH_QUARANTINED' });
+    expect((await answerTo(registry, 'match-gapped')).frames).toEqual([
+      damaged,
+      damaged,
+    ]);
+  });
+});
+
+describe('a stored event that is not JSON', () => {
+  let directory: string;
+  let store: DurableMatchStore;
+
+  beforeEach(async () => {
+    directory = await mkdtemp(path.join(tmpdir(), 'unreadable-event-'));
+    store = new DurableMatchStore({ path: path.join(directory, 'matches.db') });
+    await store.createMatch(isolationMatchMeta('match-healthy'));
+    const host = await isolationLiveHost('match-healthy', store);
+    await host.whenOpeningSaved();
+  });
+
+  afterEach(async () => {
+    store.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  /** Replaces the text of the first event; answers what stood there. */
+  function writeFirstEvent(text: string): string {
+    const db = new Database(path.join(directory, 'matches.db'));
+    try {
+      const where = "WHERE match_id = 'match-healthy' AND sequence = 0";
+      const before = db
+        .prepare(`SELECT event_json FROM mp_match_events ${where}`)
+        .pluck()
+        .get() as string;
+      db.prepare(`UPDATE mp_match_events SET event_json = ? ${where}`).run(
+        text,
+      );
+      return before;
+    } finally {
+      db.close();
+    }
+  }
+
+  it.each([false, true])(
+    'does not bar the match, which opens once it is repaired (server restarted: %s)',
+    async (restarted) => {
+      const registry = new MatchHostRegistry({ store });
+      const good = writeFirstEvent('{"id": ');
+      if (restarted) await registry.recoverActiveMatches();
+
+      for (let tries = 0; tries < 4; tries += 1) {
+        expect(await answerTo(registry, 'match-healthy')).toEqual({
+          bound: false,
+          frames: [
+            expect.objectContaining({
+              kind: 'Close',
+              code: 'INTERNAL_ERROR',
+              reason: 'match-record-unreadable',
+            }),
+          ],
+        });
+      }
+
+      writeFirstEvent(good);
+      expect((await answerTo(registry, 'match-healthy')).bound).toBe(true);
+    },
+  );
+});
+
 describe('MatchHostRegistry quarantine binder', () => {
   it('records a refused match as quarantined and will not mint a fresh host for it', async () => {
     const store = await seedHealthyAndGapped();
@@ -85,13 +228,7 @@ describe('MatchHostRegistry quarantine binder', () => {
     expect(boot.blocked.map((entry) => entry.matchId)).toEqual([
       'match-gapped',
     ]);
-    expect(registry.blockedMatches().map((entry) => entry.matchId)).toEqual([
-      'match-gapped',
-    ]);
     expect(registry.isQuarantined('match-gapped')).toBe(true);
-    expect(Array.from(registry.quarantinedMatchIds())).toEqual([
-      'match-gapped',
-    ]);
 
     createSpy.mockClear();
     const refused = await registry.getOrCreate('match-gapped');
@@ -104,17 +241,6 @@ describe('MatchHostRegistry quarantine binder', () => {
     expect(createSpy).not.toHaveBeenCalled();
 
     createSpy.mockRestore();
-  });
-
-  it('still serves a healthy match recovered in the same boot', async () => {
-    const store = await seedHealthyAndGapped();
-    const registry = new MatchHostRegistry({ store });
-    await registry.recoverActiveMatches();
-
-    expect(registry.isQuarantined('match-healthy')).toBe(false);
-    expect(registry.get('match-healthy')).not.toBeNull();
-    const served = await registry.getOrCreate('match-healthy');
-    expect(served).toBe(registry.get('match-healthy'));
   });
 
   it('still mints a fresh host for a match that was never recovered and is not quarantined', async () => {
@@ -145,7 +271,6 @@ describe('MatchHostRegistry quarantine binder', () => {
     expect(boot.blocked).toHaveLength(1);
     expect(boot.blocked[0]?.matchId).toBe('match-gapped');
     expect(boot.blocked[0]?.reason).toBe('sequence-gap');
-    expect(registry.blockedMatches()).toBe(boot.blocked);
   });
 
   it('an empty store and empty quarantine still mint a host from meta', async () => {
@@ -161,7 +286,6 @@ describe('MatchHostRegistry quarantine binder', () => {
     expect(boot.recovered).toBe(0);
     expect(boot.failed).toBe(0);
     expect(boot.blocked).toEqual([]);
-    expect(Array.from(registry.quarantinedMatchIds())).toEqual([]);
 
     const minted = await registry.getOrCreate('match-fresh');
     expect(minted).not.toBeNull();

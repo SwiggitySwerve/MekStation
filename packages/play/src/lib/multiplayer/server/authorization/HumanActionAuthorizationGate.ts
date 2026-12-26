@@ -1,5 +1,5 @@
 /**
- * Human command and read authorization gate (authority-audit PR 3).
+ * Human command and read authorization gate.
  *
  * THE single application chokepoint before a human-initiated entrypoint
  * reaches authority or storage services. Every later surface (timeline,
@@ -18,7 +18,7 @@
  * do the same on any viewer they receive; property reads are not
  * authorization.
  *
- * Auth-vs-infra split (preserved from PR 2): membership source
+ * Auth-vs-infra split: membership source
  * infrastructure failures propagate as MembershipSourceUnavailableError.
  * Resolver integrity failures propagate as AuthorizedViewerError.
  * Human-facing refusals are HumanActionAuthorizationError.
@@ -101,16 +101,6 @@ export class HumanActionAuthorizationError extends Error {
 }
 
 const SAFE_REFUSAL = 'Authorization refused';
-
-/**
- * True only for HumanActionAuthorizationError instances. Structural
- * copies and plain `{code, message}` objects are not this error.
- */
-export function isHumanActionAuthorizationError(
-  candidate: unknown,
-): candidate is HumanActionAuthorizationError {
-  return candidate instanceof HumanActionAuthorizationError;
-}
 
 /**
  * Rechecks active viewer membership and requested entity/stream scope.

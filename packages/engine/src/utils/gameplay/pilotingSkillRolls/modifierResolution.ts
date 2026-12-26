@@ -16,6 +16,7 @@ import {
   type RepresentedGyroType,
   gyroPsrModifierForType,
   gyroPsrModifierName,
+  isGyroDestroyedForType,
 } from '../gyroRules';
 import { calculatePilotingQuirkPSRModifier } from '../quirkModifiers';
 import {
@@ -30,6 +31,7 @@ import {
 } from '../spaModifiers';
 import { cockpitPilotingModifiers } from './cockpitModifier';
 import { reactorShutdownPSRModifier } from './environmentFactories';
+import { takesGround } from './ground';
 import { legPilotingModifiers } from './legModifiers';
 import { getPSRTrigger, isTerrainPSR } from './psrTrigger';
 import { type IPSRModifier, PSRTrigger } from './types';
@@ -46,12 +48,21 @@ export interface IPSRResolutionOptions extends Pick<
   readonly isQuadMek?: boolean;
   /** Tripod BattleMech; with `destroyedLocations` drives the tripod bonus. */
   readonly isTripodMek?: boolean;
+  /**
+   * Only on a QuadVee on its tracks or wheels: whether a leg, or the track or
+   * wheel in it, is lost.
+   */
+  readonly motiveDamage?: boolean;
+  /** A QuadVee that changes mode this turn. */
+  readonly convertingNow?: boolean;
   readonly destroyedLocations?: readonly string[];
   readonly unitType?: string;
   /** The unit sprinted this turn. */
   readonly sprintedThisTurn?: boolean;
   /** What the crew's campaign fatigue adds (`pilotingFatigueModifier`). */
   readonly fatigueModifier?: number;
+  /** What a taser's interference adds (`shockPilotingModifier`). */
+  readonly shockModifier?: number;
   readonly pilotingSkill?: number;
   /** False when nobody is awake to roll; the check then fails (`resolvePSR`). */
   readonly pilotConscious?: boolean;
@@ -59,8 +70,13 @@ export interface IPSRResolutionOptions extends Pick<
   readonly cockpitType?: string;
   /** Destroyed sensor slots in the head, for a torso-mounted cockpit. */
   readonly headSensorHits?: number;
+  /** A FrankenMek's legs from different 'Mechs. */
+  readonly unlikeLegsModifier?: number;
+  readonly pilotSeatModifier?: number;
   /** The weather's lines, read off the unit (`weatherPilotingModifiers`). */
   readonly weatherModifiers?: ReturnType<typeof weatherPilotingModifiers>;
+  /** What the ground adds (`groundUnder`); some checks do not take it. */
+  readonly groundModifier?: number;
 }
 
 export interface IPSRModifierCalculationInput extends IPSRResolutionOptions {
@@ -69,159 +85,11 @@ export interface IPSRModifierCalculationInput extends IPSRResolutionOptions {
   readonly pilotWounds: number;
 }
 
-interface INormalizedPSRResolutionOptions extends Pick<
-  IUnitGameState,
-  'neuralInterfaceMode' | 'hasDNICockpitMod'
-> {
-  readonly gyroType?: RepresentedGyroType;
-  readonly optionalRules?: readonly string[];
+/** The roll's facts with the three defaults filled in. */
+interface INormalizedPSRModifierInput extends IPSRModifierCalculationInput {
   readonly unitQuirks: readonly string[];
   readonly pilotAbilities: readonly string[];
-  readonly neuralInterfaceActive?: boolean;
   readonly isQuadMek: boolean;
-  readonly isTripodMek?: boolean;
-  readonly destroyedLocations?: readonly string[];
-  readonly unitType?: string;
-  readonly sprintedThisTurn?: boolean;
-  readonly fatigueModifier?: number;
-  readonly pilotingSkill?: number;
-  readonly pilotConscious?: boolean;
-  /** Recorded only for the cockpits that change a piloting roll. */
-  readonly cockpitType?: string;
-  /** Destroyed sensor slots in the head, for a torso-mounted cockpit. */
-  readonly headSensorHits?: number;
-  readonly weatherModifiers?: ReturnType<typeof weatherPilotingModifiers>;
-}
-
-type LegacyCalculatePSRModifiersArgs = readonly [
-  psr: IPendingPSR,
-  componentDamage: IComponentDamageState,
-  pilotWounds: number,
-  unitQuirks?: readonly string[] | IPSRResolutionOptions,
-  pilotAbilities?: readonly string[],
-  isQuadMek?: boolean,
-  unitType?: string,
-  pilotingSkill?: number,
-];
-
-type CalculatePSRModifiersArgs =
-  | readonly [input: IPSRModifierCalculationInput]
-  | LegacyCalculatePSRModifiersArgs;
-
-interface INormalizedPSRModifierInput extends INormalizedPSRResolutionOptions {
-  readonly psr: IPendingPSR;
-  readonly componentDamage: IComponentDamageState;
-  readonly pilotWounds: number;
-}
-
-function isReadonlyStringArray(
-  value: readonly string[] | IPSRResolutionOptions | undefined,
-): value is readonly string[] {
-  return Array.isArray(value);
-}
-
-export function normalizeResolutionOptions(
-  unitQuirksOrOptions: readonly string[] | IPSRResolutionOptions | undefined,
-  fallbackPilotAbilities: readonly string[],
-  fallbackIsQuadMek: boolean,
-  fallbackUnitType: string | undefined,
-  fallbackPilotingSkill: number | undefined,
-): INormalizedPSRResolutionOptions {
-  if (isReadonlyStringArray(unitQuirksOrOptions)) {
-    return {
-      unitQuirks: unitQuirksOrOptions,
-      pilotAbilities: fallbackPilotAbilities,
-      isQuadMek: fallbackIsQuadMek,
-      unitType: fallbackUnitType,
-      pilotingSkill: fallbackPilotingSkill,
-    };
-  }
-
-  const options = unitQuirksOrOptions ?? {};
-
-  return {
-    gyroType: options.gyroType,
-    optionalRules: options.optionalRules,
-    unitQuirks: options.unitQuirks ?? [],
-    pilotAbilities: options.pilotAbilities ?? fallbackPilotAbilities,
-    neuralInterfaceActive: options.neuralInterfaceActive,
-    neuralInterfaceMode: options.neuralInterfaceMode,
-    hasDNICockpitMod: options.hasDNICockpitMod,
-    isQuadMek: options.isQuadMek ?? fallbackIsQuadMek,
-    isTripodMek: options.isTripodMek,
-    destroyedLocations: options.destroyedLocations,
-    unitType: options.unitType ?? fallbackUnitType,
-    pilotingSkill: options.pilotingSkill ?? fallbackPilotingSkill,
-    pilotConscious: options.pilotConscious,
-    cockpitType: options.cockpitType,
-    headSensorHits: options.headSensorHits,
-    weatherModifiers: options.weatherModifiers,
-    sprintedThisTurn: options.sprintedThisTurn,
-    fatigueModifier: options.fatigueModifier,
-  };
-}
-
-function isModifierCalculationInput(
-  value: CalculatePSRModifiersArgs[0],
-): value is IPSRModifierCalculationInput {
-  return typeof value === 'object' && 'psr' in value;
-}
-
-function normalizeModifierInput(
-  args: CalculatePSRModifiersArgs,
-): INormalizedPSRModifierInput {
-  if (isModifierCalculationInput(args[0])) {
-    const input = args[0];
-
-    return {
-      psr: input.psr,
-      componentDamage: input.componentDamage,
-      pilotWounds: input.pilotWounds,
-      gyroType: input.gyroType,
-      optionalRules: input.optionalRules,
-      unitQuirks: input.unitQuirks ?? [],
-      pilotAbilities: input.pilotAbilities ?? [],
-      neuralInterfaceActive: input.neuralInterfaceActive,
-      neuralInterfaceMode: input.neuralInterfaceMode,
-      hasDNICockpitMod: input.hasDNICockpitMod,
-      isQuadMek: input.isQuadMek ?? false,
-      isTripodMek: input.isTripodMek,
-      destroyedLocations: input.destroyedLocations,
-      unitType: input.unitType,
-      pilotingSkill: input.pilotingSkill,
-      cockpitType: input.cockpitType,
-      headSensorHits: input.headSensorHits,
-      weatherModifiers: input.weatherModifiers,
-      sprintedThisTurn: input.sprintedThisTurn,
-      fatigueModifier: input.fatigueModifier,
-    };
-  }
-
-  const legacyArgs = args as LegacyCalculatePSRModifiersArgs;
-  const [
-    psr,
-    componentDamage,
-    pilotWounds,
-    unitQuirksOrOptions = [],
-    pilotAbilities = [],
-    isQuadMek = false,
-    unitType,
-    pilotingSkill,
-  ] = legacyArgs;
-  const options = normalizeResolutionOptions(
-    unitQuirksOrOptions,
-    pilotAbilities,
-    isQuadMek,
-    unitType,
-    pilotingSkill,
-  );
-
-  return {
-    psr,
-    componentDamage,
-    pilotWounds,
-    ...options,
-  };
 }
 
 /**
@@ -231,13 +99,23 @@ function normalizeModifierInput(
  * Entity.java:8857-8935).
  */
 export function calculatePSRModifiers(
-  ...args: CalculatePSRModifiersArgs
+  facts: IPSRModifierCalculationInput,
 ): readonly IPSRModifier[] {
-  const input = normalizeModifierInput(args);
+  const input: INormalizedPSRModifierInput = {
+    ...facts,
+    unitQuirks: facts.unitQuirks ?? [],
+    pilotAbilities: facts.pilotAbilities ?? [],
+    isQuadMek: facts.isQuadMek ?? false,
+  };
   const { psr } = input;
   const modifiers: IPSRModifier[] = [];
 
-  if (psr.automaticFailure || psr.fixedTargetNumber !== undefined) {
+  // A lost leg fails without a roll, but the pilot still rolls against the whole
+  // total to avoid a wound (TWGameManager.java:25176).
+  if (
+    (psr.automaticFailure && psr.reasonCode !== PSRTrigger.LegDestroyed) ||
+    psr.fixedTargetNumber !== undefined
+  ) {
     appendAdditionalPSRModifier(psr, modifiers);
     return modifiers;
   }
@@ -246,6 +124,9 @@ export function calculatePSRModifiers(
   appendCockpitModifiers(input, modifiers);
   for (const { name, value } of input.weatherModifiers ?? []) {
     appendModifier(modifiers, name, value, 'weather');
+  }
+  if (takesGround(psr)) {
+    appendModifier(modifiers, 'Ground', input.groundModifier ?? 0, 'terrain');
   }
   // Every piloting roll of a unit that sprinted takes +2 (Entity.java:8985,
   // getBasePilotingRoll() at 8851 reads the unit's own move).
@@ -257,6 +138,12 @@ export function calculatePSRModifiers(
     'Pilot Fatigue',
     input.fatigueModifier ?? 0,
     'fatigue',
+  );
+  appendModifier(
+    modifiers,
+    'Taser Interference',
+    input.shockModifier ?? 0,
+    'shock',
   );
   appendAdditionalPSRModifier(psr, modifiers);
   appendQuirkModifier(input, modifiers);
@@ -301,9 +188,16 @@ function appendDamageStateModifiers(
     input.psr,
   );
 
-  if (!useLandingSpecificDamage) {
+  if (input.motiveDamage !== undefined) {
+    // Tracks and wheels need no gyro, and one loss counts as much as four
+    // (QuadVee.java:492-499).
+    const value = input.motiveDamage ? 3 : 0;
+    appendModifier(modifiers, 'Motive damage', value, 'leg');
+  } else if (!useLandingSpecificDamage) {
     appendGyroModifier(input, modifiers);
     modifiers.push(...legPilotingModifiers(input));
+    const unlike = input.unlikeLegsModifier ?? 0;
+    appendModifier(modifiers, 'Unlike legs', unlike, 'leg');
   }
 }
 
@@ -443,6 +337,23 @@ function appendUniversalSpaModifiers(
       'spa',
     );
   }
+}
+
+/**
+ * A 'Mech with a destroyed gyro fails its piloting rolls. A QuadVee on tracks
+ * or wheels, a landing AirMek and a MASC or supercharger check need no gyro
+ * (MegaMek 48fcb2f64 Entity.java:8873-8884, 16472); one that converts does
+ * (QuadVee.java:401-405).
+ */
+export function gyroCannotHold(input: IPSRModifierCalculationInput): boolean {
+  return (
+    input.psr.fixedTargetNumber === undefined &&
+    (input.motiveDamage === undefined || input.convertingNow === true) &&
+    !usesAirMekLandingSpecificDamageModifiers(input.psr) &&
+    isGyroDestroyedForType(input.componentDamage, input.gyroType, {
+      optionalRules: input.optionalRules,
+    })
+  );
 }
 
 function usesAirMekLandingSpecificDamageModifiers(psr: IPendingPSR): boolean {

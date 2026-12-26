@@ -17,11 +17,21 @@ type VehicleInit = NonNullable<IGameUnit['vehicleInit']>;
 const UNIT_FIELDS = {
   id: 'public',
   name: 'public',
+  // Display only: no recording holds it, and `name` tells it anyway.
+  designName: 'public',
   side: 'public',
   unitRef: 'public',
   pilotRef: 'public',
   gunnery: 'public',
   piloting: 'public',
+  crewSkills: 'public',
+  arrivesOnTurn: 'public',
+  playedBy: 'public',
+  // The usual start hexes are known to all, and so is the ground.
+  startHex: 'public',
+  // Tells who rides where, also for a vehicle still on its way. Without it the
+  // passengers would stand on the map and move the others along the row.
+  aboard: 'public',
   pilotSpas: 'public',
   abilities: 'owner',
   unitType: 'public',
@@ -31,10 +41,15 @@ const UNIT_FIELDS = {
   conversionMode: 'public',
   isQuad: 'public',
   isTripod: 'public',
+  crewType: 'public',
+  // A lit light shows on the field, and it changes the number to hit.
+  hasSearchlight: 'public',
+  // It decides which hexes the vehicle may enter.
+  terrainGear: 'public',
+  troopRooms: 'public',
   armorByLocation: 'public',
   structureByLocation: 'public',
   armsFlipped: 'public',
-  isPassenger: 'public',
   isSwarming: 'public',
   isMakingDFA: 'public',
   isMakingDisplacementAttack: 'public',
@@ -55,18 +70,22 @@ const UNIT_FIELDS = {
   infantryInit: 'public',
   protoMechInit: 'public',
   battleArmorInit: 'public',
+  infantryAltitude: 'public',
   // Public blocks with owner-only parts, cut below.
   vehicleInit: 'public',
   campaignCondition: 'public',
 
+  startAboard: 'owner',
   activeMASC: 'owner',
   activeProbes: 'owner',
+  mineDispensers: 'owner',
   activeSupercharger: 'owner',
   ammoConstruction: 'owner',
   apolloWeaponIds: 'owner',
   armorTypeByLocation: 'owner',
   c3Equipment: 'owner',
   caseProtection: 'owner',
+  autoEject: 'owner',
   cockpitType: 'owner',
   criticalSlotManifest: 'owner',
   crewFatigue: 'owner',
@@ -84,7 +103,12 @@ const UNIT_FIELDS = {
   hasDNICockpitMod: 'owner',
   hasDroneOS: 'owner',
   hasIndustrialStructure: 'owner',
+  nonFusionEngine: 'owner',
   hasIndustrialTSM: 'owner',
+  standsWithoutHeat: 'owner',
+  structureTypeByLocation: 'owner',
+  unlikeLegsModifier: 'owner',
+  airSeal: 'owner',
   hasMASC: 'owner',
   hasStealthArmor: 'owner',
   hasBlueShield: 'owner',
@@ -112,7 +136,10 @@ const UNIT_FIELDS = {
   superchargerFailureLevelIncreasedLastTurn: 'owner',
   superchargerTurnsUsed: 'owner',
   targetingComputerEquipment: 'owner',
+  transportMass: 'owner',
   unitQuirks: 'owner',
+  clanSensors: 'owner',
+  commandsForce: 'owner',
   weaponFirepowerById: 'owner',
   weaponLocationById: 'owner',
   weaponQuirks: 'owner',
@@ -127,6 +154,7 @@ const VEHICLE_FIELDS = {
   altitude: 'public',
   engineType: 'owner',
   armoredMotiveSystem: 'owner',
+  thinArmor: 'owner',
   criticalAvailability: 'owner',
   hasCase: 'owner',
 } as const satisfies Record<keyof VehicleInit, Audience>;
@@ -140,6 +168,7 @@ const CONDITION_FIELDS = {
   destroyedLocations: 'public',
   ammo: 'owner',
   criticalHits: 'owner',
+  bombs: 'owner',
 } as const satisfies Record<keyof CampaignCondition, Audience>;
 
 /** `value` without its owner fields; the same object when it has none. */

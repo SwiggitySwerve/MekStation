@@ -36,6 +36,7 @@ import { hasSixSideVehicleHull } from '@/utils/construction/vehicle/structure';
 
 import type { IBlkExportResult } from './BlkExportServiceCore.types';
 
+import { encodeBlkArmorType } from './BlkArmorCodes';
 import {
   barArmorTypeCode,
   extractBlkIdentity,
@@ -47,7 +48,6 @@ import {
 } from './BlkExportCommon';
 import {
   formatArmorTechCode,
-  formatArmorTypeCode,
   formatMotionType,
 } from './BlkExportServiceCore.formatters';
 import { tag } from './BlkExportServiceCore.writers';
@@ -63,7 +63,7 @@ import {
   SIX_SIDE_EXTRA_LOCATIONS,
   STANDARD_VEHICLE_BLOCK_ORDER,
   VTOL_BLOCK_ORDER,
-  writeVehicleEngineTags,
+  writeEngineTags,
   type ExportableVehicleUnit,
 } from './BlkExportVehicleHelpers';
 import { editorArmorTechLevel } from './editorArmorIdentity';
@@ -178,7 +178,7 @@ export function exportVehicleUnit(
         armorTypeCode =
           typeof unit.armorType === 'number'
             ? unit.armorType
-            : Number(formatArmorTypeCode(unit.armorType));
+            : encodeBlkArmorType(unit.armorType);
       }
       // BLKFile.java:501-525. Native zero denotes an unstated rating.
       if (rawBar != null && rawBar !== 0) {
@@ -189,7 +189,7 @@ export function exportVehicleUnit(
       armorTypeCode =
         typeof unit.armorType === 'number'
           ? unit.armorType
-          : Number(formatArmorTypeCode(unit.armorType));
+          : encodeBlkArmorType(unit.armorType);
     }
 
     let structuralTechRating: number | undefined;
@@ -283,7 +283,7 @@ export function exportVehicleUnit(
     lines.push('');
 
     // Engine & fuel
-    writeVehicleEngineTags(lines, unit, isClanChassis);
+    writeEngineTags(lines, unit, isClanChassis);
     if (isSupport && 'fuelTonnage' in unit && unit.fuelTonnage !== undefined) {
       lines.push(tag('fuel', unit.fuelTonnage.toString()));
     }
@@ -318,7 +318,10 @@ export function exportVehicleUnit(
     }
     lines.push('');
 
-    // Armor array (BLKTankFile.java:181-201, BLKVTOLFile.java:127-139)
+    // Armor array (BLKTankFile.java:181-201, BLKVTOLFile.java:127-139).
+    // MegaMek reads the <armor> length to decide whether a vehicle has a turret
+    // (BLKTankFile.java:185, BLKVTOLFile.java:132), so a turretless vehicle
+    // writes no Turret value.
     const armorLocations = isVtolLayout
       ? BLK_VTOL_ARMOR_LOCATIONS.filter(
           (loc) => hasTurret || loc !== VTOLLocation.TURRET,

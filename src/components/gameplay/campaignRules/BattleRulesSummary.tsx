@@ -4,13 +4,17 @@
  */
 import { useId, useState, type ReactElement, type ReactNode } from 'react';
 
+import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
+
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { Button, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import {
   recordedHouseRulesSchema,
   type RecordedHouseRules,
 } from '@/types/gameplay/HouseRules';
+import { plural } from '@/utils/formatting/plural';
 
 import {
   formatBaseName,
@@ -22,8 +26,13 @@ import {
 } from './ruleDisplay';
 import { ValueChange } from './ValueChange';
 
+const CHANGED_RULE =
+  'text-text-theme-primary border-accent border-l-2 pl-2 text-sm';
+
 export interface IBattleRulesSummaryProps {
   readonly rules?: RecordedHouseRules;
+  /** The battle's own optional and Core rules, by stored id. */
+  readonly chosen?: readonly string[];
   readonly title?: string;
   readonly heading?: 'h2' | 'h3';
   /** What belongs to these rules: their scope and how to change them. */
@@ -32,6 +41,7 @@ export interface IBattleRulesSummaryProps {
 
 export function BattleRulesSummary({
   rules,
+  chosen,
   title = 'Battle Rules',
   heading = 'h3',
   children,
@@ -68,7 +78,11 @@ export function BattleRulesSummary({
           their place.
         </Notice>
       ) : (
-        <RecordedRules record={record} changes={review.review.changes} />
+        <RecordedRules
+          record={record}
+          changes={review.review.changes}
+          chosen={changedRuleLabels(chosen)}
+        />
       )}
       {children && <div className="mt-3 space-y-3">{children}</div>}
     </CampaignPanel>
@@ -78,32 +92,35 @@ export function BattleRulesSummary({
 function RecordedRules({
   record,
   changes,
+  chosen,
 }: {
   readonly record: RecordedHouseRules;
-  readonly changes: readonly {
-    key: string;
-    label: string;
-    defaultValue: unknown;
-    value: unknown;
-  }[];
+  readonly changes: IHouseRuleReview['changes'];
+  /** The names of the other rules this battle changes. */
+  readonly chosen: readonly string[];
 }): ReactElement {
   const [expanded, setExpanded] = useState(false);
   const panelId = useId();
+  const count = changes.length + chosen.length;
   const changedKeys = new Set(changes.map((change) => change.key));
   return (
     <>
       <p className="text-text-theme-secondary text-sm font-medium">
-        {formatChangeCount(changes.length)}
+        {chosen.length === 0
+          ? formatChangeCount(changes.length)
+          : `${plural(count, 'rule')} changed`}
       </p>
-      {changes.length > 0 && (
-        <ul aria-label="Changed rules" className="mt-1 space-y-1">
+      {count > 0 && (
+        <ul aria-label="Changed Rules" className="mt-1 space-y-1">
           {changes.map((change) => (
-            <li
-              key={change.key}
-              className="text-text-theme-primary border-accent border-l-2 pl-2 text-sm"
-            >
+            <li key={change.key} className={CHANGED_RULE}>
               {change.label},{' '}
               <ValueChange from={change.defaultValue} to={change.value} />
+            </li>
+          ))}
+          {chosen.map((label) => (
+            <li key={label} className={CHANGED_RULE}>
+              {label}
             </li>
           ))}
         </ul>

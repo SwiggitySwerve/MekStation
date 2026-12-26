@@ -7,7 +7,7 @@ import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 
 import type { IDemoClock, IDemoPlayback } from '../types';
 
-import { DEMO_SPEEDS, MAX_DEMO_FRAME_MS } from '../demoPlaybackModel';
+import { MAX_DEMO_FRAME_MS } from '../demoPlaybackModel';
 import { useDemoPlayback, useDemoProgress } from '../useDemoPlayback';
 import {
   type IFrameDriver,
@@ -222,7 +222,6 @@ describe('useDemoPlayback', () => {
   });
 
   it('applies only the supported speeds', () => {
-    expect(DEMO_SPEEDS).toEqual([0.25, 0.5, 1, 2]);
     const { result } = mount();
     act(() => result.current.setSpeed(2));
     expect(result.current.speed).toBe(2);

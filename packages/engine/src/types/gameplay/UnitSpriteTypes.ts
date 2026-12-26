@@ -10,10 +10,6 @@
 
 import { WeightClass } from '@/types/enums/WeightClass';
 
-// =============================================================================
-// Chassis archetype
-// =============================================================================
-
 /**
  * Three silhouette archetypes covered by the sprite set.
  *
@@ -26,10 +22,6 @@ import { WeightClass } from '@/types/enums/WeightClass';
  * - `lam`      — Land-Air 'Mech (humanoid on the ground, extends wings in air)
  */
 export type ChassisArchetype = 'humanoid' | 'quad' | 'lam';
-
-// =============================================================================
-// Sprite-facing weight-class bucket
-// =============================================================================
 
 /**
  * Four weight buckets the sprite catalog ships silhouettes for.
@@ -71,16 +63,10 @@ export function weightClassToBucket(
     case WeightClass.LARGE_CAPITAL:
       return 'assault';
     default:
-      // Missing weightClass → default to medium (Scenario: Missing archetype
-      // falls back to humanoid is for archetype; weight gets medium as the
-      // neutral middle-of-the-road silhouette).
+      // A missing weight class draws as medium.
       return 'medium';
   }
 }
-
-// =============================================================================
-// Armor-pip location state
-// =============================================================================
 
 /**
  * Per-location armor + structure state rendered by `ArmorPipRing`.
@@ -95,7 +81,7 @@ export type PipLocationState =
   | 'partial' // 0 < armor < max (some armor remains)
   | 'structure' // armor === 0, internal structure exposed
   | 'destroyed' // structure === 0, location lost
-  | 'missing'; // location does not exist on this archetype
+  | 'missing'; // not on this archetype, or its condition is unknown: no dot
 
 /**
  * Biped location keys — eight pip groups around the silhouette.
@@ -139,10 +125,6 @@ export type ArmorPipState =
       readonly archetype: 'lam';
       readonly locations: Record<BipedPipLocation, PipLocationState>;
     };
-
-// =============================================================================
-// Sprite metadata (returned by the selector)
-// =============================================================================
 
 /**
  * Resolved sprite bundle — the selector returns this so the renderer has

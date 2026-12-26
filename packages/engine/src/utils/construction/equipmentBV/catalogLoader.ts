@@ -15,7 +15,7 @@ import {
   MISCELLANEOUS_CATALOG_FILES,
   NAME_MAPPINGS_DATA,
   WEAPON_CATALOG_FILES,
-} from './catalogData';
+} from '../equipmentBVCatalogData';
 import {
   createTrackedNameMappings,
   type ITrackedNameMappingsHandle,
@@ -161,13 +161,17 @@ function toCatalogEntry(
         ? item.damage
         : undefined,
     ...catalogRanges(item.ranges),
+    ...(typeof item.kgPerShot === 'number'
+      ? { kgPerShot: item.kgPerShot }
+      : {}),
     ...(typeof item.rulesLevel === 'string'
       ? { rulesLevel: item.rulesLevel }
       : {}),
     ...(typeof item.introductionYear === 'number'
       ? { introductionYear: item.introductionYear }
       : {}),
-    ...(typeof item.clanIntroductionYear === 'number'
+    ...(typeof item.clanIntroductionYear === 'number' ||
+    item.clanIntroductionYear === null
       ? { clanIntroductionYear: item.clanIntroductionYear }
       : {}),
     ...(Array.isArray(item.allowedUnitTypes)
@@ -403,15 +407,6 @@ export function getOrBuildLowerMappings(
   if (nameMappings !== nameMappingsHandle?.mappings)
     bumpEquipmentDependencyRevision();
   return index;
-}
-
-export function setLowerMappingsCache(cache: Map<string, string> | null): void {
-  if (cache === lowerMappingsCache) return;
-  lowerMappingsCache?.deactivate();
-  lowerMappingsCache =
-    cache && new TrackedLowerMappings(cache, bumpEquipmentDependencyRevision);
-  lowerMappingsCache?.activate();
-  bumpEquipmentDependencyRevision();
 }
 
 export interface ICapitalEquipmentBVFacts {

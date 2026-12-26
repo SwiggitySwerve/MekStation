@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import type { DataColumn } from '@/components/ui';
 
 import {
+  AppIcon,
   Badge,
   Card,
   DataTable,
@@ -12,6 +13,7 @@ import {
 } from '@/components/ui';
 import { IUnitEntry } from '@/types/pages';
 import { isLookUpOnlyFamily, unitFamilyKey } from '@/types/unit/UnitIndex';
+import { fullChassis } from '@/utils/unit/composeUnitName';
 
 import { rulesLevelLabel, SortColumn, SortDirection } from './units.helpers';
 
@@ -37,13 +39,15 @@ function unitColumns(
       key: 'chassis',
       header: 'Chassis',
       sortable: true,
+      lead: true,
       cell: (unit) => <UnitDetailLink unit={unit} />,
     },
     {
       key: 'variant',
       header: 'Model',
       sortable: true,
-      className: 'whitespace-nowrap',
+      lead: true,
+      className: '@min-[34rem]:whitespace-nowrap',
       cell: (unit) => unit.variant,
     },
     {
@@ -52,6 +56,7 @@ function unitColumns(
       sortable: true,
       numeric: true,
       className: 'w-20 whitespace-nowrap',
+      mark: <AppIcon name="weight" size="inline" />,
       cell: (unit) => (unit.tonnage > 0 ? `${unit.tonnage} t` : '—'),
     },
     {
@@ -60,6 +65,7 @@ function unitColumns(
       sortable: true,
       numeric: true,
       className: 'w-16',
+      mark: <AppIcon name="calendar" size="inline" />,
       cell: (unit) => unit.year ?? '—',
     },
     {
@@ -91,6 +97,8 @@ function unitColumns(
       key: 'unitType',
       header: 'Type',
       sortable: true,
+      // A class such as "Medium DropShip" says it already.
+      isBlank: (unit) => unit.weightClass.includes(unit.unitType),
       className: 'w-28 whitespace-nowrap',
       cell: (unit) => (
         <Badge variant="muted">
@@ -108,9 +116,12 @@ function unitColumns(
     {
       key: 'bv',
       header: 'BV',
+      mark: 'BV',
+      lead: true,
       sortable: true,
       numeric: true,
-      className: 'w-16 whitespace-nowrap',
+      // On a phone it stands right, so the values of a list compare at a glance.
+      className: 'w-16 whitespace-nowrap @max-[34rem]:ml-auto',
       cell: (unit) => (
         <span className="text-accent font-medium">
           {unit.bv?.toLocaleString() ?? (bvPending ? 'Pending' : '—')}
@@ -145,8 +156,8 @@ export function UnitsTable({
         sort={sort}
         onSort={onSort}
         empty="No units found matching your filters"
-        // A phone keeps the columns close, so the model is next to the chassis.
-        className="min-w-max md:min-w-[1000px]"
+        lines
+        className="min-w-max md:min-w-[1000px] @max-[34rem]:min-w-0"
       />
     </Card>
   );
@@ -163,26 +174,10 @@ function UnitDetailLink({
     <Link
       prefetch={false}
       href={href}
-      onClick={(event) => {
-        if (
-          process.env.NODE_ENV !== 'production' ||
-          event.defaultPrevented ||
-          event.button !== 0 ||
-          event.metaKey ||
-          event.altKey ||
-          event.ctrlKey ||
-          event.shiftKey
-        ) {
-          return;
-        }
-
-        event.preventDefault();
-        window.location.assign(href);
-      }}
-      className="group"
+      className="group flex items-center pointer-coarse:min-h-11"
     >
-      <span className="text-text-theme-primary group-hover:text-accent text-sm font-medium whitespace-nowrap transition-colors">
-        {unit.chassis}
+      <span className="text-text-theme-primary group-hover:text-accent text-sm font-medium transition-colors @min-[34rem]:whitespace-nowrap">
+        {fullChassis(unit)}
       </span>
     </Link>
   );

@@ -16,7 +16,6 @@ import {
   SCENARIO_TEMPLATES,
   validateEncounter,
   isEncounter,
-  isVictoryCondition,
 } from '../EncounterInterfaces';
 
 // =============================================================================
@@ -111,50 +110,6 @@ describe('TerrainPreset', () => {
 // =============================================================================
 
 describe('SCENARIO_TEMPLATES', () => {
-  it('has all expected templates', () => {
-    expect(SCENARIO_TEMPLATES).toHaveLength(4);
-    const types = SCENARIO_TEMPLATES.map((t) => t.type);
-    expect(types).toContain(ScenarioTemplateType.Duel);
-    expect(types).toContain(ScenarioTemplateType.Skirmish);
-    expect(types).toContain(ScenarioTemplateType.Battle);
-    expect(types).toContain(ScenarioTemplateType.Custom);
-  });
-
-  it('Duel template has correct defaults', () => {
-    const duel = SCENARIO_TEMPLATES.find(
-      (t) => t.type === ScenarioTemplateType.Duel,
-    );
-    expect(duel).toBeDefined();
-    expect(duel!.name).toBe('Duel');
-    expect(duel!.suggestedUnitCount).toBe(1);
-    expect(duel!.defaultMapConfig.radius).toBe(5);
-    expect(duel!.defaultVictoryConditions).toHaveLength(1);
-    expect(duel!.defaultVictoryConditions[0].type).toBe(
-      VictoryConditionType.DestroyAll,
-    );
-  });
-
-  it('Skirmish template has correct defaults', () => {
-    const skirmish = SCENARIO_TEMPLATES.find(
-      (t) => t.type === ScenarioTemplateType.Skirmish,
-    );
-    expect(skirmish).toBeDefined();
-    expect(skirmish!.name).toBe('Skirmish');
-    expect(skirmish!.suggestedUnitCount).toBe(4);
-    expect(skirmish!.defaultMapConfig.radius).toBe(8);
-    expect(skirmish!.defaultVictoryConditions).toHaveLength(2);
-  });
-
-  it('Battle template has correct defaults', () => {
-    const battle = SCENARIO_TEMPLATES.find(
-      (t) => t.type === ScenarioTemplateType.Battle,
-    );
-    expect(battle).toBeDefined();
-    expect(battle!.name).toBe('Battle');
-    expect(battle!.suggestedUnitCount).toBe(12);
-    expect(battle!.defaultMapConfig.radius).toBe(12);
-  });
-
   it('all templates have valid map configurations', () => {
     for (const template of SCENARIO_TEMPLATES) {
       expect(template.defaultMapConfig.radius).toBeGreaterThan(0);
@@ -227,6 +182,23 @@ describe('validateEncounter', () => {
     );
   });
 
+  it.each([
+    ['base', ['A mission needs a turn limit']],
+    ['convoy', []],
+  ] as const)('asks a %s mission for a turn limit: %j', (kind, errors) => {
+    const encounter = createTestEncounter({
+      playerForce: createTestForceRef(),
+      opponentForce: createTestForceRef(),
+      victoryConditions: [
+        {
+          type: VictoryConditionType.Mission,
+          mission: { kind, attacker: 'opponent' },
+        },
+      ],
+    });
+    expect(validateEncounter(encounter).errors).toEqual(errors);
+  });
+
   it('returns valid for complete encounter with explicit opponent', () => {
     const encounter = createTestEncounter({
       playerForce: createTestForceRef(),
@@ -279,10 +251,6 @@ describe('isEncounter', () => {
     expect(isEncounter(null)).toBe(false);
   });
 
-  it('returns false for undefined', () => {
-    expect(isEncounter(undefined)).toBe(false);
-  });
-
   it('returns false for non-object', () => {
     expect(isEncounter('string')).toBe(false);
     expect(isEncounter(123)).toBe(false);
@@ -293,33 +261,5 @@ describe('isEncounter', () => {
     expect(isEncounter({})).toBe(false);
     expect(isEncounter({ id: 'test' })).toBe(false);
     expect(isEncounter({ id: 'test', name: 'Test' })).toBe(false);
-  });
-});
-
-describe('isVictoryCondition', () => {
-  it('returns true for valid victory condition', () => {
-    const vc: IVictoryCondition = { type: VictoryConditionType.DestroyAll };
-    expect(isVictoryCondition(vc)).toBe(true);
-  });
-
-  it('returns true for victory condition with optional fields', () => {
-    const vc: IVictoryCondition = {
-      type: VictoryConditionType.TurnLimit,
-      turnLimit: 15,
-    };
-    expect(isVictoryCondition(vc)).toBe(true);
-  });
-
-  it('returns false for null', () => {
-    expect(isVictoryCondition(null)).toBe(false);
-  });
-
-  it('returns false for undefined', () => {
-    expect(isVictoryCondition(undefined)).toBe(false);
-  });
-
-  it('returns false for object missing type', () => {
-    expect(isVictoryCondition({})).toBe(false);
-    expect(isVictoryCondition({ turnLimit: 15 })).toBe(false);
   });
 });

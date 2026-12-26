@@ -13,18 +13,10 @@ import type { IAIUnitState, IBotBehavior, IMove } from './types';
 
 import {
   enrichScoreContext,
-  enumerateMovementCandidateDestinations,
   getValidMoveCandidates,
   type IAIMoveTurnOptions,
 } from './MoveAI.movement';
-import {
-  FACING_VECTORS,
-  distanceToEdge,
-  edgeVector,
-  endingFacingTowardEdge,
-  inferMapRadiusFromMoves,
-  selectRetreatMove,
-} from './MoveAI.retreat';
+import { selectRetreatMove } from './MoveAI.retreat';
 import {
   scoreDestination,
   scoreFacing,
@@ -92,7 +84,10 @@ export class MoveAI {
           destinationScore = scoreDestination(move, scoringCtx);
           previous = move;
         }
-        const score = destinationScore + scoreFacing(move, scoringCtx);
+        const score =
+          destinationScore +
+          scoreFacing(move, scoringCtx) -
+          (move.wayCost ?? 0);
         if (score > bestScore) {
           bestScore = score;
           bestMoves = [move];
@@ -109,12 +104,3 @@ export class MoveAI {
     return itemAt(moves, index);
   }
 }
-
-export const __testing__ = {
-  FACING_VECTORS,
-  distanceToEdge,
-  edgeVector,
-  endingFacingTowardEdge,
-  enumerateMovementCandidateDestinations,
-  inferMapRadiusFromMoves,
-};

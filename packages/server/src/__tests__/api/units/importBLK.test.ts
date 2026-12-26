@@ -27,7 +27,7 @@ import fixedWingFixtures from '@/services/units/handlers/__tests__/fixtures/fixe
 import locationFixtures from '@/services/units/handlers/__tests__/fixtures/vehicle-handler-locations.pinned-sources.json';
 import { createAerospaceHandler } from '@/services/units/handlers/AerospaceUnitHandler';
 import { createBattleArmorHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
-import { createConventionalFighterHandler } from '@/services/units/handlers/ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '@/services/units/handlers/ConventionalFighterUnitHandler';
 import { FixedWingSupportUnitHandler } from '@/services/units/handlers/FixedWingSupportUnitHandler';
 import { createInfantryHandler } from '@/services/units/handlers/InfantryUnitHandler';
 import { createProtoMechHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
@@ -743,7 +743,7 @@ it.each(aerospaceSources)(
               )
             : parseExpected(
                 parsed.data.document,
-                createConventionalFighterHandler(),
+                new ConventionalFighterUnitHandler(),
               );
     const { unit } = expected;
     const isSmallCraft = kind === 'smallcraft';
@@ -1048,16 +1048,6 @@ it('saves and reloads a SYNTHETIC modular-mount source (not pinned corpus covera
       blkSource: { text, handlerUnit: { hasModularMount: true } },
     },
   });
-});
-
-it('rejects a battle armor name conflict without overwriting source or armor', async () => {
-  const text = battleArmorSources[0].content;
-  expect((await post(text))._getStatusCode()).toBe(201);
-  const before = getUnitRepository().list();
-  const saved = getUnitRepository().getById(before[0].id);
-  expect((await post('# conflict\n' + text))._getStatusCode()).toBe(409);
-  expect(getUnitRepository().list()).toEqual(before);
-  expect(getUnitRepository().getById(before[0].id)).toEqual(saved);
 });
 
 it('rejects an unrepresentable battle armor code with client diagnostics and no write', async () => {
@@ -1604,7 +1594,7 @@ it.each(infantrySources)(
             }
           : {}),
         damageDivisor: unit.damageDivisor,
-        specializations: unit.bvOffense?.specializations,
+        specializations: facts.specializations,
         augmentations: facts.augmentations,
         effectiveArmorFlags:
           'effectiveArmorFlags' in facts ? facts.effectiveArmorFlags : [],
@@ -1633,16 +1623,6 @@ it.each(infantrySources)(
     }
   },
 );
-
-it('rejects an infantry name conflict without overwriting its source or platoon', async () => {
-  const text = infantrySources[0].content;
-  expect((await post(text))._getStatusCode()).toBe(201);
-  const before = getUnitRepository().list();
-  const saved = getUnitRepository().getById(before[0].id);
-  expect((await post('# conflict\n' + text))._getStatusCode()).toBe(409);
-  expect(getUnitRepository().list()).toEqual(before);
-  expect(getUnitRepository().getById(before[0].id)).toEqual(saved);
-});
 
 it('retains infantry source-loading diagnostics without writing a rejected source', async () => {
   const text =

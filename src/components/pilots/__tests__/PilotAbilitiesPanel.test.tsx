@@ -27,13 +27,17 @@ import { PilotStatus, PilotType } from '@/types/pilot';
 const mockPurchaseSPA = jest.fn().mockResolvedValue(true);
 const mockRemoveSPA = jest.fn().mockResolvedValue(true);
 const mockShowToast = jest.fn();
+let mockStoreError: string | null = null;
 
 jest.mock('@/stores/usePilotStore', () => ({
-  usePilotStore: () => ({
-    purchaseSPA: mockPurchaseSPA,
-    removeSPA: mockRemoveSPA,
-    error: null,
-  }),
+  usePilotStore: Object.assign(
+    () => ({
+      purchaseSPA: mockPurchaseSPA,
+      removeSPA: mockRemoveSPA,
+      error: null,
+    }),
+    { getState: () => ({ error: mockStoreError }) },
+  ),
   usePilotSelector: (
     selector: (state: {
       purchaseSPA: typeof mockPurchaseSPA;
@@ -91,8 +95,6 @@ function makePilot(args?: {
       defeats: 0,
       draws: 0,
       totalKills: 0,
-      killRecords: [],
-      missionHistory: [],
       xp: args?.xp ?? 0,
       totalXpEarned: args?.xp ?? 0,
       rank: 'MechWarrior',
@@ -238,9 +240,9 @@ describe('PilotAbilitiesPanel', () => {
 
   it.each([
     [
-      'golden_goose',
-      'Golden Goose',
-      'No effect in battle yet: the game has no bombing.',
+      'hvy_lifter',
+      'Heavy Lifter',
+      'No effect in battle yet: the game has no lifting or carrying of objects.',
     ],
     [
       'marksman',
@@ -282,27 +284,24 @@ describe('PilotAbilitiesPanel', () => {
     expect(removeBtn).toBeDisabled();
     expect(mockRemoveSPA).not.toHaveBeenCalled();
   });
+});
 
-  it('calls removeSPA when removing during creation', async () => {
-    const ability = getAllSPAs()[0];
-    const owned: IPilotAbilityRef = {
-      abilityId: ability.id,
-      acquiredDate: new Date().toISOString(),
-      xpSpent: ability.xpCost ?? 0,
-    };
-    render(
-      <PilotAbilitiesPanel
-        pilot={makePilot({ xp: 0, abilities: [owned] })}
-        isCreationFlow={true}
-      />,
-    );
-
-    const removeBtn = screen.getByRole('button', { name: /remove/i });
-    expect(removeBtn).not.toBeDisabled();
-    fireEvent.click(removeBtn);
-
-    await waitFor(() => {
-      expect(mockRemoveSPA).toHaveBeenCalledWith('pilot-test', ability.id);
+describe('PilotAbilitiesPanel refusals', () => {
+  it('shows the reason the store gave for this attempt', async () => {
+    mockPurchaseSPA.mockImplementationOnce(async () => {
+      mockStoreError = 'Pilot already has this ability';
+      return false;
     });
+    render(<PilotAbilitiesPanel pilot={makePilot()} isCreationFlow />);
+    fireEvent.click(screen.getByTestId('add-ability-btn'));
+    const row = screen.getByTestId('spa-item-vdni');
+    fireEvent.click(within(row).getByRole('button', { name: 'Select' }));
+
+    await waitFor(() =>
+      expect(mockShowToast).toHaveBeenCalledWith({
+        message: 'Pilot already has this ability',
+        variant: 'error',
+      }),
+    );
   });
 });

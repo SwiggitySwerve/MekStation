@@ -1,13 +1,13 @@
 import type { IGameState } from '@/types/gameplay';
 
 import { getTotalAmmo } from '@/utils/gameplay/ammoTracking';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 export { selectedAmmoWeaponType };
 import {
   hasAmmoForAttack,
   platoonAmmunition,
   selectedAmmoWeaponType,
 } from '@/utils/gameplay/ammoTracking/weapons';
-import { isLiveWeaponJammed } from '@/utils/gameplay/attackLegality';
 import { missSpendsAmmoAndHeat } from '@/utils/gameplay/clusterWeapons';
 import { loadedSemiGuided } from '@/utils/gameplay/indirectFireSemiGuided';
 import { entryAt } from '@/utils/indexed';
@@ -16,6 +16,7 @@ import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
 
 export {
   resolveClusterModeHit,
+  resolveAirHit,
   resolveSpecialProjectileHit,
 } from './weaponAttackFiringModeProjectiles';
 export type { IResolvedShotWeapon } from './weaponAttackFiringModeProjectiles';
@@ -71,11 +72,11 @@ export function shotsFiredThisAttack(
   mode: IWeaponFiringMode | undefined,
 ): number {
   const shots = selectedShotCount(weapon, mode);
-  if (shots === 1 || Object.keys(unit.ammoState ?? {}).length === 0) {
+  if (shots === 1 || Object.keys(usableAmmo(unit) ?? {}).length === 0) {
     return shots;
   }
   const rounds = getTotalAmmo(
-    unit.ammoState ?? {},
+    usableAmmo(unit) ?? {},
     selectedAmmoWeaponType(weapon, mode),
     weapon.id,
   );
@@ -90,7 +91,7 @@ export function hasAmmoForValidShot(
   const personal = platoonAmmunition(unit, weapon);
   if (personal) return personal === 'personal' || personal.remaining > 0;
   return hasAmmoForAttack(
-    unit.ammoState,
+    usableAmmo(unit),
     weapon,
     selectedAmmoWeaponType(weapon, mode),
   );
@@ -102,17 +103,10 @@ export function isSemiGuidedAmmoSelectedForWeapon(
   mode?: IWeaponFiringMode,
 ): boolean {
   return loadedSemiGuided(
-    unit.ammoState,
+    usableAmmo(unit),
     weapon,
     selectedAmmoWeaponType(weapon, mode),
   );
-}
-
-export function isWeaponJammed(
-  unit: IGameState['units'][string],
-  weaponId: string,
-): boolean {
-  return isLiveWeaponJammed(unit, weaponId);
 }
 
 export function markWeaponFiredForHeat(

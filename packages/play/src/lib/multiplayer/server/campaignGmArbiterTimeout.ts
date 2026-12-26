@@ -1,11 +1,11 @@
 /**
  * Production host-review proposal timeout.
  *
- * The harden-gm-two-player-campaign-sessions specs require a timeout that
- * commits nothing (coop-campaign-sync "Proposal timeout commits nothing",
- * e2e-testing E2E-29) but they do not name a duration. Two minutes is long
- * enough for a GM to read a proposal and decide, and short enough that a
- * guest is not stuck if the host went AFK.
+ * The specs require a timeout that commits nothing (coop-campaign-sync
+ * "Proposal timeout commits nothing", e2e-testing E2E-29) but they do not
+ * name a duration. Two minutes is long enough for a GM to read a proposal
+ * and decide, and short enough that a guest is not stuck if the host went
+ * AFK.
  */
 export const PRODUCTION_PROPOSAL_TIMEOUT_MS = 120_000;
 

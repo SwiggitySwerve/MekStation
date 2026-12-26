@@ -94,10 +94,9 @@ export const INFANTRY_SPAS: readonly ISPADefinition[] = [
 export const ATOW_SPAS: readonly ISPADefinition[] = [
   {
     id: 'atow_combat_sense',
-    missingSystem: 'force_commander',
     displayName: 'Combat Sense',
     description:
-      'Commander rolls 3d6 keep best 2 on initiative; improved situational awareness.',
+      'While this pilot leads the force, its initiative keeps the best two of three dice.',
     category: 'tactical',
     source: 'ATOW',
     xpCost: 50,
@@ -108,16 +107,29 @@ export const ATOW_SPAS: readonly ISPADefinition[] = [
   },
   {
     id: 'atow_combat_paralysis',
-    missingSystem: 'force_commander',
     displayName: 'Combat Paralysis',
     description:
-      'Commander rolls 3d6 keep lowest 2 on initiative; a battlefield flaw.',
+      'While this pilot leads the force, its initiative keeps the worst two of three dice.',
     category: 'tactical',
     source: 'ATOW',
     xpCost: -25,
     isFlaw: true,
     isOriginOnly: true,
     pipelines: ['initiative'],
+    requiresDesignation: false,
+  },
+  {
+    id: 'atow_fit',
+    displayName: 'Fit',
+    description:
+      'In a campaign: half the fatigue from a battle, at least 1 point, and injuries are 1 easier to heal under Alternate Medical.',
+    category: 'toughness',
+    source: 'ATOW',
+    xpCost: 40,
+    isFlaw: false,
+    isOriginOnly: false,
+    replaces: 'flaw_unfit',
+    pipelines: [],
     requiresDesignation: false,
   },
 ];

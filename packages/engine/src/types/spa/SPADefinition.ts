@@ -1,22 +1,15 @@
 /**
  * Unified Special Pilot Ability (SPA) type definitions.
  *
- * Merges the two prior SPA systems (campaign acquisition + combat
- * modifiers) into a single shape so there's one source of truth that
- * covers every field either system needs:
+ * One shape for campaign acquisition and combat modifiers:
  *
  *  - acquisition: xpCost, isFlaw, isOriginOnly
  *  - combat:      category, pipelines, combatEffect, requiresDesignation
  *  - general:     id, displayName, description, source rulebook
  *
  * Canonical IDs use snake_case to match MegaMek's OptionsConstants
- * (`weapon_specialist`, `iron_man`, etc.). The existing systems use
- * mixed forms — adapters in `@/lib/spa` resolve those to canonical ids.
+ * (`weapon_specialist`, `iron_man`, etc.). `@/lib/spa` resolves aliases.
  */
-
-// =============================================================================
-// Categories / pipelines
-// =============================================================================
 
 /**
  * Functional grouping used by the pilot UI and record sheet.
@@ -80,23 +73,13 @@ export type SPADesignationType =
  * words that follow "the game has no".
  */
 export const SPA_MISSING_SYSTEM_LABELS = {
-  infantry: 'infantry ability rules',
   artillery: 'artillery fire',
-  bombing: 'bombing',
   aircraft_maneuvers: 'aircraft maneuvers',
-  aircraft_criticals: 'aircraft lucky hits or fuel explosions',
   sensors: 'sensor detection',
   lifting: 'lifting or carrying of objects',
-  target_choice: "way to choose the pilot's target in battle",
-  force_commander: 'force commander',
-  vehicle_terrain: 'terrain that keeps vehicles out',
 } as const;
 
 export type SPAMissingSystem = keyof typeof SPA_MISSING_SYSTEM_LABELS;
-
-// =============================================================================
-// Unified SPA definition
-// =============================================================================
 
 /**
  * Canonical definition of a single SPA. Every field is nullable/optional
@@ -126,6 +109,8 @@ export interface ISPADefinition {
   readonly isFlaw: boolean;
   /** Abilities only acquirable at character creation (Natural Aptitude etc). */
   readonly isOriginOnly: boolean;
+  /** The ability a pilot loses by gaining this one, its opposite. */
+  readonly replaces?: string;
 
   // ---- Combat-layer fields ----------------------------------------------
 
@@ -152,7 +137,3 @@ export interface ISPAIdAlias {
   readonly canonicalId: string;
   readonly source: 'systemA' | 'systemB' | 'megamek-legacy';
 }
-
-// =============================================================================
-// Helper predicates
-// =============================================================================

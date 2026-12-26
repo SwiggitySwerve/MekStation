@@ -7,14 +7,15 @@ import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { INFANTRY_ARMOR_FLAG_TAGS } from '@/types/unit/InfantryInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
-import {
-  getInfantryKitDivisor,
-  resolveInfantryArmorKitNames,
-} from '@/utils/construction/infantry/infantryBVAdapter';
+import { resolveInfantryArmorKitNames } from '@/utils/construction/infantry/infantryBVAdapter';
 import { parseInfantryProstheticEnhancements } from '@/utils/construction/infantry/infantryBVFactors';
 import { lookupDeclaredInfantryMotion } from '@/utils/construction/infantry/infantryMotionFacts';
 import { hasTroopersAntiMekGear } from '@/utils/construction/infantry/infantrySourceMounts';
-import { resolveInfantryArmorFlags } from '@/utils/construction/infantry/nativeArmorKits';
+import {
+  getInfantryKitDivisor,
+  resolveInfantryArmorFlags,
+} from '@/utils/construction/infantry/nativeArmorKits';
+import { PROTO_ARMOR_CODES } from '@/utils/construction/protomech/armorType';
 import {
   decodeBlkUnitTechnology,
   SOURCE_RULES_LEVEL_ORDER,
@@ -23,14 +24,13 @@ import {
 
 import {
   BlkProjectionError,
-  CONTRACT_MAX_ENGINE_RATING,
   findRawTag,
+  isContractEngineRating,
   firstTagValue,
   parseStrictInt,
   parseStrictNonNegativeNumber,
 } from './importBLKDefinition.helpers';
 import { projectInfantryDefinition } from './unitLoaderService/infantryDefinitionProjection';
-import { PROTO_ARMOR_CODES } from './unitLoaderService/smallUnitDefinitionMapper';
 
 const PROTO_CONTRACT_LOCATION_BY_VALUE: Readonly<Record<string, string>> =
   Object.fromEntries(
@@ -100,9 +100,7 @@ export function projectProtoMechBlkDefinition(
     // BLKProtoMekFile.java:93-95: ProtoMeks always use fusion engines.
     engine: {
       type: 'FUSION',
-      ...(Number.isFinite(unit.engineRating) &&
-      unit.engineRating >= 0 &&
-      unit.engineRating <= CONTRACT_MAX_ENGINE_RATING
+      ...(isContractEngineRating(unit.engineRating)
         ? { rating: unit.engineRating }
         : {}),
     },

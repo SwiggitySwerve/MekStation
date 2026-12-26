@@ -5,6 +5,7 @@
  */
 import { useId, useMemo } from 'react';
 
+import { KindSign } from '@/components/ui/LogKind';
 import {
   GameEventType,
   type IDamageAppliedPayload,
@@ -53,16 +54,37 @@ const hasStoredCounts = (
   unit.damageReceived !== undefined &&
   unit.kills !== undefined;
 
-function lossText(
-  kill: IKillCredit,
-  names: ReadonlyMap<string, string>,
-): string {
-  if (kill.killerId !== undefined)
-    return `Destroyed by ${names.get(kill.killerId) ?? kill.killerId}`;
-  return kill.cause
-    ? `Destroyed. Killer unknown (${humanCause(kill.cause)}).`
-    : 'Destroyed. Killer unknown.';
+function LossText({
+  kill,
+  names,
+}: {
+  readonly kill: IKillCredit;
+  readonly names: ReadonlyMap<string, string>;
+}): React.ReactElement {
+  const killer = kill.killerId && (names.get(kill.killerId) ?? kill.killerId);
+  if (kill.cause === 'ejection')
+    return (
+      <>
+        <KindSign kind="ejected" word="Ejected." />{' '}
+        {killer ? `Kill: ${killer}` : 'No Kill'}
+      </>
+    );
+  if (killer !== undefined)
+    return (
+      <>
+        <KindSign kind="destroyed" word="Destroyed by" /> {killer}
+      </>
+    );
+  return (
+    <>
+      <KindSign kind="destroyed" word="Destroyed." /> Killer unknown
+      {kill.cause ? ` (${humanCause(kill.cause)})` : ''}.
+    </>
+  );
 }
+
+/** One number of a unit's losses: what it counts, and the colour. */
+type Figure = readonly [string, number | undefined, string];
 
 /**
  * Troopers each platoon and squad lost, by unit id: the strength a
@@ -143,34 +165,32 @@ export function BattleLosses({
           const loss = view.losses.get(unitId);
           const heat = view.heat.get(unitId);
           const troopers = view.troopers.get(unitId);
-          const figures = [
+          const figures: readonly Figure[] = [
             [
               'Damage Taken',
               view.performances.get(unitId)?.damageReceived ?? 0,
               'text-red-400',
             ],
             ...(troopers === undefined
-              ? [
-                  ['Armor Lost', loss?.armorLost, 'text-cyan-400'] as const,
-                  [
-                    'Structure Lost',
-                    loss?.structureLost,
-                    'text-amber-400',
-                  ] as const,
-                ]
-              : [['Troopers Lost', troopers, 'text-red-400'] as const]),
+              ? ([
+                  ['Armor Lost', loss?.armorLost, 'text-cyan-400'],
+                  ['Structure Lost', loss?.structureLost, 'text-amber-400'],
+                ] as const)
+              : ([['Troopers Lost', troopers, 'text-red-400']] as const)),
             ['Excess Damage', loss?.excessDamage, 'text-violet-300'],
             ...(heat
-              ? [['Heat From Hits', heat, 'text-orange-400'] as const]
+              ? ([['Heat From Hits', heat, 'text-orange-400']] as const)
               : []),
-          ] as const;
+          ];
           return (
             <li key={unitId} aria-label={designation} className="py-3">
               <p className="text-text-theme-primary text-sm font-medium">
                 {designation}
               </p>
               {kill && (
-                <p className="text-xs text-red-400">{lossText(kill, names)}</p>
+                <p className="text-xs text-red-400">
+                  <LossText kill={kill} names={names} />
+                </p>
               )}
               <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
                 {figures.map(([label, value, tone]) => (

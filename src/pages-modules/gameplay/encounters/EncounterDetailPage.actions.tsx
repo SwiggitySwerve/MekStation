@@ -55,9 +55,8 @@ export function EncounterActionsFooter({
 
 interface EncounterWatchReplayButtonProps {
   /**
-   * The launched session id stamped onto the encounter row by
-   * `EncounterRepository.linkSession`. The button is rendered only
-   * when this is a non-empty string.
+   * The battle to watch; undefined while the encounter has no replay, which
+   * hides the button.
    */
   gameSessionId: string | undefined;
 }
@@ -66,9 +65,8 @@ interface EncounterWatchReplayButtonProps {
  * Per `add-replay-step-and-effect-animations` (encounter-system delta —
  * "Encounter Detail Watch Replay Link"). Renders a Watch Replay action
  * that routes the user to `/gameplay/games/<gameSessionId>/replay` when
- * the loaded encounter has been launched. Hidden when `gameSessionId`
- * is `undefined` so unlaunched / draft / completed-but-unstamped
- * encounters never expose the link.
+ * the battle of the loaded encounter is over. Hidden when `gameSessionId` is
+ * `undefined`: the caller passes none before the replay is stored.
  *
  * Uses `next/router`'s `push` (D7) to keep the encounter store warm
  * across the navigation — the watcher who hits the back button lands

@@ -16,12 +16,13 @@ import { usePilotStore } from '@/stores/usePilotStore';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { generateUUID } from '@/utils/uuid';
 
+import { hostChoiceRefusal } from './hostChoiceRefusal';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 
 /** The roster as it stands, with the skills the vault holds. */
-function commandRoster(): ICommandRoster {
+export function commandRoster(): ICommandRoster {
   const { units, pilots } = useCampaignRosterStore.getState();
   const vault = buildPilotLookup(usePilotStore.getState().pilots);
   return { units, pilots, vaultPilot: (id) => vault.get(id) ?? null };
@@ -35,12 +36,10 @@ async function changeForces(
   change: (campaign: ICampaign) => ICampaign['forces'] | string,
 ): Promise<string | null> {
   const store = getCampaignStore();
-  const { campaign, dayAdvanceInFlight, forcesStore } = store.getState();
+  const { campaign, forcesStore } = store.getState();
   if (!campaign) return 'No campaign loaded.';
-  if (campaign.coopSession?.mode === 'guest')
-    return 'Only the host can change this.';
-  if (dayAdvanceInFlight)
-    return 'Wait for the campaign clock to finish advancing.';
+  const refusal = hostChoiceRefusal(campaign);
+  if (refusal) return refusal;
   const changed = change(campaign);
   if (typeof changed === 'string') return changed;
   const forces = withoutLapsedCommanders(

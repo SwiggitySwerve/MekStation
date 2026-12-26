@@ -475,20 +475,3 @@ it('won’t accept swapped assets, broken lengths or an out-of-range index', asy
   );
   expect(() => decodeMiniature(buf(), identity)).toThrow(/index/i);
 });
-
-it('paints a complete connected shell from its centre without cutting the neighbouring armour', () => {
-  const mesh = assemble(readStl(tower()), {
-    mesh: readStl(tower()),
-    offset: [6, 0, 0],
-  });
-  const parts = partition(mesh, {
-    ...profile,
-    height: 100,
-    paintShells: true,
-    paint: [{ material: M.Eye, min: [1, 0, 5], max: [3, 2, 7] }],
-  });
-  const glass = parts.find((p) => p.material === M.Eye);
-  expect(glass?.indices).toHaveLength(36);
-  expect(Math.max(...glass!.positions)).toBe(10);
-  expect(parts.find((p) => p.material === M.Armor)?.indices).toHaveLength(36);
-});

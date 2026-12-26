@@ -163,6 +163,67 @@ describe('EncounterRepository', () => {
       });
     });
 
+    it('keeps a map number only once one is chosen, and refuses a wrong one', () => {
+      const { id } = repository.createEncounter({ name: 'Numbered' });
+      const stored = () => repository.getEncounterById(id!)?.mapConfig;
+      repository.updateEncounter(id!, { mapConfig: { radius: 9 } });
+      expect(stored()).not.toHaveProperty('mapNumber');
+      repository.updateEncounter(id!, { mapConfig: { mapNumber: 7 } });
+      expect(stored()).toMatchObject({ radius: 9, mapNumber: 7 });
+      for (const mapNumber of [0, 1.5, 1_000_000])
+        expect(
+          repository.updateEncounter(id!, { mapConfig: { mapNumber } }),
+        ).toMatchObject({ success: false });
+      expect(stored()).toMatchObject({ mapNumber: 7 });
+    });
+
+    it('keeps when late units arrive, until they are taken away', () => {
+      const { id } = repository.createEncounter({ name: 'Late' });
+      const store = (arrivals: Record<string, number> | null) => {
+        repository.updateEncounter(id!, { mapConfig: { arrivals } });
+        return repository.getEncounterById(id!)?.mapConfig;
+      };
+      expect(store({ 'slot-1': 4 })).toMatchObject({
+        radius: 6,
+        arrivals: { 'slot-1': 4 },
+      });
+      repository.updateEncounter(id!, { mapConfig: { radius: 9 } });
+      expect(repository.getEncounterById(id!)?.mapConfig).toMatchObject({
+        radius: 9,
+        arrivals: { 'slot-1': 4 },
+      });
+      expect(store({})).not.toHaveProperty('arrivals');
+      expect(store({ 'slot-1': 4 })).toHaveProperty('arrivals');
+      expect(store(null)).not.toHaveProperty('arrivals');
+    });
+
+    it('keeps which aircraft start on the ground, until none does', () => {
+      const { id } = repository.createEncounter({ name: 'Parked' });
+      const store = (onGround: readonly string[] | null) => {
+        repository.updateEncounter(id!, { mapConfig: { onGround } });
+        return repository.getEncounterById(id!)?.mapConfig;
+      };
+      expect(store(['slot-1'])).toMatchObject({ onGround: ['slot-1'] });
+      repository.updateEncounter(id!, { mapConfig: { radius: 9 } });
+      expect(repository.getEncounterById(id!)?.mapConfig.onGround).toEqual([
+        'slot-1',
+      ]);
+      expect(store([])).not.toHaveProperty('onGround');
+    });
+
+    it('keeps who starts in which vehicle, until it is taken away', () => {
+      const { id } = repository.createEncounter({ name: 'Aboard' });
+      const store = (aboard: Record<string, string> | null) => {
+        repository.updateEncounter(id!, { mapConfig: { aboard } });
+        return repository.getEncounterById(id!)?.mapConfig;
+      };
+      const aboard = { 'slot-1': 'slot-2' };
+      expect(store(aboard)).toMatchObject({ radius: 6, aboard });
+      expect(store({})).not.toHaveProperty('aboard');
+      expect(store(aboard)).toHaveProperty('aboard');
+      expect(store(null)).not.toHaveProperty('aboard');
+    });
+
     it('should use template defaults when template is specified', () => {
       const result = repository.createEncounter({
         name: 'Duel Encounter',
@@ -241,20 +302,6 @@ describe('EncounterRepository', () => {
       expect(encounter?.name).toBe('Retrieval Test');
       expect(encounter?.description).toBe('Test description');
     });
-
-    it('should properly deserialize JSON fields', () => {
-      const createResult = repository.createEncounter({
-        name: 'JSON Test',
-        template: ScenarioTemplateType.Skirmish,
-      });
-
-      const encounter = repository.getEncounterById(createResult.id!);
-
-      // Verify JSON fields are properly parsed
-      expect(typeof encounter?.mapConfig).toBe('object');
-      expect(Array.isArray(encounter?.victoryConditions)).toBe(true);
-      expect(Array.isArray(encounter?.optionalRules)).toBe(true);
-    });
   });
 
   // ===========================================================================
@@ -291,48 +338,6 @@ describe('EncounterRepository', () => {
       // First Updated should be first (most recently updated)
       expect(encounters[0].name).toBe('First Updated');
       expect(encounters[1].name).toBe('Second');
-    });
-  });
-
-  // ===========================================================================
-  // Get Encounters By Status Tests
-  // ===========================================================================
-  describe('getEncountersByStatus', () => {
-    it('should return empty array when no encounters match status', () => {
-      repository.createEncounter({ name: 'Draft Encounter' });
-
-      const readyEncounters = repository.getEncountersByStatus(
-        EncounterStatus.Ready,
-      );
-      expect(readyEncounters).toEqual([]);
-    });
-
-    it('should return only encounters with matching status', () => {
-      repository.createEncounter({ name: 'Draft 1' });
-      repository.createEncounter({ name: 'Draft 2' });
-
-      const draftEncounters = repository.getEncountersByStatus(
-        EncounterStatus.Draft,
-      );
-      expect(draftEncounters).toHaveLength(2);
-    });
-
-    it('should filter by different statuses', () => {
-      const result = repository.createEncounter({ name: 'Status Test' });
-
-      // Set status to Ready
-      repository.setEncounterStatus(result.id!, EncounterStatus.Ready);
-
-      const draftEncounters = repository.getEncountersByStatus(
-        EncounterStatus.Draft,
-      );
-      const readyEncounters = repository.getEncountersByStatus(
-        EncounterStatus.Ready,
-      );
-
-      expect(draftEncounters).toHaveLength(0);
-      expect(readyEncounters).toHaveLength(1);
-      expect(readyEncounters[0].name).toBe('Status Test');
     });
   });
 
@@ -491,16 +496,14 @@ describe('EncounterRepository', () => {
       const createResult = repository.createEncounter({
         name: 'Timestamp Update',
       });
-      const originalEncounter = repository.getEncounterById(createResult.id!);
-      const originalUpdatedAt = originalEncounter?.updatedAt;
-
-      // Update the encounter
+      const later = new Date(Date.now() + 60_000);
+      jest.useFakeTimers({ now: later });
       repository.updateEncounter(createResult.id!, { name: 'New Name' });
+      jest.useRealTimers();
 
-      const updatedEncounter = repository.getEncounterById(createResult.id!);
-      // The updatedAt should be >= the original (may be same if fast execution)
-      expect(updatedEncounter?.updatedAt).toBeDefined();
-      expect(updatedEncounter!.updatedAt >= originalUpdatedAt!).toBe(true);
+      expect(repository.getEncounterById(createResult.id!)?.updatedAt).toBe(
+        later.toISOString(),
+      );
     });
 
     it('should return NOT_FOUND error for non-existent encounter', () => {
@@ -526,6 +529,9 @@ describe('EncounterRepository', () => {
       expect(result.success).toBe(false);
       expect(result.errorCode).toBe(EncounterErrorCode.InvalidStatus);
       expect(result.error).toContain('launched');
+      expect(repository.getEncounterById(createResult.id!)?.status).toBe(
+        EncounterStatus.Launched,
+      );
     });
 
     it('should return INVALID_STATUS error when updating Completed encounter', () => {
@@ -542,12 +548,56 @@ describe('EncounterRepository', () => {
       expect(result.success).toBe(false);
       expect(result.errorCode).toBe(EncounterErrorCode.InvalidStatus);
       expect(result.error).toContain('completed');
+      expect(repository.getEncounterById(createResult.id!)?.status).toBe(
+        EncounterStatus.Completed,
+      );
     });
   });
 
   // ===========================================================================
   // Delete Encounter Tests
   // ===========================================================================
+  describe('a loaded board', () => {
+    const board = {
+      name: 'Ridge',
+      radius: 8,
+      width: 16,
+      height: 17,
+      hexesOutside: 64,
+      hexes: [],
+      leftOut: [],
+      simplified: [],
+    };
+
+    const newEncounter = (name: string) =>
+      repository.createEncounter({ name }).id!;
+
+    it('keeps its own radius, and is removed with null', () => {
+      const id = newEncounter('Board');
+      repository.updateEncounter(id, { mapConfig: { board, radius: 8 } });
+      repository.updateEncounter(id, { mapConfig: { radius: 17 } });
+
+      expect(repository.getEncounterById(id)?.mapConfig).toMatchObject({
+        radius: 8,
+        board,
+      });
+
+      repository.updateEncounter(id, { mapConfig: { board: null } });
+      expect(repository.getEncounterById(id)?.mapConfig).not.toHaveProperty(
+        'board',
+      );
+    });
+
+    it('is not used when the stored one fails the check', () => {
+      const id = newEncounter('Tampered');
+      repository.updateEncounter(id, {
+        mapConfig: { board: { ...board, radius: 99 } },
+      });
+
+      expect(repository.getEncounterById(id)?.mapConfig.board).toBeUndefined();
+    });
+  });
+
   describe('deleteEncounter', () => {
     it('should delete existing encounter', () => {
       const createResult = repository.createEncounter({ name: 'To Delete' });
@@ -579,16 +629,12 @@ describe('EncounterRepository', () => {
       expect(result.error).toBe('Cannot delete a launched encounter');
     });
 
-    it('should allow deleting Draft encounter', () => {
-      const createResult = repository.createEncounter({ name: 'Draft Delete' });
-      const result = repository.deleteEncounter(createResult.id!);
-
-      expect(result.success).toBe(true);
-    });
-
     it('should allow deleting Ready encounter', () => {
       const createResult = repository.createEncounter({ name: 'Ready Delete' });
-      repository.setEncounterStatus(createResult.id!, EncounterStatus.Ready);
+      repository.updateEncounter(createResult.id!, {
+        playerForceId: 'force-1',
+        opponentForceId: 'force-2',
+      });
 
       const result = repository.deleteEncounter(createResult.id!);
 
@@ -605,75 +651,6 @@ describe('EncounterRepository', () => {
       const result = repository.deleteEncounter(createResult.id!);
 
       expect(result.success).toBe(true);
-    });
-  });
-
-  // ===========================================================================
-  // Set Encounter Status Tests
-  // ===========================================================================
-  describe('setEncounterStatus', () => {
-    it('should set status to Ready', () => {
-      const createResult = repository.createEncounter({
-        name: 'Status Ready Test',
-      });
-      const result = repository.setEncounterStatus(
-        createResult.id!,
-        EncounterStatus.Ready,
-      );
-
-      expect(result.success).toBe(true);
-
-      const encounter = repository.getEncounterById(createResult.id!);
-      expect(encounter?.status).toBe(EncounterStatus.Ready);
-    });
-
-    it('should link before setting status to Launched', () => {
-      const createResult = repository.createEncounter({
-        name: 'Status Launched Test',
-      });
-      repository.linkGameSession(createResult.id!, 'fixture-game');
-
-      const encounter = repository.getEncounterById(createResult.id!);
-      expect(encounter?.status).toBe(EncounterStatus.Launched);
-    });
-
-    it('should launch before completing', () => {
-      const createResult = repository.createEncounter({
-        name: 'Status Completed Test',
-      });
-      repository.linkGameSession(createResult.id!, 'fixture-game');
-      repository.completeEncounter(createResult.id!, 'fixture-game');
-
-      const encounter = repository.getEncounterById(createResult.id!);
-      expect(encounter?.status).toBe(EncounterStatus.Completed);
-    });
-
-    it('should update updatedAt when status changes', () => {
-      const createResult = repository.createEncounter({
-        name: 'Status Timestamp Test',
-      });
-      const originalEncounter = repository.getEncounterById(createResult.id!);
-      const originalUpdatedAt = originalEncounter?.updatedAt;
-
-      repository.setEncounterStatus(createResult.id!, EncounterStatus.Ready);
-
-      const updatedEncounter = repository.getEncounterById(createResult.id!);
-      // The updatedAt should be >= the original (may be same if fast execution)
-      expect(updatedEncounter?.updatedAt).toBeDefined();
-      expect(updatedEncounter!.updatedAt >= originalUpdatedAt!).toBe(true);
-    });
-
-    it('should return success with id for valid status change', () => {
-      const createResult = repository.createEncounter({
-        name: 'Status Return Test',
-      });
-      const result = repository.setEncounterStatus(
-        createResult.id!,
-        EncounterStatus.Ready,
-      );
-
-      expect(result.success).toBe(true);
-      expect(result.id).toBe(createResult.id);
     });
   });
 
@@ -701,15 +678,14 @@ describe('EncounterRepository', () => {
       const createResult = repository.createEncounter({
         name: 'Link Timestamp Test',
       });
-      const originalEncounter = repository.getEncounterById(createResult.id!);
-      const originalUpdatedAt = originalEncounter?.updatedAt;
-
+      const later = new Date(Date.now() + 60_000);
+      jest.useFakeTimers({ now: later });
       repository.linkGameSession(createResult.id!, 'game-456');
+      jest.useRealTimers();
 
-      const updatedEncounter = repository.getEncounterById(createResult.id!);
-      // The updatedAt should be >= the original (may be same if fast execution)
-      expect(updatedEncounter?.updatedAt).toBeDefined();
-      expect(updatedEncounter!.updatedAt >= originalUpdatedAt!).toBe(true);
+      expect(repository.getEncounterById(createResult.id!)?.updatedAt).toBe(
+        later.toISOString(),
+      );
     });
 
     it('should return encounter id on success', () => {
@@ -795,38 +771,6 @@ describe('EncounterRepository', () => {
 
       const encounter = repository.getEncounterById(createResult.id!);
       expect(encounter?.status).toBe(EncounterStatus.Ready);
-    });
-
-    it('should not change Launched status during recalculation', () => {
-      const createResult = repository.createEncounter({
-        name: 'Recalc Launched Test',
-      });
-      repository.linkGameSession(createResult.id!, 'fixture-game');
-
-      // This should not change status since we can't update launched encounters
-      const result = repository.updateEncounter(createResult.id!, {
-        name: 'New Name',
-      });
-
-      expect(result.success).toBe(false);
-      const encounter = repository.getEncounterById(createResult.id!);
-      expect(encounter?.status).toBe(EncounterStatus.Launched);
-    });
-
-    it('should not change Completed status during recalculation', () => {
-      const createResult = repository.createEncounter({
-        name: 'Recalc Completed Test',
-      });
-      repository.linkGameSession(createResult.id!, 'fixture-game');
-      repository.completeEncounter(createResult.id!, 'fixture-game');
-
-      const result = repository.updateEncounter(createResult.id!, {
-        name: 'New Name',
-      });
-
-      expect(result.success).toBe(false);
-      const encounter = repository.getEncounterById(createResult.id!);
-      expect(encounter?.status).toBe(EncounterStatus.Completed);
     });
   });
 
@@ -926,35 +870,19 @@ describe('S1a guarded encounter persistence', () => {
   });
   afterEach(() => resetSQLiteService());
 
-  it('rejects missing rows instead of reporting a successful link/status write', () => {
+  it('rejects missing rows instead of reporting a successful link', () => {
     expect(repo.linkGameSession('missing', 'game-a').success).toBe(false);
-    expect(
-      repo.setEncounterStatus('missing', EncounterStatus.Ready).success,
-    ).toBe(false);
-    const id = repo.createEncounter({ name: 'No bypass' }).id!;
-    expect(repo.setEncounterStatus(id, EncounterStatus.Launched).success).toBe(
-      false,
-    );
-    expect(repo.setEncounterStatus(id, EncounterStatus.Completed).success).toBe(
-      false,
-    );
   });
   it('does not reassign a launched session or reopen terminal history', () => {
     const id = repo.createEncounter({ name: 'Guarded' }).id!;
     expect(repo.linkGameSession(id, 'game-a').success).toBe(true);
     const launched = repo.getEncounterById(id);
     expect(repo.linkGameSession(id, 'game-b').success).toBe(false);
-    expect(repo.setEncounterStatus(id, EncounterStatus.Draft).success).toBe(
-      false,
-    );
     expect(repo.getEncounterById(id)).toEqual(launched);
     expect(repo.completeEncounter(id, 'game-b').success).toBe(false);
     expect(repo.completeEncounter(id, 'game-a').success).toBe(true);
     const completed = repo.getEncounterById(id);
     expect(repo.linkGameSession(id, 'game-b').success).toBe(false);
-    expect(repo.setEncounterStatus(id, EncounterStatus.Ready).success).toBe(
-      false,
-    );
     expect(repo.getEncounterById(id)).toEqual(completed);
     expect(repo.deleteEncounter(id).success).toBe(true);
   });

@@ -12,11 +12,7 @@
  */
 
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
-import {
-  classifyEventVisibility,
-  filterEventForPlayer,
-  filterEventForSpectator,
-} from '@/lib/multiplayer/server/fogOfWar';
+import { filterEventForPlayer } from '@/lib/multiplayer/server/fogOfWar';
 import {
   Facing,
   GamePhase,
@@ -33,6 +29,7 @@ import {
   createPSRTriggeredEvent,
   createUnitFellEvent,
 } from '@/utils/gameplay/gameEvents';
+import { classifyGameEventVisibility } from '@/utils/gameplay/gameEventVisibility';
 
 const OWNER = 'pid_owner';
 const RIVAL = 'pid_rival';
@@ -139,7 +136,7 @@ function deliver(
 
 describe('fog of war: piloting history delivery', () => {
   it('classifies every piloting history event as observer-visible', () => {
-    expect(PILOTING_EVENTS.map(classifyEventVisibility)).toEqual([
+    expect(PILOTING_EVENTS.map(classifyGameEventVisibility)).toEqual([
       'observer-visible',
       'observer-visible',
       'observer-visible',
@@ -162,15 +159,10 @@ describe('fog of war: piloting history delivery', () => {
     expect(deliver(RIVAL, makeState(FAR))).toEqual([null, null, null]);
   });
 
-  it('withholds the history from a sideless player and a spectator under fog', () => {
+  it('withholds the history from a sideless player under fog', () => {
     const state = makeState(NEAR);
 
     expect(deliver(BYSTANDER, state)).toEqual([null, null, null]);
-    expect(
-      PILOTING_EVENTS.map((event) =>
-        filterEventForSpectator(event, state, { fogOfWar: true }),
-      ),
-    ).toEqual([null, null, null]);
   });
 
   it('delivers the identical history to every audience when fog is off', () => {
@@ -181,9 +173,6 @@ describe('fog of war: piloting history delivery', () => {
         expect(filterEventForPlayer(event, playerId, state)).toBe(event),
       );
     }
-    PILOTING_EVENTS.forEach((event) =>
-      expect(filterEventForSpectator(event, state)).toBe(event),
-    );
   });
 
   it('keeps reasons, target numbers and dice readable after the wire for authorized recipients', () => {

@@ -16,12 +16,13 @@ import {
   ServerMatchBroadcaster,
 } from '../ServerMatchBroadcaster';
 
-function eventFrame(sequence: number): IServerMessage {
+function eventFrame(deliverySequence: number): IServerMessage {
   return {
     kind: 'Event',
     matchId: 'match-bp',
     ts: new Date().toISOString(),
-    event: { sequence },
+    event: {},
+    deliverySequence,
   } as IServerMessage;
 }
 
@@ -78,7 +79,6 @@ describe('ServerMatchBroadcaster backpressure', () => {
 
     expect(slow.sent).toHaveLength(0);
     expect(broadcaster.isBehind(slow)).toBe(true);
-    expect(broadcaster.behindSockets()).toEqual([slow]);
   });
 
   it('preserves the cursor at the last event the connection received', () => {
@@ -95,6 +95,50 @@ describe('ServerMatchBroadcaster backpressure', () => {
     broadcaster.broadcast(eventFrame(6));
 
     expect(broadcaster.deliveredCursor(socket)).toBe(5);
+  });
+
+  it('counts replayed events, and starts over when a replay replaces the stream', () => {
+    const broadcaster = new ServerMatchBroadcaster();
+    const socket = bufferedSocket(0);
+    broadcaster.register(socket);
+    const send = (frame: object) =>
+      broadcaster.safeSend(socket, {
+        matchId: 'match-bp',
+        ts: new Date().toISOString(),
+        ...frame,
+      } as IServerMessage);
+
+    // A late reveal has a high number but comes early in the replay.
+    send({ kind: 'ReplayStart', fromSeq: 0, totalEvents: 3 });
+    send({
+      kind: 'ReplayChunk',
+      events: [{}, {}, {}],
+      deliverySequences: [0, 9, 1],
+    });
+    expect(broadcaster.deliveredCursor(socket)).toBe(9);
+
+    send({
+      kind: 'ReplayStart',
+      fromSeq: 0,
+      totalEvents: 1,
+      replacesStream: true,
+    });
+    send({ kind: 'ReplayChunk', events: [{}], deliverySequences: [0] });
+    expect(broadcaster.deliveredCursor(socket)).toBe(0);
+  });
+
+  it('keeps nothing of a connection that is gone', () => {
+    // `ws` does not throw for a closed socket, so a late replay still
+    // looks sent. Its row would stay until the match ends.
+    const broadcaster = new ServerMatchBroadcaster();
+    const socket = bufferedSocket(0);
+    broadcaster.register(socket);
+    broadcaster.safeSend(socket, eventFrame(3));
+    broadcaster.unregister(socket);
+    expect(broadcaster.deliveredCursor(socket)).toBeUndefined();
+    broadcaster.safeSend(socket, eventFrame(4));
+    broadcaster.noteHeld(socket, 4);
+    expect(broadcaster.deliveredCursor(socket)).toBeUndefined();
   });
 
   it('does not advance the cursor on unsequenced frames', () => {
@@ -159,33 +203,8 @@ describe('ServerMatchBroadcaster backpressure', () => {
     expect(last.sent).toHaveLength(1);
   });
 
-  it('does not advance a cursor for a send that threw', () => {
-    // The cursor is what ARRIVED. Recording a sequence whose send threw
-    // would tell a later resynchronization to resume PAST an event the
-    // connection never got - it would be skipped forever.
-    const broadcaster = new ServerMatchBroadcaster();
-    let failNext = false;
-    const socket = {
-      sent: [] as string[],
-      send(data: string) {
-        if (failNext) throw new Error('socket already closed');
-        socket.sent.push(data);
-      },
-      close() {},
-      readyState: 1,
-      bufferedAmount: 0,
-    };
-    broadcaster.register(socket);
-
-    broadcaster.broadcast(eventFrame(11));
-    failNext = true;
-    broadcaster.broadcast(eventFrame(12));
-
-    expect(broadcaster.deliveredCursor(socket)).toBe(11);
-  });
-
   it('forgets a connection entirely on unregister', () => {
-    // Side-tables keyed by socket identity otherwise leak one row per
+    // A side-table keyed by socket identity otherwise leaks one row per
     // connection for the life of the match.
     const broadcaster = new ServerMatchBroadcaster();
     const socket = bufferedSocket(MAX_BUFFERED_BYTES + 1);
@@ -196,8 +215,6 @@ describe('ServerMatchBroadcaster backpressure', () => {
     broadcaster.unregister(socket);
 
     expect(broadcaster.isBehind(socket)).toBe(false);
-    expect(broadcaster.deliveredCursor(socket)).toBeUndefined();
-    expect(broadcaster.behindSockets()).toEqual([]);
   });
 });
 

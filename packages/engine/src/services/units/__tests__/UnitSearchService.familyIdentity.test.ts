@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import type { ICustomUnitIndexEntry } from '@/types/persistence/UnitPersistence';
-import type { IUnitIndexEntry, UnitFamily } from '@/types/unit/UnitIndex';
+import type { UnitFamily } from '@/types/unit/UnitIndex';
 
 import {
   getCanonicalUnitService,
@@ -10,10 +10,10 @@ import {
 } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { UnitSearchService } from '@/services/units/UnitSearchService';
-import { Era } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
+import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 type ListedCustomUnit = ICustomUnitIndexEntry & { family?: UnitFamily };
@@ -265,42 +265,6 @@ describe('UnitSearchService family identity and duplicate-ID isolation', () => {
     expect(service.getAllUnits('all')).toHaveLength(9);
   });
 
-  it('supports qualified references in addToIndex and removeFromIndex without cross-family clobbering', async () => {
-    const service = new UnitSearchService();
-    await service.initialize();
-
-    const customVehicle: IUnitIndexEntry = {
-      id: 'vehicles:tomahawk-c',
-      name: 'Tomahawk Tank-V2',
-      chassis: 'Tomahawk',
-      variant: 'Tank-V2',
-      tonnage: 65,
-      techBase: TechBase.CLAN,
-      era: Era.CLAN_INVASION,
-      weightClass: WeightClass.HEAVY,
-      unitType: UnitType.VEHICLE,
-      filePath: '',
-    };
-
-    service.addToIndex(customVehicle);
-    expect(service.getUnitById('vehicles:tomahawk-c')).toMatchObject({
-      id: 'tomahawk-c',
-      family: 'vehicles',
-      name: 'Tomahawk Tank-V2',
-    });
-    expect(service.getUnitById('tomahawk-c')).toMatchObject({
-      id: 'tomahawk-c',
-      name: 'Tomahawk C',
-      tonnage: 100,
-    });
-
-    service.removeFromIndex('aerospace:tomahawk-c');
-    expect(service.getUnitById('aerospace:tomahawk-c')).toBeUndefined();
-    expect(service.getUnitById('tomahawk-c')?.tonnage).toBe(100);
-    expect(service.getUnitById('vehicles:tomahawk-c')?.tonnage).toBe(65);
-    expect(service.getAllUnits('all')).toHaveLength(2);
-  });
-
   it('enforces explicit error and absence semantics on invalid or conflicting references and families', async () => {
     const service = new UnitSearchService();
     await service.initialize();
@@ -314,12 +278,6 @@ describe('UnitSearchService family identity and duplicate-ID isolation', () => {
       service.getUnitById('aerospace:tomahawk-c', 'vehicles'),
     ).toThrow(/conflicts with requested family/i);
     expect(() => service.getUnitById('aerospace:')).toThrow(/requires an id/i);
-    expect(() =>
-      service.removeFromIndex('aerospace:tomahawk-c', 'vehicles'),
-    ).toThrow(/conflicts with requested family/i);
-    expect(() => service.removeFromIndex('aerospace:')).toThrow(
-      /requires an id/i,
-    );
 
     // Invalid explicit family fails closed
     expect(() => service.getAllUnits('starships' as UnitFamily)).toThrow(
@@ -328,22 +286,20 @@ describe('UnitSearchService family identity and duplicate-ID isolation', () => {
     expect(() =>
       service.getUnitById('tomahawk-c', 'starships' as UnitFamily),
     ).toThrow(/invalid unit family/i);
+  });
 
-    // Conflicting family/unitType in addToIndex throws
-    expect(() =>
-      service.addToIndex({
+  it('rejects a custom unit whose family conflicts with its unit type', async () => {
+    listSpy.mockResolvedValueOnce([
+      makeCustomRow({
         id: 'bad-unit',
         family: 'aerospace',
-        name: 'Bad Unit',
-        chassis: 'Bad',
-        variant: '1',
-        tonnage: 50,
-        techBase: TechBase.INNER_SPHERE,
-        weightClass: WeightClass.MEDIUM,
         unitType: UnitType.VEHICLE,
-        filePath: '',
       }),
-    ).toThrow(/conflicts with unitType/i);
+    ]);
+
+    await expect(new UnitSearchService().initialize()).rejects.toThrow(
+      /conflicts with unitType/i,
+    );
   });
 
   it('fails closed on invalid custom unit family without leaking partial index state', async () => {

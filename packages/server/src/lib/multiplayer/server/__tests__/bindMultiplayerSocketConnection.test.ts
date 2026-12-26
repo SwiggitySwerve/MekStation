@@ -54,7 +54,9 @@ function makeHost() {
     detachSocket: jest.fn(),
     handleSessionJoin: jest.fn().mockResolvedValue(undefined),
     handleIntent: jest.fn().mockResolvedValue([]),
+    noteHeartbeat: jest.fn(),
     noteInbound: jest.fn(),
+    notePong: jest.fn(),
     releaseConnection: jest.fn(),
   };
   return host;
@@ -257,6 +259,12 @@ describe('bindMultiplayerSocketConnection', () => {
     });
     await flushAsyncHandlers();
 
+    socket.emit('pong', Buffer.from('3'));
+    expect(host.notePong).toHaveBeenCalledWith(socket, Buffer.from('3'));
+    const ts = new Date().toISOString();
+    socket.inbound({ kind: 'Heartbeat', matchId: 'match-live', ts });
+    await flushAsyncHandlers();
+    expect(host.noteHeartbeat).toHaveBeenCalledWith(socket, ts);
     expect(host.noteInbound).toHaveBeenCalledWith(socket);
     expect(host.handleSessionJoin).toHaveBeenCalledWith(
       socket,
@@ -269,8 +277,8 @@ describe('bindMultiplayerSocketConnection', () => {
       undefined,
       // No held generation on a legacy join.
       undefined,
-      // An older client does not name its rules.
-      undefined,
+      // A client that names no rules has other ones than the host.
+      '',
     );
     expect(socket.closes).toEqual([]);
   });

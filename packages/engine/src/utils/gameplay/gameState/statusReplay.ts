@@ -10,7 +10,9 @@ import {
   type IStartupAttemptPayload,
 } from '@/types/gameplay';
 
+import { withoutSpentPods } from '../aerospace/podWeapons';
 import { addPendingPod } from '../designatorMarkers';
+import { withoutShutdown } from '../tasers';
 import { updateUnitState } from './unitStatePatch';
 
 export function applyShutdownCheck(
@@ -39,7 +41,10 @@ export function applyStartupAttempt(
 
   return updateUnitState(state, payload.unitId, (unit) => ({
     ...unit,
-    shutdown: false,
+    // Only the roll against a taser is made for a reactor that was shut down
+    // on purpose too, and that one stays down.
+    shutdown: unit.manualShutdown === true,
+    ...(unit.shock && { shock: withoutShutdown(unit.shock) }),
   }));
 }
 
@@ -65,9 +70,10 @@ export function applyEmpMinefieldEffectApplied(
   }));
 }
 
+/** Sets the rounds left in one bin, after a shot or a GM correction. */
 export function applyAmmoConsumed(
   state: IGameState,
-  payload: IAmmoConsumedPayload,
+  payload: Pick<IAmmoConsumedPayload, 'unitId' | 'binId' | 'roundsRemaining'>,
 ): IGameState {
   return updateUnitState(state, payload.unitId, (unit) => {
     const ammoState = unit.ammoState ?? {};
@@ -76,7 +82,7 @@ export function applyAmmoConsumed(
       return undefined;
     }
 
-    return {
+    return withoutSpentPods({
       ...unit,
       ammoState: {
         ...ammoState,
@@ -85,7 +91,7 @@ export function applyAmmoConsumed(
           remainingRounds: payload.roundsRemaining,
         },
       },
-    };
+    });
   });
 }
 
@@ -108,11 +114,15 @@ export function applyDesignatorMarkerApplied(
 ): IGameState {
   return updateUnitState(state, payload.targetId, (target) => {
     if (payload.marker === 'tag') {
-      return target.tagDesignated
+      const side = state.units[payload.attackerId]?.side;
+      const taggedBy = target.taggedBy ?? [];
+      const adds = side !== undefined && !taggedBy.includes(side);
+      return target.tagDesignated && !adds
         ? undefined
         : {
             ...target,
             tagDesignated: true,
+            ...(adds ? { taggedBy: [...taggedBy, side] } : {}),
           };
     }
 

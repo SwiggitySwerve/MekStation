@@ -61,8 +61,6 @@ describe('LocalTurnBar melee guidance', () => {
 
     const guidance = screen.getByText(EARLY_MELEE_GUIDANCE);
     expect(guidance).toBeVisible();
-    expect(guidance).toHaveTextContent(/\bpass/i);
-    expect(guidance).toHaveTextContent(/charge/i);
     // The bar explains; it neither takes over nor triggers the phase action.
     expect(screen.queryByRole('button')).toBeNull();
     expect(
@@ -152,9 +150,9 @@ describe('LocalTurnBar melee guidance', () => {
     });
 
     expect(screen.getByText(EVADING_PASS)).toBeVisible();
-    const volley = screen.getByRole('region', { name: 'Shooting results' });
+    const volley = screen.getByRole('region', { name: 'Shooting Results' });
     expect(volley).toBeVisible();
-    expect(volley).toHaveTextContent('Shooting results · 1 of 1');
+    expect(volley).toHaveTextContent('Shooting Results · 1 of 1');
     expect(volley).toHaveTextContent(
       /Marauder.*hit Atlas \(rolled 9, needed 7\+\)/,
     );

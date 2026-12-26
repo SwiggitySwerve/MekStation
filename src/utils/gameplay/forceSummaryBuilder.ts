@@ -16,17 +16,21 @@
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { AssignedDesignUnit } from '@/types/campaign/AssignedDesign';
+import type { IBattleAlly } from '@/types/campaign/ContractBattle';
 import type { IAssignment, IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 
+import { DEFAULT_GUNNERY, DEFAULT_PILOTING } from '@/constants/PilotConstants';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
+import { allyAssignments } from '@/lib/battle-session/allyAssignments';
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
+import { withCrewSkills } from '@/lib/campaign/personnel/vehicleCrew';
 import { getOwnedSPADefinition, spaNoEffect } from '@/lib/spa';
 import {
   type CampaignDesignReader,
-  resolveBrowserDesignFamily,
   resolveBrowserForceUnit,
 } from '@/services/units/assignedUnitLookup';
+import { resolveDesignFamily } from '@/services/units/designFamily';
 import { hydrateHeatSinksFromFullUnit } from '@/simulation/runner/UnitHydrationMovement';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
 import {
@@ -40,8 +44,6 @@ import { isSkirmishFamily } from '@/types/unit/CombatUnitFamily';
 import { toKnownNonNegativeStat } from '@/types/unit/UnitReference';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
-  DEFAULT_GUNNERY,
-  DEFAULT_PILOTING,
   type IForcePilotSpa,
   type IForceSummary,
   type IForceSummaryInput,
@@ -149,7 +151,7 @@ function toUnitInput(
   try {
     // Every catalog/custom family has a BV projection. Only playable families
     // have the combat adapter used to estimate a turn's damage.
-    const family = resolveBrowserDesignFamily(unit);
+    const family = resolveDesignFamily(unit);
     if (!family) {
       return invalidUnitInput(unitId);
     }
@@ -172,11 +174,8 @@ function toUnitInput(
     const adapted = isSkirmishFamily(family)
       ? adaptUnitFromData(unit, { family })
       : undefined;
-    // Platoons and squads have no heat sinks to assume.
-    const heat = hydrateHeatSinksFromFullUnit(
-      unit,
-      adapted && !infantryKind({ unitType: family }) ? undefined : 0,
-    );
+    // A unit with no heat scale has no heat sinks to assume.
+    const heat = hydrateHeatSinksFromFullUnit(unit, adapted?.heatSinks ?? 0);
     const pilot = assignment.pilotId
       ? pilots.find((p) => p.id === assignment.pilotId)
       : undefined;
@@ -188,11 +187,9 @@ function toUnitInput(
       tonnage,
       heatSinks: heat.count,
       heatSinkType: heat.kind,
-      gunnery:
-        pilot?.skills.gunnery ?? (assignment.pilotId ? DEFAULT_GUNNERY : null),
-      piloting:
-        pilot?.skills.piloting ??
-        (assignment.pilotId ? DEFAULT_PILOTING : null),
+      gunnery: pilot?.skills.gunnery ?? null,
+      piloting: pilot?.skills.piloting ?? null,
+      ...(assignment.pilotId && !pilot && { pilotNotLoaded: true }),
       weapons: weaponsWithArrays(adapted?.weapons ?? []).map((w) => ({
         damage: w.damage,
       })),
@@ -341,33 +338,78 @@ async function resolvePreBattleCampaignContext(
   };
 }
 
+/** The pilots with the skills their units take into battle. */
+function inTheirSeats(
+  pilots: readonly IPilot[],
+  units: Parameters<typeof withCrewSkills>[1],
+): readonly IPilot[] {
+  const { campaign } = getCampaignStore().getState();
+  return withCrewSkills(
+    pilots,
+    units,
+    campaign?.unitMaxStates,
+    useCampaignRosterStore.getState().pilots,
+    campaign?.options ?? {},
+  );
+}
+
+/** An employer's unit as the briefing lists it. */
+export interface IBriefedAlly {
+  readonly name: string;
+  readonly battleValue: number;
+}
+
+/** The employer's units, with the skills they fight at. */
+async function allyInputs(
+  allies: readonly IBattleAlly[],
+): Promise<readonly IForceSummaryUnitInput[]> {
+  return Promise.all(
+    allyAssignments(allies, 0).map(async (slot) => ({
+      ...toUnitInput(
+        slot,
+        [],
+        await resolveBrowserForceUnit(slot, {}).catch(() => null),
+      ),
+      gunnery: DEFAULT_GUNNERY,
+      piloting: DEFAULT_PILOTING,
+    })),
+  );
+}
+
 export async function buildPreBattleForceSummaries({
   playerForce,
   opponentForce,
   pilots,
   campaignId,
+  allies = [],
 }: {
   readonly playerForce: IForce | undefined;
   readonly opponentForce: IForce | undefined;
   readonly pilots: readonly IPilot[];
   readonly campaignId?: string | null;
+  /** Units beside the player's force; its summary counts them. */
+  readonly allies?: readonly IBattleAlly[];
 }): Promise<{
   readonly playerSummary: IForceSummary | null;
   readonly opponentSummary: IForceSummary | null;
+  readonly briefedAllies: readonly IBriefedAlly[];
 }> {
   const playerCampaignContext = await resolvePreBattleCampaignContext(
     campaignId,
     playerForce,
   );
-  const [playerSummary, opponentSummary] = await Promise.all([
+  const [playerInput, allyUnits, opponentSummary] = await Promise.all([
     playerForce
-      ? buildForceSummary({
+      ? buildForceSummaryInput({
           side: GameSide.Player,
           force: playerForce,
-          pilots,
+          pilots: playerCampaignContext.campaignRoster
+            ? inTheirSeats(pilots, playerCampaignContext.campaignRoster)
+            : pilots,
           ...playerCampaignContext,
         })
       : Promise.resolve(null),
+    allyInputs(allies),
     opponentForce
       ? buildForceSummary({
           side: GameSide.Opponent,
@@ -376,7 +418,19 @@ export async function buildPreBattleForceSummaries({
         })
       : Promise.resolve(null),
   ]);
-  return { playerSummary, opponentSummary };
+  return {
+    playerSummary:
+      playerInput &&
+      deriveForceSummary({
+        ...playerInput,
+        units: [...playerInput.units, ...allyUnits],
+      }),
+    opponentSummary,
+    briefedAllies: allyUnits.map(({ battleValue }, index) => ({
+      name: allies[index].name,
+      battleValue,
+    })),
+  };
 }
 
 /**

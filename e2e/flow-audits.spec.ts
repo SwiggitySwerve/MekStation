@@ -35,6 +35,7 @@ import {
 } from '@playwright/test';
 
 import { BREAKPOINTS } from '../packages/engine/src/constants/layout';
+import { readDemoTurn } from './fixtures/game';
 import { FLOW_MANIFEST, type IFlowDefinition } from './flows/manifest';
 import {
   acceptFirstContractAction,
@@ -43,14 +44,16 @@ import {
   openContractMarketAction,
   openLaunchBriefingAction,
   openMissionListAction,
-  type CampaignFlowRecorder,
 } from './helpers/campaignFlow';
 import { seedHiringHall } from './helpers/campaignSeeders';
 import {
+  beginPlayerMovement,
+  plotGroundRoute,
+} from './helpers/interactiveQuickSkirmish';
+import { closeBattlePanel, openOrders } from './helpers/sharedBattle';
+import {
   createWalkthroughRecorder,
-  type WalkthroughFindingRecord,
   type WalkthroughRecorder,
-  type WalkthroughStepOptions,
 } from './helpers/uxWalkthrough';
 import { assertNoMekStationLoading } from './helpers/wait';
 
@@ -116,41 +119,6 @@ function resolveViewport(raw: string | null): ResolvedViewport {
 const RESOLVED_VIEWPORT = resolveViewport(FLOW_VIEWPORT_RAW);
 
 // =============================================================================
-// Recorder adapter
-// =============================================================================
-
-interface FlowRecorder extends CampaignFlowRecorder {
-  checkpoint(
-    name: string,
-    action: (page: Page) => Promise<void>,
-    options?: WalkthroughStepOptions,
-  ): Promise<number>;
-  markCheckpointNotRun(name: string): void;
-  finding(input: WalkthroughFindingRecord): void;
-  registerEntity(kind: string, id: string): void;
-  registerHoldUrl(label: string, url: string): void;
-  finish(): void;
-}
-
-/**
- * Wrap `WalkthroughRecorder` so campaign flow helpers share one recorder with
- * the flow checkpoints. The adapter forwards recorder-assigned step indexes
- * without keeping a parallel counter that could desynchronize.
- */
-function createFlowRecorder(recorder: WalkthroughRecorder): FlowRecorder {
-  return {
-    step: (title, action) => recorder.step(title, action),
-    checkpoint: (name, action, options) =>
-      recorder.checkpoint(name, action, options),
-    markCheckpointNotRun: (name) => recorder.markCheckpointNotRun(name),
-    finding: (input) => recorder.finding(input),
-    registerEntity: (kind, id) => recorder.registerEntity(kind, id),
-    registerHoldUrl: (label, url) => recorder.registerHoldUrl(label, url),
-    finish: () => recorder.finish(),
-  };
-}
-
-// =============================================================================
 // Shared flow context + small UI helpers
 // =============================================================================
 
@@ -164,7 +132,7 @@ interface FlowRunContext {
 }
 
 interface FlowRunEnv {
-  readonly fr: FlowRecorder;
+  readonly fr: WalkthroughRecorder;
   readonly page: Page;
   readonly ctx: FlowRunContext;
 }
@@ -503,9 +471,8 @@ const FLOW_STAGES: Record<string, Record<string, FlowStageRunner>> = {
     'pre-battle-roster': async (env) => {
       const { fr, page, ctx } = env;
       await openMissionLaunchBriefing(env);
-      const { observation } = await launchMissionToPreBattle(fr, page, {});
-      ctx.encounterId = observation.encounterId;
-      fr.registerEntity('encounter', observation.encounterId);
+      ctx.encounterId = await launchMissionToPreBattle(fr, page);
+      fr.registerEntity('encounter', ctx.encounterId);
       await fr.checkpoint('pre-battle-roster', async (p) => {
         await expect(p.getByTestId('pre-battle-page')).toBeVisible({
           timeout: 20_000,
@@ -539,14 +506,7 @@ const FLOW_STAGES: Record<string, Record<string, FlowStageRunner>> = {
       const step = await env.fr.checkpoint(
         'initiative-rolled',
         async (page) => {
-          const advance = page.getByTestId('sp-advance-phase-button');
-          if (await isVisible(advance)) {
-            await advance.click();
-            await page.waitForTimeout(1_000);
-          }
-          await expect(page.getByTestId('game-session')).toBeVisible({
-            timeout: 15_000,
-          });
+          await beginPlayerMovement(page);
         },
         { tolerant: true },
       );
@@ -554,51 +514,36 @@ const FLOW_STAGES: Record<string, Record<string, FlowStageRunner>> = {
       env.fr.finding({
         id: 'FLOW-BATTLE-INITIATIVE',
         severity: 'minor',
-        summary: `Initiative/advance probe captured; phase=${phase ?? 'unavailable'} (known-fragile SP surface).`,
+        summary: `Initiative rolled; phase=${phase ?? 'unavailable'}.`,
         steps: [step],
       });
     },
     'first-movement-locked': async (env) => {
+      let moves = 0;
       const step = await env.fr.checkpoint(
         'first-movement-locked',
         async (page) => {
-          const railUnit = page.locator('[data-testid^="rail-unit-"]').first();
-          if (await isVisible(railUnit)) {
-            await railUnit.click();
-            await page.waitForTimeout(300);
-          }
-          const hex = page
-            .locator('[data-testid^="hex-overlay-"], [data-testid^="hex-"]')
-            .first();
-          if (await isVisible(hex)) {
-            await hex.click({ force: true });
-            await page.waitForTimeout(300);
-          }
-          const budget = page
-            .locator('[data-testid^="budget-option-"]')
-            .first();
-          if (await isVisible(budget)) {
-            await budget.click();
-            await page.waitForTimeout(300);
-          }
-          const lockIn = page.getByTestId('movement-lock-in-btn');
-          if ((await isVisible(lockIn)) && (await lockIn.isEnabled())) {
-            await lockIn.click();
-            await page.waitForTimeout(1_000);
-          }
-          await expect(page.getByTestId('game-session')).toBeVisible({
-            timeout: 15_000,
-          });
+          await plotGroundRoute(
+            page,
+            RESOLVED_VIEWPORT.hasTouch ? 'touch' : 'mouse',
+          );
+          await (
+            await openOrders(page)
+          )
+            .getByTestId('budget-option-walk')
+            .click();
+          await closeBattlePanel(page);
+          await page.getByTestId('movement-lock-in-btn').click();
+          await expect
+            .poll(async () => (moves = (await readDemoTurn(page)).moves.length))
+            .toBeGreaterThan(0);
         },
         { tolerant: true },
       );
-      const locked = !(await isVisible(
-        env.page.getByTestId('movement-lock-in-btn'),
-      ));
       env.fr.finding({
         id: 'FLOW-BATTLE-MOVEMENT',
-        severity: 'minor',
-        summary: `First-movement lock attempted; lock-in control cleared=${locked} (known-fragile SP surface).`,
+        severity: moves > 0 ? 'minor' : 'major',
+        summary: `First movement locked in; recorded moves=${moves}.`,
         steps: [step],
       });
     },
@@ -982,13 +927,12 @@ test.describe('flow audits', () => {
         },
       } as unknown as TestInfo;
 
-      const recorder = createWalkthroughRecorder(
+      const fr = createWalkthroughRecorder(
         page,
         flow.id,
         flow.description,
         recorderTestInfo,
       );
-      const fr = createFlowRecorder(recorder);
       const ctx: FlowRunContext = { flow, hold: FLOW_HOLD };
       const env: FlowRunEnv = { fr, page, ctx };
 

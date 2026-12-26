@@ -10,7 +10,8 @@
  * Phase strings are persisted in `event_json`, journals and the replay
  * schema. Never rename a `GamePhase` value. The reducer
  * (`applyPhaseChanged`) deliberately stays permissive about `toPhase` so old
- * journals and replay packs keep loading; this guard applies to writers.
+ * journals and replay packs keep loading; writers take the edge from
+ * `nextPhase`.
  */
 
 import { GamePhase, type IGameSession } from '@/types/gameplay';
@@ -50,15 +51,6 @@ export function nextPhase(phase: GamePhase, session?: IGameSession): GamePhase {
       return GamePhase.WeaponAttack;
   }
   return NEXT_PHASE[phase] ?? GamePhase.Initiative;
-}
-
-/** True only for the single edge the table allows out of `from`. */
-export function isLegalPhaseTransition(
-  from: GamePhase,
-  to: GamePhase,
-  session?: IGameSession,
-): boolean {
-  return Object.hasOwn(NEXT_PHASE, from) && nextPhase(from, session) === to;
 }
 
 /** A transition into Initiative from any other phase opens the next turn. */

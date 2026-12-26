@@ -118,7 +118,7 @@ describe('MovementIntentComposer compact dock row', () => {
     const lockIn = screen.getByTestId('movement-lock-in-btn');
     // Stationary lock-in is actionable with nothing composed.
     expect(lockIn).toBeEnabled();
-    expect(lockIn).toHaveTextContent('Hold position');
+    expect(lockIn).toHaveTextContent('Hold Position');
     expect(lockIn).toHaveAttribute('data-lock-tone', 'primary');
 
     fireEvent.click(screen.getByTestId('posture-action-STAND_UP'));
@@ -164,7 +164,6 @@ describe('bounded composer regions', () => {
         label: 'Stand Up',
         hotkey: 'S',
         mpCost: 2,
-        offered: true,
         disabled: false,
       },
       {
@@ -172,7 +171,6 @@ describe('bounded composer regions', () => {
         label: 'Hull Down',
         hotkey: 'H',
         mpCost: 4,
-        offered: true,
         disabled: true,
         disabledReason: 'Needs 4 MP; only 1 MP remains',
       },

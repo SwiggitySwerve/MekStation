@@ -9,6 +9,7 @@ import type { RetainedEquipmentWeightInput } from './retainedEquipmentWeight';
 
 import { getEquipmentEntry } from './equipmentBVResolver';
 import { RetainedMountCounts } from './retainedMountCounts';
+import { mechSealingWeight } from './unitTonnageMount';
 import {
   applyVehicleDumperWeights,
   type IVehicleDumperMount,
@@ -122,7 +123,7 @@ export function getRetainedIndustrialWeightBreakdown(
           miscEquipment +=
             name === 'ram plate'
               ? Math.ceil(tonnage / 10)
-              : ceilToHalfTon(tonnage / 10);
+              : mechSealingWeight(tonnage);
         }
         break;
       case 'isaes':
@@ -167,13 +168,4 @@ export function getRetainedIndustrialWeightBreakdown(
       cargo.reduce((sum, mount) => sum + (mount.weight ?? 0), 0),
     ammo,
   };
-}
-
-/** Only unrepresented source cells reach this calculation. Each physical
- * installation contributes once. See retainedIndustrialWeight.RULES.md. */
-export function getRetainedIndustrialWeight(
-  input: RetainedEquipmentWeightInput,
-): number {
-  const { miscEquipment, ammo } = getRetainedIndustrialWeightBreakdown(input);
-  return miscEquipment + ammo;
 }

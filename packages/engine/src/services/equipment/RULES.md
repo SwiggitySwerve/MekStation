@@ -73,10 +73,13 @@ Heat Sink and Jump Jet definitions remain excluded from this lookup because
 the BattleMech Structure tab configures them through dedicated equipment
 utilities. The underlying loader still exposes them to configuration callers.
 
-`getAllEquipment()` preserves the legacy inventory for validation, the catalog
-API, ammunition identity recovery and availability audits. Its Miscellaneous
+`getAllEquipment()` preserves the legacy inventory for the catalog API, ammunition identity recovery and availability audits. Its Miscellaneous
 and Unknown exclusions use record identity, since physical weapons can share
 their IDs. Rebuilding the source cache also rebuilds these exclusions.
+
+`getDesignEquipment()` is the list the 'Mech checks read: the legacy inventory
+plus every excluded record whose ID nothing in it has. Without them a Claw or
+CASE II, which the picker offers, had no first year to check.
 
 `getBrowserEquipment(unitType)` owns family picker admission. An explicit list
 admits only its members; an empty list admits none. An absent list preserves
@@ -136,3 +139,10 @@ Sword and Retractable Blade public helpers delegate there; no loader sizing arit
 is copied. Pinned MiscType.java:512-517,1075-1083 (48fcb2f64) uses half-ton
 rounding for blade mass and independent integer critical-slot counts. Other legacy
 PhysicalWeaponTypes sizing helpers keep their compatibility results until ported.
+
+`equipmentFamilyFit.ts` decides what each family's equipment picker offers, for
+all families in one place. It reads `allowedUnitTypes` and a table of the items
+whose list is missing or too wide. Weight and legality checks do not read that
+table, so taking an item off a picker never changes a stored design. Its last
+groups hold items that MegaMek allows and the editor cannot yet size, spread or
+weigh; take an id out once the editor can.

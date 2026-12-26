@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { IUnitToken } from '@/types/gameplay';
 
@@ -6,6 +6,7 @@ import { pixelToHex } from '@/constants/hexMap';
 import { useCameraControls } from '@/hooks/useCameraControls';
 import { useGameplayHotkeys } from '@/hooks/useGameplayHotkeys';
 
+import type { IArrivalPick } from './ArrivalOrders';
 import type { BattleView3dMode } from './BattleView3D';
 import type { IBattleLayoutToggle } from './compactBattle/BattleLayoutToggle';
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
@@ -16,6 +17,7 @@ import { noopInteraction } from './GameplayLayout.sections';
 
 interface UseGameplayLayoutControlsParams {
   readonly battleLayout?: IBattleLayoutToggle;
+  readonly arrival?: IArrivalPick;
   readonly compact?: boolean;
   /**
    * Map tokens: the camera centres on a unit's known hex (its ghost for a
@@ -33,6 +35,8 @@ export interface GameplayLayoutControls {
   readonly camera: ReturnType<typeof useCameraControls>;
   /** Opt-in 3D view state; while active the SVG board is hidden. */
   readonly view3d: BattleView3dMode;
+  /** Where the player's reinforcements are to arrive. */
+  readonly arrival?: IArrivalPick;
   /** Units `centerOnUnit` can show; none before the map is ready or in 3D. */
   readonly locatedUnitIds: ReadonlySet<string>;
   /** Centers the map on the hex the viewer knows this unit at. */
@@ -52,6 +56,7 @@ export interface GameplayLayoutControls {
 export function useGameplayLayoutControls({
   compact = false,
   battleLayout,
+  arrival,
   tokens,
   selectedUnitId,
   mapInteraction,
@@ -88,7 +93,6 @@ export function useGameplayLayoutControls({
     () => setHelpOpen((visible) => !visible),
     [],
   );
-  const handleEscape = useCallback(() => setHelpOpen(false), []);
   const handleCloseHelp = useCallback(() => setHelpOpen(false), []);
 
   const handleTokenClick = useCallback(
@@ -131,6 +135,19 @@ export function useGameplayLayoutControls({
         bumpLowZoom: true,
       });
   }, []);
+  // The edge where a reinforcement arrives is often out of view or covered.
+  const picking = arrival?.picking;
+  const arrivalHexes = useRef(picking?.hexes);
+  arrivalHexes.current = picking?.hexes;
+  useEffect(() => {
+    const hexes = [...(arrivalHexes.current ?? [])].sort((a, b) => a.q - b.q);
+    const middle = hexes[Math.floor(hexes.length / 2)];
+    if (middle && canCenter)
+      board.current.mapInteraction?.centerOn(middle, {
+        animate: true,
+        bumpLowZoom: false,
+      });
+  }, [picking?.unitId, canCenter]);
   const handleTokenDoubleClick = useCallback(
     (unitId: string) => {
       if (!tokens.some((candidate) => candidate.unitId === unitId)) return;
@@ -148,7 +165,7 @@ export function useGameplayLayoutControls({
     onToggleArcs: toggleArcs,
     onToggleLOS: toggleLOS,
     onToggleHelp: handleToggleHelp,
-    onEscape: handleEscape,
+    onEscape: handleCloseHelp,
     modalOpen: helpOpen,
     enabled: mapInteraction !== null,
     boardHotkeysEnabled: svgBoardVisible,
@@ -169,6 +186,7 @@ export function useGameplayLayoutControls({
 
   return {
     camera,
+    arrival,
     battleLayout,
     view3d,
     locatedUnitIds,

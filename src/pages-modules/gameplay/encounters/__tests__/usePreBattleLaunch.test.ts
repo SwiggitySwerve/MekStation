@@ -2,9 +2,8 @@ import type { NextRouter } from 'next/router';
 
 import '@/lib/p2p/localBattleHost';
 import { act, renderHook } from '@testing-library/react';
-import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-
+import 'fake-indexeddb/auto';
 import type { IForce } from '@/types/force';
 
 import {
@@ -21,11 +20,9 @@ import {
   MatchLogStorage,
   type IMatchMetadataRecord,
 } from '@/lib/p2p/matchLogStorage';
-import {
-  buildGameSessionRoute,
-  publishAutoResolvedCampaignOutcome,
-  usePreBattleLaunch,
-} from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
+import { buildGameSessionRoute } from '@/pages-modules/gameplay/encounters/gameSessionRoute';
+import { publishAutoResolvedCampaignOutcome } from '@/pages-modules/gameplay/encounters/preBattleLaunchCommit';
+import { usePreBattleLaunch } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import {
   GameEventType,
   GameSide,
@@ -380,25 +377,104 @@ describe('auto-resolve navigation recovery', () => {
     );
   }
 
-  function launchHook(push: NextRouter['push']) {
+  function launchHook(push: NextRouter['push'], encounterId = 'first') {
     const publish = jest.fn();
     const showToast = jest.fn();
-    const { result } = renderHook(() =>
-      usePreBattleLaunch({
-        playerForce: { id: 'player' } as IForce,
-        opponentForce: { id: 'opponent' } as IForce,
-        pilots: [],
-        mapConfig: undefined,
-        router: { push } as NextRouter,
-        setSession: publish,
-        setInteractiveSession: jest.fn(),
-        setSpectatorMode: jest.fn(),
-        setIsResolving: jest.fn(),
-        showToast,
+    const { result, rerender, unmount } = renderHook(
+      (props: { encounterId: string }) =>
+        usePreBattleLaunch({
+          linkage: { encounterId: props.encounterId },
+          playerForce: { id: 'player' } as IForce,
+          opponentForce: { id: 'opponent' } as IForce,
+          pilots: [],
+          mapConfig: undefined,
+          router: { push } as NextRouter,
+          setSession: publish,
+          setInteractiveSession: jest.fn(),
+          setSpectatorMode: jest.fn(),
+          setIsResolving: jest.fn(),
+          showToast,
+        }),
+      { initialProps: { encounterId } },
+    );
+    return { result, rerender, unmount, publish, showToast };
+  }
+
+  describe('leaving while the battle is played in a worker', () => {
+    class SlowWorker {
+      static last: SlowWorker;
+      onmessage?: (event: { data: IGameSession }) => void;
+      postMessage = jest.fn();
+      terminate = jest.fn();
+      constructor() {
+        SlowWorker.last = this;
+      }
+    }
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
+    beforeEach(() =>
+      Object.defineProperty(globalThis, 'Worker', {
+        configurable: true,
+        value: SlowWorker,
       }),
     );
-    return { result, publish, showToast };
-  }
+    afterEach(() => {
+      if (original) Object.defineProperty(globalThis, 'Worker', original);
+      else Reflect.deleteProperty(globalThis, 'Worker');
+    });
+
+    async function startSlowBattle() {
+      const persist = jest
+        .spyOn(launchPersistence, 'persistInteractiveLaunchRecoveryLog')
+        .mockResolvedValue(undefined);
+      const push = jest.fn(async () => true);
+      const hook = launchHook(push);
+      let launched!: Promise<void>;
+      await act(async () => {
+        launched = hook.result.current('auto');
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      const worker = SlowWorker.last;
+      expect(worker.postMessage).toHaveBeenCalledTimes(1);
+      return { ...hook, launched, persist, push, worker };
+    }
+
+    it.each(['closes', 'shows another encounter'])(
+      'saves nothing and stays away when the page %s',
+      async (how) => {
+        const battle = await startSlowBattle();
+        if (how === 'closes') battle.unmount();
+        else battle.rerender({ encounterId: 'second' });
+        // Too late: the answer of a worker that was already given up.
+        battle.worker.onmessage?.({ data: completedSession() });
+        await act(async () => battle.launched);
+
+        expect(battle.worker.terminate).toHaveBeenCalled();
+        expect(mockRunToCompletion).not.toHaveBeenCalled();
+        expect(battle.persist).not.toHaveBeenCalled();
+        expect(mockLinkEncounterSession).not.toHaveBeenCalled();
+        expect(mockCompleteEncounterSession).not.toHaveBeenCalled();
+        expect(battle.publish).not.toHaveBeenCalled();
+        expect(battle.push).not.toHaveBeenCalled();
+        expect(battle.showToast).not.toHaveBeenCalled();
+      },
+    );
+
+    it('saves the battle once when it was over before the player left', async () => {
+      const battle = await startSlowBattle();
+      battle.worker.onmessage?.({ data: completedSession() });
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        battle.unmount();
+        await battle.launched;
+      });
+
+      expect(mockRunToCompletion).not.toHaveBeenCalled();
+      expect(battle.persist).toHaveBeenCalledTimes(1);
+      expect(mockLinkEncounterSession).toHaveBeenCalledTimes(1);
+      expect(mockCompleteEncounterSession).toHaveBeenCalledTimes(1);
+      expect(battle.publish).toHaveBeenCalledTimes(1);
+    });
+  });
 
   it('commits completed recovery history before a navigation can discard memory', async () => {
     const session = completedSession();

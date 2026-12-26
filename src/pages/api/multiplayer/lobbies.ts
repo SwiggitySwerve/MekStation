@@ -16,6 +16,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { refuseNewerMatchData } from '@/api-routes/refuseNewerMatchData';
+import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import {
@@ -24,6 +25,7 @@ import {
   type IJoinableLobby,
   type ISpectatableMatch,
 } from '@/lib/multiplayer/server/joinableLobbies';
+import { getMatchHostRegistry } from '@/lib/multiplayer/server/MatchHostRegistry';
 
 // =============================================================================
 // Response types
@@ -53,11 +55,7 @@ async function handler(
   req: NextApiRequest,
   res: NextApiResponse<ILobbiesResponse | IErrorResponse>,
 ): Promise<void> {
-  if (req.method !== 'GET') {
-    res.setHeader('Allow', ['GET']);
-    res.status(405).json({ error: `Method ${req.method} Not Allowed` });
-    return;
-  }
+  if (rejectUnexpectedMethod(req, res, ['GET'])) return;
 
   // Discovery is authenticated — same gate as every other multiplayer
   // endpoint. An unauthenticated request never sees the lobby list.
@@ -79,7 +77,10 @@ async function handler(
   try {
     const lobbies = await getJoinableLobbies(store);
     if (includeSpectatable) {
-      const spectatable = await getSpectatableMatches(store);
+      const spectatable = await getSpectatableMatches(store, {
+        playerId: auth.playerId,
+        isAttended: getMatchHostRegistry().isAttended,
+      });
       res.status(200).json({ lobbies, spectatable });
       return;
     }

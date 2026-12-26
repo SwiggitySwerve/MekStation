@@ -16,11 +16,7 @@ import type {
   IBANativeWeaponValue,
 } from '@/types/unit/BVBreakdownTypes';
 
-import {
-  BAArmorType,
-  BAManipulator,
-  BAWeightClass,
-} from '@/types/unit/BattleArmorInterfaces';
+import { BAArmorType, BAManipulator } from '@/types/unit/BattleArmorInterfaces';
 import { getPilotSkillModifier } from '@/types/validation/BattleValue';
 
 import {
@@ -40,10 +36,6 @@ const BA_ARMOR_BV_MULTIPLIERS: Readonly<Record<BAArmorType, number>> = {
   [BAArmorType.REFLECTIVE]: 1.4,
   [BAArmorType.FIRE_RESISTANT]: 1.4,
 };
-
-// =============================================================================
-// Public Types
-// =============================================================================
 
 /**
  * A single weapon mount on a BA trooper (homogeneous squad — every trooper
@@ -121,8 +113,6 @@ export interface BAManipulatorConfig {
  * calculator accepts a single trooper's configuration plus the squad size.
  */
 export interface IBattleArmorBVInput {
-  /** Retained input for compatibility; defense does not depend on class. */
-  weightClass: BAWeightClass;
   /** Number of troopers (1–6). */
   squadSize: number;
 
@@ -146,8 +136,6 @@ export interface IBattleArmorBVInput {
   /** Ammo bins per trooper. */
   ammo?: readonly BAAmmoBVMount[];
 
-  /** Retained equipment fact; clamps do not add defensive BV. */
-  hasMagneticClamp?: boolean;
   /** Camouflage adds 0.2 to the defensive factor, independently of armor. */
   hasCamoSystem?: boolean;
   /** Per-trooper sensor/ECM/AMS bonus, added before the defensive factor. */
@@ -183,47 +171,10 @@ export type {
   IBABreakdown,
 } from '@/types/unit/BVBreakdownTypes';
 
-// =============================================================================
-// Armor-Type Multipliers
-// =============================================================================
-
 /** Armor rate relative to 2.5; stealth affects the defensive factor. */
 export function getBAArmorBVMultiplier(type: BAArmorType): number {
   return BA_ARMOR_BV_MULTIPLIERS[type] ?? 1.0;
 }
-
-// =============================================================================
-// Move Class Multipliers
-// =============================================================================
-
-/**
- * Legacy move-class lookup, retained for public API compatibility.
- * The pinned defensive calculation no longer uses this table.
- *
- *   PA(L) / Light      = 0.5
- *   Medium             = 0.75
- *   Heavy              = 1.0
- *   Assault            = 1.5
- */
-export function getBAMoveClassMultiplier(weightClass: BAWeightClass): number {
-  switch (weightClass) {
-    case BAWeightClass.PA_L:
-    case BAWeightClass.LIGHT:
-      return 0.5;
-    case BAWeightClass.MEDIUM:
-      return 0.75;
-    case BAWeightClass.HEAVY:
-      return 1.0;
-    case BAWeightClass.ASSAULT:
-      return 1.5;
-    default:
-      return 0.5;
-  }
-}
-
-// =============================================================================
-// Manipulator Melee BV
-// =============================================================================
 
 /** Anti-Mek claw BV only; MiscType.java:11768-11783 (pin 48fcb2f64). */
 export function getBAManipulatorMeleeBV(manipulator: BAManipulator): number {
@@ -235,10 +186,6 @@ export function getBAManipulatorMeleeBV(manipulator: BAManipulator): number {
       return 0;
   }
 }
-
-// =============================================================================
-// Defensive BV (Per Trooper)
-// =============================================================================
 
 /** Armor/internal BV multiplied by movement, stealth and camouflage. */
 export function calculateBADefensiveBV(
@@ -287,10 +234,6 @@ export function calculateBADefensiveBV(
     defensiveFactor,
   };
 }
-
-// =============================================================================
-// Offensive BV (Per Trooper)
-// =============================================================================
 
 /**
  * Resolve weapon BV — uses the shared catalog resolver so BA weapons pick up
@@ -487,10 +430,6 @@ export function battleArmorNativeEquipmentBV(
     })),
   );
 }
-
-// =============================================================================
-// Full BA BV
-// =============================================================================
 
 /**
  * Compute full BA BV with per-trooper breakdown, squad scaling, and pilot skill.

@@ -1,12 +1,11 @@
 /**
- * The one guarded seat writer (M-H2, Wave 4).
+ * The one guarded seat writer.
  *
  * Seat and roster mutations (REST spectate, lobby intents, spectator detach,
- * AI conversion) used to read the metadata, rewrite the whole `seats` array
- * and store it with no check, so a writer that read first could erase a
- * writer that wrote in between. They now derive a patch from the metadata they
- * hold and apply it with the revision they read; when another writer got
- * there first they derive again from the winner's metadata.
+ * AI conversion) store the whole `seats` array, so an unchecked write could
+ * erase what another writer stored in between. Each derives a patch from the
+ * metadata it holds and applies it with the revision it read; when another
+ * writer got there first it derives again from the winner's metadata.
  */
 
 import type {

@@ -54,8 +54,6 @@ export interface ForceComparisonPanelProps {
    * expand when both sides are configured (per spec § 7.2).
    */
   readonly defaultCollapsed?: boolean;
-  /** Optional class name for layout overrides. */
-  readonly className?: string;
 }
 
 // =============================================================================
@@ -99,7 +97,10 @@ interface MetricRowProps {
   metric: ForceComparisonMetric;
   player: IForceSummary | null;
   opponent: IForceSummary | null;
-  showDelta: boolean;
+  /** This metric's difference; absent until both sides are configured. */
+  delta:
+    | ReturnType<typeof compareForces>['deltas'][ForceComparisonMetric]
+    | undefined;
 }
 
 /**
@@ -111,21 +112,15 @@ function MetricRow({
   metric,
   player,
   opponent,
-  showDelta,
+  delta,
 }: MetricRowProps): React.ReactElement {
   const label = FORCE_COMPARISON_METRIC_LABEL[metric];
-  const playerValue = player ? player[metric] : 0;
-  const opponentValue = opponent ? opponent[metric] : 0;
-  const playerCell = player ? formatMetricValue(metric, playerValue) : '—';
-  const opponentCell = opponent
-    ? formatMetricValue(metric, opponentValue)
-    : '—';
+  const playerCell = formatMetricValue(metric, player?.[metric] ?? null);
+  const opponentCell = formatMetricValue(metric, opponent?.[metric] ?? null);
 
   let badgeContent: React.ReactNode = null;
   let badgeAriaLabel = '';
-  if (showDelta && player && opponent) {
-    const cmp = compareForces(player, opponent);
-    const delta = cmp.deltas[metric];
+  if (delta) {
     const playerAdv = isPlayerAdvantage(metric, delta.value);
     const text = formatDelta(metric, delta.value);
     const cls = deltaBadgeClass(delta.severity, playerAdv);
@@ -240,14 +235,13 @@ export function ForceComparisonPanel({
   player,
   opponent,
   defaultCollapsed,
-  className = '',
 }: ForceComparisonPanelProps): React.ReactElement {
   const bothConfigured = player !== null && opponent !== null;
-  // Default expanded when both sides have units; collapsed otherwise so
-  // a fresh encounter doesn't dominate the sidebar (spec § 7.2).
-  const initiallyCollapsed =
-    defaultCollapsed !== undefined ? defaultCollapsed : !bothConfigured;
-  const [collapsed, setCollapsed] = useState(initiallyCollapsed);
+  // Until the player or caller chooses: expanded when both sides have units,
+  // collapsed otherwise so a fresh encounter doesn't dominate the sidebar
+  // (spec § 7.2).
+  const [chosen, setCollapsed] = useState(defaultCollapsed);
+  const collapsed = chosen ?? !bothConfigured;
 
   // Memoize the comparison so re-renders skip the work when neither
   // summary changed. Only computed when both sides are present.
@@ -264,7 +258,7 @@ export function ForceComparisonPanel({
   if (!player && !opponent) {
     return (
       <section
-        className={`bg-surface-base border-border-theme-subtle rounded-lg border p-4 ${className}`}
+        className="bg-surface-base border-border-theme-subtle rounded-lg border p-4"
         data-testid="force-comparison-panel"
         data-state="empty"
       >
@@ -282,7 +276,7 @@ export function ForceComparisonPanel({
 
   return (
     <section
-      className={`bg-surface-base border-border-theme-subtle rounded-lg border ${className}`}
+      className="bg-surface-base border-border-theme-subtle rounded-lg border"
       data-testid="force-comparison-panel"
       data-state={bothConfigured ? 'comparison' : 'partial'}
     >
@@ -304,8 +298,8 @@ export function ForceComparisonPanel({
         </div>
         <button
           type="button"
-          onClick={() => setCollapsed((c) => !c)}
-          className="text-text-theme-muted hover:text-text-theme-primary text-xs"
+          onClick={() => setCollapsed(!collapsed)}
+          className="text-text-theme-muted hover:text-text-theme-primary text-xs pointer-coarse:min-h-11"
           data-testid="force-comparison-toggle"
           aria-expanded={!collapsed}
           aria-controls="force-comparison-body"
@@ -404,7 +398,7 @@ export function ForceComparisonPanel({
                   metric={metric}
                   player={player}
                   opponent={opponent}
-                  showDelta={bothConfigured}
+                  delta={comparison?.deltas[metric]}
                 />
               ))}
             </tbody>

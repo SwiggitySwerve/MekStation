@@ -10,9 +10,11 @@ import { dirname } from 'node:path';
 
 import { hash } from '../digest';
 import { findSourceFiles, type IPinnedInput } from '../sourceFiles';
+import { readStl } from '../stl';
 import { attachedGroups } from './attach';
 import { blackjack, BLACKJACK_KITS, type Kit } from './blackjack';
 import { charger, CHARGER_PRINT } from './charger';
+import { commando } from './commando';
 import { cyclops, CYCLOPS_PRINT } from './cyclops';
 import { firestarter, FIRESTARTER_PRINT } from './firestarter';
 import { goliath, GOLIATH_PRINT } from './goliath';
@@ -20,6 +22,9 @@ import { hunchback } from './hunchback';
 import { javelin, JAVELIN_PRINT } from './javelin';
 import { bounds, isSolid, shells } from './measure';
 import { weldKey, type IPart, type Mesh } from './mesh';
+import { rifleman } from './rifleman';
+import { splitParts } from './sculpted';
+import { SCULPTED } from './sculptedBodies';
 import { shadowHawk } from './shadowhawk';
 import { spider } from './spider';
 import { stinger, STINGER_PRINT } from './stinger';
@@ -64,6 +69,16 @@ function blackjackKit(kit: Kit): IBodyEntry {
 
 export const BODIES: Readonly<Record<string, IBodyEntry>> = {
   ...Object.fromEntries(
+    Object.entries(SCULPTED).map(([name, body]) => [
+      name,
+      {
+        inputs: [body],
+        make: (files) =>
+          splitParts(body, readStl(readFileSync(files.get(body.sha256)!))),
+      } satisfies IBodyEntry,
+    ]),
+  ),
+  ...Object.fromEntries(
     (Object.keys(BLACKJACK_KITS) as Kit[]).map((kit) => [
       'blackjack-' + kit,
       blackjackKit(kit),
@@ -76,6 +91,8 @@ export const BODIES: Readonly<Record<string, IBodyEntry>> = {
   charger: fromPrint(CHARGER_PRINT, charger),
   shadowhawk: { make: () => shadowHawk() },
   spider: { make: spider },
+  commando: { make: commando },
+  rifleman: { make: rifleman },
   stinger: fromPrint(STINGER_PRINT, stinger),
   cyclops: fromPrint(CYCLOPS_PRINT, cyclops),
   trebuchet: {

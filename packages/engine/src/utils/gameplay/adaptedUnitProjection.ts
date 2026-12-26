@@ -11,6 +11,7 @@ export type IAdaptedMovementFacts = Pick<
   IMovementCapability,
   | 'walkMP'
   | 'landMP'
+  | 'landedMP'
   | 'runMP'
   | 'jumpMP'
   | 'hardenedLegArmor'
@@ -48,6 +49,7 @@ export function toMovementCapability(
   return {
     ...capability,
     ...(adapted.landMP !== undefined ? { landMP: adapted.landMP } : {}),
+    ...(adapted.landedMP !== undefined ? { landedMP: adapted.landedMP } : {}),
     ...(adapted.hardenedLegArmor ? { hardenedLegArmor: true } : {}),
     ...(adapted.movementMode ? { movementMode: adapted.movementMode } : {}),
     ...(adapted.movementHeatProfile
@@ -78,7 +80,7 @@ export function toMovementCapability(
   };
 }
 
-/** Catalog tonnage when it is usable; otherwise the Phase 1 65t stand-in
+/** Catalog tonnage when it is usable; otherwise the 65t stand-in
  * that missing and legacy fixtures still rely on. */
 function representedTonnage(tonnage: number | undefined): number {
   return tonnage !== undefined && Number.isFinite(tonnage) && tonnage > 0

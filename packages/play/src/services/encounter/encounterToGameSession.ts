@@ -14,6 +14,11 @@ import type { IEncounter, IVictoryCondition } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 
+import {
+  assignedPilot,
+  PILOTS_NOT_LOADED,
+  pilotsLoaded,
+} from '@/lib/battle-session/assignedPilot';
 import { encounterForceSummaries } from '@/lib/replay-library/forceSummary';
 import { VictoryConditionType } from '@/types/encounter';
 import {
@@ -22,8 +27,11 @@ import {
   type IGameConfig,
   type IGameUnit,
 } from '@/types/gameplay';
+import { arrivalsOfSide } from '@/utils/gameplay/arrivalTurn';
 import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleCondition';
-import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatVictory';
+import { customVictoryToken } from '@/utils/gameplay/objectives/customCondition';
+import { missionVictoryToken } from '@/utils/gameplay/objectives/missionCondition';
+import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatCondition';
 import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 
 /** Default pilot skills when no pilot is assigned (standard regular pilot). */
@@ -31,11 +39,9 @@ const DEFAULT_GUNNERY = 4;
 const DEFAULT_PILOTING = 5;
 
 /**
- * How a battle opening records a condition. The engine reads the Cripple
- * and Retreat entries (`crippleVictory.ts`, `retreatVictory.ts`); the turn
- * limit is its own config field. Custom is recorded but decides nothing: older
- * encounters may still carry it, and elimination or the turn limit ends those
- * battles.
+ * How a battle opening records a condition. The engine reads the Cripple,
+ * Retreat and Custom entries (`crippleVictory.ts`, `retreatVictory.ts`,
+ * `customVictory.ts`); the turn limit is its own config field.
  */
 function victoryConditionToString(condition: IVictoryCondition): string {
   switch (condition.type) {
@@ -43,16 +49,17 @@ function victoryConditionToString(condition: IVictoryCondition): string {
       return 'destroy_all';
     case VictoryConditionType.Retreat:
       return RETREAT_VICTORY_TOKEN;
+    case VictoryConditionType.Mission:
+      return condition.mission
+        ? missionVictoryToken(condition.mission)
+        : 'destroy_all';
     case VictoryConditionType.TurnLimit:
       return `turn_limit:${condition.turnLimit ?? 0}`;
     case VictoryConditionType.Cripple:
       return crippleVictoryToken(condition.threshold);
     case VictoryConditionType.Custom:
-      return condition.description
-        ? `custom:${condition.description}`
-        : 'custom';
     default:
-      return 'custom';
+      return customVictoryToken(condition.description);
   }
 }
 
@@ -68,7 +75,7 @@ function deriveTurnLimit(conditions: readonly IVictoryCondition[]): number {
 }
 
 /**
- * Per `wire-encounter-to-campaign-round-trip` Wave 5: optional campaign
+ * Optional campaign
  * linkage threaded through `EncounterService.launchEncounter` into the
  * resulting `IGameSession.config`. The engine itself never looks at
  * these — they're carried so `InteractiveSession.getOutcome()` can stamp
@@ -85,7 +92,7 @@ export interface IEncounterLinkage {
  * Build an IGameConfig from an encounter's map/victory/optional-rules fields.
  * Pure and sync — no force lookups required.
  *
- * The optional `linkage` argument carries Wave 5 round-trip identifiers
+ * The optional `linkage` argument carries round-trip identifiers
  * (contractId, scenarioId). The encounter's own id is always written to
  * `config.encounterId` so consumers never need to chase it through the
  * encounter repository.
@@ -151,11 +158,16 @@ export function buildGameUnitsFromEncounter(
     return { units: [], errors };
   }
 
+  if (!pilotsLoaded(playerForce, resolvers.getPilotById)) {
+    errors.push(PILOTS_NOT_LOADED);
+    return { units: [], errors };
+  }
+
   const playerUnits = assignmentsToGameUnits(
     playerForce,
     GameSide.Player,
     resolvers.getPilotById,
-    encounter.optionalRules,
+    encounter,
   );
   if (playerUnits.length === 0) {
     errors.push('Player force has no assigned units');
@@ -170,12 +182,14 @@ export function buildGameUnitsFromEncounter(
       errors.push(
         `Opponent force ${encounter.opponentForce.forceId} could not be resolved`,
       );
+    } else if (!pilotsLoaded(opponentForce, resolvers.getPilotById)) {
+      errors.push(PILOTS_NOT_LOADED);
     } else {
       opponentUnits = assignmentsToGameUnits(
         opponentForce,
         GameSide.Opponent,
         resolvers.getPilotById,
-        encounter.optionalRules,
+        encounter,
       );
       if (opponentUnits.length === 0) {
         errors.push('Opponent force has no assigned units');
@@ -195,14 +209,20 @@ function assignmentsToGameUnits(
   force: IForce,
   side: GameSide,
   getPilotById: (id: string) => IPilot | null,
-  optionalRules: readonly string[],
+  { optionalRules, mapConfig }: IEncounter,
 ): readonly IGameUnit[] {
   const units: IGameUnit[] = [];
+  const arrivalOf = arrivalsOfSide(
+    force.assignments.flatMap(({ id, unitId }) => (unitId ? [id] : [])),
+    mapConfig.arrivals,
+    mapConfig.aboard,
+  );
 
   for (const assignment of force.assignments) {
     if (!assignment.unitId) continue;
 
-    const pilot = assignment.pilotId ? getPilotById(assignment.pilotId) : null;
+    const pilot = assignedPilot(assignment.pilotId, getPilotById);
+    const carrier = mapConfig.aboard?.[assignment.id];
     units.push({
       id: `${force.id}:${assignment.id}`,
       name: pilot?.callsign ?? pilot?.name ?? assignment.id,
@@ -211,7 +231,13 @@ function assignmentsToGameUnits(
       pilotRef: assignment.pilotId ?? '',
       gunnery: pilot?.skills.gunnery ?? DEFAULT_GUNNERY,
       piloting: pilot?.skills.piloting ?? DEFAULT_PILOTING,
-      ...projectAssignedPilotAbilities(pilot ?? undefined, optionalRules),
+      ...projectAssignedPilotAbilities(
+        pilot,
+        optionalRules,
+        assignment.position,
+      ),
+      ...arrivalOf(assignment.id),
+      ...(carrier && { startAboard: `${force.id}:${carrier}` }),
     });
   }
 

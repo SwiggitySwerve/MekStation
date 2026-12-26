@@ -1,19 +1,18 @@
 /**
- * Attack Intent derived-state helpers (change `attack-phase-intent-composer`,
- * design D5/D6/D7) — the pure derivation layer between the stored
- * `IAttackIntentState` and the composer UI.
+ * Attack Intent derived-state helpers: the pure derivation layer between the
+ * stored `IAttackIntentState` and the composer UI.
  *
  * Every value here is DERIVED, never stored, and every rules number is
  * consumed verbatim from existing code paths:
  *   - per-weapon legality → `deriveCombatWeaponRangeOptions`
  *     (`combatProjection.weaponOptions`) with the target arc recomputed
- *     under the composed twist (D7 live recomputation);
+ *     under the composed twist;
  *   - secondary-target penalty → `ISecondaryTarget` context consumed by
  *     `calculateToHit` via `calculateSecondaryTargetModifier`
  *     (`secondary-target-tracking`, consumed as-is);
  *   - ledger totals → weapon impact values (`weaponImpactForStatus`) and
  *     the 2d6 forecast probabilities the caller sources from
- *     `buildToHitForecast`.
+ *     `projectComposerAssignments`.
  *
  * There is NO UI-local attack math in this module — it composes existing
  * calculators and aggregates their outputs.
@@ -31,17 +30,20 @@ import type {
   IWeaponStatus,
   TokenUnitType,
 } from '@/types/gameplay';
-import type { FiringArc } from '@/types/gameplay';
 import type { TorsoTwistDirection } from '@/utils/gameplay/firingArc';
 
-import { selectPrimaryTargetId } from '@/lib/battle-session/planning/attackIntent';
+import { selectTargetIds } from '@/lib/battle-session/planning/attackIntent';
+import {
+  flightAttackBlockedReason,
+  unitsPassing,
+} from '@/utils/gameplay/aerospace/flightAttack';
+import { spheroidGunBlockedReason } from '@/utils/gameplay/aerospace/spheroidGuns';
 import { secondaryTargetForPosition } from '@/utils/gameplay/attackTargets';
 import { fireModeHeat } from '@/utils/gameplay/autocannonModes';
 import {
   deriveCombatWeaponRangeOptions,
   weaponImpactForStatus,
 } from '@/utils/gameplay/combatProjection.weaponOptions';
-import { determineArc } from '@/utils/gameplay/firingArcs';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import {
   weaponAttackGeometry,
@@ -49,7 +51,6 @@ import {
 } from '@/utils/gameplay/weaponAttackDistance';
 import {
   attackerArcContextFromUnitState,
-  resolveAttackerTorsoFacing,
   type IAttackerArcContext,
 } from '@/utils/gameplay/weaponMountFiringArc';
 
@@ -88,58 +89,7 @@ function intentAttackerArcContext(
 }
 
 /**
- * The torso/secondary facing arc math should use while composing: the
- * composed twist when one is set, the unit's committed torso facing or base
- * facing otherwise (D7), clamped to base facing when prone or non-Mech.
- */
-export function effectiveAttackerFacing(
-  facing: Facing,
-  composedTwist: Facing | null,
-  options?: Pick<
-    IIntentAttackerGeometry,
-    | 'secondaryFacing'
-    | 'torsoTwist'
-    | 'prone'
-    | 'unitType'
-    | 'tokenUnitType'
-    | 'combatStateKind'
-  >,
-): Facing {
-  return resolveAttackerTorsoFacing({
-    facing,
-    composedTwist,
-    secondaryFacing: options?.secondaryFacing,
-    torsoTwist: options?.torsoTwist,
-    prone: options?.prone,
-    unitType: options?.unitType,
-    tokenUnitType: options?.tokenUnitType,
-    combatStateKind: options?.combatStateKind,
-  });
-}
-
-/**
- * Which arc the target sits in relative to the attacker's effective torso
- * facing under the composed twist.
- */
-export function deriveTargetArcUnderIntent(
-  attacker: IIntentAttackerGeometry,
-  composedTwist: Facing | null,
-  targetPosition: IHexCoordinate,
-): FiringArc {
-  const context = intentAttackerArcContext(attacker, composedTwist);
-  return determineArc(
-    {
-      unitId: '_composer-attacker',
-      coord: attacker.position,
-      facing: resolveAttackerTorsoFacing(context),
-      prone: attacker.prone === true,
-    },
-    targetPosition,
-  ).arc;
-}
-
-/**
- * Per-weapon legality rows for one candidate target, mount- and twist-aware (D7):
+ * Per-weapon legality rows for one candidate target, mount- and twist-aware:
  * range / arc / environment / readiness gating with rules-backed
  * `blockedReason`s, consumed verbatim from `deriveCombatWeaponRangeOptions`.
  * Torso and arm weapons follow effective torso facing while leg-mounted and
@@ -155,6 +105,7 @@ export function deriveWeaponLegalityForTarget({
   minimumRangeApplies,
   weaponRuleBlockedReason,
   rangeEndpoints,
+  placed,
 }: {
   readonly weapons: readonly IWeaponStatus[];
   readonly attacker: IIntentAttackerGeometry;
@@ -175,6 +126,11 @@ export function deriveWeaponLegalityForTarget({
     readonly attacker: IWeaponRangeEndpoint;
     readonly target: IWeaponRangeEndpoint;
   };
+  /** The same units in full: water covers a unit by how it stands in it. */
+  readonly placed?: {
+    readonly attacker: IUnitGameState;
+    readonly target: IUnitGameState;
+  };
 }): readonly ICombatWeaponRangeOption[] {
   const geometry = rangeEndpoints
     ? weaponAttackGeometry(
@@ -192,6 +148,7 @@ export function deriveWeaponLegalityForTarget({
   return deriveCombatWeaponRangeOptions({
     weapons,
     ...geometry,
+    placed,
     attacker: attackerContext,
     grid,
     attackerPosition: attacker.position,
@@ -204,7 +161,11 @@ export function deriveWeaponLegalityForTarget({
 type IntentTargetGeometry = Required<
   Pick<
     Parameters<typeof deriveWeaponLegalityForTarget>[0],
-    'attacker' | 'targetPosition' | 'rangeEndpoints'
+    | 'attacker'
+    | 'targetPosition'
+    | 'rangeEndpoints'
+    | 'placed'
+    | 'weaponRuleBlockedReason'
   >
 >;
 
@@ -226,11 +187,26 @@ export function intentWeaponGeometry(
   const attacker = attackerArcContextFromUnitState(attackerId, attackerUnit);
   return {
     attacker,
-    forTarget(target: IUnitGameState): IntentTargetGeometry {
+    forTarget(live: IUnitGameState): IntentTargetGeometry {
+      const target = withType(live);
+      const passing = unitsPassing(
+        { [attackerId]: attackerUnit, [target.id]: target },
+        attackerId,
+        target.id,
+      );
+      const from = passing[attackerId] ?? attackerUnit;
+      const to = passing[target.id] ?? target;
       return {
-        attacker,
-        targetPosition: target.position,
-        rangeEndpoints: { attacker: attackerUnit, target: withType(target) },
+        attacker:
+          from === attackerUnit
+            ? attacker
+            : attackerArcContextFromUnitState(attackerId, from),
+        targetPosition: to.position,
+        rangeEndpoints: { attacker: from, target: to },
+        placed: { attacker: from, target: to },
+        weaponRuleBlockedReason: (weapon) =>
+          flightAttackBlockedReason(from, to) ??
+          spheroidGunBlockedReason(from, to, weapon),
       };
     },
   };
@@ -241,14 +217,17 @@ export function intentWeaponGeometry(
  * into `calculateToHit` (via `IAttackerState.secondaryTarget`): the
  * volley's non-primary targets take the secondary-target penalty — +1 in
  * the attacker's (twist-adjusted) front arc, +2 elsewhere — per
- * `secondary-target-tracking`, consumed as-is (D8). `undefined` for the
- * primary target (no modifier row at all).
+ * `secondary-target-tracking`, consumed as-is. `undefined` for the
+ * primary target and for those a crew's gunner fires at freely (no modifier
+ * row at all).
  */
 export function deriveSecondaryTargetContext(
   state: IAttackIntentState,
   targetId: string,
   attacker: IIntentAttackerGeometry,
   targetPosition: IHexCoordinate,
+  primaryTargets?: number,
+  firedTargetIds: readonly string[] = selectTargetIds(state),
 ): ISecondaryTarget | undefined {
   return secondaryTargetForPosition(
     intentAttackerArcContext(
@@ -258,7 +237,8 @@ export function deriveSecondaryTargetContext(
     ),
     targetPosition,
     targetId,
-    selectPrimaryTargetId(state),
+    firedTargetIds,
+    primaryTargets,
   );
 }
 
@@ -281,7 +261,7 @@ export interface IVolleyLedgerTotals {
  * damage, and the volley-level hit probability. Damage/heat values come
  * from the same `weaponImpactForStatus` numbers the combat projection
  * uses; per-weapon probabilities come from the caller's
- * `buildToHitForecast` rows (0–100) keyed by weapon id — weapons without
+ * forecast rows (0–100) keyed by weapon id — weapons without
  * a forecast row (e.g. blocked) contribute 0 probability but still count
  * their heat, because a fired weapon heats up whether or not it hits.
  */

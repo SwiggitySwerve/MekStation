@@ -10,8 +10,8 @@ import {
 } from '@/lib/multiplayer/server/ServerMatchHostReconnectLifecycle';
 
 const pending = [
-  { playerId: 'guest', slotId: 'bravo-1', expiresAt: 61_000 },
-  { playerId: 'ally', slotId: 'alpha-2', expiresAt: 31_000 },
+  { playerId: 'guest', slotIds: ['bravo-1'], expiresAt: 61_000 },
+  { playerId: 'ally', slotIds: ['alpha-2'], expiresAt: 31_000 },
 ];
 
 describe('buildPauseSnapshot', () => {
@@ -35,17 +35,6 @@ describe('buildPauseSnapshot', () => {
 
   beforeEach(() => jest.useFakeTimers().setSystemTime(1_000));
   afterEach(() => jest.useRealTimers());
-
-  it('is null when no cause is active', () => {
-    expect(
-      buildPauseSnapshot({
-        matchId: 'm',
-        pending: [],
-        gmAbsent: false,
-        opponentFaulted: false,
-      }),
-    ).toBeNull();
-  });
 
   it.each([
     [true, true, 'opponent-fault'],

@@ -27,8 +27,8 @@ import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitS
 import { BattleArmorCustomizer } from '../battlearmor/BattleArmorCustomizer';
 import { CustomizerConfirmationProvider } from '../dialogs/CustomizerConfirmationProvider';
 import { buildInfantryUnitObject } from '../infantry/buildInfantryUnitObject';
-import { InfantryBuildTab } from '../infantry/InfantryBuildTab';
 import { InfantryCustomizer } from '../infantry/InfantryCustomizer';
+import { InfantrySecondaryWeaponsTab } from '../infantry/InfantrySecondaryWeaponsTab';
 import { QuickSheet } from '../preview/QuickSheet';
 
 jest.mock('../equipment/EquipmentBrowser', () => ({
@@ -70,9 +70,6 @@ function renderPlatoon(store: ReturnType<typeof infantry>, readOnly = false) {
 }
 function selectTab(name: string) {
   fireEvent.click(screen.getByRole('tab', { name }));
-  expect(
-    screen.queryByText(/coming soon|will populate|will be wired/i),
-  ).toBeNull();
 }
 function choice(name: string) {
   return screen.getByRole('combobox', { name }) as HTMLSelectElement;
@@ -85,7 +82,6 @@ beforeEach(() => localStorage.clear());
 test('the platoon shows live squad controls without redundant editors or development instructions', () => {
   const store = infantry();
   renderPlatoon(store);
-  expect(screen.queryByText(/will populate|coming soon/i)).toBeNull();
   expect(screen.queryByRole('combobox', { name: 'Primary Weapon' })).toBeNull();
   expect(screen.queryByText('Secondary Weapon (Optional)')).toBeNull();
   expect(screen.getByRole('spinbutton', { name: 'Squads' })).toHaveProperty(
@@ -114,20 +110,14 @@ test('an imported primary stays selected and uses a readable catalog name until 
   expect(store.getState().secondaryWeaponCount).toBe(2);
 });
 
-test('the combined construction editor does not multiply the per-squad ratio by the number of squads', () => {
+test('the secondary weapon tab does not multiply the per-squad ratio by the number of squads', () => {
   const store = infantry();
   render(
     <InfantryStoreContext.Provider value={store}>
-      <InfantryBuildTab />
+      <InfantrySecondaryWeaponsTab />
     </InfantryStoreContext.Provider>,
   );
-  const pick = screen
-    .getAllByRole('option', { name: 'None' })
-    .map((item) => item.closest('select'))
-    .find((item) => item?.querySelector('option[value="inf-srm2"]'));
-  // The secondary list also contains every primary option.
-  if (!pick) throw Error('Expected a secondary selector');
-  change(pick, 'inf-srm2');
+  change(choice('Secondary Weapon (Optional)'), 'inf-srm2');
   expect(store.getState().secondaryWeaponCount).toBe(1);
 });
 
@@ -194,7 +184,7 @@ test('a weapon that names nothing keeps the sheet and explains how to restore BV
   expect(source.bvUnavailableWeapon?.field).toBe(
     InfantryBVWeaponField.Secondary,
   );
-  const input = buildInfantryUnitObject({ ...source, source });
+  const input = buildInfantryUnitObject(source);
   expect(input.battleValue).toBeUndefined();
   const sheet = service.extractData(input);
   if (sheet.unitType !== 'infantry') throw Error('Expected an infantry sheet');
@@ -221,9 +211,9 @@ test('a weapon that names nothing keeps the sheet and explains how to restore BV
   const corrected = store.getState();
   expect(corrected.bvUnavailableWeapon).toBeUndefined();
   expect(corrected.bvBreakdown?.final).toBeGreaterThan(0);
-  expect(
-    buildInfantryUnitObject({ ...corrected, source: corrected }).battleValue,
-  ).toBe(corrected.bvBreakdown?.final);
+  expect(buildInfantryUnitObject(corrected).battleValue).toBe(
+    corrected.bvBreakdown?.final,
+  );
 });
 test('a new platoon counts the weapons picked in the editor', () => {
   const store = createInfantryStore(

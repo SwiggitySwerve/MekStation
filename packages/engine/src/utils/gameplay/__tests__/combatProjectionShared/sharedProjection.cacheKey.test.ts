@@ -50,6 +50,15 @@ const coreProjection = deriveCombatRangeHexes as jest.MockedFunction<
 
 const RADIUS = 6;
 
+/** Jest's own comparison of a whole map is slow, so Node's goes first. */
+function expectSameHexes(
+  actual: readonly ICombatRangeHex[],
+  expected: readonly ICombatRangeHex[],
+): void {
+  if (!isDeepStrictEqual(actual, expected))
+    expect(actual).toStrictEqual(expected);
+}
+
 function unit(unitId: string, side: GameSide, q: number, r: number): IUnitSpec {
   return {
     unitId,
@@ -213,7 +222,7 @@ describe('shared projection cache key (perf P5)', () => {
   it('separates primary-target and spotter histories for the same state snapshot', () => {
     const base = baseInput();
     const first = deriveSharedCombatRangeHexes(base);
-    const next = { ...base, primaryTargetId: 'enemy-c' };
+    const next = { ...base, firedTargetIds: ['enemy-c'] };
     const secondary = deriveSharedCombatRangeHexes(next);
     expect(secondary).not.toBe(first);
     expect(secondary).toStrictEqual(deriveCombatRangeHexes(next));
@@ -270,14 +279,14 @@ describe('shared projection cache key (perf P5)', () => {
     (name) => {
       const base = baseInput();
       const primed = deriveSharedCombatRangeHexes(base);
-      expect(primed).toStrictEqual(referenceDeriveCombatRangeHexes(base));
+      expectSameHexes(primed, referenceDeriveCombatRangeHexes(base));
 
       const changed = CHANGES[name](base);
       const expected: readonly ICombatRangeHex[] =
         referenceDeriveCombatRangeHexes(changed);
       const actual = deriveSharedCombatRangeHexes(changed);
 
-      expect(actual).toStrictEqual(expected);
+      expectSameHexes(actual, expected);
       // The change matters on this board, so a stale hit would be caught.
       expect(isDeepStrictEqual(expected, primed)).toBe(false);
     },
@@ -295,12 +304,13 @@ describe('shared projection cache key (perf P5)', () => {
         isSecondaryTarget: token.unitId === 'enemy-c',
         attackInfeasibleReason: 'no weapon in arc',
         isActiveUnit: token.unitId === 'enemy-b',
+        plannedTorso: Facing.South,
       })),
     };
 
     const shared = deriveSharedCombatRangeHexes(flagged);
     expect(shared).toBe(primed);
-    expect(shared).toStrictEqual(referenceDeriveCombatRangeHexes(flagged));
+    expectSameHexes(shared, referenceDeriveCombatRangeHexes(flagged));
   });
 
   describe('same state object, one non-flag token field changed (C4 S1)', () => {
@@ -312,16 +322,22 @@ describe('shared projection cache key (perf P5)', () => {
     const FIELD_CHANGES: { readonly [K in NonFlagTokenField]: unknown } = {
       unitId: 'enemy-renamed',
       name: 'Renamed',
+      designName: 'Renamed',
+      passengersAboard: 2,
       side: GameSide.Player,
+      playedBy: 'computer',
       position: { q: 1, r: -2 },
       lastKnownPosition: { q: 2, r: 1 },
       facing: Facing.North,
       secondaryFacing: Facing.Southeast,
       mountFacings: { 'er-large-laser-1': 3 },
+      // False: the frozen reference predates arm flips.
+      armsFlipped: false,
       fogStatus: 'hidden',
       sensorRange: 7,
       isDestroyed: true,
       isProne: true,
+      chainWhipGripped: true,
       designation: 'ZZZ',
       unitType: TokenUnitType.Vehicle,
       weightClass: 'assault',
@@ -345,6 +361,7 @@ describe('shared projection cache key (perf P5)', () => {
       protoCount: 5,
       isGlider: true,
       hasMainGun: true,
+      onlyMainGunTurns: true,
     };
 
     // enemy-c is a last-known ghost so its lastKnownPosition is read.
@@ -389,7 +406,7 @@ describe('shared projection cache key (perf P5)', () => {
           ([input]) => input.hexes.length === changed.hexes.length,
         ),
       ).toHaveLength(1);
-      expect(actual).toStrictEqual(referenceDeriveCombatRangeHexes(changed));
+      expectSameHexes(actual, referenceDeriveCombatRangeHexes(changed));
       return { primed, actual };
     }
 
@@ -450,6 +467,7 @@ type InteractionFlag =
   | 'isActiveTarget'
   | 'isSecondaryTarget'
   | 'attackInfeasibleReason'
+  | 'plannedTorso'
   | 'isActiveUnit';
 type KeysOfUnion<T> = T extends unknown ? keyof T : never;
 type NonFlagTokenField = Exclude<KeysOfUnion<IUnitToken>, InteractionFlag>;

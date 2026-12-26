@@ -1,17 +1,20 @@
 import type { IGameEvent, IGameState } from '@/types/gameplay';
 import type { IAnomaly } from '@/types/simulation-viewer/IAnomaly';
 
+import { isAMSMount } from '@/utils/gameplay/amsEligibility';
+
+import type { IWeapon } from '../ai/types';
 import type { BattleState as AnomalyBattleState } from '../detectors/HeatSuicideDetector';
 import type { BattleState as KeyMomentBattleState } from '../detectors/KeyMomentDetector';
 import type { IViolation } from '../invariants/types';
 import type { IDetectorConfig } from './types';
 
 import { HeatSuicideDetector } from '../detectors/HeatSuicideDetector';
-import { KeyMomentDetector } from '../detectors/KeyMomentDetector';
 import { LongGameDetector } from '../detectors/LongGameDetector';
 import { NoProgressDetector } from '../detectors/NoProgressDetector';
 import { PassiveUnitDetector } from '../detectors/PassiveUnitDetector';
 import { StateCycleDetector } from '../detectors/StateCycleDetector';
+import { runnerWeapons } from './SimulationRunnerSupport';
 
 export interface IAnomalyDetectors {
   readonly heatSuicide: HeatSuicideDetector;
@@ -72,15 +75,22 @@ export function convertAnomaliesToViolations(
   }));
 }
 
+/**
+ * The key-moment context, from the state the battle opened with; anti-missile
+ * systems are never fired as weapons.
+ */
 export function buildKeyMomentBattleState(
-  state: IGameState,
+  openingState: IGameState,
+  weaponsByUnit: ReadonlyMap<string, readonly IWeapon[]>,
 ): KeyMomentBattleState {
-  const units = Object.values(state.units).map((unit) => ({
+  const units = Object.values(openingState.units).map((unit) => ({
     id: unit.id,
     name: unit.id,
     side: unit.side,
     bv: 1000,
-    weaponIds: [`${unit.id}-weapon-1`],
+    weaponIds: runnerWeapons(unit.id, weaponsByUnit.get(unit.id))
+      .filter((weapon) => !isAMSMount(weapon.id, weapon.name))
+      .map((weapon) => weapon.id),
     initialArmor: { ...unit.armor },
     initialStructure: { ...unit.structure },
   }));
@@ -94,10 +104,6 @@ export function buildAnomalyBattleState(state: IGameState): AnomalyBattleState {
     side: unit.side,
   }));
   return { units };
-}
-
-export function createKeyMomentDetector(): KeyMomentDetector {
-  return new KeyMomentDetector();
 }
 
 export function createAnomalyDetectors(): IAnomalyDetectors {

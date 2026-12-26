@@ -1,18 +1,12 @@
 import * as H from './GameplayLayout.commandPreview.test-helpers';
 
 const {
-  Facing,
   GamePhase,
   GameSide,
-  GameStatus,
-  LockState,
   MovementType,
-  RangeBracket,
   TerrainType,
-  TokenUnitType,
   UnitType,
-  buildCommandPreviewInputs,
-  coordToKey,
+  buildLayoutPreviewInputs,
   createMinimalGrid,
   gridWithTerrain,
   makeState,
@@ -23,14 +17,7 @@ const {
   terrainStringFromFeatures,
 } = H;
 
-type IGameState = H.IGameState;
-type IGameUnit = H.IGameUnit;
-type IHexCoordinate = H.IHexCoordinate;
-type IHexGrid = H.IHexGrid;
 type IMovementRangeHex = H.IMovementRangeHex;
-type IUnitGameState = H.IUnitGameState;
-type IUnitToken = H.IUnitToken;
-type IWeaponStatus = H.IWeaponStatus;
 describe('buildCommandPreviewInputs', () => {
   it('preserves represented push arm-missing restrictions before commit', () => {
     const currentState = makeState({
@@ -52,7 +39,7 @@ describe('buildCommandPreviewInputs', () => {
       },
     });
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState,
       selectedUnitId: 'a1',
       activeTargetId: null,
@@ -108,7 +95,7 @@ describe('buildCommandPreviewInputs', () => {
       },
     });
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState,
       selectedUnitId: 'a1',
       activeTargetId: null,
@@ -167,7 +154,7 @@ describe('buildCommandPreviewInputs', () => {
       movementInvalidDetails: 'Destination hex is occupied',
     };
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState: makeState({ phase: GamePhase.Movement }),
       selectedUnitId: 'a1',
       activeTargetId: null,
@@ -183,7 +170,6 @@ describe('buildCommandPreviewInputs', () => {
     });
 
     expect(inputs).toMatchObject({
-      weaponStatuses: [weapon],
       hitChance: null,
       movementInfo,
       highlightPath: [],

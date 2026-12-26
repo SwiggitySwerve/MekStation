@@ -14,6 +14,7 @@ import type {
 
 import {
   ammoDumpOrderBin,
+  CREW_SWAP_ORDER_ID,
   RADICAL_HEAT_SINKS_ORDER_ID,
   shieldOrder,
   vibrobladeOrderArm,
@@ -22,11 +23,23 @@ import { itemAt } from '@/utils/indexed';
 
 import type { ICriticalSlotEntry } from '../criticalHitResolution/types';
 
+import { isAmmoFeedOrder, withAmmoFeed } from '../ammoFeedOrder';
+import { ARM_FLIP_ORDER_ID, withArmsFlipped } from '../armFlip';
+import { stalkedBy } from '../bloodStalker';
+import { coolantPodOrder, withCoolantPodMode } from '../coolantPods';
+import { nextTurnCrewSwap } from '../crewSeats';
 import { isMountOrder, mountFacingsAfter } from '../directionalTorsoMounts';
+import {
+  ghostTargetOrder,
+  ghostTargetSwitch,
+  withGhostTargetOrder,
+  withGhostTargetSwitch,
+} from '../ghostTargetState';
 import {
   vibrobladeIn,
   withVibrobladeSwitched,
 } from '../physicalAttacks/carriedWeapons';
+import { applySearchlightOrder, isSearchlightOrder } from '../searchlights';
 import { nextTurnAmmoDump, withAmmoDumpOrdered } from './ammoDump';
 import { nextTurnRadicalHeatSinks } from './radicalHeatSinks';
 
@@ -290,8 +303,12 @@ const changeUnit = (
  */
 export function applyEquipmentSwitched(
   state: IGameState,
-  { unitId, weaponId, on }: IEquipmentSwitchedPayload,
+  payload: IEquipmentSwitchedPayload,
 ): IGameState {
+  const { unitId, weaponId, on } = payload;
+  // A light-up changes other units than the one ordered.
+  if (isSearchlightOrder(weaponId))
+    return applySearchlightOrder(state, payload);
   return changeUnit(state, unitId, (unit) => {
     const dumpBin = ammoDumpOrderBin(weaponId);
     if (dumpBin !== undefined) return withAmmoDumpOrdered(unit, dumpBin, on);
@@ -304,6 +321,11 @@ export function applyEquipmentSwitched(
     // Radical heat sinks switch at once, for this turn (MiscType.java:7141).
     if (weaponId === RADICAL_HEAT_SINKS_ORDER_ID)
       return { ...unit, radicalHeatSinksOn: on };
+    // So do coolant pods (AmmoType.java:15428).
+    const coolant = coolantPodOrder(weaponId);
+    if (coolant) return withCoolantPodMode(unit, coolant);
+    if (weaponId === CREW_SWAP_ORDER_ID)
+      return { ...unit, crewSwap: on ? 'ordered' : undefined };
     // A vibroblade switches at once (MiscType.java:4347, Mounted.java:540).
     const arm = vibrobladeOrderArm(weaponId);
     if (arm) {
@@ -323,6 +345,14 @@ export function applyEquipmentSwitched(
         pendingBlueShieldOn: on === present ? undefined : on,
       };
     }
+    if (weaponId === ARM_FLIP_ORDER_ID) return withArmsFlipped(unit, on);
+    const ghost = ghostTargetOrder(weaponId);
+    if (ghost) return withGhostTargetOrder(unit, ghost);
+    const gear = ghostTargetSwitch(weaponId);
+    if (gear !== undefined) return withGhostTargetSwitch(unit, gear, on);
+    const quarry = stalkedBy(weaponId);
+    if (quarry !== undefined) return { ...unit, designatedTargetId: quarry };
+    if (isAmmoFeedOrder(weaponId)) return withAmmoFeed(unit, weaponId);
     if (isMountOrder(weaponId))
       return { ...unit, mountFacings: mountFacingsAfter(unit, weaponId, on) };
     const charge = unit.ppcCapacitors?.[weaponId];
@@ -387,8 +417,11 @@ export function nextTurnSwitchedGear(
   unit: IUnitGameState,
 ): Partial<IUnitGameState> {
   return {
+    // Arms come forward with the new turn (Entity.java:8123).
+    ...(unit.armsFlipped ? { armsFlipped: undefined } : {}),
     ...nextTurnRadicalHeatSinks(unit),
     ...nextTurnAmmoDump(unit),
+    ...nextTurnCrewSwap(unit),
     ...(unit.ppcCapacitors
       ? {
           ppcCapacitors: Object.fromEntries(

@@ -19,10 +19,7 @@ import {
   getPermissionRepository,
   type PermissionRepository,
 } from './PermissionRepository';
-
-// =============================================================================
-// Types
-// =============================================================================
+import { scopeValidationError } from './scopeValidationError';
 
 /**
  * Options for creating a permission grant
@@ -30,13 +27,11 @@ import {
 export interface IGrantPermissionOptions {
   /** Friend code of the grantee, or 'public' */
   granteeId: string;
-  /** Type of scope */
   scopeType: PermissionScopeType;
   /** ID of item/folder (null for category/all) */
   scopeId?: string | null;
   /** Category for category-level permissions */
   scopeCategory?: ContentCategory | null;
-  /** Permission level */
   level: PermissionLevel;
   /** Expiry time (null for never) */
   expiresAt?: string | null;
@@ -61,15 +56,7 @@ export interface IPermissionCheckResult {
   hasAccess: boolean;
   /** The effective permission level (null if no access) */
   level: PermissionLevel | null;
-  /** Source of the permission (item, category, all, or public) */
-  source?: 'item' | 'folder' | 'category' | 'all' | 'public';
-  /** The specific grant that provides access */
-  grant?: IPermissionGrant;
 }
-
-// =============================================================================
-// Service
-// =============================================================================
 
 /**
  * Permission Service for managing vault access permissions
@@ -97,24 +84,8 @@ export class PermissionService {
         return { success: false, error: 'Permission level is required' };
       }
 
-      // For item/folder scope, require scope ID
-      if (
-        (options.scopeType === 'item' || options.scopeType === 'folder') &&
-        !options.scopeId
-      ) {
-        return {
-          success: false,
-          error: `Scope ID is required for ${options.scopeType} scope`,
-        };
-      }
-
-      // For category scope, require category
-      if (options.scopeType === 'category' && !options.scopeCategory) {
-        return {
-          success: false,
-          error: 'Category is required for category scope',
-        };
-      }
+      const scopeError = scopeValidationError(options);
+      if (scopeError) return { success: false, error: scopeError };
 
       const grant = await this.repository.create({
         granteeId: options.granteeId,
@@ -134,9 +105,6 @@ export class PermissionService {
     }
   };
 
-  /**
-   * Revoke a permission by ID
-   */
   readonly revoke = async (
     permissionId: string,
   ): Promise<IPermissionOperationResult> => {
@@ -174,7 +142,6 @@ export class PermissionService {
       return {
         hasAccess: true,
         level,
-        source: scopeType,
       };
     }
 
@@ -182,35 +149,6 @@ export class PermissionService {
       hasAccess: false,
       level: null,
     };
-  };
-
-  /**
-   * Check if a grantee can perform a specific action
-   */
-  readonly canPerformAction = async (
-    granteeId: string,
-    action: 'read' | 'write' | 'admin',
-    scopeType: PermissionScopeType,
-    scopeId: string | null,
-    category?: ContentCategory,
-  ): Promise<boolean> => {
-    const result = await this.check(granteeId, scopeType, scopeId, category);
-
-    if (!result.hasAccess || !result.level) {
-      return false;
-    }
-
-    // Permission hierarchy: admin > write > read
-    switch (action) {
-      case 'read':
-        return ['read', 'write', 'admin'].includes(result.level);
-      case 'write':
-        return ['write', 'admin'].includes(result.level);
-      case 'admin':
-        return result.level === 'admin';
-      default:
-        return false;
-    }
   };
 
   /**
@@ -239,9 +177,6 @@ export class PermissionService {
     return this.repository.getAll();
   };
 
-  /**
-   * Update permission level
-   */
   readonly updateLevel = async (
     permissionId: string,
     level: PermissionLevel,
@@ -261,57 +196,19 @@ export class PermissionService {
   };
 
   /**
-   * Update permission expiry
-   */
-  readonly updateExpiry = async (
-    permissionId: string,
-    expiresAt: string | null,
-  ): Promise<IPermissionOperationResult> => {
-    try {
-      const updated = await this.repository.updateExpiry(
-        permissionId,
-        normalizeVaultExpiry(expiresAt),
-      );
-      if (!updated) {
-        return { success: false, error: 'Permission not found' };
-      }
-      const grant = await this.repository.getById(permissionId);
-      return { success: true, grant: grant || undefined };
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'Failed to update expiry';
-      return { success: false, error: message };
-    }
-  };
-
-  /**
    * Revoke all permissions for a grantee
    */
   readonly revokeAllForGrantee = async (granteeId: string): Promise<number> => {
     return this.repository.deleteByGrantee(granteeId);
   };
 
-  /**
-   * Revoke all permissions for an item
-   */
   readonly revokeAllForItem = async (
     scopeType: PermissionScopeType,
     scopeId: string,
   ): Promise<number> => {
     return this.repository.deleteByItem(scopeType, scopeId);
   };
-
-  /**
-   * Clean up expired permissions
-   */
-  readonly cleanupExpired = async (): Promise<number> => {
-    return this.repository.cleanupExpired();
-  };
 }
-
-// =============================================================================
-// Singleton
-// =============================================================================
 
 const permissionServiceFactory = createSingleton(() => new PermissionService());
 

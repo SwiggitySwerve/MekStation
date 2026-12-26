@@ -24,6 +24,7 @@ import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
 import { pruneTerminalRepairTickets } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { resetEventStore } from '@/lib/events/EventStoreService';
 import { loadStarMap } from '@/lib/starmap/starMap';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { Money } from '@/types/campaign/Money';
@@ -114,6 +115,8 @@ function battle(result: 'victory' | 'defeat'): ICombatOutcome {
 
 beforeEach(() => {
   jest.mocked(toast).mockClear();
+  // An applied outcome is saved at once; that save must not reach the next test.
+  useCampaignPersistenceStore.getState().reset();
   localStorageMock.clear();
   resetEventStore();
   resetSequence(0);
@@ -212,20 +215,6 @@ describe('a battle moves company morale on every timeline (no capturedAt overrid
     expect(campaign.moraleTransitions).toHaveLength(1);
     expect(campaign.moraleCountedMatchIds).toEqual([outcome.matchId]);
   });
-
-  it.each(ROWS)(
-    'keeps the applied outcome in the list after its first day: $name',
-    ({ date }) => {
-      const store = newCampaign(date(Date.now()));
-      const outcome = battle('victory');
-      store.getState().enqueueOutcome(outcome);
-
-      advance(store, 1);
-
-      const applied = store.getState().campaign!.recentlyAppliedOutcomes ?? [];
-      expect(applied.map((o) => o.matchId)).toEqual([outcome.matchId]);
-    },
-  );
 });
 
 describe('appliedOn is the in-game application day', () => {

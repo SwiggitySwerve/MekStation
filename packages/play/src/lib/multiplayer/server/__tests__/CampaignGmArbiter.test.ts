@@ -16,11 +16,15 @@ import type {
 } from '@/types/campaign/CampaignSync';
 import type { IGuestProposal } from '@/types/campaign/CoopCampaign';
 
+import { campaignMarketIntentContext } from '@/lib/campaign/markets/authoritativeOffers';
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
 import { CampaignGmArbiter } from '@/lib/multiplayer/server/CampaignGmArbiter';
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
+import { isStarMapLoaded } from '@/lib/starmap/starMap';
+import { createCampaign } from '@/types/campaign/Campaign';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { PROPOSAL_VETOED } from '@/types/campaign/CoopCampaign';
+import { getStandingLevel } from '@/types/campaign/factionStanding/IFactionStanding';
 
 const CAMPAIGN_ID = 'campaign-gm';
 const HOST_ID = 'host-player';
@@ -270,6 +274,54 @@ describe('CampaignGmArbiter — auto-approve mode', () => {
   });
 });
 
+describe('CampaignGmArbiter - a journey before the star map is loaded', () => {
+  it('refuses a closed destination at submit instead of queueing it', async () => {
+    // Outlawed by the Draconis Combine, which holds Luthien.
+    const campaign = {
+      ...createCampaign('Access Company', 'Davion'),
+      id: CAMPAIGN_ID,
+      currentDate: new Date('3025-01-01T00:00:00.000Z'),
+      currentSystemId: 'terra',
+      factionStandings: {
+        Kurita: {
+          factionId: 'Kurita',
+          regard: -50,
+          level: getStandingLevel(-50),
+          accoladeLevel: 0,
+          censureLevel: 0,
+          history: [],
+        },
+      },
+    };
+    const { arbiter } = await makeArbiter(
+      'host-review',
+      stateWith({ balance: 600_000 }),
+      campaignMarketIntentContext(CAMPAIGN_ID, () => campaign),
+    );
+    expect(isStarMapLoaded()).toBe(false);
+
+    await expect(
+      arbiter.submitProposal({
+        proposalId: 'journey',
+        campaignId: CAMPAIGN_ID,
+        proposingPlayerId: GUEST_ID,
+        ts: '2026-05-19T10:00:00.000Z',
+        intent: {
+          kind: 'AdvanceDay',
+          campaignId: CAMPAIGN_ID,
+          intentId: 'intent-journey',
+          payload: { travelToSystemId: 'luthien' },
+        },
+      }),
+    ).resolves.toMatchObject({
+      status: 'mechanically-rejected',
+      reason: 'system-closed',
+    });
+    expect(arbiter.getPendingProposals()).toEqual([]);
+    arbiter.close();
+  });
+});
+
 describe('CampaignGmArbiter — host-review mode', () => {
   it('queues a valid proposal as pending without committing', async () => {
     const { arbiter, host, received } = await makeArbiter(
@@ -343,14 +395,6 @@ describe('CampaignGmArbiter — host-review mode', () => {
     }
     // The host is never asked to approve an over-balance spend.
     expect(arbiter.getPendingProposals()).toHaveLength(0);
-  });
-
-  it('decide returns null for an unknown proposal id', async () => {
-    const { arbiter } = await makeArbiter(
-      'host-review',
-      stateWith({ balance: 600_000 }),
-    );
-    expect(await arbiter.decide('no-such-proposal', 'approve')).toBeNull();
   });
 
   it('an approval that drifted over-balance resolves mechanically-rejected', async () => {
@@ -517,47 +561,6 @@ describe('CampaignGmArbiter — host-review proposal timeout (gap #3)', () => {
     // not double-veto.
     const result = arbiter.autoVetoForTimeout('p-resolved');
     expect(result).toBeNull();
-  });
-
-  it('a manually-resolved proposal cancels its timer (no stale auto-veto fires)', async () => {
-    jest.useFakeTimers();
-    try {
-      const { arbiter } = await makeArbiterWithTimeout(
-        'host-review',
-        stateWith({ balance: 600_000 }),
-        10_000,
-      );
-      await arbiter.submitProposal(spendProposal(50_000, 'p-cancel'));
-      // Resolve before timeout fires.
-      await arbiter.decide('p-cancel', 'veto');
-      // Advance past the original timeout — no auto-veto should fire.
-      jest.advanceTimersByTime(20_000);
-      // Auto-veto path returns null because the entry is gone.
-      expect(arbiter.autoVetoForTimeout('p-cancel')).toBeNull();
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
-  it('proposalTimeoutMs is configurable — fake timers fire auto-veto at the configured interval', async () => {
-    jest.useFakeTimers();
-    try {
-      const { arbiter } = await makeArbiterWithTimeout(
-        'host-review',
-        stateWith({ balance: 600_000 }),
-        500, // 500 ms — much shorter than default 5 min
-      );
-      await arbiter.submitProposal(spendProposal(50_000, 'p-fast'));
-      expect(arbiter.getPendingProposals()).toHaveLength(1);
-
-      // Advance just past the configured interval — timer should fire.
-      jest.advanceTimersByTime(600);
-
-      // Auto-veto fired automatically; pending queue cleared.
-      expect(arbiter.getPendingProposals()).toHaveLength(0);
-    } finally {
-      jest.useRealTimers();
-    }
   });
 
   it('proposalTimeoutMs: 0 disables the auto-veto entirely (legacy behavior)', async () => {

@@ -24,7 +24,6 @@ export interface IGmPrivateMetadata {
   readonly reason: string;
   readonly defaultOutcome?: string;
   readonly hiddenNotes?: string;
-  readonly manualTakeoverNotes?: string;
   readonly [key: string]: unknown;
 }
 
@@ -62,14 +61,6 @@ export interface IRejectedGmInterventionRequest {
   readonly targetRefs: readonly string[];
 }
 
-export interface IGmInterventionRedactionEnvelope<
-  TPrivate extends IGmPrivateMetadata = IGmPrivateMetadata,
-  TPublic extends IGmPublicEffect = IGmPublicEffect,
-> {
-  readonly privateMetadata: TPrivate;
-  readonly publicEffect: TPublic;
-}
-
 export interface IPlayerVisibleInterventionRecord<
   TPublic extends IGmPublicEffect = IGmPublicEffect,
 > extends IInterventionLedgerMetadata {
@@ -84,11 +75,4 @@ export interface IPlayerVisibleInterventionRecord<
   readonly publicEffect: TPublic;
   readonly createdAt: string;
   readonly approvedAt?: string;
-}
-
-export interface IGmVisibleInterventionRecord<
-  TPrivate extends IGmPrivateMetadata = IGmPrivateMetadata,
-  TPublic extends IGmPublicEffect = IGmPublicEffect,
-> extends IPlayerVisibleInterventionRecord<TPublic> {
-  readonly privateMetadata: TPrivate;
 }

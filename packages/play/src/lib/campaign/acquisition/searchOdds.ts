@@ -14,6 +14,8 @@ export interface ISearchOdds {
   readonly who?: string;
   /** The planet with the best chance, when there are several to search. */
   readonly where?: string;
+  /** A seller has to be found first, by a roll of its own. */
+  readonly seller?: boolean;
 }
 
 /**
@@ -41,6 +43,7 @@ export function searchOdds(
         ),
         who: best.person?.name,
         where: places.length > 1 ? place?.name : undefined,
+        seller: options.planetAffectsParts === true && request.rollPerItem,
       }))
       .reduce((found, next) => (next.needed < found.needed ? next : found));
 }

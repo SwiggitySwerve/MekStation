@@ -48,7 +48,6 @@ export interface EquipmentBrowserState {
   // Filters
   readonly search: string;
   readonly techBaseFilter: TechBase | null;
-  readonly categoryFilter: EquipmentCategory | null;
   readonly activeCategories: Set<EquipmentCategory>;
   readonly showAllCategories: boolean;
   readonly hidePrototype: boolean;
@@ -63,7 +62,6 @@ export interface EquipmentBrowserState {
   // Filter actions
   readonly setSearch: (search: string) => void;
   readonly setTechBaseFilter: (techBase: TechBase | null) => void;
-  readonly setCategoryFilter: (category: EquipmentCategory | null) => void;
   /** Select category - exclusive by default, multi-select with Ctrl+click */
   readonly selectCategory: (
     category: EquipmentCategory,
@@ -79,10 +77,6 @@ export interface EquipmentBrowserState {
   // Pagination actions
   readonly setPage: (page: number) => void;
   readonly setPageSize: (size: number) => void;
-  readonly goToFirstPage: () => void;
-  readonly goToLastPage: () => void;
-  readonly goToPreviousPage: () => void;
-  readonly goToNextPage: () => void;
 
   // Sort actions
   readonly setSort: (column: SortColumn) => void;
@@ -94,13 +88,8 @@ export interface EquipmentBrowserState {
 export interface EquipmentBrowserOptions {
   /** Family editors without a BattleMech or vehicle context supply their store. */
   readonly viewOwner?: object;
+  /** Narrows the catalog to what the family can mount; none shows all of it. */
   readonly unitType?: UnitType;
-  /**
-   * Restricts the catalog before paging and totals, for editors whose unit
-   * family accepts only part of it. Pass a stable function (module level or
-   * memoized); callers that pass none see the whole catalog.
-   */
-  readonly catalogFilter?: (item: IEquipmentItem) => boolean;
 }
 
 /**
@@ -109,7 +98,7 @@ export interface EquipmentBrowserOptions {
 export function useEquipmentBrowser(
   options: EquipmentBrowserOptions = {},
 ): EquipmentBrowserState {
-  const { catalogFilter, unitType } = options;
+  const { unitType } = options;
 
   const unit = useContext(UnitStoreContext);
   const vehicle = useContext(VehicleStoreContext);
@@ -125,7 +114,6 @@ export function useEquipmentBrowser(
     setUnitContext,
     setSearch,
     setTechBaseFilter,
-    setCategoryFilter,
     selectCategory,
     showAllCategories,
     toggleHidePrototype,
@@ -203,13 +191,13 @@ export function useEquipmentBrowser(
 
   // The shared store keeps the legacy inventory for standalone consumers. Family
   // candidates stay local, including explicitly admitted lookup-only misc.
-  const candidates = useMemo(() => {
-    const items =
+  const candidates = useMemo(
+    () =>
       unitType === undefined
         ? equipment
-        : getEquipmentLookupService().getBrowserEquipment(unitType);
-    return catalogFilter ? items.filter(catalogFilter) : items;
-  }, [equipment, unitType, catalogFilter]);
+        : getEquipmentLookupService().getBrowserEquipment(unitType),
+    [equipment, unitType],
+  );
 
   const previousView = useRef({ viewOwner, unitType });
   useEffect(() => {
@@ -256,21 +244,6 @@ export function useEquipmentBrowser(
     setPage,
   ]);
 
-  // Pagination helpers
-  const goToFirstPage = useCallback(() => setPage(1), [setPage]);
-  const goToLastPage = useCallback(
-    () => setPage(Math.max(1, totalPages)),
-    [setPage, totalPages],
-  );
-  const goToPreviousPage = useCallback(
-    () => setPage(Math.max(1, currentPage - 1)),
-    [setPage, currentPage],
-  );
-  const goToNextPage = useCallback(
-    () => setPage(Math.min(Math.max(1, totalPages), currentPage + 1)),
-    [setPage, currentPage, totalPages],
-  );
-
   return {
     // Data
     equipment,
@@ -294,7 +267,6 @@ export function useEquipmentBrowser(
     // Filters
     search: filters.search,
     techBaseFilter: filters.techBase,
-    categoryFilter: filters.category,
     activeCategories: filters.activeCategories,
     showAllCategories: filters.showAllCategories,
     hidePrototype: filters.hidePrototype,
@@ -309,7 +281,6 @@ export function useEquipmentBrowser(
     // Filter actions
     setSearch,
     setTechBaseFilter,
-    setCategoryFilter,
     selectCategory,
     showAll: showAllCategories,
     toggleHidePrototype,
@@ -321,10 +292,6 @@ export function useEquipmentBrowser(
     // Pagination actions
     setPage,
     setPageSize,
-    goToFirstPage,
-    goToLastPage,
-    goToPreviousPage,
-    goToNextPage,
 
     // Sort actions
     setSort,

@@ -1,5 +1,3 @@
-export type { UnitMovementType } from './types';
-
 export {
   applyActiveMPBoosters,
   applyJumpJetCriticalDamage,
@@ -14,7 +12,7 @@ export {
   calculatePathMovementCost,
 } from './calculations';
 export type { IMovementCostContext } from './calculations';
-export { movementModeForPath, movementModeForRange } from './mode';
+export { movementModeForPath } from './mode';
 export {
   resolveRuntimeMovementCapability,
   runtimeUnitHeightForMovement,
@@ -26,7 +24,6 @@ export {
   calculateGroundPathMpCost,
   prepareGroundPathMpCost,
   getEnvironmentalMaxMP,
-  getFacingChangeCost,
   getStandingCost,
   getValidDestinations,
 } from './validation';
@@ -69,20 +66,13 @@ export {
 } from './modifiers';
 export { findPath } from './pathfinding';
 export {
-  isPlaceableWaypoint,
-  placeableWaypointHexes,
-  reachableEnvelopesByMode,
   remainingMpForMode,
   routeLeg,
   routeLegMemoized,
   routeLegMemoKey,
 } from './intentRouting';
 export type { IRouteAnchor, IRouteLegRequest } from './intentRouting';
-export {
-  calculateManeuveringAceBipedLateralShiftCost,
-  calculateManeuveringAceQuadLateralStepCost,
-  maneuveringAceLateralShiftDirection,
-} from './lateralShift';
+export { maneuveringAceLateralShiftDirection } from './lateralShift';
 export { deriveReachableHexes } from './reachable';
 export {
   automaticWigeLandingContext,

@@ -36,11 +36,7 @@ const campaign = {
 
 it.each([
   ['server body', () => deserializeCampaignBody(serializeBody(campaign))],
-  [
-    'store',
-    () =>
-      deserializeCampaign(serializeCampaign(campaign), new Map(), new Map()),
-  ],
+  ['store', () => deserializeCampaign(serializeCampaign(campaign))],
 ])('%s keeps the notes of a receipt', (_path, roundTrip) => {
   const [noted, plain] = roundTrip().finances.transactions;
   expect(noted.notes).toEqual(['3025-02-01: Ana has deserted.']);

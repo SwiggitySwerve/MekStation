@@ -1,8 +1,7 @@
 /** Only a field that went off reaches the map; the rest stays unknown. */
 import { render, screen } from '@testing-library/react';
 
-import type { IGameState } from '@/types/gameplay';
-
+import { GameSide, type IGameState } from '@/types/gameplay';
 import { createInitialGameState } from '@/utils/gameplay/gameState';
 import { applyMinefieldChanged } from '@/utils/gameplay/gameState/terrainReducer';
 import { minefieldAfterDetonation } from '@/utils/gameplay/minefields/mineState';
@@ -90,4 +89,21 @@ it('keeps the mine at a readable size at every zoom of the board', () => {
   // A small hex has room for the icon alone.
   expect(at(0.3).text).toBe('');
   expect(at(1).text).toBe('10');
+});
+
+it('draws a field for the side that found it, and for nobody else', () => {
+  const { minefields } = laid(10);
+  const found = {
+    ...minefields,
+    '1,0': { ...minefields!['1,0'], detectedBySides: [GameSide.Opponent] },
+  };
+  const { rerender } = render(
+    <MapMinesLayer minefields={found} side={GameSide.Opponent} />,
+  );
+  expect(screen.getByTestId('map-mine-1,0')).toBeInTheDocument();
+  expect(screen.queryByTestId('map-mine-0,1')).toBeNull();
+  for (const side of [GameSide.Player, undefined]) {
+    rerender(<MapMinesLayer minefields={found} side={side} />);
+    expect(screen.queryByTestId('map-mines-layer')).toBeNull();
+  }
 });

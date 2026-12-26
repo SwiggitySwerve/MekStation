@@ -96,34 +96,6 @@ jest.mock('@/components/customizer/armor/variants', () => ({
       </button>
     </div>
   ),
-  MegaMekDiagram: ({ onLocationClick }: DiagramMockProps) => (
-    <div data-testid="megamek-diagram">
-      <button
-        onClick={(): void => {
-          (onLocationClick as (location: string) => void)('Head');
-        }}
-      >
-        Head
-      </button>
-    </div>
-  ),
-}));
-
-// Mock exotic mech diagrams
-jest.mock('@/components/customizer/armor/variants/QuadArmorDiagram', () => ({
-  QuadArmorDiagram: () => <div data-testid="quad-armor-diagram" />,
-}));
-
-jest.mock('@/components/customizer/armor/variants/TripodArmorDiagram', () => ({
-  TripodArmorDiagram: () => <div data-testid="tripod-armor-diagram" />,
-}));
-
-jest.mock('@/components/customizer/armor/variants/LAMArmorDiagram', () => ({
-  LAMArmorDiagram: () => <div data-testid="lam-armor-diagram" />,
-}));
-
-jest.mock('@/components/customizer/armor/variants/QuadVeeArmorDiagram', () => ({
-  QuadVeeArmorDiagram: () => <div data-testid="quadvee-armor-diagram" />,
 }));
 
 jest.mock('@/components/customizer/armor/LocationArmorEditor', () => ({
@@ -186,11 +158,6 @@ describe('ArmorTab', () => {
       screen.getByRole('combobox', { name: 'Armor Type' }),
     ).toBeInTheDocument();
     expect(screen.getByText('0 slots')).toBeInTheDocument();
-    // The summary strip no longer repeats the type, points per ton or slots.
-    expect(screen.queryByText(/^Type:$/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/^Pts\/Ton:$/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/^Slots:$/)).not.toBeInTheDocument();
-    expect(screen.queryByText('Points Per Ton')).not.toBeInTheDocument();
   });
 
   it('should render armor configuration', () => {
@@ -208,13 +175,6 @@ describe('ArmorTab', () => {
     await user.click(headButton);
 
     expect(screen.getByTestId('location-armor-editor')).toBeInTheDocument();
-  });
-
-  it('should render in read-only mode', () => {
-    render(<ArmorTab readOnly={true} />);
-
-    // The armor diagram should still be rendered in read-only mode
-    expect(screen.getByTestId('armor-diagram')).toBeInTheDocument();
   });
 
   it('should apply custom className', () => {

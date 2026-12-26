@@ -1,8 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
 
-import type { DayReport } from '@/lib/campaign/dayAdvancement';
+import type { DayReport } from '@/lib/campaign/dayReportTypes';
 
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
 import { DayReportPanel } from '../DayReportPanel';
@@ -57,6 +58,38 @@ describe('DayReportPanel', () => {
         ?.getAttribute('data-icon-name');
     expect(icon('Salaries')).toBe('salary');
     expect(icon('Maintenance')).toBe('repair');
+  });
+
+  it('shows every bill of several days and their sum', () => {
+    const day = (date: string, costs: Partial<DayReport['costs']>) => {
+      const report = createReport(date);
+      return { ...report, costs: { ...report.costs, ...costs } };
+    };
+    const food = {
+      type: TransactionType.FoodAndHousing,
+      amount: new Money(700),
+    };
+    const { container } = render(
+      <DayReportPanel
+        reports={[
+          day('2025-01-31T00:00:00.000Z', {
+            loanRepayment: new Money(30),
+            total: new Money(30),
+          }),
+          day('2025-02-01T00:00:00.000Z', {
+            loanRepayment: new Money(30),
+            otherBills: [food],
+            total: new Money(730),
+          }),
+        ]}
+        onDismiss={jest.fn()}
+      />,
+    );
+    const bills = container.textContent?.split('Per-day breakdown')[0];
+    expect(bills).toContain('Loan Payment: 60');
+    expect(bills).toContain('Food & Housing: 700');
+    expect(bills).toContain('Total: 760');
+    expect(bills).not.toContain('Salaries');
   });
 
   it('says which battles were not fought, for one day and for several', () => {
@@ -140,5 +173,35 @@ describe('DayReportPanel', () => {
     expect(
       within(eventDayRows[1]).getByText('Operation Thunder'),
     ).toBeInTheDocument();
+  });
+
+  it("sums one person's healing across several days in the summary", () => {
+    const healed = (injury: string, returnedToActive: boolean) => ({
+      personId: 'person-1',
+      personName: 'Alex Mercer',
+      healedInjuries: [injury],
+      returnedToActive,
+    });
+    const day = (date: string, event: ReturnType<typeof healed>) =>
+      createReport(date, { healedPersonnel: [event] });
+    const first = day('2025-01-01T00:00:00.000Z', healed('arm', false));
+
+    const { rerender } = render(
+      <DayReportPanel
+        reports={[first, day('2025-01-03T00:00:00.000Z', healed('leg', false))]}
+        onDismiss={jest.fn()}
+      />,
+    );
+    // The summary row comes before the two days' own rows.
+    expect(screen.getAllByTitle('Injuries Healed')[0]).toHaveTextContent('2');
+
+    rerender(
+      <DayReportPanel
+        reports={[first, day('2025-01-07T00:00:00.000Z', healed('leg', true))]}
+        onDismiss={jest.fn()}
+      />,
+    );
+    // Once in the summary and once in the last day's own row.
+    expect(screen.getAllByTitle('Returned to Active Duty')).toHaveLength(2);
   });
 });

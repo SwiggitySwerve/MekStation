@@ -6,20 +6,22 @@ import {
 } from '@/constants/heat';
 import {
   GamePhase,
-  type IAmmoSlotState,
   type IGameEvent,
   type IGameSession,
 } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { entryAt, itemAt } from '@/utils/indexed';
 
 import type {
   HeatCriticalContext,
   HeatPhaseUnitContext,
-  HeatPhaseUnitState,
 } from './gameSessionHeat.types';
 
+import { selectHeatExplosionBin } from './ammoTracking/explosions';
+import { techOfficerHeatModifier, skillsInBattle } from './crewSeats';
 import {
   PILOT_DEATH_WOUND_THRESHOLD,
+  consciousnessOptions,
   resolvePilotConsciousnessCheck,
 } from './damage';
 import {
@@ -29,12 +31,10 @@ import {
   createStartupAttemptEvent,
 } from './gameEvents';
 import { appendAmmoBinExplosionEvents } from './gameSessionAttackResolution.ammoExplosions';
-import { buildDefaultComponentDamageState } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
-import { emitHeatCriticalEvents } from './gameSessionHeat.criticalEvents';
 import { createD6RollerFromDiceRoller } from './gameSessionHeat.helpers';
 import { appendHeatSourcesAndDissipation } from './gameSessionHeat.sources';
-import { resolveMaxTechHeatCriticalDamage } from './heatCriticalDamage';
+import { appendMaxTechHeatCritical } from './heatCriticalDamage';
 import { hasPilotingAptitude, rollSkillCheck } from './naturalAptitude';
 import { createShutdownPSR } from './pilotingSkillRolls/environmentFactories';
 import { lifeSupportHeat } from './quirkModifiers';
@@ -43,8 +43,10 @@ import {
   canRollHeatStartup,
   getHeatShutdownCheck,
   getHeatStartupShutdownAction,
+  heatStartupNumber,
 } from './shutdownStartup';
 import { hasSPA } from './spaModifiers';
+import { heldDownByShock } from './tasers';
 
 function appendStartupAttemptIfEligible(
   session: IGameSession,
@@ -59,15 +61,21 @@ function appendStartupAttemptIfEligible(
     return session;
   }
 
-  const startupTN = getShutdownTN(
-    finalHeat,
-    context.hotDogTargetNumberModifier,
+  const startupTN = heatStartupNumber(
+    stateAfterDissipation,
+    getShutdownTN(
+      finalHeat,
+      context.hotDogTargetNumberModifier +
+        techOfficerHeatModifier(stateAfterDissipation),
+    ),
   );
   const autoRestart = startupTN === 0;
   const startupRoll = canRollHeatStartup(stateAfterDissipation, startupTN)
     ? rollSkillCheck(
         context.diceRoller,
-        hasPilotingAptitude(stateAfterDissipation.abilities),
+        // The early start is plain dice.
+        !heldDownByShock(stateAfterDissipation) &&
+          hasPilotingAptitude(stateAfterDissipation.abilities),
       )
     : null;
   const startupSuccess = autoRestart
@@ -96,18 +104,18 @@ function appendReactorShutdownPsr(
   const psr = createShutdownPSR(context.unitId);
   return appendEvent(
     session,
-    createPSRTriggeredEvent(
-      session.id,
-      session.events.length,
-      context.turn,
-      GamePhase.Heat,
-      context.unitId,
-      psr.reason,
-      psr.additionalModifier,
-      psr.triggerSource,
-      context.unit.piloting,
-      psr.reasonCode,
-    ),
+    createPSRTriggeredEvent({
+      gameId: session.id,
+      sequence: session.events.length,
+      turn: context.turn,
+      phase: GamePhase.Heat,
+      unitId: context.unitId,
+      reason: psr.reason,
+      additionalModifier: psr.additionalModifier,
+      triggerSource: psr.triggerSource,
+      basePilotingSkill: skillsInBattle(session, context.unitId).piloting,
+      reasonCode: psr.reasonCode,
+    }),
   );
 }
 
@@ -116,24 +124,22 @@ function appendShutdownCheckEvents(
   context: HeatPhaseUnitContext,
   finalHeat: number,
 ): IGameSession {
-  const check = getHeatShutdownCheck(
-    entryAt(session.currentState.units, context.unitId),
-    finalHeat,
-  );
+  const unit = entryAt(session.currentState.units, context.unitId);
+  const check = getHeatShutdownCheck(unit, finalHeat);
   if (check !== 'roll') {
     const shutdownSession = appendEvent(
       session,
-      createShutdownCheckEvent(
-        session.id,
-        session.events.length,
-        context.turn,
-        GamePhase.Heat,
-        context.unitId,
-        finalHeat,
-        Infinity,
-        0,
-        true,
-      ),
+      createShutdownCheckEvent({
+        gameId: session.id,
+        sequence: session.events.length,
+        turn: context.turn,
+        phase: GamePhase.Heat,
+        unitId: context.unitId,
+        heatLevel: finalHeat,
+        targetNumber: Infinity,
+        roll: 0,
+        shutdownOccurred: true,
+      }),
     );
     return check === 'automatic'
       ? appendReactorShutdownPsr(shutdownSession, context)
@@ -142,7 +148,7 @@ function appendShutdownCheckEvents(
 
   const shutdownTN = getShutdownTN(
     finalHeat,
-    context.hotDogTargetNumberModifier,
+    context.hotDogTargetNumberModifier + techOfficerHeatModifier(unit),
   );
   if (shutdownTN <= 0) {
     return session;
@@ -152,30 +158,22 @@ function appendShutdownCheckEvents(
   const shutdownAvoided = shutdownRoll.total >= shutdownTN;
   const checkedSession = appendEvent(
     session,
-    createShutdownCheckEvent(
-      session.id,
-      session.events.length,
-      context.turn,
-      GamePhase.Heat,
-      context.unitId,
-      finalHeat,
-      shutdownTN,
-      shutdownRoll.total,
-      !shutdownAvoided,
-    ),
+    createShutdownCheckEvent({
+      gameId: session.id,
+      sequence: session.events.length,
+      turn: context.turn,
+      phase: GamePhase.Heat,
+      unitId: context.unitId,
+      heatLevel: finalHeat,
+      targetNumber: shutdownTN,
+      roll: shutdownRoll.total,
+      shutdownOccurred: !shutdownAvoided,
+    }),
   );
 
   return shutdownAvoided
     ? checkedSession
     : appendReactorShutdownPsr(checkedSession, context);
-}
-
-function firstExplosiveAmmoBin(
-  ammoState: NonNullable<HeatPhaseUnitState['ammoState']>,
-): IAmmoSlotState | undefined {
-  return Object.values(ammoState).find(
-    (bin) => bin.remainingRounds > 0 && bin.isExplosive,
-  );
 }
 
 function appendHeatAmmoExplosionIfTriggered(
@@ -184,24 +182,25 @@ function appendHeatAmmoExplosionIfTriggered(
   finalHeat: number,
   maxTechHeatScale: boolean,
 ): IGameSession {
+  const unit = entryAt(session.currentState.units, context.unitId);
   const ammoExplosionTN = getAmmoExplosionTN(
     finalHeat,
-    context.hotDogTargetNumberModifier,
+    context.hotDogTargetNumberModifier + techOfficerHeatModifier(unit),
     maxTechHeatScale,
   );
   if (ammoExplosionTN <= 0) {
     return session;
   }
 
-  const unitAmmoState = entryAt(
-    session.currentState.units,
-    context.unitId,
-  ).ammoState;
+  const unitAmmoState = usableAmmo(unit);
   if (!unitAmmoState) {
     return session;
   }
 
-  const explosiveBin = firstExplosiveAmmoBin(unitAmmoState);
+  const explosiveBin = selectHeatExplosionBin(
+    Object.values(unitAmmoState),
+    (bin) => bin.damagePerRound ?? 0,
+  );
   if (!explosiveBin) {
     return session;
   }
@@ -270,18 +269,18 @@ function appendPilotHeatDamageIfNeeded(
   const currentUnitState = entryAt(session.currentState.units, context.unitId);
   const totalWounds = currentUnitState.pilotWounds + pilotDamage;
   const d6Roller = () => itemAt(context.diceRoller().dice, 0);
+  const options = consciousnessOptions(
+    currentUnitState,
+    context.turn,
+    GamePhase.Heat,
+  );
   const consciousnessCheck = resolvePilotConsciousnessCheck(
     totalWounds,
     pilotDamage,
     currentUnitState.abilities ?? context.unit.abilities ?? [],
     d6Roller,
     currentUnitState.pilotToughness,
-    {
-      edgePointsRemaining: currentUnitState.edgePointsRemaining,
-      turn: context.turn,
-      unitId: context.unitId,
-      pilotConscious: currentUnitState.pilotConscious,
-    },
+    options,
   );
   const consciousnessPassed =
     currentUnitState.pilotConscious &&
@@ -291,6 +290,8 @@ function appendPilotHeatDamageIfNeeded(
     edgePointsRemaining: consciousnessCheck.edgePointsRemaining,
     edgeTrigger: consciousnessCheck.edgeTrigger,
     edgeSuperseded: consciousnessCheck.edgeSuperseded,
+    knockedOutRoles: consciousnessCheck.knockedOutRoles,
+    pilotExtraHits: consciousnessCheck.pilotExtraHits,
     edgeReroll: consciousnessCheck.edgeReroll,
   };
 
@@ -305,47 +306,11 @@ function appendPilotHeatDamageIfNeeded(
       pilotDamage,
       totalWounds,
       'heat',
-      currentUnitState.pilotConscious,
+      currentUnitState.pilotConscious && options.coreRoll !== 'owed',
       consciousnessPassed,
       edgeOutcome,
     ),
   );
-}
-
-function appendMaxTechHeatCriticalsIfNeeded(
-  session: IGameSession,
-  context: HeatPhaseUnitContext,
-  heatCriticalContext: HeatCriticalContext,
-  finalHeat: number,
-): IGameSession {
-  if (!heatCriticalContext.enabled) {
-    return session;
-  }
-
-  const currentUnitState = entryAt(session.currentState.units, context.unitId);
-  const heatCriticalResult = resolveMaxTechHeatCriticalDamage({
-    unitId: context.unitId,
-    heat: finalHeat,
-    manifest: heatCriticalContext.getOrSeedCriticalManifest(context.unitId),
-    componentDamage:
-      currentUnitState.componentDamage ?? buildDefaultComponentDamageState(),
-    d6Roller: heatCriticalContext.heatCriticalD6Roller,
-    locationIndexRoller: heatCriticalContext.maxTechCriticalLocationRoller,
-    targetNumberModifier: context.hotDogTargetNumberModifier,
-  });
-  context.options?.criticalManifestsByUnit?.set(
-    context.unitId,
-    heatCriticalResult.updatedManifest,
-  );
-
-  return heatCriticalResult.applied
-    ? emitHeatCriticalEvents(
-        session,
-        heatCriticalResult.events,
-        context.turn,
-        context.unitId,
-      )
-    : session;
 }
 
 export function resolveHeatForUnit(
@@ -394,10 +359,13 @@ export function resolveHeatForUnit(
     heatCriticalContext.enabled,
   );
 
-  return appendMaxTechHeatCriticalsIfNeeded(
-    currentSession,
-    context,
-    heatCriticalContext,
-    finalHeat,
-  );
+  return heatCriticalContext.enabled
+    ? appendMaxTechHeatCritical(currentSession, {
+        unitId: context.unitId,
+        heat: finalHeat,
+        d6Roller: heatCriticalContext.heatCriticalD6Roller,
+        locationIndexRoller: heatCriticalContext.maxTechCriticalLocationRoller,
+        targetNumberModifier: context.hotDogTargetNumberModifier,
+      })
+    : currentSession;
 }

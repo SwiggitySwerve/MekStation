@@ -18,6 +18,7 @@ import {
   createEditorLibrarySaveReceipt,
   type UnitSaveEditor,
 } from '@/unit-editor/unitSaveStateAdapters';
+import { openedJumpJets } from '@/utils/construction/frankenJump';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import { resolveMechOriginalBuildYear } from '@/utils/construction/validationYear';
 import { withDesignQuirks } from '@/utils/serialization/designQuirks';
@@ -40,6 +41,7 @@ import {
   UNIT_DEFINITION_FAMILIES,
 } from './definitionTypes';
 import { mapEquipmentWithDiagnostics } from './equipmentMapping';
+import { wholeFrameSlots } from './frameSlotRecovery';
 import { loadUnitDefinition } from './loadUnitDefinition';
 import {
   installedMovementEnhancement,
@@ -266,14 +268,15 @@ export class UnitLoaderService {
    */
   mapToUnitState(
     serialized: IRawSerializedUnit,
-    _isCanonical: boolean,
+    isCanonical: boolean,
     sourceDefinition?: IUnitDefinitionReference,
   ): UnitState {
     const configuration = normalizeUnitConfiguration(serialized, []);
+    const isNativeMtf = isNativeMtfWithCriticalSlots(serialized);
     const {
       equipment,
       unrecoveredCriticalSlots,
-      sourceOnlyCriticalSlots,
+      sourceOnlyCriticalSlots: sourceOnlySlots,
       unresolvedEquipmentIds,
     } = mapEquipmentWithDiagnostics(
       serialized.equipment,
@@ -284,7 +287,8 @@ export class UnitLoaderService {
       configuration.isOmni,
       configuration,
       {
-        ignoreUnresolvedSummary: isNativeMtfWithCriticalSlots(serialized),
+        ignoreUnresolvedSummary: isNativeMtf,
+        cellsAreSource: isNativeMtf || isCanonical,
       },
     );
     const failedEquipment = resolveMechFailedEquipment(
@@ -292,11 +296,7 @@ export class UnitLoaderService {
       unresolvedEquipmentIds,
     );
     const originalBuildYear = resolveMechOriginalBuildYear(serialized);
-    // Only a loaded source can write source-only cells back; without one
-    // every unrecovered cell stays a loss.
-    const sourceOnlySlots = configuration.bvContext
-      ? sourceOnlyCriticalSlots
-      : [];
+    // The loaded source writes these cells back, so a save does not lose them.
     const sourceOnlyKeys = new Set(
       sourceOnlySlots.map(({ location, slot }) => `${location}\0${slot}`),
     );
@@ -304,19 +304,27 @@ export class UnitLoaderService {
       ...createUnitSession(
         {
           ...configuration,
+          jumpMP: openedJumpJets(
+            {
+              frankenStructure: configuration.frankenStructure,
+              equipment,
+              bvContext: { sourceOnlySlots },
+            },
+            configuration.jumpMP,
+          ),
           enhancement: installedMovementEnhancement(
             configuration.enhancement,
             equipment,
             configuration.techBase,
           ),
-          equipment,
-          bvContext: configuration.bvContext
-            ? {
-                ...configuration.bvContext,
-                equipment,
-                ...(sourceOnlySlots.length > 0 ? { sourceOnlySlots } : {}),
-              }
-            : undefined,
+          equipment: isCanonical
+            ? equipment
+            : wholeFrameSlots(equipment, configuration, sourceOnlySlots),
+          bvContext: {
+            ...configuration.bvContext,
+            equipment,
+            ...(sourceOnlySlots.length > 0 ? { sourceOnlySlots } : {}),
+          },
         },
         { id: generateUUID(), createdAt: Date.now() },
         sourceDefinition ?? serialized.sourceDefinition,

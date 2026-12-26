@@ -29,7 +29,6 @@ import {
   openingKey,
   type CombatAction,
   type ICombatModelBounds,
-  type ICombatModelOptions,
 } from './sequencedCombatModel.test-helpers';
 
 /** One turn: fire or pass, every volley profile, punch or pass. */
@@ -184,10 +183,7 @@ type Mutation =
     };
 
 /** Explores NEXT_TURN with one production module patched in isolation. */
-function exploreMutated(
-  mutation: Mutation,
-  options: ICombatModelOptions = {},
-): Exploration {
+function exploreMutated(mutation: Mutation): Exploration {
   let explored: Exploration | undefined;
   try {
     // Use literal module specifiers in jest.doMock so static mock-path guards
@@ -218,7 +214,7 @@ function exploreMutated(
       const isolated = jest.requireActual<
         typeof import('./sequencedCombatModel.test-helpers')
       >('./sequencedCombatModel.test-helpers');
-      explored = isolated.exploreCombatModel(NEXT_TURN, options);
+      explored = isolated.exploreCombatModel(NEXT_TURN);
     });
   } finally {
     if ('order' in mutation) {
@@ -233,7 +229,7 @@ function exploreMutated(
 }
 
 describe('mutation demonstration', () => {
-  it('kills a scheduler that drops the surplus unit, which alternation alone misses', () => {
+  it('kills a scheduler that drops the surplus unit', () => {
     const dropSurplus = (actual: OrderModule) => ({
       alternatingOrder: <T>(leading: readonly T[], replying: readonly T[]) =>
         actual
@@ -246,11 +242,6 @@ describe('mutation demonstration', () => {
       message: 'order p,o differs from the opening order p,o,p2',
       trace: ['roll', 'choose:player', 'advance'],
     });
-    const weaker = exploreMutated(
-      { order: dropSurplus },
-      { omitCasualtyChecks: true },
-    );
-    expect(weaker.result.proved).toBe(true);
   });
 
   it('kills a melee window that treats a destroyed neighbour as an enemy on the field', () => {
@@ -280,11 +271,6 @@ describe('mutation demonstration', () => {
         message: 'order p,p2 differs from the opening order ',
       }),
     );
-    const weaker = exploreMutated(
-      { timing: ghostTargets },
-      { omitCasualtyChecks: true },
-    );
-    expect(weaker.result.proved).toBe(true);
   });
 
   it('kills an activation rule that ignores a knocked-out pilot', () => {
@@ -303,10 +289,5 @@ describe('mutation demonstration', () => {
         message: expect.stringContaining('closed window still orders o'),
       }),
     );
-    const weaker = exploreMutated(
-      { operability: ignoreKnockout },
-      { omitCasualtyChecks: true },
-    );
-    expect(weaker.result.proved).toBe(true);
   });
 });

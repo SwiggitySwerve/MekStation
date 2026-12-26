@@ -14,25 +14,21 @@
  */
 
 import { act, cleanup, render, screen } from '@testing-library/react';
-import fs from 'node:fs';
-import path from 'node:path';
 import React from 'react';
 
-import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
-import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import {
   AerospaceStoreContext,
   createAerospaceStore,
 } from '@/stores/useAerospaceStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
-import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
 import {
   createDefaultAerospaceState,
   createEmptyAerospaceArmorAllocation,
   type AerospaceState,
 } from '@/unit-editor/aerospaceState';
+import { loadCatalogState } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
 
 import { AerospaceStatusBar } from '../AerospaceStatusBar';
 
@@ -40,21 +36,6 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
 });
-
-function loadCatalogState(fileName: string): AerospaceState {
-  const parsed = UnitContract.parse(
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/units/aerospace', fileName),
-        'utf8',
-      ),
-    ),
-  );
-  if (!isDefinitionForFamily('aerospace', parsed)) {
-    throw new Error(`Expected aerospace unit for ${fileName}`);
-  }
-  return mapAerospaceDefinitionToState(parsed);
-}
 
 function makeFwsState(
   tonnage: number,

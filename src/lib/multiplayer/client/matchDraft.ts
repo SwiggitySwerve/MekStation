@@ -5,14 +5,24 @@
 import { useSyncExternalStore } from 'react';
 import { z } from 'zod';
 
+import type { IEnvironmentalConditions } from '@/types/gameplay';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
+import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
+import { TerrainPreset, type IImportedBoard } from '@/types/encounter';
+import { mapNumberSchema } from '@/types/gameplay/BattleLimits';
 import { defaultSeats, HOSTED_LAYOUTS } from '@/types/multiplayer/Lobby';
+import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 
 const STORAGE_KEY = 'mekstation.multiplayer.matchDraft';
 
+/** Who plays a seat: a friend who joins, someone here, or the computer. */
+const SEAT_PLAYERS = ['invite', 'here', 'computer'] as const;
+export type SeatPlayer = (typeof SEAT_PLAYERS)[number];
+
 const seatSchema = z
   .object({
+    playedBy: z.enum(SEAT_PLAYERS),
     unitRef: z.string(),
     pilotName: z.string(),
     gunnery: z.number(),
@@ -26,10 +36,22 @@ const draftSchema = z.object({
   /** Null until the player types one; then the signed-in name does not count. */
   displayName: z.string().nullable(),
   mapRadius: z.number(),
+  /** Absent is open ground. */
+  terrain: z.enum(TerrainPreset).optional(),
+  mapNumber: mapNumberSchema.optional(),
+  /** A loaded board; its size and ground replace the two above. */
+  board: importedBoardSchema.optional(),
   turnLimit: z.number(),
   optionalRules: z.array(z.string()).readonly(),
   /** A Minefields select value; empty or absent is None. */
   minefields: z.string().optional(),
+  /** The battle conditions chosen; empty or absent is an ordinary day. */
+  conditions: environmentalConditionsSchema.partial().optional(),
+  /** An objective select value (`matchObjective.ts`); empty is Destroy All. */
+  objective: z.string().optional(),
+  customObjective: z.string().optional(),
+  /** A Hidden Information select value; empty or absent is Off. */
+  hiddenInformation: z.string().optional(),
   /** What the player changed, by seat; every other seat has the defaults. */
   seats: z.record(z.string(), seatSchema),
 });
@@ -41,9 +63,16 @@ export interface IMatchDraft {
   readonly layout: TeamLayout;
   readonly displayName: string | null;
   readonly mapRadius: number;
+  readonly terrain?: TerrainPreset;
+  readonly mapNumber?: number;
+  readonly board?: IImportedBoard;
   readonly turnLimit: number;
   readonly optionalRules: readonly string[];
   readonly minefields?: string;
+  readonly conditions?: Partial<IEnvironmentalConditions>;
+  readonly objective?: string;
+  readonly customObjective?: string;
+  readonly hiddenInformation?: string;
   readonly seats: Readonly<Record<string, MatchDraftSeat>>;
 }
 
@@ -72,6 +101,15 @@ function read(): IMatchDraft {
   return current;
 }
 
+/** Who plays the seat; unless chosen, the host the first and friends the rest. */
+export function seatPlayer(
+  { layout, seats }: Pick<IMatchDraft, 'layout' | 'seats'>,
+  slotId: string,
+): SeatPlayer {
+  const first = defaultSeats(layout)[0]?.slotId === slotId;
+  return seats[slotId]?.playedBy ?? (first ? 'here' : 'invite');
+}
+
 /** A seat the layout does not have gives its saved pilot back. */
 function freePilots({ layout, seats }: IMatchDraft): IMatchDraft['seats'] {
   const present = new Set(defaultSeats(layout).map((seat) => seat.slotId));
@@ -93,6 +131,29 @@ export function updateMatchDraft(patch: Partial<IMatchDraft>): void {
     // Without storage the draft lasts until the next reload.
   }
   listeners.forEach((listener) => listener());
+}
+
+/**
+ * Sets up one person against three computers. The units and the other settings
+ * stay, but information is open: hidden, everybody chooses in the lobby, which
+ * is made for guests.
+ */
+export function draftFreeForAll(): void {
+  const layout = 'ffa-4';
+  const { seats } = read();
+  updateMatchDraft({
+    layout,
+    hiddenInformation: undefined,
+    seats: {
+      ...seats,
+      ...Object.fromEntries(
+        defaultSeats(layout).map(({ slotId }, index) => [
+          slotId,
+          { ...seats[slotId], playedBy: index === 0 ? 'here' : 'computer' },
+        ]),
+      ),
+    },
+  });
 }
 
 function subscribe(listener: () => void): () => void {

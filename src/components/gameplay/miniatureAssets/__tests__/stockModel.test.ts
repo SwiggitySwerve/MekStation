@@ -19,7 +19,8 @@ it('binds exact variant files first and then the chosen model of this one body',
   expect(stockModel(atlas, 'marauder-leaning')?.id).toBe('atlas-r3');
   expect(stockModel(atlas, '../../x')?.id).toBe('atlas-r3');
   expect(modelBody('rifleman-rfl-1n')?.tonnage).toBe(50);
-  expect(modelBody('rifleman-rfl-3n')).toBeUndefined();
+  // A made-up version finds no body, though its chassis has one.
+  expect(modelBody('rifleman-rfl-0-made-up')).toBeUndefined();
   expect(modelBody('vehicles:atlas-as7-d')).toBeUndefined();
   expect(modelBody('Atlas')).toBeUndefined();
   expect(modelBody('constructor')).toBeUndefined();

@@ -118,9 +118,7 @@ itWithModels(
         .filter((v) => v.stockId.includes('yen-lo-wang'))
         .every((v) => !v.clear),
     ).toBe(true);
-    expect(v.warnings).toContain(
-      'fitting:mount:recovered:mediumshield:Left Arm@4,5,6,7,8',
-    );
+    expect(v.warnings).toContain('fitting:mount:Left Arm:mediumshield:0');
     expect(v.warnings.some((w) => w.includes('hatchet'))).toBe(false);
     const donor = job.body.models.find((m) => m.id === stock)!;
     const proof = v.shieldFit!;
@@ -138,13 +136,13 @@ itWithModels(
       expect(p.guns.every((g) => g.continuousGap > 0)).toBe(true);
       expect(p.hatchet).toMatchObject({
         owner: S.RIGHT_HAND,
-        instanceId: 'mount:recovered:hatchet:Right Arm@4,5,6,7',
+        instanceId: 'mount:Right Arm:hatchet:0',
         gripDirections: 72,
       });
       expect(p.hatchet.fingers).toBe(level === 'studio' ? 11 : 10);
       expect(p.shield).toMatchObject({
         owner: S.LEFT_HAND,
-        instanceId: 'mount:recovered:mediumshield:Left Arm@4,5,6,7,8',
+        instanceId: 'mount:Left Arm:mediumshield:0',
         contacts: 12,
       });
       expect(p.shield.adjustment).toBeCloseTo(Math.PI / 12, 10);

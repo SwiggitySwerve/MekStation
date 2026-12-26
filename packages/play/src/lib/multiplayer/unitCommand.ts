@@ -22,12 +22,17 @@ type BattleUnits = IGameState['units'];
 /** Owners as recorded when a co-op mission launched. They never change. */
 export function readUnitOwners(
   units:
-    | readonly { readonly unitId: string; readonly ownerPlayerId?: string }[]
+    | readonly {
+        readonly unitId: string;
+        readonly ownerPlayerId?: string;
+        readonly playedBy?: 'computer';
+      }[]
     | undefined,
 ): UnitOwners {
-  const owners = new Map<string, string>();
-  for (const { unitId, ownerPlayerId } of units ?? [])
+  const owners = new Map<string, string | null>();
+  for (const { unitId, ownerPlayerId, playedBy } of units ?? [])
     if (ownerPlayerId) owners.set(unitId, ownerPlayerId);
+    else if (playedBy) owners.set(unitId, null);
   return owners;
 }
 
@@ -175,7 +180,7 @@ export function missionTakeOverPlayer(
 
 /**
  * Whether the host may take over the seat now: its player is being waited
- * for and is on the host's own side. A seat on the other side would show the
+ * for and is on a side of the host's own. A seat on another side would show the
  * host both hands, so that one goes to a teammate there or to the computer.
  */
 export function mayTakeOverSeat(
@@ -189,12 +194,14 @@ export function mayTakeOverSeat(
   );
   const sides = battleSidesOfSeats(seats.filter(isPlayingSeat));
   const awaited = playing.find((seat) => seat.slotId === slotId);
-  const own = playing.find((seat) => seat.occupant?.playerId === hostPlayerId);
   return (
     awaited !== undefined &&
-    own !== undefined &&
-    awaited !== own &&
+    awaited.occupant?.playerId !== hostPlayerId &&
     awaitedSlots.includes(slotId) &&
-    sides.get(awaited.side) === sides.get(own.side)
+    playing.some(
+      (seat) =>
+        seat.occupant?.playerId === hostPlayerId &&
+        sides.get(seat.side) === sides.get(awaited.side),
+    )
   );
 }

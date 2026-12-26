@@ -1,10 +1,6 @@
 /**
- * Retreat AI
- *
- * Pure helpers that decide when a bot-controlled unit should disengage
- * and which map edge to head toward. Both functions are deterministic
- * — no randomness — so identical states always yield identical retreat
- * decisions (per spec § 8.1).
+ * Where a withdrawing unit of the computer goes and how it moves there. When
+ * it withdraws is `BotPlayer.evaluateRetreat`.
  */
 
 import type { IHexCoordinate } from '@/types/gameplay';
@@ -17,42 +13,40 @@ import type { IAIUnitState, IBotBehavior, RetreatEdge } from './types';
  * Concrete edge the unit moves toward, or `null` when retreat is
  * disabled (`retreatEdge === 'none'`).
  */
-type ConcreteRetreatEdge = 'north' | 'south' | 'east' | 'west' | null;
+type ConcreteRetreatEdge = LockedRetreatEdge | null;
+
+export type LockedRetreatEdge = NonNullable<IAIUnitState['retreatTargetEdge']>;
 
 /**
- * Per task 2: returns true when either retreat trigger fires.
- *
- * Trigger A — structural integrity threshold: caller passes the
- * destruction ratio (0..1). The unit retreats when the ratio exceeds
- * `behavior.retreatThreshold`.
- *
- * Trigger B — through-armor critical on cockpit/gyro/engine: caller
- * passes a boolean indicating whether such a crit has been recorded
- * for this unit at any point in the match.
- *
- * `'none'` retreat edge suppresses ALL retreat behavior regardless of
- * triggers (per task 2.5).
+ * Hexes to an edge of the board. North is its top, the way Facing.North
+ * points: r = -mapRadius; west is q = -mapRadius.
  */
-export function shouldRetreat(
-  behavior: IBotBehavior,
-  destructionRatio: number,
-  hasCritOnVitalSystem: boolean,
-): boolean {
-  if (behavior.retreatEdge === 'none') return false;
-  if (destructionRatio > behavior.retreatThreshold) return true;
-  if (hasCritOnVitalSystem) return true;
-  return false;
+export function distanceToEdge(
+  position: IHexCoordinate,
+  edge: LockedRetreatEdge,
+  mapRadius: number,
+): number {
+  switch (edge) {
+    case 'north':
+      return position.r - -mapRadius;
+    case 'south':
+      return mapRadius - position.r;
+    case 'east':
+      return mapRadius - position.q;
+    case 'west':
+      return position.q - -mapRadius;
+  }
 }
 
 /**
  * Per task 3: pick the concrete edge to retreat toward. For explicit
  * edge names, returns that edge directly. For `'nearest'`, computes
  * the closest edge by axial distance to the unit's current hex; ties
- * resolve in the canonical order north → east → south → west. For
+ * resolve in the order south → east → north → west. For
  * `'none'`, returns null.
  */
 export function resolveEdge(
-  behavior: IBotBehavior,
+  behavior: Pick<IBotBehavior, 'retreatEdge'>,
   position: IHexCoordinate,
   mapRadius: number,
 ): ConcreteRetreatEdge {
@@ -60,25 +54,23 @@ export function resolveEdge(
   if (behavior.retreatEdge !== 'nearest') {
     return behavior.retreatEdge as ConcreteRetreatEdge;
   }
-  // Nearest: compute hex distance to each of the 4 edges.
-  // North is the top of the board, the way Facing.North points: r = -mapRadius.
-  // South is r = +mapRadius, East q = +mapRadius, West q = -mapRadius.
-  const dNorth = position.r - -mapRadius;
-  const dSouth = mapRadius - position.r;
-  const dEast = mapRadius - position.q;
-  const dWest = position.q - -mapRadius;
-
-  // Find min and tie-break in canonical order.
-  type Candidate = { edge: ConcreteRetreatEdge; distance: number };
-  const candidates: [Candidate, Candidate, Candidate, Candidate] = [
-    { edge: 'south', distance: dSouth },
-    { edge: 'east', distance: dEast },
-    { edge: 'north', distance: dNorth },
-    { edge: 'west', distance: dWest },
+  // The nearest first; edges equally far away keep this order.
+  const edges: [LockedRetreatEdge, ...LockedRetreatEdge[]] = [
+    'south',
+    'east',
+    'north',
+    'west',
   ];
-  candidates.sort((a, b) => a.distance - b.distance);
-  return candidates[0].edge;
+  edges.sort(
+    (a, b) =>
+      distanceToEdge(position, a, mapRadius) -
+      distanceToEdge(position, b, mapRadius),
+  );
+  return edges[0];
 }
+
+/** What a retreating unit scores for a step toward its edge. */
+export const RETREAT_STEP = 1000;
 
 /**
  * Per task 4: scoring weight when a retreating unit evaluates a move.
@@ -100,7 +92,7 @@ export function scoreRetreatMove(opts: {
   isJumpMove: boolean;
 }): number {
   const progress = opts.previousDistanceToEdge - opts.newDistanceToEdge;
-  let score = progress * 1000;
+  let score = progress * RETREAT_STEP;
   if (opts.endingFacingTowardEdge) score += 200;
   if (opts.isJumpMove) score -= 50;
   return score;
@@ -141,42 +133,6 @@ export function retreatMovementType(opts: {
   if (opts.runAvailable) return 'run';
   if (opts.walkAvailable) return 'walk';
   return 'stationary';
-}
-
-/**
- * Per `add-bot-retreat-behavior` § 7.2–7.3: test whether `position`
- * touches the specified map edge. Used after a retreating unit locks
- * in its movement to decide whether to emit `UnitRetreated`.
- *
- * A unit is considered to have reached its retreat edge when its axial
- * coordinate sits on the outermost row/column for that edge:
- *   - north: `r === -mapRadius`
- *   - south: `r === +mapRadius`
- *   - east:  `q === +mapRadius`
- *   - west:  `q === -mapRadius`
- *
- * Pure helper — same convention as `resolveEdge`. Returns false when
- * `edge` is null (safety guard for callers that didn't gate on the
- * latch).
- */
-export function hasReachedEdge(
-  position: IHexCoordinate,
-  edge: ConcreteRetreatEdge,
-  mapRadius: number,
-): boolean {
-  switch (edge) {
-    case 'north':
-      return position.r <= -mapRadius;
-    case 'south':
-      return position.r >= mapRadius;
-    case 'east':
-      return position.q >= mapRadius;
-    case 'west':
-      return position.q <= -mapRadius;
-    case null:
-    default:
-      return false;
-  }
 }
 
 /**

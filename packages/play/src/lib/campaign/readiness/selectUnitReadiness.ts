@@ -18,7 +18,12 @@ import type {
 } from '@/types/campaign/UnitReadiness';
 
 import { projectRepairBay } from '@/lib/campaign/inventory/projectCampaignInventory';
-import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
+import {
+  isRosterPilotDeparted,
+  isRosterPilotDeployable,
+  PILOT_STATUS_WORDS,
+} from '@/lib/campaign/personnel/statusRules';
+import { guardUnitIds } from '@/lib/campaign/prisoners/guardDuty';
 import { isActiveRefitOrder } from '@/lib/campaign/refit/refitPipeline';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
@@ -69,6 +74,8 @@ export type ReadinessCampaignFacts = Partial<
 > & {
   readonly refitOrders?: readonly Pick<IRefitOrder, 'unitId' | 'status'>[];
   readonly campaignInventory?: Pick<ICampaignInventory, 'repairBay'>;
+  /** The campaign's forces, or the pairs of its saved body. */
+  readonly forces?: Parameters<typeof guardUnitIds>[0];
 };
 
 export interface ISelectUnitReadinessInput {
@@ -91,7 +98,8 @@ function repairDetailHref(
   return `${baseCampaignHref}/repair-bay?unit=${encodeURIComponent(unitId)}`;
 }
 
-function pilotAssignmentHref(
+/** Opens the Personnel page with this unit's seats on top. */
+export function pilotAssignmentHref(
   baseCampaignHref: string | undefined,
   unitId: string,
 ): string | undefined {
@@ -189,7 +197,7 @@ export function selectUnitReadiness({
       code: 'unit_record_missing',
       severity: 'blocker',
       subjectId: unit.unitId,
-      message: 'Unit is missing from the authoritative roster.',
+      message: "This unit is no longer in the campaign's roster.",
     });
   const blockingRepairTickets = repairTickets.filter(
     (ticket) => ticket.status === 'in-progress',
@@ -200,9 +208,13 @@ export function selectUnitReadiness({
       code: 'unit_destroyed',
       severity: 'blocker',
       subjectId: unit.unitId,
-      message: 'Unit is destroyed and cannot deploy.',
-      actionLabel: 'Open Repair Detail',
-      actionHref: repairDetailHref(baseCampaignHref, unit.unitId),
+      ...(state?.leftOnField
+        ? { message: 'Unit was left on the battlefield and is lost.' }
+        : {
+            message: 'Unit is destroyed and cannot deploy.',
+            actionLabel: 'Open Repair Detail',
+            actionHref: repairDetailHref(baseCampaignHref, unit.unitId),
+          }),
     });
   } else if (staysHome) {
     reasons.push({
@@ -219,7 +231,7 @@ export function selectUnitReadiness({
       severity: 'warning',
       subjectId: unit.unitId,
       message: 'Unit is damaged; launch is allowed but carries risk.',
-      actionLabel: 'Review repair detail',
+      actionLabel: 'Review Repair Detail',
       actionHref: repairDetailHref(baseCampaignHref, unit.unitId),
     });
   }
@@ -237,7 +249,7 @@ export function selectUnitReadiness({
         code: 'pilot_unavailable',
         severity: 'blocker',
         subjectId: unit.unitId,
-        message: `${pilot.pilotName} ${pilot.departureReason ? `has ${pilot.departureReason}` : `is ${pilot.status}`} and cannot deploy.`,
+        message: `${pilot.pilotName} ${isRosterPilotDeparted(pilot) ? 'has' : 'is'} ${pilot.departureReason ?? PILOT_STATUS_WORDS[pilot.status]} and cannot deploy.`,
       });
     }
   } else {
@@ -248,8 +260,17 @@ export function selectUnitReadiness({
       // Direct imperative — the old "if pilot rules apply" hedge read as the
       // app being unsure of its own rules (re-audit DC-06).
       message: 'No pilot assigned. Assign one before launch.',
-      actionLabel: 'Assign pilot',
+      actionLabel: 'Assign Pilot',
       actionHref: pilotAssignmentHref(baseCampaignHref, unit.unitId),
+    });
+  }
+
+  if (guardUnitIds(campaign?.forces).has(unit.unitId)) {
+    reasons.push({
+      code: 'guard_duty',
+      severity: 'blocker',
+      subjectId: unit.unitId,
+      message: 'Unit is on guard duty with a security force and cannot deploy.',
     });
   }
 
@@ -285,7 +306,7 @@ export function selectUnitReadiness({
       message: `${repairTickets.length} repair ticket${
         repairTickets.length === 1 ? '' : 's'
       } remain queued for this unit.`,
-      actionLabel: 'Review repair detail',
+      actionLabel: 'Review Repair Detail',
       actionHref: repairDetailHref(baseCampaignHref, unit.unitId),
     });
   }

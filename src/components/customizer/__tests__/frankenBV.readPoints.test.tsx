@@ -24,6 +24,7 @@ import { PreviewTab } from '@/components/customizer/tabs/PreviewTab';
 import { useUnitEditorRoutingStats } from '@/components/customizer/UnitEditorWithRoutingStats';
 import { buildEditableMechProjectionInput } from '@/services/construction/editableMechProjection';
 import { initializeEquipment } from '@/services/printing/__tests__/catalogRecordSheets.helpers';
+import { draftBeforeFrameSlots } from '@/services/units/unitLoaderService/__tests__/criticalSlotSave.test-support';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { unitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { UnitStoreContext, createUnitStore } from '@/stores/unit/useUnitStore';
@@ -166,8 +167,8 @@ describe("Hunchback HBK-LGN-Pin 'Anastasia' after setTonnage(80)", () => {
     expect(config.battleValue).toBe(JAVA);
   });
 
-  it('refuses to keep old structure markers if donor tonnages were not synced', () => {
-    const state = edited().getState();
+  it("refuses to keep an older draft's structure markers if donor tonnages were not synced", () => {
+    const state = draftBeforeFrameSlots(edited().getState());
     const stale = openUnit(ANASTASIA).getState().frankenStructure;
     expect(() =>
       serializeCustomUnitState(

@@ -2,6 +2,8 @@
  * The orders that charge a PPC capacitor, switch a Blue Shield or vibroblade,
  * or turn a directional torso mount.
  */
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+
 import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
 import {
   GameEventType,
@@ -16,16 +18,25 @@ import {
 import {
   type IBlueShieldCheckedPayload,
   ammoDumpOrderId,
+  CREW_SWAP_ORDER_ID,
   RADICAL_HEAT_SINKS_ORDER_ID,
   vibrobladeOrderId,
   shieldOrderId,
   type ShieldMode,
 } from '@/types/gameplay/GameSessionStatusEvents';
+import { plural } from '@/utils/formatting/plural';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 
 import type { DiceRoller } from './diceTypes';
 import type { IOrderLog } from './orderLog';
 
+import { ammoFeedOrders } from './ammoFeedChoice';
+import { isCoolantPodBin } from './ammoTracking/state';
+import { armFlipOrders } from './armFlip';
 import { getLiveWeaponLegality } from './attackLegality';
+import { bloodStalkerOrders } from './bloodStalker';
+import { coolantPodOrders } from './coolantPods';
+import { crewSwapOrders } from './crewSeats';
 import { mountOrders } from './directionalTorsoMounts';
 import { createEventBase } from './gameEvents/base';
 import { createCriticalHitResolvedEvent } from './gameEvents/statusCritical';
@@ -45,9 +56,15 @@ import {
   workingVibroblade,
 } from './gameState/switchedEquipmentState';
 import {
+  ghostTargetOrders,
+  ghostTargetSwitchOrders,
+} from './ghostTargetOrders';
+import { ghostTargetOrder } from './ghostTargetState';
+import {
   radicalHeatSinksDamaged,
   radicalHeatSinkTarget,
 } from './radicalHeatSinks';
+import { litByOrder, searchlightOrders } from './searchlightOrders';
 import { armShields, shieldCapacity } from './shields';
 import { getUnitOperability } from './unitOperability';
 
@@ -62,6 +79,7 @@ const LOCATION_LABEL: Readonly<Record<string, string>> = {
   right_leg: 'Right Leg',
   TURRET: 'Turret',
   NOSE: 'Nose',
+  body: 'Body',
 };
 
 /** The weapons the unit has given a target this turn. */
@@ -122,9 +140,16 @@ function vibrobladeOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
         weaponId: vibrobladeOrderId(location),
         on,
         label: `Vibroblade ${on ? 'On' : 'Off'} (${LOCATION_LABEL[location]})`,
-        detail: on
-          ? `Hits for ${blade.damage} at once. Makes ${blade.heat} heat a turn while on.`
-          : 'Swings as a sword again.',
+        detail: `${LOCATION_LABEL[location]}. ${
+          on
+            ? `Hits for ${blade.damage} at once. Makes ${blade.heat} heat a turn while on.`
+            : 'Swings as a sword again.'
+        }`,
+        question: {
+          title: `Turn ${on ? 'On' : 'Off'} Vibroblade?`,
+          confirm: `Turn ${on ? 'On' : 'Off'}`,
+          harmless: true,
+        },
       },
     ];
   });
@@ -183,15 +208,25 @@ function shieldOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
   });
 }
 
-/** One order for each loaded bin of a 'Mech that is not already dumping. */
+/**
+ * One order for each loaded bin of a 'Mech or vehicle that is not already
+ * dumping.
+ */
 function ammoDumpOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
-  // The rear hit that sets a dumping bin off is played for 'Mechs only.
-  if (unit.combatState !== undefined) return [];
-  return Object.values(unit.ammoState ?? {}).flatMap(
+  // The rear hit that sets a dumping bin off is played for these two only.
+  const vehicle = unit.combatState?.kind === 'vehicle';
+  if (unit.combatState !== undefined && !vehicle) return [];
+  // MoveStep.java:3915-3930: no run or jump, which a vehicle calls flanking.
+  const limit = vehicle
+    ? 'no flanking or jumping, no fire from this bin, and a rear hit explodes it.'
+    : 'no running or jumping, no fire from this bin, and a rear torso hit explodes it.';
+  return Object.values(usableAmmo(unit) ?? {}).flatMap(
     (bin): IEquipmentOrder[] => {
-      // A one-shot round is part of its launcher.
+      // A one-shot round is part of its launcher, and a coolant pod is no
+      // ammunition bin (AmmoType.java:17210).
       if (
         bin.weaponId !== undefined ||
+        isCoolantPodBin(bin) ||
         bin.dump === 'dumping' ||
         bin.remainingRounds <= 0
       )
@@ -199,14 +234,14 @@ function ammoDumpOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
       const on = bin.dump === undefined;
       const location = LOCATION_LABEL[bin.location.toLowerCase()];
       const type = getWeaponData(bin.weaponType)?.name ?? bin.weaponType;
-      const name = `${type}, ${location ?? bin.location}, ${bin.remainingRounds} rounds`;
+      const name = `${type}, ${location ?? bin.location}, ${plural(bin.remainingRounds, 'round')}`;
       return [
         {
           weaponId: ammoDumpOrderId(bin.binId),
           on,
           label: `${on ? 'Dump Ammunition' : 'Keep Ammunition'} (${name})`,
           detail: on
-            ? 'Dumps through the next turn: no running or jumping, no fire from this bin, and a rear torso hit explodes it.'
+            ? `Dumps through the next turn: ${limit}`
             : 'Takes back the order to dump it.',
         },
       ];
@@ -233,6 +268,9 @@ function activationOrders(
     isActivationComplete(unit)
   )
     return [];
+  // Until that is settled nothing else is ordered.
+  const ghosts = ghostTargetOrders(log, unit);
+  if (ghosts.length > 0) return ghosts;
   const shield: IEquipmentOrder[] = [];
   if (
     unit.hasBlueShield &&
@@ -246,19 +284,30 @@ function activationOrders(
       detail: 'Takes effect next turn.',
     });
   }
-  // A mount turns when torsos twist: before the unit declares its fire.
-  const mounts =
+  // Mounts, arms and feeds are ordered in the weapon phase, before the fire
+  // they change.
+  const declared = declaredWeaponIds(log, unit.id);
+  const aiming =
     phase === GamePhase.WeaponAttack
-      ? mountOrders(unit, declaredWeaponIds(log, unit.id))
+      ? [
+          ...mountOrders(unit, declared),
+          ...armFlipOrders(unit, declared),
+          ...ammoFeedOrders(unit, declared),
+          ...bloodStalkerOrders(log, unit, declared),
+        ]
       : [];
   return [
+    ...searchlightOrders(log, unit),
+    ...ghostTargetSwitchOrders(log.currentState, unit),
     ...shield,
     ...radicalHeatSinkOrders(unit),
+    ...coolantPodOrders(unit),
     ...ammoDumpOrders(unit),
     ...shieldOrders(unit),
     ...capacitorOrders(log, unit),
     ...vibrobladeOrders(unit),
-    ...mounts,
+    ...crewSwapOrders(unit),
+    ...aiming,
   ];
 }
 
@@ -298,6 +347,7 @@ export function equipmentSwitchedEvent(
   );
   if (!allowed) return undefined;
   const { turn, phase } = log.currentState;
+  const litUnitIds = litByOrder(log, unitId, weaponId);
   return {
     ...createEventBase(
       log.id,
@@ -307,7 +357,17 @@ export function equipmentSwitchedEvent(
       phase,
       unitId,
     ),
-    payload: { unitId, on, ...(weaponId ? { weaponId } : {}) },
+    // Only the roll tells the other side of a ghost target, and nothing tells
+    // it of a swap of seats that is still to come (Crew.java:1883).
+    ...(ghostTargetOrder(weaponId) || weaponId === CREW_SWAP_ORDER_ID
+      ? { visibility: 'actor-only' as const }
+      : {}),
+    payload: {
+      unitId,
+      on,
+      ...(weaponId ? { weaponId } : {}),
+      ...(litUnitIds ? { litUnitIds } : {}),
+    },
   };
 }
 
@@ -367,12 +427,12 @@ export function chargedPpcLossEvent(
 }
 
 /** The session with a charged PPC lost to an attack roll of 2. */
-export function loseChargedPpcOnTwo(
-  session: IGameSession,
+export function loseChargedPpcOnTwo<Log extends ICombatLog>(
+  session: Log,
   unitId: string,
   weaponId: string,
   attackRoll: number,
-): IGameSession {
+): Log {
   const event = chargedPpcLossEvent(session, unitId, weaponId, attackRoll);
   return event ? appendEvent(session, event) : session;
 }

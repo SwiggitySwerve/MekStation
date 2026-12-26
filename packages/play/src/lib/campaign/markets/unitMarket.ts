@@ -1,15 +1,14 @@
 /**
- * Unit Market - monthly 'Mech and vehicle offers and buying one.
+ * Unit Market - monthly unit offers and buying one.
  *
- * Which markets sell them, how many and at what price follow MekHQ e7adc2c6f
+ * `unitMarketSellers` lists who sells what and in which order. Which markets
+ * sell, how many and at what price follow MekHQ e7adc2c6f
  * AtBMonthlyUnitMarket.java:88-345 and UnitMarketType.java:142-183, and how the
- * black market cheats a buyer follows UnitMarketPane.java:501-518. Neither
- * factory market sells: one needs a company rating (AtBMonthlyUnitMarket.java:246)
- * and the Clan one needs to know which Clan the company is (286-288); the game
- * records neither. Nor does the civilian market: it sells support vehicles, which
- * have no price. The employer's roll draws from its
- * own unit table and the salvage roll from the enemy's, where the game has one; no
- * table names vehicles, so those come from the general list.
+ * black market cheats a buyer follows UnitMarketPane.java:501-518. DropShips and JumpShips, which MekHQ also offers (142, 145),
+ * are not listed. The
+ * employer's roll draws from its own unit table and the salvage roll from the
+ * enemy's, where the game has one; no table names vehicles, aircraft or
+ * troops, so those come from the general list.
  *
  * The quality of an offer is `offerQuality`; the price does not depend on it.
  * With standing changing the unit market, the employer's regard adds to the
@@ -27,9 +26,11 @@ import type { IUnitMarketOffer } from '@/types/campaign/markets/marketTypes';
 import type { PartQuality } from '@/types/campaign/quality/PartQuality';
 
 import { selectUnitFromRAT } from '@/constants/scenario/rats';
-import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import { ownUnitTable } from '@/lib/campaign/factionUnitTables';
-import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
+import {
+  createKeyedRandom,
+  type RandomFn,
+} from '@/lib/campaign/utils/campaignRng';
 import { unitPriceTech } from '@/lib/finances/equipmentPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { groupMayBuy, statedMultiplier } from '@/lib/finances/priceSettings';
@@ -46,7 +47,9 @@ import { unitPriceGroup } from '@/types/campaign/options/priceGroups';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 import { itemAt } from '@/utils/indexed';
 
-import { getUnitMarketStandingModifier } from './marketStandingIntegration';
+import type { IContractCrew } from '../contracts/contractBase';
+
+import { roll1d6, roll2d6 } from '../utils/campaignDice';
 import {
   boughtUnitId,
   marketFundsRefusal,
@@ -63,18 +66,8 @@ import {
   UNIT_MARKET_DESIGNS,
   type IUnitMarketDesign,
 } from './unitMarketDesigns';
+import { unitMarketRolls } from './unitMarketSellers';
 import { offerQuality } from './unitQuality';
-
-// =============================================================================
-// Types
-// =============================================================================
-
-/** Random number generator function type. Returns a number in [0, 1). */
-export type RandomFn = () => number;
-
-// =============================================================================
-// Constants
-// =============================================================================
 
 /** Price modifier lookup table: 2d6 roll -> modifier value. */
 const PRICE_MODIFIER_TABLE: ReadonlyArray<{
@@ -100,11 +93,7 @@ const BASE_PRICE_PERCENT = 100;
  * Only a Clan company is offered Clan units before this day (MekHQ e7adc2c6f
  * AbstractUnitMarket.java:227-230, MHQConstants.java:600).
  */
-const BATTLE_OF_TUKAYYID = Date.UTC(3052, 4, 21);
-
-// =============================================================================
-// Core Functions
-// =============================================================================
+export const BATTLE_OF_TUKAYYID = Date.UTC(3052, 4, 21);
 
 /**
  * Calculate the number of items available for a given rarity.
@@ -118,7 +107,7 @@ export function calculateItemCount(
   random: RandomFn,
   modifier = 0,
 ): number {
-  const d6roll = Math.floor(random() * 6) + 1;
+  const d6roll = roll1d6(random);
   return Math.max(0, d6roll + RARITY_VALUES[rarity] + modifier - 3);
 }
 
@@ -132,9 +121,7 @@ export function calculatePricePercent(
   random: RandomFn,
   marketModifier = 0,
 ): number {
-  const d1 = Math.floor(random() * 6) + 1;
-  const d2 = Math.floor(random() * 6) + 1;
-  const roll = d1 + d2;
+  const roll = roll2d6(random);
 
   let modifier = 0;
   for (const entry of PRICE_MODIFIER_TABLE) {
@@ -173,68 +160,6 @@ export function getEndOfMonth(date: Date): string {
   return itemAt(lastDay.toISOString().split('T'), 0);
 }
 
-interface IUnitMarketSource {
-  readonly marketType: UnitMarketType;
-  readonly rarity: UnitMarketRarity;
-  /** How common vehicles are where these 'Mechs are sold. */
-  readonly vehicles: UnitMarketRarity;
-  readonly priceModifier: number;
-  /** The faction whose units these are, for an employer or salvage roll. */
-  readonly faction?: string;
-  /** Added to the counts for the employer's regard. */
-  readonly standing?: number;
-}
-
-/**
- * The black market, which sells to every company that is not Clan
- * (AtBMonthlyUnitMarket.java:317-344). MekHQ draws from the table of a faction
- * of the current system; this draws from the general list.
- */
-const BLACK_MARKET: IUnitMarketSource = {
-  marketType: UnitMarketType.BLACK_MARKET,
-  rarity: UnitMarketRarity.VERY_RARE,
-  vehicles: UnitMarketRarity.RARE,
-  priceModifier: -8,
-};
-
-/** The markets that sell units to this campaign, apart from the black market. */
-function unitMarketSources(campaign: ICampaign): readonly IUnitMarketSource[] {
-  const sources: IUnitMarketSource[] = [
-    {
-      marketType: UnitMarketType.OPEN,
-      rarity: UnitMarketRarity.UNCOMMON,
-      vehicles: UnitMarketRarity.VERY_COMMON,
-      priceModifier: 1,
-    },
-  ];
-  // Per contract: the employer's own units, then what it salvaged from the
-  // enemy (AtBMonthlyUnitMarket.java:150-210, which rolls for one contract).
-  for (const { employerId, targetId } of selectActiveContracts(campaign)) {
-    const standing = getUnitMarketStandingModifier(campaign, employerId);
-    for (const [faction, priceModifier, vehicles] of [
-      [employerId, -1, UnitMarketRarity.COMMON],
-      [targetId, 2, UnitMarketRarity.UNCOMMON],
-    ] as const)
-      sources.push({
-        marketType: UnitMarketType.EMPLOYER,
-        rarity: UnitMarketRarity.RARE,
-        vehicles,
-        priceModifier,
-        faction,
-        standing,
-      });
-  }
-  if (campaign.campaignType !== CampaignType.CLAN) {
-    sources.push({
-      marketType: UnitMarketType.MERCENARY,
-      rarity: UnitMarketRarity.UNCOMMON,
-      vehicles: UnitMarketRarity.VERY_COMMON,
-      priceModifier: campaign.campaignType === CampaignType.MERCENARY ? -1 : 1,
-    });
-  }
-  return sources;
-}
-
 /**
  * A draw of one design for a roll: by the weights of the faction's own table,
  * else evenly from the general list of the company's technology. Both sell a
@@ -246,7 +171,7 @@ function unitMarketSources(campaign: ICampaign): readonly IUnitMarketSource[] {
  */
 function designDraw(
   campaign: ICampaign,
-  vehicles: boolean,
+  kind: IUnitMarketDesign['kind'],
   faction: string | undefined,
   random: RandomFn,
 ): (() => IUnitMarketDesign | undefined) | undefined {
@@ -262,7 +187,7 @@ function designDraw(
   const year = campaign.currentDate.getUTCFullYear();
   const built = new Map(
     UNIT_MARKET_DESIGNS.filter(
-      (one) => one.year <= year && !!one.vehicle === vehicles,
+      (one) => one.year <= year && one.kind === kind,
     ).map((one) => [one.id, one] as const),
   );
   const table = faction ? ownUnitTable(faction, year) : undefined;
@@ -300,46 +225,33 @@ function newOfferPrice(
 
 /**
  * The offers of one month. Ids come from the campaign's day, so the same day
- * run again makes the same offers.
+ * run again makes the same offers. Without `crew`, the company's people, no
+ * factory sells to a company that is not Clan.
  */
 export function generateUnitOffers(
   campaign: ICampaign,
   random: RandomFn,
+  crew?: IContractCrew,
 ): IUnitMarketOffer[] {
   const day = campaign.currentDate.toISOString().slice(0, 10);
   const expirationDate = getEndOfMonth(campaign.currentDate);
   const offers: IUnitMarketOffer[] = [];
-  const sources = unitMarketSources(campaign);
-  const mechsThenVehicles = (sellers: readonly IUnitMarketSource[]) => [
-    ...sellers.map((one) => ({ ...one, isVehicle: false })),
-    ...sellers.map((one) => ({
-      ...one,
-      rarity: one.vehicles,
-      isVehicle: true,
-    })),
-  ];
   // Counts every unit rolled, a dropped design too.
   let rolled = 0;
-  // Vehicles roll after every 'Mech, so they change no 'Mech offer, and the
-  // black market rolls after everything else, so it changes no other offer.
   for (const {
     marketType,
     rarity,
     priceModifier,
     faction,
     standing = 0,
-    isVehicle,
-  } of [
-    ...mechsThenVehicles(sources),
-    ...mechsThenVehicles(
-      campaign.campaignType === CampaignType.CLAN ? [] : [BLACK_MARKET],
-    ),
-  ]) {
-    const draw = designDraw(campaign, isVehicle, faction, random);
+    kind,
+    dice,
+  } of unitMarketRolls(campaign, day, random, crew)) {
+    const draw = designDraw(campaign, kind, faction, dice);
     if (!draw) continue;
     const count = calculateItemCount(
       rarity,
-      random,
+      dice,
       (campaign.options.unitMarketRarityModifier ?? 0) + standing,
     );
     // A roll of one counts as none (AtBMonthlyUnitMarket.java:390).
@@ -347,8 +259,8 @@ export function generateUnitOffers(
     for (let i = 0; i < count; i++) {
       const drawn = draw();
       // Rolled for a dropped design too, so later offers keep their dice.
-      const quality = getMarketTypeQuality(marketType, random);
-      const pricePercent = calculatePricePercent(random, priceModifier);
+      const quality = getMarketTypeQuality(marketType, dice);
+      const pricePercent = calculatePricePercent(dice, priceModifier);
       const rollKey = `${day}-${rolled++}`;
       if (!drawn) continue;
       const id = `umo-${campaign.id}-${day}-${offers.length}`;
@@ -385,7 +297,7 @@ export function unitOfferPrice(
  * for units (MekHQ e7adc2c6f ForceQuartermaster.java:703).
  */
 export function unitOfferCharge(
-  { options }: Pick<ICampaign, 'options'>,
+  { options }: { readonly options: Pick<ICampaign['options'], 'payForUnits'> },
   offer: Pick<IUnitMarketOffer, 'baseCost' | 'pricePercent'>,
 ): number {
   return options.payForUnits === false ? 0 : unitOfferPrice(offer);
@@ -404,7 +316,7 @@ function swindleLoss(
   price: number,
 ): number | undefined {
   const random = createKeyedRandom(campaign, `unit-swindle:${offerId}`);
-  const die = Math.floor(random() * 6) + 1;
+  const die = roll1d6(random);
   return die < 3 ? Math.round(price / die) : undefined;
 }
 

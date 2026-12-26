@@ -425,7 +425,9 @@ const statementConfigurers: readonly StatementConfigurer[] = [
   },
   {
     matches: (sql) =>
-      sql.includes('SELECT * FROM vault_folder_items WHERE folder_id = ?'),
+      sql.includes(
+        'SELECT * FROM vault_folder_items WHERE folder_id = ? ORDER BY assigned_at DESC',
+      ),
     configure: configureSelectFolderItemsStatement,
   },
   {

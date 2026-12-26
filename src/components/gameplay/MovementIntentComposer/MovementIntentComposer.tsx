@@ -23,10 +23,13 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { IMovementIntentState, PostureActionType } from '@/types/gameplay';
 
 import {
+  intentToMovementDeclaration,
+  isProneTurnItem,
   selectBudgetOptions,
   selectLedgerTotalMp,
   selectLedgerTotalMpForMode,
   selectSameHexTurn,
+  turnsWhileProne,
 } from '@/lib/battle-session/planning/movementIntent';
 import {
   useGameplaySelector,
@@ -41,6 +44,7 @@ import {
 
 import type { IMovementComposerContext } from './composer.types';
 
+import { CargoOrders } from '../CargoOrders';
 import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
 import { MapMenuOrders } from '../compactBattle/MapMenu';
 import {
@@ -52,8 +56,9 @@ import { ShakeOffSwarmOrder } from '../ShakeOffSwarmOrder';
 import { BudgetResolver } from './BudgetResolver';
 import { buildCostLedgerRows, CostLedger } from './CostLedger';
 import { movementDecision, type ComposerNextStep } from './movementDecision';
-import { PosturePalette } from './PosturePalette';
+import { posturePrice, PosturePalette } from './PosturePalette';
 import { buildPosturePaletteEntries } from './posturePaletteSource';
+import { StandAgain } from './StandAgain';
 
 function lockInHint(
   step: ComposerNextStep,
@@ -93,6 +98,29 @@ interface IDeclinedLockIn {
 const IMPLICIT_HULL_DOWN_EXIT_ROW = {
   id: 'implicit-hull-down-exit',
   label: 'Exit Hull Down',
+} as const;
+
+/** A unit that stays prone pays no stand: only MP it used before a fall. */
+const USED_BEFORE_FALL_ROW = {
+  id: 'used-before-fall',
+  label: 'Used Before Fall',
+} as const;
+
+/** A vehicle moving on after a sideslip: the MP its move had used. */
+const USED_BEFORE_SIDESLIP_ROW = {
+  id: 'used-before-sideslip',
+  label: 'Used Before Sideslip',
+} as const;
+
+/** A unit still up after a mine: the MP its move had used. */
+const USED_BEFORE_MINE_ROW = {
+  id: 'used-before-mine',
+  label: 'Used Over The Mine',
+} as const;
+
+const USED_BEFORE_FIND_ROW = {
+  id: 'used-before-find',
+  label: 'Used Finding Mines',
 } as const;
 
 const IMPLICIT_STAND_UP_ROW = {
@@ -221,12 +249,34 @@ export function MovementIntentComposer({
     [capability, context.commandContext, bestRemainingMp],
   );
 
-  const implicitStandingRow =
-    unit?.hullDown && !unit.prone
+  // Whoever gets on or off does so where the draft ends, or here.
+  const cargoMode =
+    effectivePendingMode ?? affordableBudgets[0]?.mode ?? MovementType.Walk;
+  const cargoEnd =
+    unit &&
+    intentToMovementDeclaration(
+      movementIntent,
+      cargoMode,
+      unit.position,
+      unit.facing,
+    )?.destination;
+
+  const stayingProne = turnsWhileProne(movementIntent);
+  const implicitStandingRow = stayingProne
+    ? USED_BEFORE_FALL_ROW
+    : unit?.hullDown && !unit.prone
       ? IMPLICIT_HULL_DOWN_EXIT_ROW
       : unit?.prone
         ? IMPLICIT_STAND_UP_ROW
-        : undefined;
+        : !unit?.movingOnAfterFall
+          ? undefined
+          : unit.movingOnAfterFall.mine
+            ? USED_BEFORE_MINE_ROW
+            : unit.movingOnAfterFall.probe
+              ? USED_BEFORE_FIND_ROW
+              : unit.combatState?.kind === 'vehicle'
+                ? USED_BEFORE_SIDESLIP_ROW
+                : USED_BEFORE_FALL_ROW;
 
   const ledgerRows = useMemo(
     () =>
@@ -242,8 +292,12 @@ export function MovementIntentComposer({
   const handleAddPosture = useCallback(
     (action: PostureActionType, mpCost: number) => {
       addPostureAction(action, mpCost);
+      // Its next step is the facing to turn to.
+      if (action === 'TURN_PRONE' && !surface?.turning) {
+        surface?.toggleTurning?.();
+      }
     },
-    [addPostureAction],
+    [addPostureAction, surface],
   );
 
   // The picked mode may be one a backward walk does not have.
@@ -340,6 +394,21 @@ export function MovementIntentComposer({
 
   const onBackward =
     capability && canWalkBackwards(capability) ? handleBackward : undefined;
+  const cargoOrders = session && unit && (
+    <CargoOrders
+      session={session}
+      unitId={unit.id}
+      to={cargoEnd ?? unit.position}
+      driveMp={ledgerTotalMp}
+      capabilityOf={(id) => context.capabilityOf?.(id) ?? null}
+      commandedBy={context.commandedBy}
+      disabled={blocked || overEveryBudget}
+      onOrder={(cargo) =>
+        commitComposedMovement(movementIntent, cargoMode, { cargo })
+      }
+    />
+  );
+
   return (
     // Compact dock row: posture | cost | mode + Lock In. The dock is
     // PRIMARY-ACTION chrome, not FOCUS, so the row targets ~120-155px at
@@ -373,16 +442,33 @@ export function MovementIntentComposer({
             .map((entry) => ({
               id: `posture.${entry.action}`,
               label: entry.label,
-              detail: `${entry.mpCost} MP`,
+              detail: posturePrice(entry),
               run: () => handleAddPosture(entry.action, entry.mpCost),
             })),
         ]}
       />
+      {movementIntent.items.length === 0 && (
+        <StandAgain
+          context={context}
+          entries={postureEntries}
+          onAddPosture={handleAddPosture}
+        />
+      )}
+      {/* The board shows these with the order sheet closed too. */}
+      {surface && cargoOrders}
       <BattleOutlet into="posture">
         <div className="min-w-0 lg:pr-4">
           <PosturePalette
             entries={postureEntries}
             onAddPosture={handleAddPosture}
+            onDropProneTurn={
+              stayingProne
+                ? () =>
+                    removeIntentItem(
+                      movementIntent.items.findIndex(isProneTurnItem),
+                    )
+                : undefined
+            }
             backward={movementIntent.backward === true}
             onBackward={onBackward}
           />
@@ -399,6 +485,7 @@ export function MovementIntentComposer({
               })
             }
           />
+          {!surface && cargoOrders}
         </div>
       </BattleOutlet>
       <BattleOutlet into="ledger">
@@ -421,10 +508,11 @@ export function MovementIntentComposer({
           finalFacing={context.finalFacing}
           lockBlocked={overEveryBudget}
           stationaryLockIn={stationaryLockIn}
-          hint={lockInHint(
-            nextStep,
-            Boolean(selectSameHexTurn(movementIntent)),
-          )}
+          hint={
+            stayingProne && !selectSameHexTurn(movementIntent)
+              ? 'Pick a new facing to turn while prone.'
+              : lockInHint(nextStep, Boolean(selectSameHexTurn(movementIntent)))
+          }
           feedback={showDeclinedFeedback ? DECLINED_LOCK_IN_FEEDBACK : null}
           onPickMode={handlePickMode}
           onLockIn={handleLockIn}

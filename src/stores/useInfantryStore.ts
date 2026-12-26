@@ -8,6 +8,7 @@ import { createContext, useContext } from 'react';
 import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { DRAFT_PREFIX } from '@/services/persistence/customizerDraftKeys';
 import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
 import {
   InfantryMotive,
@@ -18,6 +19,11 @@ import {
   InfantryState,
   InfantryStore,
   CreateInfantryOptions,
+  createDefaultInfantryState,
+  infantryStateBVForDisplay,
+  normalizeInfantryState,
+} from '@/unit-editor/infantryState';
+import {
   buildInfantryAntiMechPatch,
   buildInfantryArmorKitPatch,
   buildInfantryAugmentedPatch,
@@ -26,17 +32,16 @@ import {
   buildInfantryMotionTypePatch,
   buildInfantryMotivePatch,
   buildInfantrySpecializationPatch,
-  createDefaultInfantryState,
-  infantryStateBVForDisplay,
-  normalizeInfantryState,
-} from '@/unit-editor/infantryState';
+} from '@/unit-editor/infantryStatePatches';
 import {
   pickPersistedInfantryState,
   withUnitLibraryReceipt,
 } from '@/unit-editor/unitDraftPersistence';
 import { createUnitIdentityActions } from '@/unit-editor/unitStoreIdentityActions';
 import { normalizeInfantryFieldGun } from '@/utils/construction/infantry';
+import { maxFieldGunRounds } from '@/utils/construction/infantry/fieldGuns';
 import { removeMountedInstallationRow } from '@/utils/construction/infantry/infantrySourceMounts';
+import { createSmallUnitQuirkActions } from '@/utils/serialization/smallUnitQuirks';
 
 // Re-export types for convenience
 export type { InfantryStore } from '@/unit-editor/infantryState';
@@ -97,6 +102,7 @@ export function createInfantryStore(
           // =================================================================
 
           ...createUnitIdentityActions<InfantryStore>(set),
+          ...createSmallUnitQuirkActions<InfantryStore>(set),
 
           // =================================================================
           // Classification Actions
@@ -188,7 +194,15 @@ export function createInfantryStore(
             setWithBV((state) => {
               if (idx < 0 || idx >= state.fieldGuns.length) return {};
               const updated = state.fieldGuns.map((g, i) =>
-                i === idx ? { ...g, ammoRounds: Math.max(0, rounds) } : g,
+                i === idx
+                  ? {
+                      ...g,
+                      ammoRounds: Math.min(
+                        Math.max(0, Math.floor(rounds)),
+                        maxFieldGunRounds(g.weaponId),
+                      ),
+                    }
+                  : g,
               );
               return {
                 fieldGuns: updated,
@@ -315,13 +329,6 @@ export function createInfantryStore(
               };
             }),
 
-          clearFieldGuns: () =>
-            setWithBV({
-              fieldGuns: [],
-              isModified: true,
-              lastModifiedAt: Date.now(),
-            }),
-
           // =================================================================
           // Metadata Actions
           // =================================================================
@@ -334,7 +341,7 @@ export function createInfantryStore(
         };
       },
       createUnitStorePersistOptions(
-        `megamek-infantry-${initialState.id}`,
+        `${DRAFT_PREFIX.infantry}-${initialState.id}`,
         withUnitLibraryReceipt((state: InfantryStore) =>
           pickPersistedInfantryState(state),
         ),
@@ -377,19 +384,4 @@ export function useInfantryStore<T>(selector: (state: InfantryStore) => T): T {
   }
 
   return useStore(store, selector);
-}
-
-/**
- * Hook to get the entire Infantry store API
- */
-export function useInfantryStoreApi(): StoreApi<InfantryStore> {
-  const store = useContext(InfantryStoreContext);
-
-  if (!store) {
-    throw new Error(
-      'useInfantryStoreApi must be used within an InfantryStoreProvider.',
-    );
-  }
-
-  return store;
 }

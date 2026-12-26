@@ -4,9 +4,11 @@ import { AcquisitionsPanel } from '@/components/campaign/command/AcquisitionsPan
 import { PartsStoresPanel } from '@/components/campaign/command/PartsStoresPanel';
 import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { useStarMap } from '@/components/campaign/useStarMap';
-import { shownArrival } from '@/lib/campaign/acquisition/heldDeliveries';
+import { deliveryEstimate } from '@/lib/campaign/acquisition/deliveryEstimate';
+import { ordersAsShown } from '@/lib/campaign/acquisition/heldDeliveries';
 import { orderableParts } from '@/lib/campaign/acquisition/orderableParts';
 import { searchOdds } from '@/lib/campaign/acquisition/searchOdds';
+import { nextSearchDate } from '@/lib/campaign/acquisition/shoppingList';
 import {
   companyPartPrice,
   repairSupportShare,
@@ -17,12 +19,14 @@ import {
   partSaleRefusal,
   storedParts,
 } from '@/lib/campaign/markets/partSale';
+import { daysAwaitPilotVault } from '@/lib/campaign/processors/pilotVaultReadiness';
+import { orderRating } from '@/lib/campaign/repair/orderedKind';
 import { orderRefund } from '@/lib/campaign/repair/orderPayment';
 import { partsNeeded } from '@/lib/campaign/repair/partsNeeded';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
-  renderCampaignCommandFeedback,
+  CampaignCommandBody,
   renderPendingCampaignPage,
   useCampaignLoadStatus,
   useCampaignPageShell,
@@ -32,7 +36,9 @@ import {
   removeAcquisitionRequest,
   type IAddAcquisitionRequestParams,
 } from '@/stores/campaign/campaignCommandActions';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { sellParts } from '@/stores/campaign/partSaleActions';
+import { saveTrade } from '@/stores/campaign/saveTrade';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
 const ACQUISITIONS_LOADING = {
@@ -43,7 +49,6 @@ const ACQUISITIONS_LOADING = {
 export default function AcquisitionsPage(): React.ReactElement {
   const shell = useCampaignPageShell('Acquisitions');
   const loadStatus = useCampaignLoadStatus();
-  const [, setActionTick] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
   const isAdvancing = useDayAdvanceInFlight();
   const dayWarnings = useDayWarningGate();
@@ -73,72 +78,66 @@ export default function AcquisitionsPage(): React.ReactElement {
     title: 'Acquisitions',
     subtitle: 'Order parts and see when they arrive.',
     currentPage: 'acquisitions',
+    coopRouteId: 'acquisitions',
   } as const;
 
-  const handleAddRequest = (params: IAddAcquisitionRequestParams): void => {
+  const handleAddRequest = async (
+    params: IAddAcquisitionRequestParams,
+  ): Promise<void> => {
     setActionError(null);
-    const result = addAcquisitionRequest(params);
+    const result = await saveTrade(() => addAcquisitionRequest(params));
     if (!result.applied) {
       setActionError(result.reason ?? 'The acquisition request was rejected.');
       return;
     }
-    setActionTick((tick) => tick + 1);
   };
 
-  const handleRemoveRequest = (requestId: string): void => {
+  const handleRemoveRequest = async (requestId: string): Promise<void> => {
     setActionError(null);
-    const result = removeAcquisitionRequest(requestId);
+    const result = await saveTrade(() => removeAcquisitionRequest(requestId));
     if (!result.applied) {
       setActionError(
         result.reason ?? 'The acquisition request was not removed.',
       );
       return;
     }
-    setActionTick((tick) => tick + 1);
   };
 
-  const handleSell = (partId: string, quantity: number): void => {
-    const result = sellParts(partId, quantity);
+  const handleSell = async (
+    partId: string,
+    quantity: number,
+  ): Promise<void> => {
+    const result = await sellParts(partId, quantity);
     setActionError(
       result.applied ? null : (result.reason ?? 'The parts were not sold.'),
     );
-    setActionTick((tick) => tick + 1);
   };
 
   // A co-op advance answers with a Promise, which is truthy whether or not the
   // day was saved: await it, then judge the report.
-  const handleAdvanceDay = async (): Promise<void> => {
+  const handleAdvanceDay = async (withoutPilots: boolean): Promise<boolean> => {
     setActionError(null);
-    const report = await shell.store.getState().advanceDay();
-    if (!report) {
+    const report = await shell.store.getState().advanceDay(withoutPilots);
+    // Pilots that did not load have their own question.
+    if (!report && !daysAwaitPilotVault(campaign, campaignDayStores))
       setActionError('The acquisition processor could not advance the day.');
-      return;
-    }
-    setActionTick((tick) => tick + 1);
+    return report !== null;
   };
-
-  const feedback = renderCampaignCommandFeedback({
-    actionError,
-    campaignId: campaign.id,
-    loadStatus,
-    onClearActionError: () => setActionError(null),
-  });
 
   return (
     <CampaignPageFrameFromShell shell={shell} frame={frame}>
-      {feedback ?? (
+      <CampaignCommandBody
+        actionError={actionError}
+        campaignId={campaign.id}
+        loadStatus={loadStatus}
+        onClearActionError={() => setActionError(null)}
+      >
         <AcquisitionsPanel
           parts={parts}
-          shoppingList={{
-            items: shoppingList.items.map((item) =>
-              item.status === 'in_transit' && item.deliveryDate
-                ? {
-                    ...item,
-                    deliveryDate: shownArrival(campaign, item.deliveryDate),
-                  }
-                : item,
-            ),
-          }}
+          availabilityOf={(partId) =>
+            orderRating(campaign, partId).availability
+          }
+          shoppingList={ordersAsShown(campaign)}
           partsInventory={partsInventory}
           repairNeeds={partsNeeded(
             campaign.repairQueue,
@@ -155,16 +154,25 @@ export default function AcquisitionsPage(): React.ReactElement {
           funds={campaign.finances.balance.amount}
           refundOf={(paid) => orderRefund(campaign, paid)}
           odds={odds}
-          onAddRequest={handleAddRequest}
-          onRemoveRequest={handleRemoveRequest}
-          onAdvanceDay={() =>
-            dayWarnings.guard(1, () => void handleAdvanceDay())
-          }
+          onAddRequest={(params) => void handleAddRequest(params)}
+          onRemoveRequest={(id) => void handleRemoveRequest(id)}
+          onAdvanceDay={() => dayWarnings.guard(1, handleAdvanceDay)}
           isAdvancing={isAdvancing}
-          actionError={actionError}
+          arrivalOf={
+            canRate
+              ? (availability) => deliveryEstimate(campaign, availability)
+              : undefined
+          }
+          nextSearchOf={(request) =>
+            campaign.options.useAcquisitionSystem
+              ? nextSearchDate(
+                  request,
+                  campaign.currentDate,
+                  campaign.options.partSearchWaitDays,
+                )
+              : undefined
+          }
         />
-      )}
-      {!feedback && (
         <PartsStoresPanel
           parts={storedParts(campaign)}
           priceOf={(partId, quantity) =>
@@ -173,9 +181,9 @@ export default function AcquisitionsPage(): React.ReactElement {
           refusalFor={(partId, quantity) =>
             partSaleRefusal(campaign, partId, quantity, isAdvancing)
           }
-          onSell={handleSell}
+          onSell={(partId, quantity) => void handleSell(partId, quantity)}
         />
-      )}
+      </CampaignCommandBody>
       {dayWarnings.dialog}
     </CampaignPageFrameFromShell>
   );

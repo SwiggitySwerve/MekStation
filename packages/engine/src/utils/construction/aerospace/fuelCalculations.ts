@@ -14,9 +14,7 @@ import {
   AerospaceSubType,
 } from '../../../types/unit/AerospaceInterfaces';
 
-// ============================================================================
 // Fuel Minimums by Sub-Type
-// ============================================================================
 
 /**
  * Minimum fuel tonnage required per aerospace sub-type.
@@ -28,9 +26,7 @@ export const FUEL_MINIMUM_TONS: Record<AerospaceSubType, number> = {
   [AerospaceSubType.SMALL_CRAFT]: 20,
 };
 
-// ============================================================================
 // Fuel Points Per Ton by Engine Type
-// ============================================================================
 
 /**
  * Fuel points generated per ton of fuel by engine type.
@@ -45,16 +41,7 @@ export const FUEL_POINTS_PER_TON: Record<AerospaceEngineType, number> = {
   [AerospaceEngineType.FUEL_CELL]: 60,
 };
 
-/**
- * Thrust points burned per thrust point used per turn.
- * Stored for future combat use (add-aerospace-combat-behavior).
- * Per TechManual: 1 thrust point costs 1 fuel point per hex of thrust applied.
- */
-export const FUEL_BURN_PER_THRUST_POINT = 1;
-
-// ============================================================================
 // Calculation Functions
-// ============================================================================
 
 /**
  * Compute total fuel points from fuel tonnage and engine type.
@@ -85,9 +72,7 @@ export function minFuelTons(subType: AerospaceSubType): number {
   return FUEL_MINIMUM_TONS[subType];
 }
 
-// ============================================================================
 // Pinned MegaMek Source Fuel Mass (48fcb2f64)
-// ============================================================================
 
 type AerospaceFuelContext =
   | { readonly family: 'aerospaceFighter' | 'conventionalFighter' }

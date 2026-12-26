@@ -19,15 +19,27 @@ import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IMission } from '@/types/campaign/Mission';
 import type { IForce } from '@/types/force';
 
+import {
+  loadAircraftForces,
+  loadRatedForces,
+  loadVehicleForces,
+} from '@/constants/scenario/rats/factionForces';
+import { soloFormationFor } from '@/lib/campaign/battle/soloDeploymentCapacity';
+import {
+  type BattleAir,
+  designAirRefusal,
+} from '@/lib/campaign/readiness/airReadiness';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
-import { ForceType, getForceTypeName } from '@/types/force';
-import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
+import { type ForceType, getForceTypeName } from '@/types/force';
 
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
-import { selectBattleOpponents } from './battleOpponents';
-import { battleSetup, formatScenarioType } from './buildEncounterFromScenario';
+import { enemyEquipmentOf, selectBattleOpponents } from './battleOpponents';
+import { battleSetup, missionMapRadius } from './buildEncounterFromScenario';
+import { bringsAirSupport, missionOptionalRules } from './enemyAirSupport';
+import { enemyLancesOf } from './enemyLances';
 import {
   type ApiFailurePayload,
   apiJsonHeaders,
@@ -53,19 +65,25 @@ interface EncounterApiResponse extends ApiFailurePayload {
 export async function createAssignedForceWithUnits({
   campaignId,
   name,
-  forceType = ForceType.Lance,
   units,
+  forceType = soloFormationFor(units.length),
   fetchImpl,
   onCreated,
 }: {
   readonly campaignId?: string;
   readonly name: string;
+  /** The smallest usual formation with a place for every unit, unless named. */
   readonly forceType?: ForceType;
   readonly units: readonly AssignedForceUnit[];
   readonly fetchImpl: FetchImpl;
   /** Told the force's id before its units are assigned. */
   readonly onCreated?: (forceId: string) => void;
-}): Promise<string> {
+}): Promise<{
+  readonly forceId: string;
+  /** The turn each late unit arrives, by its slot. */
+  readonly arrivals: Readonly<Record<string, number>>;
+}> {
+  if (!forceType) throw new Error('Too many units for one formation');
   const createResponse = await fetchImpl('/api/forces', {
     method: 'POST',
     headers: apiJsonHeaders(),
@@ -93,7 +111,8 @@ export async function createAssignedForceWithUnits({
     );
   }
 
-  for (let index = 0; index < units.length; index += 1) {
+  const arrivals: Record<string, number> = {};
+  for (const [index, unit] of units.entries()) {
     const assignmentId = assignmentSlots[index]?.id;
     if (!assignmentId) {
       throw new Error(
@@ -101,10 +120,6 @@ export async function createAssignedForceWithUnits({
       );
     }
 
-    const unit = units[index];
-    if (!unit) {
-      throw new Error(`Missing unit payload for assignment slot ${index + 1}`);
-    }
     const assignResponse = await fetchImpl(
       `/api/forces/assignments/${encodeURIComponent(assignmentId)}`,
       {
@@ -123,34 +138,37 @@ export async function createAssignedForceWithUnits({
       'Failed to assign unit to force',
     );
     assertOperationSuccess(assigned, 'Failed to assign unit to force');
+    if (unit.arrivesOnTurn) arrivals[assignmentId] = unit.arrivesOnTurn;
   }
 
-  return forceId;
+  return { forceId, arrivals };
 }
 
 export async function createConfiguredEncounter({
   campaign,
   mission,
-  missionId,
+  name,
   battle,
+  playerUnits,
+  arrivals,
   fetchImpl,
 }: {
   readonly campaign: CampaignMissionSource;
   readonly mission: IMission | undefined;
-  readonly missionId: string;
+  readonly name: string;
   readonly battle?: IContractBattle;
+  /** How many units the player sends; a large force gets a larger map. */
+  readonly playerUnits: number;
+  /** The player's late units (`IMapConfiguration.arrivals`). */
+  readonly arrivals: Readonly<Record<string, number>>;
   readonly fetchImpl: FetchImpl;
 }): Promise<string> {
   const createResponse = await fetchImpl('/api/encounters', {
     method: 'POST',
     headers: apiJsonHeaders(),
     body: JSON.stringify({
-      name: battle
-        ? `${mission?.name}: ${formatScenarioType(battle.scenarioType)}`
-        : (mission?.name ?? `Campaign Mission ${missionId}`),
-      description:
-        mission?.description ??
-        `Campaign mission ${missionId} for ${campaign.name}.`,
+      name,
+      description: mission?.description ?? `A battle of ${campaign.name}.`,
     }),
   });
   const created = await readApiJson<EncounterApiResponse>(
@@ -164,22 +182,27 @@ export async function createConfiguredEncounter({
     throw new Error('Encounter creation did not return an encounter id');
   }
 
+  const { mapConfig, victoryConditions } = battle
+    ? battleSetup(battle, playerUnits)
+    : {
+        mapConfig: {
+          radius: missionMapRadius(playerUnits),
+          terrain: TerrainPreset.Clear,
+          playerDeploymentZone: 'south',
+          opponentDeploymentZone: 'north',
+        },
+        victoryConditions: [{ type: VictoryConditionType.DestroyAll }],
+      };
   const patchResponse = await fetchImpl(encounterPath(encounterId), {
     method: 'PATCH',
     headers: apiJsonHeaders(),
     body: JSON.stringify({
-      ...(battle
-        ? battleSetup(battle)
-        : {
-            mapConfig: {
-              radius: 8,
-              terrain: TerrainPreset.Clear,
-              playerDeploymentZone: 'south',
-              opponentDeploymentZone: 'north',
-            },
-            victoryConditions: [{ type: VictoryConditionType.DestroyAll }],
-          }),
-      optionalRules: campaignOptionalRules(campaign.options),
+      mapConfig: {
+        ...mapConfig,
+        ...(Object.keys(arrivals).length > 0 && { arrivals }),
+      },
+      victoryConditions,
+      optionalRules: missionOptionalRules(battle, campaign.options),
     }),
   });
   const patched = await readApiJson<ApiFailurePayload>(
@@ -190,33 +213,141 @@ export async function createConfiguredEncounter({
   return encounterId;
 }
 
-/** The enemy of a contract battle, measured against the force just created. */
-export async function opponentsFor({
+/** How well the enemy is equipped, and whether vehicles and aircraft help it. */
+export const enemyBrings = (
+  { options }: CampaignMissionSource,
+  mission: IMission | undefined,
+  battle: IContractBattle | undefined,
+): Pick<
+  Parameters<typeof selectBattleOpponents>[0],
+  'equipment' | 'lances' | 'airSupport'
+> => ({
+  equipment: enemyEquipmentOf(mission),
+  airSupport: bringsAirSupport(battle, options),
+  lances: enemyLancesOf(
+    options,
+    battle && battleSetup(battle).mapConfig.conditions,
+  ),
+});
+
+/** What the enemy is measured against: a Battle Value and so many units. */
+interface IMeasuredForce {
+  readonly playerBV: number;
+  readonly playerUnits: number;
+}
+
+/**
+ * The units that start on the map, or the battle's own lance when that is worth
+ * more, whether all of it was sent or not (`../contracts/RULES.md`).
+ */
+export async function forceToAnswer({
+  campaignId,
   playerForceId,
+  sent,
+  ownLance,
   fetchImpl,
-  ...request
-}: Omit<Parameters<typeof selectBattleOpponents>[0], 'playerBV'> & {
+}: {
+  readonly campaignId: string;
   readonly playerForceId: string;
+  readonly sent: readonly AssignedForceUnit[];
+  /** The units of the battle's own lance that are fit to fight. */
+  readonly ownLance: readonly AssignedForceUnit[];
   readonly fetchImpl: FetchImpl;
-}): Promise<{
-  readonly units: readonly AssignedForceUnit[];
-  readonly forceType: ForceType;
-}> {
+}): Promise<IMeasuredForce> {
+  const starting = sent.filter(({ arrivesOnTurn }) => !arrivesOnTurn);
+  const startingIds = new Set(starting.map(({ rosterUnitId }) => rosterUnitId));
+  if (
+    starting.length === sent.length &&
+    ownLance.every(({ rosterUnitId }) => startingIds.has(rosterUnitId))
+  )
+    return {
+      playerBV: await forceBattleValue(playerForceId, fetchImpl),
+      playerUnits: sent.length,
+    };
+  const groups = [starting, ownLance];
+  const { battleValues } = await readApiJson<{
+    readonly battleValues: readonly number[];
+  }>(
+    await fetchImpl(
+      `/api/campaigns/${encodeURIComponent(campaignId)}/battle-value`,
+      {
+        method: 'POST',
+        headers: apiJsonHeaders(),
+        body: JSON.stringify({
+          groups: groups.map((units) =>
+            units.map(({ unitRef, rosterUnitId }) => ({
+              unitRef,
+              rosterUnitId,
+            })),
+          ),
+        }),
+      },
+    ),
+    'Failed to measure the deployed force',
+  );
+  return groups
+    .map(({ length }, index) => ({
+      playerBV: battleValues[index] ?? 0,
+      playerUnits: length,
+    }))
+    .reduce((a, b) => (b.playerBV > a.playerBV ? b : a));
+}
+
+/** The Battle Value of a force as it was just created. */
+async function forceBattleValue(
+  forceId: string,
+  fetchImpl: FetchImpl,
+): Promise<number> {
   const { force } = await readApiJson<{
     readonly force?: Pick<IForce, 'stats'>;
   }>(
-    await fetchImpl(`/api/forces/${encodeURIComponent(playerForceId)}`),
+    await fetchImpl(`/api/forces/${encodeURIComponent(forceId)}`),
     'Failed to read the deployed force',
   );
-  const playerBV = force?.stats?.totalBV ?? 0;
+  return force?.stats?.totalBV ?? 0;
+}
+
+/** The enemy of a campaign battle, measured against `playerBV`. */
+export async function opponentsFor({
+  playerBV,
+  air,
+  ...request
+}: Omit<Parameters<typeof selectBattleOpponents>[0], 'canFight'> & {
+  /** The battle's air when some design would die in it. */
+  readonly air?: BattleAir;
+}): Promise<{
+  readonly units: readonly AssignedForceUnit[];
+}> {
   if (!(playerBV > 0))
     throw new Error('The deployed force has no Battle Value.');
-  const units = selectBattleOpponents({ ...request, playerBV }).map(
-    ({ unitRef }) => ({ unitRef }),
-  );
+  // The tables of what a faction fields come with the map.
+  await loadStarMap();
+  await Promise.all([
+    request.equipment !== undefined && loadRatedForces(),
+    request.lances && loadVehicleForces(),
+    request.airSupport && loadAircraftForces(),
+  ]);
+  // A design's file is read once it is drawn. One that would die in this air is
+  // struck from the table and the enemy drawn again.
+  const doomed = new Set<string>();
+  let units: readonly AssignedForceUnit[];
+  let struck: number;
+  do {
+    struck = doomed.size;
+    units = selectBattleOpponents({
+      ...request,
+      playerBV,
+      canFight: (unitRef) => !doomed.has(unitRef),
+    }).map(({ unitRef }) => ({ unitRef }));
+    if (air)
+      await Promise.all(
+        units.map(async (unit) => {
+          if (await designAirRefusal(unit, air)) doomed.add(unit.unitRef);
+        }),
+      );
+  } while (doomed.size > struck);
   return {
     units,
-    forceType: units.length > 4 ? ForceType.Company : ForceType.Lance,
   };
 }
 

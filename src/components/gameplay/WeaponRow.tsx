@@ -6,8 +6,6 @@ import { recordSheetWeaponLocationLabels } from './recordSheetLiveFacts';
 
 interface WeaponRowProps {
   weapon: IWeaponStatus;
-  isSelected: boolean;
-  onToggle?: () => void;
   /** Quad legs sit in the arm and leg slots, so they label as legs. */
   isQuad?: boolean;
 }
@@ -127,46 +125,32 @@ function WeaponStatusBadges({
 
 export function WeaponRow({
   weapon,
-  isSelected,
-  onToggle,
   isQuad = false,
 }: WeaponRowProps): React.ReactElement {
-  // Per `add-interactive-combat-core-ui` § 7.3: jammed weapons are
-  // disabled for the turn just like destroyed ones, but they stay
-  // visible (strike-through is reserved for destroyed rows so the
-  // two states stay visually distinguishable in the list).
-  const isAvailable = !weapon.destroyed && !weapon.jammed;
+  // Per `add-interactive-combat-core-ui` § 7.3: jammed weapons stay
+  // visible like destroyed ones (only a destroyed weapon's name is struck
+  // through, so the two states stay visually distinguishable in the list).
   const rowClasses = weapon.destroyed
-    ? 'opacity-50 line-through'
+    ? 'opacity-50'
     : weapon.jammed
       ? 'opacity-70'
       : weapon.firedThisTurn
         ? 'bg-tactical-primary/[0.08]'
         : '';
+  const strike = weapon.destroyed ? 'line-through' : '';
 
   return (
     <div
       className={`hover:bg-tactical-text/[0.03] px-3 py-3 tabular-nums md:flex md:items-center md:px-2.5 md:py-1.5 ${rowClasses}`}
-      onClick={isAvailable && onToggle ? onToggle : undefined}
-      style={{ cursor: isAvailable && onToggle ? 'pointer' : 'default' }}
+      style={{ cursor: 'default' }}
       data-testid={`weapon-row-${weapon.id}`}
       data-destroyed={weapon.destroyed}
       data-jammed={weapon.jammed ?? false}
     >
       <div className="md:hidden">
         <div className="mb-2 flex items-center gap-3">
-          {onToggle && (
-            <input
-              type="checkbox"
-              checked={isSelected}
-              onChange={onToggle}
-              disabled={!isAvailable}
-              className="h-5 min-h-[44px] w-5 min-w-[44px] touch-manipulation"
-              data-testid={`weapon-checkbox-${weapon.id}-mobile`}
-            />
-          )}
           <span
-            className="flex-1 text-base font-medium"
+            className={`flex-1 text-base font-medium ${strike}`}
             data-testid={`weapon-name-${weapon.id}`}
           >
             {weapon.name}
@@ -195,19 +179,12 @@ export function WeaponRow({
       </div>
 
       <div className="hidden md:contents">
-        {onToggle && (
-          <input
-            type="checkbox"
-            checked={isSelected}
-            onChange={onToggle}
-            disabled={!isAvailable}
-            className="mr-2"
-            data-testid={`weapon-checkbox-${weapon.id}`}
-          />
-        )}
         {/* The badge stays inside the name column, so the columns line up. */}
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-sm">
-          <span data-testid={`weapon-name-${weapon.id}-desktop`}>
+          <span
+            className={strike}
+            data-testid={`weapon-name-${weapon.id}-desktop`}
+          >
             {weapon.name}
           </span>
           <WeaponStatusBadges weapon={weapon} />

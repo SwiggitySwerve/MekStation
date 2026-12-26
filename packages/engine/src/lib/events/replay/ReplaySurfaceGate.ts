@@ -1,5 +1,5 @@
 /**
- * Replay surface gate (replay-safety PR 19A).
+ * Replay surface gate.
  *
  * The shared validation + identity-reporting layer every replay surface
  * rides: cold recovery and snapshot hydration route their OBJECT-BACKED
@@ -44,7 +44,10 @@ import {
   assertReplayProjectorCompleteness,
 } from './ReplayProjectorRegistry';
 import { classifyReplayFailure } from './ReplayQuarantineRegistry';
-import { UnsupportedReplayHistoryError } from './ReplaySchemaRegistry';
+import {
+  UnsupportedReplayHistoryError,
+  type ICurrentReplayPayload,
+} from './ReplaySchemaRegistry';
 
 export type ReplaySurfaceBlockReason =
   | 'reload-required'
@@ -54,8 +57,6 @@ export type ReplaySurfaceBlockReason =
 export interface IReplayLibraryCensusState {
   readonly eventsApplied: number;
 }
-
-export { REPLAY_SURFACE_REGISTRY } from './ReplayEventAcceptance';
 
 /**
  * Library census projector: an explicit apply decision for EVERY
@@ -172,6 +173,17 @@ export function buildReplaySurfaceReport(options: {
   });
 }
 
+/** What the gate made of a record, true only below the same opening. */
+interface ICheckedRecord {
+  readonly opening: IGameEvent | undefined;
+  readonly event: IGameEvent;
+  readonly current: ICurrentReplayPayload;
+  readonly canonicalText: string;
+}
+
+/** Kept by a caller that gates the same record objects again and again. */
+export type CheckedRecords = WeakMap<object, ICheckedRecord>;
+
 /**
  * Gates one object-backed stored history (cold recovery, snapshot
  * hydration) through the registered pipeline.
@@ -183,6 +195,8 @@ export function gateReplaySurfaceHistory(
     readonly streamId: string;
     readonly formatId: string;
     readonly formatVersion: number;
+    /** The records must not change after they were checked. */
+    readonly checked?: CheckedRecords;
   },
 ): ReplaySurfaceGateResult {
   const accepted: IGameEvent[] = [];
@@ -192,6 +206,16 @@ export function gateReplaySurfaceHistory(
 
   for (let index = 0; index < storedEvents.length; index += 1) {
     const stored = storedEvents[index];
+    const opening = accepted.find(
+      (event) => event.type === GameEventType.GameCreated,
+    );
+    const known = options.checked?.get(stored as object);
+    if (known && known.opening === opening) {
+      census = REPLAY_LIBRARY_CENSUS_PROJECTOR.project(census, known.current);
+      accepted.push(known.event);
+      canonicalEvents.push(known.canonicalText);
+      continue;
+    }
     const sequence =
       typeof (stored as { sequence?: unknown })?.sequence === 'number'
         ? (stored as { sequence: number }).sequence
@@ -202,7 +226,7 @@ export function gateReplaySurfaceHistory(
       // Bind the record's JSON IMAGE: live/stored event objects may
       // carry keys whose value is `undefined` (structured clone keeps
       // them; JSON has no such value) and non-finite numbers
-      // (Infinity/NaN image to null - exactly the PR-18 stored forms),
+      // (Infinity/NaN image to null - exactly the stored forms),
       // and the canonical encoding rightly refuses both. Every
       // byte-backed surface reads the JSON serialization, so the JSON
       // image IS the stored form this object-backed surface binds and
@@ -231,11 +255,17 @@ export function gateReplaySurfaceHistory(
         attributed,
         options.formatId,
         undefined,
-        accepted.find((event) => event.type === GameEventType.GameCreated),
+        opening,
       );
       census = REPLAY_LIBRARY_CENSUS_PROJECTOR.project(census, upcast);
       accepted.push(envelope);
       canonicalEvents.push(attributed.canonicalText);
+      options.checked?.set(stored as object, {
+        opening,
+        event: envelope,
+        current: upcast,
+        canonicalText: attributed.canonicalText,
+      });
     } catch (error) {
       if (error instanceof ReplayFidelityVersionError) {
         blocked.push(

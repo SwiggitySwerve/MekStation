@@ -7,11 +7,17 @@
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 
+import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+import type { IHexGrid } from '@/types/gameplay';
+import type {
+  IGameEvent,
+  IGameSession,
+} from '@/types/gameplay/GameSessionInterfaces';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { buildGmCombatRewindCommitDeps } from '@/api-routes/rewindCommitDeps';
+import { recordEvent } from '@/engine/__tests__/recordEvent';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
@@ -39,6 +45,7 @@ import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { _resetCampaignHostRegistry } from '../CampaignHostRegistry';
+import { CryptoDiceRoller } from '../CryptoDiceRoller';
 import { DurableMatchStore } from '../DurableMatchStore';
 import {
   _resetDefaultMatchStore,
@@ -51,7 +58,9 @@ import {
   buildMatchHostBootstrapFromMeta,
   recoverStoredMatchSession,
 } from '../matchUnitBootstrap';
+import { SeededDiceRoller } from '../RollCapture';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { digestCommandPostState } from '../ServerMatchHostDecision';
 
 export const CREW_MATCH = 'coop-unit-control';
 export const CAMPAIGN_SESSION = 'campaign-crew';
@@ -148,6 +157,13 @@ export interface ICrewOptions {
   readonly units?: IMatchMeta['unitBootstrap'];
   /** Older turn order: a declaration stays sealed until its phase closes. */
   readonly sealedUntilPhaseClose?: boolean;
+  /**
+   * Changes to the board before the battle opens, so that the opening event
+   * records them and every host and rebuild reads the same terrain.
+   */
+  readonly terrain?: (grid: IHexGrid) => void;
+  /** The turn on which some units arrive; the rest start on the board. */
+  readonly arrivals?: Readonly<Record<string, number>>;
 }
 
 export class CrewBattle {
@@ -157,6 +173,13 @@ export class CrewBattle {
   private dir = '';
   private orders = 0;
   private owners = OWNERS;
+  /**
+   * A recovered host rolls the server's private dice. They are seeded here like
+   * those of the first host, or chance could end a battle after a restart.
+   */
+  private readonly recoveredDice = jest
+    .spyOn(CryptoDiceRoller.prototype, 'd6')
+    .mockImplementation(new SeededDiceRoller(new SeededRandom(1)).asD6Roller());
 
   static async open(options: ICrewOptions = {}): Promise<CrewBattle> {
     const battle = new CrewBattle();
@@ -181,7 +204,7 @@ export class CrewBattle {
 
   private async launch(options: ICrewOptions): Promise<void> {
     _setCombatJournalAuthorityModeForTests(
-      options.authority === false ? null : 'enabled',
+      options.authority === false ? 'off' : 'enabled',
     );
     const created = getUnitRepository().create({
       chassis: 'Atlas',
@@ -289,8 +312,13 @@ export class CrewBattle {
     const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
       diceSeed: 1,
     });
+    options.terrain?.(bootstrap.grid);
     this.host = ServerMatchHost.create(CREW_MATCH, this.store, {
       ...bootstrap,
+      gameUnits: bootstrap.gameUnits.map((unit) => {
+        const arrivesOnTurn = options.arrivals?.[unit.id];
+        return arrivesOnTurn ? { ...unit, arrivesOnTurn } : unit;
+      }),
       ...(options.sealedUntilPhaseClose ? { sequencedTurns: false } : {}),
       random: new SeededRandom(9),
       randomSeed: 9,
@@ -356,6 +384,29 @@ export class CrewBattle {
     );
   }
 
+  /**
+   * Add one event a rule would have written, to the live battle and, on a
+   * journaled host, to the stored battle the next order is decided from.
+   */
+  async record(
+    write: (game: IGameSession, sequence: number) => IGameEvent,
+  ): Promise<void> {
+    const session = Reflect.get(this.host, 'session') as InteractiveSession;
+    recordEvent(session, write);
+    if (!this.host.isJournalAuthorityEnabled()) return;
+    const game = session.getSession();
+    const event = game.events[game.events.length - 1];
+    const result = await this.store.appendCommandBatch(CREW_MATCH, {
+      commandId: `recorded-${event.sequence}`,
+      actorId: 'server:test',
+      expectedRevision: event.sequence,
+      events: [event],
+      expectedPostStateDigest: digestCommandPostState(game),
+      journalAuthorityCommand: true,
+    });
+    expect(result.kind).toBe('committed');
+  }
+
   pass = (playerId: string, unitId: string) =>
     this.order(playerId, { kind: 'Pass', unitId });
 
@@ -381,9 +432,7 @@ export class CrewBattle {
     const errors = refusals(
       await this.order(chooser, {
         kind: 'AdvancePhase',
-        ...(winner !== null && this.owners === TEAM_OWNERS
-          ? { firstMover: winner }
-          : {}),
+        ...(winner !== null ? { firstMover: winner } : {}),
       }),
     );
     if (errors.length > 0) throw new Error(errors.join());
@@ -510,6 +559,7 @@ export class CrewBattle {
   }
 
   async dispose(): Promise<void> {
+    this.recoveredDice.mockRestore();
     await this.host.closeMatch();
     this.store.close();
     _resetCampaignHostRegistry();

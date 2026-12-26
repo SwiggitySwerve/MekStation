@@ -58,12 +58,12 @@ import { buildInteractiveMovementTerrainEvents } from '@/utils/gameplay/gameSess
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
-import {
-  decomposeMovementSteps,
-  lateralShiftMpSurcharge,
-} from '@/utils/gameplay/movement/eventPathDecomposition';
+import { decomposeMovementSteps } from '@/utils/gameplay/movement/eventPathDecomposition';
 import { groundTurnRulesForUnit } from '@/utils/gameplay/movement/groundTurnRules';
-import { lateralShiftUnitContextForUnit } from '@/utils/gameplay/movement/lateralShift';
+import {
+  lateralShiftUnitContextForUnit,
+  resolveSingleForwardLateralShiftSurcharge,
+} from '@/utils/gameplay/movement/lateralShift';
 import {
   getValidDestinations,
   planMovement,
@@ -242,7 +242,7 @@ describe('G1: Non-Mek Maneuvering Ace lateral exclusion (MovePath.java:271-292, 
       };
 
       expect(
-        lateralShiftMpSurcharge({
+        resolveSingleForwardLateralShiftSurcharge({
           from: ORIGIN,
           to: LATERAL_RIGHT,
           fromFacing: Facing.North,
@@ -819,39 +819,6 @@ describe('G2: QuadMek ordinary (+1) vs QuadMek + MA (+0) parity (MovePath.java:2
       ),
     ).toEqual([ORIGIN, LATERAL_RIGHT]);
   });
-
-  it('keeps QuadMek + MA at +0 surcharge (1 MP Clear, 2 MP Light Woods, beats post-stand)', () => {
-    const clearGrid = makeGrid();
-    const woodsGrid = makeGrid({
-      [coordToKey(LATERAL_RIGHT)]: TerrainType.LightWoods,
-    });
-    const maQuad: IUnitGameState = {
-      ...makeUnitAtOrigin(),
-      isQuad: true,
-      abilities: ['maneuvering_ace'],
-    };
-
-    expect(
-      validateCommittedMovement({
-        grid: clearGrid,
-        unit: maQuad,
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
-        movementType: MovementType.Walk,
-        capability: { walkMP: 1, runMP: 2, jumpMP: 0 },
-      }),
-    ).toMatchObject({ valid: true, mpCost: 1, path: [ORIGIN, LATERAL_RIGHT] });
-    expect(
-      validateCommittedMovement({
-        grid: woodsGrid,
-        unit: maQuad,
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
-        movementType: MovementType.Walk,
-        capability: { walkMP: 2, runMP: 3, jumpMP: 0 },
-      }),
-    ).toMatchObject({ valid: true, mpCost: 2, path: [ORIGIN, LATERAL_RIGHT] });
-  });
 });
 
 describe('G3: QuadVee vehicle mode and converting exclusions (MovePath.java:275-277)', () => {
@@ -1261,7 +1228,7 @@ describe('G4: TripodMek intact (+1 even with MA) vs damaged TripodMek (blocked e
       // The lost leg leaves 1 MP, so no commit can show the price: ask the
       // side-step owner.
       expect(
-        lateralShiftMpSurcharge({
+        resolveSingleForwardLateralShiftSurcharge({
           from: ORIGIN,
           to: LATERAL_RIGHT,
           fromFacing: Facing.North,
@@ -1359,7 +1326,7 @@ describe('G4: TripodMek intact (+1 even with MA) vs damaged TripodMek (blocked e
       standUpCapability: { standUpLegProfile: 'tripod' },
     };
     expect(
-      lateralShiftMpSurcharge({
+      resolveSingleForwardLateralShiftSurcharge({
         from: ORIGIN,
         to: LATERAL_RIGHT,
         fromFacing: Facing.North,
@@ -1467,7 +1434,7 @@ describe('G5: Out-of-scope backward gates, occupancy/terrain/explicit-path invar
         mpCost: expectedThreeHexMp,
       });
       expect(
-        lateralShiftMpSurcharge({
+        resolveSingleForwardLateralShiftSurcharge({
           from: ORIGIN,
           to: LATERAL_LEFT,
           fromFacing: Facing.North,
@@ -1480,66 +1447,5 @@ describe('G5: Out-of-scope backward gates, occupancy/terrain/explicit-path invar
         }),
       ).toBeNull();
     }
-  });
-
-  it('does not expand historical movementContext === undefined fallback', () => {
-    const clearGrid = makeGrid();
-    const woodsGrid = makeGrid({
-      [coordToKey(LATERAL_RIGHT)]: TerrainType.LightWoods,
-    });
-
-    // Historical quad fallback retains +0 surcharge on Light Woods (mpUsed=2)
-    expect(
-      decomposeMovementSteps({
-        from: ORIGIN,
-        to: LATERAL_RIGHT,
-        fromFacing: Facing.North,
-        toFacing: Facing.North,
-        movementType: MovementType.Walk,
-        mpUsed: 2,
-        path: [ORIGIN, LATERAL_RIGHT],
-        grid: woodsGrid,
-        movementCapability: {
-          walkMP: 2,
-          runMP: 3,
-          jumpMP: 0,
-          mekLegProfile: 'quad',
-        },
-      }).steps.map((s) => s.kind),
-    ).toEqual(['lateral']);
-
-    // Historical fallback does NOT expand to infer +1 non-MA quad at mpUsed=3 on Light Woods
-    expect(
-      decomposeMovementSteps({
-        from: ORIGIN,
-        to: LATERAL_RIGHT,
-        fromFacing: Facing.North,
-        toFacing: Facing.North,
-        movementType: MovementType.Walk,
-        mpUsed: 3,
-        path: [ORIGIN, LATERAL_RIGHT],
-        grid: woodsGrid,
-        movementCapability: {
-          walkMP: 4,
-          runMP: 6,
-          jumpMP: 0,
-          mekLegProfile: 'quad',
-        },
-      }).steps.map((s) => s.kind),
-    ).toEqual(['turn', 'forward', 'turn']);
-
-    // Historical biped fallback still classifies mpUsed=2 on Clear
-    expect(
-      decomposeMovementSteps({
-        from: ORIGIN,
-        to: LATERAL_RIGHT,
-        fromFacing: Facing.North,
-        toFacing: Facing.North,
-        movementType: MovementType.Walk,
-        mpUsed: 2,
-        path: [ORIGIN, LATERAL_RIGHT],
-        grid: clearGrid,
-      }).steps.map((s) => s.kind),
-    ).toEqual(['lateral']);
   });
 });

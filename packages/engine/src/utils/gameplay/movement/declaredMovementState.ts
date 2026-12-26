@@ -8,6 +8,8 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 
+import { flownCombatState } from '../aerospace/flightState';
+import { withPodRounds } from '../aerospace/podWeapons';
 import { turretFacingAfterChassisTurn } from '../vehicleFiringArc';
 import { hasPoorPerformance } from './poorPerformance';
 import {
@@ -18,9 +20,14 @@ import {
 type Move = Pick<
   IMovementDeclaredPayload,
   | 'to'
+  | 'path'
+  | 'flight'
+  | 'takeOff'
+  | 'landing'
   | 'facing'
   | 'movementType'
   | 'mpUsed'
+  | 'conversionStepCount'
   | 'hexesMoved'
   | 'steps'
   | 'backward'
@@ -40,14 +47,17 @@ type DeclaredMovementState = Pick<
   | 'isEvading'
   | 'evasionBonus'
   | 'sprintedThisTurn'
+  | 'convertedThisTurn'
   | 'movementMpThisTurn'
->;
+> &
+  Partial<Pick<IUnitGameState, 'ammoState' | 'combatState'>>;
 
 export function declaredMovementState(
   payload: Move,
   unit: IUnitGameState,
 ): DeclaredMovementState {
   const isEvading = payload.movementType === MovementType.Evade;
+  const flown = flownCombatState(payload, unit);
   return {
     position: payload.to,
     facing: payload.facing,
@@ -65,6 +75,11 @@ export function declaredMovementState(
     isEvading,
     evasionBonus: isEvading ? 1 : undefined,
     sprintedThisTurn: payload.movementType === MovementType.Sprint,
+    ...(payload.conversionStepCount ? { convertedThisTurn: true } : {}),
+    ...flown,
+    ...(payload.flight?.bombs
+      ? { ammoState: withPodRounds({ ...unit, ...flown }).ammoState }
+      : {}),
     ...(hasPoorPerformance(unit) ? { movementMpThisTurn: payload.mpUsed } : {}),
   };
 }

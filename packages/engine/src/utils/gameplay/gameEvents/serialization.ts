@@ -22,7 +22,7 @@ export class UnreadableStoredEventError extends Error {
 }
 
 /** What is written must be readable. The reader schema decides validity of
- * the JSON image, including PR-18's supported null representations.
+ * the JSON image, including the null representations it supports.
  */
 export function prepareEventForSerialization<T extends IGameEvent>(
   event: T,
@@ -92,14 +92,4 @@ export function serializeEvent(
 
 export function deserializeEvent(json: string): IGameEvent {
   return JSON.parse(json) as IGameEvent;
-}
-
-export function serializeEvents(events: readonly IGameEvent[]): string {
-  return JSON.stringify(
-    events.map((event) => prepareEventForSerialization(event)),
-  );
-}
-
-export function deserializeEvents(json: string): IGameEvent[] {
-  return JSON.parse(json) as IGameEvent[];
 }

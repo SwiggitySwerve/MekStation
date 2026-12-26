@@ -14,8 +14,10 @@ import type { CampaignActivityFeedState } from '@/lib/campaign/hooks/useCampaign
 import type { ActivityLogCategory } from '@/types/campaign/ActivityLog';
 
 import { KindSign } from '@/components/ui/LogKind';
-import { campaignActivityFeedNotice } from '@/lib/campaign/activity/campaignActivityDisplay';
-import { ACTIVITY_LOG_CATEGORIES } from '@/types/campaign/ActivityLog';
+import {
+  activityCategoriesFor,
+  campaignActivityFeedNotice,
+} from '@/lib/campaign/activity/campaignActivityDisplay';
 
 import { CATEGORY_LABELS } from '../campaignLogLine';
 import { CampaignLogRow } from '../CampaignLogRow';
@@ -51,7 +53,7 @@ export function ActivityLogCard({
         <Link
           prefetch={false}
           href={`/gameplay/campaigns/${campaignId}/log`}
-          className="text-xs text-sky-400 hover:text-sky-200"
+          className="inline-flex items-center text-xs text-sky-400 hover:text-sky-200 pointer-coarse:min-h-11"
         >
           View Full Log →
         </Link>
@@ -71,7 +73,7 @@ export function ActivityLogCard({
             role="tablist"
             className="border-border-theme -mb-px flex flex-wrap gap-1 border-b"
           >
-            {ACTIVITY_LOG_CATEGORIES.map((cat) => (
+            {activityCategoriesFor(rows).map((cat) => (
               <button
                 key={cat}
                 type="button"
@@ -81,8 +83,8 @@ export function ActivityLogCard({
                 onClick={() => setActiveCategory(cat)}
                 className={
                   cat === activeCategory
-                    ? 'border-b-2 border-sky-400 px-2 py-1 text-xs text-sky-200'
-                    : 'text-text-theme-secondary hover:text-text-theme-primary px-2 py-1 text-xs'
+                    ? 'border-b-2 border-sky-400 px-2 py-1 text-xs text-sky-200 pointer-coarse:min-h-11 pointer-coarse:min-w-11'
+                    : 'text-text-theme-secondary hover:text-text-theme-primary px-2 py-1 text-xs pointer-coarse:min-h-11 pointer-coarse:min-w-11'
                 }
               >
                 {CATEGORY_LABELS[cat]}
@@ -105,7 +107,7 @@ export function ActivityLogCard({
                   data-testid={`activity-log-entry-${entry.id}`}
                   result={
                     <>
-                      <KindSign kind="date" /> {entry.campaignDay}
+                      <KindSign kind="date" /> {entry.date ?? entry.campaignDay}
                     </>
                   }
                 />

@@ -1,7 +1,7 @@
 /**
  * Scenario-event → encounter builder
  *
- * Per `add-campaign-combat-loop` D2: maps a `scenario_generated` day
+ * Maps a `scenario_generated` day
  * event payload onto a launchable `IEncounter`. The OpFor force is
  * BV-matched to `opForBV` (D2 / open question — BV-matched force, richer
  * composition deferred), the victory conditions are derived from
@@ -26,8 +26,10 @@ import type {
   IVictoryCondition,
 } from '@/types/encounter';
 import type { IEnvironmentalConditions } from '@/types/gameplay';
+import type { EncounterMission } from '@/types/scenario/BattleMission';
 
 import {
+  ATMOSPHERE_OPTIONS,
   battleConditions,
   type BattleWeather,
   WEATHER_OPTIONS,
@@ -38,11 +40,11 @@ import {
   TerrainPreset,
   VictoryConditionType,
 } from '@/types/encounter';
+import { extremeTemperature } from '@/types/gameplay/EnvironmentalConditions';
+import { CONVOY_INTERDICTION } from '@/utils/gameplay/convoy/convoy';
 import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
-// =============================================================================
-// Scenario Event Payload
-// =============================================================================
+import { INTERCEPTION } from '../contracts/interception';
 
 /**
  * The shape of the `scenario_generated` day-event `data` payload, as
@@ -69,28 +71,55 @@ export interface IScenarioGeneratedPayload {
   readonly scenarioId: string;
 }
 
-// =============================================================================
-// Scenario-Type → Victory Conditions
-// =============================================================================
-
 /**
  * Derive victory conditions from the AtB scenario type.
  *
- * Mirrors the intent of each AtB scenario: standup / breakthrough are
- * destruction fights, hold-the-line / base-attack are turn-limited
- * objective holds, chase / extraction are cripple-and-disengage. The
- * mapping is deterministic so re-running a day yields identical
- * conditions.
+ * A base attack is fought for the base and a breakthrough for the far edge,
+ * once it is known who attacks. Standup is a destruction fight; hold-the-line,
+ * chase and extraction are cripple-and-disengage. The mapping is deterministic
+ * so re-running a day yields identical conditions.
  */
 function deriveVictoryConditions(
   scenarioType: string,
+  isAttacker?: boolean,
 ): readonly IVictoryCondition[] {
+  if (scenarioType === CONVOY_INTERDICTION)
+    // As in MekHQ, no turn limit: the convoy gets away or it does not.
+    return [
+      {
+        type: VictoryConditionType.Mission,
+        mission: { kind: 'convoy', attacker: 'opponent' },
+      },
+    ];
+  const mission = MISSION_BY_SCENARIO[scenarioType];
+  if (mission && isAttacker !== undefined)
+    return [
+      {
+        type: VictoryConditionType.Mission,
+        mission: {
+          kind: mission.kind,
+          attacker: isAttacker ? 'player' : 'opponent',
+        },
+      },
+      { type: VictoryConditionType.TurnLimit, turnLimit: mission.turnLimit },
+    ];
   return (
     VICTORY_CONDITIONS_BY_SCENARIO[scenarioType] ?? [
       { type: VictoryConditionType.DestroyAll },
     ]
   );
 }
+
+/** The scenario types whose objective a battle can judge. */
+const MISSION_BY_SCENARIO: Readonly<
+  Record<
+    string,
+    { readonly kind: EncounterMission['kind']; readonly turnLimit: number }
+  >
+> = {
+  base_attack: { kind: 'base', turnLimit: 15 },
+  breakthrough: { kind: 'breakthrough', turnLimit: 12 },
+};
 
 const VICTORY_CONDITIONS_BY_SCENARIO: Record<
   string,
@@ -118,6 +147,8 @@ const VICTORY_CONDITIONS_BY_SCENARIO: Record<
     { type: VictoryConditionType.Cripple, threshold: 50 },
     { type: VictoryConditionType.TurnLimit, turnLimit: 12 },
   ],
+  // As in MekHQ, no turn limit.
+  [INTERCEPTION]: [{ type: VictoryConditionType.Cripple, threshold: 33 }],
   probe: [
     { type: VictoryConditionType.Cripple, threshold: 40 },
     { type: VictoryConditionType.TurnLimit, turnLimit: 10 },
@@ -127,10 +158,6 @@ const VICTORY_CONDITIONS_BY_SCENARIO: Record<
     { type: VictoryConditionType.TurnLimit, turnLimit: 10 },
   ],
 };
-
-// =============================================================================
-// Scenario Conditions → Map Config
-// =============================================================================
 
 /**
  * Derive the map terrain from scenario weather/atmosphere conditions.
@@ -163,23 +190,31 @@ const WEATHER: Readonly<
 };
 
 /**
- * The scenario's light, weather, wind, gravity and thin air, as the battle uses
- * them. Its temperatures are never extreme enough to matter, and its other
- * atmospheres do nothing in battle.
+ * The scenario's light, weather, wind, gravity, air and temperature, as the
+ * battle uses them. Offers made earlier drew temperatures that are never
+ * extreme, and their 'dense', 'toxic' and 'tainted' pressures do nothing.
  */
-function battleConditionsOf({
+export function battleConditionsOf({
   light,
   weather = 'clear',
   wind,
   gravity = 1,
   atmosphere,
+  taint,
+  taintKind,
+  temperature,
 }: IScenarioConditions): IEnvironmentalConditions {
   return battleConditions({
     ...(light && { light }),
     ...(wind && { wind }),
     ...WEATHER_OPTIONS.find(({ value }) => value === WEATHER[weather])?.sets,
     gravity: Math.round(gravity * 100) / 100,
-    ...(atmosphere === 'thin' && { atmosphere }),
+    atmosphere:
+      ATMOSPHERE_OPTIONS.find(({ value }) => value === atmosphere)?.value ??
+      'standard',
+    ...(taint && { taint }),
+    ...(taintKind && { taintKind }),
+    temperature: extremeTemperature(temperature),
   });
 }
 
@@ -204,10 +239,6 @@ function deriveMapConfiguration(
   };
 }
 
-// =============================================================================
-// OpFor BV → OpFor Config
-// =============================================================================
-
 /**
  * Build the OpFor generation config. The force is BV-matched to the
  * scenario's `opForBV` (BV-matched force
@@ -220,10 +251,6 @@ function deriveOpForConfig(opForBV: number): IOpForConfig {
     pilotSkillTemplate: PilotSkillTemplate.Regular,
   };
 }
-
-// =============================================================================
-// Encounter Builder
-// =============================================================================
 
 /**
  * Build a launchable `IEncounter` from a `scenario_generated` event
@@ -246,7 +273,10 @@ export function buildEncounterFromScenario(
   createdAt: string,
 ): IEncounter {
   const opForConfig = deriveOpForConfig(payload.opForBV);
-  const victoryConditions = deriveVictoryConditions(payload.scenarioType);
+  const victoryConditions = deriveVictoryConditions(
+    payload.scenarioType,
+    payload.isAttacker,
+  );
   const mapConfig = deriveMapConfiguration(payload.conditions, payload.opForBV);
 
   // Resolve the player force from the contract's assigned combat team.
@@ -296,17 +326,50 @@ export function formatScenarioType(scenarioType: string): string {
     .join(' ');
 }
 
+/**
+ * The map radius that gives each unit about nine hexes, the enemy at its
+ * largest included.
+ */
+const roomyRadius = (playerUnits: number): number =>
+  Math.ceil(Math.sqrt(9 * playerUnits) - 0.5);
+
+/** The map radius of a mission: the middle board size, or more when crowded. */
+export function missionMapRadius(playerUnits: number): number {
+  return Math.max(8, roomyRadius(playerUnits));
+}
+
+/** Whether a loaded board leaves so many units a side little room. */
+export const isCrowded = (radius: number, playerUnits: number): boolean =>
+  radius < roomyRadius(playerUnits);
+
+/** A shorter road leaves no time to stop a convoy. */
+const CONVOY_RADIUS = 12;
+
 /** The map and the goal of a contract battle. */
-export function battleSetup({
-  scenarioType,
-  conditions,
-}: Pick<IContractBattle, 'scenarioType' | 'conditions'>): Pick<
-  IEncounter,
-  'mapConfig' | 'victoryConditions'
-> {
+export function battleSetup(
+  {
+    scenarioType,
+    isAttacker,
+    conditions,
+  }: Pick<IContractBattle, 'scenarioType' | 'isAttacker' | 'conditions'>,
+  /** Units the players send, where the map is really built. */
+  playerUnits = 0,
+): Pick<IEncounter, 'mapConfig' | 'victoryConditions'> {
   return {
-    // Four to six units a side play on the middle board size.
-    mapConfig: { ...deriveMapConfiguration(conditions, 0), radius: 8 },
-    victoryConditions: deriveVictoryConditions(scenarioType),
+    mapConfig: {
+      ...deriveMapConfiguration(conditions, 0),
+      // MekHQ's hills, which the presets do not have.
+      ...(scenarioType === INTERCEPTION && { terrain: TerrainPreset.Rough }),
+      radius: Math.max(
+        missionMapRadius(playerUnits),
+        scenarioType === CONVOY_INTERDICTION ? CONVOY_RADIUS : 0,
+      ),
+    },
+    victoryConditions: deriveVictoryConditions(scenarioType, isAttacker),
   };
 }
+
+/** The last turn of a contract battle. */
+export const battleLastTurn = (battle: IContractBattle): number | undefined =>
+  battleSetup(battle).victoryConditions.find(({ turnLimit }) => turnLimit)
+    ?.turnLimit;

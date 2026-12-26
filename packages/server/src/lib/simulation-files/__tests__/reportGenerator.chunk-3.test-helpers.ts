@@ -94,40 +94,4 @@ describe('ReportGenerator', () => {
       expect(parsed.summary.total).toBe(1);
     });
   });
-
-  describe('timestamp format', () => {
-    it('should use ISO 8601 format', () => {
-      const metrics: ISimulationMetrics[] = [];
-      const aggregate: IAggregateMetrics = {
-        totalGames: 0,
-        playerWins: 0,
-        opponentWins: 0,
-        draws: 0,
-        incompleteGames: 0,
-        avgTurns: 0,
-        avgDurationMs: 0,
-        avgPlayerUnitsDestroyed: 0,
-        avgOpponentUnitsDestroyed: 0,
-        totalViolations: 0,
-        violationsByType: {},
-        violationsBySeverity: { critical: 0, warning: 0 },
-        playerWinRate: 0,
-        opponentWinRate: 0,
-        drawRate: 0,
-      };
-      const config: ISimulationConfig = {
-        seed: 12345,
-        turnLimit: 100,
-        unitCount: { player: 4, opponent: 4 },
-        mapRadius: 10,
-      };
-
-      const report = generator.generate(metrics, aggregate, config);
-
-      // ISO 8601 format: YYYY-MM-DDTHH:mm:ss.sssZ
-      expect(report.timestamp).toMatch(
-        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
-      );
-    });
-  });
 });

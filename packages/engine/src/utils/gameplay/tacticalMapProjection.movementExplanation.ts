@@ -3,6 +3,7 @@ import type { IMovementRangeHex } from '@/types/gameplay';
 import type { ProjectionExplanationInput } from './tacticalMapProjection.types';
 
 import {
+  formatManeuverCost,
   formatMovementOption,
   formatMovementOptionElevation,
   formatMovementType,
@@ -90,9 +91,7 @@ function formatMovementConversion(
 ): string | undefined {
   return movement.conversionStepCount !== undefined ||
     movement.conversionMpCost !== undefined
-    ? `conversion ${movement.conversionStepCount ?? 0} steps ${
-        movement.conversionMpCost ?? 0
-      } MP`
+    ? formatManeuverCost(movement, 'conversion')
     : undefined;
 }
 
@@ -101,9 +100,7 @@ function formatMovementAltitudeControl(
 ): string | undefined {
   return movement.altitudeControlStepCount !== undefined ||
     movement.altitudeControlMpCost !== undefined
-    ? `altitude control ${movement.altitudeControlStepCount ?? 0} steps ${
-        movement.altitudeControlMpCost ?? 0
-      } MP`
+    ? formatManeuverCost(movement, 'altitude control')
     : undefined;
 }
 

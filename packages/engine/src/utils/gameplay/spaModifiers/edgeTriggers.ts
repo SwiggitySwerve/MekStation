@@ -12,18 +12,19 @@ export type EdgeBattleMechTriggerType =
   | 'edge_when_aero_ko'
   | 'edge_when_explosion'
   | 'edge_when_uac_jams_or_malfunctions'
-  | 'edge_when_risc_fail';
+  | 'edge_when_risc_fail'
+  | 'edge_when_eject_fails'
+  | 'edge_when_breach';
 
 type RepresentedBattleMechEdgeTriggerType =
   | EdgeBattleMechTriggerType
   | 'edge_when_masc_fails';
 
-type OutOfScopeAerospaceEdgeTriggerType =
+/** Rerolls of what happens to an aircraft in flight. */
+type AircraftEdgeTriggerType =
   | 'edge_when_aero_alt_loss'
   | 'edge_when_aero_explosion'
-  | 'edge_when_aero_lucky_crit'
-  | 'edge_when_aero_nuke_crit'
-  | 'edge_when_aero_unit_cargo_lost';
+  | 'edge_when_aero_lucky_crit';
 
 interface IResolveEdgeBattleMechTriggerOptions {
   readonly trigger: EdgeBattleMechTriggerType;
@@ -87,6 +88,18 @@ export const EDGE_TRIGGERS: Record<
     name: 'RISC Malfunction',
     description: 'Reroll the attack roll that blows up a RISC pulse module',
   },
+  edge_when_eject_fails: {
+    name: 'Failed Ejection',
+    description: 'Reroll a failed ejection roll',
+  },
+  edge_when_breach: {
+    name: 'Hull Breach',
+    description: 'Reroll a roll that breaches the hull',
+  },
+  edge_when_fire: {
+    name: 'Burning Hex',
+    description: 'Reroll a failed roll to come through a fire unharmed',
+  },
   edge_when_aero_alt_loss: {
     name: 'Aero Altitude Loss',
     description: 'Reroll an aerospace altitude-loss check',
@@ -121,24 +134,22 @@ export const REPRESENTED_BATTLEMECH_EDGE_TRIGGERS = [
   'edge_when_masc_fails',
   'edge_when_uac_jams_or_malfunctions',
   'edge_when_risc_fail',
+  'edge_when_eject_fails',
+  'edge_when_breach',
 ] as const satisfies readonly RepresentedBattleMechEdgeTriggerType[];
-
-export const OUT_OF_SCOPE_AEROSPACE_EDGE_TRIGGERS = [
-  'edge_when_aero_alt_loss',
-  'edge_when_aero_explosion',
-  'edge_when_aero_lucky_crit',
-  'edge_when_aero_nuke_crit',
-  'edge_when_aero_unit_cargo_lost',
-] as const satisfies readonly OutOfScopeAerospaceEdgeTriggerType[];
 
 /**
  * The triggers whose roll a battle makes. Any crew's knock-out roll takes
- * `edge_when_aero_ko` too (RulesPilot.java:108-109). The other aerospace
- * triggers wait for rolls no battle makes.
+ * `edge_when_aero_ko` too (RulesPilot.java:108-109). The two aerospace
+ * triggers left out wait for rolls no battle makes.
  */
 export const BATTLE_EDGE_TRIGGERS = [
   ...REPRESENTED_BATTLEMECH_EDGE_TRIGGERS,
+  'edge_when_fire',
   'edge_when_aero_ko',
+  'edge_when_aero_alt_loss',
+  'edge_when_aero_explosion',
+  'edge_when_aero_lucky_crit',
 ] as const;
 
 function normalizeEdgePointCount(
@@ -193,7 +204,7 @@ export function canUseEdge(
 /**
  * Use an Edge point. Returns the new Edge state.
  */
-function spendEdgePoint(
+export function spendEdgePoint(
   edgeState: IEdgeState,
   trigger: EdgeTriggerType,
   turn: number,
@@ -213,8 +224,6 @@ function spendEdgePoint(
     ],
   };
 }
-
-export const useEdge = spendEdgePoint;
 
 /**
  * Resolve the shared "does this BattleMech Edge trigger spend a point now?"
@@ -279,25 +288,51 @@ export function resolveEdgeBattleMechTrigger(
   };
 }
 
+/** A point of Edge that was spent, as an event records it. */
+export interface IEdgeSpend {
+  readonly edgeTrigger: AircraftEdgeTriggerType;
+  readonly edgePointsRemaining: number;
+}
+
+/** A pilot's point of Edge on `trigger`, or undefined without one to spend. */
+export function spendAircraftEdge(
+  unit: {
+    readonly abilities?: readonly string[];
+    readonly edgePointsRemaining?: number;
+  },
+  trigger: AircraftEdgeTriggerType,
+): IEdgeSpend | undefined {
+  const points = unit.edgePointsRemaining ?? 0;
+  return unit.abilities?.includes(trigger) && points > 0
+    ? { edgeTrigger: trigger, edgePointsRemaining: points - 1 }
+    : undefined;
+}
+
 /**
- * Edge on a weapon's own check of its attack roll: with the trigger and a
+ * Edge on a weapon's own check of its attack roll, on a failed ejection, on a
+ * hull breach or on the roll to come through a fire: with the trigger and a
  * point left, one is spent and two new dice are rolled
- * (UltraWeaponHandler.java:223-239, EnergyWeaponHandler.java:83-100). The
- * caller judges the new roll against the same range. No dice are drawn
- * otherwise.
+ * (UltraWeaponHandler.java:223-239, EnergyWeaponHandler.java:83-100,
+ * TWGameManager.java:30004-30020, 23608-23640, 17517-17535). The caller judges
+ * the new roll as it judged the first. No dice are drawn otherwise.
  */
-export function rerollAttackCheck(
+export function rerollWithEdge(
   unit: {
     readonly id: string;
     readonly abilities?: readonly string[];
     readonly edgePointsRemaining?: number;
   },
-  trigger: 'edge_when_uac_jams_or_malfunctions' | 'edge_when_risc_fail',
+  trigger:
+    | 'edge_when_uac_jams_or_malfunctions'
+    | 'edge_when_risc_fail'
+    | 'edge_when_eject_fails'
+    | 'edge_when_breach'
+    | 'edge_when_fire',
   d6: () => number,
 ):
   | {
       readonly roll: number;
-      readonly edgeTrigger: EdgeBattleMechTriggerType;
+      readonly edgeTrigger: EdgeTriggerType;
       readonly edgePointsRemaining: number;
     }
   | undefined {

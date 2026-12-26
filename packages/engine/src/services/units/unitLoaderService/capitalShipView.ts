@@ -17,13 +17,11 @@ import { itemAt } from '@/utils/indexed';
 import type { IUnitDefinitionReference } from './definitionTypes';
 
 import {
-  ARMOR_CODES,
+  num,
   validateCapitalDefinitionConstruction,
 } from './capitalShipConstructionSource';
 import { mapTechBase } from './componentMappers';
 import { UnsupportedUnitConfigurationError } from './movementConfiguration';
-
-export { ARMOR_CODES };
 
 export type CapitalShipUnitType =
   | UnitType.DROPSHIP
@@ -142,8 +140,6 @@ export const capitalArcLabel = (arc: string): string =>
   ARCS[arc] ?? titleCase(arc);
 export const capitalArcRank = (arc: string): number =>
   ARC_ORDER.includes(arc) ? ARC_ORDER.indexOf(arc) : ARC_ORDER.length;
-const num = (value: unknown): number | undefined =>
-  typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 const yesNo = (value: unknown): string => (value === true ? 'Yes' : 'No');
 
 /** Count repeated rows, keeping first-seen order. */
@@ -311,8 +307,3 @@ export function mapCapitalDefinitionToView(
     constructionErrors,
   });
 }
-
-export {
-  getCapitalShipView,
-  registerCapitalShipView,
-} from './capitalShipViewRegistry';

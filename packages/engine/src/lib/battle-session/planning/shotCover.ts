@@ -30,6 +30,10 @@ const TERRAIN_DESCRIPTIONS: readonly [string, ShotCoverKind, string][] = [
   ['woods and smoke', ShotCoverKind.WoodsAndSmoke, 'Woods and smoke'],
   ['light woods', ShotCoverKind.LightWoods, 'Light woods'],
   ['heavy woods', ShotCoverKind.HeavyWoods, 'Heavy woods'],
+  ['jungle and smoke', ShotCoverKind.WoodsAndSmoke, 'Jungle and smoke'],
+  ['light jungle', ShotCoverKind.LightWoods, 'Light jungle'],
+  ['heavy jungle', ShotCoverKind.HeavyWoods, 'Heavy jungle'],
+  ['ultra heavy jungle', ShotCoverKind.HeavyWoods, 'Ultra heavy jungle'],
   ['light smoke', ShotCoverKind.Smoke, 'Light smoke'],
   ['heavy smoke', ShotCoverKind.Smoke, 'Heavy smoke'],
 ];
@@ -49,7 +53,10 @@ function coverFromModifier(modifier: IToHitModifier): IShotCover | null {
     return { kind: ShotCoverKind.HullDown, label: 'Hull down', value };
   if (key !== 'target_terrain') return null;
   const text = modifier.description?.toLowerCase() ?? '';
-  const known = TERRAIN_DESCRIPTIONS.find(([phrase]) => text.includes(phrase));
+  // Terrain named together with other terrain has no kind of its own.
+  const known = TERRAIN_DESCRIPTIONS.find(([phrase]) =>
+    text.startsWith(`target in ${phrase}:`),
+  );
   return known
     ? { kind: known[1], label: known[2], value }
     : { kind: ShotCoverKind.Terrain, label: 'Target terrain', value };

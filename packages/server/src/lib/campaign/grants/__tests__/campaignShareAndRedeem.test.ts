@@ -166,7 +166,7 @@ describe('campaign share and redeem', () => {
   }
 
   describe('share: only a source hands out access', () => {
-    it('issues, lists with scopes, and revokes on an owned campaign', () => {
+    it('issues, lists with scopes, and revokes on an owned campaign', async () => {
       storeCampaign(CAMPAIGN_ID, { role: 'source' });
       const grant = issue();
       expect(grant.scopes).toEqual(['campaign']);
@@ -177,7 +177,7 @@ describe('campaign share and redeem', () => {
       expect(listed.value.map((g) => g.grantId)).toEqual([grant.grantId]);
       expect(listed.value[0]?.scopes).toEqual(['campaign']);
 
-      const revoked = revokeShareGrant(
+      const revoked = await revokeShareGrant(
         db(),
         CAMPAIGN_ID,
         grant.grantId,
@@ -192,6 +192,44 @@ describe('campaign share and redeem', () => {
       expect(after.kind).toBe('ok');
       if (after.kind !== 'ok') return;
       expect(after.value[0]?.revokedAt).toBe('2026-08-25T00:00:00.000Z');
+    });
+
+    it.each([
+      ['a scope outside the vocabulary', { scopes: ['lance:alpha'] }],
+      ['an expiry in the past', { expiresAt: '2026-01-01T00:00:00.000Z' }],
+      ['an expiry that is not a time', { expiresAt: 'never' }],
+    ])('refuses %s as an invalid request', (_label, bad) => {
+      storeCampaign(CAMPAIGN_ID, { role: 'source' });
+
+      expect(
+        issueShareGrant(db(), {
+          campaignId: CAMPAIGN_ID,
+          callerId: SHARE_GM,
+          participantId: 'participant-guest',
+          issuerPublicKey: toBase64(keys.publicKey),
+          scopes: ['campaign'],
+          issuedAt: ISSUED_AT,
+          expiresAt: EXPIRES_AT,
+          ...bad,
+        }),
+      ).toEqual({ kind: 'refused', reason: 'invalid-request' });
+    });
+
+    it('refuses a second revoke and keeps the first revocation time', async () => {
+      storeCampaign(CAMPAIGN_ID, { role: 'source' });
+      const grant = issue();
+      const revoke = (revokedAt: string) =>
+        revokeShareGrant(db(), CAMPAIGN_ID, grant.grantId, revokedAt, SHARE_GM);
+      expect((await revoke('2026-08-25T00:00:00.000Z')).kind).toBe('ok');
+
+      expect(await revoke('2026-08-26T00:00:00.000Z')).toEqual({
+        kind: 'refused',
+        reason: 'invalid-request',
+      });
+      const listed = listShareGrants(db(), CAMPAIGN_ID, SHARE_GM);
+      expect(listed.kind === 'ok' && listed.value[0]?.revokedAt).toBe(
+        '2026-08-25T00:00:00.000Z',
+      );
     });
 
     it('refuses to share a campaign this host only replicates', () => {
@@ -233,12 +271,12 @@ describe('campaign share and redeem', () => {
       ).toEqual({ kind: 'refused', reason: 'campaign-not-found' });
     });
 
-    it('does not revoke a grant belonging to another campaign', () => {
+    it('does not revoke a grant belonging to another campaign', async () => {
       storeCampaign(CAMPAIGN_ID, { role: 'source' });
       storeCampaign('campaign-other', { role: 'source' });
       const grant = issue();
 
-      const refused = revokeShareGrant(
+      const refused = await revokeShareGrant(
         db(),
         'campaign-other',
         grant.grantId,

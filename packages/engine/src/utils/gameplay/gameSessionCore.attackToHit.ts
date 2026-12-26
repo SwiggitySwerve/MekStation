@@ -5,19 +5,19 @@ import {
   type IToHitModifier,
   type IWeaponAttack,
 } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { itemAt } from '@/utils/indexed';
 
 import type {
   IAttackParticipants,
   IDeclareAttackContext,
   IDeclaredAttackToHit,
-  IndirectFireResolutionInput,
 } from './gameSessionCore.attack.types';
 
-import { calculateGroundToAirAltitudeModifier } from './aerospace/groundToAir';
+import { flightAttackModifier } from './aerospace/flightAttack';
 import {
   buildSecondaryTargetState,
-  primaryFireTargetThisTurn,
+  fireTargetsThisTurn,
 } from './attackTargets';
 import { hydrateC3NetworkStateFromGameState } from './c3Network';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
@@ -25,6 +25,7 @@ import { buildC3TargetingOptions } from './combatProjection.conditions';
 import { boardNarcPodModifiers, paysForSpotting } from './designatorMarkers';
 import { isTagShot } from './gameSessionAttackResolution.designators';
 import { isGroundToGroundGameAttack } from './groundToGround';
+import { directMortarModifiers } from './indirectFire';
 import { loadedSemiGuided } from './indirectFireSemiGuided';
 import {
   strictestApplicableMinimumRange,
@@ -42,20 +43,10 @@ import {
 } from './toHit';
 import { modifiersEqual, rangedTargetNumber } from './toHit/aggregation';
 import { calculateVolleyToHit } from './toHit/c3';
-import {
-  calculateEnhancedImagingTerrainModifier,
-  filterTargetTerrainModifierForTarget,
-} from './toHit/environmentModifiers';
+import { calculateEnhancedImagingTerrainModifier } from './toHit/environmentModifiers';
+import { probeRelief } from './toHit/probeRelief';
 import { applySemiGuidedTag } from './toHit/semiGuidedTagModifiers';
 import { sessionCombatState } from './unitRosterTypes';
-
-export function normalizeIndirectFireResolution(
-  input: IndirectFireResolutionInput,
-): IIndirectFireResolution | undefined {
-  if (!input) return undefined;
-  if (!('kind' in input)) return input;
-  return input.kind === 'indirect' ? input.resolution : undefined;
-}
 
 function buildSemiGuidedTagContext(
   context: IDeclareAttackContext,
@@ -67,7 +58,7 @@ function buildSemiGuidedTagContext(
   return {
     isSemiGuided:
       isSemiGuidedLRM(primaryWeapon.ammoType ?? '') ||
-      loadedSemiGuided(participants.attackerUnit.ammoState, {
+      loadedSemiGuided(usableAmmo(participants.attackerUnit), {
         id: primaryWeapon.weaponId,
         name: primaryWeapon.weaponName,
       }),
@@ -76,6 +67,7 @@ function buildSemiGuidedTagContext(
       indirectFireResolution?.permitted === true &&
       indirectFireResolution.isIndirect,
     indirectFirePenalty: indirectFireResolution?.toHitPenalty ?? 0,
+    isBlindLob: indirectFireResolution?.basis === 'blind',
   };
 }
 
@@ -85,13 +77,14 @@ function buildBaseToHit(
   indirectFireResolution: IIndirectFireResolution | undefined,
 ) {
   const primaryWeapon = context.weapons[0];
-  const groundToAirAltitudeModifier = calculateGroundToAirAltitudeModifier(
+  const flightModifier = flightAttackModifier(
     participants.attackerUnit,
     participants.targetUnit,
+    primaryWeapon?.weaponName,
   );
   const baseAttackerToHitState = buildWeaponAttackAttackerToHitState(
     participants.attackerUnit,
-    participants.attacker.gunnery,
+    participants.attackerUnit.gunnery ?? participants.attacker.gunnery,
     primaryWeapon
       ? {
           id: primaryWeapon.weaponId,
@@ -110,7 +103,11 @@ function buildBaseToHit(
           context.session.currentState,
           context.attackerId,
           context.targetId,
-          primaryFireTargetThisTurn(context.session, context.attackerId),
+          fireTargetsThisTurn(
+            context.session,
+            context.attackerId,
+            context.volleyTargetIds,
+          ),
         ),
     {
       volley: context.weapons,
@@ -134,7 +131,15 @@ function buildBaseToHit(
     },
   );
   const shotModifiers = [
-    ...(groundToAirAltitudeModifier ? [groundToAirAltitudeModifier] : []),
+    ...(flightModifier ? [flightModifier] : []),
+    ...directMortarModifiers(
+      primaryWeapon && {
+        id: primaryWeapon.weaponId,
+        name: primaryWeapon.weaponName,
+      },
+      indirectFireResolution?.permitted === true &&
+        indirectFireResolution.isIndirect,
+    ),
     ...(primaryWeapon
       ? boardNarcPodModifiers(
           context.session.currentState.units,
@@ -242,21 +247,30 @@ function addTerrainModifiers(
   context: IDeclareAttackContext,
   { attackerUnit, targetUnit }: IAttackParticipants,
 ): void {
+  const { indirectFireResolution } = context;
+  const relief = probeRelief({
+    state: context.session.currentState,
+    attackerId: context.attackerId,
+    targetId: context.targetId,
+    interveningEffects: context.interveningTerrainEffects,
+    ...(indirectFireResolution?.permitted &&
+      indirectFireResolution.isIndirect && {
+        lineFrom: indirectFireResolution.spotterId,
+      }),
+    targetTerrain: airborneTerrainFeaturesFromSession(
+      context.session,
+      targetUnit.position,
+    ),
+  });
+  modifiers.push(...relief);
+
   modifiers.push(
     ...interveningTerrainModifiers(context.interveningTerrainEffects),
   );
 
-  const effectiveTargetTerrainModifier = filterTargetTerrainModifierForTarget(
-    context.targetTerrainModifier,
-    targetUnit,
-  );
-  if (effectiveTargetTerrainModifier) {
-    modifiers.push({
-      name: effectiveTargetTerrainModifier.name,
-      value: effectiveTargetTerrainModifier.value,
-      source: effectiveTargetTerrainModifier.source,
-      description: effectiveTargetTerrainModifier.description,
-    });
+  if (context.targetTerrainModifier) {
+    const { name, value, source, description } = context.targetTerrainModifier;
+    modifiers.push({ name, value, source, description });
   }
 
   const imagingModifier = calculateEnhancedImagingTerrainModifier({
@@ -269,32 +283,32 @@ function addTerrainModifiers(
   if (imagingModifier) modifiers.push(imagingModifier);
 }
 
-function addIndirectFireModifier(
-  modifiers: IToHitModifier[],
+/** What a shot over an obstacle, on a spotter's word, adds to the number. */
+export function indirectFireModifiers(
   indirectFireResolution: IIndirectFireResolution | undefined,
-): void {
+): IToHitModifier[] {
   if (
     !indirectFireResolution?.permitted ||
     !indirectFireResolution.isIndirect ||
     indirectFireResolution.toHitPenalty <= 0
   ) {
-    return;
+    return [];
   }
 
-  modifiers.push({
-    name: 'Indirect fire',
-    value: indirectFireResolution.toHitPenalty,
-    source: 'other',
-  });
+  return [
+    {
+      name: 'Indirect fire',
+      value: indirectFireResolution.toHitPenalty,
+      source: 'other',
+    },
+  ];
 }
 
 function buildAttackToHit(
   context: IDeclareAttackContext,
   participants: IAttackParticipants,
 ): IDeclaredAttackToHit {
-  const indirectFireResolution = normalizeIndirectFireResolution(
-    context.indirectFireResolutionInput,
-  );
+  const { indirectFireResolution } = context;
   const toHitCalc = buildBaseToHit(
     context,
     participants,
@@ -307,7 +321,7 @@ function buildAttackToHit(
     description: modifier.description,
   }));
   addTerrainModifiers(modifiers, context, participants);
-  addIndirectFireModifier(modifiers, indirectFireResolution);
+  modifiers.push(...indirectFireModifiers(indirectFireResolution));
   const marked: readonly IToHitModifier[] = applySemiGuidedTag(
     buildSemiGuidedTagContext(
       context,

@@ -14,7 +14,7 @@ export interface ICombatProjectionInput {
   readonly attacker: IUnitToken | null;
   readonly targetUnitId?: string | null;
   /** First declaration for this attacker this turn, if any. */
-  readonly primaryTargetId?: string;
+  readonly firedTargetIds?: readonly string[];
   /** What the attacker declares this turn, in order (`proneFire`). */
   readonly declaredWeaponIds?: readonly string[];
   /** Offensive declarations for spotter penalties, excluding reactive defenses. */

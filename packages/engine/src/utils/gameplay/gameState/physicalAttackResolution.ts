@@ -5,9 +5,10 @@ import type {
 
 import { removeEquivalentINarcPod } from '@/utils/gameplay/specialWeaponMechanics';
 
-import { releasedGrappleState } from '../attackLinks';
+import { applyChainWhipGrapple, releasedGrappleState } from '../attackLinks';
 import { releaseSwarm } from '../battlearmor/swarmState';
 import { hexNeighbor } from '../hexMath';
+import { applyClubResolution } from './improvisedClubs';
 
 function facingToward(
   source: IGameState['units'][string]['position'],
@@ -24,9 +25,12 @@ function facingToward(
 }
 
 export function applyPhysicalAttackResolved(
-  state: IGameState,
+  before: IGameState,
   payload: IPhysicalAttackResolvedPayload,
 ): IGameState {
+  const state = applyClubResolution(before, payload);
+  // A chain whip's grapple moves nobody and does no damage.
+  if (payload.chainWhipGrapple) return applyChainWhipGrapple(state, payload);
   if (!payload.hit && (payload.displacements?.length ?? 0) === 0) {
     return state;
   }
@@ -34,12 +38,11 @@ export function applyPhysicalAttackResolved(
   let units: IGameState['units'] = state.units;
 
   if (payload.hit) {
-    // Sequenced battles and the automatic runner record damage on the location
-    // events that go with this summary. Older battles also charged the summary,
-    // which their replays retain.
+    // The location events that go with this summary already count the damage.
+    // Older battles also charged the summary, which their replays retain.
     units = applyPhysicalHitPayload(
       units,
-      state.sequencedTurns || state.directResolution
+      state.sequencedTurns || state.directResolution || state.meleeDamageOnce
         ? { ...payload, damage: 0 }
         : payload,
     );
@@ -137,9 +140,10 @@ function buildBrushOffTargetState(
   };
 }
 
-function applyGrappleResolution(
+/** Links the two units and moves the attacker into the target's hex. */
+export function applyGrappleResolution(
   units: IGameState['units'],
-  payload: IPhysicalAttackResolvedPayload,
+  payload: Pick<IPhysicalAttackResolvedPayload, 'attackerId' | 'targetId'>,
 ): IGameState['units'] {
   const attacker = units[payload.attackerId];
   const target = units[payload.targetId];
@@ -191,9 +195,13 @@ function applyPhysicalDisplacements(
   );
 }
 
-function applyBreakGrappleResolution(
+/** Releases both units; one that the break moved turns to face the other. */
+export function applyBreakGrappleResolution(
   units: IGameState['units'],
-  payload: IPhysicalAttackResolvedPayload,
+  payload: Pick<
+    IPhysicalAttackResolvedPayload,
+    'attackerId' | 'targetId' | 'displacements'
+  >,
 ): IGameState['units'] {
   const attacker = units[payload.attackerId];
   const target = units[payload.targetId];

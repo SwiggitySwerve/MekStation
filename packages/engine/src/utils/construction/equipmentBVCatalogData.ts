@@ -14,6 +14,7 @@ import electronicsActiveProbe from '../../../../../public/data/equipment/officia
 import electronicsC3 from '../../../../../public/data/equipment/official/electronics/c3.json';
 import electronicsEcm from '../../../../../public/data/equipment/official/electronics/ecm.json';
 import electronicsOther from '../../../../../public/data/equipment/official/electronics/other.json';
+import equipmentIndex from '../../../../../public/data/equipment/official/index.json';
 import miscellaneousDefensive from '../../../../../public/data/equipment/official/miscellaneous/defensive.json';
 import miscellaneousHeatSinks from '../../../../../public/data/equipment/official/miscellaneous/heat-sinks.json';
 import registryMisc from '../../../../../public/data/equipment/official/miscellaneous/java-registry.json';
@@ -43,61 +44,82 @@ interface CatalogDataFile {
   items?: Array<Record<string, unknown>>;
 }
 
-export const WEAPON_CATALOG_FILES: readonly CatalogDataFile[] = [
-  registryWeapons,
-  weaponsEnergyLaser,
-  weaponsEnergyPpc,
-  weaponsEnergyOther,
-  weaponsBallisticAutocannon,
-  weaponsBallisticGauss,
-  weaponsBallisticMachinegun,
-  weaponsBallisticOther,
-  weaponsMissileAtm,
-  weaponsMissileLrm,
-  weaponsMissileMrm,
-  weaponsMissileOther,
-  weaponsMissileSrm,
-  weaponsPhysical,
-] as const;
+const WEAPON_LISTS: Readonly<Record<string, CatalogDataFile>> = {
+  'weapons/java-registry.json': registryWeapons,
+  'weapons/energy-laser.json': weaponsEnergyLaser,
+  'weapons/energy-ppc.json': weaponsEnergyPpc,
+  'weapons/energy-other.json': weaponsEnergyOther,
+  'weapons/ballistic-autocannon.json': weaponsBallisticAutocannon,
+  'weapons/ballistic-gauss.json': weaponsBallisticGauss,
+  'weapons/ballistic-machinegun.json': weaponsBallisticMachinegun,
+  'weapons/ballistic-other.json': weaponsBallisticOther,
+  'weapons/missile-atm.json': weaponsMissileAtm,
+  'weapons/missile-lrm.json': weaponsMissileLrm,
+  'weapons/missile-mrm.json': weaponsMissileMrm,
+  'weapons/missile-other.json': weaponsMissileOther,
+  'weapons/missile-srm.json': weaponsMissileSrm,
+  'weapons/physical.json': weaponsPhysical,
+};
+export const WEAPON_CATALOG_FILES: readonly CatalogDataFile[] =
+  Object.values(WEAPON_LISTS);
 
-export const ELECTRONICS_CATALOG_FILES: readonly CatalogDataFile[] = [
-  electronicsEcm,
-  electronicsActiveProbe,
-  electronicsC3,
-  electronicsOther,
-] as const;
+/** Melee weapons: official weapons that have no range, heat or ammunition. */
+export const PHYSICAL_WEAPON_IDS: ReadonlySet<string> = new Set(
+  weaponsPhysical.items.map(({ id }) => id),
+);
 
-export const MISCELLANEOUS_CATALOG_FILES: readonly CatalogDataFile[] = [
-  registryMisc,
-  miscellaneousHeatSinks,
-  miscellaneousJumpJets,
-  miscellaneousMovement,
-  miscellaneousMyomer,
-  miscellaneousDefensive,
-  miscellaneousOther,
-] as const;
+const ELECTRONICS_LISTS: Readonly<Record<string, CatalogDataFile>> = {
+  'electronics/ecm.json': electronicsEcm,
+  'electronics/active-probe.json': electronicsActiveProbe,
+  'electronics/c3.json': electronicsC3,
+  'electronics/other.json': electronicsOther,
+};
+export const ELECTRONICS_CATALOG_FILES: readonly CatalogDataFile[] =
+  Object.values(ELECTRONICS_LISTS);
 
-export const AMMUNITION_CATALOG_FILES: readonly CatalogDataFile[] = [
-  registryAmmo,
-  ammunitionArtillery,
-  ammunitionAtm,
-  ammunitionAutocannon,
-  ammunitionGauss,
-  ammunitionLrm,
-  ammunitionMachinegun,
-  ammunitionMrm,
-  ammunitionNarc,
-  ammunitionOther,
-  ammunitionSrm,
-] as const;
+const MISCELLANEOUS_LISTS: Readonly<Record<string, CatalogDataFile>> = {
+  'miscellaneous/java-registry.json': registryMisc,
+  'miscellaneous/heat-sinks.json': miscellaneousHeatSinks,
+  'miscellaneous/jump-jets.json': miscellaneousJumpJets,
+  'miscellaneous/movement.json': miscellaneousMovement,
+  'miscellaneous/myomer.json': miscellaneousMyomer,
+  'miscellaneous/defensive.json': miscellaneousDefensive,
+  'miscellaneous/other.json': miscellaneousOther,
+};
+export const MISCELLANEOUS_CATALOG_FILES: readonly CatalogDataFile[] =
+  Object.values(MISCELLANEOUS_LISTS);
 
-// Parsed once at module load through `parseNameMappings`, which is the
-// adapter for the `NameMappingsContract` Zod schema generated from
-// `public/data/equipment/_schema/name-mappings-schema.json`. This
-// closes the previous schema-bridge cast: instead of trusting
-// the imported JSON shape statically, we validate it at the boundary
-// so any future drift in `name-mappings.json` (e.g. a non-string value
-// sneaking in via an audit) fails loudly with a Zod issue path.
+const AMMUNITION_LISTS: Readonly<Record<string, CatalogDataFile>> = {
+  'ammunition/java-registry.json': registryAmmo,
+  'ammunition/artillery.json': ammunitionArtillery,
+  'ammunition/atm.json': ammunitionAtm,
+  'ammunition/autocannon.json': ammunitionAutocannon,
+  'ammunition/gauss.json': ammunitionGauss,
+  'ammunition/lrm.json': ammunitionLrm,
+  'ammunition/machinegun.json': ammunitionMachinegun,
+  'ammunition/mrm.json': ammunitionMrm,
+  'ammunition/narc.json': ammunitionNarc,
+  'ammunition/other.json': ammunitionOther,
+  'ammunition/srm.json': ammunitionSrm,
+};
+export const AMMUNITION_CATALOG_FILES: readonly CatalogDataFile[] =
+  Object.values(AMMUNITION_LISTS);
+
+/**
+ * Every file of the official equipment catalog under the path that index.json
+ * lists it by, and index.json itself. The build compiles them in, so the
+ * browser has them without asking the server.
+ */
+export const OFFICIAL_EQUIPMENT_FILES: Readonly<Record<string, unknown>> = {
+  'index.json': equipmentIndex,
+  ...WEAPON_LISTS,
+  ...AMMUNITION_LISTS,
+  ...ELECTRONICS_LISTS,
+  ...MISCELLANEOUS_LISTS,
+};
+
+// Validated once at module load, so drift in `name-mappings.json` fails
+// loudly with a Zod issue path.
 export const NAME_MAPPINGS_DATA = parseNameMappings(nameMappings);
 // Imported Java identities are exact-only; adding candidates must not change
 // established alias synthesis, prefix stripping or fuzzy consumer fallbacks.
@@ -158,13 +180,10 @@ export const registryPreviousId = (
 // the converter's list id, so both sides of a mount reach one identity. A list id
 // whose Java item has one owner (e.g. a prototype) names the same id for both sides.
 const techRoutes = new Map(
-  Object.entries(
-    (
-      registryRouting as {
-        techRoutes?: Record<string, { INNER_SPHERE: string; CLAN: string }>;
-      }
-    ).techRoutes ?? {},
-  ).map(([name, route]) => [name.toLowerCase(), route]),
+  Object.entries(registryRouting.techRoutes).map(([name, route]) => [
+    name.toLowerCase(),
+    route,
+  ]),
 );
 export const techRoute = (
   name: string,

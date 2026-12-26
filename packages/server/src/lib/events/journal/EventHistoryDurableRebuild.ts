@@ -1,6 +1,5 @@
 /**
  * The durable answer to "is this stream being rebuilt right now?"
- * (add-authoritative-history-branches task 2.2 adoption; umbrella 14.3).
  *
  * `readRebuildRefusal` is the RULE and takes its two stores as
  * parameters. This is the one place that resolves those stores from the

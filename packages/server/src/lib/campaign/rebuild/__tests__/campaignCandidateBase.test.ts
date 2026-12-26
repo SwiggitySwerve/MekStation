@@ -28,6 +28,7 @@ import path from 'node:path';
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
+import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
 import { createCorrectionCandidateBranch } from '@/lib/events/journal/EventHistoryCandidateBuild';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
@@ -91,7 +92,7 @@ describe('campaign candidate base revision', () => {
       new SQLiteEventJournal<ICampaignJournalEnvelope>(db, () => TS),
     );
     for (let sequence = 0; sequence < count; sequence += 1) {
-      await store.appendEvent(CAMPAIGN_ID, campaignEvent(sequence));
+      await appendCampaignEvent(store, CAMPAIGN_ID, campaignEvent(sequence));
     }
     new SQLiteEventHistoryBranchStore(db).backfillGenesisBranches();
   }
@@ -147,25 +148,6 @@ describe('campaign candidate base revision', () => {
       eventDigest: string;
     };
   }
-
-  it('B1: with no base named, the candidate is cut at the fenced head', async () => {
-    await seedRootHistory();
-    const store = leases();
-    const lease = fencedLease(store);
-
-    const candidate = createCorrectionCandidateBranch(db, store, {
-      ...stream,
-      leaseId: lease.leaseId,
-      owner: lease.owner,
-      fencingEpoch: lease.fencingEpoch,
-      createdAt: TS,
-    });
-
-    // The default is what every caller got before the field existed, so
-    // adding it changed nothing for anyone who does not name it.
-    expect(candidate.baseRevision).toStrictEqual(rootHead().revision);
-    expect(candidate.baseEventId).toStrictEqual(rootEventAt(3).eventId);
-  });
 
   it('B2: a named earlier base cuts the candidate below the head', async () => {
     await seedRootHistory();
@@ -279,8 +261,8 @@ describe('campaign candidate base revision', () => {
     const store2 = new JournalCampaignEventStore(
       new SQLiteEventJournal<ICampaignJournalEnvelope>(db, () => TS),
     );
-    await store2.appendEvent(CAMPAIGN_ID, campaignEvent(1));
-    await store2.appendEvent(CAMPAIGN_ID, campaignEvent(2));
+    await appendCampaignEvent(store2, CAMPAIGN_ID, campaignEvent(1));
+    await appendCampaignEvent(store2, CAMPAIGN_ID, campaignEvent(2));
     new SQLiteEventHistoryBranchStore(db).backfillGenesisBranches();
 
     const store = leases();

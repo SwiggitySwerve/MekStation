@@ -26,10 +26,7 @@ import {
   rollD6,
 } from './hitLocation';
 import { hasPilotingAptitude, rollSkillDice } from './naturalAptitude';
-
-// =============================================================================
-// Types
-// =============================================================================
+import { splitPhysicalDamageIntoClusters } from './physicalAttacks/physicalHitTable';
 
 export interface IFallDamageCluster {
   readonly damage: number;
@@ -58,9 +55,7 @@ export interface IFallResult {
 
 export type FallDirection = 'front' | 'right' | 'rear' | 'left';
 
-// =============================================================================
 // Fall Direction
-// =============================================================================
 
 /** The side a unit lands on, by its d6 roll. */
 const FALL_DIRECTION_TABLE: Record<number, FallDirection> = {
@@ -88,6 +83,10 @@ export function fallDirectionToArc(direction: FallDirection): FiringArc {
   }
 }
 
+/** The side a unit other than a 'Mech lands on, by its d6 roll. */
+export const fallArc = (roll: number): FiringArc =>
+  fallDirectionToArc(entryAt(FALL_DIRECTION_TABLE, roll));
+
 /**
  * New facing after a fall: the unit turns clockwise by the fall roll less one
  * (MegaMek TWRulesPSR.java:92-94), so a side fall turns one or two hexsides.
@@ -99,9 +98,7 @@ export function getNewFacingFromFall(
   return ((currentFacing + fallRoll - 1) % 6) as Facing;
 }
 
-// =============================================================================
 // Fall Damage Calculation
-// =============================================================================
 
 /**
  * Damage from a fall onto land: a tenth of the unit's mass, rounded, for each
@@ -145,28 +142,7 @@ export function fallDamageParts(
     : { surface: halved(height - waterDepth), bottom: halved(waterDepth) };
 }
 
-/**
- * Split total damage into 5-point clusters.
- * Each cluster is applied to a separate hit location.
- *
- * Example: 18 damage = [5, 5, 5, 3]
- */
-export function splitIntoClusters(totalDamage: number): readonly number[] {
-  const clusters: number[] = [];
-  let remaining = totalDamage;
-
-  while (remaining > 0) {
-    const clusterSize = Math.min(5, remaining);
-    clusters.push(clusterSize);
-    remaining -= clusterSize;
-  }
-
-  return clusters;
-}
-
-// =============================================================================
 // Full Fall Resolution
-// =============================================================================
 
 /**
  * Roll a fall: one d6 for the side the unit lands on (unless it is fixed),
@@ -191,8 +167,8 @@ export function resolveFall(
   );
   let edgePointsRemaining = options.edge?.edgePointsRemaining;
   const clusters = [
-    ...splitIntoClusters(surface),
-    ...splitIntoClusters(bottom),
+    ...splitPhysicalDamageIntoClusters(surface),
+    ...splitPhysicalDamageIntoClusters(bottom),
   ].map((damage): IFallDamageCluster => {
     const hit = determineHitLocation(arc, diceRoller, {
       isTripod: options.isTripod,
@@ -223,9 +199,7 @@ export function resolveFall(
   };
 }
 
-// =============================================================================
 // Pilot Damage
-// =============================================================================
 
 /** Implants that keep a fall from hurting the pilot (TWGameManager.java:25179-25181). */
 const FALL_PILOT_DAMAGE_IMMUNITY_IDS = [

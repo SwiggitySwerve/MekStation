@@ -8,16 +8,6 @@ import {
 import { registryPreviousId } from '@/utils/construction/equipmentBVCatalogData';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 
-// Known missing targets: these DIRECT_ALIAS_MAP entries point to catalog IDs that
-// don't exist yet. They are documented here so the test suite passes while tracking
-// the gaps. When catalog entries are added, remove them from this set.
-const KNOWN_MISSING_TARGETS = new Set([
-  'rac-10', // rotary-ac-10 → rac-10 (catalog only has rac-2, rac-5)
-  'rocket-launcher-10', // multiple aliases → rocket-launcher-10 (catalog uses rl10)
-  'rocket-launcher-15', // clrocketlauncher15prototype → rocket-launcher-15 (catalog uses rl15)
-  'rocket-launcher-20', // multiple aliases → rocket-launcher-20 (catalog uses rl20)
-]);
-
 // Known conflicts: DIRECT_ALIAS_MAP keys that also exist in name-mappings.json
 // but map to DIFFERENT targets. DIRECT_ALIAS_MAP takes priority (checked first
 // in normalizeEquipmentId), so these are intentional overrides. The name-mappings
@@ -168,39 +158,9 @@ describe('DIRECT_ALIAS_MAP validation', () => {
   });
 
   describe('target validity', () => {
-    it('every DIRECT_ALIAS_MAP target should exist in the equipment catalog (excluding known missing)', () => {
-      const unexpectedMissing: AliasEntry[] = [];
-      const expectedMissing: AliasEntry[] = [];
-
-      for (const entry of aliasEntries) {
-        if (!catalogIds.has(entry.target)) {
-          if (KNOWN_MISSING_TARGETS.has(entry.target)) {
-            expectedMissing.push(entry);
-          } else {
-            unexpectedMissing.push(entry);
-          }
-        }
-      }
-
-      if (unexpectedMissing.length > 0) {
-        const details = unexpectedMissing
-          .map((e) => `  ${e.key} → ${e.target}`)
-          .join('\n');
-        throw new Error(
-          `Found ${unexpectedMissing.length} DIRECT_ALIAS_MAP entries with targets NOT in equipment catalog:\n${details}`,
-        );
-      }
-    });
-
-    it('known missing targets should still be tracked', () => {
-      const actualMissing = new Set(
-        aliasEntries
-          .filter((e) => !catalogIds.has(e.target))
-          .map((e) => e.target),
-      );
-      Array.from(KNOWN_MISSING_TARGETS).forEach((known) => {
-        expect(actualMissing.has(known)).toBe(true);
-      });
+    it('every DIRECT_ALIAS_MAP target should exist in the equipment catalog', () => {
+      const missing = aliasEntries.filter((e) => !catalogIds.has(e.target));
+      expect(missing).toEqual([]);
     });
 
     it('should not have duplicate keys in DIRECT_ALIAS_MAP', () => {

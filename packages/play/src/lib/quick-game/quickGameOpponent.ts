@@ -18,7 +18,7 @@ import {
   getModifierById,
   getModifierConditions,
 } from '@/constants/scenario/modifiers';
-import { type Faction, FACTION_NAMES } from '@/constants/scenario/rats';
+import { enemyFactionName } from '@/constants/scenario/rats';
 import { getScenarioTemplatesByObjective } from '@/constants/scenario/templates';
 import {
   computeQuickGameForceTotals,
@@ -31,26 +31,14 @@ import {
   type IOpForGeneratorResult,
   type IScenarioGeneratorConfig,
   OpForSkillLevel,
-  ScenarioObjectiveType,
 } from '@/types/scenario';
-import { getEraDefinition } from '@/types/temporal/Era';
+import { type Era } from '@/types/temporal/Era';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { plural } from '@/utils/formatting/plural';
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { resolveQuickGameEnemy } from './quickGameEnemyFaction';
-
-const OBJECTIVES: Readonly<
-  Record<
-    NonNullable<IQuickGameScenarioConfig['scenarioType']>,
-    ScenarioObjectiveType
-  >
-> = {
-  Annihilation: ScenarioObjectiveType.Destroy,
-  CTF: ScenarioObjectiveType.Capture,
-  Defend: ScenarioObjectiveType.Defend,
-  Breakthrough: ScenarioObjectiveType.Breakthrough,
-};
+import { quickGameScenario } from './quickGameScenarios';
 
 const SKILLS: Readonly<
   Record<NonNullable<IQuickGameScenarioConfig['aiTier']>, OpForSkillLevel>
@@ -60,10 +48,6 @@ const SKILLS: Readonly<
   Veteran: OpForSkillLevel.Veteran,
   Elite: OpForSkillLevel.Elite,
 };
-
-const objectiveOf = (
-  config: IQuickGameScenarioConfig | undefined,
-): ScenarioObjectiveType => OBJECTIVES[config?.scenarioType ?? 'Annihilation'];
 
 /** What this game's setup asks of the scenario generator. */
 export function quickGameScenarioRequest(
@@ -80,18 +64,18 @@ export function quickGameScenarioRequest(
     playerUnitCount: playerForce.units.length,
     faction,
     era,
-    // Only a chosen era bars newer machines: an older save keeps its list.
-    year: scenarioConfig.era && getEraDefinition(era)?.endYear,
     difficulty: scenarioConfig.difficulty,
     maxModifiers: scenarioConfig.modifierCount,
-    // A platoon cannot fight in extreme heat or cold (assertPlatoonCanFight),
+    // A platoon may not stand extreme heat or cold (airRefusal),
     // so none is drawn; a temperature the player chose stands.
     conditions: fieldsPlatoon
       ? { temperature: 'normal', ...scenarioConfig.conditions }
       : scenarioConfig.conditions,
     allowNegativeModifiers: scenarioConfig.allowNegativeModifiers,
-    biome: (scenarioConfig.biome as BiomeType) || undefined,
-    scenarioType: objectiveOf(scenarioConfig),
+    biome:
+      (scenarioConfig.biome as BiomeType) ||
+      quickGameScenario(scenarioConfig).biome,
+    scenarioType: quickGameScenario(scenarioConfig).objective,
     skillLevel: SKILLS[scenarioConfig.aiTier ?? 'Regular'],
     seed,
   };
@@ -114,16 +98,32 @@ export function quickGameConditions({
     : undefined;
 }
 
+/** The rules the player chose, and those this game's modifiers bring. */
+export function quickGameRules({
+  scenario,
+  scenarioConfig,
+}: Pick<IQuickGameInstance, 'scenario' | 'scenarioConfig'>):
+  | readonly string[]
+  | undefined {
+  const brought = (scenario?.modifiers ?? []).flatMap(
+    ({ id }) => getModifierById(id)?.implementation.optionalRules ?? [],
+  );
+  return brought.length
+    ? [...(scenarioConfig.optionalRules ?? []), ...brought]
+    : scenarioConfig.optionalRules;
+}
+
 /** The mines this game's modifiers lay, clear of both deployment rows. */
 export function quickGameMinefields(
   { scenario }: Pick<IQuickGameInstance, 'scenario'>,
   grid: IHexGrid,
   seed: number,
+  deployRow?: number,
 ): IGameCreatedPayload['minefields'] {
   const laid = (scenario?.modifiers ?? [])
     .map(({ id }) => getModifierById(id)?.implementation.minefields)
     .find(Boolean);
-  return layMinefields(grid, seed, laid);
+  return layMinefields(grid, seed, laid, deployRow);
 }
 
 /** The generated enemy force as Quick Game units, valued with their pilots. */
@@ -157,7 +157,9 @@ export function expectedOpponentBV(
   playerBV: number,
   config: IQuickGameScenarioConfig | undefined,
 ): number {
-  const [template] = getScenarioTemplatesByObjective(objectiveOf(config));
+  const [template] = getScenarioTemplatesByObjective(
+    quickGameScenario(config).objective,
+  );
   return Math.round(
     playerBV *
       (config?.difficulty ?? 1) *
@@ -203,8 +205,7 @@ function rosterReason({
     return `The last unit picked took the roster ${bv(-gap)} past the target.`;
   if (metadata.maxUnits !== undefined && units.length >= metadata.maxUnits)
     return `The roster stops at ${plural(units.length, 'unit')} for a force of your size, ${bv(gap)} short.`;
-  const faction =
-    FACTION_NAMES[metadata.faction as Faction] ?? metadata.faction;
+  const faction = enemyFactionName(metadata.faction, metadata.era as Era);
   return `No unit on the ${faction} list fits the ${bv(gap)} left.`;
 }
 

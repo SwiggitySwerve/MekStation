@@ -2,17 +2,18 @@
  */
 import React, { useLayoutEffect, useMemo, useRef } from 'react';
 
+import { LogSign } from '@/components/ui/Log';
 import { abbreviateBattleWeapon } from '@/utils/equipment/equipmentNameAbbreviations';
 
 import type { IDemoPlayback, IDemoScenario, IDemoStep } from './types';
 
+import { movementTypeLabel } from '../movementTypeLabels';
 import styles from './DemoActionLine.module.css';
 import { DemoAttackPair } from './DemoAttackPair';
 import { DemoCallsign } from './DemoCallsign';
 import {
   DEMO_EFFECT_GROUP_ORDER,
   demoAttack,
-  moveLabel,
   type IDemoAttack,
   demoUnitName,
   DemoStepKind,
@@ -26,7 +27,7 @@ import { demoStage } from './DemoPhaseRail';
 import { StepIcon } from './DemoStepIcon';
 import { hexCount, initiativeLabels } from './scenario.script';
 
-const FOCUS_RING =
+export const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tactical-primary focus-visible:ring-inset';
 
 export function DemoEffectPicker({
@@ -41,7 +42,7 @@ export function DemoEffectPicker({
   return (
     <div className="min-w-0 flex-[1_1_100px]">
       <label htmlFor={pickerId} className="sr-only">
-        Jump to effect
+        Jump to Effect
       </label>
       <select
         id={pickerId}
@@ -162,7 +163,7 @@ function TurnGroup({
               attack &&
               !step.title.includes(attack.action) &&
               attack.action,
-            kind === DemoStepKind.Melee && 'Melee attack',
+            kind === DemoStepKind.Melee && 'Melee Attack',
             stage,
           ]
             .filter(Boolean)
@@ -214,6 +215,16 @@ function TurnGroup({
   );
 }
 
+/** A word the row's middle icon already shows: read out, not drawn. The
+ * outer span keeps its place in the columns. */
+function readOnly(word: string): React.ReactElement {
+  return (
+    <span className="relative">
+      <span className="sr-only">{word}</span>
+    </span>
+  );
+}
+
 /** Keep the two sides and the action in the same tracks for every event.
  * The row's accessible name and tooltip retain the complete narration. */
 function TimelineAction({
@@ -234,30 +245,45 @@ function TimelineAction({
           data-log-weapon={weapon ? '' : undefined}
           title={weapon ?? attack.action}
         >
-          {weapon
-            ? abbreviateBattleWeapon(weapon)
-            : step.melee?.attack === 'dfa'
-              ? 'DFA'
-              : attack.action}
+          {weapon ? (
+            abbreviateBattleWeapon(weapon)
+          ) : step.melee?.attack ? (
+            <LogSign
+              icon={
+                step.melee.attack === 'dfa'
+                  ? 'death-from-above'
+                  : step.melee.attack
+              }
+              word={step.melee.attack === 'dfa' ? 'DFA' : attack.action}
+            />
+          ) : (
+            attack.action
+          )}
         </abbr>
       </>
     );
   }
   const { initiative, move, melee, lock, actorId } = step;
   let left: React.ReactNode = 'T' + step.turn;
-  let right = step.title;
+  let right: React.ReactNode = step.title;
   let detail: string | undefined;
   if (move && actorId) {
     left = <DemoCallsign step={step} id={actorId} />;
-    right = moveLabel(move.mode);
+    right = readOnly(movementTypeLabel(move.mode));
     detail = hexCount(move.path.length - 1);
   } else if (initiative) {
     const { side, choice, score } = initiativeLabels(initiative);
     left = side;
-    right = choice;
+    right = (
+      <LogSign
+        icon={choice === 'Lead' ? 'first' : 'skip-forward'}
+        word={choice}
+        title={choice}
+      />
+    );
     detail = score;
   } else if (lock) {
-    left = 'Lock';
+    left = readOnly('Lock');
     right = lock === 'movement' ? 'Movement' : 'Shooting';
   } else if (melee) {
     left = actorId ? (
@@ -265,9 +291,11 @@ function TimelineAction({
     ) : (
       demoStage(step)
     );
-    right = actorId ? (melee.window === 'early' ? 'Hold' : 'Pass') : 'None';
+    if (!actorId) right = readOnly('None');
+    else if (melee.window !== 'early') right = readOnly('Pass');
+    else right = <LogSign icon="pause" word="Hold" title="Hold" />;
   } else if (step.heat) {
-    right = demoStage(step);
+    right = readOnly(demoStage(step));
   }
   return (
     <>

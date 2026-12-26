@@ -16,6 +16,7 @@ import {
   isSplittable,
   splitPartners,
 } from '@/utils/construction/slotOperations/splitAllocation';
+import { mountedJumpJetWeight } from '@/utils/equipment/jumpJetUtils';
 import { itemAt } from '@/utils/indexed';
 
 import type {
@@ -32,9 +33,11 @@ import { getCriticalSlotsForLocation } from './criticalSlotGrid';
 import {
   type ISerializedEquipmentPlacement,
   claim,
+  claimMount,
   takeTechTwinSlots,
   restoreSerializedHeatSink,
   restoreSerializedCategory,
+  withSpreadCells,
 } from './criticalSlotListedMounts';
 import {
   sourceOnlyCriticalSlotsOf,
@@ -49,6 +52,7 @@ import {
 import { resolveCriticalSlots } from './criticalSlotResolution';
 import { sizeListedDistributedEnhancement } from './distributedEnhancementRecovery';
 import { parseCriticalSlotToken } from './equipmentResolution';
+import { restoreSerializedFrameSlot } from './frameSlotRecovery';
 import { mountedDefinitionFields } from './mountedDefinitionFields';
 import {
   compareSourceCriticalLocations,
@@ -60,19 +64,23 @@ import {
   takeSourceWeaponSlots as takeMatchingSlots,
 } from './sourceWeaponMounts';
 
-export { getCriticalSlotsForLocation } from './criticalSlotGrid';
-export type { CriticalSlotSystemContext } from './criticalSlotRecognitionTypes';
-export type { ISerializedEquipmentPlacement } from './criticalSlotListedMounts';
-export { recognizeCriticalSlotEntries } from './criticalSlotRecognition';
-export { recoverCriticalSlotEntries } from './criticalSlotRecovery';
-export { serializedHeatSinkType } from './criticalSlotResolution';
-
 export interface ICriticalSlotEquipmentResult {
   readonly equipment: IMountedEquipmentInstance[];
   /** Every source cell no mount represents (legacy full diagnostics). */
   readonly unrecoveredCriticalSlots: readonly IUnrecoveredCriticalSlot[];
   /** Unrepresented cells that can be retained at their original positions. */
   readonly sourceOnlyCriticalSlots: readonly ISourceOnlyCriticalSlot[];
+}
+
+/** The cells of a source mount, a split one from the location that lists it. */
+function placementAt(
+  { summaryIds: _summaryIds, ...mount }: ISourceCriticalWeapon,
+  listed: string | undefined,
+): Omit<ISourceCriticalWeapon, 'summaryIds'> {
+  const { location, slots, splitSlots } = mount;
+  return splitSlots && splitSlots.location === listed
+    ? { ...mount, ...splitSlots, splitSlots: { location, slots } }
+    : mount;
 }
 
 export function restoreCriticalSlotEquipmentWithDiagnostics(
@@ -98,13 +106,16 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
   // weapons with the existing owner before it claims its cells.
   const restoredMapped = recalculateTargetingComputers(
     mapped.map((item, index) =>
-      restoreSerializedHeatSink(
+      restoreSerializedFrameSlot(
         itemAt(serialized, index),
-        restoreSerializedCategory(
+        restoreSerializedHeatSink(
           itemAt(serialized, index),
-          item,
-          resolvedByLocation,
-          entries,
+          restoreSerializedCategory(
+            itemAt(serialized, index),
+            item,
+            resolvedByLocation,
+            entries,
+          ),
         ),
       ),
     ),
@@ -130,7 +141,14 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
         : undefined;
     return {
       ...restored,
-      ...(sizing ? { weight: sizing.weight } : {}),
+      weight:
+        sizing?.weight ??
+        (tonnage === undefined
+          ? restored.weight
+          : mountedJumpJetWeight(
+              { id: restored.equipmentId, weight: restored.weight },
+              tonnage,
+            )),
       criticalSlots: entries(sizing?.criticalSlots ?? restored.criticalSlots),
     };
   });
@@ -154,6 +172,8 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
 
   const placed = normalizedMapped.map((item, index) => {
     const source = itemAt(serialized, index);
+    const spread = withSpreadCells(item, resolvedByLocation, claimed, systems);
+    if (spread) return claimMount(claimed, spread);
     if (
       source.slots !== undefined ||
       !item.location ||
@@ -250,7 +270,6 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
     unitTechBase,
     unitTechBaseMode,
     tonnage,
-    isOmni,
     systems,
   };
   const sourceCells = recognizeResolvedCriticalSlotEntries(
@@ -293,11 +312,7 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
     for (const mount of recoverCriticalSlotEntries(
       recoveryInputFor(entry, [...placed, ...recovered]),
     )) {
-      for (const part of getSlotParts(mount)) {
-        const reserved = claimedSlotsFor(claimed, part.location);
-        part.slots.forEach((index) => reserved.add(index));
-      }
-      recovered.push(mount);
+      recovered.push(claimMount(claimed, mount));
     }
   }
 
@@ -308,7 +323,6 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
       tonnage,
       unitTechBase === TechBase.CLAN,
     )) {
-      const { summaryIds: _summaryIds, ...placement } = mount;
       const index = placed.findIndex(
         (item, i) =>
           !consumed.has(i) &&
@@ -333,7 +347,7 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
         ) {
           placed[index] = {
             ...itemAt(placed, index),
-            ...placement,
+            ...placementAt(mount, itemAt(placed, index).location),
             equipmentId: itemAt(placed, index).equipmentId,
             isRearMounted:
               itemAt(serialized, index).isRearMounted ?? mount.isRearMounted,
@@ -359,8 +373,10 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
   }
 
   const equipment = [...placed, ...recovered];
+  const isMarker = ({ kind }: IRecognizedCriticalEntry) =>
+    kind === 'armor-marker' || kind === 'structure-marker';
   for (const entry of sourceCells) {
-    if (summaryComponentKinds.has(entry.kind)) continue;
+    if (summaryComponentKinds.has(entry.kind) || isMarker(entry)) continue;
     for (const mount of recoverCriticalSlotEntries(
       recoveryInputFor(entry, equipment),
     )) {
@@ -371,6 +387,25 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
       else equipment.push(mount);
     }
   }
+  // One marker cell brings back all slots of its armor or structure type. They
+  // come last and in a fixed order, so a reopened save lists them the same way.
+  equipment.push(
+    ...sourceCells
+      .filter(isMarker)
+      .filter(
+        (cell, index, all) =>
+          all.findIndex(({ kind }) => kind === cell.kind) === index,
+      )
+      .flatMap((entry) =>
+        recoverCriticalSlotEntries(recoveryInputFor(entry, equipment)),
+      )
+      .sort((a, b) =>
+        a.location && b.location
+          ? compareSourceCriticalLocations(a.location, b.location) ||
+            (a.slots?.[0] ?? 0) - (b.slots?.[0] ?? 0)
+          : 0,
+      ),
+  );
   const restoredEquipment = !isOmni
     ? equipment
     : equipment.map((item, index) => {
@@ -417,7 +452,6 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
     unitTechBase,
     unitTechBaseMode,
     tonnage,
-    isOmni,
     systems,
   };
   const { missing } = recognizeResolvedCriticalSlotEntries(
@@ -434,11 +468,4 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
     unrecoveredCriticalSlots,
     sourceOnlyCriticalSlots: sourceOnlyCriticalSlotsOf(missing, finalInput),
   };
-}
-
-/** Compatibility facade: recovery and its residual always have one owner. */
-export function restoreCriticalSlotEquipment(
-  ...args: Parameters<typeof restoreCriticalSlotEquipmentWithDiagnostics>
-): IMountedEquipmentInstance[] {
-  return restoreCriticalSlotEquipmentWithDiagnostics(...args).equipment;
 }

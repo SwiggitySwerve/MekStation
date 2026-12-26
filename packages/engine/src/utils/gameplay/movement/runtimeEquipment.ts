@@ -7,6 +7,8 @@ import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
 
 import { isTSMActive } from '@/types/validation/HeatManagement';
 
+import { isLegLost } from '../legDamage';
+import { legLocations } from '../legLocations';
 import { hasWorkingMASC, hasWorkingSupercharger } from './movementBoosterState';
 import {
   applyActiveMPBoosters,
@@ -58,8 +60,16 @@ export function withPartialWing(
   unit: IUnitGameState,
   capability: IMovementCapability,
 ): IMovementCapability {
+  // High pressure lifts a heavy 'Mech's wing 1 further (Mek.java:1955-1962).
+  const whole = unit.partialWingJumpBonus;
+  const denser =
+    whole &&
+    unit.airConditions?.atmosphere === 'high' &&
+    (unit.tonnage ?? 0) > 55
+      ? 1
+      : 0;
   return capability.partialWingJumpBonus === undefined
-    ? applyPartialWingJumpBonus(capability, unit.partialWingJumpBonus)
+    ? applyPartialWingJumpBonus(capability, whole && whole + denser)
     : capability;
 }
 
@@ -84,10 +94,8 @@ export function withActiveTSM(
   ) {
     return capability;
   }
-  const legs = unit.isQuad
-    ? ['left_leg', 'right_leg', 'left_arm', 'right_arm']
-    : ['left_leg', 'right_leg', 'center_leg'];
-  const lost = legs.filter((leg) => unit.destroyedLocations?.includes(leg));
+  const legs = legLocations({ isQuad: unit.isQuad, isTripod: true });
+  const lost = legs.filter((leg) => isLegLost(unit, leg));
   if (lost.length > (unit.isQuad ? 1 : 0)) return capability;
   return withTripleStrengthMyomerWalkMP(capability);
 }

@@ -2,19 +2,20 @@
 import { z } from 'zod';
 
 /** The rules a newly signed contract gets. Never above the reader level. */
-export const CURRENT_LIFECYCLE_RULES_WRITER = 2;
-export const MAX_SUPPORTED_LIFECYCLE_RULES_VERSION = 2;
+export const CURRENT_LIFECYCLE_RULES_WRITER = 3;
+export const MAX_SUPPORTED_LIFECYCLE_RULES_VERSION = 3;
 
 /** Append-only: never attach a new rule to an already-written version. */
 export const CONTRACT_LIFECYCLE_RULES = Object.freeze({
   stagedCompletion: Object.freeze({ introducedIn: 2 }),
   installments: Object.freeze({ introducedIn: 2 }),
   monthlyMorale: Object.freeze({ introducedIn: 2 }),
+  startsOnArrival: Object.freeze({ introducedIn: 3 }),
 });
 
 export type ContractLifecyclePolicy =
   | { readonly kind: 'legacy'; readonly version: 1 }
-  | { readonly kind: 'staged'; readonly version: 2 }
+  | { readonly kind: 'staged'; readonly version: 2 | 3 }
   | { readonly kind: 'unsupported'; readonly version: unknown };
 
 export function getContractLifecyclePolicy(
@@ -22,8 +23,7 @@ export function getContractLifecyclePolicy(
 ): ContractLifecyclePolicy {
   if (version === undefined || version === 1)
     return { kind: 'legacy', version: 1 };
-  if (version === MAX_SUPPORTED_LIFECYCLE_RULES_VERSION)
-    return { kind: 'staged', version: 2 };
+  if (version === 2 || version === 3) return { kind: 'staged', version };
   return { kind: 'unsupported', version };
 }
 
@@ -35,7 +35,7 @@ export function getContractLifecyclePolicy(
 
 /** Request header a client sends: the highest rules level its processors implement. */
 export const LIFECYCLE_RULES_REQUEST_HEADER = 'X-MekStation-Lifecycle-Rules';
-export const LIFECYCLE_RULES_READER_MAX = 2;
+export const LIFECYCLE_RULES_READER_MAX = 3;
 /** The level every client shipped before S1b reads, and which never changes. */
 export const SHIPPED_LIFECYCLE_READER = 1;
 
@@ -55,10 +55,6 @@ export function readLifecycleReaderHeader(raw: unknown): {
     return { level: Number(raw), declared: true };
   }
   return { level: SHIPPED_LIFECYCLE_READER, declared: false };
-}
-
-export function parseLifecycleReaderHeader(raw: unknown): number {
-  return readLifecycleReaderHeader(raw).level;
 }
 
 /**
@@ -113,6 +109,25 @@ export function hasContractLifecycleRule(
   return (
     policy.kind !== 'unsupported' &&
     policy.version >= CONTRACT_LIFECYCLE_RULES[rule].introducedIn
+  );
+}
+
+/**
+ * Whether the contract's time runs on `date`. One signed under the arrival
+ * rule waits for its start date; any earlier contract ran from the day it was
+ * signed.
+ */
+export function hasContractStarted(
+  contract: {
+    readonly lifecycleRulesVersion?: unknown;
+    readonly startDate?: string;
+  },
+  date: Date,
+): boolean {
+  return (
+    !hasContractLifecycleRule(contract, 'startsOnArrival') ||
+    !contract.startDate ||
+    new Date(contract.startDate) <= date
   );
 }
 

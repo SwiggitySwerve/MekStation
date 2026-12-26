@@ -11,8 +11,7 @@
  * after Initiative with ZERO combat events in the log. Both shipped
  * while jest stayed green because no suite watched for "a battle
  * completed but nobody took damage." `assertSessionInflictedDamage` is
- * that standing tripwire — the fast-forward combat runner (task 4.1's
- * one-line wire-in in `fastForwardCombatRunner.ts`) applies it to EVERY
+ * that standing tripwire: `fastForwardCombatRunner.ts` applies it to EVERY
  * completed battle unconditionally.
  *
  * Three failure modes, checked in this order:
@@ -26,7 +25,7 @@
  *      — so these fields ARE the session's "starting" snapshot, and an
  *      empty/undefined map reproduces the #998 shape exactly. Scoped to
  *      BattleMechs (the only unit type the fast-forward runner's
- *      `buildPreparedBattleData` path constructs today, per design D2)
+ *      `buildPreparedBattleData` path constructs today)
  *      — non-Mek unit types seed armor/structure through their own
  *      `*Init` blocks and are out of this guard's current scope; a
  *      general event-replay-from-`GameCreated` approach was considered
@@ -36,19 +35,17 @@
  *  (b) **Zero cumulative damage**: every unit's remaining armor +
  *      structure (the derived outcome's `unitDeltas`) equals its
  *      starting totals. This condition trips ALONE, regardless of the
- *      event log — an earlier design draft AND-ed "no damage-bearing
- *      event" into the trip condition, which would have let phantom
- *      damage pass (events present + state untouched satisfies neither
- *      AND-ed clause). When `DamageApplied` events (the canonical
- *      damage-bearing event — fires for weapon fire AND self-damage
- *      sources like ammo explosions/falling/heat alike, per
- *      `IDamageAppliedPayload`'s doc comment) exist alongside the
- *      unchanged deltas, the thrown diagnostics additionally name the
- *      **phantom-damage signature**: because condition (b) already
- *      established every unit's delta is unchanged, ANY `DamageApplied`
- *      event under this branch necessarily targeted an id whose
- *      recorded state never moved — precisely the dual-id-construction
- *      class (#1019 family).
+ *      event log: AND-ing "no damage-bearing event" into the trip
+ *      condition would let phantom damage pass (events present + state
+ *      untouched satisfies neither AND-ed clause). When `DamageApplied` events
+ *      (the canonical damage-bearing event — fires for weapon fire AND
+ *      self-damage sources like ammo explosions/falling/heat alike, per
+ *      `IDamageAppliedPayload`'s doc comment) exist alongside the unchanged
+ *      deltas, the thrown diagnostics additionally name the **phantom-damage
+ *      signature**: because condition (b) already established every unit's
+ *      delta is unchanged, ANY `DamageApplied` event under this branch
+ *      necessarily targeted an id whose recorded state never moved — precisely
+ *      the dual-id-construction class (#1019 family).
  *  (c) **Unjustified terminal outcome**: a completed session recorded a
  *      terminal outcome with no combat, withdrawal, or concession event
  *      justifying it — a battle may only end
@@ -57,7 +54,7 @@
  *      no separate "concede declared" event type in this codebase).
  *
  * A theoretically legitimate zero-damage turn-limit stalemate WILL trip
- * (b) — that is intentional (design R5: fail loud, then decide; a
+ * (b) — that is intentional (fail loud, then decide; a
  * legitimate trip requires a spec delta to soften, never a silent skip).
  *
  * @module lib/campaign/fastForward/assertSessionInflictedDamage
@@ -75,10 +72,6 @@ import type {
 
 import { CombatEndReason } from '@/types/combat/CombatOutcome';
 import { GameEventType } from '@/types/gameplay';
-
-// =============================================================================
-// Event classification
-// =============================================================================
 
 /**
  * Event types that represent an actual combat effect (not just a
@@ -109,10 +102,6 @@ const WITHDRAWAL_EVENT_TYPES: ReadonlySet<GameEventType> = new Set([
   GameEventType.UnitRetreated,
   GameEventType.RetreatTriggered,
 ]);
-
-// =============================================================================
-// Diagnostics
-// =============================================================================
 
 /** Per-unit starting/remaining armor+structure facts attached to every thrown error. */
 export interface SessionDamageDiagnosticUnit {
@@ -214,13 +203,9 @@ function buildDiagnosticTable(
   });
 }
 
-// =============================================================================
-// Guard
-// =============================================================================
-
 /**
  * Standing tripwire applied to every completed fast-forward battle
- * unconditionally (design D6). Throws `SessionDamageInvariantError` on
+ * unconditionally. Throws `SessionDamageInvariantError` on
  * any of the three failure modes documented above; returns normally on
  * a healthy battle.
  *
@@ -247,7 +232,7 @@ export function assertSessionInflictedDamage(
   }
 
   // (b) Zero cumulative damage — trips ALONE, never AND-ed with the
-  // event log (design D6: an earlier draft's conjunction would have let
+  // event log (an earlier draft's conjunction would have let
   // phantom damage pass).
   const allUnitsUnchanged = diagnostics.every(
     (d) =>

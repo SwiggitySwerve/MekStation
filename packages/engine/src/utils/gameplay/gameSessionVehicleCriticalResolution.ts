@@ -24,12 +24,15 @@ import type { INativeHitEventWriter } from './nativeAttackHitEvents';
 import type { IStruckVehicle } from './vehicleAirborneCrash';
 
 import { armorPiercingCriticalModifier } from './armorPiercing';
+import { autocannonHolds, GUN_DAMAGED } from './autocannonHolds';
+import { criticalRollModifier } from './criticalHitResolution/criticalRollModifier';
 import { selectSlotFromLocation } from './criticalHitResolution/selection';
 import {
   armorNegatedHit,
   hardenedCriticalModifier,
 } from './damage/specialArmor';
 import {
+  createAmmoConsumedEvent,
   createAmmoExplosionEvent,
   createComponentDestroyedEvent,
   createCriticalHitResolvedEvent,
@@ -37,6 +40,7 @@ import {
   createVehicleCrewStunnedEvent,
   createVehicleImmobilizedEvent,
 } from './gameEvents';
+import { dumpingBinsHit } from './gameState/ammoDump';
 import { applyCriticalHitToUnit } from './gameState/damageResolution';
 import { holdsCharge } from './gameState/switchedEquipmentState';
 import { hasQuirk, UNIT_QUIRK_IDS } from './quirkModifiers/catalog';
@@ -69,7 +73,19 @@ interface IVehicleCriticalDispatchInput {
   readonly rollBonus?: number;
   /** The bin the hit's round came from. */
   readonly roundBin?: IAmmoSlotState;
+  /** Of the roll a pop-up mine adds; undefined for other weapons. */
+  readonly mineModifier?: number;
 }
+
+/** For criticals that no location roll of a blow led to. */
+const NO_HIT_LOCATION: IVehicleHitLocationResult = {
+  dice: [0, 0],
+  roll: 0,
+  direction: 'front',
+  location: 'front',
+  isTAC: false,
+  motiveModifier: 0,
+};
 
 interface IVehicleCriticalDispatchResult {
   readonly vehicle: IVehicleCombatState;
@@ -81,8 +97,9 @@ interface IVehicleCriticalDispatchResult {
 /**
  * The modifier of each critical roll of one hit: one for a through-armor result
  * of the location table, one for reaching the structure and one for an
- * armor-piercing round that did not, so a hit can roll twice (MegaMek
- * 48fcb2f64 TWDamageManager.java:273-283, :1763, :1777, :3153-3186).
+ * armor-piercing round that did not or for a pop-up mine, so a hit can roll
+ * twice (MegaMek 48fcb2f64 TWDamageManager.java:273-283, :1763, :1777,
+ * :3153-3186).
  */
 function criticalRolls(input: IVehicleCriticalDispatchInput): number[] {
   const [hit] = input.damageResult.locationDamages;
@@ -94,6 +111,13 @@ function criticalRolls(input: IVehicleCriticalDispatchInput): number[] {
     ...(throughArmor ? [0] : []),
     ...(hit.structureExposed ? [0] : []),
   ];
+  // Every roll of a hit already counts the hardened armor that stopped it.
+  if (input.mineModifier !== undefined)
+    return [
+      ...rolls,
+      input.mineModifier -
+        hardenedCriticalModifier(hit, input.targetState.armorTypeByLocation),
+    ];
   const armorPiercing = armorPiercingCriticalModifier(
     input.roundBin,
     {
@@ -110,10 +134,46 @@ function criticalRolls(input: IVehicleCriticalDispatchInput): number[] {
 export function resolveVehicleCriticalIfTriggered(
   input: IVehicleCriticalDispatchInput,
 ): IVehicleCriticalDispatchResult {
+  return resolveRolls(input, criticalRolls(input));
+}
+
+/** One critical roll with no damage behind it, as an inferno missile makes. */
+export function resolveVehicleCriticalRoll(
+  input: Omit<IVehicleCriticalDispatchInput, 'hitLocation' | 'damageResult'>,
+  state: IVehicleCombatState,
+  modifier: number,
+): IVehicleCriticalDispatchResult {
+  const noDamage: IVehicleLocationDamage = {
+    location: input.location,
+    damage: 0,
+    armorDamage: 0,
+    structureDamage: 0,
+    armorRemaining: 0,
+    structureRemaining: 0,
+    destroyed: false,
+    structureExposed: false,
+  };
+  return resolveRolls(
+    {
+      ...input,
+      hitLocation: NO_HIT_LOCATION,
+      damageResult: {
+        state,
+        locationDamages: [noDamage],
+        unitDestroyed: false,
+      },
+    },
+    [modifier],
+  );
+}
+
+function resolveRolls(
+  input: IVehicleCriticalDispatchInput,
+  rolls: number[],
+): IVehicleCriticalDispatchResult {
   let vehicle = input.damageResult.state;
   let unit = input.targetState;
   const criticals: VehicleCritKind[] = [];
-  const rolls = criticalRolls(input);
   // The loop also takes the rolls pushed onto the list while it runs.
   for (const roll of rolls) {
     if (vehicle.destroyed) break;
@@ -154,6 +214,7 @@ function resolveOneVehicleCritical(
     rollModifier:
       roundModifier +
       hardenedCriticalModifier(hit, unit.armorTypeByLocation) +
+      criticalRollModifier({ ...unit, armor: state.armor }, input.location) +
       (input.rollBonus ?? 0),
     location: input.location,
     motionType: state.motionType,
@@ -169,7 +230,7 @@ function resolveOneVehicleCritical(
     ...vehicleCriticalAvailabilityContext(
       input.targetDefinition,
       input.location,
-      unit.componentDamage,
+      unit,
     ),
     ...(jammable ? { hasJammableWeaponAtLocation: jammable.length > 0 } : {}),
   });
@@ -185,14 +246,22 @@ function resolveOneVehicleCritical(
       : critResult.applied.kind === 'weapon_jammed'
         ? jammedGun(input.d6Roller, jammable)
         : undefined;
-  // A weapon that explodes does so as it is destroyed (TWGameManager.java:
-  // 22634-22637), a charged PPC for 15 (TWRulesExplosions.java:163-173).
+  // A weapon that explodes does so before it is marked hit, so also a gun that
+  // holds (TWGameManager.java:22632-22650), a charged PPC for 15
+  // (TWRulesExplosions.java:163-173).
+  const holds =
+    critResult.applied.kind === 'weapon_destroyed' &&
+    gun !== undefined &&
+    autocannonHolds(unit, gun);
   const explosion =
     critResult.applied.kind === 'weapon_destroyed' && gun
       ? holdsCharge(unit.ppcCapacitors?.[gun.id])
         ? 15
         : explosionDamageNow(gun.id, gun.name, unit)
       : 0;
+  // Ammunition wrecks nothing by itself: its blast, in the events that follow,
+  // decides whether the vehicle stands.
+  const cooksOff = critResult.ammoExplosion;
   const critical = emitVehicleCriticalEvents(
     input.output,
     input.targetId,
@@ -201,28 +270,121 @@ function resolveOneVehicleCritical(
     critResult.state.destroyed,
     gun,
     explosion,
+    holds,
+    unit.passengersAboard ? hit?.damage : undefined,
   );
 
-  if (critResult.ammoExplosion) {
-    emitAmmoExplosionEvent(
-      input.output,
-      input.targetId,
-      input.location,
-      selectExplosiveAmmoForVehicle(unit.ammoState, input.location),
-    );
-  }
-
   const after = {
-    vehicle: critResult.state,
+    vehicle: cooksOff ? state : critResult.state,
     unit: critical ? applyCriticalHitToUnit(unit, critical) : unit,
     kinds: [critResult.applied.kind],
     moreRolls: 0,
   };
   return withFragileFuel(
     input,
-    explosion > 0 ? explodeWeapon(input, after, explosion) : after,
+    cooksOff
+      ? explodeVehicleAmmo(input, after)
+      : explosion > 0
+        ? explodeWeapon(input, after, explosion)
+        : after,
     engineType,
   );
+}
+
+/**
+ * An ammunition critical empties every bin, and the explosive ones go off
+ * together at the location of the critical (TWGameManager.java:22343-22372).
+ * The blast is any explosion inside the vehicle: see `explodeWeapon`.
+ */
+function explodeVehicleAmmo(
+  input: IVehicleBlastInput,
+  after: ReturnType<typeof resolveOneVehicleCritical>,
+): ReturnType<typeof resolveOneVehicleCritical> {
+  let { unit } = after;
+  let damage = 0;
+  for (const bin of Object.values(unit.ammoState ?? {})) {
+    if (bin.remainingRounds <= 0) continue;
+    if (bin.isExplosive) damage += computeAmmoExplosionDamage(bin);
+    unit = emptyBin(input, unit, bin, input.location, 'CritInduced');
+  }
+  const blast = explodeWeapon(input, { ...after, unit }, damage);
+  return blast.vehicle.destroyed
+    ? {
+        ...blast,
+        vehicle: { ...blast.vehicle, destructionCause: 'ammo_explosion' },
+      }
+    : blast;
+}
+
+/** Record that a bin has gone up, or been lost, and leave it empty. */
+function emptyBin(
+  { output, targetId }: IVehicleBlastInput,
+  unit: IUnitGameState,
+  bin: IAmmoSlotState,
+  location: VehicleArmorLocation,
+  source: 'CritInduced' | 'DumpingHit',
+): IUnitGameState {
+  if (bin.isExplosive || source === 'DumpingHit')
+    emitAmmoExplosionEvent(output, targetId, location, bin, source);
+  output.emit(
+    createAmmoConsumedEvent(
+      output.gameId,
+      output.nextSequence,
+      output.turn,
+      GamePhase.WeaponAttack,
+      targetId,
+      bin.binId,
+      bin.weaponType,
+      bin.remainingRounds,
+      0,
+    ),
+  );
+  return {
+    ...unit,
+    ammoState: {
+      ...unit.ammoState,
+      [bin.binId]: { ...bin, remainingRounds: 0 },
+    },
+  };
+}
+
+/** What a blast inside a vehicle needs of the hit that set it off. */
+type IVehicleBlastInput = Pick<
+  IVehicleCriticalDispatchInput,
+  'output' | 'targetDefinition' | 'targetId' | 'location' | 'emitDamage'
+>;
+
+/**
+ * A hit on a vehicle's rear (`location`) sets off each explosive bin it is
+ * dumping, before the hit's own damage (TWDamageManager.java:1725-1740).
+ * Vehicle ammunition rides in the body, which has no structure
+ * (Tank.java:1610-1611) and nowhere to pass damage on to (:1479-1481), so the
+ * blast wrecks the vehicle unless CASE sends it to the rear armor
+ * (TWDamageManager.java:3087-3120).
+ */
+export function explodeDumpingVehicleAmmo(
+  input: IVehicleBlastInput,
+  struck: IStruckVehicle,
+): IStruckVehicle {
+  let { vehicle, unit } = struck;
+  for (const bin of dumpingBinsHit(unit, [input.location])) {
+    if (vehicle.destroyed) break;
+    unit = emptyBin(input, unit, bin, VehicleLocation.BODY, 'DumpingHit');
+    if (!input.targetDefinition?.vehicleInit?.hasCase) {
+      vehicle = {
+        ...vehicle,
+        destroyed: true,
+        destructionCause: 'ammo_explosion',
+      };
+      continue;
+    }
+    ({ vehicle, unit } = explodeWeapon(
+      input,
+      { vehicle, unit, kinds: [], moreRolls: 0 },
+      computeAmmoExplosionDamage(bin),
+    ));
+  }
+  return { vehicle, unit };
 }
 
 /**
@@ -248,20 +410,10 @@ export function explodeVehicleGun(
     ? applyCriticalHitToUnit(input.targetState, critical)
     : input.targetState;
   if (damage <= 0) return state;
-  const hitLocation: IVehicleHitLocationResult = {
-    dice: [0, 0],
-    roll: 0,
-    direction: 'front',
-    location: 'front',
-    isTAC: false,
-    motiveModifier: 0,
-  };
   const struck: IVehicleLocationDamage[] = [];
   const blast = explodeWeapon(
     {
       ...input,
-      hitLocation,
-      damageResult: { state, locationDamages: [], unitDestroyed: false },
       emitDamage: (damaged) => {
         struck.push(damaged);
         input.emitDamage(damaged);
@@ -275,7 +427,7 @@ export function explodeVehicleGun(
   return resolveVehicleCriticalIfTriggered({
     ...input,
     targetState: blast.unit,
-    hitLocation,
+    hitLocation: NO_HIT_LOCATION,
     damageResult: {
       state: blast.vehicle,
       locationDamages: [{ ...structure, structureExposed: true }],
@@ -329,7 +481,7 @@ function withFragileFuel(
  * TWDamageManager.java:1754-1780,3087-3120).
  */
 function explodeWeapon(
-  input: IVehicleCriticalDispatchInput,
+  input: IVehicleBlastInput,
   after: ReturnType<typeof resolveOneVehicleCritical>,
   damage: number,
 ): ReturnType<typeof resolveOneVehicleCritical> {
@@ -400,7 +552,7 @@ export function destroyStruckRotor(
 }
 
 function stunCrewByCase(
-  input: IVehicleCriticalDispatchInput,
+  input: IVehicleBlastInput,
   after: ReturnType<typeof resolveOneVehicleCritical>,
 ): ReturnType<typeof resolveOneVehicleCritical> {
   const { motive } = after.vehicle;
@@ -466,7 +618,7 @@ function turretIsLocked(
   );
 }
 
-function emitVehicleCriticalEvents(
+export function emitVehicleCriticalEvents(
   output: INativeHitEventWriter,
   targetId: string,
   location: VehicleArmorLocation,
@@ -474,6 +626,10 @@ function emitVehicleCriticalEvents(
   destroyed: boolean,
   gun?: { readonly id: string; readonly name: string },
   explosion?: number,
+  /** The gun takes the hit and still works. */
+  holds = false,
+  /** What a passenger takes if this is a cargo hit. */
+  cargoDamage?: number,
 ): ICriticalHitResolvedPayload | undefined {
   if (crit.kind === 'none') {
     return undefined;
@@ -487,10 +643,11 @@ function emitVehicleCriticalEvents(
     targetId,
     location,
     0,
-    vehicleCritComponentType(crit.kind),
-    gun?.name ?? vehicleCritComponentName(crit.kind),
-    crit.kind,
-    destroyed || (crit.kind === 'weapon_destroyed' && gun !== undefined),
+    vehicleCritComponentTypes[crit.kind],
+    gun?.name ?? vehicleCritComponentNames[crit.kind],
+    holds ? GUN_DAMAGED : crit.kind,
+    !holds &&
+      (destroyed || (crit.kind === 'weapon_destroyed' && gun !== undefined)),
     undefined,
     undefined,
     gun?.id,
@@ -501,6 +658,8 @@ function emitVehicleCriticalEvents(
       ...critical.payload,
       ...(crit.kind === 'turret_jammed' ? { clearableTurretJam: true } : {}),
       ...(explosion ? { explosionDamage: explosion } : {}),
+      ...(crit.kind === 'ammo_explosion' ? { blastFollows: true } : {}),
+      ...(crit.kind === 'cargo_hit' && cargoDamage ? { cargoDamage } : {}),
     },
   });
 
@@ -534,7 +693,7 @@ function emitVehicleCriticalEvents(
     );
   }
 
-  if (crit.kind === 'weapon_destroyed') {
+  if (crit.kind === 'weapon_destroyed' && !holds) {
     output.emit(
       createComponentDestroyedEvent(
         output.gameId,
@@ -567,8 +726,9 @@ function emitVehicleCriticalEvents(
 function emitAmmoExplosionEvent(
   output: INativeHitEventWriter,
   targetId: string,
-  location: VehicleArmorLocation,
-  explodedAmmo: IAmmoSlotState | undefined,
+  location: VehicleArmorLocation | VehicleLocation,
+  explodedAmmo: IAmmoSlotState,
+  source: 'CritInduced' | 'DumpingHit',
 ): void {
   output.emit(
     createAmmoExplosionEvent(
@@ -579,14 +739,12 @@ function emitAmmoExplosionEvent(
       targetId,
       location,
       computeAmmoExplosionDamage(explodedAmmo),
-      'CritInduced',
-      explodedAmmo
-        ? {
-            binId: explodedAmmo.binId,
-            weaponType: explodedAmmo.weaponType,
-            roundsDestroyed: explodedAmmo.remainingRounds,
-          }
-        : undefined,
+      source,
+      {
+        binId: explodedAmmo.binId,
+        weaponType: explodedAmmo.weaponType,
+        roundsDestroyed: explodedAmmo.remainingRounds,
+      },
     ),
   );
 }
@@ -615,10 +773,6 @@ const vehicleCritComponentTypes: Record<VehicleCritKind, string> = {
   weapon_jammed: 'weapon',
 };
 
-function vehicleCritComponentType(kind: VehicleCritKind): string {
-  return vehicleCritComponentTypes[kind];
-}
-
 const vehicleCritComponentNames: Record<VehicleCritKind, string> = {
   ammo_explosion: 'Ammo',
   cargo_hit: 'Cargo',
@@ -643,10 +797,6 @@ const vehicleCritComponentNames: Record<VehicleCritKind, string> = {
   weapon_jammed: 'Vehicle weapon jammed',
 };
 
-function vehicleCritComponentName(kind: VehicleCritKind): string {
-  return vehicleCritComponentNames[kind];
-}
-
 function hasExplosiveAmmoForVehicle(
   ammoState: Record<string, IAmmoSlotState> | undefined,
 ): boolean {
@@ -655,22 +805,6 @@ function hasExplosiveAmmoForVehicle(
   );
 }
 
-function selectExplosiveAmmoForVehicle(
-  ammoState: Record<string, IAmmoSlotState> | undefined,
-  location: VehicleArmorLocation,
-): IAmmoSlotState | undefined {
-  const bins = Object.values(ammoState ?? {});
-  return (
-    bins.find(
-      (bin) =>
-        bin.location === location && bin.isExplosive && bin.remainingRounds > 0,
-    ) ?? bins.find((bin) => bin.isExplosive && bin.remainingRounds > 0)
-  );
-}
-
-function computeAmmoExplosionDamage(ammo: IAmmoSlotState | undefined): number {
-  if (!ammo) {
-    return 0;
-  }
+function computeAmmoExplosionDamage(ammo: IAmmoSlotState): number {
   return ammo.remainingRounds * (ammo.damagePerRound ?? 1);
 }

@@ -1,6 +1,6 @@
 /**
  * Updates the published 2.1.3 to a new build on a hosted Windows runner and
- * checks that saved multiplayer matches survive.
+ * checks that saved multiplayer matches and replays survive.
  *
  *   node scripts/desktop-update/run-case.ts <case>
  *
@@ -16,6 +16,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import {
   appExe,
   currentDatabase,
+  expectReplay,
   installs,
   killApp,
   lockFile,
@@ -25,6 +26,7 @@ import {
   readMatches,
   rescueFolders,
   runInstaller,
+  saveReplay,
   seedMatch,
   shownWindows,
   startApp,
@@ -261,14 +263,24 @@ async function noOldMatches(): Promise<void> {
   assert.deepEqual(rescueFolders(), []);
   await expectMatches([]);
   assert.equal(olderMatchesWindows().length, 0);
+
+  // Replays without a match database beside them are rescued too.
+  const { directory } = newInstall();
+  saveReplay(directory, 'replay-only');
+  await update(['/S']);
+  await startApp(appExe(newInstall().directory));
+  await expectReplay('replay-only');
 }
 
 const CASES: Readonly<Record<string, () => Promise<void>>> = {
   // What "Restart now" runs: visible pages, then the app starts by itself.
   'single-user': async () => {
-    await saveOldMatch(await installOld(), 'single-user');
+    const directory = await installOld();
+    await saveOldMatch(directory, 'single-user');
+    saveReplay(directory, 'single-user');
     await update(['--updated', '--force-run']);
     await waitForServer();
+    await expectReplay('single-user');
     await killApp();
     await expectMatches(['single-user']);
     assert.equal(newInstall().root, 'HKCU');

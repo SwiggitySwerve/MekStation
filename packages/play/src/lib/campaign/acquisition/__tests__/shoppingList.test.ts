@@ -8,21 +8,24 @@
 import {
   type IAcquisitionRequest,
   AvailabilityRating,
+  type IShoppingList,
 } from '@/types/campaign/acquisition/acquisitionTypes';
 
 import {
-  createShoppingList,
   addRequest,
   removeRequest,
   updateRequest,
   findRequest,
   getPendingRequests,
   getInTransitRequests,
-  getDeliveredRequests,
   normalizeShoppingList,
   canAttemptAcquisition,
+  nextSearchDate,
   ACQUISITION_RETRY_WAIT_DAYS,
 } from '../shoppingList';
+
+/** A list with no requests. */
+const createShoppingList = (): IShoppingList => ({ items: [] });
 
 describe('Shopping List Queue Management', () => {
   // Helper to create test requests
@@ -40,7 +43,7 @@ describe('Shopping List Queue Management', () => {
     ...overrides,
   });
 
-  describe('createShoppingList', () => {
+  describe('canAttemptAcquisition and normalizeShoppingList', () => {
     it('uses seven campaign days across DST for retry eligibility', () => {
       expect(ACQUISITION_RETRY_WAIT_DAYS).toBe(7);
       const request = createTestRequest({
@@ -59,6 +62,35 @@ describe('Shopping List Queue Management', () => {
           new Date(2026, 10, 4, 12),
         ),
       ).toBe(false);
+    });
+
+    it.each([undefined, 0, 1, 30])(
+      'tells the first day the search is allowed again, waiting %s days',
+      (wait) => {
+        const request = createTestRequest({
+          attempts: 1,
+          lastAttemptDate: '3025-02-20T00:00:00.000Z',
+        });
+        const next = nextSearchDate(
+          request,
+          new Date('3025-02-20T00:00:00.000Z'),
+          wait,
+        );
+        if (!next) throw new Error('No next search.');
+        const dayBefore = new Date(next.getTime() - 86_400_000);
+        expect(canAttemptAcquisition(request, next, wait)).toBe(true);
+        expect(canAttemptAcquisition(request, dayBefore, wait)).toBe(false);
+        expect(nextSearchDate(createTestRequest(), next, wait)).toBeUndefined();
+      },
+    );
+
+    it('names today for an order nobody got to on its day', () => {
+      const request = createTestRequest({
+        attempts: 1,
+        lastAttemptDate: '3025-02-20T00:00:00.000Z',
+      });
+      const today = new Date('3025-03-05T00:00:00.000Z');
+      expect(nextSearchDate(request, today)).toEqual(today);
     });
 
     it('normalizes legacy duplicates deterministically and idempotently without losing rows', () => {
@@ -99,18 +131,6 @@ describe('Shopping List Queue Management', () => {
       ).toEqual(normalized);
       expect(list.items[0].status).toBe('failed');
     });
-    it('should return an empty shopping list', () => {
-      const list = createShoppingList();
-      expect(list.items).toEqual([]);
-      expect(list.items.length).toBe(0);
-    });
-
-    it('should return a new list each time', () => {
-      const list1 = createShoppingList();
-      const list2 = createShoppingList();
-      expect(list1).not.toBe(list2);
-      expect(list1.items).not.toBe(list2.items);
-    });
   });
 
   describe('addRequest', () => {
@@ -141,10 +161,7 @@ describe('Shopping List Queue Management', () => {
       list = addRequest(list, req2);
       list = addRequest(list, req3);
 
-      expect(list.items.length).toBe(3);
-      expect(list.items[0].id).toBe('req-1');
-      expect(list.items[1].id).toBe('req-2');
-      expect(list.items[2].id).toBe('req-3');
+      expect(list.items).toEqual([req1, req2, req3]);
     });
 
     it('should maintain immutability (original list unchanged)', () => {
@@ -155,19 +172,6 @@ describe('Shopping List Queue Management', () => {
       expect(list.items.length).toBe(0);
       expect(updated.items.length).toBe(1);
       expect(list).not.toBe(updated);
-    });
-
-    it('should preserve existing items when adding new request', () => {
-      const req1 = createTestRequest({ id: 'req-1' });
-      const req2 = createTestRequest({ id: 'req-2' });
-      let list = createShoppingList();
-
-      list = addRequest(list, req1);
-      const updated = addRequest(list, req2);
-
-      expect(updated.items.length).toBe(2);
-      expect(updated.items[0]).toEqual(req1);
-      expect(updated.items[1]).toEqual(req2);
     });
   });
 
@@ -374,16 +378,6 @@ describe('Shopping List Queue Management', () => {
 
       expect(pending.length).toBe(0);
     });
-
-    it('should return readonly array', () => {
-      const req1 = createTestRequest({ id: 'req-1', status: 'pending' });
-      let list = createShoppingList();
-      list = addRequest(list, req1);
-
-      const pending = getPendingRequests(list);
-
-      expect(Array.isArray(pending)).toBe(true);
-    });
   });
 
   describe('getInTransitRequests', () => {
@@ -423,43 +417,6 @@ describe('Shopping List Queue Management', () => {
     });
   });
 
-  describe('getDeliveredRequests', () => {
-    it('should return only delivered requests', () => {
-      const req1 = createTestRequest({ id: 'req-1', status: 'pending' });
-      const req2 = createTestRequest({ id: 'req-2', status: 'delivered' });
-      const req3 = createTestRequest({ id: 'req-3', status: 'delivered' });
-      let list = createShoppingList();
-      list = addRequest(list, req1);
-      list = addRequest(list, req2);
-      list = addRequest(list, req3);
-
-      const delivered = getDeliveredRequests(list);
-
-      expect(delivered.length).toBe(2);
-      expect(delivered[0].id).toBe('req-2');
-      expect(delivered[1].id).toBe('req-3');
-    });
-
-    it('should return empty array if no delivered requests', () => {
-      const req1 = createTestRequest({ id: 'req-1', status: 'pending' });
-      const req2 = createTestRequest({ id: 'req-2', status: 'in_transit' });
-      let list = createShoppingList();
-      list = addRequest(list, req1);
-      list = addRequest(list, req2);
-
-      const delivered = getDeliveredRequests(list);
-
-      expect(delivered.length).toBe(0);
-    });
-
-    it('should return empty array on empty list', () => {
-      const list = createShoppingList();
-      const delivered = getDeliveredRequests(list);
-
-      expect(delivered.length).toBe(0);
-    });
-  });
-
   describe('Complex Scenarios', () => {
     it('should handle multiple operations in sequence', () => {
       const req1 = createTestRequest({ id: 'req-1', status: 'pending' });
@@ -478,41 +435,9 @@ describe('Shopping List Queue Management', () => {
       expect(list.items.length).toBe(2);
       expect(getPendingRequests(list).length).toBe(0);
       expect(getInTransitRequests(list).length).toBe(1);
-      expect(getDeliveredRequests(list).length).toBe(1);
-    });
-
-    it('should maintain immutability through operation chain', () => {
-      const req1 = createTestRequest({ id: 'req-1', status: 'pending' });
-      const req2 = createTestRequest({ id: 'req-2', status: 'pending' });
-
-      let list1 = createShoppingList();
-      list1 = addRequest(list1, req1);
-      list1 = addRequest(list1, req2);
-
-      const list2 = updateRequest(list1, 'req-1', { status: 'in_transit' });
-
-      expect(list1.items[0].status).toBe('pending');
-      expect(list2.items[0].status).toBe('in_transit');
-    });
-
-    it('should correctly filter after multiple updates', () => {
-      let list = createShoppingList();
-      const requests = [
-        createTestRequest({ id: 'req-1', status: 'pending' }),
-        createTestRequest({ id: 'req-2', status: 'pending' }),
-        createTestRequest({ id: 'req-3', status: 'pending' }),
-      ];
-
-      for (const req of requests) {
-        list = addRequest(list, req);
-      }
-
-      list = updateRequest(list, 'req-1', { status: 'in_transit' });
-      list = updateRequest(list, 'req-2', { status: 'delivered' });
-
-      expect(getPendingRequests(list).length).toBe(1);
-      expect(getInTransitRequests(list).length).toBe(1);
-      expect(getDeliveredRequests(list).length).toBe(1);
+      expect(
+        list.items.filter((item) => item.status === 'delivered').length,
+      ).toBe(1);
     });
   });
 });

@@ -15,6 +15,8 @@ import { fileURLToPath } from 'node:url';
 import { createGunzip } from 'node:zlib';
 import tar from 'tar-stream';
 
+import { imageSourceFiles } from '../next/deployment-files.mjs';
+
 const ROOTS = [
   '.next/standalone',
   '.next/static',
@@ -114,6 +116,29 @@ function verifyPublic(source, packaged) {
   if (!count) throw new Error('Public inventory missing');
 }
 
+/**
+ * The image holds no source except what server.js requires. A build that traces
+ * another file here has code that reads it at run time.
+ */
+function verifySources(image) {
+  const found = ['src', 'packages'].flatMap((name) => {
+    const directory = path.join(image, name);
+    return fs.existsSync(directory)
+      ? [...walk(directory)]
+          .filter(([, entry]) => !entry.isDirectory())
+          .map(([item]) => posix(image, item))
+      : [];
+  });
+  const extra = found.filter((file) => !imageSourceFiles.includes(file));
+  if (extra.length)
+    throw new Error(
+      `Unlisted source files in the build: ${extra.join(', ')}. If the app reads one at run time, add it to imageSourceFiles in scripts/next/deployment-files.mjs`,
+    );
+  const missing = imageSourceFiles.filter((file) => !found.includes(file));
+  if (missing.length)
+    throw new Error(`Missing from the build: ${missing.join(', ')}`);
+}
+
 /** Throws unless the web build under root is complete. */
 export function checkWeb(root) {
   for (const name of ROOTS) {
@@ -137,6 +162,7 @@ export function checkWeb(root) {
   ])
     if (!isFile(path.join(root, file)))
       throw new Error(`Missing from the build: ${file}`);
+  verifySources(path.join(root, '.next/standalone'));
   verifyPublic(
     path.join(root, 'public'),
     path.join(root, '.next/standalone/public'),

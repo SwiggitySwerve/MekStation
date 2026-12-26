@@ -30,12 +30,10 @@ import {
   type IAmmoSlotState,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 
-import {
-  checkReactiveAMSMountLegality,
-  getEligibleReactiveAMSMounts,
-  usableAMSAmmoState,
-} from '../amsEligibility';
+import { getEligibleReactiveAMSMounts } from '../amsEligibility';
+import { getLiveWeaponLegality } from '../attackLegality';
 
 function makeAmmoBin(overrides: Partial<IAmmoSlotState> = {}): IAmmoSlotState {
   return {
@@ -126,18 +124,16 @@ describe('amsEligibility sibling roster legality, manifest fallback, and missing
       },
     });
 
-    expect(
-      checkReactiveAMSMountLegality(ams0, byWeaponsDestroyed, { roster }),
-    ).toEqual(
+    expect(getLiveWeaponLegality(ams0, byWeaponsDestroyed, { roster })).toEqual(
       expect.objectContaining({
         legal: false,
         reason: 'WeaponDestroyed',
         cause: 'critical_destroyed',
       }),
     );
-    expect(
-      checkReactiveAMSMountLegality(ams1, byWeaponsDestroyed, { roster }),
-    ).toEqual({ legal: true });
+    expect(getLiveWeaponLegality(ams1, byWeaponsDestroyed, { roster })).toEqual(
+      { legal: true },
+    );
 
     expect(
       getEligibleReactiveAMSMounts({
@@ -255,15 +251,15 @@ describe('amsEligibility sibling roster legality, manifest fallback, and missing
     });
 
     // Omitted, empty [], and incomplete [ams1] rosters all keep ams-1 legal via manifest fallback.
-    expect(checkReactiveAMSMountLegality(ams1, defender)).toEqual({
+    expect(getLiveWeaponLegality(ams1, defender)).toEqual({
       legal: true,
     });
-    expect(
-      checkReactiveAMSMountLegality(ams1, defender, { roster: [] }),
-    ).toEqual({ legal: true });
-    expect(
-      checkReactiveAMSMountLegality(ams1, defender, { roster: [ams1] }),
-    ).toEqual({ legal: true });
+    expect(getLiveWeaponLegality(ams1, defender, { roster: [] })).toEqual({
+      legal: true,
+    });
+    expect(getLiveWeaponLegality(ams1, defender, { roster: [ams1] })).toEqual({
+      legal: true,
+    });
     expect(
       getEligibleReactiveAMSMounts({
         mounts: [ams1],
@@ -336,19 +332,27 @@ describe('amsEligibility sibling roster legality, manifest fallback, and missing
       },
     });
 
-    expect(checkReactiveAMSMountLegality(ams0, defender)).toEqual(
+    expect(getLiveWeaponLegality(ams0, defender)).toEqual(
       expect.objectContaining({
         legal: false,
         reason: 'WeaponDestroyed',
         cause: 'critical_destroyed',
       }),
     );
-    expect(checkReactiveAMSMountLegality(ams1, defender)).toEqual({
+    expect(getLiveWeaponLegality(ams1, defender)).toEqual({
       legal: true,
     });
 
-    const usable = usableAMSAmmoState(defender.ammoState, defender);
-    expect(Object.keys(usable ?? {})).toEqual(['ams-bin-rt']);
+    const usable = usableAmmo(defender);
+    expect(
+      Object.values(usable ?? {}).map(({ binId, remainingRounds }) => [
+        binId,
+        remainingRounds,
+      ]),
+    ).toEqual([
+      ['ams-bin-lt', 0],
+      ['ams-bin-rt', 6],
+    ]);
 
     // If ONLY the missing ammo bin exists, ballistic AMS is ineligible while Laser AMS stays eligible.
     const onlyMissingAmmoDefender = makeDefender({

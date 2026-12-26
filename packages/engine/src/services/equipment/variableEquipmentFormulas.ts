@@ -30,9 +30,7 @@ const physical = physicalWeaponFormulas as Readonly<
 export const VARIABLE_EQUIPMENT_FORMULAS: Readonly<
   Record<string, IVariableFormulas>
 > = {
-  // ============================================================================
   // TARGETING COMPUTERS
-  // ============================================================================
 
   /**
    * Targeting Computer (Inner Sphere)
@@ -68,9 +66,7 @@ export const VARIABLE_EQUIPMENT_FORMULAS: Readonly<
     requiredContext: ['directFireWeaponTonnage'],
   },
 
-  // ============================================================================
   // MASC
-  // ============================================================================
 
   /**
    * MASC (Inner Sphere)
@@ -103,9 +99,7 @@ export const VARIABLE_EQUIPMENT_FORMULAS: Readonly<
     requiredContext: ['tonnage'],
   },
 
-  // ============================================================================
   // SUPERCHARGER
-  // ============================================================================
 
   /**
    * Supercharger
@@ -122,9 +116,7 @@ export const VARIABLE_EQUIPMENT_FORMULAS: Readonly<
     requiredContext: ['engineWeight'],
   },
 
-  // ============================================================================
   // PARTIAL WING
-  // ============================================================================
 
   /**
    * Mech Partial Wing: one record, equipment-tech overrides.
@@ -150,9 +142,7 @@ export const VARIABLE_EQUIPMENT_FORMULAS: Readonly<
     },
   },
 
-  // ============================================================================
   // TRIPLE STRENGTH MYOMER (TSM)
-  // ============================================================================
 
   /**
    * Triple Strength Myomer
@@ -179,26 +169,3 @@ export const VARIABLE_EQUIPMENT_FORMULAS: Readonly<
   flail: physical['flail'],
   'wrecking-ball': physical['wrecking-ball'],
 } as const;
-
-/**
- * Get all variable equipment IDs
- */
-export function getVariableEquipmentIds(): string[] {
-  return Object.keys(VARIABLE_EQUIPMENT_FORMULAS);
-}
-
-/**
- * Check if an equipment ID has variable formulas
- */
-export function hasVariableEquipmentFormulas(equipmentId: string): boolean {
-  return equipmentId in VARIABLE_EQUIPMENT_FORMULAS;
-}
-
-/**
- * Get variable formulas for an equipment ID
- */
-export function getVariableEquipmentFormulas(
-  equipmentId: string,
-): IVariableFormulas | undefined {
-  return VARIABLE_EQUIPMENT_FORMULAS[equipmentId];
-}

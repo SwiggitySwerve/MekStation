@@ -1,38 +1,16 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type {
-  IHexCoordinate,
-  IHexGrid,
-  UnitMovementType,
-} from './battlemechMovementTerrain.test-helpers';
-
 import {
   Facing,
   MovementType,
-  TERRAIN_PROPERTIES,
   TerrainType,
   assertMovementStepConservation,
-  calculateAttackerMovementModifier,
-  calculateManeuveringAceBipedLateralShiftCost,
-  calculateManeuveringAceQuadLateralStepCost,
-  calculateMovementHeat,
-  calculateTMM,
-  canStand,
-  coordToKey,
+  calculateSingleForwardLateralShiftCost,
   createHexGrid,
   decomposeMovementSteps,
-  deriveMovementRangeHexForDestination,
-  deriveReachableHexes,
-  findPath,
-  getHexMovementCost,
-  getStandingCost,
-  getValidDestinations,
   maneuveringAceLateralShiftDirection,
   positionAtOrigin,
   setHex,
-  standardMove,
-  terrainStringFromFeatures,
-  unitAtOrigin,
   validateMovement,
 } from './battlemechMovementTerrain.test-helpers';
 
@@ -42,25 +20,24 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
     const lateralRight = { q: 1, r: -1 };
     const maneuveringAce = { pilotAbilities: ['maneuvering_ace'] };
 
-    const withoutAbility = validateMovement(
+    const withoutAbility = validateMovement({
       grid,
-      positionAtOrigin(),
-      lateralRight,
-      Facing.North,
-      MovementType.Walk,
-      { walkMP: 2, runMP: 3, jumpMP: 0 },
-    );
-    const withAbility = validateMovement(
+      position: positionAtOrigin(),
+      destination: lateralRight,
+      newFacing: Facing.North,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 2, runMP: 3, jumpMP: 0 },
+    });
+    const withAbility = validateMovement({
       grid,
-      positionAtOrigin(),
-      lateralRight,
-      Facing.North,
-      MovementType.Walk,
-      { walkMP: 2, runMP: 3, jumpMP: 0 },
-      0,
-      undefined,
-      maneuveringAce,
-    );
+      position: positionAtOrigin(),
+      destination: lateralRight,
+      newFacing: Facing.North,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 2, runMP: 3, jumpMP: 0 },
+      currentHeat: 0,
+      movementContext: maneuveringAce,
+    });
     const decomposition = decomposeMovementSteps({
       from: { q: 0, r: 0 },
       to: lateralRight,
@@ -70,6 +47,7 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
       mpUsed: 2,
       path: [{ q: 0, r: 0 }, lateralRight],
       grid,
+      movementContext: maneuveringAce,
     });
 
     expect(
@@ -80,12 +58,15 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
       }),
     ).toBe('right');
     expect(
-      calculateManeuveringAceBipedLateralShiftCost({
-        grid,
-        from: { q: 0, r: 0 },
-        to: lateralRight,
-        movementType: 'walk',
-      }),
+      calculateSingleForwardLateralShiftCost(
+        {
+          grid,
+          from: { q: 0, r: 0 },
+          to: lateralRight,
+          movementType: 'walk',
+        },
+        1,
+      ),
     ).toBe(2);
     expect(withoutAbility.valid).toBe(false);
     expect(withoutAbility.error).toContain('costs 3 MP');
@@ -122,52 +103,56 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
     grid = setHex(grid, lateralRight, { terrain: TerrainType.LightWoods });
 
     expect(
-      calculateManeuveringAceBipedLateralShiftCost({
-        grid,
-        from: { q: 0, r: 0 },
-        to: lateralRight,
-        movementType: 'walk',
-        movementContext: maneuveringAce,
-      }),
+      calculateSingleForwardLateralShiftCost(
+        {
+          grid,
+          from: { q: 0, r: 0 },
+          to: lateralRight,
+          movementType: 'walk',
+          movementContext: maneuveringAce,
+        },
+        1,
+      ),
     ).toBe(3);
     expect(
-      calculateManeuveringAceQuadLateralStepCost({
-        grid,
-        from: { q: 0, r: 0 },
-        to: lateralRight,
-        movementType: 'walk',
-        movementContext: maneuveringAce,
-      }),
+      calculateSingleForwardLateralShiftCost(
+        {
+          grid,
+          from: { q: 0, r: 0 },
+          to: lateralRight,
+          movementType: 'walk',
+          movementContext: maneuveringAce,
+        },
+        0,
+      ),
     ).toBe(2);
 
-    const bipedValidation = validateMovement(
+    const bipedValidation = validateMovement({
       grid,
-      positionAtOrigin(),
-      lateralRight,
-      Facing.North,
-      MovementType.Walk,
-      { walkMP: 2, runMP: 3, jumpMP: 0 },
-      0,
-      undefined,
-      maneuveringAce,
-    );
+      position: positionAtOrigin(),
+      destination: lateralRight,
+      newFacing: Facing.North,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 2, runMP: 3, jumpMP: 0 },
+      currentHeat: 0,
+      movementContext: maneuveringAce,
+    });
     expect(bipedValidation).toMatchObject({
       valid: false,
       mpCost: 3,
     });
     expect(bipedValidation.error).toContain('costs 3 MP');
 
-    const quadValidation = validateMovement(
+    const quadValidation = validateMovement({
       grid,
-      positionAtOrigin(),
-      lateralRight,
-      Facing.North,
-      MovementType.Walk,
-      { walkMP: 2, runMP: 3, jumpMP: 0, mekLegProfile: 'quad' },
-      0,
-      undefined,
-      maneuveringAce,
-    );
+      position: positionAtOrigin(),
+      destination: lateralRight,
+      newFacing: Facing.North,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 2, runMP: 3, jumpMP: 0, mekLegProfile: 'quad' },
+      currentHeat: 0,
+      movementContext: maneuveringAce,
+    });
     const quadDecomposition = decomposeMovementSteps({
       from: { q: 0, r: 0 },
       to: lateralRight,
@@ -183,6 +168,7 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
         jumpMP: 0,
         mekLegProfile: 'quad',
       },
+      movementContext: maneuveringAce,
     });
     expect(quadValidation).toMatchObject({
       valid: true,
@@ -204,24 +190,30 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
 
     grid = setHex(grid, lateralRight, { terrain: TerrainType.HeavyWoods });
     expect(
-      calculateManeuveringAceQuadLateralStepCost({
-        grid,
-        from: { q: 0, r: 0 },
-        to: lateralRight,
-        movementType: 'walk',
-        movementContext: maneuveringAce,
-      }),
+      calculateSingleForwardLateralShiftCost(
+        {
+          grid,
+          from: { q: 0, r: 0 },
+          to: lateralRight,
+          movementType: 'walk',
+          movementContext: maneuveringAce,
+        },
+        0,
+      ),
     ).toBe(3);
 
     grid = setHex(grid, lateralRight, { elevation: 3 });
     expect(
-      calculateManeuveringAceQuadLateralStepCost({
-        grid,
-        from: { q: 0, r: 0 },
-        to: lateralRight,
-        movementType: 'walk',
-        movementContext: maneuveringAce,
-      }),
+      calculateSingleForwardLateralShiftCost(
+        {
+          grid,
+          from: { q: 0, r: 0 },
+          to: lateralRight,
+          movementType: 'walk',
+          movementContext: maneuveringAce,
+        },
+        0,
+      ),
     ).toBe(Infinity);
 
     grid = setHex(grid, lateralRight, {
@@ -230,26 +222,28 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
       occupantId: 'enemy-1',
     });
     expect(
-      calculateManeuveringAceQuadLateralStepCost({
-        grid,
-        from: { q: 0, r: 0 },
-        to: lateralRight,
-        movementType: 'walk',
-        movementContext: maneuveringAce,
-      }),
+      calculateSingleForwardLateralShiftCost(
+        {
+          grid,
+          from: { q: 0, r: 0 },
+          to: lateralRight,
+          movementType: 'walk',
+          movementContext: maneuveringAce,
+        },
+        0,
+      ),
     ).toBe(1);
     expect(
-      validateMovement(
+      validateMovement({
         grid,
-        positionAtOrigin(),
-        lateralRight,
-        Facing.North,
-        MovementType.Walk,
-        { walkMP: 2, runMP: 3, jumpMP: 0 },
-        0,
-        undefined,
-        maneuveringAce,
-      ),
+        position: positionAtOrigin(),
+        destination: lateralRight,
+        newFacing: Facing.North,
+        movementType: MovementType.Walk,
+        capability: { walkMP: 2, runMP: 3, jumpMP: 0 },
+        currentHeat: 0,
+        movementContext: maneuveringAce,
+      }),
     ).toMatchObject({
       valid: false,
       error: 'Destination hex is occupied',

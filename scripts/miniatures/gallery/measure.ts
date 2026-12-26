@@ -68,7 +68,6 @@ import { registerGrilleWalls } from './cutsShoulderWalls';
 import { dervishHipArmour } from './dervishHipArmour';
 import { finalizeLimbCuts } from './finalizeLimbCuts';
 import { hangingBacks, hoveringLenses, unheeled, withHeels } from './gunBacks';
-import { HUNCHBACK } from './hunchbackCuts';
 import {
   measureStock,
   type IStockLoadouts,
@@ -594,7 +593,7 @@ export async function measureLevel(
   });
   const {
     table: finalized,
-    sectionIssues: originalSectionIssues,
+    sectionIssues: limbIssues,
     adjustedCuts,
   } = finalizeLimbCuts(
     seated,
@@ -634,13 +633,13 @@ export async function measureLevel(
   );
   // Added points and plates are hardware the checks above did not see, so the
   // stock variants are checked again. The probe and custom guns are not.
-  let sectionIssues = originalSectionIssues;
+  let sectionIssues = limbIssues;
   if (plated !== finalized) {
     const merged = createGalleryVerifier(handed, plated, level, body.tonnage);
     loadouts.forEach((row, i) => (stockIssues[i] = merged.checkLoadout(row)));
-    // The arm guns move from the hands to the forearms. Check support against
-    // the actual seats after each hand leaves.
-    if (asset.id === HUNCHBACK) sectionIssues = merged.checkSections();
+    // No gun of a bare body stands where the first fit put it, so what holds
+    // the guns after a section is lost is checked on the measured points.
+    if (geometry.bare) sectionIssues = merged.checkSections();
   }
   // The seats are final. A hanging stock gun gets a longer heel where armor
   // is close behind it; a heel changes no issue and moves nothing.

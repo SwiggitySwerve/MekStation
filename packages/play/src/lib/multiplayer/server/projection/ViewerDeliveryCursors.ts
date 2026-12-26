@@ -1,11 +1,11 @@
 /**
- * Per-viewer delivery sequence (umbrella task 11.1, first slice).
+ * Per-viewer delivery sequence.
  *
  * `multiplayer-sync` requires the server to "assign a gapless delivery
  * sequence independently for each viewer projection stream". Today the
  * wire carries the global AUTHORITY sequence instead, and under fog a
  * viewer's slice of it is full of holes — holes that both leak how many
- * events were concealed (see `viewerSequenceConcealmentLeak`) and make
+ * events were concealed (see `fogStreams`) and make
  * client-side gap detection impossible, because a hole is
  * indistinguishable from a legitimately withheld event.
  *
@@ -36,11 +36,11 @@ import { logger } from '@/utils/logger';
  */
 export const MAX_VIEWER_UNACKED = 64;
 
-export type ViewerDeliveryPersist = (
-  playerId: string,
-  deliverySequence: number,
-  authoritySequence: number,
-) => void;
+export type ViewerDeliveryPersist = {
+  (playerId: string, deliverySequence: number, authoritySequence: number): void;
+  /** Run `work` and store the rows it persists in one write at its end. */
+  readonly together?: <T>(work: () => T) => T;
+};
 
 export type ViewerDeliveryRecordSlot = {
   readonly playerId: string;
@@ -59,14 +59,25 @@ export class ViewerDeliveryCursors {
    */
   private readonly delivered = new Map<string, number[]>();
 
+  /**
+   * First delivery sequence of each authority sequence in a `delivered`
+   * list. Lists only grow or are replaced, so a lookup adds the entries
+   * appended since the last one, and a replaced list drops its index.
+   */
+  private readonly firstDelivery = new WeakMap<
+    readonly number[],
+    { indexed: number; readonly byAuthority: Map<number, number> }
+  >();
+
   /** Highest contiguous applied delivery sequence this viewer acked. */
   private readonly lastAcked = new Map<string, number>();
 
   /**
    * Viewers who hit the unacked bound. Isolated independently: one
-   * stalled consumer must not freeze anyone else. Cleared on an ack
-   * that brings unacked back under the cap; resume then uses the same
-   * firstMissedAuthoritySequence path a reconnect uses.
+   * stalled consumer must not freeze anyone else. An ack that brings
+   * unacked back under the cap allows a replay from
+   * firstMissedAuthoritySequence, as a reconnect gets; `resume` clears
+   * the isolation once that replay has numbered what was missed.
    */
   private readonly isolated = new Set<string>();
 
@@ -77,6 +88,13 @@ export class ViewerDeliveryCursors {
    * event is what makes firstMissed start at the gap, not the live head.
    */
   private readonly isolationResume = new Map<string, number>();
+
+  /**
+   * Viewers numbered from zero again. Their stored rows describe the earlier
+   * stream, so nothing more is stored: after a restart they are sent the
+   * whole stream anyway.
+   */
+  private readonly unsaved = new Set<string>();
 
   constructor(private readonly persist?: ViewerDeliveryPersist) {}
 
@@ -98,6 +116,7 @@ export class ViewerDeliveryCursors {
     if (authority >= 0 && this.isolationResume.get(playerId) === authority) {
       this.isolationResume.delete(playerId);
     }
+    if (this.unsaved.has(playerId)) return deliverySequence;
     try {
       this.persist?.(playerId, deliverySequence, authority);
     } catch (error) {
@@ -107,6 +126,14 @@ export class ViewerDeliveryCursors {
       );
     }
     return deliverySequence;
+  }
+
+  /**
+   * Run synchronous `work` and store every row it assigns in one write
+   * when it returns. If that write fails, none of them is stored.
+   */
+  assignTogether<T>(work: () => T): T {
+    return this.persist?.together ? this.persist.together(work) : work();
   }
 
   /**
@@ -146,8 +173,17 @@ export class ViewerDeliveryCursors {
   ): number | null {
     const list = this.delivered.get(playerId);
     if (list === undefined) return null;
-    const index = list.indexOf(authoritySequence);
-    return index >= 0 ? index : null;
+    let index = this.firstDelivery.get(list);
+    if (index === undefined) {
+      index = { indexed: 0, byAuthority: new Map() };
+      this.firstDelivery.set(list, index);
+    }
+    for (const authority of list.slice(index.indexed)) {
+      if (!index.byAuthority.has(authority))
+        index.byAuthority.set(authority, index.indexed);
+      index.indexed += 1;
+    }
+    return index.byAuthority.get(authoritySequence) ?? null;
   }
 
   /**
@@ -196,9 +232,24 @@ export class ViewerDeliveryCursors {
     return pending > 0 ? pending : 0;
   }
 
-  /** True once this viewer tripped the unacked bound and has not yet acked under it. */
+  /** True from the first refusal until `resume`: no live event gets a number. */
   isIsolated(playerId: string): boolean {
     return this.isolated.has(playerId);
+  }
+
+  /** Whether an isolated viewer has confirmed enough to be sent the rest. */
+  mayResume(playerId: string): boolean {
+    return (
+      this.isolated.has(playerId) && this.unacked(playerId) < MAX_VIEWER_UNACKED
+    );
+  }
+
+  /**
+   * End the isolation. Call after the replay of the missed events: a live
+   * event numbered earlier would come before them in the viewer's stream.
+   */
+  resume(playerId: string): void {
+    this.isolated.delete(playerId);
   }
 
   /**
@@ -226,17 +277,12 @@ export class ViewerDeliveryCursors {
 
   /**
    * Record the contiguous applied receipt. Monotonic: a stale ack is a
-   * no-op. An ack that brings unacked under the cap clears isolation
-   * so the viewer can resume; isolationResume stays until that missed
-   * authority is assigned again.
+   * no-op. It does not end an isolation, see `mayResume`.
    */
   acknowledge(playerId: string, deliverySequence: number): void {
     const previous = this.lastAcked.get(playerId);
     if (previous !== undefined && deliverySequence < previous) return;
     this.lastAcked.set(playerId, deliverySequence);
-    if (this.unacked(playerId) < MAX_VIEWER_UNACKED) {
-      this.isolated.delete(playerId);
-    }
   }
 
   /** How many frames this viewer has been sent. Test/observability. */
@@ -249,10 +295,11 @@ export class ViewerDeliveryCursors {
    *
    * NOT called on disconnect: a reconnecting participant must not have
    * their stream renumbered from zero, or their cursor would point into
-   * a different stream than the one they resume against. Reserved for
-   * match teardown.
+   * a different stream than the one they resume against. Called when
+   * they are given another stream, sent whole from its start.
    */
   forget(playerId: string): void {
+    this.unsaved.add(playerId);
     this.delivered.delete(playerId);
     this.lastAcked.delete(playerId);
     this.isolated.delete(playerId);
@@ -276,6 +323,7 @@ export class ViewerDeliveryCursors {
    * frames, including hidden facts the new head no longer holds.
    */
   discardAll(): void {
+    this.unsaved.clear();
     this.delivered.clear();
     this.lastAcked.clear();
     this.isolated.clear();

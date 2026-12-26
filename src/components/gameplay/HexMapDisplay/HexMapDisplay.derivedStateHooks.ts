@@ -12,6 +12,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { IsometricTerrainOccluderInfo } from './projection';
 
+import { movementReasonText } from './HexMapDisplay.movementReasonContext';
 import { isometricDepthKey } from './projection';
 
 interface ActiveMapAnimation {
@@ -140,9 +141,5 @@ export function useHoverUnreachableReason({
   if (!hoverUnreachable || !hoverMovementInfo || hoverMovementInfo.reachable) {
     return undefined;
   }
-  return (
-    hoverMovementInfo.movementInvalidDetails ??
-    hoverMovementInfo.blockedReason ??
-    hoverMovementInfo.movementInvalidReason
-  );
+  return movementReasonText(hoverMovementInfo);
 }

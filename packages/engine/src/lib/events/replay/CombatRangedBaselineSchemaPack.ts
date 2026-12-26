@@ -1,6 +1,5 @@
 /**
- * Combat ranged and indirect attack baseline schema pack (replay-safety
- * PR 6).
+ * Combat ranged and indirect attack baseline schema pack.
  *
  * Strict concrete v1 payload schemas for the fourteen ranged/indirect
  * discriminants the frozen schema-pack-inventory row assigns to this
@@ -18,9 +17,7 @@
  * consumed `rolls` arrays), hit locations, cluster results, Edge audit
  * fields, ammunition bin references, and indirect-fire spotter/basis
  * decisions all validate from stored payload — no catalog, clock, or
- * RNG lookup (task 6.3; the contract test pins the import surface).
- *
- * Not wired to production replay until the task-11 composition proof.
+ * RNG lookup (the contract test pins the import surface).
  */
 
 import { z } from 'zod';
@@ -30,11 +27,13 @@ import {
   CALLED_SHOTS_DIRECTIONS,
 } from '@/types/gameplay/CombatLocationTypes';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
+import { ARTILLERY_ROUNDS } from '@/types/gameplay/GameSessionHexAttackEvents';
 import { FiringArc } from '@/types/gameplay/HexGridInterfaces';
 import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
+import { baselinePack, combatBaselineSchemaId } from './baselinePack';
 import { hexCoordinateSchema } from './CombatLifecycleSharedSchemas';
 
 /** The fourteen ranged/indirect discriminants this pack owns. */
@@ -54,7 +53,8 @@ export type CombatRangedEventType =
   | GameEventType.DesignatorMarkerApplied
   | GameEventType.WeaponJamChanged
   | GameEventType.HexAttackDeclared
-  | GameEventType.HexAttackResolved;
+  | GameEventType.HexAttackResolved
+  | GameEventType.ArtilleryFired;
 
 const finiteNumber = z.number().finite();
 
@@ -71,7 +71,7 @@ const toHitModifierSchema = z
   })
   .strict();
 
-// STORED FORM (replay-safety PR 18): the interactive engine's
+// STORED FORM: the interactive engine's
 // enrichedWeaponAttackData decorates each item with the firing mode,
 // projected range bracket, per-weapon to-hit (Infinity -> null when out
 // of range), and per-weapon modifiers - genuine current history stores
@@ -84,14 +84,24 @@ const weaponAttackDataSchema = z
     weaponId: z.string(),
     weaponName: z.string(),
     damage: finiteNumber,
+    attackValues: z
+      .tuple([finiteNumber, finiteNumber, finiteNumber, finiteNumber])
+      .readonly()
+      .optional(),
     heat: finiteNumber,
     shortRange: finiteNumber.optional(),
     mediumRange: finiteNumber.optional(),
     mode: z.enum(WEAPON_FIRE_MODES).optional(),
+    onlyLegs: z.literal(true).optional(),
     aimedLocation: z.enum(AIMED_LOCATIONS).optional(),
     calledShotDirection: z.enum(CALLED_SHOTS_DIRECTIONS).optional(),
     rangeBracket: z.enum(['short', 'medium', 'long', 'extreme']).optional(),
     toHitNumber: finiteNumber.nullable().optional(),
+    landsTurn: finiteNumber.optional(),
+    homing: z.literal(true).optional(),
+    round: z.enum(ARTILLERY_ROUNDS).optional(),
+    homingTargetId: z.string().optional(),
+    flakTargetId: z.string().optional(),
     modifiers: z.array(toHitModifierSchema).optional(),
     nemesisShots: z
       .array(
@@ -183,7 +193,7 @@ const amsInterceptionPublicSchema = z
     attackerId: z.string(),
     incomingWeaponId: z.string(),
     amsWeaponId: z.string(),
-    resolution: z.enum(['cluster-table', 'single-missile']),
+    resolution: z.enum(['cluster-table', 'single-missile', 'attack-value']),
     incomingProjectiles: finiteNumber,
     projectilesIntercepted: finiteNumber,
     projectilesRemaining: finiteNumber,
@@ -239,6 +249,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       modifiers: z.array(toHitModifierSchema),
       range: z.enum(['short', 'medium', 'long', 'extreme']).optional(),
       firingArc: arcLiteralSchema.optional(),
+      strafing: z.literal(true).optional(),
     })
     .strict(),
   [GameEventType.AttackInvalid]: z
@@ -285,16 +296,46 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
     .object({
       attackerId: z.string(),
       hex: hexCoordinateSchema,
-      targetKind: z.enum(['woods', 'building']),
+      targetKind: z.enum([
+        'woods',
+        'ice',
+        'building',
+        'ignite',
+        'artillery',
+        'micro-bomb',
+        'dive-bomb',
+        'altitude-bomb',
+      ]),
       range: finiteNumber,
       weaponAttacks: z.array(weaponAttackDataSchema),
+      spotterIds: z.array(z.string()).optional(),
+    })
+    .strict(),
+  [GameEventType.ArtilleryFired]: z
+    .object({
+      attackerId: z.string(),
+      weaponId: z.string(),
+      weaponName: z.string(),
+      heat: finiteNumber,
+      landsTurn: finiteNumber,
     })
     .strict(),
   [GameEventType.HexAttackResolved]: z
     .object({
       attackerId: z.string(),
       hex: hexCoordinateSchema,
-      targetKind: z.enum(['woods', 'building']),
+      targetKind: z.enum([
+        'woods',
+        'ice',
+        'building',
+        'bridge',
+        'fuel-tank',
+        'ignite',
+        'artillery',
+        'micro-bomb',
+        'dive-bomb',
+        'altitude-bomb',
+      ]),
       weaponId: z.string(),
       weaponName: z.string(),
       roll: finiteNumber,
@@ -303,6 +344,27 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       damage: finiteNumber,
       heat: finiteNumber,
       shotsFired: finiteNumber,
+      landed: hexCoordinateSchema.optional(),
+      firedTurn: finiteNumber.optional(),
+      homing: z.object({ targetId: z.string().optional() }).strict().optional(),
+      round: z.enum(ARTILLERY_ROUNDS).optional(),
+      flak: z
+        .object({
+          targetId: z.string(),
+          aircraft: z.literal(true).optional(),
+          altitude: finiteNumber,
+        })
+        .strict()
+        .optional(),
+      spotter: z
+        .object({
+          forwardObserver: z.literal(true).optional(),
+          commImplant: z.literal(true).optional(),
+        })
+        .strict()
+        .optional(),
+      ignitionRoll: finiteNumber.optional(),
+      ignitionNumber: finiteNumber.optional(),
     })
     .strict(),
   [GameEventType.SpottingDeclared]: z
@@ -394,24 +456,4 @@ export const COMBAT_RANGED_EVENT_TYPES: readonly GameEventType[] =
  * composition into a `ReplaySchemaRegistry`.
  */
 export const COMBAT_RANGED_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =
-  Object.freeze(
-    (
-      Object.entries(COMBAT_RANGED_PAYLOAD_SCHEMAS) as readonly [
-        GameEventType,
-        z.ZodType,
-      ][]
-    ).map(([eventType, schema]) =>
-      Object.freeze({
-        eventType,
-        targetSchemaVersion: 1,
-        schemas: [
-          {
-            schemaVersion: 1,
-            schemaId: `combat.${eventType}.v1`,
-            parse: (payload: unknown) => schema.parse(payload),
-          },
-        ],
-        transitions: [],
-      }),
-    ),
-  );
+  baselinePack(COMBAT_RANGED_PAYLOAD_SCHEMAS, combatBaselineSchemaId);

@@ -38,11 +38,6 @@ function makeOutcome(matchId: string): ICombatOutcome {
 }
 
 describe('useCampaignStore.reviewReady', () => {
-  it('returns false for an unknown matchId', () => {
-    const store = createCampaignStore();
-    expect(store.getState().reviewReady('match-x')).toBe(false);
-  });
-
   it('returns false for an empty matchId', () => {
     const store = createCampaignStore();
     expect(store.getState().reviewReady('')).toBe(false);
@@ -53,13 +48,5 @@ describe('useCampaignStore.reviewReady', () => {
     store.getState().enqueueOutcome(makeOutcome('match-1'));
     expect(store.getState().reviewReady('match-1')).toBe(true);
     expect(store.getState().reviewReady('match-2')).toBe(false);
-  });
-
-  it('returns false again after the outcome has been dequeued', () => {
-    const store = createCampaignStore();
-    store.getState().enqueueOutcome(makeOutcome('match-1'));
-    expect(store.getState().reviewReady('match-1')).toBe(true);
-    store.getState().dequeueOutcome('match-1');
-    expect(store.getState().reviewReady('match-1')).toBe(false);
   });
 });

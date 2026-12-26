@@ -8,10 +8,7 @@ import type {
 
 import {
   VehicleLocation,
-  VTOLLocation,
   GameEventType,
-  GroundMotionType,
-  UnitType,
   TurretType,
   createGameSession,
   resolveAttack,
@@ -19,7 +16,6 @@ import {
   mechUnit,
   vehicleArmor,
   vehicleUnit,
-  frontWeaponCriticalAvailability,
   attackEvent,
   diceRollerFor,
   d6RollerFor,
@@ -141,6 +137,39 @@ describe('resolveAttack vehicle target dispatch', () => {
         ? resolved.currentState.units.target.combatState.state.motive.driverHits
         : undefined,
     ).toBe(1);
+  });
+
+  const ablative = {
+    armorTypeByLocation: {
+      [VehicleLocation.FRONT]: 'Anti-Penetrative Ablation',
+    },
+  };
+  // TWGameManager.java:23254-23264; nothing on a roll of 5, the driver on 6.
+  it.each([
+    [{ unitQuirks: ['prototype'] }, 2],
+    [{ unitQuirks: ['poor_work'] }, 1],
+    [{ unitQuirks: ['prototype', 'poor_work'] }, 3],
+    [ablative, -2],
+  ])('the struck vehicle changes its critical roll: %j', (own, bonus) => {
+    const criticals = (total: number) => {
+      const session = createGameSession(config(), [
+        mechUnit('attacker'),
+        { ...vehicleUnit(), ...own },
+      ]);
+      return resolveAttack(
+        session,
+        attackEvent(session.id),
+        diceRollerFor([
+          [6, 6],
+          [1, 1],
+        ]),
+        d6RollerFor([1, total - 1]),
+      )
+        .events.filter(({ type }) => type === GameEventType.CriticalHitResolved)
+        .map(({ payload }) => (payload as ICriticalHitResolvedPayload).effect);
+    };
+    expect(criticals(5 - bonus)).toEqual([]);
+    expect(criticals(6 - bonus)).toEqual(['driver_hit']);
   });
 
   it('emits crit-induced ammo explosions for vehicle ammo crits', () => {

@@ -3,12 +3,16 @@
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
+import { technicianTarget } from '@/lib/campaign/personnel/supportSkills';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
 import { RefitClass } from '@/types/campaign/Refit';
@@ -20,9 +24,16 @@ import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 
-import { DayPhase } from '../../dayPipeline';
 import { cancelRefitOrder } from '../../refit/refitPipeline';
-import { refitProcessor } from '../refitProcessor';
+import { createRefitProcessor } from '../refitProcessor';
+import { makeRosterPilot } from './campaignDays.test-helpers';
+
+let pilots: ICampaignRosterEntry[] = [];
+const refitProcessor = createRefitProcessor({
+  roster: {
+    getState: () => ({ units: [], pilots, applyPilotPatches: () => {} }),
+  },
+});
 
 const TEST_DATE = new Date('3025-02-01T00:00:00.000Z');
 
@@ -140,11 +151,6 @@ describe('refitProcessor', () => {
       events: [],
     });
   });
-  it('registers in the DayPhase.UNITS block', () => {
-    expect(refitProcessor.id).toBe('refit');
-    expect(refitProcessor.phase).toBe(DayPhase.UNITS);
-  });
-
   it.each([
     [undefined, true, PartQuality.C],
     [PartQuality.A, true, PartQuality.A],
@@ -206,12 +212,6 @@ describe('refitProcessor', () => {
     const result = refitProcessor.process(campaign, TEST_DATE);
     expect(result.campaign).toBe(campaign);
     expect(result.events).toEqual([]);
-  });
-
-  it('is a no-op when the campaign has no refit orders at all', () => {
-    const campaign = makeCampaign([]);
-    const result = refitProcessor.process(campaign, TEST_DATE);
-    expect(result.campaign).toBe(campaign);
   });
 
   it('leaves non-in-progress orders untouched while advancing the active one', () => {
@@ -306,4 +306,105 @@ it('records the day a refit finished, and nothing while it runs', () => {
     ).campaign.refitOrders;
   expect(orders(8)?.[0]?.completedOn).toBe(TEST_DATE.toISOString());
   expect(orders(0)?.[0]?.completedOn).toBeUndefined();
+});
+
+describe('the technician’s roll at the end', () => {
+  const finish = (changes: Partial<IRefitOrder>) =>
+    refitProcessor.process(
+      makeCampaign([
+        makeOrder({ estimatedHours: 12, hoursCompleted: 8, ...changes }),
+      ]),
+      TEST_DATE,
+    );
+
+  it('starts the work over once when it fails, with the rest of the day', () => {
+    // No two dice reach 7 + 6.
+    const { campaign, events } = finish({ difficulty: 6 });
+    expect(campaign.refitOrders?.[0]).toMatchObject({
+      status: 'in-progress',
+      failedCheck: true,
+      hoursCompleted: 4,
+    });
+    expect(campaign.unitConfigurations?.['unit-1']).toBeUndefined();
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: 'refit-check-failed',
+        severity: 'warning',
+      }),
+    );
+  });
+
+  it('finishes the second time without a roll, and an older order the first', () => {
+    for (const order of [{ difficulty: 6, failedCheck: true as const }, {}])
+      expect(finish(order).campaign.refitOrders?.[0]?.status).toBe('completed');
+  });
+
+  it('finishes when the roll reaches the number', () => {
+    // Any roll but two passes at 7 - 4.
+    const { campaign } = finish({ difficulty: -4 });
+    expect(campaign.refitOrders?.[0]?.status).toBe('completed');
+  });
+});
+
+it('rolls with the skill of each refit’s own technician', () => {
+  const tech = (id: string, experienceLevel: MarketExperienceLevel) =>
+    makeRosterPilot(id, {
+      primaryRole: CampaignPersonnelRole.MEK_TECH,
+      experienceLevel,
+    });
+  const elite = tech('elite', MarketExperienceLevel.ELITE);
+  const green = tech('green', MarketExperienceLevel.GREEN);
+  pilots = [elite, green];
+  // No two dice reach either number, so both failures name it.
+  const order = (id: string) =>
+    makeOrder({
+      id,
+      unitId: `unit-${id}`,
+      estimatedHours: 8,
+      difficulty: 20,
+      technicianId: id,
+    });
+  const { events } = refitProcessor.process(
+    makeCampaign([order('green'), order('elite')]),
+    TEST_DATE,
+  );
+  pilots = [];
+  const needed = events.flatMap(
+    ({ description }) => description.match(/needed (\d+)/)?.[1] ?? [],
+  );
+  expect(needed.map(Number)).toEqual([
+    20 + technicianTarget(green),
+    20 + technicianTarget(elite),
+  ]);
+});
+
+it('leaves no armor where the new design has none', () => {
+  const order = makeOrder({ estimatedHours: 8 });
+  const design = order.targetDesign!;
+  const limits = (center: number, left: number) => ({
+    unitId: 'unit-1',
+    maxArmorPerLocation: { center_torso: center, left_arm: left },
+    maxStructurePerLocation: {},
+    maxAmmoPerBin: {},
+  });
+  const { campaign } = refitProcessor.process(
+    {
+      ...makeCampaign([
+        { ...order, targetDesign: { ...design, limits: limits(16, 0) } },
+      ]),
+      unitCombatStates: {
+        'unit-1': createInitialCombatState({
+          unitId: 'unit-1',
+          armorPerLocation: { center_torso: 10, left_arm: 10 },
+          structurePerLocation: {},
+        }),
+      },
+      unitMaxStates: { 'unit-1': limits(10, 10) },
+    },
+    TEST_DATE,
+  );
+  expect(campaign.unitCombatStates['unit-1'].currentArmorPerLocation).toEqual({
+    center_torso: 16,
+    left_arm: 0,
+  });
 });

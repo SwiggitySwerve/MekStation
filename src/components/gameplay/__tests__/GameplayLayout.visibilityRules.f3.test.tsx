@@ -42,10 +42,7 @@ import type {
 import { FOGGED_CONTACT_LABEL } from '@/components/gameplay/FoggedContactPanel';
 import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
 import { useFogRedactedEvents } from '@/components/gameplay/GameplayLayout.fogEvents';
-import {
-  buildGameplayTokenProjection,
-  buildGameplayVisibilityState,
-} from '@/components/gameplay/GameplayLayout.tokens';
+import { buildGameplayTokenProjection } from '@/components/gameplay/GameplayLayout.tokens';
 import { type IFogContactObservation } from '@/lib/battle-session/gameplayTokens';
 import {
   Facing,
@@ -73,7 +70,10 @@ import {
 } from '@/utils/gameplay/gameSessionCore';
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
 import { coordToKey } from '@/utils/gameplay/hexMath';
-import { buildUnitInfoLookup } from '@/utils/gameplay/viewerVisibility';
+import {
+  buildUnitInfoLookup,
+  buildGameplayVisibilityState,
+} from '@/utils/gameplay/viewerVisibility';
 
 const PLAYER_ID = 'pid_player';
 const OPPONENT_ID = 'pid_opponent';
@@ -144,7 +144,7 @@ function buildWeaponAttackSession(options: {
     ({ position: _pos, facing: _facing, ...unit }) => unit,
   );
   const config: IGameSession['config'] = {
-    mapRadius: 12,
+    mapRadius: 5,
     turnLimit: 10,
     victoryConditions: [],
     fogOfWar: options.fogOfWar,
@@ -211,6 +211,7 @@ function makeFakeInteractiveSession(grid: IHexGrid): InteractiveSession {
     getGrid: () => grid,
     isGameOver: () => false,
     getMovementCapability: () => null,
+    getSession: () => ({ currentState: { units: {} } }),
   } as unknown as InteractiveSession;
 }
 
@@ -284,11 +285,8 @@ describe('Phase 2 F3 live UI visibility rules parity (items 3 & 4)', () => {
           },
         };
         const fogContactMemory = new Map<string, IFogContactObservation>();
-        // Exercise the legacy 3-arg visibilityState call too so token projection
-        // stays aligned with config.optionalRules even for direct callers.
         const legacyVisibilityState = buildGameplayVisibilityState(
-          session.currentState,
-          session.sideOwners,
+          session,
           grid,
         );
         const tokens = buildGameplayTokenProjection({

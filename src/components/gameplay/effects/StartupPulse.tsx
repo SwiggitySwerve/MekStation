@@ -2,14 +2,14 @@ import React from 'react';
 
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 
+import { roundSvgNumber } from './primitives/shared';
+
 export interface StartupPulseProps {
   readonly attemptId: number | string | null;
   readonly success: boolean;
-  readonly active?: boolean;
-  readonly radius?: number;
 }
 
-const DEFAULT_RADIUS = 34;
+const RADIUS = 34;
 const SUCCESS_COLOR = '#f59e0b';
 const SUCCESS_SETTLE_COLOR = '#e5e7eb';
 const FAILURE_COLOR = '#94a3b8';
@@ -18,18 +18,16 @@ const FAILURE_SETTLE_COLOR = '#475569';
 export function StartupPulse({
   attemptId,
   success,
-  active = true,
-  radius = DEFAULT_RADIUS,
 }: StartupPulseProps): React.ReactElement | null {
   const reducedMotion = usePrefersReducedMotion();
 
-  if (!active || attemptId === null) return null;
+  if (attemptId === null) return null;
 
   const outcome = success ? 'success' : 'failure';
   const durationMs = success ? 800 : 400;
   const startColor = success ? SUCCESS_COLOR : FAILURE_COLOR;
   const endColor = success ? SUCCESS_SETTLE_COLOR : FAILURE_SETTLE_COLOR;
-  const targetRadius = round(radius * 1.2);
+  const targetRadius = roundSvgNumber(RADIUS * 1.2);
 
   return (
     <g
@@ -102,8 +100,4 @@ export function StartupPulse({
       )}
     </g>
   );
-}
-
-function round(value: number): number {
-  return Math.round(value * 100) / 100;
 }

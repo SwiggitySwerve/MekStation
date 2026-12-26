@@ -101,8 +101,7 @@ for (const expected of [
           const ids = expected[level][i];
           expect(tool.body).toBe(result.body);
           expect(tool).toMatchObject({
-            instanceId:
-              'mount:recovered:' + expected.kind + ':' + location + '@3,4',
+            instanceId: 'mount:' + location + ':' + expected.kind + ':0',
             equipmentId: expected.kind,
             location,
             owner,

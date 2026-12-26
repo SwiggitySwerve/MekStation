@@ -8,10 +8,6 @@ import { randomUUID } from 'node:crypto';
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 
 import {
-  createGridFromTerrainPreset,
-  seedHexTerrainFromGrid,
-} from '@/engine/GameEngine.helpers';
-import {
   readSoloAuthority,
   resolveSoloSource,
   soloSelectionResult,
@@ -42,11 +38,18 @@ import {
 import { GameStatus, GameSide } from '@/types/gameplay';
 import { hashState } from '@/utils/events/hashUtils';
 import { DEVELOPMENT_MATCH_PREFIX } from '@/utils/gameplay/battleOpening';
+import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import {
   reviewHouseRules,
   type IHouseRuleReview,
 } from '@/utils/gameplay/houseRules';
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
+import { battleMissionOpening } from '@/utils/gameplay/objectives/battleMission';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
+import {
+  createEncounterGrid,
+  seedHexTerrainFromGrid,
+} from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { entryAt } from '@/utils/indexed';
 
@@ -61,10 +64,7 @@ import {
   saveCampaignBattle,
   type ICampaignBattle,
 } from './campaignBattle';
-import {
-  planSoloEncounter,
-  type ISoloEncounterPreview,
-} from './soloEncounterPlan';
+import { planSoloEncounter } from './soloEncounterPlan';
 
 export {
   previewSoloEncounter,
@@ -96,7 +96,11 @@ interface ISoloEncounterSnapshot {
   readonly source: ISoloAuthority;
   readonly rules: IHouseRuleReview | null;
   readonly history?: ICampaignBattle;
-  readonly preview?: ISoloEncounterPreview;
+  /** The deployment under review, as it would launch now. */
+  readonly plan?: Pick<
+    ReturnType<typeof planSoloEncounter>,
+    'preview' | 'encounter' | 'staging'
+  >;
 }
 
 /**
@@ -122,12 +126,12 @@ export function readSoloEncounterSnapshot(
   if (saved) return { source, rules, history: recover(saved) };
   if (!selection.success) return { source, rules };
   try {
-    const { preview } = planSoloEncounter(
+    const plan = planSoloEncounter(
       db,
       { ...source, selection: selection.data },
       soloEncounterSelectionSchema.parse(key.selection),
     );
-    return { source, rules, preview };
+    return { source, rules, plan };
   } catch {
     return { source, rules };
   }
@@ -165,6 +169,10 @@ function admitLaunch(
   } as const;
 }
 
+/**
+ * Launches without an open review. Only tests call it: the game goes through
+ * `launchSoloOperation`, which requires one.
+ */
 export function launchSoloEncounter(
   access: ISoloCampaignAccess,
   input: unknown,
@@ -199,10 +207,13 @@ async function launch(
       if (final.ownerId !== first.ownerId)
         throw new Error('Solo owner changed during launch');
       const { config, encounter } = final;
-      const grid = createGridFromTerrainPreset(
-        config.mapRadius,
-        encounter.mapConfig.terrain,
-      );
+      const grid = createEncounterGrid({
+        radius: config.mapRadius,
+        terrain: encounter.mapConfig.terrain,
+        mapNumber: encounter.mapConfig.mapNumber,
+        board: encounter.mapConfig.board,
+        mission: recordedMission(config.victoryConditions),
+      });
       const battle = createCampaignBattle({
         sequencedTurns: true,
         deployment,
@@ -215,6 +226,15 @@ async function launch(
           grid,
           final.config.seed,
           encounter.mapConfig.minefields,
+          convoyDeployRow(
+            recordedMission(config.victoryConditions),
+            config.mapRadius,
+          ),
+        ),
+        ...battleMissionOpening(
+          recordedMission(config.victoryConditions),
+          grid,
+          deployment.gameUnits,
         ),
       });
       const { session } = battle;
@@ -269,8 +289,6 @@ export function readSoloBattleSnapshot(
   const { source, record } = loadRecord(db, access, matchId);
   return { source, battle: recover(record), digest: record.save.digest };
 }
-
-export { readSoloBattleSnapshot as readSoloBattleForSettlement };
 
 export function loadSoloBattle(
   access: ISoloCampaignAccess,

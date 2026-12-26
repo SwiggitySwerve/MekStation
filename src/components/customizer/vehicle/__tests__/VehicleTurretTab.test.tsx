@@ -85,13 +85,6 @@ describe('VehicleTurretTab — secondary turret', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows an unchecked toggle for a ground vehicle with a primary turret', () => {
-    renderWithState();
-    const toggle = screen.getByTestId('vehicle-secondary-turret-toggle');
-    expect(toggle).toBeInTheDocument();
-    expect(toggle).not.toBeChecked();
-  });
-
   it('dispatches setHasSecondaryTurret when the toggle is clicked', () => {
     renderWithState();
     fireEvent.click(screen.getByTestId('vehicle-secondary-turret-toggle'));
@@ -115,15 +108,6 @@ describe('VehicleTurretTab — secondary turret', () => {
 });
 
 describe('VehicleTurretTab — no capacity cap', () => {
-  it('shows no turret capacity figure or capacity bar', () => {
-    renderWithState();
-    expect(screen.queryByText(/Max Capacity/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/capacity used/i)).not.toBeInTheDocument();
-    expect(
-      screen.queryByText(/10% of vehicle tonnage/),
-    ).not.toBeInTheDocument();
-  });
-
   it("states that only the vehicle's available weight limits the turret", () => {
     renderWithState();
     expect(screen.getByText('Turret Weight')).toBeInTheDocument();

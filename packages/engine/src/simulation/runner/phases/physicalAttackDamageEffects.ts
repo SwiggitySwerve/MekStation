@@ -1,5 +1,6 @@
 import type { IGameState } from '@/types/gameplay';
 
+import { GamePhase } from '@/types/gameplay';
 import { applyEvent } from '@/utils/gameplay/gameState';
 import { applyPheromoneImpairment } from '@/utils/gameplay/gameState/physicalAttackResolution';
 import {
@@ -29,7 +30,6 @@ import { entryAt } from '@/utils/indexed';
 
 import type { PhysicalAttackResolutionOptions } from './physicalAttackResolutionTypes';
 
-import { emitPhysicalCriticalEvents } from './physicalAttackCriticalEvents';
 import {
   applyDfaAttackerLegDamage,
   applyPhysicalCriticalHits,
@@ -44,6 +44,8 @@ import {
 import { applyLegAttackCheck } from './physicalAttackLegCheck';
 import { queuePendingPSR } from './physicalAttackPsr';
 import { applyGrappleState } from './physicalAttackState';
+import { emitCritEvents } from './weaponAttackCriticalEvents';
+import { shelterRunnerBlows } from './weaponAttackDamageableCover';
 
 export function applyPhysicalDamageEffects(
   options: PhysicalAttackResolutionOptions & {
@@ -105,7 +107,6 @@ function applyWeakLegsChecks(
     unitId,
     sourceUnitId: options.unitId,
     locations,
-    rollNumber: true,
     d6Roller: options.d6Roller,
     optionalRules: options.optionalRules,
     manifestsByUnit: options.manifestsByUnit,
@@ -118,12 +119,23 @@ function applyTargetPhysicalDamage(
   if (!options.result.hit || options.result.targetDamage <= 0) {
     return options.state;
   }
-  const targetClusters =
+  const clusters =
     options.attackType === 'charge' || options.attackType === 'dfa'
       ? splitPhysicalDamageIntoClusters(options.result.targetDamage)
       : [options.result.targetDamage];
+  const sheltered = shelterRunnerBlows({
+    ...options,
+    grid: options.grid,
+    phase: GamePhase.PhysicalAttack,
+    attackerId: options.unitId,
+    targetId: options.target.id,
+    physicalAttack: options.attackType,
+    damages: clusters,
+  });
+  const targetClusters = sheltered.damages.filter((damage) => damage > 0);
+  if (targetClusters.length === 0) return sheltered.state;
   const state = applyPhysicalDamageClusters({
-    state: options.state,
+    state: sheltered.state,
     grid: options.grid,
     events: options.events,
     gameId: options.gameId,
@@ -170,7 +182,6 @@ function applyBladeBreak(options: PhysicalAttackResolutionOptions): IGameState {
       options.result.hitLocation,
       options.state.units[options.target.id],
     ),
-    rollNumber: true,
     d6Roller: options.d6Roller,
     optionalRules: options.optionalRules,
     manifestsByUnit: options.manifestsByUnit,
@@ -187,12 +198,14 @@ function applyBladeBreak(options: PhysicalAttackResolutionOptions): IGameState {
   });
   if (!broken) return state;
   const from = events.length;
-  emitPhysicalCriticalEvents({
+  emitCritEvents({
     events,
     gameId: options.gameId,
     turn: state.turn,
+    attackerId: unitId,
     targetId: unitId,
     critEvents: [broken],
+    phase: GamePhase.PhysicalAttack,
   });
   return events.slice(from).reduce(applyEvent, state);
 }
@@ -293,7 +306,6 @@ function applyTwoHandedZweihanderCriticals(
       options.result,
       options.effectiveLimb,
     ),
-    rollNumber: true,
     d6Roller: options.d6Roller,
     optionalRules: options.optionalRules,
     sourceUnitId: options.unitId,
@@ -350,6 +362,7 @@ function applyChargeAttackerDamage(
     d6Roller: options.d6Roller,
     optionalRules: options.optionalRules,
     manifestsByUnit: options.manifestsByUnit,
+    chargersOwn: true,
     spikes: { attackType: 'charge', otherId: options.target.id },
   });
 }

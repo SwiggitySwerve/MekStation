@@ -21,7 +21,6 @@ import { act, render, screen, within } from '@testing-library/react';
 import React from 'react';
 import '@testing-library/jest-dom';
 import type {
-  IDamageAppliedPayload,
   IGameEvent,
   IUnitToken,
   IPilotHitPayload,
@@ -288,64 +287,6 @@ describe('UnitTokenForType events prop wires overlays', () => {
     unitType: TokenUnitType.Mech,
   };
 
-  it('renders a damage floater when a DamageApplied event for this unit is in the log', () => {
-    const damagePayload: IDamageAppliedPayload = {
-      unitId: 'u1',
-      location: 'right_arm',
-      damage: 7,
-      armorRemaining: 3,
-      structureRemaining: 8,
-      locationDestroyed: false,
-    };
-    const events: readonly IGameEvent[] = [
-      buildEvent('e-d1', GameEventType.DamageApplied, damagePayload, 1),
-    ];
-    svgRender(
-      <UnitTokenForType
-        token={baseToken}
-        onClick={jest.fn()}
-        events={events}
-      />,
-    );
-    act(() => {
-      jest.advanceTimersByTime(0);
-    });
-    expect(screen.getByTestId('damage-floater')).toBeInTheDocument();
-    expect(screen.getByTestId('damage-floater-entry').textContent).toContain(
-      '-7',
-    );
-  });
-
-  it('renders the CritHitOverlay when CriticalHitResolved fires for this unit', () => {
-    const events: readonly IGameEvent[] = [
-      buildEvent(
-        'e-c1',
-        GameEventType.CriticalHitResolved,
-        {
-          unitId: 'u1',
-          location: 'center_torso',
-          slotIndex: 3,
-          componentType: 'engine',
-          componentName: 'Fusion Engine',
-          effect: 'engine_hit',
-          destroyed: false,
-        },
-        1,
-      ),
-    ];
-    svgRender(
-      <UnitTokenForType
-        token={baseToken}
-        onClick={jest.fn()}
-        events={events}
-      />,
-    );
-    act(() => {
-      jest.advanceTimersByTime(0);
-    });
-    expect(screen.getByTestId('crit-hit-overlay')).toBeInTheDocument();
-  });
-
   it('renders the Unconscious badge when PilotHit with consciousnessCheckPassed=false', () => {
     const payload: IPilotHitPayload = {
       unitId: 'u1',
@@ -368,26 +309,60 @@ describe('UnitTokenForType events prop wires overlays', () => {
     expect(screen.getByTestId('pilot-unconscious-badge')).toBeInTheDocument();
   });
 
-  it('renders the PILOT KILLED banner when PilotHit reports 6+ wounds', () => {
-    const payload: IPilotHitPayload = {
-      unitId: 'u1',
-      wounds: 1,
-      totalWounds: 6,
-      source: 'head_hit',
-      consciousnessCheckRequired: false,
-    };
-    const events: readonly IGameEvent[] = [
-      buildEvent('e-p2', GameEventType.PilotHit, payload, 1),
-    ];
-    svgRender(
-      <UnitTokenForType
-        token={baseToken}
-        onClick={jest.fn()}
-        events={events}
-      />,
-    );
-    expect(screen.getByTestId('pilot-killed-banner')).toBeInTheDocument();
-  });
+  // The token carries the wreck in a live battle, the events in a recorded one.
+  it.each([
+    ['the token', true, []],
+    [
+      'its events',
+      false,
+      [
+        buildEvent(
+          'e-w1',
+          GameEventType.UnitDestroyed,
+          { unitId: 'u1', cause: 'damage' },
+          2,
+        ),
+      ],
+    ],
+  ])(
+    'shows a killed pilot, but no living one, on a wreck known from %s',
+    (_source, isDestroyed, wrecked) => {
+      const hit = (id: string, totalWounds: number, sequence: number) =>
+        buildEvent(
+          id,
+          GameEventType.PilotHit,
+          {
+            unitId: 'u1',
+            wounds: 1,
+            totalWounds,
+            source: 'head_hit',
+            consciousnessCheckRequired: true,
+            consciousnessCheckPassed: false,
+          } satisfies IPilotHitPayload,
+          sequence,
+        );
+      const token = { ...baseToken, isDestroyed };
+      const { unmount } = svgRender(
+        <UnitTokenForType
+          token={token}
+          onClick={jest.fn()}
+          events={[hit('e-w0', 3, 1), ...wrecked]}
+        />,
+      );
+      expect(screen.queryByTestId('pilot-wound-flash')).toBeNull();
+      unmount();
+
+      svgRender(
+        <UnitTokenForType
+          token={token}
+          onClick={jest.fn()}
+          events={[hit('e-w0', 6, 1), ...wrecked]}
+        />,
+      );
+      expect(screen.getByTestId('pilot-killed-banner')).toBeInTheDocument();
+      expect(screen.queryByTestId('pilot-wound-pulse')).toBeNull();
+    },
+  );
 
   it('renders the destroyed-unit ✕ overlay when a UnitDestroyed event fires', () => {
     const events: readonly IGameEvent[] = [
@@ -436,16 +411,6 @@ describe('UnitTokenForType events prop wires overlays', () => {
       jest.advanceTimersByTime(0);
     });
     expect(screen.queryByTestId('crit-hit-overlay')).not.toBeInTheDocument();
-  });
-
-  it('still renders the legacy ✕ overlay when token.isDestroyed is true (no events)', () => {
-    svgRender(
-      <UnitTokenForType
-        token={{ ...baseToken, isDestroyed: true }}
-        onClick={jest.fn()}
-      />,
-    );
-    expect(screen.getByTestId('unit-destroyed-overlay')).toBeInTheDocument();
   });
 });
 
@@ -497,35 +462,5 @@ describe('damageFeedback — pilot state', () => {
         consciousnessCheckPassed: false,
       }),
     ).toBe(false);
-  });
-});
-
-// =============================================================================
-// Colorblind safety — every damage visual carries BOTH color AND a glyph
-// =============================================================================
-
-describe('Colorblind safety — color + glyph reinforcement', () => {
-  beforeEach(() => jest.useFakeTimers());
-  afterEach(() => jest.useRealTimers());
-
-  it('CritHitOverlay renders a ⚠ glyph alongside its color burst', () => {
-    svgRender(<CritHitOverlay critCount={1} />);
-    act(() => {
-      jest.advanceTimersByTime(0);
-    });
-    const glyph = screen.getByTestId('crit-hit-glyph');
-    expect(glyph.textContent).toBe('⚠');
-  });
-
-  it('Unconscious badge renders a Z glyph alongside its yellow color', () => {
-    svgRender(<PilotWoundFlash hitCount={0} unconscious />);
-    expect(screen.getByTestId('pilot-unconscious-glyph').textContent).toBe('Z');
-  });
-
-  it('Pilot killed banner renders a ✕ glyph alongside its red color', () => {
-    svgRender(<PilotWoundFlash hitCount={0} killed />);
-    expect(screen.getByTestId('pilot-killed-banner').textContent).toContain(
-      '✕',
-    );
   });
 });

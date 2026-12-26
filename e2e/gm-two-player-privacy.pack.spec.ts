@@ -80,12 +80,9 @@
  *   reason in player views. The commit returns no ref: the read-only
  *   SQLite evidence reader discovers its gm-reason row in mekstation.db,
  *   then the same private-preview route re-authorizes the read.
- * Both rows require the ladder's journal fixture arm - the runner arms
- *   `privacy-pack` the way it arms `authority-recovery`. Neither row
- *   establishes production cutover, fog support or a non-playing GM
- *   seat.
+ * Neither row establishes fog support or a non-playing GM seat.
  *
- * WHAT E2E-19 PROVES, measured green under the arm on 2026-09-22: the
+ * WHAT E2E-19 PROVES: the
  *   lobby's rewind preview answers 200 and the draft it stores is
  *   readable ONLY as the GM. The GM read of the returned opaque ref
  *   returns exactly one `gm-draft` record whose payload carries the
@@ -351,14 +348,14 @@ test.describe('tactical pre-serialization privacy', () => {
     try {
       const reason = `Private correction ${crypto.randomUUID()}`;
       await openBattleDetails(fixture.hostPage, 'Match Details');
-      await fixture.hostPage
-        .getByTestId('networked-gm-private-reason')
-        .fill(reason);
       const preview = await previewCorrection(fixture);
       // Hard: the lobby now names the journal head this preview needs, so a
       // refused preview is a product blocker and there is nothing further
       // down this row worth measuring past it.
       expect(preview.status(), await preview.text()).toBe(200);
+      await fixture.hostPage
+        .getByTestId('gm-rewind-private-reason')
+        .fill(reason);
       const [committed] = await Promise.all([
         fixture.hostPage.waitForResponse(
           (response) =>
@@ -368,7 +365,7 @@ test.describe('tactical pre-serialization privacy', () => {
             response.request().method() === 'POST',
           { timeout: 60_000 },
         ),
-        fixture.hostPage.getByTestId('networked-gm-approve-btn').click(),
+        fixture.hostPage.getByTestId('gm-rewind-confirm').click(),
       ]);
       expect(committed.request().postDataJSON().reason).toBe(reason);
       expect(committed.status(), await committed.text()).toBe(200);
@@ -377,8 +374,8 @@ test.describe('tactical pre-serialization privacy', () => {
       expect(result.activatedBranchId).toEqual(expect.any(String));
       expect(result.activatedBranchId).not.toBe(result.priorBranchId);
       await expect(
-        fixture.hostPage.getByTestId('networked-gm-correction-status'),
-      ).toContainText('Rewind committed.');
+        fixture.hostPage.getByTestId('gm-rewind-committed'),
+      ).toContainText('The battle was taken back.');
       await expect(fixture.guestPage.getByTestId('phase-name')).toContainText(
         /Initiative/i,
         { timeout: 30_000 },
@@ -430,7 +427,7 @@ test.describe('tactical pre-serialization privacy', () => {
     }
   });
 
-  test('E2E-20 Player 1 sealed choice reaches neither Player 2 wire nor board @E2E-20 @E2E-23 @E2E-24', async ({
+  test('E2E-20 Player 1 sealed choice reaches neither Player 2 wire nor board @E2E-20 @E2E-22 @E2E-23 @E2E-24', async ({
     browser,
     request,
   }) => {
@@ -471,9 +468,12 @@ test.describe('tactical pre-serialization privacy', () => {
       expect(payloadOfEventId(second.tap.frames, eventId(move))).toEqual(
         payloadOfEvent(move),
       );
-      expect(frameCountOfType(second.tap, MOVEMENT_LOCKED)).toBeGreaterThan(
-        movesLockedBefore,
-      );
+      // The lock is an event of its own, and may arrive after the move.
+      await expect
+        .poll(() => frameCountOfType(second.tap, MOVEMENT_LOCKED), {
+          timeout: 15_000,
+        })
+        .toBeGreaterThan(movesLockedBefore);
       for (const page of [first.page, second.page]) {
         const token = page.getByTestId(`unit-token-${first.unitId}`);
         await expect(token).toHaveCount(1);
@@ -490,10 +490,7 @@ test.describe('tactical pre-serialization privacy', () => {
         second.page.getByTestId('networked-surface-side'),
       ).toBeVisible();
       await expect(
-        second.page.getByTestId('networked-host-gm-controls'),
-      ).toHaveCount(0);
-      await expect(
-        second.page.getByTestId('networked-gm-approve-btn'),
+        second.page.getByTestId('networked-gm-rewind-controls'),
       ).toHaveCount(0);
       await closeBattlePanel(second.page);
       await advanceToShooting(fixture);
@@ -619,30 +616,6 @@ test.describe('tactical pre-serialization privacy', () => {
     }
   });
 
-  test('E2E-22 finalization reveals the COMMITTED declaration on the opponent delivery stream @E2E-22', async ({
-    browser,
-    request,
-  }) => {
-    test.setTimeout(240_000);
-    const fixture = await openPrivacyFixture(browser, request, 'Privacy E');
-    try {
-      const { first, second } = await seatsInOrder(fixture);
-      await advanceToShooting(fixture);
-      // Withheld before the reveal, then (a) delivered exactly once,
-      // (b) byte-identical to the shooter's committed copy, and (c) on
-      // the opponent's own gapless delivery stream.
-      const shot = await proveShotSealedUntilPass(first, second);
-
-      // Shots resolve when the phase closes, not at the reveal: neither
-      // seat holds a result yet, and the close resolves the revealed
-      // shot on both.
-      await closeShooting(fixture, [shot]);
-      expectGaplessDelivery(second.tap);
-    } finally {
-      await fixture.cleanup();
-    }
-  });
-
   test('E2E-26 a reconnecting player replays exactly what it was delivered live @E2E-26', async ({
     browser,
     request,
@@ -663,9 +636,9 @@ test.describe('tactical pre-serialization privacy', () => {
 
       const liveReview = await reviewShots(second.page);
       const liveShot = (await liveReview.locator('p').first().textContent())!;
-      const liveOutcome = await liveReview
+      const liveOutcome = (await liveReview
         .getByTestId('shot-outcome')
-        .innerText();
+        .textContent())!;
       expect(liveShot).toMatch(/rolled \d+, needed \d+\+/);
       expect(liveOutcome.trim()).not.toBe('');
 
@@ -837,7 +810,7 @@ async function previewCorrection(fixture: IFixture) {
         candidate.request().method() === 'POST',
       { timeout: 60_000 },
     ),
-    fixture.hostPage.getByTestId('networked-gm-preview-btn').click(),
+    fixture.hostPage.getByTestId('networked-gm-rewind-preview-btn').click(),
   ]);
   return response;
 }
@@ -1453,7 +1426,7 @@ async function expectShotWithheld(
   expect(shotTraces(viewer.tap.frames, shot)).toEqual([]);
   expectGaplessDelivery(viewer.tap);
   await expect(
-    viewer.page.getByLabel('Shooting results', { exact: true }),
+    viewer.page.getByLabel('Shooting Results', { exact: true }),
   ).toHaveCount(0);
   await expectHistoryLacks(viewer.page, ATTACK_HISTORY_TEXT);
   await expect(pass(viewer.page)).toBeEnabled();
@@ -1501,7 +1474,7 @@ async function closeShooting(
   for (const { page, tap } of seats) {
     await expect(battleAdvance(page)).toContainText('Lock Shooting');
     await expect(
-      page.getByLabel('Shooting results', { exact: true }),
+      page.getByLabel('Shooting Results', { exact: true }),
     ).toHaveCount(0);
     expect(frameCountOfType(tap, ATTACK_RESOLVED)).toBe(0);
   }

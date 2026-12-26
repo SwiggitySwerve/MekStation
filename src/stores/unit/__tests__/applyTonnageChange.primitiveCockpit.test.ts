@@ -10,7 +10,6 @@ import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { TechBase } from '@/types/enums/TechBase';
 import { calculateWalkMP } from '@/utils/construction/engineCalculations';
-import { JumpJetType } from '@/utils/construction/movementCalculations';
 
 import { applyTonnageChange } from '../useUnitStructureStore.helpers';
 
@@ -30,8 +29,6 @@ function resize(
     cockpitType,
     enhancement: null,
     techBase: TechBase.INNER_SPHERE,
-    jumpMP: 0,
-    jumpJetType: JumpJetType.STANDARD,
   }).engineRating;
 }
 

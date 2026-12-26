@@ -26,7 +26,7 @@ const identityUnchanged = [
 ].join('\n      AND ');
 
 /**
- * Source-instance campaign grants (design D5, task 2.1).
+ * Source-instance campaign grants.
  *
  * ADDITIVE ONLY: one new table, no foreign keys into journal, audit,
  * delivery-epoch, or campaign tables, and no column or trigger changes
@@ -42,10 +42,6 @@ const identityUnchanged = [
  * Re-revoke: the trigger ABORTS a second UPDATE. The store maps that
  * to a typed already-revoked result without rewriting the timestamp
  * (the first revocation is the durable fact).
- *
- * This seam is the table plus store plus token mint/verify. Share UI
- * is task 2.2, replica durability is 2.3, and the campaign-sync
- * channel is 3.3. None of those are wired here.
  */
 export const CAMPAIGN_GRANTS_MIGRATION = {
   version: 14,

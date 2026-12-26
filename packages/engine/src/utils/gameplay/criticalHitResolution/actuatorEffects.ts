@@ -9,20 +9,15 @@ import {
 import type {
   CriticalHitEvent,
   IComponentDamageState,
+  ICriticalEffectOptions,
   ICriticalSlotEntry,
 } from './types';
 
+import { usesCoreLegRolls } from '../coreRules';
 import {
-  SHOULDER_TO_HIT_MODIFIER,
-  UPPER_ARM_TO_HIT_MODIFIER,
-  LOWER_ARM_TO_HIT_MODIFIER,
-  HAND_TO_HIT_MODIFIER,
   HIP_PSR_MODIFIER,
-  UPPER_LEG_TO_HIT_MODIFIER,
-  LOWER_LEG_TO_HIT_MODIFIER,
   FOOT_PSR_MODIFIER,
   LEG_ACTUATOR_PSR_MODIFIER,
-  FOOT_TO_HIT_MODIFIER,
 } from './constants';
 
 const COMBAT_LOCATIONS = new Set<string>([
@@ -40,16 +35,19 @@ const COMBAT_LOCATIONS = new Set<string>([
   'center_leg',
 ]);
 
-const ACTUATOR_TO_HIT_MODIFIERS: Readonly<Record<ActuatorType, number>> = {
-  [ActuatorType.SHOULDER]: SHOULDER_TO_HIT_MODIFIER,
-  [ActuatorType.UPPER_ARM]: UPPER_ARM_TO_HIT_MODIFIER,
-  [ActuatorType.LOWER_ARM]: LOWER_ARM_TO_HIT_MODIFIER,
-  [ActuatorType.HAND]: HAND_TO_HIT_MODIFIER,
-  [ActuatorType.HIP]: 0,
-  [ActuatorType.UPPER_LEG]: UPPER_LEG_TO_HIT_MODIFIER,
-  [ActuatorType.LOWER_LEG]: LOWER_LEG_TO_HIT_MODIFIER,
-  [ActuatorType.FOOT]: FOOT_TO_HIT_MODIFIER,
-};
+const LEG_ACTUATORS: ReadonlySet<ActuatorType | undefined> = new Set([
+  ActuatorType.HIP,
+  ActuatorType.UPPER_LEG,
+  ActuatorType.LOWER_LEG,
+  ActuatorType.FOOT,
+]);
+
+/**
+ * Whether a hit on this actuator asks for a piloting roll. A quad's front legs
+ * are kept as arms, so the location does not tell.
+ */
+export const isLegActuator = (type: ActuatorType | undefined): boolean =>
+  LEG_ACTUATORS.has(type);
 
 export function applyActuatorHit(
   slot: ICriticalSlotEntry,
@@ -57,6 +55,7 @@ export function applyActuatorHit(
   location: string,
   componentDamage: IComponentDamageState,
   events: CriticalHitEvent[],
+  { optionalRules }: ICriticalEffectOptions = {},
 ): { effect: ICriticalEffect; updatedDamage: IComponentDamageState } {
   const actuatorType = slot.actuatorType;
   // Per audit 2026-06-09 A-6: actuator criticals are tracked both globally
@@ -84,12 +83,7 @@ export function applyActuatorHit(
       : {}),
   };
 
-  if (
-    actuatorType === ActuatorType.HIP ||
-    actuatorType === ActuatorType.UPPER_LEG ||
-    actuatorType === ActuatorType.LOWER_LEG ||
-    actuatorType === ActuatorType.FOOT
-  ) {
+  if (isLegActuator(actuatorType)) {
     const modifier =
       actuatorType === ActuatorType.HIP
         ? HIP_PSR_MODIFIER
@@ -118,6 +112,9 @@ export function applyActuatorHit(
         additionalModifier: modifier,
         triggerSource: 'actuator_critical',
         reasonCode,
+        ...(combatLocation && usesCoreLegRolls(optionalRules)
+          ? { actuatorLeg: combatLocation }
+          : {}),
       },
     });
   }
@@ -139,40 +136,4 @@ export function applyActuatorHit(
  */
 export function asCombatLocation(location: string): CombatLocation | null {
   return COMBAT_LOCATIONS.has(location) ? (location as CombatLocation) : null;
-}
-
-export function getActuatorToHitModifier(actuatorType: ActuatorType): number {
-  return ACTUATOR_TO_HIT_MODIFIERS[actuatorType];
-}
-
-export function actuatorPreventsAttack(
-  actuatorType: ActuatorType,
-  attackType: 'punch' | 'kick',
-): boolean {
-  if (attackType === 'punch') {
-    return actuatorType === ActuatorType.SHOULDER;
-  }
-  if (attackType === 'kick') {
-    return actuatorType === ActuatorType.HIP;
-  }
-  return false;
-}
-
-export function actuatorHalvesDamage(
-  actuatorType: ActuatorType,
-  attackType: 'punch' | 'kick',
-): boolean {
-  if (attackType === 'punch') {
-    return (
-      actuatorType === ActuatorType.UPPER_ARM ||
-      actuatorType === ActuatorType.LOWER_ARM
-    );
-  }
-  if (attackType === 'kick') {
-    return (
-      actuatorType === ActuatorType.UPPER_LEG ||
-      actuatorType === ActuatorType.LOWER_LEG
-    );
-  }
-  return false;
 }

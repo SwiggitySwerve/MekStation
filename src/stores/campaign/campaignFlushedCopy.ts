@@ -4,6 +4,7 @@ import type {
   SerializedCampaignRosterState,
 } from '@/types/campaign/SerializedCampaign';
 
+import { withoutCampaignHouseRules } from '@/lib/campaign/persistence/campaignEnvelope';
 import {
   deserializeCampaignBody,
   serializeCampaign,
@@ -14,6 +15,19 @@ import {
   deserializeCampaign as readBrowserCopy,
   serializeCampaign as writeBrowserCopy,
 } from './useCampaignStore.persistence';
+
+/**
+ * Whether two saved bodies hold the same campaign. Each window stamps its own
+ * time on a change, and only the server keeps the house rules.
+ */
+export function isSameCampaignContent(
+  sent: SerializedCampaignBody,
+  stored: SerializedCampaignBody,
+): boolean {
+  const content = (body: SerializedCampaignBody): string =>
+    toCanonicalJson({ ...withoutCampaignHouseRules(body), updatedAt: null });
+  return content(sent) === content(stored);
+}
 
 /**
  * Called only after the server row has proved which flush landed. Compare
@@ -39,10 +53,6 @@ export function matchesFlushedCopy(
   const current = toCanonicalJson(serializeCampaign(live));
   const flushed = deserializeCampaignBody(stored);
   if (current === toCanonicalJson(serializeCampaign(flushed))) return true;
-  const rehydrated = readBrowserCopy(
-    writeBrowserCopy(flushed),
-    new Map(),
-    new Map(),
-  );
+  const rehydrated = readBrowserCopy(writeBrowserCopy(flushed));
   return current === toCanonicalJson(serializeCampaign(rehydrated));
 }

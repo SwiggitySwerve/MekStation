@@ -54,6 +54,11 @@
     {
       "id": "small-laser",
       "location": "RIGHT_ARM"
+    },
+    {
+      "id": "mining-drill",
+      "location": "RIGHT_ARM",
+      "slots": [3, 4, 5, 6]
     }
   ],
   "criticalSlots": {

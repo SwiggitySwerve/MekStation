@@ -4,15 +4,18 @@ import {
   PSRTrigger,
 } from '@/types/gameplay';
 
-import type { CriticalHitEvent, IComponentDamageState } from './types';
+import type {
+  CriticalHitEvent,
+  IComponentDamageState,
+  ICriticalEffectOptions,
+} from './types';
 
+import { PILOT_DEATH_WOUND_THRESHOLD } from '../damage/constants';
+import { gyroHitPsrModifier, isGyroDestroyedForType } from '../gyroRules';
 import {
   ENGINE_DESTRUCTION_THRESHOLD,
   ENGINE_HEAT_PER_HIT,
-  GYRO_PSR_MODIFIER_PER_HIT,
-  GYRO_CANNOT_STAND_THRESHOLD,
   CANNOT_STAND_PENALTY,
-  LETHAL_PILOT_WOUNDS,
 } from './constants';
 
 export function applyEngineHit(
@@ -24,19 +27,8 @@ export function applyEngineHit(
   const newHits = componentDamage.engineHits + 1;
   const updatedDamage = { ...componentDamage, engineHits: newHits };
 
-  // MekStation keeps EngineHit as a local PSR trigger even though MegaMek's
-  // engine-critical path handles counters, heat/destruction, and explosion
-  // checks without queuing a normal fall PSR.
-  events.push({
-    type: 'psr_triggered',
-    payload: {
-      unitId,
-      reason: 'Engine hit',
-      additionalModifier: 0,
-      triggerSource: PSRTrigger.EngineHit,
-      reasonCode: PSRTrigger.EngineHit,
-    },
-  });
+  // No piloting roll: MegaMek 48fcb2f64 TWGameManager.java:21040-21063 asks
+  // for none.
 
   if (newHits >= ENGINE_DESTRUCTION_THRESHOLD) {
     events.push({
@@ -59,32 +51,41 @@ export function applyEngineHit(
 
 export function applyGyroHit(
   unitId: string,
-  _location: string,
   componentDamage: IComponentDamageState,
   events: CriticalHitEvent[],
+  { gyroType, optionalRules }: ICriticalEffectOptions,
 ): { effect: ICriticalEffect; updatedDamage: IComponentDamageState } {
-  const newHits = componentDamage.gyroHits + 1;
-  const updatedDamage = { ...componentDamage, gyroHits: newHits };
+  const updatedDamage = {
+    ...componentDamage,
+    gyroHits: componentDamage.gyroHits + 1,
+  };
+  const additionalModifier = gyroHitPsrModifier(updatedDamage, gyroType, {
+    optionalRules,
+  });
 
   // Per `structure-psr-reason-as-discriminated-code` (PR E): canonical
-  // damage-bucket reasonCode for crit-driven gyro PSRs. Mirrors the
-  // `createGyroPSR` factory.
-  events.push({
-    type: 'psr_triggered',
-    payload: {
-      unitId,
-      reason: 'Gyro hit',
-      additionalModifier: GYRO_PSR_MODIFIER_PER_HIT * newHits,
-      triggerSource: 'gyro_critical',
-      reasonCode: PSRTrigger.GyroHit,
-    },
-  });
+  // damage-bucket reasonCode for crit-driven gyro PSRs.
+  if (additionalModifier !== undefined) {
+    events.push({
+      type: 'psr_triggered',
+      payload: {
+        unitId,
+        reason: 'Gyro hit',
+        additionalModifier,
+        triggerSource: 'gyro_critical',
+        reasonCode: PSRTrigger.GyroHit,
+      },
+    });
+  }
 
   return {
     effect: {
       type: CriticalEffectType.GyroHit,
-      movementPenalty:
-        newHits >= GYRO_CANNOT_STAND_THRESHOLD ? CANNOT_STAND_PENALTY : 0,
+      movementPenalty: isGyroDestroyedForType(updatedDamage, gyroType, {
+        optionalRules,
+      })
+        ? CANNOT_STAND_PENALTY
+        : 0,
     },
     updatedDamage,
   };
@@ -109,8 +110,8 @@ export function applyCockpitHit(
     type: 'pilot_hit',
     payload: {
       unitId,
-      wounds: LETHAL_PILOT_WOUNDS,
-      totalWounds: LETHAL_PILOT_WOUNDS,
+      wounds: PILOT_DEATH_WOUND_THRESHOLD,
+      totalWounds: PILOT_DEATH_WOUND_THRESHOLD,
       source: 'head_hit',
       consciousnessCheckRequired: false,
     },

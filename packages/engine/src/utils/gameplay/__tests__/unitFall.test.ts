@@ -31,7 +31,7 @@ import {
   createPilotHitEvent,
   createUnitFellEvent,
 } from '../gameEvents';
-import { serializeEvents } from '../gameEvents/serialization';
+import { serializeEvent } from '../gameEvents/serialization';
 import {
   createGameSession,
   hydrateGameSessionFromEvents,
@@ -146,7 +146,7 @@ function resolve(
   const after = resolvePendingPSRs(before, roller, grid);
   expect(drawn()).toBe(dice.length);
   // The log alone rebuilds the same battle, and every event can be stored.
-  expect(() => serializeEvents(after.events)).not.toThrow();
+  expect(() => after.events.map((e) => serializeEvent(e))).not.toThrow();
   expect(
     hydrateGameSessionFromEvents(
       after.id,

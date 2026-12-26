@@ -7,12 +7,16 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { useStore } from 'zustand';
 
+import type { ReadinessCampaignFacts } from '@/lib/campaign/readiness/selectUnitReadiness';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPrisoner } from '@/types/campaign/Prisoner';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
+import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 
 import { PrisonersCard } from '@/components/campaign/personnel/PrisonersCard';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
+import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
 import {
   deserializeCampaignBody,
   serializeCampaign as serializeBody,
@@ -23,15 +27,19 @@ import { capturePrisoners } from '@/lib/campaign/prisoners/capture';
 import { openPrisonerDecision } from '@/lib/campaign/prisoners/decisions';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
 import { getCombatTeamsForContract } from '@/lib/campaign/processors/scenarioGenerationProcessor';
+import { selectUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { ForceRolePicker } from '@/pages-modules/gameplay/campaigns/ForceRolePicker';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { ForceRole, MissionStatus } from '@/types/campaign/enums';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { createContract, type IContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
+import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 import {
   PilotFinalStatus,
   UnitFinalStatus,
@@ -137,14 +145,29 @@ function sign(units: readonly IRosterUnitProjection[]): void {
 function bothSaves() {
   const local = deserializeCampaign(
     JSON.parse(JSON.stringify(serializeCampaign(campaign(), [], [], {}))),
-    new Map(),
-    campaign().missions,
   );
   const server = deserializeCampaignBody(
     JSON.parse(JSON.stringify(serializeBody(campaign()))),
   );
   return [local, server];
 }
+
+const soldier = (
+  pilotId: string,
+  primaryRole: CampaignPersonnelRole,
+): ICampaignRosterEntry => ({
+  ...recruitRosterEntry(
+    {
+      id: pilotId,
+      name: pilotId,
+      role: primaryRole,
+      skills: {},
+      experienceLevel: MarketExperienceLevel.REGULAR,
+    },
+    campaign().currentDate,
+  ),
+  pilotId,
+});
 
 function held(count: number, over: Partial<IPrisoner> = {}): IPrisoner[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -193,6 +216,67 @@ describe('security forces', () => {
     expect(capacity()).toMatchObject({ securityPercent: 25, total: 125 });
     state().updateCampaign({ prisonerCustody: { capacityPercent: 80 } });
     expect(capacity().total).toBe(100);
+  });
+
+  it('count the living troopers of its infantry one by one, each once', async () => {
+    sign([
+      unit('foot', { unitRef: 'infantry:foot-platoon', pilotId: 'leader' }),
+      unit('suits', { unitRef: 'battlearmor:elemental', pilotId: 'sergeant' }),
+    ]);
+    roster().addPilot(soldier('leader', CampaignPersonnelRole.SOLDIER));
+    roster().addPilot(soldier('sergeant', CampaignPersonnelRole.BATTLE_ARMOUR));
+    const limits = (
+      unitId: string,
+      structure: Record<string, number>,
+    ): IUnitMaxState => ({
+      unitId,
+      maxArmorPerLocation: {},
+      maxStructurePerLocation: structure,
+      maxAmmoPerBin: {},
+    });
+    const squad = { trooper_1: 1, trooper_2: 1, trooper_3: 1, trooper_4: 1 };
+    await state().updateCampaign({
+      unitMaxStates: {
+        foot: limits('foot', { platoon: 28 }),
+        suits: limits('suits', squad),
+      },
+      unitCombatStates: {
+        foot: createInitialCombatState({
+          unitId: 'foot',
+          armorPerLocation: {},
+          structurePerLocation: { platoon: 21 },
+        }),
+        suits: createInitialCombatState({
+          unitId: 'suits',
+          armorPerLocation: {},
+          structurePerLocation: { ...squad, trooper_2: 0 },
+        }),
+      },
+    });
+    // Outside a security force only the two named people count.
+    expect(capacity()).toMatchObject({ soldiers: 1, battleArmour: 1 });
+    await assignForceType(rootId(), ForceRole.SECURITY);
+    expect(capacity()).toMatchObject({
+      soldiers: 21,
+      battleArmour: 3,
+      securityPercent: 0,
+      total: 100 + 21 * 5 + 3 * 20,
+    });
+  });
+
+  it('keep their units out of battle on every path that asks readiness', async () => {
+    sign([unit('mech')]);
+    const reasons = (forces: ReadinessCampaignFacts['forces']) =>
+      selectUnitReadiness({ unit: unit('mech'), campaign: { forces } }).reasons;
+    expect(reasons(campaign().forces).map(({ code }) => code)).not.toContain(
+      'guard_duty',
+    );
+    await assignForceType(rootId(), ForceRole.SECURITY);
+    // The browser holds a map, the Solo desk and co-op the saved pairs.
+    for (const forces of [campaign().forces, serializeBody(campaign()).forces])
+      expect(reasons(forces)).toContainEqual(
+        expect.objectContaining({ code: 'guard_duty', severity: 'blocker' }),
+      );
   });
 
   it('have no contract role and are not met by the enemy', async () => {
@@ -249,7 +333,6 @@ describe('security forces', () => {
           <ForceRolePicker
             campaign={current}
             force={current.forces.get(current.rootForceId)!}
-            indent={0}
           />
           <PrisonersCard campaign={current} />
         </>

@@ -6,6 +6,8 @@
  * design. Chassis and variant are likewise taken from the row.
  */
 
+import { createHash } from 'node:crypto';
+
 import type { CustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapshot';
 import type { ICustomUnitRecord } from '@/types/persistence/UnitPersistence';
 
@@ -26,7 +28,19 @@ export function readServerCustomCombatDefinition(
   id: string,
 ): CustomCombatSnapshot | null {
   const record = readLibraryRecord(id);
-  if (!record) return null;
+  return record && parseLibraryRecord(record, id);
+}
+
+/** What the combat check reads from a saved design's row. */
+type LibraryRecord = Pick<
+  ICustomUnitRecord,
+  'id' | 'chassis' | 'variant' | 'data'
+>;
+
+function parseLibraryRecord(
+  record: LibraryRecord,
+  id: string,
+): CustomCombatSnapshot | null {
   try {
     const data: unknown = JSON.parse(record.data);
     if (!isRecord(data)) return null;
@@ -59,17 +73,22 @@ export function readServerCustomCombatDefinitionVersion(
   }
 }
 
-function readLibraryRecord(id: string): ICustomUnitRecord | null {
+/** The row `id` names: `listed` when that is the one, else read from the library. */
+function readLibraryRecord(
+  id: string,
+  listed?: LibraryRecord,
+): LibraryRecord | null {
   if (!isCustomCombatId(id)) return null;
   const libraryId = parseUnitReference(id).id;
-  const record = getUnitRepository().getById(libraryId);
+  const record =
+    listed?.id === libraryId ? listed : getUnitRepository().getById(libraryId);
   return record && record.id === libraryId && isCustomCombatId(record.id)
     ? record
     : null;
 }
 
 function parseLibraryPayload(
-  record: ICustomUnitRecord,
+  record: LibraryRecord,
   data: Record<string, unknown>,
   id: string,
 ): CustomCombatSnapshot | null {
@@ -84,16 +103,39 @@ function parseLibraryPayload(
   );
 }
 
+/**
+ * The answers of the last listing: a design's combat reference, or null when
+ * combat refuses it. The key holds everything the check reads from the row,
+ * not its version: a restored database can hold another design under the same
+ * id, version and date.
+ */
+let lastVerdicts = new Map<string, string | null>();
+
+function verdictKey(id: string, record: LibraryRecord): string {
+  const content = createHash('sha256').update(record.data).digest('base64');
+  return JSON.stringify([id, record.chassis, record.variant, content]);
+}
+
 /** Combat references of the saved designs that a battle accepts. */
 export function listServerCustomCombatRefs(): string[] {
-  return getUnitRepository()
-    .list()
-    .flatMap((row) => {
-      const snapshot = readServerCustomCombatDefinition(row.id);
-      return snapshot
-        ? [formatUnitReference(row.id, customCombatSnapshotFamily(snapshot))]
-        : [];
-    });
+  const verdicts = new Map<string, string | null>();
+  for (const listed of getUnitRepository().listWithData()) {
+    const { id } = listed;
+    const record = readLibraryRecord(id, listed);
+    if (!record) continue;
+    const key = verdictKey(id, record);
+    let ref = lastVerdicts.get(key);
+    if (ref === undefined) {
+      const snapshot = parseLibraryRecord(record, id);
+      ref =
+        snapshot &&
+        formatUnitReference(id, customCombatSnapshotFamily(snapshot));
+    }
+    verdicts.set(key, ref);
+  }
+  // Only the designs just listed are kept, so deleted ones do not pile up.
+  lastVerdicts = verdicts;
+  return Array.from(verdicts.values()).filter((ref) => ref !== null);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

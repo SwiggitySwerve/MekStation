@@ -122,7 +122,7 @@ it('rejects scripted go-prone for explicit non-Mek units', () => {
   expect(next.units['player-1'].prone).toBe(false);
 });
 
-it('resolves a successful stand-up PSR before committing prone movement', () => {
+it('stands up and walks on with the MP that are left', () => {
   const target = { q: 1, r: 0 };
 
   const { next, events } = runScriptedMove(
@@ -144,9 +144,14 @@ it('resolves a successful stand-up PSR before committing prone movement', () => 
   const stood = events.find((event) => event.type === GameEventType.UnitStood)
     ?.payload as IUnitStoodPayload | undefined;
 
+  // Standing up is one step of the path (MovePathHandler.java:3037-3063).
   expect(
-    events.some((event) => event.type === GameEventType.MovementDeclared),
-  ).toBe(false);
+    events
+      .filter((event) => event.type === GameEventType.MovementDeclared)
+      .map((event) => event.payload),
+  ).toMatchObject([
+    { from: { q: 0, r: 0 }, to: target, standUpSucceeded: true },
+  ]);
   expect(triggered).toMatchObject({
     unitId: 'player-1',
     reasonCode: PSRTrigger.StandingUp,
@@ -163,7 +168,7 @@ it('resolves a successful stand-up PSR before committing prone movement', () => 
     roll: 12,
     targetNumber: 5,
   });
-  expect(next.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expect(next.units['player-1'].position).toEqual(target);
   expect(next.units['player-1'].prone).toBe(false);
   expect(next.units['player-1'].pendingPSRs ?? []).toEqual([]);
 });

@@ -9,21 +9,32 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { UnitState } from '@/unit-editor/unitState';
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';
-import { normalizeLocation } from '@/services/conversion/MTFParser.mapping';
+import { normalizeLocation } from '@/services/conversion/MTFLocations';
 import { MTFParserService } from '@/services/conversion/MTFParserService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
+import { TechBase } from '@/types/enums/TechBase';
+import { Era } from '@/types/temporal/Era';
+import { createDefaultBattleArmorState } from '@/unit-editor/battleArmorState';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
+import {
+  buildFieldGun,
+  findFieldGunById,
+} from '@/utils/construction/infantry/fieldGuns';
+import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer.smallUnits';
 
 import {
   exportSavedUnitDesign,
-  getUnitDesignExportFilename,
-  getUnitDesignExportFormat,
-  UnitDesignExportFormat,
   UnitDesignExportRefusal,
   type IUnitDesignExportLoader,
   type IUnitDesignExportReady,
-  type IUnitDesignExportSource,
   type UnitDesignExportResult,
 } from '../unitDesignExport';
+import {
+  getUnitDesignExportFilename,
+  getUnitDesignExportFormat,
+  UnitDesignExportFormat,
+  type IUnitDesignExportSource,
+} from '../unitDesignExportFormat';
 import { UnitLoaderService } from '../unitLoaderService/unitLoader';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
@@ -326,6 +337,119 @@ describe('caveats name what does not survive', () => {
     expect(result.checked.join(' ')).toMatch(/trooper and anti-personnel/i);
     expect(result.caveats).toEqual([]);
     expect(result.readBackMatches).toBe(true);
+  });
+
+  // The file mounts the claws a new suit has as settings, and names the battle
+  // armor type (28, EquipmentType.java:113) where the draft holds a plain 0.
+  it.each([
+    [TechBase.INNER_SPHERE, '1'],
+    [TechBase.CLAN, '2'],
+  ])(
+    'reads a new %s suit back without a difference',
+    async (techBase, tech) => {
+      const suit = serializeCustomSmallUnitState(
+        createDefaultBattleArmorState({
+          name: 'Probe A',
+          techBase,
+        }),
+        {
+          id: 'saved-design-1',
+          chassis: 'Probe',
+          variant: 'A',
+          era: Era.CLAN_INVASION,
+        },
+      );
+      jest.mocked(customUnitApiService.getById).mockResolvedValue({
+        ...suit,
+        currentVersion: SHOWN_VERSION,
+      } as unknown as IFullUnit);
+      const result = expectReady(
+        await exportSavedUnitDesign({
+          id: suit.id,
+          chassis: String(suit.chassis),
+          variant: 'A',
+          unitType: suit.unitType,
+          currentVersion: SHOWN_VERSION,
+        }),
+      );
+      expect(result.file.content).toContain('BABattleClaw:LA');
+      expect(result.file.content).toContain('<armor_type>\n28\n');
+      expect(result.file.content).toContain(`<armor_tech>\n${tech}\n`);
+      expect(result.caveats).toEqual([]);
+      expect(result.readBackMatches).toBe(true);
+    },
+  );
+
+  // The file says "Rifle (Bolt-Action)" for the editor's "Rifle".
+  it('reads a new platoon back without a difference', async () => {
+    const platoon = serializeCustomSmallUnitState(
+      {
+        ...createDefaultInfantryState({
+          name: 'Probe A',
+          techBase: TechBase.INNER_SPHERE,
+        }),
+        secondaryWeapon: 'SRM Launcher',
+        secondaryWeaponId: 'inf-srm2',
+        secondaryWeaponCount: 1,
+      },
+      {
+        id: 'saved-design-1',
+        chassis: 'Probe',
+        variant: 'A',
+        era: Era.CLAN_INVASION,
+      },
+    );
+    jest.mocked(customUnitApiService.getById).mockResolvedValue({
+      ...platoon,
+      currentVersion: SHOWN_VERSION,
+    } as unknown as IFullUnit);
+    const result = expectReady(
+      await exportSavedUnitDesign({
+        id: platoon.id,
+        chassis: String(platoon.chassis),
+        variant: 'A',
+        unitType: platoon.unitType,
+        currentVersion: SHOWN_VERSION,
+      }),
+    );
+    expect(result.file.content).toContain('SRM Launcher (Light)');
+    expect(result.caveats).toEqual([]);
+  });
+
+  it('names the field gun and its rounds when a file cannot hold them all', async () => {
+    const platoon = serializeCustomSmallUnitState(
+      {
+        ...createDefaultInfantryState({
+          name: 'Probe A',
+          techBase: TechBase.INNER_SPHERE,
+        }),
+        fieldGuns: [buildFieldGun(findFieldGunById('ac20')!, 5000)],
+      },
+      {
+        id: 'saved-design-1',
+        chassis: 'Probe',
+        variant: 'A',
+        era: Era.CLAN_INVASION,
+      },
+    );
+    jest.mocked(customUnitApiService.getById).mockResolvedValue({
+      ...platoon,
+      currentVersion: SHOWN_VERSION,
+    } as unknown as IFullUnit);
+    expect(
+      await exportSavedUnitDesign({
+        id: platoon.id,
+        chassis: String(platoon.chassis),
+        variant: 'A',
+        unitType: platoon.unitType,
+        currentVersion: SHOWN_VERSION,
+      }),
+    ).toMatchObject({
+      status: 'refused',
+      message:
+        'A BLK file cannot hold 5,000 rounds for the Autocannon/20; set 50 or fewer and save again.',
+      details: [],
+    });
   });
 
   it('still names what a BA file does not carry once its mounts read back', async () => {

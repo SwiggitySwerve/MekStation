@@ -1,12 +1,12 @@
 /**
  * Campaign Persistence Service
  *
- * Server-side store for `SerializedCampaign` envelopes. Per
- * `add-campaign-persistence` design D8 this persists through the shared
+ * Server-side store for `SerializedCampaign` envelopes. This
+ * persists through the shared
  * `mekstation.db` SQLite backend under a dedicated `campaigns` table
  * (its own keyspace) — no new database engine.
  *
- * Optimistic-concurrency stale-write guard (design D5): a `PUT` carries
+ * Optimistic-concurrency stale-write guard: a `PUT` carries
  * the `baseVersion` the client last read. `saveCampaign` compares it to
  * the stored record's `version`; a mismatch returns a `conflict` result
  * carrying the current record rather than silently overwriting. A clean
@@ -39,6 +39,7 @@ import {
   toCampaignSummary,
   withoutCampaignHouseRules,
 } from '@/lib/campaign/persistence';
+import { withReadableLogs } from '@/lib/campaign/persistence/waitingLogs';
 import {
   storedReplayFenceOf,
   withoutClientFence,
@@ -46,6 +47,7 @@ import {
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { logger } from '@/utils/logger';
 
+import { dropBattleSaves, keepSaveBeforeBattle } from './CampaignBattleSaves';
 import { deleteCampaignUnitConstructions } from './CampaignUnitConstructionStore';
 import {
   captureAssignedConstructions,
@@ -153,7 +155,7 @@ function persistSourceRecord(
     return plan;
   });
 
-  return tx();
+  return tx.immediate();
 }
 
 /**
@@ -235,9 +237,12 @@ export const campaignRecordRow = {
   write(
     db: Database.Database,
     stored: SerializedCampaign,
-    origin: 'save' | 'legacy-adoption' = 'save',
+    origin: 'save' | 'legacy-adoption' | 'replica' = 'save',
   ): void {
-    if (origin === 'save') captureAssignedConstructions(db, stored);
+    if (origin === 'save') {
+      keepSaveBeforeBattle(db, stored);
+      captureAssignedConstructions(db, stored);
+    }
     db.prepare(
       `INSERT INTO campaigns
          (id, version, schema_version, name, faction_id, campaign_date,
@@ -320,26 +325,10 @@ export function storeRedeemedReplica(
     }
     const nextVersion = (row?.version ?? 0) + 1;
     const stored: SerializedCampaign = { ...record, version: nextVersion };
-    db.prepare(
-      `INSERT OR REPLACE INTO campaigns
-         (id, version, schema_version, name, faction_id, campaign_date,
-          balance, saved_at, origin_device_id, payload)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
-      stored.campaignId,
-      stored.version,
-      stored.schemaVersion,
-      stored.body.name,
-      stored.body.factionId,
-      stored.body.currentDate,
-      stored.body.finances.balance,
-      stored.savedAt,
-      stored.originDeviceId,
-      JSON.stringify(stored),
-    );
+    campaignRecordRow.write(db, stored, 'replica');
     return { kind: 'ok', record: stored };
   });
-  return tx();
+  return tx.immediate();
 }
 
 /**
@@ -354,6 +343,7 @@ export function deleteCampaign(id: string): CampaignDeleteResult {
     if (activeSoloBattles(db, id).length)
       return { kind: 'blocked', reason: 'active-solo-battle' };
     deleteCampaignUnitConstructions(db, id);
+    dropBattleSaves(db, id);
     db.prepare('DELETE FROM campaigns WHERE id = ?').run(id);
     return { kind: 'ok' };
   });
@@ -499,16 +489,17 @@ function prepareCampaignWrite(args: {
     return incomingGate;
   }
 
-  if (!args.row) {
-    return {
-      kind: 'ok',
-      record: {
-        ...incoming.record,
-        instanceId: args.hostInstanceId,
-        authority: sourceCampaignAuthority(),
-      },
-    };
-  }
+  /** The incoming record as a new source on this host. */
+  const adopted = (): PreparedWrite => ({
+    kind: 'ok',
+    record: {
+      ...incoming.record,
+      instanceId: args.hostInstanceId,
+      authority: sourceCampaignAuthority(),
+    },
+  });
+
+  if (!args.row) return adopted();
 
   let storedJson: unknown;
   try {
@@ -518,14 +509,7 @@ function prepareCampaignWrite(args: {
     // the server-owned selection or authority of an unreadable solo row.
     if (hasSoloBinding(args.db, args.envelope.campaignId))
       return { kind: 'failed', reason: UNKNOWN_AUTHORITY_ROLE_REASON };
-    return {
-      kind: 'ok',
-      record: {
-        ...incoming.record,
-        instanceId: args.hostInstanceId,
-        authority: sourceCampaignAuthority(),
-      },
-    };
+    return adopted();
   }
 
   const stored = hydrateCampaignRecord(storedJson, args.hostInstanceId);
@@ -536,17 +520,21 @@ function prepareCampaignWrite(args: {
   if (storedGate.kind !== 'ok') {
     return storedGate;
   }
+  const { houseRules } = stored.record.body;
+  // A log the browser could not read does not replace the stored one.
+  const pendingBattleOutcomes = withReadableLogs(
+    incoming.record.body.pendingBattleOutcomes,
+    stored.record.body.pendingBattleOutcomes,
+  );
   return {
     kind: 'ok',
     record: {
       ...incoming.record,
-      body:
-        stored.record.body.houseRules === undefined
-          ? incoming.record.body
-          : {
-              ...incoming.record.body,
-              houseRules: stored.record.body.houseRules,
-            },
+      body: {
+        ...incoming.record.body,
+        ...(houseRules !== undefined && { houseRules }),
+        ...(pendingBattleOutcomes && { pendingBattleOutcomes }),
+      },
       instanceId: stored.record.instanceId,
       authority: stored.record.authority,
     },

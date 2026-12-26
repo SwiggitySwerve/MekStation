@@ -1,18 +1,25 @@
 /**
  * Parts a refit takes from the campaign's stores before it buys any, as MekHQ
- * does (e7adc2c6f Refit.java:1373-1405, `isFoundInTheWarehouse`). A stored part
- * counts only when its name says it fits (`IRefitPart.stock`), so a gyro or an
- * actuator of an unknown unit is not used.
+ * does (e7adc2c6f Refit.java:1373-1405, `isFoundInTheWarehouse`, and 1215-1236
+ * for ammunition). A stored part counts only when what is recorded of it says it
+ * fits (`IRefitPart.stock`). An engine, actuator, gyro, cockpit, frame or armor
+ * says it in its name (`ratedEngine.ts`, `ratedActuator.ts`, `spareSystem.ts`);
+ * ammunition is the same kind from any bin (AmmoStorage.java:201-204).
  */
 import type {
   IPartsInventory,
   IPartsInventoryItem,
 } from '@/types/campaign/PartsInventory';
+import type { IRefitSpare } from '@/types/campaign/Refit';
 
 import type { IRefitPart } from './refitParts';
 
-import { partIdFor } from '../partIdentity';
-import { consumeRequiredParts, countParts } from '../partsInventory';
+import { BIN_PART, partIdFor } from '../partIdentity';
+import {
+  consumeRequiredParts,
+  countParts,
+  takeFromCounts,
+} from '../partsInventory';
 
 export interface IRefitSupply {
   /** What is left to buy; a part that stores hold in full is not in it. */
@@ -23,24 +30,106 @@ export interface IRefitSupply {
     readonly name: string;
     readonly quantity: number;
   }[];
+  /** What orders on their way to stores supply, each part once. */
+  readonly onTheWay: IRefitSupply['fromStores'];
+  /** What the bought tons of ammunition and lots of armor hold too much. */
+  readonly leftOver: readonly IRefitSpare[];
 }
 
-/** Split a refit's new parts into those in stores and those to buy. */
+/**
+ * Split a refit's new parts into those in stores, those on their way there
+ * (`incoming`, `sparesOnTheWay`) and those to buy (Refit.java:1373-1405).
+ */
 export function refitSupply(
   parts: readonly IRefitPart[],
   inventory: IPartsInventory | undefined,
+  incoming: IPartsInventory = [],
 ): IRefitSupply {
+  const stored = supplyFrom(parts, inventory);
+  const underway = supplyFrom(stored.rest, incoming);
+  return {
+    ...inWholeLots(underway.rest),
+    fromStores: stored.taken,
+    onTheWay: underway.taken,
+  };
+}
+
+/**
+ * Missing rounds of one kind are bought together, in whole tons
+ * (Refit.java:1229-1237), and armor in whole lots (java:1273-1290); what the unit
+ * does not hold goes into stores with the finished refit (java:2358-2363).
+ */
+function inWholeLots(
+  parts: readonly IRefitPart[],
+): Pick<IRefitSupply, 'toBuy' | 'leftOver'> {
+  const toBuy = new Map<string | IRefitPart, IRefitPart>();
+  for (const part of parts) {
+    const { stock, value } = part;
+    const key = stock?.soldBy ? partIdFor(stock.partId) : part;
+    const same = toBuy.get(key);
+    toBuy.set(
+      key,
+      stock && same?.stock
+        ? {
+            ...same,
+            value: same.value + value,
+            stock: {
+              ...stock,
+              quantity: same.stock.quantity + stock.quantity,
+            },
+          }
+        : part,
+    );
+  }
+  const leftOver: IRefitSpare[] = [];
+  return {
+    toBuy: Array.from(toBuy.values(), (part) => {
+      const { stock, value } = part;
+      if (!stock?.soldBy) return part;
+      const quantity = Math.ceil(stock.quantity / stock.soldBy) * stock.soldBy;
+      if (quantity > stock.quantity)
+        leftOver.push({
+          partId: partIdFor(stock.partId),
+          partName: stock.name,
+          quantity: quantity - stock.quantity,
+        });
+      return {
+        ...part,
+        value: (value * quantity) / stock.quantity,
+        stock: { ...stock, quantity },
+      };
+    }),
+    leftOver,
+  };
+}
+
+/** What these lots supply, and what they do not. */
+function supplyFrom(
+  parts: readonly IRefitPart[],
+  inventory: IPartsInventory | undefined,
+): {
+  readonly rest: readonly IRefitPart[];
+  readonly taken: IRefitSupply['fromStores'];
+} {
   const left = new Map(countParts(inventory));
-  const taken = new Map<string, { name: string; quantity: number }>();
-  const toBuy = parts.flatMap((part) => {
+  const taken = new Map<string, IRefitSupply['fromStores'][number]>();
+  const rest = parts.flatMap((part) => {
     const { stock, value } = part;
     if (!stock) return [part];
     const id = partIdFor(stock.partId);
-    const held = left.get(id) ?? 0;
-    const used = Math.min(held, stock.quantity);
+    // Only ammunition has another name that fills it: the bin that held it.
+    // `takeFromCounts` would also give an engine of no recorded rating.
+    let used = 0;
+    if (BIN_PART.test(id))
+      used = stock.quantity - takeFromCounts(left, id, stock.quantity, 'same');
+    else {
+      const held = left.get(id) ?? 0;
+      used = Math.min(held, stock.quantity);
+      left.set(id, held - used);
+    }
     if (used === 0) return [part];
-    left.set(id, held - used);
     taken.set(id, {
+      partId: id,
       name: stock.name,
       quantity: (taken.get(id)?.quantity ?? 0) + used,
     });
@@ -55,10 +144,7 @@ export function refitSupply(
         ]
       : [];
   });
-  return {
-    toBuy,
-    fromStores: Array.from(taken, ([partId, part]) => ({ partId, ...part })),
-  };
+  return { rest, taken: Array.from(taken.values()) };
 }
 
 /** Take the parts out of stores. `lots` is what a cancelled order puts back. */
@@ -71,17 +157,14 @@ export function takeFromStores(
 } {
   const next = consumeRequiredParts(
     inventory,
-    fromStores.map(({ partId, quantity }) => ({
-      partId,
-      quantity,
-      matched: false,
-    })),
+    fromStores.map((part) => ({ ...part, matched: false })),
+    'same',
   );
-  const kept = new Map(next.map((lot) => [lot.inventoryId, lot.quantity]));
+  const after = new Map(next.map((lot) => [lot.inventoryId, lot.quantity]));
   return {
     inventory: next,
     lots: (inventory ?? []).flatMap((lot) => {
-      const quantity = lot.quantity - (kept.get(lot.inventoryId) ?? 0);
+      const quantity = lot.quantity - (after.get(lot.inventoryId) ?? 0);
       return quantity > 0 ? [{ ...lot, quantity }] : [];
     }),
   };

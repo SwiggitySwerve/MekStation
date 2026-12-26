@@ -1,18 +1,10 @@
 import type { IToHitModifier } from '@/types/gameplay';
 import type { IToHitCalculation, IToHitModifierDetail } from '@/types/gameplay';
 
-import { MovementType, type RangeBracket } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
 import { bestTwoOfThreeProbability } from '../naturalAptitude';
-import { createBaseModifier } from './baseModifier';
 import { PROBABILITY_TABLE } from './constants';
-import { calculateHeatModifier } from './environmentModifiers';
-import {
-  calculateAttackerMovementModifier,
-  calculateTMM,
-} from './movementModifiers';
-import { getRangeModifierForBracket } from './rangeModifiers';
 
 /**
  * MegaMek 48fcb2f64a1b, TargetRoll.java:328–338 sums all ordinary terms.
@@ -70,41 +62,4 @@ export function getProbability(target: number, aptitude = false): number {
   if (target <= 2) return 1.0;
   if (target > 12) return 0;
   return PROBABILITY_TABLE[target] ?? 0;
-}
-
-export function simpleToHit(
-  gunnery: number,
-  rangeBracket: RangeBracket,
-  attackerMovement: MovementType = MovementType.Stationary,
-  targetMovement: MovementType = MovementType.Stationary,
-  hexesMoved: number = 0,
-  heat: number = 0,
-): IToHitCalculation {
-  const modifiers: IToHitModifierDetail[] = [
-    createBaseModifier(gunnery),
-    getRangeModifierForBracket(rangeBracket),
-    calculateAttackerMovementModifier(attackerMovement),
-    calculateTMM(targetMovement, hexesMoved),
-    calculateHeatModifier(heat),
-  ];
-
-  return aggregateModifiers(modifiers);
-}
-
-export function formatToHitBreakdown(calc: IToHitCalculation): string {
-  const lines = calc.modifiers.map((modifier) => {
-    const sign = modifier.value >= 0 ? '+' : '';
-    return `  ${modifier.name}: ${sign}${modifier.value}`;
-  });
-
-  lines.push('  ─────────────');
-  lines.push(
-    `  Total: ${calc.finalToHit}${calc.impossible ? ' (impossible)' : ''}`,
-  );
-
-  if (!calc.impossible) {
-    lines.push(`  Probability: ${(calc.probability * 100).toFixed(1)}%`);
-  }
-
-  return lines.join('\n');
 }

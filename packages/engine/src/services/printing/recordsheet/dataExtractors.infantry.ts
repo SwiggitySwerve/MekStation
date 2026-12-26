@@ -1,8 +1,8 @@
 /**
  * Infantry Record Sheet Data Extractor
  *
- * Produces IInfantryRecordSheetData from the Wave 1 infantry construction
- * shape while preserving support for the smaller test fixture shape.
+ * Produces IInfantryRecordSheetData from the infantry construction shape while
+ * preserving support for the smaller test fixture shape.
  */
 
 import type {
@@ -31,12 +31,12 @@ import type { IBaseRecordSheetUnitConfig } from './types';
 
 import { extractHeader } from './dataExtractors';
 
-type InfantryWeaponInput =
-  | string
-  | (Partial<IInfantryWeaponSheet> & {
-      readonly id?: string;
-      readonly weaponId?: string;
-    });
+type InfantryWeaponObjectInput = Partial<IInfantryWeaponSheet> & {
+  readonly id?: string;
+  readonly weaponId?: string;
+};
+
+type InfantryWeaponInput = string | InfantryWeaponObjectInput;
 
 type InfantrySecondaryWeaponInput = Partial<IInfantrySecondaryWeaponSheet> & {
   readonly id?: string;
@@ -50,11 +50,6 @@ type InfantryFieldGunInput =
         readonly equipmentId?: string;
       })
   | undefined;
-
-type InfantryWeaponObjectInput = Partial<IInfantryWeaponSheet> & {
-  readonly id?: string;
-  readonly weaponId?: string;
-};
 
 type InfantryWeaponCatalogEntry = IResolvedInfantryWeapon | undefined;
 
@@ -74,19 +69,19 @@ const MOTIVE_TYPE_BY_HINT: ReadonlyMap<string, InfantryRecordSheetMotiveType> =
 export interface IInfantryUnitConfig extends IBaseRecordSheetUnitConfig {
   /** Total troopers in the platoon. */
   platoonSize?: number;
-  /** Wave 1 construction composition. */
+  /** Construction composition. */
   platoonComposition?: IPlatoonComposition;
   /** Movement mode. */
   motiveType?: string;
-  /** Store-facing Wave 1 motive field. */
+  /** Store-facing motive field. */
   infantryMotive?: string;
   movement?: IInfantryRecordSheetData['movement'];
-  /** Wave 1 armor kit field. */
+  /** Armor kit field. */
   armorKit?: string;
   /** Primary weapon name, catalog id, or sheet-ready payload. */
   primaryWeapon?: InfantryWeaponInput;
   primaryWeaponId?: string;
-  /** Secondary weapon name/catalog id from the Wave 1 store. */
+  /** Secondary weapon name/catalog id from the infantry store. */
   secondaryWeapon?: string;
   secondaryWeaponId?: string;
   secondaryWeaponCount?: number;
@@ -94,7 +89,7 @@ export interface IInfantryUnitConfig extends IBaseRecordSheetUnitConfig {
   secondaryWeapons?: readonly InfantrySecondaryWeaponInput[];
   /** Single field gun block. */
   fieldGun?: InfantryFieldGunInput;
-  /** Wave 1 store keeps mounted field guns as an array. */
+  /** The infantry store keeps mounted field guns as an array. */
   fieldGuns?: readonly InfantryFieldGunInput[];
   /** Specialization badge string (anti-mech, marine, scuba, mountain, xct). */
   specialization?: string;

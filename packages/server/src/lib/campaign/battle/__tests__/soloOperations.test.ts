@@ -4,9 +4,16 @@ import {
   soloDatabase,
 } from '@/lib/campaign/authority/soloAuthority';
 import { enrollSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
+import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
+import {
+  advanceSoloBattle,
+  readSoloBattle,
+} from '@/services/campaignPersistence/SoloBattleStore';
+import { getEncounterService } from '@/services/encounter/EncounterService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { GameSide } from '@/types/gameplay';
 
+import { resolveCampaignAction, saveCampaignBattle } from '../campaignBattle';
 import {
   launchSoloEncounter,
   loadSoloBattle,
@@ -25,6 +32,7 @@ import {
   twoUnitCompany,
   freshAccess,
   operationSettings,
+  saveProgress,
 } from './soloOperationsFixture';
 
 withSoloDatabase();
@@ -120,6 +128,12 @@ it('settles the frozen battle once without discarding unsupported future rules',
     rules: null,
     offers: [],
     receipts: [receipt],
+    salvage: {
+      [receipt.matchId]: {
+        matchId: receipt.matchId,
+        totalValueMercenary: receipt.salvageValue,
+      },
+    },
   });
   expect(() => readSoloSource(soloDatabase(), access)).toThrow();
 });
@@ -132,6 +146,12 @@ it.each(['snapshot', 'journal'] as const)(
     const desk = () => soloOperationDesk(access);
     const first = desk();
     expect(first.offers.length).toBeGreaterThan(1);
+    // The form fills in what the planet of each offer sets.
+    for (const { planet } of first.offers)
+      expect(planet).toMatchObject({
+        gravity: expect.any(Number),
+        atmosphere: expect.any(String),
+      });
     expect(first.units.map((u) => u.readiness)).toEqual(['Ready', 'Ready']);
     expect(first.pilots).toHaveLength(3);
     expect(first.forces[0].unitIds).toEqual(['alpha', 'bravo']);
@@ -249,6 +269,85 @@ it.each(['snapshot', 'journal'] as const)(
     ).toEqual([session.id]);
   },
 );
+
+it('offers a follow-up to the last won mission for one round', async () => {
+  const access = freshAccess();
+  enrollSoloWorkspace(access, twoUnitCompany(), 'snapshot');
+  const desk = () => soloOperationDesk(access);
+  const review = (commandId: string, index: number) => {
+    const { head, forces, offers } = desk();
+    return prepareSoloOperation(access, {
+      ...operationSettings,
+      commandId,
+      expected: head,
+      forceId: forces[0].id,
+      offerId: offers[index].id,
+    });
+  };
+  /** Fights the reviewed mission, which `loser` gives up. */
+  const fight = async (
+    launch: Awaited<ReturnType<typeof review>>,
+    loser: GameSide,
+  ) => {
+    const battle = await launchSoloOperation(access, launch);
+    const { session } = battle;
+    const db = soloDatabase();
+    // No route lets the player concede for the opponent, so the test does.
+    const ended = saveCampaignBattle(
+      resolveCampaignAction(battle, { kind: 'Concede', side: loser }),
+    );
+    db.transaction(() => {
+      const { ownerId } = readSoloSource(db, access);
+      const { campaignId } = access;
+      const key = { matchId: session.id };
+      const record = readSoloBattle(db, campaignId, ownerId, key)!;
+      advanceSoloBattle(db, record, ended);
+      getEncounterService().completeEncounter(
+        record.encounterId,
+        session.id,
+        ended.events,
+      );
+    }).immediate();
+    // A seed on which this contract leads to a follow-up.
+    const { id } = readSoloSource(soloDatabase(), access).record.body;
+    let rngSeed = 0;
+    while (
+      createKeyedRandom(
+        { id, rngSeed },
+        `follow-up:${launch.selection.missionId}`,
+      )() >= 0.5
+    )
+      rngSeed += 1;
+    saveProgress(access, (body) => ({ ...body, rngSeed }));
+    applySoloBattle(access, session.id);
+  };
+
+  const first = review('one', 0);
+  expect(desk().offers).toEqual([]);
+  await fight(first, GameSide.Opponent);
+  const won = desk();
+  expect(won.missions[0]).toMatchObject({ result: 'victory' });
+  expect(won.offers.map(({ followUp }) => followUp)).toEqual([
+    undefined,
+    undefined,
+    undefined,
+    true,
+  ]);
+
+  // Withdrawing from it brings it back; losing it ends the chain.
+  const staged = review('two', 3);
+  // A prepared battle keeps its settings, whatever the planet.
+  const { planet: _planet, ...followUp } = won.offers[3]!;
+  expect(desk().operation).toMatchObject({ offer: followUp });
+  expect(desk().operation).not.toHaveProperty('offer.planet');
+  cancelSoloOperation(access, staged.launchId);
+  expect(desk().offers).toEqual(won.offers);
+  await fight(review('three', 3), GameSide.Player);
+  expect(desk().offers).toHaveLength(3);
+  expect(
+    readSoloSource(soloDatabase(), access).record.body.contractMarket?.offers,
+  ).toEqual([]);
+});
 
 it('saves no contract, force, encounter, pilot, or journal checkpoint on a refused review and supports cancelling a staged selection', async () => {
   const access = freshAccess();

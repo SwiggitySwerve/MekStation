@@ -1,8 +1,5 @@
 /**
- * Scenario conditions generation and effects system
- *
- * Generates random environmental conditions for scenarios and determines
- * force composition restrictions based on those conditions.
+ * Draws random environmental conditions for scenarios.
  *
  * @module campaign/scenario/scenarioConditions
  */
@@ -17,39 +14,6 @@ import { type IScenarioConditions } from '@/types/campaign/scenario/scenarioType
 import { itemAt } from '@/utils/indexed';
 
 import { type RandomFn } from './battleChance';
-
-// =============================================================================
-// Condition Effects Interface
-// =============================================================================
-
-/**
- * Effects of scenario conditions on force composition.
- *
- * Determines which unit types are restricted or banned based on
- * environmental conditions like gravity, atmosphere, etc.
- *
- * @example
- * const effects = getConditionEffects({ gravity: 0.15 });
- * if (effects.noTanks) {
- *   // Cannot deploy tanks in this scenario
- * }
- */
-export interface IConditionEffect {
-  /** Tanks are banned from this scenario */
-  readonly noTanks: boolean;
-
-  /** Conventional infantry are banned from this scenario */
-  readonly noConvInfantry: boolean;
-
-  /** Battle armor are banned from this scenario */
-  readonly noBattleArmor: boolean;
-
-  /** Aerospace units are banned from this scenario */
-  readonly noAerospace: boolean;
-
-  /** Human-readable description of restrictions */
-  readonly description: string;
-}
 
 // =============================================================================
 // Condition Generation
@@ -99,19 +63,8 @@ function drawFrom<T>(odds: Odds<T>, random: RandomFn): T {
 }
 
 /**
- * Atmosphere options for scenario generation.
- */
-const ATMOSPHERE_TYPES = [
-  'standard',
-  'thin',
-  'dense',
-  'toxic',
-  'tainted',
-] as const;
-
-/**
  * Whether a day of this campaign may offer a contract battle, which is fought
- * in the planet's gravity and so needs the star map (loadStarMap).
+ * in the planet's gravity and air and so needs the star map (loadStarMap).
  */
 export function mayOfferContractBattle(campaign: ICampaign): boolean {
   return (
@@ -121,17 +74,37 @@ export function mayOfferContractBattle(campaign: ICampaign): boolean {
 }
 
 /**
- * Gravity of the planet a contract is fought on, as MekHQ e7adc2c6f sets it
- * (AtBDynamicScenarioFactory.java:2135): 1 G where nobody recorded it, and
- * within what a battle can be set up with. Needs the star map (loadStarMap).
+ * Gravity, air and extreme temperature of the planet a contract is fought on,
+ * as MekHQ e7adc2c6f sets them (AtBDynamicScenarioFactory.java:2135-2142,
+ * Planet.java:641-678): 1 G and standard air where nobody recorded them.
+ * Gravity stays within what a battle can be set up with, very high pressure
+ * counts as high, and air that only burns is left out because it harms nothing
+ * a battle here has. Needs the star map (loadStarMap).
  */
-export function contractGravity(
+export function contractPlanetConditions(
   { systemId }: Pick<IContract, 'systemId'>,
   date: Date,
-): number {
+): Pick<
+  IScenarioConditions,
+  'gravity' | 'atmosphere' | 'taint' | 'taintKind' | 'temperature'
+> {
   const id = starMap().resolveId(systemId);
-  const gravity = (id && starMap().planetOn(id, date).gravity) || 1;
-  return Math.min(GRAVITY_RANGE.max, Math.max(GRAVITY_RANGE.min, gravity));
+  const { gravity, pressure, taint, temperature } = id
+    ? starMap().planetOn(id, date)
+    : {};
+  return {
+    gravity: Math.min(
+      GRAVITY_RANGE.max,
+      Math.max(GRAVITY_RANGE.min, gravity || 1),
+    ),
+    atmosphere: pressure === 'very_high' ? 'high' : (pressure ?? 'standard'),
+    ...(taint &&
+      !taint.endsWith('_flame') && {
+        taint: taint.startsWith('toxic') ? 'toxic' : 'tainted',
+        taintKind: taint.endsWith('_poison') ? 'poison' : 'caustic',
+      }),
+    ...(temperature !== undefined && { temperature }),
+  };
 }
 
 /**
@@ -140,102 +113,29 @@ export function contractGravity(
  * Creates a complete set of environmental conditions for a scenario.
  *
  * - Light, weather and wind: by MekHQ's odds (above)
- * - Gravity: the planet's (`contractGravity`)
- * - Temperature: random value between -30 and +50 Celsius
- * - Atmosphere: randomly selected from 5 types
+ * - Gravity, air and temperature: the planet's (`contractPlanetConditions`)
  *
  * @param random - Random number generator function (0 to 1)
- * @param gravity - Gravity of the planet the battle is on, in G
- * @returns Complete scenario conditions with all fields populated
+ * @param planet - Gravity, air and temperature of the planet the battle is on
+ * @returns The scenario's conditions
  *
  * @example
- * const conditions = generateRandomConditions(Math.random, 0.8);
- * logger.debug(conditions.atmosphere); // 'toxic'
+ * const conditions = generateRandomConditions(Math.random, {
+ *   gravity: 0.8,
+ *   atmosphere: 'thin',
+ * });
  */
 export function generateRandomConditions(
   random: RandomFn,
-  gravity: number,
+  planet: ReturnType<typeof contractPlanetConditions>,
 ): IScenarioConditions {
   const light = drawFrom(LIGHT_ODDS, random);
   const weather = drawFrom(WEATHER_ODDS, random);
-
-  // Generate temperature (-30 to +50 range)
-  const tempRange = 50 - -30;
-  const temperature = Math.floor(random() * tempRange - 30);
-
-  // Select atmosphere (5 options)
-  const atmosphereIndex = Math.floor(random() * ATMOSPHERE_TYPES.length);
-  const atmosphere = ATMOSPHERE_TYPES[atmosphereIndex];
 
   return {
     light,
     weather,
     wind: drawFrom(WIND_ODDS, random),
-    gravity,
-    temperature,
-    atmosphere,
-  };
-}
-
-// =============================================================================
-// Condition Effects
-// =============================================================================
-
-/**
- * Determine force composition restrictions based on scenario conditions.
- *
- * Analyzes environmental conditions and returns which unit types are
- * restricted or banned. Builds a human-readable description of all
- * restrictions.
- *
- * Restriction rules:
- * - Low gravity (≤0.2 G): Tanks banned (too heavy for low-G environment)
- * - Toxic/Tainted atmosphere: Conventional infantry and tanks banned
- *   (require environmental protection)
- *
- * @param conditions - Scenario environmental conditions
- * @returns Effects object with restriction flags and description
- *
- * @example
- * const effects = getConditionEffects({
- *   gravity: 0.15,
- *   atmosphere: 'toxic',
- * });
- * logger.debug(effects.noTanks); // true
- * logger.debug(effects.noConvInfantry); // true
- * logger.debug(effects.description);
- * // "Low gravity restricts tanks. Toxic atmosphere restricts infantry and tanks. "
- */
-export function getConditionEffects(
-  conditions: IScenarioConditions,
-): IConditionEffect {
-  let noTanks = false;
-  let noConvInfantry = false;
-  const noBattleArmor = false;
-  const noAerospace = false;
-  let description = '';
-
-  // Low gravity restricts tanks
-  if (conditions.gravity !== undefined && conditions.gravity <= 0.2) {
-    noTanks = true;
-    description += 'Low gravity restricts tanks. ';
-  }
-
-  // Toxic/tainted atmosphere restricts conventional infantry and tanks
-  if (
-    conditions.atmosphere === 'toxic' ||
-    conditions.atmosphere === 'tainted'
-  ) {
-    noConvInfantry = true;
-    noTanks = true;
-    description += 'Toxic atmosphere restricts infantry and tanks. ';
-  }
-
-  return {
-    noTanks,
-    noConvInfantry,
-    noBattleArmor,
-    noAerospace,
-    description,
+    ...planet,
   };
 }

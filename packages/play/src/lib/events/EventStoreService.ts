@@ -8,7 +8,6 @@ import type {
   IEventQueryFilters,
   IEventQueryOptions,
   IEventQueryResult,
-  EventCategory,
 } from '@/types/events';
 
 import {
@@ -17,9 +16,7 @@ import {
 } from '@/services/core/createSingleton';
 import { itemAt } from '@/utils/indexed';
 
-// =============================================================================
 // Event Store Service
-// =============================================================================
 
 /**
  * In-memory event store implementation.
@@ -29,9 +26,7 @@ export class EventStoreService {
   private events: IBaseEvent[] = [];
   private latestSequence = 0;
 
-  // ===========================================================================
   // Append Operations
-  // ===========================================================================
 
   /**
    * Append a single event to the store.
@@ -73,9 +68,7 @@ export class EventStoreService {
     this.latestSequence = itemAt(sorted, sorted.length - 1).sequence;
   };
 
-  // ===========================================================================
   // Query Operations
-  // ===========================================================================
 
   /**
    * Query events with filters and pagination.
@@ -109,13 +102,6 @@ export class EventStoreService {
   };
 
   /**
-   * Get events in a sequence range (inclusive).
-   */
-  getEventsInRange = (from: number, to: number): readonly IBaseEvent[] => {
-    return this.events.filter((e) => e.sequence >= from && e.sequence <= to);
-  };
-
-  /**
    * Get the latest sequence number.
    */
   getLatestSequence = (): number => {
@@ -136,23 +122,7 @@ export class EventStoreService {
     return this.events;
   };
 
-  /**
-   * Get a single event by ID.
-   */
-  getEventById = (id: string): IBaseEvent | undefined => {
-    return this.events.find((e) => e.id === id);
-  };
-
-  /**
-   * Get events caused by a specific event.
-   */
-  getEventsCausedBy = (eventId: string): readonly IBaseEvent[] => {
-    return this.events.filter((e) => e.causedBy?.eventId === eventId);
-  };
-
-  // ===========================================================================
   // Internal Methods
-  // ===========================================================================
 
   /**
    * Apply filters to events.
@@ -247,9 +217,7 @@ export class EventStoreService {
     return sorted;
   }
 
-  // ===========================================================================
   // Utility Methods
-  // ===========================================================================
 
   /**
    * Clear all events (for testing).
@@ -258,25 +226,9 @@ export class EventStoreService {
     this.events = [];
     this.latestSequence = 0;
   };
-
-  /**
-   * Get events by category.
-   */
-  getEventsByCategory = (category: EventCategory): readonly IBaseEvent[] => {
-    return this.events.filter((e) => e.category === category);
-  };
-
-  /**
-   * Get the last N events.
-   */
-  getRecentEvents = (count: number): readonly IBaseEvent[] => {
-    return this.events.slice(-count);
-  };
 }
 
-// =============================================================================
 // Singleton Instance
-// =============================================================================
 
 const eventStoreFactory: SingletonFactory<EventStoreService> = createSingleton(
   (): EventStoreService => new EventStoreService(),

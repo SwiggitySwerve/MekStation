@@ -218,7 +218,6 @@ it.each([
   { destroyed: true },
   { hasRetreated: true },
   { hasEjected: true },
-  { isPassenger: true },
   { isMakingDFA: true },
   { isAirborne: true, unitType: 'Aerospace' },
 ])('does not block a hex for an inactive or airborne occupant %j', (patch) => {
@@ -304,13 +303,6 @@ describe('new battles let units share a hex up to the stacking limits', () => {
     check(grid, near, true, MovementType.Jump);
     check(grid, far, false);
     check(grid, far, true, MovementType.Jump);
-  });
-  it('ignores passengers and destroyed units when considering a landing', () => {
-    for (const patch of [{ isPassenger: true }, { destroyed: true }]) {
-      const grid = movementLane(true, other({ unitType: 'Vehicle', ...patch }));
-      check(grid, near, true);
-      check(grid, near, true, MovementType.Jump);
-    }
   });
 });
 

@@ -1,6 +1,8 @@
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
+import { stagedContract } from '@/lib/campaign/contracts/__tests__/contractCompletion.fixtures';
 import { createCampaign, createContract } from '@/types/campaign/Campaign';
+import { CampaignType } from '@/types/campaign/CampaignType';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
@@ -53,9 +55,9 @@ describe('starmap travel preview', () => {
     expect(preview.fromSystem.name).toBe('Terra');
     expect(preview.destinationSystem?.name).toBe('Luthien');
     expect(preview.jumpCount).toBe(14);
-    // 2,287 recharge hours at 13 stops, in whole days, and the two-day buffer.
-    // The way with the shortest light-years at 14 jumps would take 102 days.
-    expect(preview.elapsedDays).toBe(98);
+    // 9.1 days out from Terra, 2,287 recharge hours at 13 stops and 10.4 days
+    // in to Luthien: 114.8 days, rounded up once.
+    expect(preview.elapsedDays).toBe(115);
     expect(preview.routeLegs).toHaveLength(14);
     for (const leg of preview.routeLegs) {
       expect(leg.distanceLy).toBeLessThanOrEqual(30);
@@ -122,7 +124,7 @@ describe('starmap travel preview', () => {
     expect(preview.projectedFunds.amount === 1_000_000).toBe(free);
   });
 
-  it('takes only the transit buffer for a single jump', () => {
+  it('takes the way out and the way in for a single jump', () => {
     const preview = buildStarmapTravelPreview(
       makeCampaign(),
       'dieron',
@@ -130,8 +132,19 @@ describe('starmap travel preview', () => {
     );
 
     expect(preview.jumpCount).toBe(1);
-    expect(preview.elapsedDays).toBe(2);
+    // 9.1 days from Terra to its jump point, 8.5 days in to Dieron.
+    expect(preview.elapsedDays).toBe(18);
     expect(preview.routeLegs[0].rechargeHours).toBeUndefined();
+  });
+
+  it('flies less of the way out while still coming in to the start', () => {
+    const preview = buildStarmapTravelPreview(
+      { ...makeCampaign(), arrivesOn: '3025-01-06T00:00:00.000Z' },
+      'dieron',
+      campaignDayStores,
+    );
+
+    expect(preview.elapsedDays).toBe(13);
   });
 
   it('keeps the arrival date of a saved journey', () => {
@@ -230,12 +243,6 @@ describe('starmap travel preview', () => {
     expect(preview.progressSummary.medicalSummary).toBe(
       'Pilots recover during the journey; this estimate does not show it.',
     );
-    expect(preview.progressSummary.medicalSummary).not.toContain(
-      'roster-owned',
-    );
-    expect(preview.progressSummary.medicalSummary).not.toContain(
-      'GM time cascade',
-    );
     // Completion is a travel event; the active queue may be pruned on later days.
     expect(preview.elapsedDays).toBeGreaterThan(2);
     expect(
@@ -287,6 +294,34 @@ describe('starmap travel preview', () => {
       systemId: 'luthien',
     });
     expect(preview.deadlineWarnings[0].daysLate).toBeGreaterThan(0);
+  });
+
+  it('never calls the company late for a contract that waits, and warns before leaving it', () => {
+    const waiting = {
+      ...stagedContract(),
+      systemId: 'Luthien',
+      lifecycleRulesVersion: 3,
+      startDate: '3025-01-01T00:00:00.000Z',
+      endDate: '3025-01-15T00:00:00.000Z',
+    };
+    const previewFrom = (currentSystemId: string, to: string, version = 3) =>
+      buildStarmapTravelPreview(
+        {
+          ...makeCampaign(),
+          currentSystemId,
+          missions: new Map([
+            [waiting.id, { ...waiting, lifecycleRulesVersion: version }],
+          ]),
+        },
+        to,
+        campaignDayStores,
+      );
+    const there = previewFrom('terra', 'luthien');
+    expect(there.deadlineWarnings).toEqual([]);
+    expect(there.contractsLeft).toEqual([]);
+    expect(previewFrom('terra', 'luthien', 2).deadlineWarnings).toHaveLength(1);
+    expect(previewFrom('luthien', 'terra').contractsLeft).toEqual(['S1']);
+    expect(previewFrom('luthien', 'terra', 2).contractsLeft).toEqual([]);
   });
 
   it('names the contracts on the way and at the destination, in order', () => {
@@ -357,7 +392,11 @@ describe('starmap travel preview', () => {
     );
 
     expect(preview.status).toBe('blocked');
-    expect(preview.reasons.join(' ')).toContain('above the 1-jump');
+    expect(preview.reasons).toEqual([
+      expect.stringMatching(
+        /^jump-limit: Route requires \d+ jumps, above the 1-jump/,
+      ),
+    ]);
   });
 
   it('blocks current-system destinations with a zero-day same-date preview', () => {
@@ -395,6 +434,8 @@ describe('starmap travel preview', () => {
     });
     const campaign = {
       ...makeCampaign(),
+      // Own space is low risk to a House command only.
+      campaignType: CampaignType.HOUSE_COMMAND,
       missions: new Map([[contract.id, contract]]),
     };
 

@@ -1,6 +1,5 @@
 import type { IEquipmentItem } from '@/types/equipment';
 
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import {
   EngineType,
   VehicleOnlyEngineType,
@@ -98,15 +97,6 @@ it.each<[VehicleEngineType, number]>([
     });
   },
 );
-
-it('adds stealth heat before subtracting the fusion allowance', () => {
-  expect(
-    computeVehicleWeightBreakdown(
-      { ...input, armorType: ArmorTypeEnum.STEALTH },
-      () => item,
-    ),
-  ).toMatchObject({ heatSinks: 13 });
-});
 
 it('reproduces the pinned Puma PAT-001 seven-ton heat-sink term', () => {
   // mm-data 50f7efef: vehicles/2750 IS Land/Puma Assault Tank PAT-001.blk,

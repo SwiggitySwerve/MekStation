@@ -14,7 +14,9 @@ import { applyFallPosture } from '@/utils/gameplay/movement/fallPosture';
 import { clearStuck } from '@/utils/gameplay/movement/stuckState';
 import { withDeclaredMovementAttack } from '@/utils/gameplay/physicalAttacks/chargeAndFire';
 import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
+import { withPendingPsr } from '@/utils/gameplay/pilotingSkillRolls/pendingRolls';
 
+import { releaseChainWhipOnMove } from '../attackLinks';
 import { lockStateAfter } from './actionLocking';
 import { updateUnitState } from './unitStatePatch';
 
@@ -23,29 +25,27 @@ export function applyPSRTriggered(
   payload: IPSRTriggeredPayload,
 ): IGameState {
   return updateUnitState(state, payload.unitId, (unit) => {
-    const pendingPSRs = unit.pendingPSRs ?? [];
-
     return {
       ...unit,
-      pendingPSRs: [
-        ...pendingPSRs,
-        {
-          entityId: payload.unitId,
-          reason: payload.reason,
-          additionalModifier: payload.additionalModifier,
-          triggerSource: payload.triggerSource,
-          ...(payload.reasonCode !== undefined
-            ? { reasonCode: payload.reasonCode }
-            : {}),
-          ...(payload.fallDrop !== undefined
-            ? { fallDrop: payload.fallDrop }
-            : {}),
-          ...(payload.terrainLevel !== undefined
-            ? { terrainLevel: payload.terrainLevel }
-            : {}),
-          ...projectPsrTriggerTarget(payload),
-        },
-      ],
+      pendingPSRs: withPendingPsr(unit.pendingPSRs, {
+        entityId: payload.unitId,
+        reason: payload.reason,
+        additionalModifier: payload.additionalModifier,
+        triggerSource: payload.triggerSource,
+        ...(payload.reasonCode !== undefined
+          ? { reasonCode: payload.reasonCode }
+          : {}),
+        ...(payload.fallDrop !== undefined
+          ? { fallDrop: payload.fallDrop }
+          : {}),
+        ...(payload.terrainLevel !== undefined
+          ? { terrainLevel: payload.terrainLevel }
+          : {}),
+        ...(payload.actuatorLeg !== undefined
+          ? { actuatorLeg: payload.actuatorLeg }
+          : {}),
+        ...projectPsrTriggerTarget(payload),
+      }),
     };
   });
 }
@@ -60,6 +60,9 @@ export function applyPSRResolved(
       pendingPSRs: (unit.pendingPSRs ?? []).filter(
         (psr) => psr.reason !== payload.reason,
       ),
+      ...(payload.edgePointsRemaining !== undefined
+        ? { edgePointsRemaining: payload.edgePointsRemaining }
+        : {}),
     };
     if (
       payload.reasonCode === PSRTrigger.MASCFailure ||
@@ -79,6 +82,9 @@ export function applyPSRResolved(
           state: {
             ...state,
             outOfControl: payload.outOfControl,
+            ...(payload.altitudeLost
+              ? { altitude: Math.max(0, state.altitude - payload.altitudeLost) }
+              : {}),
             controlRollsFailed:
               state.controlRollsFailed + (payload.passed ? 0 : 1),
           },
@@ -101,19 +107,13 @@ function applyBoosterCheck(
   unit: IUnitGameState,
   payload: IPSRResolvedPayload,
 ): IUnitGameState {
-  const rolled = {
-    ...unit,
-    ...(payload.edgePointsRemaining !== undefined
-      ? { edgePointsRemaining: payload.edgePointsRemaining }
-      : {}),
-  };
   if (payload.reasonCode === PSRTrigger.MASCFailure) {
-    return { ...rolled, mascUsedThisTurn: true };
+    return { ...unit, mascUsedThisTurn: true };
   }
   return payload.passed || payload.edgeSuperseded
-    ? { ...rolled, superchargerUsedThisTurn: true }
+    ? { ...unit, superchargerUsedThisTurn: true }
     : {
-        ...rolled,
+        ...unit,
         superchargerUsedThisTurn: true,
         hasSupercharger: false,
         activeSupercharger: false,
@@ -152,10 +152,15 @@ export function applyUnitStood(
   state: IGameState,
   payload: IUnitStoodPayload,
 ): IGameState {
-  return updateUnitState(state, payload.unitId, (unit) => ({
-    ...unit,
-    prone: false,
-  }));
+  // Standing spends movement points, which lets a chain whip grip go.
+  return releaseChainWhipOnMove(
+    updateUnitState(state, payload.unitId, (unit) => ({
+      ...unit,
+      prone: false,
+    })),
+    payload.unitId,
+    1,
+  );
 }
 
 export function applyPhysicalAttackDeclared(

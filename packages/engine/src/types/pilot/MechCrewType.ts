@@ -13,6 +13,15 @@ export const MECH_CREW_ROLES = Object.freeze({
   TechOfficer: 'Tech Officer',
   Commander: 'Commander',
 } as const);
+/** One value for each seat of a crew, in the order of `getMechCrewRoles`. */
+export type PerCrewSeat<T> = readonly T[];
+/** What a seat's occupant can do in a battle. */
+export type CrewSeatStatus = 'active' | 'unconscious' | 'dead';
+/** The skills of a seat's occupant. */
+export interface ICrewSeatSkills {
+  readonly gunnery: number;
+  readonly piloting: number;
+}
 export type MechCrewRole =
   (typeof MECH_CREW_ROLES)[keyof typeof MECH_CREW_ROLES];
 

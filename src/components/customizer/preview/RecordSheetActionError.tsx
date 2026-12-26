@@ -63,7 +63,7 @@ export function RecordSheetActionError({
           className={PREVIEW_CONTROL_CLASS}
           onClick={onRetry}
         >
-          Retry
+          Try Again
         </button>
       )}
     </div>

@@ -4,9 +4,9 @@
  */
 import { useMemo, useState } from 'react';
 
+import { filterCatalog } from '@/components/gameplay/UnitPicker.catalog';
 import {
   CatalogResults,
-  filterCatalog,
   useCanonicalUnitCatalog,
 } from '@/components/gameplay/UnitPicker.parts';
 import { Input } from '@/components/ui';

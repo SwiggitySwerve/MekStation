@@ -10,6 +10,7 @@ import React from 'react';
 
 import type { IPosturePaletteEntry } from '../composer.types';
 
+import { BattleSurface } from '../../compactBattle/BattleSurface';
 import { PosturePalette } from '../PosturePalette';
 import { expectCoarseTouchTarget } from './touchTarget.test-helpers';
 
@@ -20,13 +21,30 @@ function entry(
     action: 'STAND_UP',
     label: 'Stand Up',
     mpCost: 2,
-    offered: true,
     disabled: false,
     ...overrides,
   };
 }
 
 describe('PosturePalette', () => {
+  it('names each posture order on the board, where a phone has no tooltip', () => {
+    render(
+      <BattleSurface.Provider
+        value={{} as React.ContextType<typeof BattleSurface>}
+      >
+        <PosturePalette
+          entries={[
+            entry({ action: 'HULL_DOWN', label: 'Hull Down', mpCost: 2 }),
+          ]}
+          onAddPosture={() => {}}
+        />
+      </BattleSurface.Provider>,
+    );
+    expect(screen.getByTestId('posture-action-HULL_DOWN')).toHaveTextContent(
+      'Hull Down2',
+    );
+  });
+
   it('renders each posture entry with its MP cost', () => {
     render(
       <PosturePalette
@@ -47,16 +65,34 @@ describe('PosturePalette', () => {
     );
   });
 
-  it('dispatches onAddPosture with the rules-derived cost on click', () => {
+  it('names a turn while prone, prices it by hexside and takes it back when pressed again', () => {
     const onAddPosture = jest.fn();
-    render(
+    const onDropProneTurn = jest.fn();
+    const palette = (chosen: boolean) => (
       <PosturePalette
-        entries={[entry({ action: 'STAND_UP', mpCost: 2 })]}
+        entries={[
+          entry({ action: 'TURN_PRONE', label: 'Turn While Prone', mpCost: 0 }),
+          entry({ action: 'STAND_UP', label: 'Stand Up', mpCost: 2 }),
+        ]}
         onAddPosture={onAddPosture}
-      />,
+        onDropProneTurn={chosen ? onDropProneTurn : undefined}
+      />
     );
-    fireEvent.click(screen.getByTestId('posture-action-STAND_UP'));
-    expect(onAddPosture).toHaveBeenCalledWith('STAND_UP', 2);
+    const { rerender } = render(palette(false));
+    const chip = screen.getByRole('button', {
+      name: 'Turn While Prone, 1 MP per hexside',
+    });
+    expect(chip).toHaveTextContent('Turn While Prone1 MP per hexside');
+    expect(chip).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(chip);
+    expect(onAddPosture).toHaveBeenCalledWith('TURN_PRONE', 0);
+
+    rerender(palette(true));
+    expect(chip).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: /Stand Up/ })).toBeNull();
+    fireEvent.click(chip);
+    expect(onDropProneTurn).toHaveBeenCalledTimes(1);
+    expect(onAddPosture).toHaveBeenCalledTimes(1);
   });
 
   it('renders a disabled entry with a non-color-only encoding and does not dispatch', () => {

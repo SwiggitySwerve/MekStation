@@ -1,7 +1,7 @@
 /**
  * The page of a unit that is for look-up only: a gun emplacement, a building or
- * a handheld weapon. It shows what the source file states and none of the cards
- * of a unit that fights (MegaMek 48fcb2f64 BLKGunEmplacementFile.java:46-70,
+ * a handheld weapon. It shows what the source file states, the Battle Value
+ * worked out from it, and none of the cards of a unit that fights (MegaMek 48fcb2f64 BLKGunEmplacementFile.java:46-70,
  * BLKStructureFile.java:60-141, BLKHandheldWeaponFile.java:46-70).
  */
 import type { IUnitDetails } from '@/types/pages';
@@ -10,24 +10,28 @@ import { CompendiumLayout } from '@/components/compendium';
 import {
   Badge,
   CardSection,
+  Notice,
   StatGrid,
   StatList,
   StatRow,
   TechBaseBadge,
 } from '@/components/ui';
 import { UnitQuirkSummary } from '@/components/units/UnitQuirkSummary';
-import { getEraForYear } from '@/types/enums/Era';
 import { parseRulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
+import { getEraForYear } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBV';
+import {
+  calculateLookUpUnitBV,
+  plainMountName,
+} from '@/utils/construction/lookUpUnitBV';
 
 /**
  * MegaMek's names for source codes that no catalog item has
- * (ISBARL3.java:56, AmmoType.java:4327 and 1417-1418, 48fcb2f64).
+ * (AmmoType.java:4327 and 1417-1418, 48fcb2f64).
  */
 const SOURCE_CODE_NAMES: Readonly<Record<string, string>> = {
-  ISBARL3: 'Rocket Launcher 3',
   ISCruiseMissile90Ammo: 'Cruise Missile/90 Ammo',
   'ISArrowIVAir-Defense Arrow (ADA) MissilesAmmo':
     'Arrow IV Air-Defense Arrow (ADA) Missiles Ammo',
@@ -35,6 +39,8 @@ const SOURCE_CODE_NAMES: Readonly<Record<string, string>> = {
   'EXTERNAL PowerGenerator': 'External Power Generator',
   'FUSION PowerGenerator': 'Fusion Power Generator',
 };
+
+const sourceName = (plain: string): string => SOURCE_CODE_NAMES[plain] ?? plain;
 
 type Mount = NonNullable<IUnitDetails['equipment']>[number] & {
   readonly name?: string;
@@ -79,12 +85,9 @@ export function gunRows(mounts: readonly Mount[]): readonly IGunRow[] {
     const entry = getEquipmentEntry(id);
     const size = /:SIZE:([\d.]+)$/i.exec(source)?.[1];
     const shots = /:Shots(\d+)#$/i.exec(source)?.[1];
-    const plain = source
-      .replace(/:SIZE:[\d.]+$/i, '')
-      .replace(/:Shots\d+#$/i, '')
-      .replace(/\((?:ST|PT)\)$/i, '');
+    const plain = plainMountName(source);
     const name =
-      (entry?.name ?? SOURCE_CODE_NAMES[plain] ?? plain) +
+      (entry?.name ?? sourceName(plain)) +
       (size ? ` (${Number(size)} t)` : '') +
       (shots ? ` (${shots} shots)` : '');
     const group = groupOf(plain, entry?.category);
@@ -162,6 +165,7 @@ export default function LookUpUnitPage({
 }): React.ReactElement {
   const rows = gunRows(unit.equipment ?? []);
   const { kind, subtitle, card, facts } = describe(unit);
+  const value = calculateLookUpUnitBV(unit);
   return (
     <CompendiumLayout
       title={displayName}
@@ -181,19 +185,31 @@ export default function LookUpUnitPage({
       <StatGrid cols={2} className="mb-6">
         <CardSection asCard title={card}>
           <StatList>
-            {facts.map(
-              ([label, value]) =>
-                value !== undefined &&
-                value !== '' && (
+            {[
+              ...facts,
+              [
+                'Battle Value',
+                'bv' in value ? value.bv : 'Unavailable',
+              ] as const,
+            ].map(
+              ([label, fact]) =>
+                fact !== undefined &&
+                fact !== '' && (
                   <StatRow
                     key={label}
                     label={label}
-                    value={value}
-                    mono={typeof value === 'number'}
+                    value={fact}
+                    mono={typeof fact === 'number'}
                   />
                 ),
             )}
           </StatList>
+          {'missing' in value && (
+            <Notice tone="info" className="mt-3">
+              No Battle Value is worked out, because these have no known value:{' '}
+              {value.missing.map(sourceName).join(', ')}.
+            </Notice>
+          )}
         </CardSection>
         {GROUPS.map((group) => {
           const listed = rows.filter((row) => row.group === group);

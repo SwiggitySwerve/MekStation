@@ -18,7 +18,6 @@ import {
   getSyncEngine,
   resetSyncEngine,
   type ContentHashFn,
-  type ContentDataFn,
 } from '../SyncEngine';
 
 // =============================================================================
@@ -110,12 +109,6 @@ describe('SyncEngine', () => {
   // ===========================================================================
 
   describe('getSyncState', () => {
-    it('should return undefined for unknown peer', () => {
-      const state = syncEngine.getSyncState('UNKNOWN-PEER');
-
-      expect(state).toBeUndefined();
-    });
-
     it('should return sync state after it is created', async () => {
       mockGetLatestForItem.mockResolvedValue(null);
       mockRecordChange.mockResolvedValue(createMockChangeLogEntry());
@@ -130,20 +123,6 @@ describe('SyncEngine', () => {
       expect(state?.peerId).toBe('PEER-123');
       expect(state?.lastVersion).toBe(5);
     });
-
-    it('should preserve existing state fields when updating', async () => {
-      syncEngine.setSyncStatus('PEER-123', 'syncing');
-
-      mockGetLatestForItem.mockResolvedValue(null);
-      mockRecordChange.mockResolvedValue(createMockChangeLogEntry());
-
-      await syncEngine.applyRemoteChanges('PEER-123', [
-        createMockChangeLogEntry({ version: 10 }),
-      ]);
-
-      const state = syncEngine.getSyncState('PEER-123');
-      expect(state?.lastVersion).toBe(10);
-    });
   });
 
   // ===========================================================================
@@ -151,27 +130,6 @@ describe('SyncEngine', () => {
   // ===========================================================================
 
   describe('setSyncStatus', () => {
-    it('should set sync status to idle', () => {
-      syncEngine.setSyncStatus('PEER-123', 'idle');
-
-      const state = syncEngine.getSyncState('PEER-123');
-      expect(state?.status).toBe('idle');
-    });
-
-    it('should set sync status to syncing', () => {
-      syncEngine.setSyncStatus('PEER-123', 'syncing');
-
-      const state = syncEngine.getSyncState('PEER-123');
-      expect(state?.status).toBe('syncing');
-    });
-
-    it('should set sync status to error', () => {
-      syncEngine.setSyncStatus('PEER-123', 'error');
-
-      const state = syncEngine.getSyncState('PEER-123');
-      expect(state?.status).toBe('error');
-    });
-
     it('should create new state if peer has no state', () => {
       syncEngine.setSyncStatus('NEW-PEER', 'idle');
 
@@ -210,20 +168,6 @@ describe('SyncEngine', () => {
 
       expect(mockMarkSynced).toHaveBeenCalledWith(['c1', 'c2', 'c3']);
     });
-
-    it('should handle empty array', async () => {
-      await syncEngine.markSyncedToPeer('PEER-123', []);
-
-      expect(mockMarkSynced).toHaveBeenCalledWith([]);
-    });
-
-    it('should handle single change ID', async () => {
-      mockMarkSynced.mockResolvedValue(1);
-
-      await syncEngine.markSyncedToPeer('PEER-123', ['c1']);
-
-      expect(mockMarkSynced).toHaveBeenCalledWith(['c1']);
-    });
   });
 
   // ===========================================================================
@@ -231,12 +175,6 @@ describe('SyncEngine', () => {
   // ===========================================================================
 
   describe('getAllSyncStates', () => {
-    it('should return empty array when no sync states', () => {
-      const states = syncEngine.getAllSyncStates();
-
-      expect(states).toEqual([]);
-    });
-
     it('should return all sync states', () => {
       syncEngine.setSyncStatus('PEER-1', 'idle');
       syncEngine.setSyncStatus('PEER-2', 'syncing');
@@ -258,15 +196,6 @@ describe('SyncEngine', () => {
   // ===========================================================================
 
   describe('resetSyncState', () => {
-    it('should remove sync state for a peer', () => {
-      syncEngine.setSyncStatus('PEER-123', 'idle');
-      expect(syncEngine.getSyncState('PEER-123')).toBeDefined();
-
-      syncEngine.resetSyncState('PEER-123');
-
-      expect(syncEngine.getSyncState('PEER-123')).toBeUndefined();
-    });
-
     it('should not affect other peers', () => {
       syncEngine.setSyncStatus('PEER-1', 'idle');
       syncEngine.setSyncStatus('PEER-2', 'syncing');
@@ -275,10 +204,6 @@ describe('SyncEngine', () => {
 
       expect(syncEngine.getSyncState('PEER-1')).toBeUndefined();
       expect(syncEngine.getSyncState('PEER-2')).toBeDefined();
-    });
-
-    it('should handle non-existent peer gracefully', () => {
-      expect(() => syncEngine.resetSyncState('NON-EXISTENT')).not.toThrow();
     });
   });
 

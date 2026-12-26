@@ -5,10 +5,6 @@
 
 import type { IAutoGrantCriteria } from '../campaign/awards/autoAwardTypes';
 
-// =============================================================================
-// Enums
-// =============================================================================
-
 /**
  * Award rarity tiers.
  */
@@ -65,10 +61,6 @@ export enum CriteriaType {
   Custom = 'custom',
 }
 
-// =============================================================================
-// Award Criteria Interfaces
-// =============================================================================
-
 /**
  * Base criteria interface for award requirements.
  */
@@ -94,10 +86,6 @@ export interface IAwardProgress {
   /** Percentage complete (0-100) */
   readonly percentage: number;
 }
-
-// =============================================================================
-// Award Definition Interfaces
-// =============================================================================
 
 /**
  * Award definition - the template for an award.
@@ -151,13 +139,11 @@ export interface IAwardContext {
   readonly missionId?: string;
   /** Game ID if earned in specific game */
   readonly gameId?: string;
+  /** The campaign battles it was earned in, one entry for each time. */
+  readonly matchIds?: readonly string[];
   /** Additional context data */
   readonly data?: Record<string, unknown>;
 }
-
-// =============================================================================
-// Pilot Statistics Interfaces
-// =============================================================================
 
 /**
  * Combat statistics for a pilot.
@@ -215,10 +201,6 @@ export interface IPilotStats {
   readonly updatedAt: string;
 }
 
-// =============================================================================
-// Store Interfaces
-// =============================================================================
-
 /**
  * Result of checking award criteria.
  */
@@ -230,57 +212,6 @@ export interface IAwardCheckResult {
   /** Current progress toward award */
   readonly progress: IAwardProgress;
 }
-
-// =============================================================================
-// Type Guards
-// =============================================================================
-
-/**
- * Type guard for IAward.
- */
-export function isAward(obj: unknown): obj is IAward {
-  if (typeof obj !== 'object' || obj === null) return false;
-  const award = obj as IAward;
-  return (
-    typeof award.id === 'string' &&
-    typeof award.name === 'string' &&
-    typeof award.description === 'string' &&
-    typeof award.category === 'string' &&
-    typeof award.rarity === 'string' &&
-    typeof award.criteria === 'object'
-  );
-}
-
-/**
- * Type guard for IPilotAward.
- */
-export function isPilotAward(obj: unknown): obj is IPilotAward {
-  if (typeof obj !== 'object' || obj === null) return false;
-  const pilotAward = obj as IPilotAward;
-  return (
-    typeof pilotAward.awardId === 'string' &&
-    typeof pilotAward.earnedAt === 'string' &&
-    typeof pilotAward.context === 'object' &&
-    typeof pilotAward.timesEarned === 'number'
-  );
-}
-
-/**
- * Type guard for IPilotStats.
- */
-export function isPilotStats(obj: unknown): obj is IPilotStats {
-  if (typeof obj !== 'object' || obj === null) return false;
-  const stats = obj as IPilotStats;
-  return (
-    typeof stats.combat === 'object' &&
-    typeof stats.career === 'object' &&
-    typeof stats.updatedAt === 'string'
-  );
-}
-
-// =============================================================================
-// Utility Functions
-// =============================================================================
 
 /**
  * Create empty combat stats.
@@ -316,17 +247,6 @@ export function createEmptyCareerStats(): IPilotCareerStats {
 }
 
 /**
- * Create empty pilot stats.
- */
-export function createEmptyPilotStats(): IPilotStats {
-  return {
-    combat: createEmptyCombatStats(),
-    career: createEmptyCareerStats(),
-    updatedAt: new Date().toISOString(),
-  };
-}
-
-/**
  * Calculate progress percentage.
  */
 export function calculateProgress(
@@ -350,8 +270,6 @@ export function getRarityColor(rarity: AwardRarity): string {
       return 'text-blue-400';
     case AwardRarity.Legendary:
       return 'text-amber-400';
-    default:
-      return 'text-slate-400';
   }
 }
 
@@ -368,7 +286,5 @@ export function getRarityBackground(rarity: AwardRarity): string {
       return 'bg-blue-500/20';
     case AwardRarity.Legendary:
       return 'bg-amber-500/20';
-    default:
-      return 'bg-slate-500/20';
   }
 }

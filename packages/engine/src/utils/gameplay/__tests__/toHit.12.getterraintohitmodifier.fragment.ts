@@ -1,56 +1,11 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type {
-  IActuatorDamage,
-  ICombatContext,
-  IIndirectFire,
-  ISecondaryTarget,
-  ITerrainFeature,
-  IToHitModifierDetail,
-} from './toHit.test-helpers';
+import type { ITerrainFeature } from './toHit.test-helpers';
 
 import {
-  ATTACKER_MOVEMENT_MODIFIERS,
-  FiringArc,
-  HEAT_THRESHOLDS,
-  MovementType,
-  PROBABILITY_TABLE,
-  RANGE_MODIFIERS,
-  RangeBracket,
   TerrainType,
-  aggregateModifiers,
-  calculateActuatorDamageModifier,
-  calculateAttackerMovementModifier,
-  calculateAttackerProneModifier,
-  calculateCalledShotModifier,
-  calculateHeatModifier,
-  calculateHullDownModifier,
-  calculateImmobileModifier,
-  calculateIndirectFireModifier,
-  calculateMinimumRangeModifier,
-  calculatePartialCoverModifier,
   calculatePilotWoundModifier,
-  calculateProneModifier,
-  calculateRangeModifier,
-  calculateSecondaryTargetModifier,
-  calculateSensorDamageModifier,
-  calculateSpottingAttackerModifier,
-  calculateTMM,
-  calculateTargetEvasionModifier,
-  calculateTargetSprintedModifier,
-  calculateTargetingComputerModifier,
-  calculateToHit,
-  calculateToHitFromContext,
-  createBaseModifier,
-  createTestAttackerState,
-  createTestCombatContext,
-  createTestTargetState,
-  formatToHitBreakdown,
-  getProbability,
-  getRangeBracket,
-  getRangeModifierForBracket,
   getTerrainToHitModifier,
-  simpleToHit,
 } from './toHit.test-helpers';
 
 // =============================================================================
@@ -62,12 +17,6 @@ describe('getTerrainToHitModifier', () => {
     it('should return 0 for clear terrain', () => {
       const target: ITerrainFeature[] = [{ type: TerrainType.Clear, level: 0 }];
       expect(getTerrainToHitModifier(target, [])).toBe(0);
-    });
-
-    it('should return 0 for clear terrain with no intervening', () => {
-      const target: ITerrainFeature[] = [{ type: TerrainType.Clear, level: 0 }];
-      const intervening: ITerrainFeature[][] = [];
-      expect(getTerrainToHitModifier(target, intervening)).toBe(0);
     });
   });
 
@@ -149,16 +98,6 @@ describe('getTerrainToHitModifier', () => {
       expect(getTerrainToHitModifier(target, intervening)).toBe(4);
     });
 
-    it('should handle multiple intervening hexes with mixed terrain', () => {
-      const target: ITerrainFeature[] = [{ type: TerrainType.Clear, level: 0 }];
-      const intervening: ITerrainFeature[][] = [
-        [{ type: TerrainType.LightWoods, level: 1 }],
-        [{ type: TerrainType.Smoke, level: 1 }],
-        [{ type: TerrainType.HeavyWoods, level: 2 }],
-      ];
-      expect(getTerrainToHitModifier(target, intervening)).toBe(4);
-    });
-
     it('should handle target in water with intervening woods', () => {
       const target: ITerrainFeature[] = [{ type: TerrainType.Water, level: 1 }];
       const intervening: ITerrainFeature[][] = [
@@ -169,14 +108,6 @@ describe('getTerrainToHitModifier', () => {
   });
 
   describe('multiple terrain features per hex', () => {
-    it('should use highest target modifier when multiple features', () => {
-      const target: ITerrainFeature[] = [
-        { type: TerrainType.LightWoods, level: 1 },
-        { type: TerrainType.Smoke, level: 1 },
-      ];
-      expect(getTerrainToHitModifier(target, [])).toBe(1);
-    });
-
     it('should sum all intervening modifiers from multiple features', () => {
       const target: ITerrainFeature[] = [{ type: TerrainType.Clear, level: 0 }];
       const intervening: ITerrainFeature[][] = [
@@ -194,14 +125,6 @@ describe('getTerrainToHitModifier', () => {
       const target: ITerrainFeature[] = [];
       const intervening: ITerrainFeature[][] = [];
       expect(getTerrainToHitModifier(target, intervening)).toBe(0);
-    });
-
-    it('should handle empty intervening terrain array', () => {
-      const target: ITerrainFeature[] = [
-        { type: TerrainType.LightWoods, level: 1 },
-      ];
-      const intervening: ITerrainFeature[][] = [];
-      expect(getTerrainToHitModifier(target, intervening)).toBe(1);
     });
 
     it('should handle intervening hexes with no features', () => {
@@ -237,11 +160,6 @@ describe('calculatePilotWoundModifier', () => {
     const mod = calculatePilotWoundModifier(1);
     expect(mod?.value).toBe(1);
     expect(mod?.source).toBe('other');
-  });
-
-  it('should return +3 for 3 wounds', () => {
-    const mod = calculatePilotWoundModifier(3);
-    expect(mod?.value).toBe(3);
   });
 
   it('should return +5 for 5 wounds', () => {

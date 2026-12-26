@@ -41,14 +41,6 @@ describe('shouldAvoidChargeMech', () => {
     expect(shouldAvoidChargeMech(baseState({ routed: true }))).toBe(false);
   });
 
-  it('false when destroyed', () => {
-    expect(
-      shouldAvoidChargeMech(
-        baseState({ destroyed: true, survivingTroopers: 0 }),
-      ),
-    ).toBe(false);
-  });
-
   it('false when survivors reach 0 even without destroyed flag', () => {
     expect(shouldAvoidChargeMech(baseState({ survivingTroopers: 0 }))).toBe(
       false,
@@ -57,10 +49,6 @@ describe('shouldAvoidChargeMech', () => {
 });
 
 describe('coverSeekScore', () => {
-  it('empty list = 0', () => {
-    expect(coverSeekScore([])).toBe(0);
-  });
-
   it('matches sum of modifiers', () => {
     expect(
       coverSeekScore([

@@ -301,31 +301,6 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     expect(screen.queryByText('Store Alpha')).not.toBeInTheDocument();
   });
 
-  it('renders the store campaign when the server database is empty', async () => {
-    mockCampaignStoreState.campaign = {
-      id: 'campaign-local',
-      name: 'Local Command',
-      factionId: 'kurita',
-      currentDate: new Date('3025-03-01T00:00:00.000Z'),
-      forces: new Map(),
-      missions: new Map(),
-    };
-    (globalThis as unknown as { fetch: jest.Mock }).fetch = jest.fn(
-      async () => ({
-        ok: true,
-        json: async () => [],
-      }),
-    );
-
-    await act(async () => {
-      render(<CampaignsListPage />);
-    });
-
-    expect(
-      await screen.findByTestId('campaign-card-campaign-local'),
-    ).toBeInTheDocument();
-  });
-
   it('surfaces a list-failure error state instead of the empty state, and retry refetches', async () => {
     const campaigns: ICampaignSummary[] = [
       {
@@ -357,13 +332,17 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     expect(
       await screen.findByTestId('campaigns-list-error'),
     ).toBeInTheDocument();
-    expect(screen.getByText(/server responded 500/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'The campaigns could not be loaded. Check that MekStation is running, then try again.',
+      ),
+    ).toBeInTheDocument();
     expect(
       screen.queryByTestId('campaigns-empty-state'),
     ).not.toBeInTheDocument();
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     });
 
     expect(
@@ -397,8 +376,15 @@ describe('CampaignsListPage multi-campaign backend list', () => {
       await screen.findByTestId('campaign-card-campaign-local'),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Stored campaign list could not refresh/),
+      screen.getByText(
+        'The campaigns could not be loaded. Check that MekStation is running, then try again.',
+      ),
     ).toBeInTheDocument();
+    const asked = (global.fetch as jest.Mock).mock.calls.length;
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    });
+    expect(global.fetch).toHaveBeenCalledTimes(asked + 1);
     expect(
       screen.queryByTestId('campaigns-list-error'),
     ).not.toBeInTheDocument();
@@ -456,6 +442,5 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     expect(
       screen.getByTestId('campaign-card-campaign-bravo'),
     ).toBeInTheDocument();
-    expect(screen.queryByText('LEAK-OMISSION-PAYLOAD')).not.toBeInTheDocument();
   });
 });

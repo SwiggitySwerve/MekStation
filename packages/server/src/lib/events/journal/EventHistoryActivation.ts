@@ -1,6 +1,5 @@
 /**
- * Atomic candidate activation (add-authoritative-history-branches tasks
- * 2.4 / 2.5, receipt-free arms; design D2).
+ * Atomic candidate activation.
  *
  * The moment a replacement becomes authoritative. Four facts change
  * together or none of them do: the prior branch is superseded, the
@@ -173,13 +172,7 @@ function assertGenerationCanAdvance(
   priorGeneration: number,
   stream: IEventHistoryStreamRef,
 ): void {
-  if (
-    Number.isSafeInteger(priorGeneration) &&
-    Number.isSafeInteger(priorGeneration + 1) &&
-    priorGeneration + 1 > priorGeneration
-  ) {
-    return;
-  }
+  if (Number.isSafeInteger(priorGeneration + 1)) return;
   throw new EventHistoryBranchError(
     GENERATION_EXHAUSTED,
     `Stream ${stream.streamType}/${stream.streamId} is at generation ${priorGeneration} and has no next safe integer to activate into`,

@@ -1,25 +1,25 @@
-import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
-
 import type { D6Roller } from '../hitLocation';
 import type {
   CombatLocation,
   CriticalSlotManifest,
   IComponentDamageState,
-  ICriticalEdgeOptions,
   ICriticalHitApplicationResult,
   ICriticalResolutionResult,
+  ICriticalRollOptions,
   ICriticalSlotEntry,
 } from './types';
 
-import { LETHAL_PILOT_WOUNDS } from './constants';
+import { PILOT_DEATH_WOUND_THRESHOLD } from '../damage/constants';
+import { criticalRollModifier } from './criticalRollModifier';
 import { applyCriticalHitEffect } from './effects';
 import {
   applyCriticalResultToState,
   createResolutionResult,
   createResolutionState,
+  criticalHitLocation,
   getSlotsForLocation,
   type ICriticalResolutionState,
-  isSlotCriticalEffectCandidate,
+  isSlotIntact,
   markLocationSlotsDestroyed,
   markResolvedSlotDestroyed,
 } from './resolverState';
@@ -32,9 +32,7 @@ type ResolveCriticalHitsArgs = [
   componentDamage: IComponentDamageState,
   diceRoller: D6Roller,
   forceCrits?: number,
-  /** Not read: armor acts on the damage and the roll modifier (damage/specialArmor.ts). */
-  armorType?: ArmorTypeEnum,
-  edgeOptions?: ICriticalEdgeOptions,
+  edgeOptions?: ICriticalRollOptions,
 ];
 
 type ProcessTacArgs = [
@@ -43,9 +41,7 @@ type ProcessTacArgs = [
   manifest: CriticalSlotManifest,
   componentDamage: IComponentDamageState,
   diceRoller: D6Roller,
-  /** Not read, as in `ResolveCriticalHitsArgs`. */
-  armorType?: ArmorTypeEnum,
-  edgeOptions?: ICriticalEdgeOptions,
+  edgeOptions?: ICriticalRollOptions,
 ];
 
 interface ICriticalHitsResolutionInput {
@@ -55,16 +51,7 @@ interface ICriticalHitsResolutionInput {
   readonly componentDamage: IComponentDamageState;
   readonly diceRoller: D6Roller;
   readonly forceCrits?: number;
-  readonly edgeOptions: ICriticalEdgeOptions;
-}
-
-interface ITacResolutionInput {
-  readonly unitId: string;
-  readonly tacLocation: CombatLocation;
-  readonly manifest: CriticalSlotManifest;
-  readonly componentDamage: IComponentDamageState;
-  readonly diceRoller: D6Roller;
-  readonly edgeOptions: ICriticalEdgeOptions;
+  readonly edgeOptions: ICriticalRollOptions;
 }
 
 interface ICriticalHitDetermination {
@@ -88,7 +75,17 @@ export function resolveCriticalHits(
     return resolveDestroyedHead(input, state);
   }
 
-  resolveSelectedCriticalHits(input, state, determination.critCount);
+  const location = criticalHitLocation(
+    input.manifest,
+    input.location,
+    input.edgeOptions,
+  );
+  if (location)
+    resolveSelectedCriticalHits(
+      { ...input, location },
+      state,
+      determination.critCount,
+    );
   return createResolutionResult(state, {
     locationBlownOff: false,
     headDestroyed: false,
@@ -119,16 +116,22 @@ export function checkTACTrigger(
  * limb or head is lost instead; `locationBlownOff` and `headDestroyed` say so.
  */
 export function processTAC(...args: ProcessTacArgs): ICriticalResolutionResult {
-  const input = createTacInput(args);
+  const [
+    unitId,
+    tacLocation,
+    manifest,
+    componentDamage,
+    diceRoller,
+    edgeOptions,
+  ] = args;
   return resolveCriticalHits(
-    input.unitId,
-    input.tacLocation,
-    input.manifest,
-    input.componentDamage,
-    input.diceRoller,
+    unitId,
+    tacLocation,
+    manifest,
+    componentDamage,
+    diceRoller,
     undefined,
-    undefined,
-    input.edgeOptions,
+    edgeOptions,
   );
 }
 
@@ -142,8 +145,7 @@ function createCriticalHitsInput(
     componentDamage,
     diceRoller,
     forceCrits,
-    ,
-    edgeOptions = {},
+    edgeOptions = { target: { armor: {} } },
   ] = args;
 
   return {
@@ -153,27 +155,6 @@ function createCriticalHitsInput(
     componentDamage,
     diceRoller,
     forceCrits,
-    edgeOptions,
-  };
-}
-
-function createTacInput(args: ProcessTacArgs): ITacResolutionInput {
-  const [
-    unitId,
-    tacLocation,
-    manifest,
-    componentDamage,
-    diceRoller,
-    ,
-    edgeOptions = {},
-  ] = args;
-
-  return {
-    unitId,
-    tacLocation,
-    manifest,
-    componentDamage,
-    diceRoller,
     edgeOptions,
   };
 }
@@ -189,10 +170,16 @@ function determineCriticalHits(
     };
   }
 
+  const {
+    criticalHitModifier = 0,
+    struckLocation = input.location,
+    target,
+  } = input.edgeOptions;
   const determination = rollCriticalHits(
     input.location,
     input.diceRoller,
-    input.edgeOptions.criticalHitModifier,
+    criticalHitModifier + criticalRollModifier(target, struckLocation),
+    target.hasIndustrialStructure,
   );
   return { ...determination, critCount: determination.criticalHits };
 }
@@ -207,12 +194,19 @@ function resolveBlownOffLocation(
     input.location,
   );
 
-  for (const slot of slots.filter(isSlotCriticalEffectCandidate)) {
+  for (const slot of slots.filter(isSlotIntact)) {
     const result = applyCriticalHitEffect(
       slot,
       input.unitId,
       input.location,
       state.currentDamage,
+      {
+        goneWithLimb: true,
+        // The rules about a gun's first critical do not save one that is gone.
+        ...(slot.componentType === 'actuator' && {
+          optionalRules: input.edgeOptions.optionalRules,
+        }),
+      },
     );
     applyCriticalResultToState(state, result);
   }
@@ -232,8 +226,8 @@ function resolveDestroyedHead(
       type: 'pilot_hit',
       payload: {
         unitId: input.unitId,
-        wounds: LETHAL_PILOT_WOUNDS,
-        totalWounds: LETHAL_PILOT_WOUNDS,
+        wounds: PILOT_DEATH_WOUND_THRESHOLD,
+        totalWounds: PILOT_DEATH_WOUND_THRESHOLD,
         source: 'head_hit',
         consciousnessCheckRequired: false,
       },
@@ -303,16 +297,19 @@ function hasOtherCockpitSeat(
   manifest: CriticalSlotManifest,
   location: CombatLocation,
   hit: ICriticalSlotEntry,
+  crewSeats: ICriticalRollOptions['crewSeats'],
 ): boolean {
   return (
     location === 'head' &&
     hit.componentType === 'cockpit' &&
-    (manifest.head ?? []).some(
-      (slot) =>
-        slot.componentType === 'cockpit' &&
-        slot.slotIndex !== hit.slotIndex &&
-        !slot.destroyed,
-    )
+    (manifest.head ?? [])
+      .filter((slot) => slot.componentType === 'cockpit')
+      .some(
+        (slot, seat) =>
+          slot.slotIndex !== hit.slotIndex &&
+          !slot.destroyed &&
+          crewSeats?.[seat] !== 'dead',
+      )
   );
 }
 
@@ -337,6 +334,7 @@ function resolveSelectedCriticalSlot(
         state.currentManifest,
         input.location,
         slot,
+        input.edgeOptions.crewSeats,
       ),
     },
   );

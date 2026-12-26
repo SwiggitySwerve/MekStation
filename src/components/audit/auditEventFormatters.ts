@@ -1,3 +1,5 @@
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+
 const NAMES: Readonly<Record<string, string>> = {
   PendingOutcomeAdded: 'Battle Result Waiting',
 };
@@ -32,11 +34,12 @@ export function formatAuditTimestamp(timestamp: string): string {
   return new Date(timestamp).toLocaleString('en-US', { ...DAY, ...WHEN });
 }
 
-/** A campaign day ("3025-01-25") or the day of a timestamp: "Jan 25, 3025". */
+/**
+ * A campaign day ("3025-01-25") as the campaign's pages and log lines write it,
+ * or the day of a timestamp in the same style.
+ */
 export function formatAuditDay(date: string): string {
-  return new Date(date).toLocaleDateString('en-US', {
-    ...DAY,
-    // A campaign day has no hour, so no time zone may move it.
-    ...(date.includes('T') ? {} : { timeZone: 'UTC' }),
-  });
+  return date.includes('T')
+    ? new Date(date).toLocaleDateString()
+    : formatCampaignDate(date);
 }

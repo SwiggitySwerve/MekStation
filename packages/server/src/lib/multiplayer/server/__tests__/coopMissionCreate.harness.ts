@@ -64,7 +64,7 @@ export const MissionMetaSchema = z.object({
       revision: z.number().int(),
       effectiveGeneration: z.number().int(),
     }),
-    requestFingerprint: z.string().min(1),
+    requestFingerprint: z.string(),
   }),
 });
 
@@ -126,6 +126,9 @@ export async function openRouteFixture(
     fieldCommander?: string;
     /** A third player, `ally`, who deploys `force-ally`. */
     ally?: boolean;
+    /** The enemy is drawn from it; random without one. */
+    campaignId?: string;
+    firstUnitRef?: string;
   } = {},
 ): Promise<{
   readonly root: string;
@@ -156,10 +159,9 @@ export async function openRouteFixture(
   const host = fixtureIdentity();
   const guest = fixtureIdentity();
   const ally = fixtureIdentity();
-  const originalFetch = globalThis.fetch;
   const catalogFetch = jest
     .spyOn(globalThis, 'fetch')
-    .mockImplementation(async (input, init) => {
+    .mockImplementation(async (input) => {
       const url =
         typeof input === 'string'
           ? input
@@ -174,7 +176,7 @@ export async function openRouteFixture(
           'utf8',
         ),
       );
-      return { ...(await originalFetch(input, init)), json: async () => data };
+      return { ok: true, status: 200, json: async () => data } as Response;
     });
   const close = async () => {
     for (const meta of await store.listMatches()) {
@@ -190,9 +192,13 @@ export async function openRouteFixture(
     await rm(root, { recursive: true });
   };
   try {
-    const state = await seedCoopCampaign(`p1a-${randomUUID()}`, {
-      ally: options.ally,
-    });
+    const state = await seedCoopCampaign(
+      options.campaignId ?? `p1a-${randomUUID()}`,
+      {
+        ally: options.ally,
+        firstUnitRef: options.firstUnitRef,
+      },
+    );
     const vessel = await post(vesselRequest(state), host);
     assert.equal(vessel.status, 201, JSON.stringify(vessel));
     const { matchId } = z.object({ matchId: z.string() }).parse(vessel.body);

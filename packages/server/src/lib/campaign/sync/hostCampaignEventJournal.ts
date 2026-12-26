@@ -34,9 +34,13 @@ import {
   type ICampaignJournalEnvelope,
 } from './JournalCampaignEventStore';
 
-/** Reader bound to one campaign's host log: its events from `fromSequence` on, in order. */
+/**
+ * Reader bound to one campaign's host log: its events from `fromSequence` on,
+ * in order, at most `limit` of them when one is given.
+ */
 export type HostCampaignEventReader = (
   fromSequence: number,
+  limit?: number,
 ) => Promise<readonly ICampaignEvent[]>;
 
 const READ_ONLY_MESSAGE =
@@ -63,10 +67,7 @@ class HostCampaignEventJournal implements IEventJournal<ICampaignJournalEnvelope
     private readonly readEvents: HostCampaignEventReader,
   ) {}
 
-  /**
-   * Always refuses. Dual-writing the source journal is task 1.2/5.7,
-   * not the guest-path adapter.
-   */
+  /** Always refuses: this adapter only reads the host log. */
   public async append(
     _input: IAppendEventBatch<ICampaignJournalEnvelope>,
   ): Promise<never> {
@@ -78,9 +79,9 @@ class HostCampaignEventJournal implements IEventJournal<ICampaignJournalEnvelope
    * sequence + 1 so sequence 0 (genesis) occupies revision 1, matching
    * JournalCampaignEventStore. Identities are digests of the campaign
    * event so delivery sequences stay stable across rejoins. Only the
-   * events from sequence afterRevision on (the rows after that revision)
-   * are read from the host log; the revision filter below still applies
-   * to whatever the reader returns.
+   * page's events from sequence afterRevision on (the rows after that
+   * revision) are read from the host log. A page the filters leave short
+   * would read as the end of the log, so it is filled from the rest.
    */
   public async readStream(
     query: IReadStreamQuery,
@@ -88,18 +89,15 @@ class HostCampaignEventJournal implements IEventJournal<ICampaignJournalEnvelope
     if (query.streamType !== CAMPAIGN_STREAM_TYPE) return [];
     if (query.streamId !== this.campaignId) return [];
     if (query.branchId !== ROOT_EVENT_BRANCH_ID) return [];
-    const events = await this.readEvents(query.afterRevision);
-    const stored = events
-      .filter(function (event) {
-        return event.campaignId === query.streamId;
-      })
-      .map(function (event) {
-        return toStoredHostEvent(event);
-      })
-      .filter(function (row) {
-        return row.streamRevision > query.afterRevision;
-      });
-    return stored.slice(0, query.limit);
+    const inPage = (event: ICampaignEvent): boolean =>
+      event.campaignId === query.streamId &&
+      event.sequence >= query.afterRevision;
+    const read = await this.readEvents(query.afterRevision, query.limit);
+    let events = read.filter(inPage);
+    if (events.length < query.limit && read.length >= query.limit) {
+      events = (await this.readEvents(query.afterRevision)).filter(inPage);
+    }
+    return events.slice(0, query.limit).map(toStoredHostEvent);
   }
 
   /** Entity history is unused by grant projection; empty keeps the contract. */

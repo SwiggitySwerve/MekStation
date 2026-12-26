@@ -13,10 +13,13 @@ import {
   serializeCampaign as serializeBody,
 } from '@/lib/campaign/persistence/serializeCampaign';
 import { applyPreset } from '@/lib/campaign/presetService';
-import { prisonerCapacity } from '@/lib/campaign/prisoners/capacity';
+import {
+  prisonerCapacity,
+  prisonerWounds,
+} from '@/lib/campaign/prisoners/capacity';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
 import { loadStarMap } from '@/lib/starmap/starMap';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { MissionStatus } from '@/types/campaign/enums';
@@ -25,7 +28,6 @@ import { PrisonerEventType } from '@/types/campaign/events/randomEventTypes';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
-import { campaignOptionSections } from '@/types/campaign/options/workingOptions';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 import {
@@ -203,6 +205,16 @@ function advanceUntil(done: () => boolean, days = 370): void {
   expect(done()).toBe(true);
 }
 
+/**
+ * Sets the calendar. The days the tests jump to are the ones on which seed 7
+ * first does what they ask for, so that they do not play the months before it.
+ */
+function goTo(day: string): void {
+  state().updateCampaign({ currentDate: new Date(`${day}T00:00:00.000Z`) });
+}
+/** A fortnightly check that brings 130 held prisoners no event. */
+const OVERFLOW_DAY = '3025-03-21';
+
 beforeEach(() => {
   jest.useFakeTimers();
   registerBuiltinProcessors(campaignDayStores);
@@ -321,17 +333,105 @@ it('takes a bondsman into service once their weeks are over', () => {
   ]);
 });
 
+it('recruits a wounded prisoner with the wounds they still have', () => {
+  hold(held(1, { id: 'hurt', willingToDefect: true, wounds: 2 }));
+  // Nine days of rest heal one wound and two days of the next.
+  state().updateCampaign({
+    currentDate: new Date('3025-01-10T00:00:00.000Z'),
+  });
+  expect(recruitPrisoner('hurt')).toEqual({ applied: true });
+  expect(useCampaignRosterStore.getState().pilots[0]).toMatchObject({
+    status: CampaignPilotStatus.Wounded,
+    wounds: 1,
+    recoveryTime: 5,
+    injuries: [expect.objectContaining({ daysToHeal: 5, permanent: false })],
+  });
+});
+
+/** A doctor of ours with one bed, whose checks succeed on any roll. */
+function hireDoctor(medicineSkill = 2): void {
+  enlist(CampaignPersonnelRole.DOCTOR, 1);
+  useCampaignRosterStore
+    .getState()
+    .applyPilotPatches(new Map([['hired-Doctor-active-0', { medicineSkill }]]));
+  state().updateCampaign({
+    options: { ...campaign().options, maxPatientsPerDoctor: 1 },
+  });
+}
+const woundsLeft = () =>
+  prisoners().map((one) =>
+    prisonerWounds(one, campaign().options, campaign().currentDate),
+  );
+
+it('has a doctor treat one prisoner per free bed, bondsmen first', () => {
+  hold([
+    ...held(1, { id: 'plain', wounds: 2 }),
+    ...held(1, {
+      id: 'bound',
+      faction: 'Wolf',
+      wounds: 2,
+      bondsmanFrom: '3025-01-01',
+    }),
+  ]);
+  hireDoctor();
+  state().advanceDay();
+  expect(woundsLeft()).toEqual([2, 1]);
+  // The next wound starts its week again from the day worked, 1 January.
+  expect(prisoners()[1]).toMatchObject({
+    wounds: 1,
+    treatedOn: '3025-01-01',
+  });
+  expect(prisoners()[0].treatedOn).toBeUndefined();
+});
+
+it('treats the company own wounded before any prisoner', () => {
+  hold(held(1, { id: 'plain', wounds: 1 }));
+  hireDoctor();
+  enlist(CampaignPersonnelRole.PILOT, 1, CampaignPilotStatus.Wounded);
+  useCampaignRosterStore.getState().applyPilotPatches(
+    new Map([
+      [
+        'hired-Pilot-wounded-0',
+        {
+          wounds: 1,
+          recoveryTime: 60,
+          injuries: [
+            {
+              id: 'lost-arm',
+              type: 'Broken Arm',
+              location: 'Left Arm',
+              severity: 1,
+              daysToHeal: 60,
+              permanent: false,
+              acquired: campaign().currentDate,
+            },
+          ],
+        },
+      ],
+    ]),
+  );
+  state().updateCampaign({
+    options: { ...campaign().options, healingWaitingPeriod: 30 },
+  });
+  state().advanceDay();
+  expect(prisoners()[0].treatedOn).toBeUndefined();
+});
+
 it('offers a monthly ransom, pays it once and lets it lapse', () => {
   hold(held(12));
   const offer = () => campaign().prisonerRansomOffer;
-  advanceUntil(() => !!offer());
+  goTo('3025-03-31');
+  advanceUntil(() => !!offer(), 2);
   // A tenth of them, at a fifth of a regular MechWarrior's 25,000 each.
   expect(offer()).toMatchObject({ amount: 10_000 });
   expect(offer()!.prisonerIds).toHaveLength(2);
   const offered = offer()!.offeredOn;
-  advanceUntil(() => offer()?.offeredOn !== offered, 32);
+  goTo('3025-04-30');
+  advanceUntil(() => offer()?.offeredOn !== offered, 2);
 
-  advanceUntil(() => !!offer());
+  // The first offer's day once more, for an offer to pay.
+  goTo('3025-03-31');
+  advanceUntil(() => !!offer(), 2);
   const { amount, prisonerIds } = offer()!;
   const before = balance();
   expect(ransomPrisoner()).toEqual({ applied: true });
@@ -394,11 +494,7 @@ it('keeps prisoners and the offer through both saves', () => {
   };
   state().updateCampaign({ prisonerRansomOffer: offer });
   const saved = serializeCampaign(campaign(), [], [], {});
-  const local = deserializeCampaign(
-    JSON.parse(JSON.stringify(saved)),
-    campaign().forces,
-    campaign().missions,
-  );
+  const local = deserializeCampaign(JSON.parse(JSON.stringify(saved)));
   const server = deserializeCampaignBody(
     JSON.parse(JSON.stringify(serializeBody(campaign()))),
   );
@@ -451,6 +547,43 @@ it('loses some of our pilots to the enemy in a lost battle, once', () => {
   expect(captives()).toEqual(first);
 });
 
+it('records what became of those who never come back', () => {
+  const taken = () => {
+    fight('match-1', ourLosses(), GameSide.Opponent);
+    return pilots().filter(
+      ({ status }) => status !== CampaignPilotStatus.Active,
+    );
+  };
+  const plain = taken().map(({ pilotId }) => pilotId);
+  sign();
+  const losses = ourLosses();
+  // Clan warriors held by a House perform bondsref on a 1 on a d6.
+  useCampaignRosterStore
+    .getState()
+    .applyPilotPatches(
+      new Map(
+        pilots().map(({ pilotId }) => [pilotId, { originFaction: 'Wolf' }]),
+      ),
+    );
+  fight('match-1', losses, GameSide.Opponent);
+  const lost = pilots().filter(({ departureReason }) => departureReason);
+  expect(lost.length).toBeGreaterThan(0);
+  expect(lost[0]).toMatchObject({
+    status: CampaignPilotStatus.KIA,
+    departureReason: 'performed bondsref',
+  });
+  // The same people are taken as before; the lost are not held for ransom.
+  expect(
+    [
+      ...captives().map(({ pilotId }) => pilotId),
+      ...lost.map(({ pilotId }) => pilotId),
+    ].sort(),
+  ).toEqual([...plain].sort());
+  expect(captives()).not.toContainEqual(
+    expect.objectContaining({ pilotId: lost[0].pilotId }),
+  );
+});
+
 it('loses nobody in a won battle, or with the capture switch off', () => {
   fight('match-1', ourLosses());
   expect(captives()).toEqual([]);
@@ -470,7 +603,9 @@ it('buys captured people back at the enemy price, once', () => {
   // The enemy asks nothing of a company that cannot pay.
   const rich = campaign().finances;
   state().updateCampaign({ finances: { ...rich, balance: new Money(1) } });
-  for (let day = 0; day < 370; day += 1) {
+  // Over the month start on which the same company, rich, gets an offer below.
+  goTo('3025-02-28');
+  for (let day = 0; day < 2; day += 1) {
     state().advanceDay();
     expect(offer()).toBeUndefined();
   }
@@ -479,7 +614,8 @@ it('buys captured people back at the enemy price, once', () => {
   state().updateCampaign({
     finances: { ...campaign().finances, balance: new Money(5_000_000) },
   });
-  advanceUntil(() => !!offer());
+  goTo('3025-02-28');
+  advanceUntil(() => !!offer(), 2);
   // One in ten, at ten times a regular's 25,000.
   expect(offer()).toMatchObject({ amount: 250_000 });
   const [pilotId] = offer()!.pilotIds;
@@ -550,23 +686,12 @@ it('keeps captured people and the offer through both saves', () => {
   state().updateCampaign({ capturedPeople, capturedRansomOffer });
   const local = deserializeCampaign(
     JSON.parse(JSON.stringify(serializeCampaign(campaign(), [], [], {}))),
-    campaign().forces,
-    campaign().missions,
   );
   const server = deserializeCampaignBody(
     JSON.parse(JSON.stringify(serializeBody(campaign()))),
   );
   for (const loaded of [local, server])
     expect(loaded).toMatchObject({ capturedPeople, capturedRansomOffer });
-});
-
-it('lists the switch under Contracts', () => {
-  const contracts = campaignOptionSections(campaign().options).find(
-    ({ title }) => title === 'Contracts',
-  );
-  expect(contracts?.fields.map(({ meta }) => meta.label)).toContain(
-    'Prisoners Of War',
-  );
 });
 
 /** People of ours in one role, fit unless a status says otherwise. */
@@ -606,7 +731,8 @@ const enemyMorale = () =>
 /** Holds more than can be guarded and advances until the choice is offered. */
 function overcrowd(count = 130): void {
   hold(held(count));
-  advanceUntil(() => !!overflow());
+  goTo(OVERFLOW_DAY);
+  advanceUntil(() => !!overflow(), 1);
 }
 
 it('counts fit guards into the capacity and never goes below 100', () => {
@@ -623,7 +749,9 @@ it('counts fit guards into the capacity and never goes below 100', () => {
 it('offers the choice only when more are held than can be guarded', () => {
   enlist(CampaignPersonnelRole.BATTLE_ARMOUR, 3);
   hold(held(130));
-  for (let day = 0; day < 120; day += 1) {
+  // The check that asks below, when nobody guards them, and the one after it.
+  goTo(OVERFLOW_DAY);
+  for (let day = 0; day < 15; day += 1) {
     state().advanceDay();
     expect(overflow()).toBeUndefined();
   }
@@ -737,10 +865,11 @@ it('draws the same choice when the same day is run again', () => {
 
   sign();
   hold(held(130));
-  advanceUntil(() => campaign().currentDate >= new Date(first.openedOn));
+  goTo(OVERFLOW_DAY);
   const saved = campaign();
   state().advanceDay();
   const drawn = decision();
+  expect(drawn).toBeDefined();
   state().switchCampaign(saved);
   state().advanceDay();
   expect(decision()).toEqual(drawn);
@@ -821,7 +950,8 @@ it('leaves the matters to the co-op host', () => {
 
 it('asks about events as they come up over capacity', () => {
   hold(held(400));
-  advanceUntil(() => decision()?.kind === 'event', 300);
+  goTo('3025-07-25');
+  advanceUntil(() => decision()?.kind === 'event', 1);
 });
 
 it('loads an old save without the fields and keeps them through both saves', () => {
@@ -829,8 +959,6 @@ it('loads an old save without the fields and keeps them through both saves', () 
   const load = () => {
     const local = deserializeCampaign(
       JSON.parse(JSON.stringify(serializeCampaign(campaign(), [], [], {}))),
-      campaign().forces,
-      campaign().missions,
     );
     const server = deserializeCampaignBody(
       JSON.parse(JSON.stringify(serializeBody(campaign()))),

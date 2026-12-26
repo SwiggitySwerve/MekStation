@@ -20,6 +20,19 @@ describe('WeightedTable', () => {
       expect(['rare', 'common']).toContain(result);
     });
 
+    it('should pick across weights that add up to less than 1', () => {
+      const table = new WeightedTable<string>();
+      table.add(1 / 1000, 'first');
+      table.add(1 / 1000, 'second');
+      table.add(1 / 2000, 'third');
+
+      expect([0, 0.5, 0.9].map((roll) => table.select(() => roll))).toEqual([
+        'first',
+        'second',
+        'third',
+      ]);
+    });
+
     it('should return null for empty table', () => {
       const table = new WeightedTable<string>();
       const rng = new SeededRandom(42);
@@ -195,34 +208,6 @@ describe('WeightedTable', () => {
   });
 
   describe('rollMod parameter', () => {
-    it('should apply positive rollMod to bias selection', () => {
-      const table = new WeightedTable<string>();
-      table.add(1, 'A');
-      table.add(1, 'B');
-      table.add(1, 'C');
-
-      const rng = new SeededRandom(42);
-      const randomFn = () => rng.next();
-
-      // Positive rollMod should bias toward later items
-      const result = table.select(randomFn, 0.5);
-      expect(['A', 'B', 'C']).toContain(result);
-    });
-
-    it('should apply negative rollMod to bias selection', () => {
-      const table = new WeightedTable<string>();
-      table.add(1, 'A');
-      table.add(1, 'B');
-      table.add(1, 'C');
-
-      const rng = new SeededRandom(42);
-      const randomFn = () => rng.next();
-
-      // Negative rollMod should bias toward earlier items
-      const result = table.select(randomFn, -0.5);
-      expect(['A', 'B', 'C']).toContain(result);
-    });
-
     it('should clamp rollMod to prevent out-of-bounds', () => {
       const table = new WeightedTable<string>();
       table.add(1, 'A');
@@ -237,71 +222,6 @@ describe('WeightedTable', () => {
 
       const result2 = table.select(randomFn, -10.0);
       expect(['A', 'B']).toContain(result2);
-    });
-  });
-
-  describe('type safety', () => {
-    it('should work with number types', () => {
-      const table = new WeightedTable<number>();
-      table.add(1, 100);
-      table.add(1, 200);
-
-      const rng = new SeededRandom(42);
-      const randomFn = () => rng.next();
-
-      const result = table.select(randomFn);
-      expect([100, 200]).toContain(result);
-    });
-
-    it('should work with object types', () => {
-      interface Item {
-        id: string;
-        value: number;
-      }
-
-      const table = new WeightedTable<Item>();
-      table.add(1, { id: 'item1', value: 10 });
-      table.add(1, { id: 'item2', value: 20 });
-
-      const rng = new SeededRandom(42);
-      const randomFn = () => rng.next();
-
-      const result = table.select(randomFn);
-      expect(result).not.toBeNull();
-      expect(result).toHaveProperty('id');
-      expect(result).toHaveProperty('value');
-    });
-  });
-
-  describe('integration with MekHQ pattern', () => {
-    it('should match MekHQ behavior for selection algorithm', () => {
-      // Replicate MekHQ test case
-      const table = new WeightedTable<string>();
-      table.add(2, 'Light');
-      table.add(3, 'Medium');
-      table.add(4, 'Heavy');
-      table.add(1, 'Assault');
-
-      const rng = new SeededRandom(12345);
-      const randomFn = () => rng.next();
-
-      // Should select based on cumulative weights: [0-2)=Light, [2-5)=Medium, [5-9)=Heavy, [9-10)=Assault
-      const result = table.select(randomFn);
-      expect(['Light', 'Medium', 'Heavy', 'Assault']).toContain(result);
-    });
-
-    it('should handle rollMod like MekHQ', () => {
-      const table = new WeightedTable<string>();
-      table.add(5, 'A');
-      table.add(5, 'B');
-
-      const rng = new SeededRandom(42);
-      const randomFn = () => rng.next();
-
-      // rollMod = 0.5 means add 50% of total (5) to roll
-      // This should bias selection
-      const result = table.select(randomFn, 0.5);
-      expect(['A', 'B']).toContain(result);
     });
   });
 });

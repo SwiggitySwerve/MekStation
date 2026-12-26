@@ -133,22 +133,6 @@ describe('ShareLinkRepository', () => {
 
       expect(mockDb.exec).toHaveBeenCalledTimes(1);
     });
-
-    it('should create required indexes', async () => {
-      await repository.initialize();
-
-      const execCalls = mockDb.exec.mock.calls as [[string]];
-      const execCall = execCalls[0][0];
-      expect(execCall).toContain(
-        'CREATE UNIQUE INDEX IF NOT EXISTS idx_vault_share_links_token',
-      );
-      expect(execCall).toContain(
-        'CREATE INDEX IF NOT EXISTS idx_vault_share_links_scope',
-      );
-      expect(execCall).toContain(
-        'CREATE INDEX IF NOT EXISTS idx_vault_share_links_active',
-      );
-    });
   });
 
   describe('create', () => {
@@ -225,20 +209,6 @@ describe('ShareLinkRepository', () => {
       expect(result.expiresAt).toBe(expiresAt);
       expect(result.maxUses).toBe(10);
       expect(result.label).toBe('Test Link');
-    });
-
-    it('should generate a unique token for each link', async () => {
-      const result1 = await repository.create('item', 'unit-1', null, {
-        level: 'read',
-      });
-      const result2 = await repository.create('item', 'unit-2', null, {
-        level: 'read',
-      });
-
-      // Both should have tokens (we can't test uniqueness with mocked crypto)
-      expect(result1.token).toBeDefined();
-      expect(result2.token).toBeDefined();
-      expect(result1.token.length).toBeGreaterThan(0);
     });
 
     it('should create an "all" scope share link', async () => {
@@ -337,42 +307,6 @@ describe('ShareLinkRepository', () => {
 
       expect(result).not.toBeNull();
       expect(result?.token).toBe('valid-token');
-    });
-  });
-
-  describe('getByItem', () => {
-    it('should return empty array when no links for item', async () => {
-      mockStatement.all.mockReturnValue([]);
-
-      const result = await repository.getByItem('item', 'unit-no-links');
-
-      expect(result).toEqual([]);
-      expect(mockDb.prepare).toHaveBeenCalledWith(
-        expect.stringContaining('WHERE scope_type = ? AND scope_id = ?'),
-      );
-      expect(mockStatement.all).toHaveBeenCalledWith('item', 'unit-no-links');
-    });
-
-    it('should return all links for an item', async () => {
-      const links = [
-        createMockStoredLink({ id: 'link-1', level: 'read' }),
-        createMockStoredLink({ id: 'link-2', level: 'write' }),
-      ];
-      mockStatement.all.mockReturnValue(links);
-
-      const result = await repository.getByItem('item', 'unit-123');
-
-      expect(result).toHaveLength(2);
-      expect(result[0].id).toBe('link-1');
-      expect(result[1].id).toBe('link-2');
-    });
-
-    it('should return links ordered by created_at DESC', async () => {
-      await repository.getByItem('item', 'unit-123');
-
-      expect(mockDb.prepare).toHaveBeenCalledWith(
-        expect.stringContaining('ORDER BY created_at DESC'),
-      );
     });
   });
 

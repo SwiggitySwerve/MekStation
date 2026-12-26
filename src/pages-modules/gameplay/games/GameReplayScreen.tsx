@@ -26,10 +26,12 @@ import {
 } from '@/components/audit/replay/GameReplayPage.states';
 import { useReplayBattleRules } from '@/components/audit/replay/replayBattleRules';
 import { useReplayCurrentLine } from '@/components/audit/replay/useReplayCurrentLine';
-import { useReplayDesignNames } from '@/components/audit/replay/useReplayDesignNames';
+import {
+  useNamedReplayMap,
+  useReplayDesignNames,
+} from '@/components/audit/replay/useReplayDesignNames';
 import {
   PLAYBACK_SPEEDS,
-  useHexMapStateFromEvents,
   useReplayMovementAnimations,
   useSharedReplayPlayer,
 } from '@/hooks/replay';
@@ -43,10 +45,6 @@ interface IReplaySummary {
   readonly count: number;
   readonly minTurn: number | undefined;
   readonly maxTurn: number | undefined;
-}
-
-function useReplaySummary(events: readonly IGameEvent[]): IReplaySummary {
-  return useMemo(() => summarizeEvents(events), [events]);
 }
 
 function summarizeEvents(events: readonly IGameEvent[]): IReplaySummary {
@@ -114,15 +112,15 @@ export function GameReplayScreen({
     events: directEvents,
     baseInterval: 1000,
   });
-  const hexMapState = useHexMapStateFromEvents(
-    namedEvents,
-    replay.currentSequence,
-  );
+  const hexMapState = useNamedReplayMap(namedEvents, replay.currentSequence);
   useReplayMovementAnimations(directEvents, replay.currentSequence, {
     mapId: 'replay',
   });
   const currentLine = useReplayCurrentLine(namedEvents, replay.currentIndex);
-  const uploadSummary = useReplaySummary(directEvents);
+  const uploadSummary = useMemo(
+    () => summarizeEvents(directEvents),
+    [directEvents],
+  );
   const battleRules = useReplayBattleRules(recording?.events ?? null);
   useReplayKeyboardBindings({
     replay,

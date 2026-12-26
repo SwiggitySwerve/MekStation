@@ -32,11 +32,7 @@ import {
   type FailedEquipmentProfile,
 } from '@/utils/validation/failedEquipment';
 
-import {
-  addRuleDiagnostic,
-  createEmptyRuleResult,
-  createRuleResult,
-} from '../ruleResults';
+import { addRuleDiagnostic, createRuleResult } from '../ruleResults';
 
 /**
  * Map runtime `UnitType` to the pinned MegaMek verifier profile (`TestEntity.java:137-163`).
@@ -69,9 +65,6 @@ function resolveFailedEquipmentProfile(
   return FAILED_EQUIPMENT_PROFILE_BY_UNIT_TYPE[unitType];
 }
 
-/**
- * VAL-UNIV-016: Failed Equipment Validation
- */
 export const FailedEquipmentValidation: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-016',
   name: 'Failed Equipment Validation',
@@ -91,21 +84,13 @@ export const FailedEquipmentValidation: IUnitValidationRuleDefinition = {
   validate(context: IUnitValidationContext): IUnitValidationRuleResult {
     const { unit } = context;
     const profile = resolveFailedEquipmentProfile(unit.unitType);
-    if (
-      !profile ||
-      !unit.failedEquipment ||
-      unit.failedEquipment.length === 0
-    ) {
-      return createEmptyRuleResult(this);
+    if (!profile || !unit.failedEquipment) {
+      return createRuleResult(this);
     }
 
     const unignored = filterUnignoredFailedEquipment(unit.failedEquipment, {
       profile,
     });
-    if (unignored.length === 0) {
-      return createEmptyRuleResult(this);
-    }
-
     const messages = failedEquipmentErrors(unignored, { profile });
     const errors: IUnitValidationError[] = [];
     for (const [i, name] of unignored.entries()) {
@@ -113,7 +98,7 @@ export const FailedEquipmentValidation: IUnitValidationRuleDefinition = {
         errors,
         this,
         UnitValidationSeverity.ERROR,
-        messages[i] ?? `Equipment that Failed to Load: ${name}`,
+        messages[i]!,
         {
           field: 'failedEquipment',
           actual: name,

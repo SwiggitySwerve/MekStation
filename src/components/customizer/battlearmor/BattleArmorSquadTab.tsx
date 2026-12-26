@@ -6,12 +6,14 @@
 
 import React, { useCallback } from 'react';
 
+import { Select } from '@/components/ui/Input';
 import {
   useBattleArmorStore,
   useBattleArmorStoreApi,
 } from '@/stores/useBattleArmorStore';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { IEquipmentItem } from '@/types/equipment';
+import { battleArmorBinShots } from '@/utils/construction/battlearmor/binShots';
 import { parseBattleArmorEquipmentLine } from '@/utils/construction/battlearmor/sourceEquipment';
 import { getBattleArmorMaxArmorPoints } from '@/utils/construction/battlearmor/weightClass';
 import { smallUnitEquipmentName } from '@/utils/construction/smallUnitEquipmentName';
@@ -29,7 +31,6 @@ import {
   MountedEquipmentCard,
   MountedEquipmentRow,
 } from '../shared/MountedEquipment';
-import { BattleArmorPipGrid } from './BattleArmorPipGrid';
 import { BattleArmorWeaponLimits } from './BattleArmorWeaponLimits';
 
 const LOCATION_OPTIONS: { value: BattleArmorLocation; label: string }[] = [
@@ -70,6 +71,7 @@ export function BattleArmorSquadTab({
   const updateEquipmentLocation = useBattleArmorStore(
     (s) => s.updateEquipmentLocation,
   );
+  const setEquipmentShots = useBattleArmorStore((s) => s.setEquipmentShots);
   const clearAllEquipment = useBattleArmorStore((s) => s.clearAllEquipment);
 
   const handleAddEquipment = useCallback(
@@ -158,6 +160,7 @@ export function BattleArmorSquadTab({
             parseBattleArmorEquipmentLine(item.name, 0).equipName,
             parseBattleArmorEquipmentLine(item.equipmentId, 0).equipName,
           );
+          const bin = battleArmorBinShots(item);
           return (
             <MountedEquipmentRow
               key={item.id}
@@ -174,12 +177,30 @@ export function BattleArmorSquadTab({
               }
               onRemove={() => removeEquipment(item.id)}
               readOnly={readOnly}
-            />
+            >
+              {bin && (
+                <div className="w-24 shrink-0">
+                  <Select
+                    variant="compact"
+                    aria-label={`Shots of ${name}`}
+                    value={bin.shots}
+                    onChange={(event) =>
+                      setEquipmentShots(item.id, Number(event.target.value))
+                    }
+                    disabled={readOnly}
+                  >
+                    {bin.choices.map((shots) => (
+                      <option key={shots} value={shots}>
+                        {shots === 1 ? '1 shot' : `${shots} shots`}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              )}
+            </MountedEquipmentRow>
           );
         })}
       </MountedEquipmentCard>
-
-      <BattleArmorPipGrid />
     </div>
   );
 }

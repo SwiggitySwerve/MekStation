@@ -8,6 +8,9 @@ import type { IExportDatabases } from '../services/local/dataExport';
 export const SERVER_READY_MARKER = 'MEKSTATION_LISTENER_READY';
 export const SERVER_READY_TIMEOUT_MS = 120_000;
 
+/** The server's memory limit, in the folder it is started from. */
+const SERVER_ENV_FILE = 'packages/server/src/lib/server/server.env';
+
 const MATCH_DB_FILE = 'multiplayer-matches.db';
 
 /** Folders in userData where an update kept the matches of an older version. */
@@ -27,6 +30,7 @@ interface IEmbeddedServerOptions {
 export class EmbeddedServer {
   private child: ChildProcess | null = null;
   private ready = false;
+  private finishing = false;
   private readonly onReady = new Set<() => void>();
 
   constructor(private readonly options: IEmbeddedServerOptions) {}
@@ -61,12 +65,35 @@ export class EmbeddedServer {
     });
   }
 
-  /** Terminates the server process tree. Idempotent. */
+  /**
+   * Lets the server answer and save what was begun, and resolves once it has
+   * left. It takes as long as it needs; stop() ends it meanwhile.
+   */
+  finish(): Promise<void> {
+    const { child } = this;
+    if (!child) return Promise.resolve();
+    return new Promise((resolve) => {
+      child.once('exit', () => resolve());
+      // One still starting holds nothing to save.
+      if (!this.ready) {
+        this.stop();
+        return;
+      }
+      this.finishing = true;
+      child.send('stop', (error) => error && killProcessTree(child));
+    });
+  }
+
+  /**
+   * Terminates the server process tree. Idempotent. One that was asked to
+   * finish and has not may hang, and then answers no signal but the last.
+   */
   stop(): void {
     const child = this.child;
     this.child = null;
     this.ready = false;
-    if (child) killProcessTree(child);
+    if (child) killProcessTree(child, this.finishing ? 'SIGKILL' : 'SIGTERM');
+    this.finishing = false;
   }
 
   /**
@@ -92,11 +119,19 @@ export class EmbeddedServer {
 
   private start(): ChildProcess {
     if (this.child) return this.child;
-    const child = spawn(process.execPath, [this.options.serverPath], {
-      cwd: this.options.cwd,
-      env: this.options.env,
-      windowsHide: true,
-    });
+    const child = spawn(
+      process.execPath,
+      [
+        `--env-file=${path.join(this.options.cwd, SERVER_ENV_FILE)}`,
+        this.options.serverPath,
+      ],
+      {
+        cwd: this.options.cwd,
+        env: this.options.env,
+        stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
+        windowsHide: true,
+      },
+    );
     this.child = child;
     this.ready = false;
 
@@ -126,7 +161,10 @@ export class EmbeddedServer {
   }
 }
 
-export function killProcessTree(child: ChildProcess): void {
+export function killProcessTree(
+  child: ChildProcess,
+  signal: NodeJS.Signals = 'SIGTERM',
+): void {
   if (child.exitCode !== null || child.signalCode !== null) return;
   if (process.platform === 'win32' && child.pid !== undefined) {
     // /T also ends anything the server spawned; kill() only ends the child.
@@ -135,7 +173,7 @@ export function killProcessTree(child: ChildProcess): void {
       windowsHide: true,
     });
   } else {
-    child.kill('SIGTERM');
+    child.kill(signal);
   }
 }
 
@@ -149,8 +187,17 @@ export function getEmbeddedServer(
   return embeddedServer;
 }
 
+export async function finishEmbeddedServer(): Promise<void> {
+  await embeddedServer?.finish();
+}
+
 export function stopEmbeddedServer(): void {
   embeddedServer?.stop();
+}
+
+/** True once the running server has bound its listener. */
+export function isEmbeddedServerReady(): boolean {
+  return Boolean(embeddedServer?.databases);
 }
 
 /** Every database an export needs, or null while the server is not running. */

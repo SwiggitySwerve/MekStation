@@ -1,5 +1,5 @@
 /**
- * Movement Intent slice (change `tactical-movement-intent-composer`, design D5).
+ * Movement Intent slice.
  *
  * Pure reducers over the stored `IMovementIntentState` (`items` + `lockedMode`)
  * plus derived selectors that total the composed ledger and project the
@@ -18,11 +18,14 @@
  * `movementIntent.composition` and are re-exported here.
  */
 
-import { getHeatMovementPenalty, STAND_UP_HEAT } from '@/constants/heat';
+import { getHeatMovementPenalty } from '@/constants/heat';
 import {
+  isProneTurnItem,
+  turnsWhileProne,
   composedJumpHexes,
   draftFacing,
   intentToMovementDeclaration,
+  moveWithOrder,
   isGearedDraft,
   plannedMovementDeclaration,
   selectLedgerTotalMpForMode,
@@ -50,6 +53,10 @@ import {
   oppositeFacing,
 } from '@/utils/gameplay/movement/backwardMove';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
+import {
+  getsUpForOrder,
+  standUpHeatCost,
+} from '@/utils/gameplay/movement/declaredHeat';
 import { resolveMovementCapabilityWithUnitLegProfile } from '@/utils/gameplay/movement/lateralShift';
 import {
   calculateAttackerMovementModifier,
@@ -66,21 +73,19 @@ import {
   resolveStandingPostureAccounting,
 } from '@/utils/gameplay/movement/standaloneStandUp';
 import { getEnvironmentalMaxMP } from '@/utils/gameplay/movement/validation';
-import { movementAttemptsStandUp } from '@/utils/gameplay/standUpRules';
 
 export {
   intentToMovementDeclaration,
+  moveWithOrder,
+  isProneTurnItem,
   isSameHexTurnItem,
   selectIntentWithoutSameHexTurn,
   selectLedgerTotalMp,
   selectLedgerTotalMpForMode,
   selectSameHexTurn,
+  turnsWhileProne,
   type IComposedMovementDeclaration,
 } from '@/lib/battle-session/planning/movementIntent.composition';
-
-// ---------------------------------------------------------------------------
-// Initial state
-// ---------------------------------------------------------------------------
 
 /** Empty composition: no intent items, no locked mode. */
 export const INITIAL_MOVEMENT_INTENT_STATE: IMovementIntentState = {
@@ -88,9 +93,13 @@ export const INITIAL_MOVEMENT_INTENT_STATE: IMovementIntentState = {
   lockedMode: null,
 };
 
-// ---------------------------------------------------------------------------
-// Reducers (pure)
-// ---------------------------------------------------------------------------
+function withoutProneTurn(
+  items: readonly IIntentItem[],
+): readonly IIntentItem[] {
+  return items.some(isProneTurnItem)
+    ? items.filter((item) => !isProneTurnItem(item))
+    : items;
+}
 
 /**
  * Append a Posture Action Intent Item with its rules-derived MP cost. The cost
@@ -103,7 +112,12 @@ export function addPostureActionReducer(
   mpCost: number,
 ): IMovementIntentState {
   const item: IIntentItem = { kind: 'posture', action, mpCost };
-  const items = withoutSameHexTurn(state.items);
+  // Turning while prone is a whole order: it replaces the rest of the draft,
+  // and any other posture replaces it.
+  const items =
+    action === 'TURN_PRONE'
+      ? []
+      : withoutProneTurn(withoutSameHexTurn(state.items));
   return {
     ...state,
     items: [...items, item],
@@ -132,7 +146,7 @@ export function removeIntentItemReducer(
  * Append a Waypoint to the (single) Locomotion Path Intent Item. When no
  * locomotion item exists yet, one is created with the leg's routed path;
  * otherwise the leg is appended to the existing item's legs. The leg carries
- * its rules-derived `mpCost` from the caller (waypoint routing engine, phase 2).
+ * its rules-derived `mpCost` from the caller (the waypoint routing engine).
  * `finalFacing` tracks the facing picked at the newest waypoint.
  */
 export function appendWaypointReducer(
@@ -140,7 +154,9 @@ export function appendWaypointReducer(
   leg: Extract<IIntentItem, { kind: 'locomotion' }>['legs'][number],
   finalFacing: Extract<IIntentItem, { kind: 'locomotion' }>['finalFacing'],
 ): IMovementIntentState {
-  const locomotionIndex = state.items.findIndex(
+  // A destination gets a prone unit up, so it replaces a drafted prone turn.
+  const planned = withoutProneTurn(state.items);
+  const locomotionIndex = planned.findIndex(
     (item) => item.kind === 'locomotion',
   );
   const geared = state.backward ? { ...leg, backward: true as const } : leg;
@@ -151,10 +167,10 @@ export function appendWaypointReducer(
       legs: [geared],
       finalFacing,
     };
-    return { ...state, items: [...state.items, item], lockedMode: null };
+    return { ...state, items: [...planned, item], lockedMode: null };
   }
 
-  const existing = state.items[locomotionIndex] as Extract<
+  const existing = planned[locomotionIndex] as Extract<
     IIntentItem,
     { kind: 'locomotion' }
   >;
@@ -163,7 +179,7 @@ export function appendWaypointReducer(
     legs: [...existing.legs, geared],
     finalFacing,
   };
-  const items = state.items.map((item, i) =>
+  const items = planned.map((item, i) =>
     i === locomotionIndex ? updated : item,
   );
   return { ...state, items, lockedMode: null };
@@ -296,10 +312,6 @@ export function lockInReducer(
   return { ...state, lockedMode: mode };
 }
 
-// ---------------------------------------------------------------------------
-// Derived selectors (pure)
-// ---------------------------------------------------------------------------
-
 /**
  * The candidate movement modes projected as Movement Budgets. Walk/Run/Jump
  * are the intent-first budgets; Jump is only offered when the unit has jump MP,
@@ -377,7 +389,8 @@ function buildBudgetOption(input: {
   readonly budgetMp: number;
   readonly ledgerMp: number;
   readonly jumpHexes: number;
-  readonly standsUp: boolean;
+  /** Heat of the try to get up this option starts with. */
+  readonly standingHeat: number;
   readonly movementHeatProfile: MovementHeatProfile | undefined;
   readonly partialWingJumpBonus: number | undefined;
   readonly atmosphere: IEnvironmentalConditions['atmosphere'] | undefined;
@@ -393,7 +406,7 @@ function buildBudgetOption(input: {
         movementHeatProfile,
         partialWingJumpBonus: input.partialWingJumpBonus,
         atmosphere: input.atmosphere,
-      }) + (input.standsUp ? STAND_UP_HEAT : 0),
+      }) + input.standingHeat,
     attackerToHitModifier: calculateAttackerMovementModifier(mode),
   };
 }
@@ -410,6 +423,7 @@ export function selectBudgetOptions(
   );
   const { environmentalConditions, resolvedUnit, hasJustStood } =
     resolveBudgetProjectionFacts(context);
+  const stayProne = turnsWhileProne(state);
   const standUpInLedger = hasStandUpPostureInLedger(state);
   const hasLocomotion = hasGroundMovementInIntent(state);
   // A Jump turns free and declares no hexes, so a drafted same-hex turn is a
@@ -433,11 +447,16 @@ export function selectBudgetOptions(
   const options: IBudgetOption[] = [];
   for (const mode of CANDIDATE_MODES) {
     if (goesBackward && !mayMoveBackward(capability, mode)) continue;
+    // A prone turn is a walk or a run.
+    if (stayProne && mode !== MovementType.Walk && mode !== MovementType.Run) {
+      continue;
+    }
     if (
       mode === MovementType.Sprint &&
       sprintBlockedReason(
         effectiveCapability,
         context.session?.config.optionalRules,
+        hasJustStood && !accountingUnit.prone,
       )
     ) {
       continue;
@@ -467,7 +486,9 @@ export function selectBudgetOptions(
       }
     }
     const implicitStandingCost =
-      !standUpInLedger && (accounting.stoodEarlierInPhase || hasLocomotion)
+      !stayProne &&
+      !standUpInLedger &&
+      (accounting.stoodEarlierInPhase || hasLocomotion)
         ? accounting.standingCost
         : 0;
     options.push(
@@ -479,9 +500,13 @@ export function selectBudgetOptions(
           implicitStandingCost +
           (resolvedUnit ? mpSpentBeforeFall(resolvedUnit) : 0),
         jumpHexes,
-        standsUp:
+        standingHeat:
+          !stayProne &&
+          resolvedUnit &&
           (standUpInLedger || hasLocomotion) &&
-          movementAttemptsStandUp(accountingUnit, mode),
+          getsUpForOrder(resolvedUnit, mode)
+            ? standUpHeatCost(resolvedUnit)
+            : 0,
         movementHeatProfile: context.movementHeatProfile,
         partialWingJumpBonus: effectiveCapability.partialWingJumpBonus,
         atmosphere: environmentalConditions?.atmosphere,
@@ -489,20 +514,6 @@ export function selectBudgetOptions(
     );
   }
   return options;
-}
-
-/**
- * The subset of `selectBudgetOptions` that affords the composed intent (Live
- * Intersection's affordable set). Drives the Budget Resolver and Forced-Mode
- * detection.
- */
-export function selectAffordableBudgets(
-  state: IMovementIntentState,
-  context: IBudgetProjectionContext,
-): readonly IBudgetOption[] {
-  return selectBudgetOptions(state, context).filter(
-    (budget) => budget.affordable,
-  );
 }
 
 /** Where the composed route is checked: the grid the map routes on. */
@@ -569,6 +580,7 @@ export function selectRouteCheckedBudgetOptions(
       path: declaration.path,
       backward: declaration.backward,
       backwardHexes: declaration.backwardHexes,
+      stayProne: declaration.stayProne,
       hasJustStood,
       environmentalConditions,
       optionalRules,
@@ -593,6 +605,7 @@ export function selectRouteCheckedBudgetOptions(
           movementType: declaration.movementType,
           to: declaration.destination,
           facing: declaration.facing,
+          stayProne: declaration.stayProne,
           validated: lockIn,
         })
       : { heatGenerated: lockIn.heatGenerated };

@@ -16,7 +16,6 @@ import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
 
 import { getEquipmentEntry } from '../equipmentBVResolver';
 import { buildFieldGun, resolveMountedFieldGunEntry } from './fieldGuns';
-import { getInfantryKitDivisor } from './infantryBVAdapter';
 import { parseInfantryMount } from './infantryMounts';
 import {
   hasTroopersAntiMekGear,
@@ -33,6 +32,7 @@ import {
   SPEC_SCUBA,
   specializationBitFor,
 } from './libraryMappingHelpers';
+import { getInfantryKitDivisor } from './nativeArmorKits';
 import { squadMotionTypeForMotive } from './platoonComposition';
 
 export const MISSING_INFANTRY_BEAST_REASON =
@@ -73,7 +73,7 @@ export function isScubaMotionDeclaration(motionType: string): boolean {
   return /\b(scuba|umu|inf_umu|submarine)\b/i.test(trimmed);
 }
 
-const normalizeFootToken = (raw: string): string =>
+export const normalizeFootToken = (raw: string): string =>
   raw.trim().toLowerCase() === 'foot' ? 'Leg' : raw.trim();
 
 export function hasExplicitInfantryCatalogFacts(

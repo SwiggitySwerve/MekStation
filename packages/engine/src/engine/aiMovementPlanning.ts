@@ -5,6 +5,7 @@ import type {
   IGameSession,
   IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type {
   Facing,
   IHexCoordinate,
@@ -12,6 +13,9 @@ import type {
   IMovementCapability,
 } from '@/types/gameplay/HexGridInterfaces';
 
+import { missionGoalFor } from '@/simulation/ai/AIMissionGoal';
+import { openingOf } from '@/simulation/ai/AIUnitProjection';
+import { boardAsPlanned } from '@/simulation/ai/AIWays';
 import { requestAIMovement, type IAIPlayer } from '@/simulation/ai/IAIPlayer';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { pendingAltitudeControlMovementCost } from '@/utils/gameplay/movement/altitudeControlAccounting';
@@ -47,6 +51,8 @@ import {
 } from '@/utils/gameplay/movement/validation';
 import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 
+import { sparedBy } from './aiHonor';
+import { followBattle, hexToSearch } from './aiSearch';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitBeTargeted } from './GameEngine.phaseGuards';
 
@@ -62,6 +68,23 @@ export interface IAIMovementTurn {
   readonly movementByUnit?: ReadonlyMap<string, IMovementCapability>;
 }
 
+const NO_WEAPONS: readonly IWeapon[] = [];
+
+/**
+ * The last view made of each enemy, and what it was made from. A battle asks
+ * for the same one many times over; a unit state is never changed in place, so
+ * a changed unit is a new object and gets a new view.
+ */
+const lastViews = new WeakMap<
+  IUnitGameState,
+  {
+    readonly weapons: readonly IWeapon[];
+    readonly gunnery: number;
+    readonly roster: IGameSession['units'];
+    readonly view: IAIUnitState;
+  }
+>();
+
 /**
  * The enemies of `side` still on the field that it can see. Under fog of war
  * this is what a player on that side sees on the map, so the computer never
@@ -76,6 +99,7 @@ export function visibleOpponents(
   known = viewerKnownSessionUnits(session, grid, side),
 ): IAIUnitState[] {
   const sides = new Map(session.units.map((unit) => [unit.id, unit.side]));
+  const opening = openingOf(session.units);
   return Object.values(known)
     .filter((unit) => {
       const unitSide = unit.side ?? sides.get(unit.id);
@@ -83,13 +107,24 @@ export function visibleOpponents(
         canUnitBeTargeted(unit) && unitSide !== undefined && unitSide !== side
       );
     })
-    .map((unit) =>
-      toAIUnitState(
-        unit,
-        weaponsByUnit.get(unit.id) ?? [],
-        gunneryByUnit.get(unit.id) ?? 4,
-      ),
-    );
+    .map((unit) => {
+      const weapons = weaponsByUnit.get(unit.id) ?? NO_WEAPONS;
+      const gunnery = unit.gunnery ?? gunneryByUnit.get(unit.id) ?? 4;
+      const last = lastViews.get(unit);
+      if (
+        last?.weapons === weapons &&
+        last.gunnery === gunnery &&
+        last.roster === session.units
+      ) {
+        return last.view;
+      }
+      const view = toAIUnitState(unit, weapons, gunnery, {
+        opening,
+        mission: session.currentState.mission,
+      });
+      lastViews.set(unit, { weapons, gunnery, roster: session.units, view });
+      return view;
+    });
 }
 
 export function chooseAIMovement(
@@ -105,16 +140,40 @@ export function chooseAIMovement(
     botPlayer,
     capability,
   } = input;
-  const aiUnit = toAIUnitState(
-    unit,
-    weaponsByUnit.get(unitId) ?? [],
-    gunneryByUnit.get(unitId) ?? 4,
-    { hasJustStood: hasPendingStandaloneStandUp(session, unitId) },
-  );
   const side =
     unit.side ?? session.units.find((entry) => entry.id === unitId)?.side;
   if (side === undefined) return null;
   const known = viewerKnownSessionUnits(session, input.grid, side);
+  const missionGoal = missionGoalFor(
+    session.currentState,
+    known,
+    unit,
+    session.config.mapRadius,
+  );
+  const spared = sparedBy(session, side);
+  const enemies = visibleOpponents(
+    session,
+    input.grid,
+    side,
+    weaponsByUnit,
+    gunneryByUnit,
+    known,
+  ).filter((enemy) => !spared.has(enemy.unitId));
+  const search = followBattle(session, unit);
+  const searchHex =
+    search && enemies.length === 0
+      ? hexToSearch(search, session, input.grid, side, unit, spared)
+      : undefined;
+  const aiUnit = {
+    ...toAIUnitState(
+      unit,
+      weaponsByUnit.get(unitId) ?? [],
+      unit.gunnery ?? gunneryByUnit.get(unitId) ?? 4,
+      { hasJustStood: hasPendingStandaloneStandUp(session, unitId) },
+    ),
+    ...(missionGoal ? { missionGoal } : {}),
+    ...(searchHex ? { searchHex } : {}),
+  };
   // A hidden unit must not show itself by the hexes it blocks either. The
   // move is still checked against the real board before it is committed.
   const grid =
@@ -132,20 +191,13 @@ export function chooseAIMovement(
     aiUnit,
     grid,
     capability,
-    visibleOpponents(
-      session,
-      input.grid,
-      side,
-      weaponsByUnit,
-      gunneryByUnit,
-      known,
-    ),
+    enemies,
     session.config,
   );
 }
 
 interface IAIMovementProposal {
-  readonly session: IGameSession;
+  readonly session: ICombatLog;
   readonly grid: IHexGrid;
   readonly unitId: string;
   readonly unit: IUnitGameState;
@@ -153,9 +205,13 @@ interface IAIMovementProposal {
   readonly capability: IMovementCapability;
 }
 
-/** The proposal as it is planned (see `backwardMove.ts`). */
-function plannedProposal(input: IAIMovementProposal): IAIMovementProposal {
-  const { capability, moveEvent, unit } = input;
+/** The proposal as it is planned (see `backwardMove.ts` and `AIWays.ts`). */
+function plannedProposal(proposal: IAIMovementProposal): IAIMovementProposal {
+  const { capability, moveEvent, unit } = proposal;
+  const input = {
+    ...proposal,
+    grid: boardAsPlanned(proposal.grid, unit.position, moveEvent.payload),
+  };
   if (!moveEvent.payload.backward) return input;
   const { backward: _, ...payload } = moveEvent.payload;
   return {

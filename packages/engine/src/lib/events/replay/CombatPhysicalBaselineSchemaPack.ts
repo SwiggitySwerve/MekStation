@@ -1,6 +1,5 @@
 /**
- * Combat physical, PSR, and ground-object baseline schema pack
- * (replay-safety PR 8).
+ * Combat physical, PSR, and ground-object baseline schema pack.
  *
  * Strict concrete v1 payload schemas for the ten discriminants the
  * schema-pack-inventory row (as amended 2026-08-21) assigns to this
@@ -15,19 +14,21 @@
  * (damage, location) pairs, displacement chains, and domino step-out
  * decisions validate from stored payload — no catalog, clock, or RNG
  * lookup (the contract test pins the import surface).
- *
- * Not wired to production replay until the task-11 composition proof.
  */
 
 import { z } from 'zod';
 
-import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
+import {
+  IMPROVISED_CLUB_TYPES,
+  PHYSICAL_ATTACK_LIMBS,
+} from '@/types/gameplay/GameSessionAttackEvents';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { Facing } from '@/types/gameplay/HexGridInterfaces';
 import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
+import { baselinePack } from './baselinePack';
 import { hexCoordinateSchema } from './CombatLifecycleSharedSchemas';
 import { representedGroundObjectStateSchema } from './CombatLifecycleSharedSchemas';
 
@@ -66,6 +67,9 @@ const physicalAttackTypeSchema = z.enum([
   'pheromone-gas',
   'swarm',
   'stop-swarm',
+  'frenzy',
+  'find-club',
+  'club',
   'hatchet',
   'sword',
   'mace',
@@ -156,7 +160,7 @@ const physicalAttackResolvedBase = z
     targetId: z.string(),
     attackType: physicalAttackTypeSchema,
     roll: finiteNumber,
-    // STORED FORM (replay-safety PR 18): an impossible physical
+    // STORED FORM: an impossible physical
     // resolves with toHitNumber: Infinity (JSON null), roll: 0, and
     // hit: false (physicalAttacks/resolution.ts). A null toHitNumber
     // with hit: true is corrupt and rejected below.
@@ -172,6 +176,16 @@ const physicalAttackResolvedBase = z
     automaticHit: z.boolean().optional(),
     automaticHitReason: z.string().optional(),
     selectedINarcPod: iNarcPodSelectionSchema.optional(),
+    chainWhipGrapple: z
+      .object({
+        attackerArm: z.enum(['left', 'right']),
+        targetArm: z.enum(['left', 'right']).optional(),
+        check: z.literal('hold').optional(),
+      })
+      .strict()
+      .optional(),
+    foundClub: z.enum(IMPROVISED_CLUB_TYPES).optional(),
+    clubLost: z.literal(true).optional(),
     rolls: z.array(finiteNumber).optional(),
   })
   .strict();
@@ -189,6 +203,7 @@ const psrResolvedDetails = {
   rolls: z.array(finiteNumber).optional(),
   reasonCode: psrTriggerSchema.optional(),
   outOfControl: z.boolean().optional(),
+  altitudeLost: finiteNumber.optional(),
 };
 
 const psrTriggeredDetails = {
@@ -199,6 +214,8 @@ const psrTriggeredDetails = {
   basePilotingSkill: finiteNumber.optional(),
   reasonCode: psrTriggerSchema.optional(),
   terrainLevel: finiteNumber.optional(),
+  noGround: z.literal(true).optional(),
+  actuatorLeg: z.string().optional(),
   fallDrop: z
     .object({
       height: finiteNumber.optional(),
@@ -336,10 +353,10 @@ const SWAMP_UNSTUCK_REVISED_EVENT_TYPES: ReadonlySet<GameEventType> =
   ]);
 
 function combatPhysicalSchemaId(eventType: GameEventType): string {
-  // `fallDrop` joined PSRTriggered the same way: optional, so older payloads
+  // `fallDrop`, then `actuatorLeg`, joined PSRTriggered the same way: optional, so older payloads
   // still parse, with a new id to retire older checkpoints.
   if (eventType === GameEventType.PSRTriggered)
-    return `combat.${eventType}.v1.swamp-unstuck-1.automatic-failure-1.fall-drop-1`;
+    return `combat.${eventType}.v1.swamp-unstuck-1.automatic-failure-1.fall-drop-1.actuator-leg-1`;
   if (eventType === GameEventType.PSRResolved)
     return `combat.${eventType}.v1.swamp-unstuck-1.automatic-failure-1`;
   return SWAMP_UNSTUCK_REVISED_EVENT_TYPES.has(eventType)
@@ -358,24 +375,4 @@ export const COMBAT_PHYSICAL_EVENT_TYPES: readonly GameEventType[] =
  * ready for composition into a `ReplaySchemaRegistry`.
  */
 export const COMBAT_PHYSICAL_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =
-  Object.freeze(
-    (
-      Object.entries(COMBAT_PHYSICAL_PAYLOAD_SCHEMAS) as readonly [
-        GameEventType,
-        z.ZodType,
-      ][]
-    ).map(([eventType, schema]) =>
-      Object.freeze({
-        eventType,
-        targetSchemaVersion: 1,
-        schemas: [
-          {
-            schemaVersion: 1,
-            schemaId: combatPhysicalSchemaId(eventType),
-            parse: (payload: unknown) => schema.parse(payload),
-          },
-        ],
-        transitions: [],
-      }),
-    ),
-  );
+  baselinePack(COMBAT_PHYSICAL_PAYLOAD_SCHEMAS, combatPhysicalSchemaId);

@@ -7,7 +7,6 @@ import type {
   ILateralStep,
   IMovementCapability,
   IMovementStep,
-  IStandUpStep,
   ITurnStep,
 } from '@/types/gameplay';
 
@@ -24,6 +23,7 @@ import {
   facingForHexTransition,
   groundTurnMpCost,
   shortestRotation,
+  turnsFreeIntoOnlyHex,
 } from './groundTurnPricing';
 import {
   resolveGroundTurnRules,
@@ -61,10 +61,9 @@ interface IDecomposeMovementInput {
   readonly backwardHexes?: readonly number[];
   readonly grid?: IHexGrid;
   readonly movementCapability?: IMovementCapability;
-  readonly startedProne?: boolean;
   readonly turnRules?: IGroundTurnRules;
   readonly startsAfterStanding?: boolean;
-  readonly movementContext?: IMovementCostContext;
+  readonly movementContext: IMovementCostContext;
 }
 
 interface IGroundDecompositionState {
@@ -162,18 +161,6 @@ function decomposeGroundMove(
   const path = input.path ?? [input.from, input.to];
   const state = createGroundState(input);
 
-  if (input.startedProne) {
-    const standUp: IStandUpStep = {
-      kind: 'standUp',
-      index: state.nextIndex++,
-      at: copyHex(input.from),
-      mpCost: 2,
-      psrTriggered: true,
-    };
-    state.steps.push(standUp);
-    state.turningMpCost += 2;
-  }
-
   const backwardHexes = new Set(input.backwardHexes);
   const lateral = backwardHexes.size
     ? null
@@ -208,36 +195,19 @@ function createGroundState(
     currentCoord: input.from,
     straightHexes: 0,
     turningMpCost: 0,
-    turnsAreFreeBeforeFirstHex:
-      input.startsAfterStanding ?? input.startedProne === true,
+    turnsAreFreeBeforeFirstHex: input.startsAfterStanding === true,
   };
-}
-
-/**
- * Delegates to the sole pure lateral-step eligibility and surcharge owner in
- * `lateralShift.ts` (`resolveSingleForwardLateralShiftSurcharge`).
- */
-export function lateralShiftMpSurcharge(
-  input: Omit<IDecomposeMovementInput, 'mpUsed' | 'grid' | 'startedProne'>,
-): LateralShiftSurcharge | null {
-  return resolveSingleForwardLateralShiftSurcharge(input);
-}
-
-function canDecomposeLateralStep(
-  input: Omit<IDecomposeMovementInput, 'mpUsed' | 'grid' | 'startedProne'>,
-): boolean {
-  return lateralShiftMpSurcharge(input) !== null;
 }
 
 /**
  * Single owner for subtracting pre-move reserves (standing / hull-down exit /
  * conversion / altitude control) from `mpUsed` before `decomposeMovementSteps`
  * compares against `lateralMovementCost`, strictly gated by
- * `canDecomposeLateralStep` so non-qualifying moves never collide with a
- * lateral price.
+ * `resolveSingleForwardLateralShiftSurcharge` so non-qualifying moves never
+ * collide with a lateral price.
  */
 export function resolveDecompositionMpUsedForLateralShift(
-  input: Omit<IDecomposeMovementInput, 'grid' | 'startedProne'> & {
+  input: Omit<IDecomposeMovementInput, 'grid'> & {
     readonly reservedCost?: number;
   },
 ): number {
@@ -249,7 +219,7 @@ export function resolveDecompositionMpUsedForLateralShift(
   ) {
     return input.mpUsed;
   }
-  return canDecomposeLateralStep(travelInput(input))
+  return resolveSingleForwardLateralShiftSurcharge(travelInput(input)) !== null
     ? Math.max(0, input.mpUsed - reservedCost)
     : input.mpUsed;
 }
@@ -258,7 +228,7 @@ function tryDecomposeLateralStep(
   input: IDecomposeMovementInput,
   state: IGroundDecompositionState,
 ): IMovementDecomposition | null {
-  const surcharge = lateralShiftMpSurcharge({
+  const surcharge = resolveSingleForwardLateralShiftSurcharge({
     ...input,
     turnRules: state.turnRules,
     startsAfterStanding: state.turnsAreFreeBeforeFirstHex,
@@ -313,9 +283,7 @@ function lateralMovementCost(
         input.movementCapability,
         input.movementContext,
       )
-    : (input.movementContext ?? {
-        declaredMovementType: input.movementType,
-      });
+    : input.movementContext;
   return calculateSingleForwardLateralShiftCost(
     {
       grid: input.grid,
@@ -355,6 +323,12 @@ function appendGroundTransition(
     return;
   }
 
+  if (
+    (input.path?.length ?? 2) === 2 &&
+    turnsFreeIntoOnlyHex(state.currentFacing, requiredFacing, state.turnRules)
+  ) {
+    state.turnsAreFreeBeforeFirstHex = true;
+  }
   appendTurnSteps(state, requiredFacing);
   appendForwardStep(state, input.grid, next, 1, direction);
   state.turnsAreFreeBeforeFirstHex = false;

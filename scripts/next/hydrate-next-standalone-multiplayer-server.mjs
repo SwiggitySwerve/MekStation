@@ -4,9 +4,13 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
-import { locateAll, SOURCE_ROOTS } from '../lib/package-roots.cjs';
 import { copyDirectory } from './copy-directory.mjs';
-import { isDeploymentFile, pruneDeploymentFiles } from './deployment-files.mjs';
+import {
+  imageSourceFiles,
+  isDeploymentFile,
+  pruneDeploymentFiles,
+} from './deployment-files.mjs';
+import { keepSavesOrExit } from './keep-saves.mjs';
 import {
   assertNativeBindingsLoad,
   NATIVE_CHECK_SKIP_ENV,
@@ -26,8 +30,6 @@ const {
 } = require('../../packages/server/src/lib/server/serverRuntimeBundles.js');
 
 const root = process.cwd();
-// `src`, and each package that exists yet.
-const sourceRoots = locateAll(root, 'src');
 const nextDir = path.join(root, '.next');
 const standaloneDir = path.join(nextDir, 'standalone');
 const generatedServerPath = path.join(standaloneDir, 'server.js');
@@ -35,7 +37,6 @@ const standaloneConfigPath = path.join(
   standaloneDir,
   'server.next-config.json',
 );
-const runtimeModuleDirs = runtimeLoaders;
 
 function rel(filePath) {
   return path.relative(root, filePath);
@@ -151,7 +152,7 @@ async function copyRuntimeLoaders(runtimePackages) {
   }
 }
 
-// public/ and the source roots are hard-linked: about 14,000 checkout files whose copying
+// public/ is hard-linked: thousands of checkout files whose copying
 // was most of this step. Nothing writes into the image, deleting it only drops
 // links, and Docker COPY, artifact uploads and electron-builder only read them. Git replaces files, so a checkout leaves the
 // image alone; an in-place edit after the build shows until the next build.
@@ -186,89 +187,6 @@ function copyRuntimeFile(relative, label) {
   assertExists(target, `standalone ${label}`);
 }
 
-// The image carries the server's sources and bundles them from that copy, so
-// every file a source root imports from outside them must ship with it (public/
-// is copied whole).
-// #2655's src import of scripts/equipment-catalog/capital-bv.json was missing and
-// the multiplayer runtime failed to load (2026-11-04 nightly). Static relative
-// imports only; test files are not runtime closure.
-const SOURCE_FILE = /\.(?:[cm]?[jt]sx?)$/;
-const TEST_FILE =
-  /(?:^|\/)__tests__\/|\.(?:test|spec)\.[cm]?[jt]sx?$|\.test-helpers\.[cm]?[jt]sx?$/;
-const RELATIVE_IMPORT =
-  /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|^\s*import\s+)['"](\.{1,2}\/[^'"]+)['"]/gm;
-const RESOLVE_SUFFIXES = ['', '.ts', '.tsx', '.js', '.mjs', '.cjs', '.json'];
-
-function posixRel(filePath) {
-  return rel(filePath).replaceAll(path.sep, '/');
-}
-
-function listSourceFiles(dir) {
-  return fs
-    .readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && SOURCE_FILE.test(entry.name))
-    .map((entry) => path.join(entry.parentPath ?? entry.path, entry.name));
-}
-
-function resolveRelativeImport(fromFile, specifier) {
-  const base = path.resolve(path.dirname(fromFile), specifier);
-  const candidates = [
-    ...RESOLVE_SUFFIXES.map((suffix) => base + suffix),
-    ...['index.ts', 'index.tsx', 'index.js'].map((name) =>
-      path.join(base, name),
-    ),
-  ];
-  return {
-    base,
-    file: candidates.find((candidate) =>
-      fs.statSync(candidate, { throwIfNoEntry: false })?.isFile(),
-    ),
-  };
-}
-
-function collectSourceClosure() {
-  const sourceDirs = sourceRoots.map((directory) => path.join(root, directory));
-  const shippedDirs = [...sourceDirs, path.join(root, 'public')];
-  const shipped = (file) =>
-    shippedDirs.some((directory) => !isPathOutside(directory, file));
-  const queue = sourceDirs
-    .flatMap(listSourceFiles)
-    .filter((file) => !TEST_FILE.test(posixRel(file)));
-  const outside = new Set();
-  while (queue.length > 0) {
-    const file = queue.pop();
-    for (const match of fs
-      .readFileSync(file, 'utf8')
-      .matchAll(RELATIVE_IMPORT)) {
-      const { base, file: target } = resolveRelativeImport(file, match[1]);
-      if (!target) {
-        if (!shipped(base))
-          throw new Error(
-            `${posixRel(file)} imports a missing file outside src: ${posixRel(base)}`,
-          );
-        continue;
-      }
-      if (shipped(target) || outside.has(target)) continue;
-      if (isPathOutside(root, target))
-        throw new Error(
-          `${posixRel(file)} imports outside the repository: ${target}`,
-        );
-      outside.add(target);
-      if (SOURCE_FILE.test(target)) queue.push(target);
-    }
-  }
-  return [...outside].sort();
-}
-
-function copySourceClosure(files) {
-  for (const source of files) {
-    const target = path.join(standaloneDir, path.relative(root, source));
-    assertSafeDestinationPath(standaloneDir, target, 'source closure file');
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.copyFileSync(source, target);
-  }
-}
-
 async function copyNextStaticAssets() {
   await copyDir(
     path.join(nextDir, 'static'),
@@ -281,6 +199,23 @@ async function copyNextStaticAssets() {
   );
 }
 
+// Next traces some TypeScript into the image, which nothing there can load. Any
+// other file it traced is one the app may read: it stays, and
+// package-contents.mjs reports it until it is listed in imageSourceFiles.
+function dropTracedTypeScript() {
+  for (const name of ['src', 'packages']) {
+    const directory = path.join(standaloneDir, name);
+    if (!fs.existsSync(directory)) continue;
+    for (const entry of fs.readdirSync(directory, {
+      recursive: true,
+      withFileTypes: true,
+    })) {
+      if (entry.isFile() && /\.[cm]?tsx?$/.test(entry.name))
+        fs.rmSync(path.join(entry.parentPath, entry.name));
+    }
+  }
+}
+
 function validateHydrationDestinations(runtimePackages = []) {
   assertSafeDestinationPath(root, standaloneDir, 'Next standalone output');
 
@@ -288,15 +223,15 @@ function validateHydrationDestinations(runtimePackages = []) {
     [standaloneConfigPath, 'standalone config'],
     [generatedServerPath, 'standalone server'],
     [path.join(standaloneDir, 'tsconfig.json'), 'standalone TypeScript config'],
-    ...sourceRoots.map((directory) => [
-      path.join(standaloneDir, directory),
-      'standalone source tree',
+    ...['src', 'packages', ...imageSourceFiles].map((source) => [
+      path.join(standaloneDir, source),
+      `server source ${source}`,
     ]),
     [
       path.join(standaloneDir, SERVER_RUNTIME_BUNDLE_DIR),
       'prebuilt server runtime',
     ],
-    ...runtimeModuleDirs.map((dirName) => [
+    ...runtimeLoaders.map((dirName) => [
       path.join(standaloneDir, 'node_modules', dirName),
       `runtime loader ${dirName}`,
     ]),
@@ -313,12 +248,12 @@ function validateHydrationDestinations(runtimePackages = []) {
   }
 
   const sourceTargetPairs = [
-    ...sourceRoots.map((directory) => [
-      path.join(root, directory),
-      path.join(standaloneDir, directory),
-      'standalone source tree',
+    ...imageSourceFiles.map((source) => [
+      path.join(root, source),
+      path.join(standaloneDir, source),
+      `server source ${source}`,
     ]),
-    ...runtimeModuleDirs.map((dirName) => [
+    ...runtimeLoaders.map((dirName) => [
       path.join(root, 'node_modules', dirName),
       path.join(standaloneDir, 'node_modules', dirName),
       `runtime loader ${dirName}`,
@@ -345,10 +280,10 @@ function validateHydrationDestinations(runtimePackages = []) {
 }
 
 async function main() {
-  if (nextDir === root || !nextDir.startsWith(`${root}${path.sep}`)) {
-    throw new Error('Next output directory escaped the repository root.');
-  }
   assertExists(standaloneDir, 'Next standalone output');
+  // Packing for the desktop app hydrates again a build somebody may have played
+  // in; pruneDeploymentFiles below removes saves from it.
+  keepSavesOrExit(root);
   assertExists(generatedServerPath, 'generated Next standalone server');
   assertExists(path.join(nextDir, 'static'), 'Next static assets');
   assertExists(path.join(root, 'server.js'), 'custom multiplayer server');
@@ -357,11 +292,10 @@ async function main() {
   assertExists(path.join(root, 'src'), 'source tree');
   assertExists(path.join(root, 'node_modules', 'ws'), 'WebSocket runtime');
   validateHydrationDestinations();
-  const sourceClosure = collectSourceClosure();
   const preflightSource = createPackageSourcePreflight(root);
   const runtimePackages = await collectRuntimePackages(
     root,
-    runtimeModuleDirs,
+    runtimeLoaders,
     preflightSource,
   );
   for (const file of runtimePackages.files) {
@@ -431,8 +365,8 @@ async function main() {
   }
 
   // Drop the previous bundles before the first image write: if hydration then
-  // fails, server.js warns and compiles the new src/ instead of silently
-  // loading bundles built from the old one.
+  // fails, server.js refuses to start instead of silently loading bundles
+  // built from older sources.
   const serverRuntimeDir = path.join(standaloneDir, SERVER_RUNTIME_BUNDLE_DIR);
   fs.rmSync(serverRuntimeDir, { recursive: true, force: true });
   const battleValues = storeBattleValues(root, standaloneDir);
@@ -447,22 +381,9 @@ async function main() {
     path.join(root, 'tsconfig.json'),
     path.join(standaloneDir, 'tsconfig.json'),
   );
-  // A package this checkout does not have must not survive from an older image.
-  for (const directory of SOURCE_ROOTS) {
-    if (sourceRoots.includes(directory)) {
-      await copyDir(
-        path.join(root, directory),
-        path.join(standaloneDir, directory),
-        'standalone source tree',
-        linkCheckoutFiles,
-      );
-    } else {
-      const stale = path.join(standaloneDir, directory);
-      assertSafeDestinationPath(standaloneDir, stale, 'stale source tree');
-      fs.rmSync(stale, { recursive: true, force: true });
-    }
-  }
-  copySourceClosure(sourceClosure);
+  dropTracedTypeScript();
+  for (const source of imageSourceFiles)
+    copyRuntimeFile(source, `server source ${source}`);
   await copyRuntimeLoaders(runtimePackages.directories);
   for (const source of runtimePackages.files) {
     copyRuntimeFile(
@@ -505,11 +426,12 @@ async function main() {
   }
   await copyPublicAssets();
   await copyNextStaticAssets();
-  // server.js loads these: the image has no TypeScript loader. They
-  // build from the image's own src/ copy, so their source maps name it.
+  // server.js loads these: the image has no TypeScript loader.
   let serverRuntime;
   try {
-    serverRuntime = await bundleServerRuntime(standaloneDir, standaloneDir);
+    serverRuntime = await bundleServerRuntime(root, standaloneDir, {
+      mapsNameImage: true,
+    });
     assertBundlePackagesDiscovered(
       serverRuntime.externals,
       runtimePackages.requests,
@@ -567,14 +489,11 @@ async function main() {
         ok: true,
         hydratedStandaloneServer: rel(generatedServerPath),
         nextConfig: rel(standaloneConfigPath),
-        runtimeLoaders: runtimeModuleDirs,
+        runtimeLoaders,
         runtimePackages: runtimePackages.directories.map(rel),
         publicAssets: rel(path.join(standaloneDir, 'public')),
         nextStaticAssets: rel(path.join(standaloneDir, '.next', 'static')),
-        sourceTrees: sourceRoots.map((directory) =>
-          rel(path.join(standaloneDir, directory)),
-        ),
-        sourceClosure: sourceClosure.map(posixRel),
+        imageSourceFiles,
         serverRuntime: serverRuntime.files.map(rel),
       },
       null,

@@ -11,13 +11,12 @@ import {
 } from '@/types/campaign/AssignedDesign';
 import {
   isSkirmishFamily,
-  familyBattleRefusal,
+  familyCampaignRefusal,
 } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 
 /**
- * What the campaign's stored assignment says about one roster instance
- * (preserve-design-and-campaign-unit-identity task 1.2.2).
+ * What the campaign's stored assignment says about one roster instance.
  *
  * - `bound`: a stored copy the combat parsers accept; it stands in for a
  *   catalog entry the library or catalog no longer lists.
@@ -84,7 +83,7 @@ export function verifyAssignedCombatDesign(
       message: 'The stored design identity does not match the roster.',
     };
   const { family } = parseUnitReference(unitRef);
-  const refusal = familyBattleRefusal('This unit', family);
+  const refusal = familyCampaignRefusal('This unit', family);
   if (refusal) return { kind: 'refused', message: refusal };
   if (!isSkirmishFamily(family))
     return {

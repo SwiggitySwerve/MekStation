@@ -24,7 +24,7 @@ import {
  * save, or a rollback of the day, they are marked unsaved
  * (`markUnsavedPilotAwards`), so a list load keeps them.
  *
- * Council #2 ruling: vault is the single source of truth for awards. We
+ * The vault is the single source of truth for awards. We
  * write directly to the vault via `setState` (mirrors the pattern
  * used by `useCampaignRosterStore.applyPilotPatches`) so the change is
  * observable synchronously by selectors and tests.
@@ -51,6 +51,7 @@ function writeAwardGrants(
   campaign: ICampaign,
   grantEvents: IAwardGrantEvent[],
   stores: ICampaignDayStores,
+  matchId?: string,
 ): readonly string[] {
   if (grantEvents.length === 0) return [];
 
@@ -59,7 +60,12 @@ function writeAwardGrants(
   const now = new Date().toISOString();
   const granted: string[] = [];
   stores.vault.setState((state) => {
-    const updated = stackAwardGrants(state.pilots, campaign.id, grantEvents);
+    const updated = stackAwardGrants(
+      state.pilots,
+      campaign.id,
+      grantEvents,
+      matchId,
+    );
     return {
       pilots: state.pilots.map((p) => {
         const awards = updated.get(p.id);
@@ -141,18 +147,20 @@ export interface IAwardGrantResult {
  * are saved once the day stands (persistDayAwardGrants reads the
  * `award_granted` events); a grant outside the pipeline is saved by its
  * caller (applyPostBattle) with `persistPilotAwards(pilotIds)`.
- * `participantPilotIds` limits it to a battle's pilots (processAutoAwards).
+ * `participantPilotIds` limits it to a battle's pilots (processAutoAwards)
+ * and `matchId` names that battle on the award.
  */
 export function grantAutoAwards(
   campaign: ICampaign,
   trigger: AutoAwardTrigger,
   stores: ICampaignDayStores,
   participantPilotIds?: readonly string[],
+  matchId?: string,
 ): IAwardGrantResult {
   const grantEvents = processAutoAwards(campaign, trigger, stores, {
     participantPilotIds,
   });
-  const pilotIds = writeAwardGrants(campaign, grantEvents, stores);
+  const pilotIds = writeAwardGrants(campaign, grantEvents, stores, matchId);
   const names = new Map(
     stores.roster
       .getState()

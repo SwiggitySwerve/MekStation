@@ -7,9 +7,9 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { useEquipmentStore } from '@/stores/useEquipmentStore';
 import { filterEquipment } from '@/stores/useEquipmentStore.filters';
+import { isAvailableInYear } from '@/types/core/ITemporalEntity';
 import { TechBase } from '@/types/enums';
 import { EquipmentCategory } from '@/types/equipment';
-import { isAvailableInYear } from '@/utils/temporal/availabilityUtils';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -32,8 +32,8 @@ it.each([
   ['er-large-laser', probeIntroduction('er-large-laser'), 2950, 3037],
   ['gauss-rifle', probeIntroduction('gauss-rifle'), 2865, 3040],
   ['uac-5', probeIntroduction('uac-5'), 2915, 3035],
-  ['artemisiv', 2598, 2855, 3035],
-  ['case', 2476, 2840, 3036],
+  ['artemisiv', 2592, 2855, 3035],
+  ['case', 2452, 2840, 3036],
   ['double-heat-sink', 2567, 2865, 3040],
   ['er-ppc', probeIntroduction('er-ppc'), 2860, 3037],
 ] as const)(
@@ -174,14 +174,13 @@ it('preserves source dates and excludes extinct PPCs in all live catalog filters
     reintroductionYear: 3080,
   });
   for (const year of [2860, 3028, 3036]) {
-    expect(lookup.getByEra(year).map((item) => item.id)).not.toContain(
-      'er-ppc',
-    );
     expect(lookup.query({ year }).map((item) => item.id)).not.toContain(
       'er-ppc',
     );
   }
-  expect(lookup.getByEra(3037).map((item) => item.id)).toContain('er-ppc');
+  expect(lookup.query({ year: 3037 }).map((item) => item.id)).toContain(
+    'er-ppc',
+  );
   const store = useEquipmentStore.getState();
   store.setEquipment(lookup.getAllEquipment());
   store.setUnitContext(3028, TechBase.INNER_SPHERE, []);

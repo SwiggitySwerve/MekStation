@@ -1,6 +1,6 @@
 /**
  * A lobby that never started is removed a week after its last change. A match
- * that was played, is being played, or may belong to something else is kept.
+ * that was played, is being played, or belongs to a co-op campaign is kept.
  */
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
@@ -12,11 +12,12 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 
-import { DurableMatchStore, STALE_LOBBY_AGE_MS } from '../DurableMatchStore';
+import { DurableMatchStore } from '../DurableMatchStore';
 import {
   _resetDefaultMatchStore,
   _setDefaultMatchStoreForTests,
 } from '../getDefaultMatchStore';
+import { STALE_LOBBY_AGE_MS } from '../matchDatabaseFile';
 import {
   _resetMatchHostRegistry,
   bootstrapMultiplayerServer,
@@ -116,15 +117,26 @@ describe('removeStaleLobbies', () => {
       'a co-op mission',
       { coopMission: { campaignId: 'c' } as IMatchMeta['coopMission'] },
     ],
-    [
-      'a lobby for an encounter',
-      { config: { mapRadius: 8, turnLimit: 20, encounterId: 'e' } },
-    ],
   ])('keeps %s', async (_name, over) => {
     await store.createMatch(meta('kept', over));
     expect(store.removeStaleLobbies(NOW)).toBe(0);
     expect(store.size()).toBe(1);
   });
+
+  // Nothing refers back to such a lobby: the hosted encounter link takes only
+  // an active co-op mission.
+  it.each(['encounterId', 'contractId', 'scenarioId'])(
+    'removes a lobby that names an %s',
+    async (key) => {
+      await store.createMatch(
+        meta('named', {
+          config: { mapRadius: 8, turnLimit: 20, [key]: 'x' },
+        }),
+      );
+      expect(store.removeStaleLobbies(NOW)).toBe(1);
+      expect(store.size()).toBe(0);
+    },
+  );
 
   it('keeps a finished match', async () => {
     await store.createMatch(meta('done', { status: 'active' }));

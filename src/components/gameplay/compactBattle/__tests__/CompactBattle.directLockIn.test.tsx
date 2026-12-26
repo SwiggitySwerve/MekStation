@@ -80,6 +80,8 @@ function play(withRoute = false) {
   const base = createDemoSession();
   const session = {
     ...base,
+    // Units stand two hexes out; a radius 3 board still surrounds them.
+    config: { ...base.config, mapRadius: 3 },
     currentState: {
       ...base.currentState,
       phase: GamePhase.Movement,
@@ -185,7 +187,6 @@ describe('Phone movement draft: direct Lock In', () => {
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label')),
     ).toEqual(['Battle menu', 'Map', 'Terrain', 'Targeting']);
-    expect(tools.queryByRole('button', { name: 'Event log' })).toBeNull();
     for (const id of [
       'zoom-in-btn',
       'zoom-out-btn',
@@ -317,7 +318,7 @@ describe('Phone movement draft: direct Lock In', () => {
     expect(more).toHaveAttribute('aria-expanded', 'true');
     expect(ledger).not.toBeVisible();
     expect(posture).not.toBeVisible();
-    const cost = within(panel()).getByRole('button', { name: 'Movement cost' });
+    const cost = within(panel()).getByRole('button', { name: 'Movement Cost' });
     const stances = within(panel()).getByRole('button', { name: 'Posture' });
     await userEvent.click(cost);
     expect(cost).toHaveAttribute('aria-expanded', 'true');

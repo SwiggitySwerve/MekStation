@@ -3,15 +3,18 @@ import type { IGameSession, IGameUnit } from '@/types/gameplay';
 import { GamePhase } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
+import { spheroidGunBlockedReason } from './aerospace/spheroidGuns';
 import { amsAsWeaponBlockedReason } from './amsEligibility';
+import { artilleryAsGunBlockedReason } from './artillery/artilleryWeapons';
 import {
+  declaredAttacksForTurn,
   evaluateAttackDeclaration,
   declaredWeaponIdsForTurn,
   getLiveWeaponLegality,
   indirectTrajectoryBlockedReason,
+  weaponTargetBlockedReason,
 } from './attackLegality';
 import { sessionAttackLineOfSight } from './combatProjection.los';
-import { tagTargetBlockedReason } from './designatorMarkers';
 import {
   assertActiveUnit,
   isActivationComplete,
@@ -33,12 +36,8 @@ import {
   appendIndirectFireEvents,
   createDeclaredAttackEvent,
 } from './gameSessionCore.attackEvents';
-import {
-  buildDeclaredAttackToHit,
-  normalizeIndirectFireResolution,
-} from './gameSessionCore.attackToHit';
+import { buildDeclaredAttackToHit } from './gameSessionCore.attackToHit';
 import { appendEvent } from './gameSessionEvents';
-import { proneFireBlockedReason } from './proneFire';
 import { isProtoMechSensorUnit } from './protomech/sensorRestrictions';
 import {
   bestRangeBracket,
@@ -46,8 +45,10 @@ import {
   weaponRangeProfile,
 } from './range';
 import { recordedSessionGrid } from './sessionTerrain';
+import { taserSplitFireReason } from './tasers';
 import { isDropShipUnit } from './unitFootprint';
 import { sessionCombatState } from './unitRosterTypes';
+import { volleyFireBlockedReason } from './volleyFire';
 import { weaponAttackDistance } from './weaponAttackDistance';
 import { weaponsAtAttackRange } from './weaponAttackRange';
 
@@ -114,6 +115,7 @@ function getAttackParticipants(
   if (!targetUnit) throw new Error(`Target unit ${targetId} not found`);
   const invalid = evaluateAttackDeclaration({
     session,
+    volleyTargetIds: context.volleyTargetIds,
     attackerId,
     targetId,
     weaponIds,
@@ -141,10 +143,9 @@ function getAttackParticipants(
     roster: context.attackerRoster ?? context.weapons,
   };
   for (const weapon of context.weapons) {
-    const amsReason = amsAsWeaponBlockedReason(
-      weapon.weaponId,
-      weapon.weaponName,
-    );
+    const amsReason =
+      amsAsWeaponBlockedReason(weapon.weaponId, weapon.weaponName) ??
+      artilleryAsGunBlockedReason(weapon.weaponId, weapon.weaponName);
     if (amsReason)
       return appendAttackInvalid(
         session,
@@ -154,7 +155,14 @@ function getAttackParticipants(
         amsReason,
         weapon.weaponId,
       );
-    const prone = proneFireBlockedReason(attackerUnit, weapon, proneFire);
+    const prone =
+      volleyFireBlockedReason(attackerUnit, weapon, proneFire) ??
+      taserSplitFireReason(
+        [...declaredAttacksForTurn(session, attackerId)],
+        targetId,
+        weapon,
+      ) ??
+      spheroidGunBlockedReason(attackerUnit, targetUnit, weapon);
     if (prone)
       return appendAttackInvalid(
         session,
@@ -192,7 +200,7 @@ export const declareAttack: DeclareAttack = (...args) => {
     weapons,
     range,
     rangeBracket,
-    indirectFireResolutionInput,
+    indirectFireResolution,
     targetHex,
     targetPartialCover = false,
     interveningTerrainEffects = [],
@@ -201,6 +209,7 @@ export const declareAttack: DeclareAttack = (...args) => {
     selectedAMSWeaponMounts,
     attackerRoster,
     grid,
+    volleyTargetIds,
   ] = args;
   let context: IDeclareAttackContext = {
     grid,
@@ -210,7 +219,7 @@ export const declareAttack: DeclareAttack = (...args) => {
     weapons,
     range,
     rangeBracket,
-    indirectFireResolutionInput,
+    indirectFireResolution,
     targetHex,
     targetPartialCover,
     interveningTerrainEffects,
@@ -218,6 +227,7 @@ export const declareAttack: DeclareAttack = (...args) => {
     selectedAMSWeaponIds,
     selectedAMSWeaponMounts,
     attackerRoster,
+    volleyTargetIds,
   };
 
   assertWeaponAttackPhase(session);
@@ -247,9 +257,6 @@ export const declareAttack: DeclareAttack = (...args) => {
       );
       if (invalid) return invalid;
     }
-    const indirect = normalizeIndirectFireResolution(
-      indirectFireResolutionInput,
-    );
     const { weaponsInRange, rangeBlockedReason } = weaponsAtAttackRange(
       session,
       attackerUnit,
@@ -258,7 +265,7 @@ export const declareAttack: DeclareAttack = (...args) => {
       grid,
       distance,
       weapons,
-      indirect?.permitted && indirect.isIndirect,
+      indirectFireResolution?.permitted && indirectFireResolution.isIndirect,
     );
     if (!weaponsInRange.length)
       return appendAttackInvalid(
@@ -286,7 +293,7 @@ export const declareAttack: DeclareAttack = (...args) => {
     context.weapons.some(
       (weapon) =>
         weapon.mode === 'Indirect' ||
-        tagTargetBlockedReason(targetUnit, weapon) !== undefined,
+        weaponTargetBlockedReason(targetUnit, weapon) !== undefined,
     )
   ) {
     const board = grid ?? recordedSessionGrid(session);

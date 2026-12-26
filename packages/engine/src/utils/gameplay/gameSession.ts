@@ -4,14 +4,10 @@ export {
   startGame,
   endGame,
   appendEvent,
-  getEventsForTurn,
-  getEventsForPhase,
-  getNextPhase,
   advancePhase,
   canAdvancePhase,
   getPhaseActivationOrder,
   getActivePhaseUnitId,
-  roll2d6,
   rollInitiative,
   declareMovement,
   lockMovement,
@@ -69,12 +65,9 @@ export {
   declarePhysicalAttack,
   resolveAllPhysicalAttacks,
   type IPhysicalAttackContext,
+  type IPhysicalAttackOrderContext,
 } from './gameSessionPhysical';
 
-export {
-  replayToSequence,
-  replayToTurn,
-  generateGameLog,
-} from './gameSessionReplay';
+export { replayToSequence } from './gameSessionReplay';
 
 export type { DiceRoller } from './diceTypes';

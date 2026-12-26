@@ -19,9 +19,7 @@ import {
   digestReplayCheckpointState,
   evaluateReplayCheckpointCompatibility,
   evaluateReplayTailContinuity,
-  selectReplayRecoveryBase,
 } from '../ReplayCheckpointCompatibility';
-import { ReplaySchemaRegistry } from '../ReplaySchemaRegistry';
 
 const baseMetadata = () =>
   createReplayCheckpointMetadata({
@@ -42,46 +40,6 @@ const baseExpectation = () => ({
   projectorId: 'campaign.projector',
   projectorVersion: 3,
 });
-
-/** A tiny single-event registry whose identities we can vary. */
-const registryWith = (options: {
-  schemaId: string;
-  withV2Transition?: boolean;
-}): ReplaySchemaRegistry =>
-  new ReplaySchemaRegistry({
-    events: [
-      {
-        eventType: 'probe_event',
-        targetSchemaVersion: options.withV2Transition ? 2 : 1,
-        schemas: [
-          {
-            schemaVersion: 1,
-            schemaId: options.schemaId,
-            parse: (payload: unknown) => payload,
-          },
-          ...(options.withV2Transition
-            ? [
-                {
-                  schemaVersion: 2,
-                  schemaId: `${options.schemaId}.v2`,
-                  parse: (payload: unknown) => payload,
-                },
-              ]
-            : []),
-        ],
-        transitions: options.withV2Transition
-          ? [
-              {
-                fromVersion: 1,
-                toVersion: 2,
-                transitionId: 'probe.v1-to-v2',
-                upcast: (payload: unknown) => payload,
-              },
-            ]
-          : [],
-      },
-    ],
-  });
 
 describe('checkpoint compatibility core', () => {
   it('validates and freezes checkpoint metadata', () => {
@@ -195,158 +153,6 @@ describe('checkpoint compatibility core', () => {
       expectedRevision: 42,
       foundRevision: 41,
     });
-  });
-
-  it('recovery-base selection picks the newest compatible checkpoint', () => {
-    const older = createReplayCheckpointMetadata({
-      ...baseMetadata(),
-      revision: 20,
-      sourceTailDigest: 'tail-digest-20',
-      stateDigest: 'state-digest-20',
-    });
-    const stale = createReplayCheckpointMetadata({
-      ...baseMetadata(),
-      revision: 60,
-      schemaPipelineFingerprint: 'fp-stale',
-    });
-    const decision = selectReplayRecoveryBase(
-      [older, stale, baseMetadata()],
-      baseExpectation(),
-    );
-    expect(decision.kind).toBe('checkpoint');
-    if (decision.kind === 'checkpoint') {
-      expect(decision.checkpoint.revision).toBe(41);
-      expect(decision.digestsVerified).toBe(false);
-    }
-  });
-
-  it('excludes checkpoints past the requested head via throughRevision', () => {
-    const ahead = createReplayCheckpointMetadata({
-      ...baseMetadata(),
-      revision: 90,
-    });
-    const decision = selectReplayRecoveryBase(
-      [ahead, baseMetadata()],
-      baseExpectation(),
-      50,
-    );
-    expect(decision.kind).toBe('checkpoint');
-    if (decision.kind === 'checkpoint')
-      expect(decision.checkpoint.revision).toBe(41);
-    expect(selectReplayRecoveryBase([ahead], baseExpectation(), 50)).toEqual({
-      kind: 'full-replay',
-    });
-  });
-
-  it('falls back to full replay when no checkpoint is compatible', () => {
-    const stale = createReplayCheckpointMetadata({
-      ...baseMetadata(),
-      schemaPipelineFingerprint: 'fp-stale',
-    });
-    expect(selectReplayRecoveryBase([stale], baseExpectation())).toEqual({
-      kind: 'full-replay',
-    });
-    expect(selectReplayRecoveryBase([], baseExpectation())).toEqual({
-      kind: 'full-replay',
-    });
-  });
-
-  it('a target-schema change invalidates the checkpoint with the projector unchanged', () => {
-    const history = [{ eventType: 'probe_event', schemaVersion: 1 }];
-    const currentFingerprint = registryWith({
-      schemaId: 'probe.v1',
-    }).fingerprintPipeline(history);
-    const changedFingerprint = registryWith({
-      schemaId: 'probe.v1-rewritten',
-    }).fingerprintPipeline(history);
-    expect(changedFingerprint).not.toBe(currentFingerprint);
-
-    const checkpoint = createReplayCheckpointMetadata({
-      ...baseMetadata(),
-      schemaPipelineFingerprint: currentFingerprint,
-    });
-    const verdict = evaluateReplayCheckpointCompatibility(checkpoint, {
-      ...baseExpectation(),
-      schemaPipelineFingerprint: changedFingerprint,
-    });
-    expect(verdict.compatible).toBe(false);
-    if (!verdict.compatible)
-      expect(verdict.mismatches).toEqual(['schemaPipelineFingerprint']);
-  });
-
-  it('an added upcaster invalidates the checkpoint with the projector unchanged', () => {
-    const history = [{ eventType: 'probe_event', schemaVersion: 1 }];
-    const withoutTransition = registryWith({
-      schemaId: 'probe.v1',
-    }).fingerprintPipeline(history);
-    const withTransition = registryWith({
-      schemaId: 'probe.v1',
-      withV2Transition: true,
-    }).fingerprintPipeline(history);
-    expect(withTransition).not.toBe(withoutTransition);
-
-    const checkpoint = createReplayCheckpointMetadata({
-      ...baseMetadata(),
-      schemaPipelineFingerprint: withoutTransition,
-    });
-    const verdict = evaluateReplayCheckpointCompatibility(checkpoint, {
-      ...baseExpectation(),
-      schemaPipelineFingerprint: withTransition,
-    });
-    expect(verdict.compatible).toBe(false);
-    if (!verdict.compatible)
-      expect(verdict.mismatches).toEqual(['schemaPipelineFingerprint']);
-  });
-
-  it('a transition-identity-only change invalidates the checkpoint', () => {
-    const history = [{ eventType: 'probe_event', schemaVersion: 1 }];
-    const transitionRegistry = (transitionId: string): ReplaySchemaRegistry =>
-      new ReplaySchemaRegistry({
-        events: [
-          {
-            eventType: 'probe_event',
-            targetSchemaVersion: 2,
-            schemas: [
-              {
-                schemaVersion: 1,
-                schemaId: 'probe.v1',
-                parse: (payload: unknown) => payload,
-              },
-              {
-                schemaVersion: 2,
-                schemaId: 'probe.v2',
-                parse: (payload: unknown) => payload,
-              },
-            ],
-            transitions: [
-              {
-                fromVersion: 1,
-                toVersion: 2,
-                transitionId,
-                upcast: (payload: unknown) => payload,
-              },
-            ],
-          },
-        ],
-      });
-    const before =
-      transitionRegistry('probe.v1-to-v2').fingerprintPipeline(history);
-    const after = transitionRegistry(
-      'probe.v1-to-v2-rewritten',
-    ).fingerprintPipeline(history);
-    expect(after).not.toBe(before);
-
-    const checkpoint = createReplayCheckpointMetadata({
-      ...baseMetadata(),
-      schemaPipelineFingerprint: before,
-    });
-    const verdict = evaluateReplayCheckpointCompatibility(checkpoint, {
-      ...baseExpectation(),
-      schemaPipelineFingerprint: after,
-    });
-    expect(verdict.compatible).toBe(false);
-    if (!verdict.compatible)
-      expect(verdict.mismatches).toEqual(['schemaPipelineFingerprint']);
   });
 
   it('state digests are canonical - key order does not matter', () => {

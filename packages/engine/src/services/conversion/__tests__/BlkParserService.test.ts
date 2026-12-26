@@ -6,10 +6,10 @@
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import { getBlkParserService } from '../BlkParserService';
+import { BlkParserService } from '../BlkParserService';
 
 describe('BlkParserService', () => {
-  const parser = getBlkParserService();
+  const parser = new BlkParserService();
 
   describe('parse', () => {
     it('should parse a simple vehicle BLK file', () => {

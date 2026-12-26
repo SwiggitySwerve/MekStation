@@ -55,7 +55,6 @@ function tokens(command) {
 function processShape(row) {
   const command = row.CommandLine ?? '';
   const image = basename(row.Name);
-  if (image === 'grok') return {};
   const argv = tokens(command);
   if (/^next-server(?:\s|$)/.test(image)) return { busy: true };
   let script = image;
@@ -134,6 +133,7 @@ function processShape(row) {
     busy:
       next ||
       server ||
+      entry === 'start-standalone.mjs' ||
       entry === 'relaunching-server.mjs' ||
       playwright ||
       jest ||

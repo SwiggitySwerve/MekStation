@@ -499,3 +499,143 @@ test('mobile pending confirmation is discarded across same-document unit history
     contentType: 'application/json',
   });
 });
+
+test.describe('touch drag', () => {
+  test.use({ hasTouch: true, viewport: { width: 1180, height: 820 } });
+
+  test('a held finger drags equipment to another slot @customizer', async ({
+    page,
+  }, testInfo) => {
+    const route = await loadStock(page);
+    await page.goto(route.replace(/(\/customizer\/[^/]+).*/, '$1/criticals'));
+    const arm = page.getByRole('group', { name: 'Left Arm critical slots' });
+    const laser = arm.getByRole('gridcell', { name: /Medium Laser/ });
+    const empty = arm.getByRole('gridcell', { name: 'Empty slot 12' });
+    await expect(laser).toBeVisible();
+    await empty.scrollIntoViewIfNeeded();
+    const mounted = async () =>
+      (await storedEquipment(page))
+        .filter(({ location }) => location === 'Left Arm')
+        .flatMap(({ slots }) => slots ?? []);
+    const before = await mounted();
+
+    const input = await page.context().newCDPSession(page);
+    const finger = (type: string, x: number, y: number) =>
+      input.send('Input.dispatchTouchEvent', {
+        type: type as 'touchStart',
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+      });
+    const centre = async (cell: Locator) => {
+      const box = (await cell.boundingBox())!;
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const ghost = page.getByTestId('touch-drag-ghost');
+    const from = await centre(laser);
+    const to = await centre(empty);
+
+    // A quick stroke moves nothing. Sideways, so the page stays where it is.
+    await finger('touchStart', from.x, from.y);
+    await finger('touchMove', from.x + 40, from.y);
+    await finger('touchMove', to.x, to.y);
+    await expect(ghost).toHaveCount(0);
+    await finger('touchEnd', to.x, to.y);
+    expect(await mounted()).toEqual(before);
+
+    await finger('touchStart', from.x, from.y);
+    await page.waitForTimeout(450);
+    await finger('touchMove', from.x, from.y + 20);
+    await finger('touchMove', to.x, to.y);
+    await expect(ghost).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('touch-drag.png') });
+    await finger('touchEnd', to.x, to.y);
+    await expect(ghost).toHaveCount(0);
+    await expect(
+      arm.getByRole('gridcell', { name: 'Slot 12: Medium Laser' }),
+    ).toBeVisible();
+    await expect.poll(mounted).toContain(11);
+    expect(before).not.toContain(11);
+  });
+});
+
+test.describe('touch without shortcuts', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('a tapped slot shows a button that empties it @customizer', async ({
+    page,
+  }) => {
+    const route = await loadStock(page);
+    const editor = route.split('/').slice(0, 3).join('/');
+    await page.goto(`${editor}/criticals`);
+    const laser = page
+      .getByRole('gridcell', { name: 'Slot 6: Medium Laser' })
+      .locator('visible=true');
+    const unassign = page
+      .getByRole('button', { name: 'Unassign Medium Laser' })
+      .locator('visible=true');
+    await expect(laser).toBeVisible();
+    await expect(unassign).toHaveCount(0);
+
+    await laser.tap();
+    const box = (await unassign.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    await unassign.tap();
+
+    await expect(
+      page
+        .getByRole('gridcell', { name: 'Empty slot 6' })
+        .locator('visible=true'),
+    ).toBeVisible();
+    await expect(laser).toHaveCount(0);
+  });
+
+  test('a long name ends before the unassign icon @customizer', async ({
+    page,
+  }) => {
+    const route = await loadStock(page, 'Kingfisher X', 'X');
+    await page.goto(`${route.split('/').slice(0, 3).join('/')}/criticals`);
+    const laser = page
+      .getByRole('gridcell', {
+        name: 'Slot 4: Improved Heavy Medium Laser (Clan)',
+      })
+      .locator('visible=true');
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 1440, height: 900 },
+    ]) {
+      await page.setViewportSize(viewport);
+      const icon = laser.getByRole('button', { name: /^Unassign / });
+      if (!(await icon.isVisible())) await laser.tap();
+      const text = (await laser
+        .getByTitle('Improved Heavy Medium Laser (Clan)')
+        .boundingBox())!;
+      const glyph = (await icon.locator('svg').boundingBox())!;
+      expect(text.x + text.width).toBeLessThanOrEqual(glyph.x);
+    }
+  });
+
+  test('battle armor equipment is reached and mounted from the Squad section @customizer', async ({
+    page,
+  }) => {
+    await loadStock(page, 'Fenrir Battle Armor [ERML]', '[ERML](Sqd5)');
+    await page
+      .getByRole('button', { name: /\d of \d/ })
+      .first()
+      .tap();
+    const sections = page.getByRole('tablist', {
+      name: 'Unit configuration tabs',
+    });
+    await expect(sections).toBeVisible();
+    // Every section shows, so none hides below the edge of the menu.
+    expect(
+      await sections.evaluate((list) => list.scrollHeight - list.clientHeight),
+    ).toBeLessThanOrEqual(0);
+    await sections.getByRole('tab', { name: 'Squad' }).tap();
+
+    const mounted = page.getByRole('button', { name: /^Remove / });
+    const before = await mounted.count();
+    await page
+      .getByRole('button', { name: 'Add Advanced SRM 1', exact: true })
+      .tap();
+    await expect.poll(() => mounted.count()).toBeGreaterThan(before);
+  });
+});

@@ -1,7 +1,7 @@
 /**
  * Turn-Ownership Gate — derive whether the local player may act.
  *
- * Per `complete-multiplayer-game-surface` D4: the networked game surface
+ * The networked game surface
  * enables intent-producing controls ONLY when the local player's side
  * is the active side for a phase that accepts that side's intents. At
  * all other times the surface renders a passive "waiting for opponent"
@@ -15,30 +15,28 @@
  *
  * Side derivation:
  *   - The local player's side comes from the lobby seat assignment —
- *     the seat the local `playerId` occupies. The networked 1v1 maps
- *     the first lobby side (`Alpha`) to `GameSide.Player` and the
- *     second (`Bravo`) to `GameSide.Opponent`, matching the order the
- *     server bootstraps `playerUnits` / `opponentUnits`.
+ *     the seat the local `playerId` occupies (`battleSidesOfSeats`).
  *   - The active side comes from the mirror's `IGameState`: in the
  *     alternating Movement / WeaponAttack / PhysicalAttack phases the
  *     engine identifies the next eligible unit with an unfinished action.
  *     Eligibility changes cannot move a numeric cursor past a pending actor.
  */
 
-import type { IMatchSeat } from '@/types/multiplayer/Lobby';
-
+import {
+  sideAssignmentsOfSeats,
+  sidesOfPlayer,
+} from '@/lib/multiplayer/server/sideAssignments';
 import {
   GamePhase,
   GameSide,
   GameStatus,
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { isPlayingSeat, type IMatchSeat } from '@/types/multiplayer/Lobby';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSession';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
-// =============================================================================
 // Local side
-// =============================================================================
 
 /**
  * The phases that accept a side's intents. Initiative is server-rolled,
@@ -59,29 +57,31 @@ const INTENT_PHASES: ReadonlySet<GamePhase> = new Set([
  * the seats snapshot has not arrived yet) — the surface treats a `null`
  * side as "no controls" so a smuggled intent is impossible from the UI.
  *
- * The mapping is positional: the side that sorts first by `slotId`
- * (`alpha-1` < `bravo-1`) is `GameSide.Player`, the next is
- * `GameSide.Opponent`. This matches the server's bootstrap order where
- * the Alpha seat's units become `playerUnits`.
+ * The server assigns the sides by the same `battleSidesOfSeats`.
  */
 export function localSideFromSeats(
   seats: readonly IMatchSeat[],
   playerId: string | null | undefined,
 ): GameSide | null {
-  if (!playerId) return null;
-  const ownSeat = seats.find((seat) => seat.occupant?.playerId === playerId);
-  if (!ownSeat) return null;
-  const sideNames = Array.from(new Set(seats.map((seat) => seat.side))).sort(
-    (left, right) => left.localeCompare(right),
-  );
-  const index = sideNames.indexOf(ownSeat.side);
-  if (index < 0) return null;
-  return index === 0 ? GameSide.Player : GameSide.Opponent;
+  return localSidesFromSeats(seats, playerId)[0] ?? null;
 }
 
-// =============================================================================
+/**
+ * Every side the local player controls, in seat order: more than one for a
+ * host whose friends play at the same computer.
+ */
+export function localSidesFromSeats(
+  seats: readonly IMatchSeat[],
+  playerId: string | null | undefined,
+): readonly GameSide[] {
+  if (!playerId) return [];
+  return sidesOfPlayer(
+    sideAssignmentsOfSeats(seats.filter(isPlayingSeat)),
+    playerId,
+  );
+}
+
 // Active side
-// =============================================================================
 
 /**
  * The side that may act in the mirror's current phase, or `null` when
@@ -89,7 +89,7 @@ export function localSideFromSeats(
  * pre-`GameStarted` mirror, or a completed match).
  *
  * Derived purely from the mirror's `IGameState` — never from local
- * engine resolution (D2 / D3).
+ * engine resolution.
  */
 export function activeSideFromSession(
   session: IGameSession | null,
@@ -98,6 +98,8 @@ export function activeSideFromSession(
   const state = session.currentState;
   if (state.status !== GameStatus.Active) return null;
   if (!INTENT_PHASES.has(state.phase)) return pendingInitiativeWinner(session);
+  // A view names the side also when the acting unit may not be known.
+  if (state.fogView) return state.fogView.activeSide;
   const activeUnitId = getActivePhaseUnitId(session);
   if (!activeUnitId) return null;
   return (
@@ -121,9 +123,7 @@ export function activeLocalOrderId(
   return id && session.currentState.units[id]?.side === viewer ? id : null;
 }
 
-// =============================================================================
 // Gate
-// =============================================================================
 
 /**
  * The resolved turn-ownership state the surface renders against.

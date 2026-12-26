@@ -27,6 +27,8 @@ export interface PilotWoundFlashProps {
    * snapshot doesn't replay the pulse on every render.
    */
   hitCount: number;
+  /** How many of them the map had drawn before this mounted. */
+  pastCount?: number;
   /**
    * Persistent state: pilot is unconscious. Renders the yellow `Z`
    * badge until cleared by the caller.
@@ -53,27 +55,30 @@ const PULSE_MS = 800;
 
 export function PilotWoundFlash({
   hitCount,
+  pastCount = 0,
   unconscious = false,
   killed = false,
   tokenRadius = 24,
 }: PilotWoundFlashProps): React.ReactElement | null {
-  const [isPulsing, setIsPulsing] = useState(false);
-  // Use a ref (not state) so updating it doesn't re-trigger the
-  // effect's cleanup. Prior bug: `setLastSeen(hitCount)` caused the
-  // effect to re-run with `lastSeen === hitCount`, returning early
-  // and calling the cleanup which cleared the 800ms timer — leaving
-  // the pulse stuck on screen forever.
+  /** The hit that pulses now, by its count; 0 for none. */
+  const [pulse, setPulse] = useState(0);
+  const isPulsing = pulse > 0;
   const lastSeenRef = useRef(0);
 
   useEffect(() => {
-    if (hitCount <= lastSeenRef.current) {
-      return;
-    }
+    lastSeenRef.current = Math.max(lastSeenRef.current, pastCount);
+    if (hitCount <= lastSeenRef.current) return;
     lastSeenRef.current = hitCount;
-    setIsPulsing(true);
-    const timer = setTimeout(() => setIsPulsing(false), PULSE_MS);
+    setPulse(hitCount);
+  }, [hitCount, pastCount]);
+
+  // On its own, so that nothing but the next hit or the end of the time stops
+  // a pulse: a count that changes meanwhile must not leave it on for good.
+  useEffect(() => {
+    if (!pulse) return;
+    const timer = setTimeout(() => setPulse(0), PULSE_MS);
     return () => clearTimeout(timer);
-  }, [hitCount]);
+  }, [pulse]);
 
   // If nothing to show, render nothing (so React unmounts cleanly).
   if (!isPulsing && !unconscious && !killed) {

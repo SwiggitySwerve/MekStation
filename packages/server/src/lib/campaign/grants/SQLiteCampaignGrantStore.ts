@@ -1,5 +1,5 @@
 /**
- * SQLite campaign-grant store (design D5, task 2.1).
+ * SQLite campaign-grant store.
  *
  * Borrowed-handle adapter over the v14 `campaign_grant` table. Grant
  * ids are minted here from crypto randomness. Scopes are canonicalized
@@ -11,8 +11,7 @@
  * fact). DELETE is never issued; the trigger would ABORT it anyway.
  *
  * Times come from the caller. This module never reads the system clock.
- * Server-internal only. Share UI is 2.2, replica store is 2.3, and the
- * campaign-sync channel is 3.3.
+ * Server-internal only.
  */
 
 import type Database from 'better-sqlite3';
@@ -23,15 +22,15 @@ import {
   type ICampaignGrantStore,
   type IIssueCampaignGrant,
 } from '@/lib/campaign/grants/ICampaignGrantStore';
+import { isNonempty } from '@/lib/events/audit/actionAuditGuards';
+import { isSqliteUniqueConstraintError } from '@/services/persistence/sqliteConstraintErrors';
 
 import {
   assertIssueGrantInput,
   canonicalizeGrantScopes,
   generateOpaqueGrantId,
   hydrateCampaignGrantRow,
-  isNonempty,
   isOpaqueGrantId,
-  isUniqueViolation,
   serializeGrantScopes,
   MAX_GRANT_ID_ATTEMPTS,
   type ICampaignGrantRow,
@@ -76,7 +75,7 @@ export class SQLiteCampaignGrantStore implements ICampaignGrantStore {
 
   /**
    * Active and revoked grants for a campaign, oldest-issued first then
-   * grant id, so the share surface (task 2.2) can show history.
+   * grant id, so the share surface can show history.
    */
   public listGrants(campaignId: string): readonly ICampaignGrant[] {
     if (!isNonempty(campaignId)) return [];
@@ -108,7 +107,7 @@ export class SQLiteCampaignGrantStore implements ICampaignGrantStore {
         'Grant revokedAt must be a nonempty parseable timestamp',
       );
     }
-    return this.db.transaction((): ICampaignGrant => {
+    const revoke = this.db.transaction((): ICampaignGrant => {
       const existing = this.load(grantId);
       if (existing === null) {
         throw new CampaignGrantError(
@@ -131,7 +130,8 @@ export class SQLiteCampaignGrantStore implements ICampaignGrantStore {
         );
       }
       return revoked;
-    })();
+    });
+    return revoke.immediate();
   }
 
   /** Loads one grant by opaque id, or null when absent. */
@@ -174,7 +174,7 @@ export class SQLiteCampaignGrantStore implements ICampaignGrantStore {
         return grantId;
       } catch (error) {
         if (
-          !isUniqueViolation(error) ||
+          !isSqliteUniqueConstraintError(error) ||
           attempt === MAX_GRANT_ID_ATTEMPTS - 1
         ) {
           throw error;

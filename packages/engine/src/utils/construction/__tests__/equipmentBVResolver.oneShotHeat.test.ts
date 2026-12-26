@@ -138,3 +138,51 @@ it('Avar E recovers its native total', () => {
   };
   expect(calculateAerospaceBV(input).final).toBe(1406);
 });
+
+// A design from the catalog names the launcher `srm-6-i-os`, which resolves to
+// the plain SRM 6. Saved again it names the one-shot record, whose price is
+// already the reduced one (CLSRM6IOS.java, CLStreakSRM4OS.java at 48fcb2f64).
+it.each([
+  ['srm-6-i-os', 12],
+  ['srm6-ios', 12],
+  ['streak-srm-4-os', 16],
+  ['streaksrm4-os', 16],
+  ['narc-i-os', 6],
+  ['narcbeacon-i-os', 6],
+] as const)('a Clan %s is worth %s, reduced once', (id, bv) => {
+  const unit = {
+    techBase: 'CLAN',
+    tonnage: 50,
+    equipment: [{ id, location: 'LEFT_TORSO' }],
+  } as UnitData;
+  const { weapons } = buildMechBVWeapons(unit, createEmptyCritScan(), []);
+  expect(weapons.map((weapon) => weapon.bv)).toEqual([bv]);
+});
+
+// ISThunderbolt5OS.java:59-61 (bv 13, F_ONE_SHOT) and
+// HeatTrackingBVCalculator.java:174 (heat / 4) at 48fcb2f64.
+it.each([
+  ['thunderbolt-5-os', 13, 0.75],
+  ['thunderbolt-10-os', 25, 1.25],
+  ['thunderbolt-15-os', 46, 1.75],
+  ['thunderbolt-20-os', 61, 2],
+  ['thunderbolt-5-i-os', 13, 0.75],
+  ['thunderbolt-10-i-os', 25, 1.25],
+  ['thunderbolt-15-i-os', 46, 1.75],
+  ['thunderbolt-20-i-os', 61, 2],
+] as const)('%s: BV %s and its heat quartered once', (id, bv, heat) => {
+  expect(resolveWeaponForUnit(id, 'IS')).toMatchObject({
+    battleValue: bv,
+    heat,
+  });
+  const { weapons } = buildMechBVWeapons(
+    {
+      techBase: 'IS',
+      tonnage: 50,
+      equipment: [{ id, location: 'LEFT_TORSO' }],
+    } as UnitData,
+    createEmptyCritScan(),
+    [],
+  );
+  expect(weapons).toMatchObject([{ bv, heat }]);
+});

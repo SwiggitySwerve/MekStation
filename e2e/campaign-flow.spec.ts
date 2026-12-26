@@ -18,20 +18,12 @@ import {
   request as playwrightRequest,
 } from '@playwright/test';
 
-import { deleteCampaign, saveCampaignInContext } from './fixtures/campaign';
-import { withBrowserDiagnostics } from './helpers';
+import { saveCampaignInContext } from './fixtures/campaign';
+import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
 import { clearLiveCampaignClientState } from './helpers/campaignClientState';
-import { getStoreState } from './helpers/store';
+import { sentJson } from './helpers/sentBody';
 
 const persistedCampaignIds = new Set<string>();
-
-interface CampaignStoreState {
-  readonly campaign: {
-    readonly id: string;
-    readonly name: string;
-    readonly status: string;
-  } | null;
-}
 
 interface CampaignContractSnapshot {
   readonly campaignId: string | null;
@@ -106,7 +98,10 @@ async function createRosteredCampaignViaWizard(page: Page): Promise<string> {
   await expect(page.getByText('Configure Roster')).toBeVisible();
   await page.getByTestId('add-unit-light-mech').click();
   await page.getByTestId('add-pilot-btn').click();
-  await page.locator('select').first().selectOption({ index: 1 });
+  await page
+    .getByLabel(/^Assign pilot to /)
+    .first()
+    .selectOption({ index: 1 });
 
   await page.getByTestId('wizard-next-btn').click();
   await expect(page.getByText('Review Campaign')).toBeVisible();
@@ -125,6 +120,7 @@ async function createRosteredCampaignViaWizard(page: Page): Promise<string> {
 
   const campaignId = page.url().match(/\/gameplay\/campaigns\/([^/?#]+)/)?.[1];
   expect(campaignId).toBeTruthy();
+  persistedCampaignIds.add(campaignId!);
   return campaignId!;
 }
 
@@ -615,18 +611,6 @@ test.afterAll(async ({}, testInfo) => {
 
 test.describe('Campaign Flow - Creation', () => {
   test(
-    'creates a rostered campaign through the wizard',
-    { tag: ['@campaign', '@smoke'] },
-    async ({ page }) => {
-      const campaignId = await createRosteredCampaignViaWizard(page);
-      expect(campaignId).toBeTruthy();
-      await expect(page).toHaveURL(
-        new RegExp(`/gameplay/campaigns/${campaignId}$`),
-      );
-    },
-  );
-
-  test(
     'requires a campaign name before leaving the first wizard step',
     { tag: ['@campaign', '@smoke'] },
     async ({ page }) => {
@@ -666,7 +650,6 @@ test.describe('Campaign Flow - Roster', () => {
     { tag: ['@campaign'] },
     async ({ page }) => {
       const campaignId = await createRosteredCampaignViaWizard(page);
-      persistedCampaignIds.add(campaignId);
       type Roster = { units: { unitId: string; pilotId?: string }[] };
       const path = `/api/campaigns/${campaignId}`;
       const record = (await (await page.request.get(path)).json()) as {
@@ -682,7 +665,7 @@ test.describe('Campaign Flow - Roster', () => {
             const request = response.request();
             if (request.method() !== 'PUT' || !response.url().endsWith(path))
               return false;
-            const { envelope } = request.postDataJSON() as {
+            const { envelope } = sentJson(request) as {
               envelope: { body: { rosterProjection: Roster } };
             };
             const sent = envelope.body.rosterProjection.units[0].pilotId;
@@ -708,7 +691,7 @@ test.describe('Campaign Flow - Roster', () => {
         'Locust LCT-1V',
       );
 
-      // The picker a blocked unit's "Assign pilot" link opens.
+      // The picker a blocked unit's "Assign Pilot" link opens.
       await save(page.getByTestId('unassign-button'), undefined);
       await page.goto(
         `/gameplay/campaigns/${campaignId}/personnel?intent=assign-pilot&unit=${unit.unitId}`,
@@ -724,7 +707,7 @@ test.describe('Campaign Flow - Roster', () => {
 
 test.describe('Campaign Flow - Mission Generation', () => {
   test(
-    'generates a mission and opens the linked encounter',
+    'generates a mission, opens its battle and leads back to the campaign',
     { tag: ['@campaign', '@smoke'] },
     async ({ page }) => {
       const campaignId = await createRosteredCampaignViaWizard(page);
@@ -739,7 +722,7 @@ test.describe('Campaign Flow - Mission Generation', () => {
           Boolean(url.searchParams.get('missionId')),
         { timeout: 30_000 },
       );
-      await expect(page.getByTestId('encounter-detail-page')).toBeVisible({
+      await expect(page.getByTestId('pre-battle-page')).toBeVisible({
         timeout: 20_000,
       });
       // The roster->encounter materialization work now hands the linked
@@ -747,14 +730,18 @@ test.describe('Campaign Flow - Mission Generation', () => {
       // lance, generated OpFor, map + victory conditions). The previous
       // 'Configuration Required' empty state was the pre-fix behavior --
       // these assertions rotted against the intended change.
+      await expect(page.getByTestId('forces-comparison')).toBeVisible();
+      await expect(page.getByTestId('auto-resolve-btn')).toBeEnabled({
+        timeout: 20_000,
+      });
+
+      // The encounter, still one step away, leads back to the campaign too.
+      const trail = page.getByRole('navigation', { name: 'Breadcrumb' });
+      await trail.getByRole('link').last().click();
+      await expect(page.getByTestId('encounter-detail-page')).toBeVisible();
       await expect(page.getByText('Configuration Required')).toHaveCount(0);
-      await expect(
-        page.getByRole('heading', { name: 'Player Force' }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole('heading', { name: 'Opponent Force' }),
-      ).toBeVisible();
-      await expect(page.getByTestId('launch-encounter-btn')).toBeEnabled();
+      await trail.getByRole('link', { name: 'Missions' }).click();
+      await page.waitForURL(`**/gameplay/campaigns/${campaignId}/missions`);
     },
   );
 
@@ -987,19 +974,6 @@ test.describe('Campaign Flow - Damage Carry-Forward', () => {
 });
 
 test.describe('Campaign Flow - Store State', () => {
-  test(
-    'exposes the created campaign in the campaign store',
-    { tag: ['@campaign', '@smoke'] },
-    async ({ page }) => {
-      const campaignId = await createRosteredCampaignViaWizard(page);
-      const state = await getStoreState<CampaignStoreState>(page, 'campaign');
-
-      expect(state).toBeTruthy();
-      expect(state.campaign).toBeDefined();
-      expect(state.campaign?.id).toBe(campaignId);
-    },
-  );
-
   test(
     'saves a wizard campaign and reloads it from the server campaign list',
     { tag: ['@campaign', '@smoke', '@strict'] },

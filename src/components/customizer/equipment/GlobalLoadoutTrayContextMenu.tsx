@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 
 import { MechLocation } from '@/types/construction';
 import { equipmentRowName } from '@/utils/equipment/equipmentTechSide';
+import { plural } from '@/utils/formatting/plural';
 
 import { trayStyles } from './GlobalLoadoutTray.styles';
 import {
@@ -63,8 +64,8 @@ export function GlobalLoadoutTrayContextMenu({
       <div
         className={`${trayStyles.padding.header} border-border-theme-subtle border-b py-1.5 ${trayStyles.text.primary} text-text-theme-secondary`}
       >
-        {equipmentRowName(item.name, item.techTwin)} ({item.criticalSlots} slot{' '}
-        {item.criticalSlots !== 1 ? 's' : ''})
+        {equipmentRowName(item.name, item.techTwin)} (
+        {plural(item.criticalSlots, 'slot')})
       </div>
 
       {item.isAllocated && (

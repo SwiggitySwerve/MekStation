@@ -6,8 +6,6 @@
 
 import type { StoreApi } from 'zustand';
 
-import { createStore } from 'zustand/vanilla';
-
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
@@ -20,28 +18,19 @@ import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
 } from '../campaignPersistenceWiring';
-import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
 import {
   __resetCampaignPersistenceCoordinationForTests,
   hasUnsettledCampaignPersistence,
   useCampaignPersistenceStore,
 } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
+import {
+  jsonResponse,
+  registerStubCampaignStore,
+  type StubCampaignStore,
+} from './stubCampaignStore.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
-
-interface MockCampaignStore {
-  campaign: ICampaign | null;
-  switchCampaign: (campaign: ICampaign) => void;
-}
-
-function response(status: number, body: unknown = {}): Response {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => body,
-  } as Response;
-}
 
 const persistence = () => useCampaignPersistenceStore.getState();
 
@@ -52,11 +41,11 @@ async function pass(ms: number): Promise<void> {
 
 describe('retry of a failed campaign save', () => {
   let campaign: ICampaign;
-  let live: StoreApi<MockCampaignStore>;
+  let live: StoreApi<StubCampaignStore>;
   let fetchMock: jest.SpyInstance;
 
   const saved = (version = 1): Response =>
-    response(200, buildSerializedCampaign(campaign, 'device-a', version));
+    jsonResponse(200, buildSerializedCampaign(campaign, 'device-a', version));
 
   /** An edit and its ordinary debounced save. */
   async function editAndAutoSave(): Promise<void> {
@@ -86,15 +75,7 @@ describe('retry of a failed campaign save', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     campaign = buildPopulatedCampaign();
-    live = createStore<MockCampaignStore>((set) => ({
-      campaign,
-      switchCampaign: (next) => set({ campaign: next }),
-    }));
-    registerCampaignStoreAccessor(
-      (() => live) as unknown as Parameters<
-        typeof registerCampaignStoreAccessor
-      >[0],
-    );
+    live = registerStubCampaignStore(campaign);
     useCampaignRosterStore.setState({ campaignId: null });
     __resetCampaignPersistenceCoordinationForTests();
     persistence().reset();
@@ -130,7 +111,7 @@ describe('retry of a failed campaign save', () => {
   it.each([500, 503, 429, 408])(
     'tries again after HTTP %i with the same version token',
     async (status) => {
-      fetchMock.mockResolvedValue(response(status));
+      fetchMock.mockResolvedValue(jsonResponse(status));
       await editAndAutoSave();
       await expectAttemptsAfter([2000]);
       const tokens = fetchMock.mock.calls.map(
@@ -141,11 +122,11 @@ describe('retry of a failed campaign save', () => {
   );
 
   it('shows the message again for a failure after a save that worked', async () => {
-    fetchMock.mockResolvedValue(response(503));
+    fetchMock.mockResolvedValue(jsonResponse(503));
     await editAndAutoSave();
     fetchMock.mockResolvedValue(saved());
     await pass(2000);
-    fetchMock.mockResolvedValue(response(503));
+    fetchMock.mockResolvedValue(jsonResponse(503));
     await editAndAutoSave();
     expect(toast).toHaveBeenCalledTimes(2);
   });
@@ -153,7 +134,7 @@ describe('retry of a failed campaign save', () => {
   it.each([400, 401, 404, 413, 422])(
     'does not try again after HTTP %i',
     async (status) => {
-      fetchMock.mockResolvedValue(response(status, { error: 'no' }));
+      fetchMock.mockResolvedValue(jsonResponse(status, { error: 'no' }));
       await editAndAutoSave();
       expect(persistence().saveState).toBe('error');
       expect(persistence().retriesFailedSave).toBe(false);
@@ -164,7 +145,11 @@ describe('retry of a failed campaign save', () => {
 
   it('does not try again after a typed refusal', async () => {
     fetchMock.mockResolvedValue(
-      response(403, { kind: 'refused', code: 'no-session', error: 'Sign in' }),
+      jsonResponse(403, {
+        kind: 'refused',
+        code: 'no-session',
+        error: 'Sign in',
+      }),
     );
     await editAndAutoSave();
     expect(persistence().saveRefusal?.code).toBe('no-session');
@@ -173,13 +158,13 @@ describe('retry of a failed campaign save', () => {
 
   it('does not try again after a version conflict', async () => {
     const current: SerializedCampaign = buildSerializedCampaign(
-      campaign,
+      { ...campaign, description: 'Saved elsewhere' },
       'device-b',
       4,
     );
-    fetchMock.mockResolvedValue(response(503));
+    fetchMock.mockResolvedValue(jsonResponse(503));
     await editAndAutoSave();
-    fetchMock.mockResolvedValue(response(409, current));
+    fetchMock.mockResolvedValue(jsonResponse(409, current));
     await expectAttemptsAfter([2000]);
     expect(persistence().saveState).toBe('conflict');
     await expectNoMoreAttempts();
@@ -192,22 +177,24 @@ describe('retry of a failed campaign save', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('does not try again for a co-op guest', async () => {
+  it('sends nothing for a co-op guest', async () => {
     live.setState({
       campaign: {
         ...campaign,
         coopSession: createGuestCoopSession('match-1', 'ROOM42'),
       },
     });
-    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
     persistence().markDirty();
-    await persistence().saveCampaign();
+    expect(await persistence().saveCampaign()).toMatchObject({
+      status: 'error',
+      errorMessage: 'Only the host can change this campaign.',
+    });
     await expectNoMoreAttempts();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('starts the waits over after a new edit', async () => {
-    fetchMock.mockResolvedValue(response(503));
+    fetchMock.mockResolvedValue(jsonResponse(503));
     await editAndAutoSave();
     await expectAttemptsAfter([2000, 5000]);
     persistence().markDirty();
@@ -215,7 +202,7 @@ describe('retry of a failed campaign save', () => {
   });
 
   it('starts the waits over after a manual save', async () => {
-    fetchMock.mockResolvedValue(response(503));
+    fetchMock.mockResolvedValue(jsonResponse(503));
     await editAndAutoSave();
     await expectAttemptsAfter([2000, 5000]);
     await persistence().saveCampaign();
@@ -223,7 +210,7 @@ describe('retry of a failed campaign save', () => {
   });
 
   it('drops the waiting retry on reset', async () => {
-    fetchMock.mockResolvedValue(response(503));
+    fetchMock.mockResolvedValue(jsonResponse(503));
     await editAndAutoSave();
     persistence().reset();
     await expectNoMoreAttempts();
@@ -238,20 +225,20 @@ describe('retry of a failed campaign save', () => {
     );
     await editAndAutoSave();
     persistence().reset();
-    answer(response(503));
+    answer(jsonResponse(503));
     await pass(0);
     await expectNoMoreAttempts();
   });
 
   it('drops the waiting retry when a load starts', async () => {
-    fetchMock.mockResolvedValue(response(503));
+    fetchMock.mockResolvedValue(jsonResponse(503));
     await editAndAutoSave();
     await persistence().loadCampaign('another-campaign');
     await expectNoMoreAttempts();
   });
 
   it('never writes another campaign with a waiting retry', async () => {
-    fetchMock.mockResolvedValue(response(503));
+    fetchMock.mockResolvedValue(jsonResponse(503));
     await editAndAutoSave();
     uninstallCampaignPersistenceWiring();
     live.setState({ campaign: { ...campaign, id: 'another-campaign' } });

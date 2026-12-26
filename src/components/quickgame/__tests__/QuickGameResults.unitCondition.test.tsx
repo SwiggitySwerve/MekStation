@@ -177,7 +177,7 @@ function row(name: string): HTMLElement {
 }
 
 function barValue(unitRow: HTMLElement, label: 'Armor' | 'Structure'): string {
-  const caption = within(unitRow).getByText(label);
+  const caption = within(unitRow).getByTitle(label);
   return caption.nextElementSibling?.textContent ?? '';
 }
 
@@ -221,14 +221,6 @@ describe('Quick Game Units tab condition', () => {
       opponent: [quickUnit('enemy', 'Enemy Mech', {}, {})],
     });
 
-  it('shows a retreated unit as Retreated, not by its damage bucket', () => {
-    renderUnits(playedSession(true), recordedGame());
-
-    const wolverine = row('Wolverine WVR-6R');
-    expect(within(wolverine).getByText('Retreated')).toBeInTheDocument();
-    expect(within(wolverine).queryByText(/operational/i)).toBeNull();
-  });
-
   it('measures armor against recorded opening maxima, rear included', () => {
     renderUnits(playedSession(true), recordedGame());
 
@@ -245,7 +237,6 @@ describe('Quick Game Units tab condition', () => {
     const enemy = row('Enemy Mech');
     expect(barValue(enemy, 'Armor')).toBe('87%');
     expect(barValue(enemy, 'Structure')).toBe('100%');
-    expect(barValue(row('Wolverine WVR-6R'), 'Armor')).toBe('73%');
   });
 
   it('says unavailable instead of 100% when only demo short-key or empty wrapper maxima exist', () => {

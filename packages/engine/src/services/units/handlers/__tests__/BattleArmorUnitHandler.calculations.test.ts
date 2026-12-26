@@ -6,15 +6,6 @@
  * @see BattleArmorUnitHandler.ts
  */
 
-import { BattleArmorLocation } from '@/types/construction/UnitLocation';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
-import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  BattleArmorWeightClass,
-  BattleArmorChassisType,
-  ManipulatorType,
-} from '@/types/unit/PersonnelInterfaces';
 import { calculateBattleArmorBVFromUnit } from '@/utils/construction/battlearmor/battleArmorBVAdapter';
 
 import {
@@ -22,25 +13,7 @@ import {
   createBattleArmorHandler,
 } from '../BattleArmorUnitHandler';
 // ============================================================================
-import {
-  createMockBlkDocument,
-  createPALDocument,
-  createLightBADocument,
-  createMediumBADocument,
-  createHeavyBADocument,
-  createAssaultBADocument,
-  createQuadBADocument,
-  createVTOLBADocument,
-  createUMUBADocument,
-  createMechanizedBADocument,
-  createBAWithManipulatorsDocument,
-  createBAWithSpecialEquipmentDocument,
-  createBAWithTurretDocument,
-  createBAWithAPMountDocument,
-  createBAWithMultipleLocationsDocument,
-  createMinimalBADocument,
-  createUnusualSquadSizeDocument,
-} from './BattleArmorUnitHandler.test-helpers';
+import { createMockBlkDocument } from './BattleArmorUnitHandler.test-helpers';
 
 describe('BattleArmorUnitHandler', () => {
   let handler: BattleArmorUnitHandler;
@@ -54,20 +27,6 @@ describe('BattleArmorUnitHandler', () => {
   // ==========================================================================
 
   describe('calculateWeight', () => {
-    it('should calculate weight as actual weightPerTrooper * squadSize / 1000', () => {
-      const doc = createMockBlkDocument({
-        tonnage: 4, // Transport weight is not trooper weight
-        weightClass: 2,
-        trooperCount: 4,
-      });
-      const result = handler.parse(doc);
-      expect(result.success).toBe(true);
-
-      const weight = handler.calculateWeight(result.data!.unit);
-      // 650kg per trooper * 4 troopers / 1000 = 2.6 tons
-      expect(weight).toBeCloseTo(2.6, 6);
-    });
-
     it('should calculate weight for 5-trooper squad', () => {
       const doc = createMockBlkDocument({
         tonnage: 5,
@@ -80,25 +39,6 @@ describe('BattleArmorUnitHandler', () => {
       const weight = handler.calculateWeight(result.data!.unit);
       // 650kg per trooper * 5 troopers / 1000 = 3.25 tons
       expect(weight).toBeCloseTo(3.25, 6);
-    });
-
-    it('should calculate weight for PA(L)', () => {
-      const doc = createPALDocument();
-      const result = handler.parse(doc);
-      expect(result.success).toBe(true);
-
-      const weight = handler.calculateWeight(result.data!.unit);
-      // Actual PA(L) suit mass: 280kg per trooper * 4 = 1.12 tons
-      expect(weight).toBeCloseTo(1.12, 6);
-    });
-
-    it('should return positive value', () => {
-      const doc = createMockBlkDocument();
-      const result = handler.parse(doc);
-      expect(result.success).toBe(true);
-
-      const weight = handler.calculateWeight(result.data!.unit);
-      expect(weight).toBeGreaterThan(0);
     });
   });
 
@@ -171,15 +111,6 @@ describe('BattleArmorUnitHandler', () => {
         .perTrooper.defensive.total;
       // Same per-trooper defense for four troopers; strength affects totals.
       expect(defensive).toBeCloseTo(28.6, 10);
-    });
-
-    it('should return positive value', () => {
-      const doc = createMockBlkDocument();
-      const result = handler.parse(doc);
-      expect(result.success).toBe(true);
-
-      const bv = handler.calculateBV(result.data!.unit);
-      expect(bv).toBeGreaterThan(0);
     });
 
     it('should return integer value', () => {

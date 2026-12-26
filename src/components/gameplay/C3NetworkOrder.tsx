@@ -1,7 +1,7 @@
 /**
  * Which C3 master or network the unit joins, or none. It shows only for a unit
  * whose side may still choose, and offers only what the engine accepts
- * (`c3Network/order`).
+ * (`c3Network/order`). A company is named by its head and lists its members.
  */
 import React from 'react';
 
@@ -13,7 +13,11 @@ import type {
 
 import { Select } from '@/components/ui/Input';
 import { c3NetworkChoices } from '@/utils/gameplay/c3Network/order';
-import { getUnitNetwork } from '@/utils/gameplay/c3Network/state';
+import {
+  c3CompanyHead,
+  c3MasterOf,
+  getUnitNetwork,
+} from '@/utils/gameplay/c3Network/state';
 
 export function C3NetworkOrder({
   session,
@@ -31,35 +35,60 @@ export function C3NetworkOrder({
   if (session.currentState.units[unitId]?.side !== playerSide) return null;
   const choices = c3NetworkChoices(session, unitId);
   if (choices.length === 0) return null;
-  const names = (ids: readonly string[]) =>
-    ids
-      .map((id) => session.units.find((unit) => unit.id === id)?.name ?? id)
-      .join(', ');
+  const name = (id: string) =>
+    session.units.find((unit) => unit.id === id)?.name ?? id;
+  const names = (ids: readonly string[]) => ids.map(name).join(', ');
+  // What the unit is joined to: its company, and whose lance within it, or
+  // else the units of its network.
+  const describe = (
+    link: string,
+    members: readonly string[],
+    headId: string | undefined,
+    peerId: string | null | undefined,
+  ) => {
+    if (headId === undefined) return `${link} ${names(members)}`;
+    const lance =
+      peerId && peerId !== headId ? `, in ${name(peerId)}'s lance` : '';
+    const others = members.filter((id) => id !== headId);
+    const company = `Company of ${name(headId)}${lance}`;
+    return others.length ? `${company}: ${names(others)}` : company;
+  };
   const network = getUnitNetwork(
     session.currentState.c3Network ?? { networks: [] },
     unitId,
   );
-  const linked = (network?.members ?? []).flatMap((member) =>
-    member.entityId === unitId ? [] : [member.entityId],
-  );
+  const self = network?.members.find((member) => member.entityId === unitId);
+  const current =
+    network && self
+      ? describe(
+          'Linked to',
+          network.members.flatMap((member) =>
+            member === self ? [] : [member.entityId],
+          ),
+          c3CompanyHead(network),
+          c3MasterOf(network, self)?.entityId,
+        )
+      : 'None';
   return (
     <div className="px-3 pt-3 pb-2" data-testid="c3-network-order">
       <Select
         label="C3 Network"
-        description="Can be changed until your side first moves."
+        description="Can be changed until your side moves."
         value=""
         disabled={disabled}
         options={[
-          {
-            value: '',
-            label: linked.length ? `Linked to ${names(linked)}` : 'None',
-          },
+          { value: '', label: current },
           ...choices.map((choice, index) => ({
             value: String(index),
             label:
               choice.peerId === null
                 ? 'None'
-                : `Link to ${names(choice.members)}`,
+                : describe(
+                    'Link to',
+                    choice.members,
+                    choice.headId,
+                    choice.peerId,
+                  ),
           })),
         ]}
         onChange={(event) => {

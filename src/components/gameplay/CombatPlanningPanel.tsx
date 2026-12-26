@@ -1,29 +1,22 @@
 /**
  * CombatPlanningPanel
  *
- * Per `add-combat-phase-ui-flows`: the wrapper component the gameplay
- * page mounts during the Movement and PhysicalAttack phases. It pulls
- * the in-progress plans (`plannedMovement` / `attackPlan`) from
- * `useGameplayStore` and stitches together:
+ * The wrapper component the gameplay page mounts during the Movement and
+ * PhysicalAttack phases. It pulls the in-progress plans (`plannedMovement` /
+ * `attackPlan`) from `useGameplayStore` and stitches together:
  *
  *   - Movement phase: FacingPicker + CommitMoveButton
  *     (plus the existing MovementHeatPreview chip, wired through
  *     CommitMoveButton).
  *   - Physical-attack phase: PhysicalAttackPlanningSection.
  *
- * No weapon-attack content (change `attack-phase-intent-composer`, design
- * D9 full replacement): the Attack Intent Composer hosted in the
- * TacticalActionDock is the SOLE weapon-attack declaration surface
- * (Single Attack Authority). The panel renders nothing during the
- * weapon-attack phase. The old weapon section and its forecast popup were
- * deleted; the composer's palette, forecast columns and explicit Fire
- * cover them.
+ * No weapon-attack content: the Attack Intent Composer hosted in the
+ * TacticalActionDock is the SOLE weapon-attack declaration surface.
+ * The panel renders nothing during the weapon-attack phase.
  *
- * Uses `useSelectedUnit` (the previously-orphaned derived selector
- * from `useGameplayStore`) to project the currently-selected unit's
- * `IGameUnit` + `IUnitGameState` in one shot — avoids the prior
- * pattern where panels tracked the id and re-derived the unit + state
- * separately.
+ * Uses `useSelectedUnit` (a derived selector from `useGameplayStore`)
+ * to project the currently-selected unit's `IGameUnit` +
+ * `IUnitGameState` in one shot.
  */
 
 import React, { useCallback, useMemo } from 'react';
@@ -32,16 +25,14 @@ import type { MovementHeatProfile } from '@/types/gameplay';
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
 import {
-  createMovementPlan,
   isMovementPlanReady,
   movementPlanMetrics,
-  selectedWeaponModesForUnit,
-} from '@/lib/battle-session/planning/combatPlan';
+} from '@/lib/battle-session/planning/movementPlan';
 import {
   useGameplaySelector,
   useSelectedUnit,
 } from '@/stores/useGameplayStore';
-import { Facing, GamePhase, MovementType } from '@/types/gameplay';
+import { Facing, GamePhase } from '@/types/gameplay';
 
 import type { PhysicalAttackIntent } from './PhysicalAttackPanel';
 
@@ -65,22 +56,12 @@ export interface CombatPlanningPanelProps {
    */
   weapons?: readonly IWeapon[];
   /**
-   * Per `add-physical-attack-phase-ui` task 1.2 + 7.5: forwarded
-   * straight to the nested `PhysicalAttackPanel` during
-   * `GamePhase.PhysicalAttack`. Emits the hovered row's intent arrow
-   * config so the parent can mount a `PhysicalAttackIntentArrow`
-   * overlay on the hex map. `null` clears the overlay. Unused outside
-   * the physical phase.
+   * Forwarded straight to the nested `PhysicalAttackPanel` during
+   * `GamePhase.PhysicalAttack`. Emits the hovered row's intent arrow config so
+   * the parent can mount a `PhysicalAttackIntentArrow` overlay on the hex map.
+   * `null` clears the overlay. Unused outside the physical phase.
    */
   onPhysicalAttackIntentChange?: (intent: PhysicalAttackIntent | null) => void;
-  /**
-   * Per `add-physical-attack-phase-ui` task 1.2: tonnage of the
-   * currently selected attacker, forwarded to the physical attack
-   * panel so the eligibility projection can return correctly sized
-   * damage / self-risk numbers. Optional because the weapon / movement
-   * sub-panels don't need it.
-   */
-  attackerTonnage?: number;
   /** Optional className */
   className?: string;
 }
@@ -92,7 +73,6 @@ export function CombatPlanningPanel({
   movementHeatProfile,
   weapons = [],
   onPhysicalAttackIntentChange,
-  attackerTonnage,
   className = '',
 }: CombatPlanningPanelProps): React.ReactElement | null {
   // Reasoning: each of these reads is a primitive selector so Zustand
@@ -100,42 +80,20 @@ export function CombatPlanningPanel({
   const session = useGameplaySelector((s) => s.session);
   const plannedMovement = useGameplaySelector((s) => s.plannedMovement);
   const attackPlan = useGameplaySelector((s) => s.attackPlan);
-  const weaponModesByUnitId = useGameplaySelector((s) => s.weaponModesByUnitId);
   const setPlannedMovement = useGameplaySelector((s) => s.setPlannedMovement);
-  const clearPlannedMovement = useGameplaySelector(
-    (s) => s.clearPlannedMovement,
-  );
   const commitPlannedMovement = useGameplaySelector(
     (s) => s.commitPlannedMovement,
   );
 
-  // The orphan we're now wiring in — projects { id, unit, state } in
-  // one shot for the currently selected unit.
+  // Projects { id, unit, state } in one shot for the currently selected
+  // unit.
   const selected = useSelectedUnit();
-
-  const selectedWeaponModes = selectedWeaponModesForUnit(
-    weaponModesByUnitId,
-    selected,
-  );
 
   const phase = session?.currentState.phase;
 
   // ---------------------------------------------------------------------------
   // Movement-phase callbacks
   // ---------------------------------------------------------------------------
-
-  const handleTypeChange = useCallback(
-    (type: MovementType) => {
-      // Switching types invalidates the destination + facing the
-      // player picked under the previous type — clear the plan and
-      // immediately seed an empty plan with the new type so the
-      // overlay knows which color to paint reachable hexes.
-      clearPlannedMovement();
-      const nextPlan = createMovementPlan(type, selected);
-      if (nextPlan) setPlannedMovement(nextPlan);
-    },
-    [clearPlannedMovement, setPlannedMovement, selected],
-  );
 
   const handleFacingSelect = useCallback(
     (facing: Facing) => {
@@ -176,15 +134,13 @@ export function CombatPlanningPanel({
         mpCost={mpCost}
         jumpHexes={jumpHexes}
         movementHeatProfile={movementHeatProfile}
-        onTypeChange={handleTypeChange}
         onFacingSelect={handleFacingSelect}
         onCommit={commitPlannedMovement}
       />
     );
   }
 
-  // Single Attack Authority (attack-phase-intent-composer, D9): the
-  // weapon-attack phase renders NOTHING here — the Attack Intent Composer
+  // The weapon-attack phase renders NOTHING here — the Attack Intent Composer
   // in the tactical dock is the sole declaration surface, and no second
   // surface may mutate the attack plan or commit declarations.
   if (phase === GamePhase.WeaponAttack) {
@@ -194,12 +150,10 @@ export function CombatPlanningPanel({
   if (phase === GamePhase.PhysicalAttack) {
     return (
       <PhysicalAttackPlanningSection
-        attackerTonnage={attackerTonnage}
         attackPlan={attackPlan}
         className={className}
         onIntentChange={onPhysicalAttackIntentChange}
         selected={selected}
-        selectedWeaponModes={selectedWeaponModes}
         weapons={weapons}
       />
     );

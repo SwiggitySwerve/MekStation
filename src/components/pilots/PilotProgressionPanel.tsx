@@ -12,8 +12,8 @@ import {
   campaignSkillUpgradeCost,
   type CampaignSkillTerms,
 } from '@/lib/campaign/progression/combatSkillUpgrade';
+import { SKILL_PRICE_RULE } from '@/lib/campaign/progression/skillCostTraits';
 import { skillTrainingPrice } from '@/lib/campaign/progression/skillTrainingCost';
-import { payForSkillTraining } from '@/stores/campaign/campaignTrainingActions';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import {
   IPilot,
@@ -26,20 +26,22 @@ import { CombatSkills, type SkillName } from './CombatSkills';
 interface PilotProgressionPanelProps {
   /** The pilot to display progression for */
   pilot: IPilot;
-  /** Optional callback when pilot is updated */
-  onUpdate?: () => void;
   /** The campaign the pilot serves in sets the price of an upgrade. */
   campaignTerms?: CampaignSkillTerms;
+  /** The trade these skills are of, for a pilot who has others besides it. */
+  trade?: string;
 }
 
 export function PilotProgressionPanel({
   pilot,
-  onUpdate,
   campaignTerms,
+  trade,
 }: PilotProgressionPanelProps): React.ReactElement {
   const improveGunnery = usePilotSelector((state) => state.improveGunnery);
   const improvePiloting = usePilotSelector((state) => state.improvePiloting);
+  const refreshPilot = usePilotSelector((state) => state.refreshPilot);
   const error = usePilotSelector((state) => state.error);
+  const [refusal, setRefusal] = useState<string>();
   const [upgrading, setUpgrading] = useState<SkillName | null>(null);
 
   // Calculate XP and costs
@@ -61,15 +63,25 @@ export function PilotProgressionPanel({
   const handleUpgrade = async (skill: SkillName) => {
     const improve = skill === 'gunnery' ? improveGunnery : improvePiloting;
     setUpgrading(skill);
-    const fee = training[skill];
-    const success = await improve(
-      pilot.id,
-      campaignTerms,
-      fee > 0 ? () => payForSkillTraining(pilot, skill, fee) : undefined,
-    );
-    setUpgrading(null);
-    if (success) {
-      onUpdate?.();
+    setRefusal(undefined);
+    try {
+      const unsaved =
+        trade &&
+        training[skill] === 0 &&
+        (await (
+          await import('@/stores/campaign/campaignPersonnelActions')
+        ).keepLaterTrades(pilot, skill));
+      if (unsaved) setRefusal(unsaved);
+      else if (training[skill] > 0) {
+        // Loaded on demand: the campaign store is large.
+        const { trainForMoney } =
+          await import('@/stores/campaign/campaignTrainingActions');
+        const { applied, reason } = await trainForMoney(pilot, skill);
+        if (applied) await refreshPilot(pilot.id);
+        else setRefusal(reason ?? 'The training could not be saved.');
+      } else await improve(pilot.id, campaignTerms);
+    } finally {
+      setUpgrading(null);
     }
   };
 
@@ -77,7 +89,6 @@ export function PilotProgressionPanel({
     <div className="space-y-6" data-testid="pilot-progression-panel">
       <Card
         variant="accent-left"
-        accentColor="amber"
         className="flex flex-wrap items-baseline justify-between gap-2"
       >
         <p className="text-text-theme-primary">
@@ -92,6 +103,7 @@ export function PilotProgressionPanel({
       </Card>
 
       <CombatSkills
+        trade={trade}
         skills={pilot.skills}
         upgrades={{
           costs: { gunnery: gunneryCost, piloting: pilotingCost },
@@ -103,7 +115,11 @@ export function PilotProgressionPanel({
         }}
       />
 
-      <Notice>{error}</Notice>
+      {campaignTerms && (
+        <p className="text-text-theme-secondary text-sm">{SKILL_PRICE_RULE}</p>
+      )}
+
+      <Notice>{refusal ?? error}</Notice>
     </div>
   );
 }

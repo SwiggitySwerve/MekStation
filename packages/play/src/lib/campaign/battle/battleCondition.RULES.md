@@ -15,6 +15,16 @@ A campaign unit fights with the damage it has. Two functions own that, and no la
 - A platoon's structure is its living troopers, and each trooper of a battle armor squad is a location with one point of structure and the armor of the suit. The dead stay out of the next battle until they are replaced; the unit keeps its full strength on record, and a platoon's firepower and a squad's attacks follow the living.
 - Opponents are made for one mission and have no record.
 
+## Bombs
+
+A company's aircraft bomb [out of its stores](bombStores.ts), as in MekHQ. MegaMek's prices (`BombType.java`) are 5,000 C-bills for an HE bomb, 6,000 inferno, 8,000 cluster, 10,000 laser-guided, 12,000 Thunder, 18,000 small and 35,000 large fuel-air. A rocket pod costs 15,000, a TAG pod 50,000, an air-to-air Arrow 9,000 and a light air-to-air missile 6,000.
+
+- The opening tells each aircraft that can carry bombs what the stores hold (`campaignCondition.bombs`). The side shares that: what one aircraft takes aboard, the others no longer find.
+- A settled battle takes out what was dropped and what was aboard an aircraft that was destroyed or whose pilot ejected. Bombs still aboard any other aircraft go back.
+- The bombs of a battle that waits for its settlement are not there for the next one. Stores never go below none, so bombs sold while the battle ran are not owed.
+- The computer takes them aboard too when it plays the company's side.
+- An opening without `bombs` has none: the stores were empty, or the battle is from before they were counted.
+
 ## Battles from before this was recorded
 
 An opening without `campaignCondition` keeps its meaning: the unit started whole. Its loss is measured from the construction maxima, so a battle that was still waiting when the app was updated adds its damage to the record.

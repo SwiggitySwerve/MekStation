@@ -28,6 +28,7 @@ import {
   runningMatchName,
 } from '@/lib/multiplayer/client/runningMatches';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
+import { loadJson } from '@/utils/loadJson';
 
 import { teamSize } from './teamSize';
 
@@ -56,12 +57,6 @@ export interface IMatchBrowserProps {
    * so the component is trivially testable without a router.
    */
   readonly onJoinLobby: (roomCode: string) => void;
-  /**
-   * Test seam: override the fetch implementation. Defaults to the
-   * global `fetch`. The auto-refresh interval is also disabled when a
-   * test passes `refreshMs: 0`.
-   */
-  readonly fetchImpl?: typeof fetch;
   /** Override the auto-refresh cadence; `0` disables the interval. */
   readonly refreshMs?: number;
 }
@@ -124,15 +119,12 @@ const FREE_SEATS: DataColumn<IJoinableLobby> = {
 export function MatchBrowser({
   wireToken,
   onJoinLobby,
-  fetchImpl,
   refreshMs = MATCH_BROWSER_REFRESH_MS,
 }: IMatchBrowserProps): React.ReactElement {
   const [lobbies, setLobbies] = useState<readonly IJoinableLobby[]>([]);
   const [running, setRunning] = useState<readonly ISpectatableMatch[]>([]);
   const [state, setState] = useState<LoadState>('idle');
   const [error, setError] = useState<string | null>(null);
-
-  const doFetch = fetchImpl ?? fetch;
 
   /**
    * Fetch the joinable-lobby list. A failure surfaces as an error
@@ -144,18 +136,14 @@ export function MatchBrowser({
     setState((prev) => (prev === 'ready' ? 'ready' : 'loading'));
     setError(null);
     try {
-      const res = await doFetch(
+      const data = await loadJson<{
+        lobbies: readonly IJoinableLobby[];
+        spectatable: readonly ISpectatableMatch[];
+      }>(
+        'The open matches could not be loaded',
         '/api/multiplayer/lobbies?include=spectatable',
         { headers: { Authorization: `Bearer ${wireToken}` } },
       );
-      if (!res.ok) {
-        const data = (await res.json()) as { error?: string };
-        throw new Error(data.error ?? `HTTP ${res.status}`);
-      }
-      const data = (await res.json()) as {
-        lobbies: readonly IJoinableLobby[];
-        spectatable: readonly ISpectatableMatch[];
-      };
       setLobbies(data.lobbies);
       setRunning(data.spectatable);
       rememberRunningMatches(data.spectatable);
@@ -164,7 +152,7 @@ export function MatchBrowser({
       setError(e instanceof Error ? e.message : 'Failed to load lobbies');
       setState('error');
     }
-  }, [doFetch, wireToken]);
+  }, [wireToken]);
 
   // Initial fetch + auto-refresh interval (design D7). The interval is
   // cleared on unmount and re-armed if `refreshMs` / token changes.
@@ -287,13 +275,16 @@ export function MatchBrowser({
                 className: '!py-1 text-right',
                 cell: (match) => {
                   const { players, created } = runningMatchName(match);
+                  const [page, word, label] = match.own
+                    ? ['lobby', 'Return', 'Return to']
+                    : ['spectate', 'Watch', 'Watch'];
                   return (
                     <Link
-                      href={`/multiplayer/spectate/${encodeURIComponent(match.matchId)}`}
-                      aria-label={`Watch ${players}, ${created}`}
+                      href={`/multiplayer/${page}/${encodeURIComponent(match.matchId)}`}
+                      aria-label={`${label} ${players}, ${created}`}
                       className={buttonClasses('secondary')}
                     >
-                      Watch
+                      {word}
                     </Link>
                   );
                 },

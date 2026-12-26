@@ -12,6 +12,7 @@ import { act, renderHook } from '@testing-library/react';
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IGameSession, IGameUnit } from '@/types/gameplay';
+import type { IPilot } from '@/types/pilot';
 
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
 import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
@@ -19,10 +20,8 @@ import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.set
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
-import {
-  usePreBattleLaunch,
-  type BattleMode,
-} from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
+import { type BattleMode } from '@/pages-modules/gameplay/encounters/preBattleLaunchCommit';
+import { usePreBattleLaunch } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import {
   linkEncounterSession,
   completeEncounterSession,
@@ -36,6 +35,8 @@ import {
   resetCampaignStore,
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import {
   ForcePosition,
   ForceStatus,
@@ -44,6 +45,7 @@ import {
 } from '@/types/force';
 import { GameSide } from '@/types/gameplay';
 import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
+import { PilotStatus, PilotType } from '@/types/pilot';
 import { createGameSession } from '@/utils/gameplay/gameSession';
 
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
@@ -95,6 +97,7 @@ jest.mock('@/stores/campaign/campaignBattleUnitManifests', () => ({
 }));
 jest.mock('@/services/units/CanonicalUnitService', () => ({
   getCanonicalUnitService: () => ({
+    getIndex: async () => [],
     getById: jest.fn(async (id: string) =>
       id === 'atlas-as7-d' ? { ...atlas, id } : null,
     ),
@@ -173,6 +176,7 @@ function loadRoster(campaignId: string): void {
 function launchHook(
   linkage?: { campaignId: string; scenarioId: string },
   ref = DESIGN,
+  pilot?: IPilot,
 ) {
   const setSession = jest.fn();
   const setInteractiveSession = jest.fn();
@@ -180,11 +184,18 @@ function launchHook(
   const push = jest.fn(async () => true);
   const onRetryChange = jest.fn();
   const refreshReview = jest.fn();
+  const playerForce = force('player', ref, 'roster-v1');
   const { result, rerender } = renderHook(() =>
     usePreBattleLaunch({
-      playerForce: force('player', ref, 'roster-v1'),
+      playerForce: {
+        ...playerForce,
+        assignments: playerForce.assignments.map((slot) => ({
+          ...slot,
+          pilotId: pilot?.id ?? null,
+        })),
+      },
       opponentForce: force('opfor', 'atlas-as7-d'),
-      pilots: [],
+      pilots: pilot ? [pilot] : [],
       mapConfig: undefined,
       linkage: linkage ? { ...linkage, encounterId: 'enc-test' } : undefined,
       reviewedRules: linkage
@@ -554,6 +565,72 @@ describe('usePreBattleLaunch campaign revision binding', () => {
       expect(
         recovered.find((unit) => unit.side === GameSide.Player)?.armor.left_arm,
       ).toBe(34);
+    },
+  );
+
+  it.each([
+    [true, { gunnery: 6, piloting: 7 }],
+    [false, { gunnery: 3, piloting: 4 }],
+  ])(
+    'fights with the skills of the unit’s trade only with the option (%s)',
+    async (useTradeSkills, skills) => {
+      loadRoster(CAMPAIGN);
+      const campaign = buildPopulatedCampaign();
+      const entry = {
+        pilotId: 'mara',
+        pilotName: 'Mara Voss',
+        status: CampaignPilotStatus.Active,
+        wounds: 0,
+        recoveryTime: 0,
+        xp: 0,
+        campaignXpEarned: 0,
+        campaignKills: 0,
+        campaignMissions: 0,
+        hireDate: new Date('3025-01-01'),
+        rankIndex: 0,
+        primaryRole: CampaignPersonnelRole.PILOT,
+        secondaryRole: CampaignPersonnelRole.VEHICLE_DRIVER,
+        tradeSkills: { 'Gunnery/Vehicle': 6, 'Piloting/Ground': 7 },
+      };
+      useCampaignRosterStore.setState(({ units }) => ({
+        units: units.map((unit) => ({ ...unit, pilotId: 'mara' })),
+        pilots: [entry],
+      }));
+      useCampaignStore().setState({
+        campaign: {
+          ...campaign,
+          id: CAMPAIGN,
+          options: { ...campaign.options, useTradeSkills },
+          unitMaxStates: {
+            'roster-v1': {
+              unitId: 'roster-v1',
+              maxArmorPerLocation: {},
+              maxStructurePerLocation: {},
+              maxAmmoPerBin: {},
+              crewRole: CampaignPersonnelRole.VEHICLE_DRIVER,
+            },
+          },
+        },
+      });
+      const hook = launchHook(
+        { campaignId: CAMPAIGN, scenarioId: 'scn-1' },
+        DESIGN,
+        {
+          id: 'mara',
+          name: 'Mara Voss',
+          type: PilotType.Persistent,
+          status: PilotStatus.Active,
+          skills: { gunnery: 3, piloting: 4 },
+          wounds: 0,
+          abilities: [],
+          createdAt: '2026-12-12T00:00:00.000Z',
+          updatedAt: '2026-12-12T00:00:00.000Z',
+        },
+      );
+      await act(async () => hook.result.current('interactive'));
+      expect(
+        hook.launched()?.units.find((unit) => unit.side === GameSide.Player),
+      ).toMatchObject(skills);
     },
   );
 

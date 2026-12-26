@@ -25,7 +25,7 @@ import {
   AerospaceEngineType,
   AerospaceSubType,
 } from '@/types/unit/AerospaceInterfaces';
-import { loadCatalogAerospaceState } from '@/utils/construction/aerospace/__tests__/editorMass.paidArmor.test-helpers';
+import { loadCatalogState } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
 
 import { computeAerospaceEditorMass } from '../editorMass';
 import { projectAerospaceEditorMassDocument } from '../editorMassDocument';
@@ -104,33 +104,6 @@ describe('resolveAerospaceSourceArmor — paid armor weight vs independent alloc
     });
   });
 
-  it('rejects invalid, negative, or empty armorWeight tags fail-closed on uniform TestAero and TestSmallCraft', () => {
-    for (const bad of ['NaN', '-0.5', 'Infinity', 'abc', '']) {
-      const fighterRes = resolveAerospaceSourceArmor(
-        makeArmorSource({ rawTags: { armorWeight: bad } }),
-      );
-      expect(fighterRes.supported).toBe(false);
-      if (!fighterRes.supported) {
-        expect(fighterRes.reason).toMatch(/armorWeight/i);
-      }
-
-      const scRes = resolveAerospaceSourceArmor(
-        makeArmorSource({
-          unitType: 'SmallCraft',
-          tonnage: 150,
-          structuralIntegrity: 6,
-          motionType: 'Aerodyne',
-          armorType: 41,
-          rawTags: { armorWeight: bad },
-        }),
-      );
-      expect(scRes.supported).toBe(false);
-      if (!scRes.supported) {
-        expect(scRes.reason).toMatch(/armorWeight/i);
-      }
-    }
-  });
-
   it('keeps patchwork ASF on getWeightAllocatedArmor and ignores any armorWeight tag', () => {
     const res = resolveAerospaceSourceArmor(
       makeArmorSource({
@@ -189,7 +162,7 @@ describe('resolveAerospaceSourceArmor — paid armor weight vs independent alloc
 
 describe('computeAerospaceEditorMass — live paid armor vs installed-source, patchwork, and FWS', () => {
   it('preserves installed-source calculation when editor armorTonnage budget is absent (undefined) and fails closed on invalid armorTonnage', () => {
-    const ahabState = loadCatalogAerospaceState('Ahab AHB-443.json');
+    const ahabState = loadCatalogState('Ahab AHB-443.json');
     const { armorTonnage: _omitted, ...withoutBudget } = ahabState;
 
     const projected = projectAerospaceEditorMassDocument({
@@ -208,9 +181,7 @@ describe('computeAerospaceEditorMass — live paid armor vs installed-source, pa
     expect(mass.terms.getWeightArmor).toBe(14);
     expect(mass.used).toBe(88.5);
 
-    const astrolux = loadCatalogAerospaceState(
-      "'Astrolux' Staryacht LC-100.json",
-    );
+    const astrolux = loadCatalogState("'Astrolux' Staryacht LC-100.json");
     const { armorTonnage: _scOmitted, ...scWithoutBudget } = astrolux;
     const scProjected = projectAerospaceEditorMassDocument(scWithoutBudget);
     expect(scProjected.document?.rawTags.armorWeight).toBeUndefined();

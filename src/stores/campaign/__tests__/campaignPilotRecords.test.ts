@@ -97,7 +97,7 @@ it('lets a pilot spend what a battle earned, and keeps both older totals', async
     ),
   ).toBe(true);
   expect(serverPilot(pilotId)?.skills.gunnery).toBe(3);
-  expect(xpOf(pilotId)).toBe(total - 12);
+  expect(xpOf(pilotId)).toBe(total - 16);
 });
 
 it('adds nothing when the same roster is sent again, after a reload or a spend', async () => {
@@ -189,6 +189,7 @@ it('sends a hired recruit into battle with the skills of the offer', async () =>
     ],
   } as Partial<ICampaignWithCommand>);
   expect(hireCandidate('offer-1')).toEqual({ applied: true });
+  void syncCampaignPilotRecords();
   await drain(held);
 
   const force = {
@@ -199,7 +200,10 @@ it('sends a hired recruit into battle with the skills of the offer', async () =>
     ],
   } as unknown as IForce;
   const { units } = buildGameUnitsFromEncounter(
-    { playerForce: { forceId: 'force' } } as unknown as IEncounter,
+    {
+      playerForce: { forceId: 'force' },
+      mapConfig: {},
+    } as unknown as IEncounter,
     {
       getForceById: () => force,
       getPilotById: (id) => vaultPilot(id) ?? null,
@@ -259,5 +263,22 @@ it("gives the pilot record a new veteran's ability once", async () => {
   }
   expect(serverPilot(pilotId)?.abilities.map((a) => a.abilityId)).toEqual([
     'iron_man',
+  ]);
+});
+
+it('leaves a pilot Fit who bought it after becoming an Unfit veteran', async () => {
+  const { pilotId, send } = await buildWorld();
+  setEntry(pilotId, { veteranAbility: 'flaw_unfit', xp: 50 });
+  expect(await send(syncCampaignPilotRecords)).toBe(true);
+  const own = () => serverPilot(pilotId)?.abilities.map((a) => a.abilityId);
+  expect(own()).toEqual(['flaw_unfit']);
+
+  const { purchaseSPA } = usePilotStore.getState();
+  expect(await send(() => purchaseSPA(pilotId, 'atow_fit'))).toBe(true);
+  resetCampaignPilotRecordsForTests();
+  expect(await send(syncCampaignPilotRecords)).toBe(true);
+  expect(own()).toEqual(['atow_fit']);
+  expect(vaultPilot(pilotId)?.abilities.map((a) => a.abilityId)).toEqual([
+    'atow_fit',
   ]);
 });

@@ -34,9 +34,6 @@ const sourceReader: IUnitDefinitionReader = {
 };
 
 /** Loads a validated definition without equipment initialization or editor state. */
-export function loadUnitDefinition(
-  id: string,
-): Promise<FamilyUnitDefinitionLoadResult<'battlemechs'>>;
 export function loadUnitDefinition<F extends UnitFamily>(
   family: F,
   id: string,
@@ -66,9 +63,8 @@ export async function loadUnitDefinition(
       referenceOrId.family,
     );
   }
-  const family =
-    typeof referenceOrId === 'string' ? readerOrFamily : 'battlemechs';
-  const id = typeof referenceOrId === 'string' ? referenceOrId : readerOrFamily;
+  const family = readerOrFamily;
+  const id = referenceOrId as string;
   const result = await validateUnitDefinition(
     sourceReader,
     {

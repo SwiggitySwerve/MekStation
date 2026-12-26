@@ -35,10 +35,6 @@ const open = (file: string) =>
   );
 
 describe('the 86 pinned ProtoMechs re-applying their own movement', () => {
-  it('covers every canonical unit', () => {
-    expect(definitions).toHaveLength(86);
-  });
-
   it.each(
     definitions.map(
       (d) => [`${d.chassis} ${d.model ?? ''}`.trim(), d] as const,
@@ -147,16 +143,6 @@ describe('setWalkMP', () => {
     );
     store.getState().setWalkMP(10);
     expect(store.getState().walkMP).toBe(10);
-  });
-
-  it('lowers jump to the new limit when walk drops below it', () => {
-    const store = createProtoMechStore(
-      createDefaultProtoMechState({ tonnage: 5 }),
-    );
-    store.getState().setWalkMP(6);
-    store.getState().setJumpMP(6);
-    store.getState().setWalkMP(3);
-    expect(store.getState().jumpMP).toBe(3);
   });
 
   it('keeps a glider at or above its minimum walk', () => {

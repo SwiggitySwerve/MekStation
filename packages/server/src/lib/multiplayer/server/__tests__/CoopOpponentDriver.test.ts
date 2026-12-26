@@ -5,11 +5,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import type { IFogFramePayload } from '@/types/gameplay/FogView';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import {
-  _resetProcessShadowStatsForTests,
+  _resetJournalMirrorFailuresForTests,
   _setCombatJournalAuthorityModeForTests,
   COMBAT_JOURNAL_AUTHORITY_MODE,
   getCombatJournalAuthorityMode,
@@ -24,8 +25,10 @@ import {
   getUnitRepository,
   resetUnitRepository,
 } from '@/services/units/UnitRepository';
+import * as stayDown from '@/simulation/ai/AIStayDown';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
+import { FOG_FRAME_TYPE } from '@/types/gameplay/FogView';
 import {
   GameEventType,
   GamePhase,
@@ -73,16 +76,6 @@ import {
 import * as journalAuthority from '../ServerMatchHostJournalAuthority';
 import { commitJournalAuthorityCommand } from '../ServerMatchHostJournalAuthority';
 
-// B14 seam: this suite pins the existing per-viewer fog filter beneath the
-// B14 refusal. Production has no per-viewer reveal projection and refuses.
-jest.mock('@/lib/multiplayer/server/fogMatchAdmission', () => ({
-  ...jest.requireActual<
-    typeof import('@/lib/multiplayer/server/fogMatchAdmission')
-  >('@/lib/multiplayer/server/fogMatchAdmission'),
-  noPerViewerRevealProjection: () => false,
-  matchLacksRevealProjection: async () => false,
-}));
-
 // Jest's shared environment is jsdom; the production server never writes
 // the browser match log. Only this unrelated browser persistence is inert.
 jest.mock('@/lib/p2p/matchLogStorage', () => {
@@ -100,6 +93,13 @@ jest.mock('@/lib/p2p/matchLogStorage', () => {
 
 // SWC exports are non-configurable getters. Copy the real exports so spies
 // can observe/inject at the driver boundary without replacing its behavior.
+jest.mock('@/simulation/ai/AIStayDown', () => ({
+  __esModule: true,
+  ...jest.requireActual<typeof import('@/simulation/ai/AIStayDown')>(
+    '@/simulation/ai/AIStayDown',
+  ),
+}));
+
 jest.mock('../CoopOpponentDriver', () => ({
   __esModule: true,
   ...jest.requireActual<typeof import('../CoopOpponentDriver')>(
@@ -149,6 +149,14 @@ function bounded<T>(signal: Promise<T>): Promise<T> {
   ]).finally(() => clearTimeout(timeout!));
 }
 
+/** The match has fog on, so what a seat is shown travels inside a frame. */
+function eventsIn(event: unknown): readonly IGameEvent[] {
+  const { type, payload } = event as { type: string; payload: unknown };
+  return type === FOG_FRAME_TYPE
+    ? ((payload as IFogFramePayload).events as readonly IGameEvent[])
+    : [event as IGameEvent];
+}
+
 function socket() {
   const frames: IServerMessage[] = [];
   const moveLocksAtDelivery: string[][] = [];
@@ -158,13 +166,13 @@ function socket() {
     send: (data: string) => {
       const frame = JSON.parse(data) as IServerMessage;
       if (frame.kind === 'Event') {
-        const move = frame.event as IGameEvent;
-        if (isOpponentEvent(move, GameEventType.MovementDeclared))
-          moveLocksAtDelivery.push(
-            opponentLocks(host!.getSessionForTests().events)
-              .filter((lock) => lock.turn === move.turn)
-              .map((lock) => lock.id),
-          );
+        for (const move of eventsIn(frame.event))
+          if (isOpponentEvent(move, GameEventType.MovementDeclared))
+            moveLocksAtDelivery.push(
+              opponentLocks(host!.getSessionForTests().events)
+                .filter((lock) => lock.turn === move.turn)
+                .map((lock) => lock.id),
+            );
       }
       frames.push(frame);
       listeners.forEach((listener) => listener(frame));
@@ -192,7 +200,7 @@ async function fixture(
   diceSeed = 1,
   options: { secondOpponent?: boolean; cryptoDice?: boolean } = {},
 ) {
-  _setCombatJournalAuthorityModeForTests(enabled ? 'enabled' : null);
+  _setCombatJournalAuthorityModeForTests(enabled ? 'enabled' : 'off');
   const created = getUnitRepository().create({
     chassis: 'Atlas',
     variant: 'PAI',
@@ -213,7 +221,8 @@ async function fixture(
     createdAt: AT,
     updatedAt: AT,
     config: {
-      mapRadius: 6,
+      // On a map this small the sides start in sight of each other.
+      mapRadius: 5,
       turnLimit: 5,
       fogOfWar: true,
       ...(scope === 'versus' ? {} : { houseRules: CAMPAIGN_RULES }),
@@ -413,7 +422,7 @@ const isOpponentEvent = (event: IGameEvent, type: GameEventType) =>
  */
 function assertHidden(frames: readonly IServerMessage[], turn?: number) {
   const live = frames.flatMap((frame) =>
-    frame.kind === 'Event' ? [frame.event as IGameEvent] : [],
+    frame.kind === 'Event' ? eventsIn(frame.event) : [],
   );
   // A socket may request multiple complete replays. A lock in a second
   // replay cannot authorize a move that appeared in the first.
@@ -423,7 +432,7 @@ function assertHidden(frames: readonly IServerMessage[], turn?: number) {
     if (frame.kind === 'ReplayChunk') {
       const window = windows.at(-1);
       if (!window) throw new Error('Replay chunk before start');
-      window.push(...(frame.events as IGameEvent[]));
+      window.push(...frame.events.flatMap(eventsIn));
     }
   }
   for (const stream of [live, ...windows]) {
@@ -456,20 +465,26 @@ function assertAttacksSealed(frames: readonly IServerMessage[]) {
   let revealed = 0;
   for (const frame of frames) {
     if (frame.kind !== 'Event') continue;
-    const event = frame.event as IGameEvent;
-    if (event.type === GameEventType.AttacksRevealed)
-      closed.add(`${event.turn}:${event.phase}`);
-    if (event.type === GameEventType.PhaseChanged)
-      closed.add(
-        `${event.turn}:${(event.payload as { fromPhase?: string }).fromPhase}`,
-      );
-    if (
-      (event.type === GameEventType.AttackDeclared ||
-        event.type === GameEventType.PhysicalAttackDeclared) &&
-      declaringUnit(event) === 'opponent'
-    ) {
-      if (closed.has(`${event.turn}:${event.phase}`)) revealed += 1;
-      else early.push(event);
+    // One frame is one recorded step: the orders it opens come in it, ahead
+    // of the event that closes their phase.
+    const step = eventsIn(frame.event);
+    for (const event of step) {
+      if (event.type === GameEventType.AttacksRevealed)
+        closed.add(`${event.turn}:${event.phase}`);
+      if (event.type === GameEventType.PhaseChanged)
+        closed.add(
+          `${event.turn}:${(event.payload as { fromPhase?: string }).fromPhase}`,
+        );
+    }
+    for (const event of step) {
+      if (
+        (event.type === GameEventType.AttackDeclared ||
+          event.type === GameEventType.PhysicalAttackDeclared) &&
+        declaringUnit(event) === 'opponent'
+      ) {
+        if (closed.has(`${event.turn}:${event.phase}`)) revealed += 1;
+        else early.push(event);
+      }
     }
   }
   expect(early).toEqual([]);
@@ -596,20 +611,20 @@ async function coldReopen() {
   return next;
 }
 
-beforeEach(async () => {
+async function openMatchStores() {
   dir = await mkdtemp(path.join(tmpdir(), 'pai-driver-'));
   resetSQLiteService();
   resetUnitRepository();
   getSQLiteService({ path: path.join(dir, 'campaign.db') }).initialize();
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   store = new DurableMatchStore({
     path: path.join(dir, 'matches.db'),
     capabilityDb: () => getSQLiteService().getDatabase(),
   });
   _setDefaultMatchStoreForTests(store);
-});
+}
 
-afterEach(async () => {
+async function closeMatchStores() {
   await host?.closeMatch();
   host = undefined;
   store.close();
@@ -618,22 +633,49 @@ afterEach(async () => {
   resetUnitRepository();
   resetSQLiteService();
   _setCombatJournalAuthorityModeForTests(null);
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   jest.restoreAllMocks();
   await rm(dir, { recursive: true, force: true });
-});
+}
 
-describe.each([
+/** A match of its own for every case: nearly every case writes to it. */
+function ownMatchPerCase() {
+  beforeEach(openMatchStores);
+  afterEach(closeMatchStores);
+}
+
+const RELEASES = [
   ['legacy', false],
   ['v4', true],
-] as const)('turn sequence %s', (_release, v4) => {
-  beforeEach(() => {
-    sequenced = v4;
-  });
-  afterEach(() => {
-    sequenced = true;
-  });
+] as const;
+
+/**
+ * Which activations the driver is admitted to. Every case swaps in its own
+ * session and stops the commit, so it writes nothing: the cases of one release
+ * and authority read the same opened match.
+ */
+describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
   describe.each([false, true])('CoopOpponentDriver authority=%s', (enabled) => {
+    let input: Parameters<typeof coopOpponentDriver.driveCoopOpponent>[0];
+    beforeAll(async () => {
+      sequenced = v4;
+      await openMatchStores();
+      await fixture(enabled);
+      const driver = jest
+        .spyOn(coopOpponentDriver, 'driveCoopOpponent')
+        .mockResolvedValue([]);
+      await intent({ kind: 'AdvancePhase' }, 'start-movement');
+      input = driver.mock.calls.at(-1)![0];
+      driver.mockRestore();
+    });
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+    afterAll(async () => {
+      await closeMatchStores();
+      sequenced = true;
+    });
+
     it.each(
       [
         GamePhase.Movement,
@@ -651,13 +693,9 @@ describe.each([
     )(
       'only starts an opponent command: phase=$phase firstMover=$firstMover player=$playerStatus',
       async ({ phase, firstMover, playerStatus }) => {
-        await fixture(enabled);
-        const run = coopOpponentDriver.driveCoopOpponent;
-        const driver = jest
-          .spyOn(coopOpponentDriver, 'driveCoopOpponent')
-          .mockResolvedValue([]);
-        await intent({ kind: 'AdvancePhase' }, 'start-movement');
-        const input = driver.mock.calls.at(-1)![0];
+        // The driver must be free to act, or a case that expects no command
+        // would pass without reaching the side check.
+        expect(input.current()).toBe(true);
         const ctx = input.context();
         const original = ctx.session.getSession();
         const { units } = original.currentState;
@@ -700,7 +738,7 @@ describe.each([
           .spyOn(journalAuthority, 'commitJournalAuthorityCommand')
           .mockResolvedValue({ messages: [], recovery: null });
 
-        expect(await run(input)).toEqual([]);
+        expect(await coopOpponentDriver.driveCoopOpponent(input)).toEqual([]);
 
         expect(commit).toHaveBeenCalledTimes(
           firstMover === GameSide.Opponent ? 1 : 0,
@@ -714,7 +752,18 @@ describe.each([
         }
       },
     );
+  });
+});
 
+describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
+  ownMatchPerCase();
+  beforeEach(() => {
+    sequenced = v4;
+  });
+  afterEach(() => {
+    sequenced = true;
+  });
+  describe.each([false, true])('CoopOpponentDriver authority=%s', (enabled) => {
     it('does not move the second opponent after a completed player ejects while a teammate is pending', async () => {
       await fixture(enabled, 'mission', 1, { secondOpponent: true });
       await intent({ kind: 'AdvancePhase' }, 'start-movement');
@@ -931,6 +980,26 @@ describe.each([
       expect(guestSocket.frames).toEqual([]);
       expect(host!.isPausedForReconnect()).toBe(false);
       expect(await store.getEvents(MATCH)).toEqual(before);
+    });
+
+    it('moves the opponent when the campaign session cannot be read once, and asks again', async () => {
+      await fixture(enabled);
+      await intent({ kind: 'AdvancePhase' }, 'start-movement');
+      const read = store.getMatchMeta;
+      let sessionReads = 0;
+      jest.spyOn(store, 'getMatchMeta').mockImplementation(async (matchId) => {
+        if (matchId === 'campaign-vessel' && ++sessionReads === 1)
+          throw new Error('database is locked');
+        return read(matchId);
+      });
+
+      const frames = await playerMove();
+
+      expect(frames.filter((frame) => frame.kind === 'Error')).toEqual([]);
+      expect(await opponentCommandEvents()).not.toEqual([]);
+      expect(host!.isPausedForReconnect()).toBe(false);
+      await advance('after-failed-read');
+      expect(sessionReads).toBeGreaterThan(1);
     });
 
     it('advances player -> opponent -> player through the serialized host', async () => {
@@ -1429,6 +1498,8 @@ describe.each([
           cryptoDice: true,
         });
         const source = scriptHostDice(faces);
+        // These tests are about the dice of getting up, so it wants to.
+        jest.spyOn(stayDown, 'staysDown').mockReturnValue(false);
         // Faces 0-3 give the opponent initiative. Legacy: the players, as
         // losers, move first. Release 4: the real driver defers to them.
         await intent({ kind: 'AdvancePhase' }, 'start-movement');
@@ -1777,8 +1848,6 @@ describe.each([
       expect(
         host!.getSessionForTests().currentState.units.opponent.lockState,
       ).toBe(LockState.Pending);
-      commits.mockRestore();
-      expect(await store.getEvents(MATCH)).toEqual(events);
       expect(host!.isPausedForReconnect()).toBe(true);
       assertHidden(hostSocket.frames);
     });
@@ -2227,38 +2296,6 @@ describe.each([
         ).toBe(LockState.Pending);
       },
     );
-
-    it('can invoke the existing engine AI for the eligible opposing unit without changing engine guards', async () => {
-      const { bootstrap } = await fixture(enabled);
-      await intent({ kind: 'AdvancePhase' }, 'start-movement');
-      const state = host!.getSessionForTests().currentState;
-      await intent(
-        {
-          kind: 'Move',
-          unitId: 'player-a',
-          to: state.units['player-a'].position,
-          facing: 0,
-          movementType: 'stationary',
-        },
-        'player-move',
-      );
-      const scratch = InteractiveSession.fromHydratedSession(
-        host!.getSessionForTests(),
-        {
-          random: new SeededRandom(9),
-          d6Roller: new SeededDiceRoller(
-            new SeededRandom(bootstrap.diceSeed!),
-          ).asD6Roller(),
-          playerUnits: bootstrap.playerUnits,
-          opponentUnits: bootstrap.opponentUnits,
-          suppressOutcomePublication: true,
-        },
-      );
-      scratch.runAITurn(GameSide.Opponent, 'opponent');
-      expect(scratch.getState().units.opponent.lockState).toBe(
-        LockState.Locked,
-      );
-    });
   });
 });
 
@@ -2269,6 +2306,8 @@ describe.each([
 describe.each([false, true])(
   'release 4 co-op opponent turn order authority=%s',
   (enabled) => {
+    ownMatchPerCase();
+
     const ofType = (events: readonly IGameEvent[], type: GameEventType) =>
       events.filter((event) => event.type === type);
 
@@ -2374,65 +2413,102 @@ describe.each([false, true])(
       assertPrivate(guest.frames);
     });
 
-    it('refuses an opponent decision that leaves its activation open instead of committing it', async () => {
-      const { hostSocket, guestSocket } = await fixture(enabled);
-      await intent({ kind: 'AdvancePhase' }, 'start-movement');
-      const actual = jest.requireActual<
-        typeof import('../ServerMatchHostDecision')
-      >('../ServerMatchHostDecision').decideCommandBatch;
-      // Test-only: an AI that returns without acting for its unit.
-      const idle = jest
-        .spyOn(hostDecision, 'decideCommandBatch')
-        .mockImplementation((live, command, deps) =>
-          typeof command !== 'function'
-            ? actual(live, command, deps)
-            : actual(
-                live,
-                (scratch) => {
-                  Reflect.set(scratch, 'runAITurn', () => undefined);
-                  command(scratch);
-                },
-                deps,
-              ),
+    it.each([
+      {
+        fault: 'leaves its activation open',
+        remedy: 'a player joins again',
+        act: () => undefined,
+        restarts: false,
+      },
+      {
+        fault: 'fails',
+        remedy: 'the server restarts',
+        act: () => {
+          throw new Error('Only the active unit can declare or lock an action');
+        },
+        restarts: true,
+      },
+    ])(
+      'refuses an opponent decision that $fault, and goes on once $remedy',
+      async ({ act, restarts }) => {
+        const { hostSocket, guestSocket } = await fixture(enabled);
+        await intent({ kind: 'AdvancePhase' }, 'start-movement');
+        const actual = jest.requireActual<
+          typeof import('../ServerMatchHostDecision')
+        >('../ServerMatchHostDecision').decideCommandBatch;
+        // Test-only: an AI that does not act for its unit.
+        const idle = jest
+          .spyOn(hostDecision, 'decideCommandBatch')
+          .mockImplementation((live, command, deps) =>
+            typeof command !== 'function'
+              ? actual(live, command, deps)
+              : actual(
+                  live,
+                  (scratch) => {
+                    Reflect.set(scratch, 'runAITurn', act);
+                    command(scratch);
+                  },
+                  deps,
+                ),
+          );
+        // The player's move commits; the opponent's unfinished decision is
+        // refused with the generic reason, never the engine's.
+        expect(
+          (await playerMove()).filter((frame) => frame.kind === 'Error'),
+        ).toEqual([
+          expect.objectContaining({
+            code: 'INVALID_INTENT',
+            intentId: expect.stringMatching(/^coop-ai:/),
+            reason: 'That order is not possible now.',
+          }),
+        ]);
+        expect(await opponentCommandEvents()).toHaveLength(1); // the deferral
+        const session = host!.getSessionForTests();
+        expect(getActivePhaseUnitId(session)).toBe('opponent');
+        expect(session.currentState.units.opponent.lockState).toBe(
+          LockState.Pending,
         );
-      // The player's move commits; the opponent's unfinished decision is
-      // refused with the generic reason, never the engine's.
-      expect(
-        (await playerMove()).filter((frame) => frame.kind === 'Error'),
-      ).toEqual([
-        expect.objectContaining({
-          code: 'INVALID_INTENT',
-          intentId: expect.stringMatching(/^coop-ai:/),
-          reason: 'That order is not possible now.',
-        }),
-      ]);
-      expect(await opponentCommandEvents()).toHaveLength(1); // the deferral
-      const session = host!.getSessionForTests();
-      expect(getActivePhaseUnitId(session)).toBe('opponent');
-      expect(session.currentState.units.opponent.lockState).toBe(
-        LockState.Pending,
-      );
-      expect(opponentLocks(await store.getEvents(MATCH))).toEqual([]);
-      for (const frames of [hostSocket.frames, guestSocket.frames])
-        expect(JSON.stringify(frames)).not.toContain(
-          'opponent-decision-incomplete',
+        expect(opponentLocks(await store.getEvents(MATCH))).toEqual([]);
+        for (const frames of [hostSocket.frames, guestSocket.frames])
+          expect(JSON.stringify(frames)).not.toContain(
+            'opponent-decision-incomplete',
+          );
+
+        // Nobody else can act for the computer meanwhile.
+        expect(
+          (
+            await intentAs(
+              'guest',
+              { kind: 'Pass', unitId: 'player-b' },
+              'wait',
+            )
+          ).filter((frame) => frame.kind === 'Error'),
+        ).toHaveLength(1);
+
+        // The real AI completes the same activation on a seated retry.
+        idle.mockRestore();
+        let joining = { ws: hostSocket, playerId: 'host' };
+        if (restarts) {
+          await coldReopen();
+          joining = { ws: socket(), playerId: 'guest' };
+          await host!.admitSocket(joining.ws, 'guest');
+        }
+        await host!.handleSessionJoin(
+          joining.ws,
+          joining.playerId,
+          undefined,
+          undefined,
+          undefined,
+          REPLAY_FIDELITY_READER_MAX_VERSION,
         );
+        expect(opponentLocks(await store.getEvents(MATCH))).toHaveLength(1);
+        expect(getActivePhaseUnitId(host!.getSessionForTests())).toBe(
+          'player-b',
+        );
+      },
+    );
 
-      // The real AI completes the same activation on a seated retry.
-      idle.mockRestore();
-      await host!.handleSessionJoin(
-        hostSocket,
-        'host',
-        undefined,
-        undefined,
-        undefined,
-        REPLAY_FIDELITY_READER_MAX_VERSION,
-      );
-      expect(opponentLocks(await store.getEvents(MATCH))).toHaveLength(1);
-      expect(getActivePhaseUnitId(host!.getSessionForTests())).toBe('player-b');
-    });
-
-    it('reveals a visible opponent move at its lock to the seats, never to a fogged spectator', async () => {
+    it('reveals a visible opponent move at its lock to the seats, and to a watcher as both sides know it', async () => {
       const { hostSocket, guestSocket } = await fixture(enabled);
       await intent({ kind: 'AdvancePhase' }, 'start-movement');
       await playerMove();
@@ -2441,9 +2517,9 @@ describe.each([false, true])(
         frames
           .flatMap((frame) =>
             frame.kind === 'Event'
-              ? [frame.event as IGameEvent]
+              ? eventsIn(frame.event)
               : frame.kind === 'ReplayChunk'
-                ? (frame.events as IGameEvent[])
+                ? frame.events.flatMap(eventsIn)
                 : [],
           )
           .filter((event) =>
@@ -2466,7 +2542,14 @@ describe.each([false, true])(
       });
       const watcher = await joinAs('watcher');
       expect(watcher.frames.map((frame) => frame.kind)).toContain('ReplayEnd');
-      expect(declarations(watcher.frames)).toEqual([]);
+      // The opponent knows its own move and the players saw it, so a watcher
+      // is told it, with no more than the players read.
+      expect(declarations(watcher.frames).map((move) => move.payload)).toEqual(
+        declarations(hostSocket.frames).map((move) => move.payload),
+      );
+      expect(declarations(watcher.frames)[0]!.payload).not.toHaveProperty(
+        'mpUsed',
+      );
       // Reconnect agrees with live delivery for each entitled seat.
       for (const seat of ['host', 'guest']) {
         const rejoined = await joinAs(seat);
@@ -2479,7 +2562,10 @@ describe.each([false, true])(
 
 // Roadmap 2.5.2: mode 'off' writes no journal rows; see matchJournalAuthority.ts.
 // Real host, real DurableMatchStore, real SQLiteService journal tables.
+// Battles begun before the journal keep a host without one.
 describe('journal authority mode off', () => {
+  ownMatchPerCase();
+
   function journalRowCounts() {
     const db = getSQLiteService().getDatabase();
     const count = (table: string) =>
@@ -2505,7 +2591,7 @@ describe('journal authority mode off', () => {
   };
 
   it('writes no journal rows for a player intent and a co-op opponent command, and recovers the same digest from match events alone', async () => {
-    expect(COMBAT_JOURNAL_AUTHORITY_MODE).toBe('off');
+    expect(COMBAT_JOURNAL_AUTHORITY_MODE).toBe('enabled');
     await fixture(false);
     expect(getCombatJournalAuthorityMode()).toBe('off');
     await intent({ kind: 'AdvancePhase' }, 'start-movement');

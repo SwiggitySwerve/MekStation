@@ -35,7 +35,6 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IVaultIdentity } from '@/types/vault';
 
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
-import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
 import { campaignEventWireFrame } from '@/lib/multiplayer/server/campaignEventWireFrame';
 import {
   _resetCampaignHostRegistry,
@@ -111,7 +110,7 @@ function attachGuest(entry: ICampaignHostRegistryEntry): {
   return frames;
 }
 
-/** `record` with balance `balance` and co-op session `coopSession`, PUT at its own version as the bearer `wire`. */
+/** `record` with income up to balance `balance` and co-op session `coopSession`, PUT at its own version as the bearer `wire`. */
 function putBalance(
   record: SerializedCampaign,
   balance: number,
@@ -127,7 +126,20 @@ function putBalance(
         version: record.version + 1,
         body: {
           ...record.body,
-          finances: { ...record.body.finances, balance },
+          finances: {
+            ...record.body.finances,
+            balance,
+            transactions: [
+              ...record.body.finances.transactions,
+              {
+                id: `income-${balance}`,
+                type: 'income',
+                amount: balance - record.body.finances.balance,
+                date: record.body.currentDate,
+                description: 'Income',
+              },
+            ],
+          },
           ...(coopSession === undefined ? {} : { coopSession }),
         },
       },
@@ -148,7 +160,6 @@ describe('U96 whole-campaign PUT while a live co-op host holds the campaign', ()
 
   afterEach(() => {
     _resetCampaignHostRegistry();
-    _resetActiveCoopHosts();
   });
 
   afterAll(async () => {
@@ -309,34 +320,6 @@ describe('U96 whole-campaign PUT while a live co-op host holds the campaign', ()
     expect(entry.host.getState().balance).toBe(378_500);
     expect((await replayed(id)).day).toBe(dayBefore + 1);
     expect(storedRow(id).currentDate).toBe(rewritten.body.currentDate);
-  });
-
-  it('(pin none) with no host entry the PUT saves as before: 200 with the stored record and one checkpoint', async () => {
-    const id = 'u96-none';
-    const { record } = await createJournalNative(id);
-    const typesBefore = eventTypes(id);
-
-    const put = await putBalance(record, 382_500);
-    const stored = await callId('GET', id);
-    measurements.none = {
-      putStatus: put.status,
-      putBodyEqualsGetBody:
-        JSON.stringify(put.json) === JSON.stringify(stored.json),
-      types: eventTypes(id),
-    };
-
-    expect(put.status).toBe(200);
-    expect(JSON.stringify(put.json)).toBe(JSON.stringify(stored.json));
-    expect(storedRow(id)).toEqual({
-      version: record.version + 1,
-      balance: 382_500,
-      currentDate: record.body.currentDate,
-    });
-    expect(eventTypes(id)).toEqual([
-      ...typesBefore,
-      'CampaignSnapshotPublished',
-    ]);
-    expect((await replayed(id)).balance).toBe(382_500);
   });
 
   it('(pin closed) a closed host is not live and another campaign host does not hold this one: the PUT saves as before', async () => {

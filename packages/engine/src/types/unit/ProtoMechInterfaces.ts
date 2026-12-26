@@ -11,9 +11,7 @@ import type { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import type { IProtoMechBVBreakdown } from './BVBreakdownTypes';
 
-// =============================================================================
 // Enumerations
-// =============================================================================
 
 /**
  * ProtoMech chassis type.
@@ -76,9 +74,7 @@ export enum ProtoLocation {
   REAR_LEGS = 'Rear Legs',
 }
 
-// =============================================================================
 // Armor by location
-// =============================================================================
 
 /**
  * Armor allocation for a standard (Biped / Glider / Ultraheavy) ProtoMech.
@@ -93,39 +89,11 @@ export interface IProtoArmorByLocation {
   [ProtoLocation.MAIN_GUN]: number;
 }
 
-// =============================================================================
 // Per-tonnage armor maximums (constant table)
-// =============================================================================
 
-/**
- * Maximum armor points per location, indexed by tonnage (2–15).
- * Source: BattleTech Total Warfare ProtoMech construction rules.
- *
- * Format: { head, torso, arm, legs, mainGun }
- */
-export interface IProtoArmorMaxByTonnage {
-  /** Max armor on the Head location */
-  head: number;
-  /** Max armor on the Torso location */
-  torso: number;
-  /** Max armor on each arm (Biped) or Front Legs pair (Quad) */
-  arm: number;
-  /** Max armor on the Legs location (Biped) or Rear Legs (Quad) */
-  legs: number;
-  /** Max armor on the Main Gun location (when present) */
-  mainGun: number;
-}
-
-// =============================================================================
 // Core ProtoMech unit interface
-// =============================================================================
 
-/**
- * Canonical ProtoMech unit data shape.
- *
- * Uses a discriminated union on `chassisType` so Quad and non-Quad instances
- * carry the correct armor-by-location type at compile time.
- */
+/** Canonical ProtoMech unit data shape. */
 export interface IProtoMechUnit {
   // ---- Identity ----
   readonly id: string;
@@ -198,9 +166,7 @@ export interface IProtoMechUnit {
   readonly lastModifiedAt: number;
 }
 
-// =============================================================================
 // Mounted equipment
-// =============================================================================
 
 /**
  * A single equipment item mounted on a ProtoMech.

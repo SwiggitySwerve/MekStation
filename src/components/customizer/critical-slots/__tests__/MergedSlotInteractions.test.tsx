@@ -1,15 +1,16 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import { MechLocation } from '@/types/construction';
+import { EquipmentCategory } from '@/types/equipment';
 
-import type { SlotContent } from '../criticalSlotTypes';
-
+import { type SlotContent, slotsToCritEntries } from '../criticalSlotTypes';
 import { LocationGrid } from '../LocationGrid';
 
 it('keeps every row in a merged block individually named, selectable, removable and draggable', () => {
   const slots: SlotContent[] = Array.from({ length: 10 }, (_, index) => ({
     index,
     type: 'equipment',
+    category: EquipmentCategory.BALLISTIC_WEAPON,
     name: 'AC/20',
     equipmentId: 'ac20',
     totalSlots: 10,
@@ -26,7 +27,12 @@ it('keeps every row in a merged block individually named, selectable, removable 
       data={{
         location: MechLocation.RIGHT_TORSO,
         slots,
-        entries: [],
+        // The torso's two free rows follow the ten filled ones.
+        entries: slotsToCritEntries([
+          ...slots,
+          { index: 10, type: 'empty' },
+          { index: 11, type: 'empty' },
+        ]),
         isSuperheavy: false,
       }}
       selectedEquipmentId="ac20"

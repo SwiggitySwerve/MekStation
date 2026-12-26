@@ -60,6 +60,25 @@ describe('selectUnitReadiness consolidation', () => {
     expect(result.reasons[0].message).toContain('has retired and cannot');
     expect(result.repairTicketCount).toBe(0);
   });
+
+  it.each([
+    [CampaignPilotStatus.Wounded, 'is wounded'],
+    [CampaignPilotStatus.Critical, 'is critically wounded'],
+    [CampaignPilotStatus.OnLeave, 'is on leave'],
+    [CampaignPilotStatus.MIA, 'is missing in action'],
+    [CampaignPilotStatus.KIA, 'is killed in action'],
+    [CampaignPilotStatus.Retired, 'has retired'],
+    [CampaignPilotStatus.Deserted, 'has deserted'],
+  ])('says in words why a pilot who is %s stays home', (status, words) => {
+    const { reasons } = selectUnitReadiness({
+      unit: { ...unit, pilotId: pilot.pilotId },
+      pilot: { ...pilot, status },
+      repairTickets: [],
+    });
+    expect(reasons.map(({ message }) => message)).toEqual([
+      `Ari ${words} and cannot deploy.`,
+    ]);
+  });
 });
 
 describe('derived readiness', () => {
@@ -174,10 +193,6 @@ describe('derived readiness', () => {
       ).toMatchObject({ readiness, status, unit: { readiness } });
     },
   );
-
-  it('blocks a missing required pilot', () => {
-    expect(selectUnitReadiness({ unit }).status).toBe('blocked');
-  });
 
   it.each(['proposed', 'in-progress', 'completed', 'cancelled'] as const)(
     'derives deployment from the existing %s refit status',

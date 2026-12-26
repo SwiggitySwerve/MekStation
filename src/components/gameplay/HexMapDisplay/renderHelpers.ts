@@ -18,6 +18,7 @@ import {
 import {
   IHexCoordinate,
   IHexTerrain,
+  type ITerrainFeature,
   type MapIsometricRotationStep,
   TerrainType,
 } from '@/types/gameplay';
@@ -96,28 +97,21 @@ export function hexPath(
 // Terrain Helpers
 // =============================================================================
 
-/**
- * `getPrimaryTerrainFeature` and `getTerrainMovementCost` were extracted into
- * the simulation-accessible utility `packages/engine/src/utils/gameplay/terrainMovementCost.ts`
- * per `add-ai-terrain-aware-movement` design D1 so the AI can consult terrain
- * cost without importing this rendering module. They are re-exported here so
- * existing rendering call sites are unchanged; `getPrimaryTerrainFeature` is
- * also imported below for use by the remaining rendering helpers in this file.
- */
-export {
-  getPrimaryTerrainFeature,
-  getTerrainMovementCost,
-} from '@/utils/gameplay/terrainMovementCost';
-
+import { foliageLevel } from '@/utils/gameplay/foliage';
 import { getPrimaryTerrainFeature } from '@/utils/gameplay/terrainMovementCost';
+
+/** What a feature hides of a unit in it; jungle does by its level, as woods. */
+export function featureCoverLevel(feature: ITerrainFeature): CoverLevel {
+  return foliageLevel(feature) >= 2
+    ? CoverLevel.Full
+    : TERRAIN_PROPERTIES[feature.type].coverLevel;
+}
 
 export function getTerrainCoverLevel(
   terrain: IHexTerrain | undefined,
 ): CoverLevel {
   const feature = getPrimaryTerrainFeature(terrain);
-  if (!feature) return CoverLevel.None;
-  const props = TERRAIN_PROPERTIES[feature.type];
-  return props?.coverLevel ?? CoverLevel.None;
+  return feature ? featureCoverLevel(feature) : CoverLevel.None;
 }
 
 export function getTerrainFill(terrain: IHexTerrain | undefined): string {
@@ -129,7 +123,10 @@ export function getTerrainFill(terrain: IHexTerrain | undefined): string {
     return WATER_DEPTH_COLORS[depthIndex] ?? WATER_DEPTH_COLORS[1];
   }
 
-  const patternId = TERRAIN_PATTERNS[feature.type];
+  const patternId =
+    TERRAIN_PATTERNS[
+      foliageLevel(feature) === 1 ? TerrainType.LightWoods : feature.type
+    ];
   if (patternId) {
     return `url(#${patternId})`;
   }

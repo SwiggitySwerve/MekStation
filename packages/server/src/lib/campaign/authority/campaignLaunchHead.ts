@@ -1,5 +1,5 @@
 /**
- * The head a campaign launch is allowed to name (umbrella task 10.3).
+ * The head a campaign launch is allowed to name.
  *
  * `validateExpectedBranchHead` is built around a client that names the
  * branch, revision and generation it believes is current. Nothing told a
@@ -21,7 +21,7 @@
  * of the other two would compile, pass a naive test, and compare two
  * unrelated counters forever.
  *
- * THE RULE (owner decision OD-launch-head-gate). The head is the
+ * THE RULE. The head is the
  * journal's effective head: the branch and revision
  * `readEffectiveStreamHead` reads - the seam the correction lease
  * compares against - with the effective head's generation.
@@ -50,16 +50,13 @@ import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBr
 import type { IEventHistoryEffectiveStreamHead } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
-import { CAMPAIGN_STREAM_TYPE } from '@/lib/campaign/sync/JournalCampaignEventStore';
+import { campaignStreamRef } from '@/lib/campaign/sync/campaignBranchRule';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
-/** The stream a campaign's authoritative history lives on. */
-export function campaignStreamRef(campaignId: string): IEventHistoryStreamRef {
-  return { streamType: CAMPAIGN_STREAM_TYPE, streamId: campaignId };
-}
+export { campaignStreamRef };
 
 export type CampaignLaunchHeadResult =
   | ICampaignLaunchHead

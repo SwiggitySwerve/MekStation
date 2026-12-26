@@ -1,5 +1,5 @@
 /**
- * Campaign instance authority (design D2).
+ * Campaign instance authority.
  *
  * `authority` is a stored fact on the campaign envelope, never inferred
  * from sockets or session mode. Commands execute only at a `source`
@@ -149,11 +149,8 @@ export function snapshotCarriesAuthority(snapshot: {
  * and well-typed; a half-filled replica is not a source.
  */
 function parseReplicaAuthority(
-  value: unknown,
+  value: object,
 ): IReplicaCampaignAuthority | null {
-  if (typeof value !== 'object' || value === null) {
-    return null;
-  }
   const record = value as {
     readonly sourceInstanceId?: unknown;
     readonly grantId?: unknown;

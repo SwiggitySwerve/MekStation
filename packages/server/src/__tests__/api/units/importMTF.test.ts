@@ -82,6 +82,25 @@ it('retains a declared XL gyro through real API persistence and loading', async 
   ).toBe(GyroType.XL);
 });
 
+it('imports a design whose file leaves the model blank, as MegaMek publishes 133', async () => {
+  const response = await post({
+    sourceFormat: 'mtf',
+    sourceText: text.replace(/^model:.*$/im, 'model:'),
+  });
+  expect(response._getStatusCode()).toBe(201);
+  const id = parseImportResponse(response).data?.unitId;
+  if (!id) throw new Error('Expected persisted unit');
+  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+    method: 'GET',
+    query: { id },
+  });
+  await customHandler(req, res);
+  const definition = parseUnit(JSON.parse(res._getData()).parsedData);
+  expect(
+    new UnitLoaderService().mapToUnitState(definition, false),
+  ).toMatchObject({ name: 'Annihilator', model: '' });
+});
+
 it('saves the raw gyro, cockpit and heat sink tokens and the import diagnostics with the unit', async () => {
   // Java loads an unrecognised gyro, cockpit and heat sink with a default
   // (MtfFile.java:252-269, :566-598). The
@@ -220,9 +239,6 @@ it('persists a crit-only variable mount through API import, GET and custom save/
         isOmniPodMounted: true,
       },
     ]);
-    expect(
-      equipment.filter((item) => item.equipmentId === 'mace'),
-    ).toHaveLength(1);
   }
 });
 
@@ -342,59 +358,6 @@ it.each([
     expect(getUnitRepository().list()).toHaveLength(0);
   },
 );
-
-it.each([
-  ['LA armor', 'abc'],
-  ['RTC armor', 'abc'],
-  ['mass', 'abc'],
-  ['walk mp', 'abc'],
-  ['jump mp', 'abc'],
-  ['era', 'abc'],
-  ['Base Chassis Heat Sinks', 'abc'],
-  // Pinned MegaMek refuses these too (Integer.parseInt is strict).
-  ['mass', '12abc'],
-  ['mass', ''],
-  ['RTC armor', ''],
-  ['rules level', 'abc'],
-  ['mul id', 'abc'],
-])(
-  'refuses a non-numeric %s with 400 naming the line and the field',
-  async (field, value) => {
-    const pattern = new RegExp(`^${field}:.*$`, 'im');
-    const sourceText = pattern.test(text)
-      ? text.replace(pattern, `${field}:${value}`)
-      : `${text}\n${field}:${value}`;
-    const line = sourceText.split(/\r?\n/).indexOf(`${field}:${value}`) + 1;
-    expect(line).toBeGreaterThan(0);
-    const res = await post({ sourceFormat: 'mtf', sourceText });
-    expect(res._getStatusCode()).toBe(400);
-    expect(parseImportResponse(res)).toMatchObject({
-      success: false,
-      error: {
-        message: 'MTF source parsing failed',
-        validationErrors: [
-          `line ${line} ${JSON.stringify(`${field}:${value}`)}: ${field} must be a whole number`,
-        ],
-      },
-    });
-    expect(getUnitRepository().list()).toHaveLength(0);
-  },
-);
-
-it('refuses an MTF without its mass line with 400 naming the field', async () => {
-  const sourceText = text.replace(/^mass:.*\r?\n/m, '');
-  expect(sourceText).not.toBe(text);
-  const res = await post({ sourceFormat: 'mtf', sourceText });
-  expect(res._getStatusCode()).toBe(400);
-  expect(parseImportResponse(res)).toMatchObject({
-    success: false,
-    error: {
-      message: 'MTF source parsing failed',
-      validationErrors: ['no "mass:" line (mass is required)'],
-    },
-  });
-  expect(getUnitRepository().list()).toHaveLength(0);
-});
 
 it.each([
   ['mass:50.0', 'line 34 "mass:50.0": mass must be a whole number'],

@@ -12,7 +12,7 @@ import type { CampaignRosterBinding } from '@/lib/battle-session/preBattleSessio
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IForce } from '@/types/force';
 
-import { adaptAssignedDesign } from '@/engine/adapters/adaptAssignedDesign';
+import { adaptAssignedConstruction } from '@/engine/adapters/adaptAssignedDesign';
 import { GameEngine } from '@/engine/GameEngine';
 import { recoverInteractiveSession } from '@/engine/InteractiveSession';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
@@ -33,6 +33,7 @@ import atlas from '../../../../../public/data/units/battlemechs/2-star-league/st
 
 jest.mock('@/services/units/CanonicalUnitService', () => ({
   getCanonicalUnitService: () => ({
+    getIndex: async () => [],
     getById: jest.fn(async (id: string) =>
       id === 'atlas-as7-d' ? { ...atlas, id } : null,
     ),
@@ -194,18 +195,16 @@ describe('campaign launch revision binding', () => {
 
   it.each(['vehicles:atlas-as7-d', DESIGN])(
     'rejects a built-in assigned to the wrong family or source (%s)',
-    async (ref) => {
-      await expect(
-        adaptAssignedDesign(ref, {
-          kind: 'bound',
+    (ref) => {
+      expect(() =>
+        adaptAssignedConstruction(ref, {
           unitSource: 'canonical',
-          digest: 'c'.repeat(64),
           design: {
             ...atlas,
             id: ref === DESIGN ? DESIGN : atlas.id,
           } as unknown as IFullUnit,
         }),
-      ).rejects.toThrow(/does not match/);
+      ).toThrow(/does not match/);
     },
   );
 

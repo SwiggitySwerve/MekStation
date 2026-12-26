@@ -40,10 +40,6 @@ import {
 import { battleArmorBVMovement } from './movement';
 import { toBAWeightClass } from './weightClass';
 
-// -----------------------------------------------------------------------------
-// Enum mapping: personnel-facing -> construction-facing
-// -----------------------------------------------------------------------------
-
 /** Preserve claw adaptation identity; only vibro/magnetic claws add anti-Mek BV. */
 function toBAManipulator(m: ManipulatorType): BAManipulator {
   switch (m) {
@@ -58,22 +54,6 @@ function toBAManipulator(m: ManipulatorType): BAManipulator {
       return BAManipulator.NONE;
   }
 }
-
-// -----------------------------------------------------------------------------
-// Equipment partitioning
-// -----------------------------------------------------------------------------
-
-/** Compatibility facade; native decoding and identity lookup have one owner. */
-export function partitionBAEquipment(
-  equipment: readonly IBattleArmorMountedEquipment[],
-  squadSize = 1,
-): ReturnType<typeof projectBAMounts> {
-  return projectBAMounts(equipment, squadSize);
-}
-
-// -----------------------------------------------------------------------------
-// Public adapter
-// -----------------------------------------------------------------------------
 
 /**
  * Build a `IBattleArmorBVInput` from a `BattleArmorState` snapshot.
@@ -106,7 +86,6 @@ export function buildBattleArmorBVInput(
   const {
     weapons,
     ammo,
-    hasMagneticClamp,
     unresolvedEquipment,
     defensiveEquipmentBV,
     offensiveEquipmentBV,
@@ -115,11 +94,10 @@ export function buildBattleArmorBVInput(
     nativeWeapons,
     nativeWeaponsComplete,
     nativeEquipment,
-  } = partitionBAEquipment(equipment, squadSize);
+  } = projectBAMounts(equipment, squadSize);
 
   const weightClass = toBAWeightClass(state.weightClass) ?? BAWeightClass.LIGHT;
   return {
-    weightClass,
     squadSize,
     ...battleArmorBVMovement({
       groundMP,
@@ -137,7 +115,6 @@ export function buildBattleArmorBVInput(
     },
     weapons,
     ammo,
-    hasMagneticClamp,
     unresolvedEquipment,
     defensiveEquipmentBV,
     offensiveEquipmentBV,

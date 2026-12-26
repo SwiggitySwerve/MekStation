@@ -7,6 +7,7 @@
  * whole map stays a deterministic function of the generation seed.
  */
 
+import { AXIAL_DIRECTION_DELTAS } from '@/types/gameplay/HexGridInterfaces';
 import {
   TerrainType,
   type IHexTerrain,
@@ -17,17 +18,19 @@ import { itemAt } from '@/utils/indexed';
 import type { IFeatureDirective } from './terrainGeneratorTypes';
 import type { SeededRandom } from './terrainGeneratorTypes';
 
-// =============================================================================
 // Grid helpers
-// =============================================================================
 
 /** Linear index of a `(q, r)` hex inside a row-major `width × height` grid. */
 function hexIndex(q: number, r: number, width: number): number {
   return r * width + q;
 }
 
-/** Orthogonal (axial) neighbour offsets used for flood-fill and pavement. */
-const NEIGHBOUR_OFFSETS: readonly [number, number][] = [
+/**
+ * A cluster grows in four of the six directions. The presets' feature shares
+ * are tuned to that shape, and each choice draws from the seed, so another list
+ * would give every seed a different map.
+ */
+const CLUSTER_GROWTH_OFFSETS: readonly [number, number][] = [
   [1, 0],
   [-1, 0],
   [0, 1],
@@ -56,9 +59,7 @@ function stampHex(
   };
 }
 
-// =============================================================================
 // Deterministic clustering
-// =============================================================================
 
 /**
  * Grow a single cluster from an origin hex via seeded flood-fill until it
@@ -66,7 +67,7 @@ function stampHex(
  * linear hex indices belonging to the cluster.
  *
  * The flood-fill picks the next frontier hex with the RNG, so cluster shape
- * is a deterministic function of the seed (D3).
+ * is a deterministic function of the seed.
  */
 function growCluster(
   originIndex: number,
@@ -86,7 +87,7 @@ function growCluster(
     const cr = Math.floor(current / width);
 
     const candidates: number[] = [];
-    for (const [dq, dr] of NEIGHBOUR_OFFSETS) {
+    for (const [dq, dr] of CLUSTER_GROWTH_OFFSETS) {
       const nq = cq + dq;
       const nr = cr + dr;
       if (nq < 0 || nq >= width || nr < 0 || nr >= height) continue;
@@ -109,7 +110,7 @@ function growCluster(
 }
 
 /**
- * Derive cluster origins and grow them for a single directive (D3). Returns
+ * Derive cluster origins and grow them for a single directive. Returns
  * the set of linear hex indices the directive's feature should occupy.
  *
  * `K = ceil(density × hexCount / max(1, clusterSize²))` cluster origins are
@@ -153,9 +154,7 @@ function placeClusteredFeature(
   return placed;
 }
 
-// =============================================================================
 // Structure placement
-// =============================================================================
 
 /**
  * Place `Building` footprints (D4): rectangular blocks of 1-4 hexes stamped at
@@ -163,9 +162,7 @@ function placeClusteredFeature(
  * footprint is one of 1x1, 1x2, 2x1, or 2x2 — every footprint is rectangular
  * and 1-4 hexes. Returns the set of linear hex indices occupied by buildings.
  *
- * `clusterSize` biases how many footprints sit close together: footprints are
- * seeded around a smaller number of seed points so larger `clusterSize`
- * yields denser building blocks.
+ * The directive's `clusterSize` is not used: anchors are spread evenly.
  */
 function placeBuildingFootprints(
   directive: IFeatureDirective,
@@ -211,16 +208,30 @@ function placeBuildingFootprints(
 }
 
 /**
- * Assign deterministic IDs to the final connected building components. This
- * runs after roads because road tracing can split or erase generated
- * footprints.
+ * The construction factor of a generated building is anything from 10 to 100
+ * (MegaMek 48fcb2f64 CityBuilder.java:169-175, MapSettings.java:395-397).
  */
-function assignBuildingComponentIds(
+const MIN_CONSTRUCTION_FACTOR = 10;
+const MAX_CONSTRUCTION_FACTOR = 100;
+
+/**
+ * Give each of the final connected building components an ID, a level of
+ * height and one construction factor for all its hexes, whether a preset or
+ * the biome's base terrain put the building there. This runs after roads because road
+ * tracing can split or erase generated footprints, and it is the last to roll,
+ * so the factors move nothing else on a seed's map.
+ */
+export function assignBuildingComponents(
   out: IHexTerrain[],
-  buildingHexes: ReadonlySet<number>,
   width: number,
   height: number,
+  factorOfNext: () => number,
 ): void {
+  const buildingHexes = new Set(
+    out.flatMap((hex, idx) =>
+      hex.features[0]?.type === TerrainType.Building ? [idx] : [],
+    ),
+  );
   const visited = new Set<number>();
   const sortedBuildingHexes = Array.from(buildingHexes).sort((a, b) => a - b);
 
@@ -238,7 +249,7 @@ function assignBuildingComponentIds(
 
       const cq = current % width;
       const cr = Math.floor(current / width);
-      for (const [dq, dr] of NEIGHBOUR_OFFSETS) {
+      for (const { q: dq, r: dr } of AXIAL_DIRECTION_DELTAS) {
         const nq = cq + dq;
         const nr = cr + dr;
         if (nq < 0 || nq >= width || nr < 0 || nr >= height) continue;
@@ -254,10 +265,12 @@ function assignBuildingComponentIds(
     const anchorQ = anchorIdx % width;
     const anchorR = Math.floor(anchorIdx / width);
     const buildingId = `building-${anchorQ}-${anchorR}`;
+    const constructionFactor = factorOfNext();
 
     for (const idx of component) {
       out[idx] = stampHex(itemAt(out, idx), TerrainType.Building, {
         buildingId,
+        constructionFactor,
       });
     }
   }
@@ -284,7 +297,10 @@ function traceRoad(width: number, height: number, rng: SeededRandom): number[] {
       path.push(hexIndex(q, row, width));
       // Seeded vertical drift, clamped to the grid.
       const drift = rng.nextInt(3) - 1;
-      row = Math.max(0, Math.min(height - 1, row + drift));
+      const next = Math.max(0, Math.min(height - 1, row + drift));
+      // (+1, +1) is two hexes away on the axial grid: pave the one between.
+      if (next > row && q < width - 1) path.push(hexIndex(q, next, width));
+      row = next;
     }
   } else {
     // Top edge to bottom edge: walk every row, drifting the column.
@@ -292,20 +308,20 @@ function traceRoad(width: number, height: number, rng: SeededRandom): number[] {
     for (let r = 0; r < height; r++) {
       path.push(hexIndex(col, r, width));
       const drift = rng.nextInt(3) - 1;
-      col = Math.max(0, Math.min(width - 1, col + drift));
+      const next = Math.max(0, Math.min(width - 1, col + drift));
+      if (next > col && r < height - 1) path.push(hexIndex(next, r, width));
+      col = next;
     }
   }
 
   return path;
 }
 
-// =============================================================================
 // Feature-application pass
-// =============================================================================
 
 /**
  * Apply preset feature directives to a base-generated grid as a deterministic
- * overlay (D1, D5). Directives are bucketed and applied in a fixed order
+ * overlay. Directives are bucketed and applied in a fixed order
  * regardless of input order: natural features first, then buildings, then
  * roads, then pavement auto-fill — so structures override natural terrain and
  * the result is independent of how the preset lists its features.
@@ -317,7 +333,7 @@ export function applyPresetFeatures(
   width: number,
   height: number,
 ): IHexTerrain[] {
-  // Work on a mutable copy — the base grid is never mutated (D1).
+  // Work on a mutable copy — the base grid is never mutated.
   const out: IHexTerrain[] = grid.map((hex) => hex);
 
   const isStructure = (t: TerrainType): boolean =>
@@ -325,7 +341,7 @@ export function applyPresetFeatures(
     t === TerrainType.Road ||
     t === TerrainType.Pavement;
 
-  // Bucket directives by application phase (D5).
+  // Bucket directives by application phase.
   const naturalDirectives = directives.filter((d) => !isStructure(d.type));
   const buildingDirectives = directives.filter(
     (d) => d.type === TerrainType.Building,
@@ -333,13 +349,13 @@ export function applyPresetFeatures(
   const roadDirectives = directives.filter((d) => d.type === TerrainType.Road);
 
   // Sort within each bucket by terrain type so application order is fully
-  // independent of the directive list order (D5).
+  // independent of the directive list order.
   const byType = (a: IFeatureDirective, b: IFeatureDirective): number =>
     a.type < b.type ? -1 : a.type > b.type ? 1 : a.density - b.density;
   naturalDirectives.sort(byType);
   buildingDirectives.sort(byType);
 
-  // Phase 1: natural features.
+  // Natural features.
   for (const directive of naturalDirectives) {
     const placed = placeClusteredFeature(directive, width, height, rng);
     placed.forEach((idx) => {
@@ -347,7 +363,7 @@ export function applyPresetFeatures(
     });
   }
 
-  // Phase 2: buildings — rectangular 1-4 hex footprints override natural
+  // Buildings — rectangular 1-4 hex footprints override natural
   // terrain (D4).
   const buildingHexes = new Set<number>();
   for (const directive of buildingDirectives) {
@@ -358,7 +374,7 @@ export function applyPresetFeatures(
     });
   }
 
-  // Phase 3: roads — a traced path between two edges. Roads are applied
+  // Roads — a traced path between two edges. Roads are applied
   // after buildings (D5 order: Building, then Road), so a road overrides
   // any terrain on its path, keeping the traced run edge-to-edge connected.
   for (const _directive of roadDirectives) {
@@ -371,16 +387,23 @@ export function applyPresetFeatures(
     }
   }
 
-  // Phase 4: pavement auto-fill — every still-natural hex orthogonally
-  // adjacent to a building becomes pavement (D4).
-  assignBuildingComponentIds(out, buildingHexes, width, height);
+  assignBuildingComponents(
+    out,
+    width,
+    height,
+    () =>
+      MIN_CONSTRUCTION_FACTOR +
+      rng.nextInt(MAX_CONSTRUCTION_FACTOR - MIN_CONSTRUCTION_FACTOR + 1),
+  );
 
+  // Pavement auto-fill — every still-natural hex orthogonally
+  // adjacent to a building becomes pavement (D4).
   if (buildingHexes.size > 0) {
     const pavementHexes = new Set<number>();
     buildingHexes.forEach((bIdx) => {
       const bq = bIdx % width;
       const br = Math.floor(bIdx / width);
-      for (const [dq, dr] of NEIGHBOUR_OFFSETS) {
+      for (const { q: dq, r: dr } of AXIAL_DIRECTION_DELTAS) {
         const nq = bq + dq;
         const nr = br + dr;
         if (nq < 0 || nq >= width || nr < 0 || nr >= height) continue;
@@ -404,9 +427,7 @@ export function applyPresetFeatures(
   return out;
 }
 
-// =============================================================================
 // Preset -> directive mapping
-// =============================================================================
 
 /**
  * The string feature-type vocabulary used by `IMapPreset.features` in
@@ -465,8 +486,6 @@ function presetFeatureTypeToTerrain(
     case 'road':
       return TerrainType.Road;
     case 'elevation':
-      return null;
-    default:
       return null;
   }
 }

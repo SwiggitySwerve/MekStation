@@ -1,7 +1,6 @@
 import type { RangeBracket } from '@/types/gameplay';
 import type {
   IAttackerState,
-  ICombatContext,
   ITargetState,
   IToHitCalculation,
   IToHitModifierDetail,
@@ -22,18 +21,21 @@ import {
   sameHexInfantryModifiers,
 } from '../infantry/ranged';
 import { hasGunneryAptitude } from '../naturalAptitude';
+import { precisionModifier } from '../precisionRounds';
 import {
   protoSensorRangeBlocked,
   protoSensorRangeBlockReason,
 } from '../protomech/sensorRestrictions';
-import { calculateAttackerQuirkModifiers } from '../quirkModifiers';
+import {
+  calculateAttackerQuirkModifiers,
+  calculateTargetingQuirkModifier,
+} from '../quirkModifiers';
 import {
   calculateAttackerSPAModifiers,
-  getEffectiveWounds,
   getSomeLikeItHotHeatPenaltyReduction,
 } from '../spaModifiers';
 import { aggregateModifiers } from './aggregation';
-import { createBaseModifier } from './baseModifier';
+import { createBaseModifier, shotBaseModifier } from './baseModifier';
 import { RANGE_MODIFIERS } from './constants';
 import {
   calculateProneModifier,
@@ -42,9 +44,11 @@ import {
   calculateSecondaryTargetModifier,
   calculateSensorDamageModifier,
   calculateActuatorDamageModifier,
+  calculateProtoArmModifier,
   calculateShieldModifier,
   calculateAttackerProneModifier,
   calculateOutOfControlModifier,
+  calculateAircraftSystemModifiers,
   calculateSpottingAttackerModifier,
   calculateIndirectFireModifier,
   calculateCalledShotModifier,
@@ -65,7 +69,6 @@ import {
 import {
   calculateMinimumRangeModifier,
   getRangeModifierForBracket,
-  getRangeBracket,
 } from './rangeModifiers';
 import {
   calculateSemiGuidedTagIndirectFireModifier,
@@ -92,6 +95,8 @@ export interface ICalculateToHitInput {
   readonly c3BenefitApplied?: boolean;
   /** The weapon's own bracket, when C3 made `rangeBracket` a better one. */
   readonly directRangeBracket?: RangeBracket;
+  /** Enemy ECM jams the C3 spotter, so only half the better bracket counts. */
+  readonly c3UnderEcm?: boolean;
 }
 
 interface IResolvedCalculateToHitInput extends Omit<
@@ -194,7 +199,7 @@ function collectBaseAndRangeModifiers({
   const longArm =
     range > 0 ? longArmRangeModifier(attacker, weapon, range) : undefined;
   const modifiers = [
-    createBaseModifier(attacker.gunnery),
+    shotBaseModifier(attacker.gunnery, weapon),
     longArm === undefined
       ? bracketModifier
       : { ...bracketModifier, value: longArm },
@@ -233,14 +238,16 @@ function collectMovementModifiers({
       target.evasionBonus,
     ),
   );
-  appendModifier(
-    modifiers,
-    calculateTargetSkiddedModifier(target.skiddedThisTurn),
-  );
-  if (!usesAerospaceMovement(target)) {
+  const skidded = calculateTargetSkiddedModifier(target.skiddedThisTurn);
+  const sprinted = usesAerospaceMovement(target)
+    ? null
+    : calculateTargetSprintedModifier(target.sprintedThisTurn);
+  appendModifier(modifiers, skidded);
+  appendModifier(modifiers, sprinted);
+  if (attacker.firesPrecisionRound) {
     appendModifier(
       modifiers,
-      calculateTargetSprintedModifier(target.sprintedThisTurn),
+      precisionModifier([targetMovementModifier, skidded, sprinted]),
     );
   }
   return modifiers;
@@ -276,6 +283,19 @@ function collectHeatAndTargetDefenseModifiers({
       value: -2,
       source: 'terrain',
       description: 'Target is stuck in swamp: -2',
+    });
+  }
+  // A shot at a unit in a chain whip grip: its partner is caught in it too
+  // (ComputeTargetToHitMods.java:148-167).
+  if (target.chainWhipGripped) {
+    const value = attacker.chainWhipGripped ? -2 : 1;
+    modifiers.push({
+      name: 'Chain Whip Grip',
+      value,
+      source: 'other',
+      description: attacker.chainWhipGripped
+        ? 'Target is in the same chain whip grip: -2'
+        : 'Target is in a chain whip grip: +1',
     });
   }
   // Ground-map combat only. An absent flight state does not prove a landing.
@@ -332,6 +352,15 @@ function collectHeatAndTargetDefenseModifiers({
       description: 'Large target: -1',
     });
   }
+  // ComputeTargetToHitMods.java:331-334.
+  if (target.mountSizeToHit) {
+    modifiers.push({
+      name: 'Mount Size',
+      value: target.mountSizeToHit,
+      source: 'other',
+      description: `Beast mount size: ${target.mountSizeToHit}`,
+    });
+  }
 
   const coverDefense = resolveTargetCoverDefenseModifiers({
     rules,
@@ -350,12 +379,11 @@ function getPilotWoundModifier(
 ): IToHitModifierDetail | null {
   if (!attacker.pilotWounds) return null;
 
-  const effectiveWounds = getEffectiveWounds(
-    attacker.abilities ?? [],
-    attacker.pilotWounds,
-  );
+  // Abilities give no relief: MegaMek uses Pain Resistance for
+  // consciousness/wake-up rolls and ammunition-explosion pilot damage, not
+  // ranged to-hit wound relief.
   return calculatePilotWoundModifier(
-    effectiveWounds,
+    attacker.pilotWounds,
     rules.rangedPenaltyPerWound,
   );
 }
@@ -391,6 +419,12 @@ function collectAttackerConditionModifiers({
   );
   appendModifier(
     modifiers,
+    calculateProtoArmModifier(
+      weaponId ? attacker.protoArmCriticalsByWeapon?.[weaponId] : undefined,
+    ),
+  );
+  appendModifier(
+    modifiers,
     calculateShieldModifier(
       weaponId ? attacker.shieldToHitByWeapon?.[weaponId] : undefined,
     ),
@@ -418,6 +452,7 @@ function collectAttackerConditionModifiers({
     modifiers,
     calculateOutOfControlModifier(attacker.outOfControl),
   );
+  modifiers.push(...calculateAircraftSystemModifiers(attacker.aircraftHits));
 
   return modifiers;
 }
@@ -501,13 +536,50 @@ function collectAttackContextModifiers({
   return modifiers;
 }
 
-function collectSourceBackedModifiers({
-  attacker,
-  target,
-  rangeBracket,
-  weaponId,
-}: IResolvedCalculateToHitInput): IToHitModifierDetail[] {
-  const rangeModValue = RANGE_MODIFIERS[rangeBracket] ?? 0;
+/** What the shooter's range costs in this bracket, with skills and quirks. */
+function rangeCost(
+  { attacker, target }: IResolvedCalculateToHitInput,
+  bracket: RangeBracket,
+): number {
+  const own = RANGE_MODIFIERS[bracket];
+  const quirk = calculateTargetingQuirkModifier(
+    attacker.unitQuirks ?? [],
+    bracket,
+  );
+  return calculateAttackerSPAModifiers(attacker, target, bracket, own).reduce(
+    (sum, { value }) => sum + value,
+    own + (quirk?.value ?? 0),
+  );
+}
+
+/**
+ * Core house rule: under enemy ECM the shot counts half way between its own
+ * range and the spotter's, rounded down (CoreRulesC3.getC3RangeModifier).
+ */
+function jammedC3Modifier(
+  input: IResolvedCalculateToHitInput,
+): IToHitModifierDetail | null {
+  const { c3UnderEcm, directRangeBracket, rangeBracket } = input;
+  if (!c3UnderEcm || !directRangeBracket) return null;
+  const value = Math.floor(
+    (rangeCost(input, directRangeBracket) - rangeCost(input, rangeBracket)) / 2,
+  );
+  return value === 0
+    ? null
+    : {
+        name: 'C3 Under ECM',
+        value,
+        source: 'equipment',
+        description: `Enemy ECM halves the C3 bonus: ${value > 0 ? '+' : ''}${value}`,
+      };
+}
+
+function collectSourceBackedModifiers(
+  input: IResolvedCalculateToHitInput,
+): IToHitModifierDetail[] {
+  const { attacker, target, rangeBracket, weaponId } = input;
+  const jammed = jammedC3Modifier(input);
+  const rangeModValue = RANGE_MODIFIERS[rangeBracket];
   return [
     ...calculateAttackerSPAModifiers(
       attacker,
@@ -521,6 +593,7 @@ function collectSourceBackedModifiers({
       rangeBracket,
       weaponId,
     ),
+    ...(jammed ? [jammed] : []),
   ];
 }
 
@@ -537,18 +610,4 @@ export function calculateToHit(...args: CalculateToHitArgs): IToHitCalculation {
     ],
     hasGunneryAptitude(input.attacker.abilities),
   );
-}
-
-export function calculateToHitFromContext(
-  context: ICombatContext,
-  minRange: number = 0,
-): IToHitCalculation {
-  const rangeBracket = getRangeBracket(context.range, 3, 6, 15);
-  return calculateToHit({
-    attacker: context.attacker,
-    target: context.target,
-    rangeBracket,
-    range: context.range,
-    minRange,
-  });
 }

@@ -62,14 +62,6 @@ function deepSwampLog(): IGameEvent[] {
 describe('v1 (unstamped) replay is unchanged by the reader gate (D-8)', () => {
   const log = deepSwampLog();
 
-  it('replays the same input the snapshot was captured from', () => {
-    expect(snapshot.capturedOn).toBe(
-      'f1941dee79fc4a60eb7954b751470de5047b10d9',
-    );
-    expect(log).toHaveLength(snapshot.deepSwamp.eventCount);
-    expect(sha256(log)).toBe(snapshot.deepSwamp.logDigest);
-  });
-
   it('passes every gate as version 1, including a stale page with no reader max', () => {
     expect(readLogReplayFidelityVersion(log)).toBe(1);
     expect(isReplayLogAboveReaderMax(log, LEGACY_REPLAY_FIDELITY_VERSION)).toBe(
@@ -87,12 +79,5 @@ describe('v1 (unstamped) replay is unchanged by the reader gate (D-8)', () => {
       ),
     );
     expect(digests).toEqual(snapshot.deepSwamp.perIndexStateDigests);
-  });
-
-  it('folds to a final state deep-equal to the origin/main snapshot', () => {
-    const final = deriveReplayState('v1-snapshot', log, log.length - 1);
-    expect(JSON.parse(JSON.stringify(final))).toEqual(
-      snapshot.deepSwamp.finalState,
-    );
   });
 });

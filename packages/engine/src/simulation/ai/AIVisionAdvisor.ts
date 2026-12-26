@@ -1,7 +1,7 @@
 /**
  * AI spotting and vision advisor — fog-of-war awareness.
  *
- * Per `add-ai-advanced-systems` design D3: the engine ships a per-side
+ * The engine ships a per-side
  * fog-of-war module (`packages/engine/src/lib/multiplayer/server/fogOfWar.ts`) that decides,
  * via `canPlayerSeeUnit` in `packages/engine/src/utils/gameplay/visibility.ts`, whether one
  * side can see a unit — line of sight within sensor range. The bot reads
@@ -26,7 +26,7 @@
  * knowledge of enemy positions; the advisor only *values* gaining spotting.
  *
  * This module is a pure deterministic function of unit / grid state — it
- * never consumes `SeededRandom` (design D6).
+ * never consumes `SeededRandom`.
  */
 
 import type {
@@ -36,14 +36,7 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import {
-  Facing,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  LockState,
-  MovementType,
-} from '@/types/gameplay';
+import { GamePhase, GameSide, GameStatus, LockState } from '@/types/gameplay';
 import {
   buildVisibilityState,
   canPlayerSeeUnit,
@@ -69,14 +62,6 @@ interface IVisionAdvice {
 
 /** The inert advice — both terms zero. Returned on the disabled / no-data path. */
 const NO_ADVICE: IVisionAdvice = { scoutBonus: 0, losBreakBonus: 0 };
-
-/**
- * The sensor range, in hexes, beyond which a unit cannot spot an enemy even
- * with clear line of sight. Mirrors `DEFAULT_SENSOR_RANGE` in
- * `packages/engine/src/utils/gameplay/visibility.ts` — the fog-of-war baseline `canPlayerSeeUnit`
- * uses — so the advisor's spotting model matches the engine's.
- */
-const SENSOR_RANGE = 10;
 
 /**
  * The full LOS-break bonus is a fraction of the scouting bonus. Per design
@@ -175,61 +160,6 @@ function deduplicateExtraOccupants(
 }
 
 /**
- * True when `observer` can spot a unit at `targetPos` — terrain-unblocked
- * line of sight within sensor range. Delegates to the shared authoritative
- * visibility owner (`buildVisibilityState` / `canPlayerSeeUnit`).
- */
-function canSpot(
-  observerPos: IHexCoordinate,
-  targetPos: IHexCoordinate,
-  grid: IHexGrid,
-  optionalRules?: readonly string[],
-  occupants?: readonly IAIUnitState[],
-): boolean {
-  const observer: IUnitGameState = {
-    id: '__observer__',
-    side: GameSide.Player,
-    position: observerPos,
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-  };
-  const target: IUnitGameState = {
-    ...observer,
-    id: '__target__',
-    side: GameSide.Opponent,
-    position: targetPos,
-  };
-  const extra = deduplicateExtraOccupants(
-    occupants,
-    new Set([observer.id, target.id]),
-  );
-  return canPlayerSeeUnit(
-    GameSide.Player,
-    target.id,
-    buildVisionState(
-      [
-        observer,
-        target,
-        ...extra.map((occ) => aiUnitToVisibilityUnit(occ, GameSide.Opponent)),
-      ],
-      grid,
-      optionalRules,
-    ),
-  );
-}
-
-/**
  * Advise move scoring for one candidate destination of the moving unit.
  *
  *   - `scoutBonus` — for each living enemy that NO friendly unit (the moving
@@ -271,22 +201,34 @@ export function adviseDestination(
     knownUnitIds,
   );
 
+  /** Everyone alive, seen with the mover at `at`. Enemies are the opponent. */
+  const visionWith = (
+    at: IHexCoordinate,
+    lancemateSide: GameSide,
+    occupantSide: GameSide,
+  ): VisibilityState =>
+    buildVisionState(
+      [
+        aiUnitToVisibilityUnit(movingUnit, GameSide.Player, at),
+        ...livingLancemates.map((mate) =>
+          aiUnitToVisibilityUnit(mate, lancemateSide),
+        ),
+        ...livingEnemies.map((enemy) =>
+          aiUnitToVisibilityUnit(enemy, GameSide.Opponent),
+        ),
+        ...extraOccupants.map((occ) =>
+          aiUnitToVisibilityUnit(occ, occupantSide),
+        ),
+      ],
+      grid,
+      optionalRules,
+    );
+
   // --- Scouting ---------------------------------------------------------
-  const originFriendlyState = buildVisionState(
-    [
-      aiUnitToVisibilityUnit(movingUnit, GameSide.Player),
-      ...livingLancemates.map((mate) =>
-        aiUnitToVisibilityUnit(mate, GameSide.Player),
-      ),
-      ...livingEnemies.map((enemy) =>
-        aiUnitToVisibilityUnit(enemy, GameSide.Opponent),
-      ),
-      ...extraOccupants.map((occ) =>
-        aiUnitToVisibilityUnit(occ, GameSide.Opponent),
-      ),
-    ],
-    grid,
-    optionalRules,
+  const originFriendlyState = visionWith(
+    movingUnit.position,
+    GameSide.Player,
+    GameSide.Opponent,
   );
   const spottedNowIds = new Set(
     visibleUnitsForPlayer(GameSide.Player, originFriendlyState),
@@ -297,21 +239,11 @@ export function adviseDestination(
 
   let scoutBonus = 0;
   if (unspottedEnemies.length > 0) {
-    const destMoverState = buildVisionState(
-      [
-        aiUnitToVisibilityUnit(movingUnit, GameSide.Player, destination),
-        ...livingLancemates.map((mate) =>
-          aiUnitToVisibilityUnit(mate, GameSide.Opponent),
-        ),
-        ...livingEnemies.map((enemy) =>
-          aiUnitToVisibilityUnit(enemy, GameSide.Opponent),
-        ),
-        ...extraOccupants.map((occ) =>
-          aiUnitToVisibilityUnit(occ, GameSide.Opponent),
-        ),
-      ],
-      grid,
-      optionalRules,
+    // Lancemates as opponents: only the mover spots for its side here.
+    const destMoverState = visionWith(
+      destination,
+      GameSide.Opponent,
+      GameSide.Opponent,
     );
     const spottedAtDestIds = new Set(
       visibleUnitsForPlayer(GameSide.Player, destMoverState),
@@ -324,21 +256,10 @@ export function adviseDestination(
   }
 
   // --- LOS-breaking -----------------------------------------------------
-  const originEnemyState = buildVisionState(
-    [
-      aiUnitToVisibilityUnit(movingUnit, GameSide.Player),
-      ...livingLancemates.map((mate) =>
-        aiUnitToVisibilityUnit(mate, GameSide.Player),
-      ),
-      ...extraOccupants.map((occ) =>
-        aiUnitToVisibilityUnit(occ, GameSide.Player),
-      ),
-      ...livingEnemies.map((enemy) =>
-        aiUnitToVisibilityUnit(enemy, GameSide.Opponent),
-      ),
-    ],
-    grid,
-    optionalRules,
+  const originEnemyState = visionWith(
+    movingUnit.position,
+    GameSide.Player,
+    GameSide.Player,
   );
   const spottedAtOrigin = canPlayerSeeUnit(
     GameSide.Opponent,
@@ -347,21 +268,10 @@ export function adviseDestination(
   );
   let losBreakBonus = 0;
   if (spottedAtOrigin) {
-    const destEnemyState = buildVisionState(
-      [
-        aiUnitToVisibilityUnit(movingUnit, GameSide.Player, destination),
-        ...livingLancemates.map((mate) =>
-          aiUnitToVisibilityUnit(mate, GameSide.Player),
-        ),
-        ...extraOccupants.map((occ) =>
-          aiUnitToVisibilityUnit(occ, GameSide.Player),
-        ),
-        ...livingEnemies.map((enemy) =>
-          aiUnitToVisibilityUnit(enemy, GameSide.Opponent),
-        ),
-      ],
-      grid,
-      optionalRules,
+    const destEnemyState = visionWith(
+      destination,
+      GameSide.Player,
+      GameSide.Player,
     );
     const spottedAtDestination = canPlayerSeeUnit(
       GameSide.Opponent,
@@ -375,13 +285,3 @@ export function adviseDestination(
 
   return { scoutBonus, losBreakBonus };
 }
-
-/**
- * Per-change test hook: re-export the spotting model constants so unit tests
- * can pin the vision math. Not part of the public surface.
- */
-export const __testing__ = {
-  SENSOR_RANGE,
-  LOS_BREAK_FRACTION,
-  canSpot,
-};

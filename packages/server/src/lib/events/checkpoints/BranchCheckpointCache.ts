@@ -1,7 +1,6 @@
 /**
- * Branch checkpoint cache - the production writer and reader
- * (umbrella task 15.1, satisfying `Checkpoints and Compaction Are
- * Cache-Only`).
+ * Branch checkpoint cache - the production writer and reader. A
+ * checkpoint is only ever a cache.
  *
  * The checkpoint CONTRACT has been on main since replay-safety: the
  * compatibility kernel decides whether a cached prefix may be trusted,
@@ -31,8 +30,7 @@
  *   folded.
  * - **The reader never hands out state.** `offer` returns an OFFER - the
  *   stored metadata, the stored bytes, and the expectation the CURRENT
- *   pipeline holds - which only `recoverState` (or, on the activation
- *   path, `verifyCandidatePath`, whose offer type this is) may turn into
+ *   pipeline holds - which only `recoverState` may turn into
  *   state. The source-tail expectation is read from LIVE history and
  *   never defaulted from the row's own claim, which would forge the
  *   `digestsVerified` flag the whole contract rests on.
@@ -44,18 +42,8 @@
  * refuses to return it - a base that verified and then failed is a typed
  * `accelerated-recovery-rejected`, never a state.
  *
- Both root pins are now lifted - the journal's by migration 26 and this
- * table's by migration 27 - so a checkpoint on a candidate branch is
- * storable, and the branch in the derived key is what keeps two branches'
- * caches apart at the same head. That was unobservable while the pin
- * stood: with only `root` storable, dropping the branch from the key
- * changed nothing, which is why the mutant for it was equivalent and is
- * not any more.
- *
- * NOT claimed: anything PRODUCES a candidate-branch checkpoint. Recording
- * one is a caller's act, and the caller that will is the retroactive
- * rebuild's replay; nothing on either side of this module records for a
- * branch it did not first activate.
+ * The branch is part of the derived key, so two branches cache the same head
+ * apart.
  */
 
 import type Database from 'better-sqlite3';
@@ -162,7 +150,7 @@ export type BranchRecoveryOutcome<TState> =
  * uses for its scope keys. A match and a campaign that happened to share
  * an id cannot collide, and no schema change is needed to say so.
  */
-function checkpointStreamKey(stream: IEventHistoryStreamRef): string {
+export function checkpointStreamKey(stream: IEventHistoryStreamRef): string {
   return JSON.stringify([stream.streamType, stream.streamId]);
 }
 
@@ -446,8 +434,7 @@ export class BranchCheckpointCache {
    *
    * Discovery only - it decides WHICH row to prove, never WHETHER it may
    * be trusted. Every admission decision stays in the repository's
-   * `selectRecoveryBaseAtRevision` (which shares one implementation of
-   * the digest law with `selectRecoveryBase`). The key columns are
+   * `selectRecoveryBaseAtRevision`. The key columns are
    * therefore REDUNDANT here on purpose,
    * and no behavioural test can kill them: dropping one only makes this
    * walk offer the verifier rows it is certain to reject. They stay so

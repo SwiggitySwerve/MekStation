@@ -7,8 +7,11 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { applyPreset } from '@/lib/campaign/presetService';
+import { customEnrollmentRefusal } from '@/lib/campaign/wizard/customEnrollmentRefusal';
 import {
+  getAssignedUnitIdForPilot,
   initialRosterPilotEntry,
+  resolvePilotAssignmentsForSubmit,
   wizardPilotName,
   wizardPilotOptions,
 } from '@/lib/campaign/wizard/wizardEnrollment';
@@ -32,12 +35,6 @@ import type {
   SelectedPilot,
   SelectedUnit,
 } from './CreateCampaignPage.types';
-
-import {
-  getAssignedUnitIdForPilot,
-  resolvePilotAssignmentsForSubmit,
-} from './CreateCampaignPage.utils';
-import { customEnrollmentRefusal } from './customEnrollmentVersion';
 
 type ToastVariant = 'success' | 'error';
 
@@ -81,6 +78,8 @@ interface AddSelectedPilotInput {
 
 interface SubmitCampaignInput {
   campaignType: CampaignType;
+  /** The House or Clan the force serves; empty when none is chosen. */
+  homeFaction?: string;
   description: string;
   name: string;
   pilotAssignments: PilotAssignments;
@@ -241,7 +240,7 @@ function createPilotState({
       pilot.vaultPilotId,
       pilot.name,
       hireDate,
-      assignedUnitId ? limits?.[assignedUnitId]?.crewRole : undefined,
+      assignedUnitId ? limits?.[assignedUnitId]?.crewRole : pilot.trade,
     ),
     assignedUnitId,
   };
@@ -253,6 +252,7 @@ function addSelectedPilotToRoster(input: AddSelectedPilotInput): void {
 
 export async function submitCampaignCreation({
   campaignType,
+  homeFaction = '',
   description,
   name,
   pilotAssignments,
@@ -288,6 +288,7 @@ export async function submitCampaignCreation({
     const existingCampaign = store.getState().campaign;
     const choices = JSON.stringify([
       campaignType,
+      homeFaction,
       description,
       name,
       pilotAssignments,
@@ -305,11 +306,17 @@ export async function submitCampaignCreation({
       const presetOptions = applyPreset(selectedPreset, campaignType);
       campaignId = store
         .getState()
-        .createCampaign(name.trim(), campaignType, presetOptions, {
-          campaignType,
-          startDate: campaignDateFrom(startDate),
-          replacesId: retried?.campaignId,
-        });
+        .createCampaign(
+          name.trim(),
+          homeFaction || campaignType,
+          presetOptions,
+          {
+            campaignType,
+            preset: selectedPreset,
+            startDate: campaignDateFrom(startDate),
+            replacesId: retried?.campaignId,
+          },
+        );
 
       if (!campaignId) {
         showToast({ message: 'Failed to create campaign', variant: 'error' });
@@ -357,8 +364,6 @@ export async function submitCampaignCreation({
       if (pending?.campaignId === campaignId)
         pending = { campaignId, choices, pilots };
     }
-
-    if (!campaignId) return;
 
     await store.getState().saveCampaign();
     // No option any more: a 409 is never retried, so opting out of a

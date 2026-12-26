@@ -19,13 +19,84 @@ import type {
   IActivityLogEntry,
 } from '@/types/campaign/ActivityLog';
 
+import {
+  addCampaignDays,
+  formatCampaignDate,
+} from '@/lib/campaign/campaignCalendar';
 import { formatScenarioType } from '@/lib/campaign/encounter/buildEncounterFromScenario';
+import { ACTIVITY_LOG_CATEGORIES } from '@/types/campaign/ActivityLog';
 
 export interface ICampaignActivityDisplayRow {
   readonly id: string;
   readonly campaignDay: number;
+  /** The campaign date to show; missing where only the day's number is known. */
+  readonly date?: string;
   readonly category: ActivityLogCategory;
   readonly message: string;
+}
+
+/**
+ * The date of an entry, as an ISO day. One saved without it counts from the
+ * campaign's first day, and can be a day late: a finished day was counted as
+ * the next one.
+ */
+export function activityDateOf(
+  entry: { readonly campaignDate?: string; readonly campaignDay: number },
+  start?: Date,
+): string | undefined {
+  return (
+    entry.campaignDate ??
+    (start &&
+      addCampaignDays(start, entry.campaignDay).toISOString().slice(0, 10))
+  );
+}
+
+/**
+ * The campaign and unit in the id of a line about repairs that wait for parts
+ * (`dayEventActivity.ts`). Before 25 December 2026 the unit stood in a sentence.
+ */
+const WAITING_UNIT =
+  /^(.+)-standing-repair_blocked-(?:Repair blocked for )?(.+?)(?:: missing parts)?-\d+$/;
+
+/**
+ * The entries, oldest first, with one line about the waiting repairs of each
+ * unit: the latest. Saves from before 25 December 2026 can hold one for each
+ * repair. The save itself is left as it is.
+ */
+export function withLatestWaitingRepairs(
+  entries: readonly IActivityLogEntry[],
+): readonly IActivityLogEntry[] {
+  const latest = new Map<string, IActivityLogEntry>();
+  const unitOf = ({ id }: IActivityLogEntry) =>
+    WAITING_UNIT.exec(id)?.slice(1).join();
+  for (const entry of entries) {
+    const unit = unitOf(entry);
+    if (unit) latest.set(unit, entry);
+  }
+  return entries.filter((entry) => {
+    const unit = unitOf(entry);
+    return !unit || latest.get(unit) === entry;
+  });
+}
+
+/** The date as a row's field, or nothing. */
+function shownDate(
+  entry: Parameters<typeof activityDateOf>[0],
+  start?: Date,
+): Pick<ICampaignActivityDisplayRow, 'date'> {
+  const day = activityDateOf(entry, start);
+  return day ? { date: formatCampaignDate(new Date(day)) } : {};
+}
+
+/** The categories to choose from: the game master's only when a row has it. */
+export function activityCategoriesFor(
+  rows: readonly ICampaignActivityDisplayRow[],
+): readonly ActivityLogCategory[] {
+  return ACTIVITY_LOG_CATEGORIES.filter(
+    (category) =>
+      category !== 'game-master' ||
+      rows.some((row) => row.category === category),
+  );
 }
 
 export interface ICampaignActivityFeedNotice {
@@ -47,31 +118,36 @@ const SHARED_ACTIVITY_LOG_ERROR_FALLBACK =
 function plainMessage(message: string): string {
   return message
     .replace(/^Launchable encounter created for .*$/, 'Battle ready to launch')
+    .replace(/^Removed participant pid_\S+/, 'Removed participant Player')
     .replace(
       /^(Scenario generated for .*: )([a-z_]+)$/,
       (_, start: string, type: string) => start + formatScenarioType(type),
     );
 }
 
-/** Authoritative journal row → the four fields the surfaces render. */
+/** Authoritative journal row → the fields the surfaces render. */
 export function toCampaignActivityDisplayRow(
   entry: ICampaignActivityEntry,
+  start?: Date,
 ): ICampaignActivityDisplayRow {
   return {
     id: String(entry.ordinal),
     campaignDay: entry.campaignDay,
+    ...shownDate(entry, start),
     category: entry.category,
     message: plainMessage(entry.message),
   };
 }
 
-/** Solo FIFO row → the same four fields, dropping timestamp and payload. */
+/** Solo FIFO row → the same fields, dropping timestamp and payload. */
 function toLocalActivityDisplayRow(
   entry: IActivityLogEntry,
+  start?: Date,
 ): ICampaignActivityDisplayRow {
   return {
     id: entry.id,
     campaignDay: entry.campaignDay,
+    ...shownDate(entry, start),
     category: entry.category,
     message: plainMessage(entry.message),
   };
@@ -83,14 +159,56 @@ function toLocalActivityDisplayRow(
  */
 export function toCampaignActivityDisplayRows(
   entries: readonly ICampaignActivityEntry[],
+  start?: Date,
 ): readonly ICampaignActivityDisplayRow[] {
-  return entries.map(toCampaignActivityDisplayRow);
+  return entries.map((entry) => toCampaignActivityDisplayRow(entry, start));
 }
 
 function toLocalActivityDisplayRows(
   entries: readonly IActivityLogEntry[],
+  start?: Date,
 ): readonly ICampaignActivityDisplayRow[] {
-  return entries.map(toLocalActivityDisplayRow);
+  return entries.map((entry) => toLocalActivityDisplayRow(entry, start));
+}
+
+const RESULT = /^Contract "(.*)" fulfilled \(([A-Za-z ]+)\)$/;
+const PAYMENT = /^Contract "(.*)" final payment: (.+)$/;
+
+/**
+ * The end of a contract is stored as its result and its final payment. Shown,
+ * they are one row, where the first of them stands.
+ */
+function joinContractEnds(
+  rows: readonly ICampaignActivityDisplayRow[],
+): readonly ICampaignActivityDisplayRow[] {
+  const joined: ICampaignActivityDisplayRow[] = [];
+  for (const row of rows) {
+    const { campaignDay, message } = row;
+    const result = RESULT.exec(message);
+    const payment = PAYMENT.exec(message);
+    const name = (result ?? payment)?.[1];
+    const other = result ? PAYMENT : RESULT;
+    const at =
+      name === undefined
+        ? -1
+        : joined.findIndex(
+            (before) =>
+              before.campaignDay === campaignDay &&
+              other.exec(before.message)?.[1] === name,
+          );
+    if (at < 0) {
+      joined.push(row);
+      continue;
+    }
+    const first = joined[at];
+    const verdict = (result ?? RESULT.exec(first.message))?.[2];
+    const paid = (payment ?? PAYMENT.exec(first.message))?.[2];
+    joined[at] = {
+      ...first,
+      message: `Contract "${name}" closed (${verdict}); paid ${paid}`,
+    };
+  }
+  return joined;
 }
 
 /**
@@ -99,15 +217,19 @@ function toLocalActivityDisplayRows(
  */
 export function displayRowsFromCampaignActivityFeed(
   feed: CampaignActivityFeedState,
+  /** The campaign's first day, from which a day's number tells its date. */
+  start?: Date,
 ): readonly ICampaignActivityDisplayRow[] {
   if (feed.source === 'local') {
-    return toLocalActivityDisplayRows(feed.entries);
+    return joinContractEnds(
+      toLocalActivityDisplayRows(withLatestWaitingRepairs(feed.entries), start),
+    );
   }
   if (
     feed.source === 'authoritative' &&
     (feed.status === 'ready' || feed.status === 'error')
   ) {
-    return toCampaignActivityDisplayRows(feed.entries);
+    return joinContractEnds(toCampaignActivityDisplayRows(feed.entries, start));
   }
   return [];
 }
@@ -126,10 +248,7 @@ export function campaignActivityFeedNotice(
   if (feed.source === 'needs-identity') {
     return {
       testid: 'activity-log-needs-identity',
-      message: nonBlank(
-        feed.message,
-        'Rejoin this co-op session to load the shared campaign log.',
-      ),
+      message: feed.message,
     };
   }
   if (feed.source !== 'authoritative') return null;

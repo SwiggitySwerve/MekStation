@@ -8,6 +8,7 @@ import type {
   ICriticalSlotEntry,
 } from './types';
 
+import { usesCoreAutocannonHits } from '../coreRules';
 import { RISC_PULSE_EXPLOSION_DAMAGE } from '../riscPulseModule';
 import { applyActuatorHit } from './actuatorEffects';
 import { applyEngineHit, applyGyroHit, applyCockpitHit } from './engineEffects';
@@ -25,7 +26,7 @@ import {
   isEmergencyCoolantSystemEquipment,
   isHarJelEquipment,
   isHarJelSecondaryCriticalEquipment,
-  isPlaytest3FirstAutocannonCritical,
+  isFirstAutocannonCritical,
   isRiscLaserPulseModuleLinkedCritical,
   isShieldEquipment,
   isSuperCooledMyomerEquipment,
@@ -61,8 +62,8 @@ const STANDARD_COMPONENT_HANDLERS: Partial<
 > = {
   engine: (_slot, unitId, location, componentDamage, events) =>
     applyEngineHit(unitId, location, componentDamage, events),
-  gyro: (_slot, unitId, location, componentDamage, events) =>
-    applyGyroHit(unitId, location, componentDamage, events),
+  gyro: (_slot, unitId, _location, componentDamage, events, options) =>
+    applyGyroHit(unitId, componentDamage, events, options),
   cockpit: (_slot, unitId, location, componentDamage, events, options) =>
     applyCockpitHit(
       unitId,
@@ -71,18 +72,17 @@ const STANDARD_COMPONENT_HANDLERS: Partial<
       events,
       options.secondSeatAlive,
     ),
-  sensor: (_slot, unitId, location, componentDamage, events) =>
-    applySensorHit(unitId, location, componentDamage, events),
-  life_support: (_slot, unitId, location, componentDamage, events) =>
-    applyLifeSupportHit(unitId, location, componentDamage, events),
-  actuator: (slot, unitId, location, componentDamage, events) =>
-    applyActuatorHit(slot, unitId, location, componentDamage, events),
-  heat_sink: (_slot, unitId, location, componentDamage, events) =>
-    applyHeatSinkHit(unitId, location, componentDamage, events),
-  jump_jet: (_slot, unitId, location, componentDamage, events) =>
-    applyJumpJetHit(unitId, location, componentDamage, events),
-  ammo: (slot, unitId, location, componentDamage, events) =>
-    applyAmmoHit(slot, unitId, location, componentDamage, events),
+  sensor: (_slot, _unitId, _location, componentDamage) =>
+    applySensorHit(componentDamage),
+  life_support: (_slot, _unitId, _location, componentDamage) =>
+    applyLifeSupportHit(componentDamage),
+  actuator: applyActuatorHit,
+  heat_sink: (_slot, _unitId, _location, componentDamage) =>
+    applyHeatSinkHit(componentDamage),
+  jump_jet: (_slot, _unitId, _location, componentDamage) =>
+    applyJumpJetHit(componentDamage),
+  ammo: (slot, _unitId, _location, componentDamage) =>
+    applyAmmoHit(slot, componentDamage),
 };
 
 export function resolveCriticalSlotEffect(options: {
@@ -113,9 +113,6 @@ export function resolveCriticalSlotEffect(options: {
     return resolveWeaponCriticalSlot(slot, {
       componentDamage,
       effectOptions,
-      events,
-      location,
-      unitId,
     });
   }
 
@@ -143,21 +140,26 @@ function resolveWeaponCriticalSlot(
   context: {
     readonly componentDamage: IComponentDamageState;
     readonly effectOptions: ICriticalEffectOptions;
-    readonly events: CriticalHitEvent[];
-    readonly location: string;
-    readonly unitId: string;
   },
 ): CriticalSlotEffectResolution {
-  const { componentDamage, effectOptions, events, location, unitId } = context;
+  const { componentDamage, effectOptions } = context;
   const hotLoadedExplosionDamage = representedHotLoadedWeaponExplosionDamage(
     slot,
     effectOptions,
   );
 
-  if (
-    isPlaytest3FirstAutocannonCritical(slot, componentDamage, effectOptions)
-  ) {
-    return createPlaytestAutocannonFirstCritResolution(slot, componentDamage);
+  if (isFirstAutocannonCritical(slot, componentDamage, effectOptions)) {
+    // Under the Core rule one that explodes does so all the same: MegaMek asks
+    // for the blast after setACHit has cleared the hit (TWGameManager.java:
+    // 20889-20954, 48fcb2f64). Playtest 3 holds without a blast here.
+    return createAutocannonHeldResolution(
+      slot,
+      componentDamage,
+      usesCoreAutocannonHits(effectOptions.optionalRules) &&
+        slot.hotLoaded !== true
+        ? slot.explosionDamage
+        : undefined,
+    );
   }
 
   // A gun explodes once, whichever of its slots is hit first
@@ -186,9 +188,7 @@ function resolveWeaponCriticalSlot(
     );
   }
 
-  return toResolution(
-    applyWeaponHit(slot, unitId, location, componentDamage, events),
-  );
+  return toResolution(applyWeaponHit(slot, componentDamage));
 }
 
 function resolveEquipmentCriticalSlot(
@@ -205,12 +205,10 @@ function resolveEquipmentCriticalSlot(
     effectOptions,
   );
 
-  if (
-    isPlaytest3FirstAutocannonCritical(slot, componentDamage, effectOptions)
-  ) {
+  if (isFirstAutocannonCritical(slot, componentDamage, effectOptions)) {
     return withArtemisLinkedWeapon(
       slot,
-      createPlaytestAutocannonFirstCritResolution(slot, componentDamage),
+      createAutocannonHeldResolution(slot, componentDamage),
     );
   }
 
@@ -278,26 +276,28 @@ function resolveEquipmentCriticalSlot(
   );
 }
 
-function createPlaytestAutocannonFirstCritResolution(
+/**
+ * The gun takes the hit and still works. All its slots stay open to criticals;
+ * MegaMek closes the struck one of a gun with several (CoreRulesWeapons.java:
+ * 86-88), so there a later critical has one slot fewer of the gun to find.
+ */
+function createAutocannonHeldResolution(
   slot: ICriticalSlotEntry,
   componentDamage: IComponentDamageState,
+  explosionDamage?: number,
 ): CriticalSlotEffectResolution {
-  const autocannonKey = autocannonCriticalKey(slot);
+  const updatedDamage = {
+    ...componentDamage,
+    playtestAutocannonFirstCrits: addUniqueString(
+      componentDamage.playtestAutocannonFirstCrits,
+      autocannonCriticalKey(slot),
+    ),
+  };
   return {
-    effect: {
-      type: CriticalEffectType.EquipmentHit,
-      equipmentHit: slot.componentName,
-    },
-    updatedDamage: {
-      ...componentDamage,
-      playtestAutocannonFirstCrits: addUniqueString(
-        componentDamage.playtestAutocannonFirstCrits,
-        autocannonKey,
-      ),
-    },
-    destroyed: false,
-    slotDestroyed: false,
-    secondaryCriticals: 0,
+    ...createEquipmentHitResolution(slot, updatedDamage, false),
+    ...(explosionDamage !== undefined && {
+      representedExplosionDamage: explosionDamage,
+    }),
   };
 }
 

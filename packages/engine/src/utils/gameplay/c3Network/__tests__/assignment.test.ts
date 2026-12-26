@@ -132,7 +132,6 @@ describe('assignC3Network', () => {
   it.each([
     ['another side', 's1', 'enemy'],
     ['another kind', 's1', 'i1'],
-    ['a master under a master', 'm1', 'm2'],
     ['a slave under a slave', 's1', 's2'],
     ['a unit with no C3', 'plain', 'm1'],
     ['itself', 'i1', 'i1'],

@@ -1,6 +1,6 @@
 /**
- * To-hit design quirks of catalog units in a player's battle: what the planning
- * panel previews and what the attack is declared with. Each quirked unit is
+ * To-hit design quirks of catalog units in a player's battle: what the attack
+ * composer previews and what the attack is declared with. Each quirked unit is
  * compared with the same unit read without its quirks.
  */
 import type { IAttackDeclaredPayload } from '@/types/gameplay';
@@ -19,13 +19,10 @@ import {
   payloads,
   reach,
 } from '@/engine/__tests__/catalogQuirks.test-helpers';
-import {
-  attackerStateForSelected,
-  forecastOptionsForAttackPlan,
-  targetStateForAttackPlan,
-} from '@/lib/battle-session/planning/combatPlan';
+import { projectComposerAssignments } from '@/lib/battle-session/planning/attackForecast';
 import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
-import { buildToHitForecast } from '@/utils/gameplay/toHit/forecast';
+import { weaponStatusForAttack } from '@/utils/gameplay/combatProjection.committedAttack';
+import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
 /** Run the attacker one hex forward, then stand in the weapon phase. */
 function run(battle: ICatalogBattle): void {
@@ -62,36 +59,30 @@ function shot(
   if (!weapon) throw new Error(`No ${weaponName} on ${attacker.chassis}`);
   const session = battle.session.getSession();
   const state = session.currentState.units[battle.attacker.id];
-  const selected = {
-    id: battle.attacker.id,
-    state,
-    unit: { id: battle.attacker.id, gunnery: 4 },
-  } as Parameters<typeof attackerStateForSelected>[0];
-  const shooter = attackerStateForSelected(selected);
-  const seen = targetStateForAttackPlan(battle.target.id, session);
-  if (!shooter || !seen) throw new Error('No preview');
-  const [preview] = buildToHitForecast(
-    shooter,
-    seen,
-    [
-      {
-        weaponId: weapon.id,
-        weaponName: weapon.name,
-        shortRange: weapon.shortRange,
-        mediumRange: weapon.mediumRange,
-        longRange: weapon.longRange,
-        minRange: weapon.minRange,
-      },
-    ],
-    running ? distance - 1 : distance,
-    forecastOptionsForAttackPlan({
-      isIndirectFire: false,
-      grid: battle.session.getGrid(),
-      selected,
+  const preview = projectComposerAssignments(
+    {
+      focusedTargetId: battle.target.id,
+      composedTwist: null,
+      assignments: [{ weaponId: weapon.id, targetId: battle.target.id }],
+    },
+    {
+      active: true,
+      attackerId: battle.attacker.id,
+      unit: state,
       session,
-      targetUnitId: battle.target.id,
-    }),
-  );
+      grid: battle.session.getGrid(),
+      weapons: [
+        weaponStatusForAttack(
+          buildWeaponAttacks([weapon.id], battle.attacker.weapons)[0],
+          state,
+        ),
+      ],
+      gunnery: 4,
+      heatDissipation: 10,
+      movementHeat: 0,
+    },
+  ).focusedCombat?.weaponRangeOptions[0];
+  if (!preview) throw new Error('No preview');
   battle.fire([weapon.id], [3, 4]);
   const declared = payloads<IAttackDeclaredPayload>(
     battle,
@@ -105,7 +96,10 @@ function shot(
       list.filter((m) => m.value !== 0).map((m) => [m.name, m.value]),
     );
   return {
-    preview: { total: preview.finalToHit, ...named(preview.modifiers) },
+    preview: {
+      total: preview.toHitNumber,
+      ...named(preview.toHitModifiers ?? []),
+    },
     declared: {
       total: declared.toHitNumber,
       ...named(declared.modifiers ?? []),

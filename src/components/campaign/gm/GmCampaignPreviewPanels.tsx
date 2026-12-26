@@ -1,52 +1,59 @@
 import React from 'react';
 
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { Transaction } from '@/types/campaign/Transaction';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { Badge, Notice } from '@/components/ui';
+import { KindSign, type LogKind, LogMoney } from '@/components/ui/LogKind';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 
 import type { GmLedgerPreview } from './GmCampaignInterventionControlPlane.helpers';
 
+import { campaignLogLine } from '../campaignLogLine';
+import { CampaignLogWords, useReadableMessage } from '../CampaignLogRow';
 import {
   findFundsEffect,
   findTimeEffect,
   formatCents,
-  formatDate,
   formatSignedCents,
   jumpEventLines,
   newEntryTotals,
 } from './GmCampaignInterventionControlPlane.helpers';
-
-export interface ManualTakeoverState {
-  readonly reason: string;
-  readonly conflicts: readonly string[];
-}
+import {
+  GmUnitConditionPreview,
+  unitConditionHeadline,
+} from './GmUnitConditionPreview';
 
 /** The campaign facts the preview was computed from. */
 export interface IGmPreviewBase {
   readonly balanceCents: number;
   readonly date: string;
   readonly transactions: readonly Transaction[];
+  readonly unitMaxStates?: ICampaign['unitMaxStates'];
 }
 
 /** Players read words for the engine's domain, kind and status names. */
-const DOMAIN_WORDS: Readonly<Record<string, string>> = {
-  economy: 'Funds',
-  repair: 'Repairs',
-  salvage: 'Salvage',
-  'post-combat': 'Post-Battle',
-  time: 'Campaign Time',
+const DOMAIN_SIGNS: Readonly<Record<string, readonly [LogKind, string]>> = {
+  economy: ['finances', 'Funds'],
+  repair: ['repair', 'Repairs'],
+  salvage: ['salvage', 'Salvage'],
+  'post-combat': ['battle', 'Post-Battle'],
+  time: ['date', 'Campaign Time'],
 };
 const KIND_WORDS: Readonly<Record<string, string>> = {
-  undo: 'Reversal',
   fix: 'Fix',
   reload: 'Reload',
 };
 const STATUS_WORDS: Readonly<Record<string, string>> = {
   ready: 'Preview ready',
-  'requires-manual-takeover': 'Needs manual takeover',
   blocked: 'Preview blocked',
 };
+
+/** A message of the preview, with icons for its standard words and money. */
+function words(text: string): React.ReactElement {
+  return <CampaignLogWords parts={campaignLogLine('technical', text).parts} />;
+}
 
 export function GmPreviewPanel({
   preview,
@@ -66,6 +73,7 @@ export function GmPreviewPanel({
    */
   readonly approvedApplied?: boolean;
 }): React.ReactElement {
+  const readable = useReadableMessage();
   const fundsEffect = findFundsEffect(preview.projectedEvents);
   const timeEffect = findTimeEffect(preview.projectedEvents);
   // A time jump's balance is the one in the campaign the preview computed.
@@ -82,14 +90,36 @@ export function GmPreviewPanel({
   const beforeBalanceCents =
     fundsEffect?.before.balanceCents ?? base.balanceCents;
 
+  const domain = DOMAIN_SIGNS[preview.domain];
+  const summary = preview.publicEffect?.summary ?? preview.reason ?? '';
+  const headline =
+    (preview.kind !== 'undo' &&
+      unitConditionHeadline(preview.projectedEvents)) ||
+    summary;
+  const conflicts = preview.conflicts.filter(
+    ({ message }) => message !== summary,
+  );
+
   return (
     <CampaignPanel
       title="Correction Preview"
       data-testid="gm-ledger-preview-panel"
       actions={
         <div className="flex flex-wrap items-center gap-2">
-          <Badge>{DOMAIN_WORDS[preview.domain] ?? preview.domain}</Badge>
-          <Badge>{KIND_WORDS[preview.kind] ?? preview.kind}</Badge>
+          <Badge>
+            {domain ? (
+              <KindSign kind={domain[0]} word={domain[1]} />
+            ) : (
+              preview.domain
+            )}
+          </Badge>
+          <Badge>
+            {preview.kind === 'undo' ? (
+              <KindSign kind="undone" word="Reversal" />
+            ) : (
+              (KIND_WORDS[preview.kind] ?? preview.kind)
+            )}
+          </Badge>
           {/* Preview status folded off the status-card bar into the live preview,
               where the GM reads it alongside the projected effect it describes. */}
           <span data-testid="gm-ledger-preview-status">
@@ -113,24 +143,20 @@ export function GmPreviewPanel({
         className="text-text-theme-primary mt-3 text-sm"
         data-testid="gm-ledger-preview-summary"
       >
-        {preview.publicEffect?.summary ?? preview.reason}
+        {words(readable(headline))}
       </p>
       {preview.beforeSummary || preview.afterSummary ? (
         <div
-          className="text-text-theme-secondary mt-3 grid gap-2 text-sm md:grid-cols-3"
+          className="text-text-theme-secondary mt-3 grid gap-2 text-sm md:grid-cols-2"
           data-testid="gm-ledger-preview-state-summary"
         >
           <p>
             <span className="text-text-theme-primary font-medium">Before:</span>{' '}
-            {preview.beforeSummary ?? 'No prior state summary'}
+            {words(preview.beforeSummary ?? 'No prior state summary')}
           </p>
           <p>
             <span className="text-text-theme-primary font-medium">After:</span>{' '}
-            {preview.afterSummary ?? 'No projected state summary'}
-          </p>
-          <p>
-            <span className="text-text-theme-primary font-medium">Result:</span>{' '}
-            {preview.resultingStateSummary ?? 'No public result summary'}
+            {words(preview.afterSummary ?? 'No projected state summary')}
           </p>
         </div>
       ) : null}
@@ -139,17 +165,22 @@ export function GmPreviewPanel({
           className="text-text-theme-secondary mt-2 font-mono text-sm"
           data-testid="gm-ledger-preview-net-effect"
         >
-          {formatCents(beforeBalanceCents)} -&gt;{' '}
-          {formatCents(afterBalanceCents)} (
-          {formatSignedCents(afterBalanceCents - beforeBalanceCents)})
+          <LogMoney
+            text={`${formatCents(beforeBalanceCents)} → ${formatCents(afterBalanceCents)} (${formatSignedCents(afterBalanceCents - beforeBalanceCents)})`}
+          />
         </p>
       ) : null}
+      <GmUnitConditionPreview
+        events={preview.projectedEvents}
+        maxStates={base.unitMaxStates}
+      />
       {fundsEffect ? (
         <p
           className="text-text-theme-secondary mt-2 font-mono text-sm"
           data-testid="gm-ledger-preview-date"
         >
-          {formatDate(base.date)} -&gt; {formatDate(base.date)} (date unchanged)
+          {formatCampaignDate(base.date)} → {formatCampaignDate(base.date)}{' '}
+          (date unchanged)
         </p>
       ) : null}
       {timeEffect ? (
@@ -158,9 +189,9 @@ export function GmPreviewPanel({
             className="text-text-theme-secondary mt-2 font-mono text-sm"
             data-testid="gm-ledger-preview-time-effect"
           >
-            {formatDate(timeEffect.before.currentDate)} -&gt;{' '}
-            {formatDate(timeEffect.after.currentDate)} ({timeEffect.days}{' '}
-            {timeEffect.days === 1 ? 'day' : 'days'})
+            {formatCampaignDate(timeEffect.before.currentDate)} →{' '}
+            {formatCampaignDate(timeEffect.after.currentDate)} (
+            {timeEffect.days} {timeEffect.days === 1 ? 'day' : 'days'})
           </p>
           {jumpCosts.length > 0 ? (
             <ul
@@ -172,7 +203,7 @@ export function GmPreviewPanel({
                   key={label}
                   className={cents < 0 ? 'text-red-300' : 'text-emerald-300'}
                 >
-                  {label}: {formatSignedCents(cents)}
+                  {label}: <LogMoney text={formatSignedCents(cents)} />
                 </li>
               ))}
             </ul>
@@ -183,7 +214,9 @@ export function GmPreviewPanel({
               testId="gm-ledger-preview-external-effects"
             >
               {timeEffect.externalEffects.map((effect) => (
-                <li key={effect.ref}>{effect.summary}</li>
+                <li key={effect.ref}>
+                  {words(effect.summary.replaceAll(' -> ', ' → '))}
+                </li>
               ))}
             </JumpList>
           ) : null}
@@ -193,10 +226,10 @@ export function GmPreviewPanel({
                 <li key={text} className={EVENT_TONES[severity]}>
                   <span className="font-mono">
                     {from === to
-                      ? formatDate(from)
-                      : `${formatDate(from)} to ${formatDate(to)}`}
+                      ? formatCampaignDate(from)
+                      : `${formatCampaignDate(from)} to ${formatCampaignDate(to)}`}
                   </span>{' '}
-                  {text}
+                  {words(text)}
                 </li>
               ))}
             </JumpList>
@@ -214,12 +247,12 @@ export function GmPreviewPanel({
           ) : null}
         </div>
       ) : null}
-      {preview.conflicts.length > 0 ? (
+      {conflicts.length > 0 ? (
         <ul
           className="mt-3 list-disc space-y-1 pl-5 text-sm text-amber-300"
           data-testid="gm-ledger-preview-conflicts"
         >
-          {preview.conflicts.map((conflict) => (
+          {conflicts.map((conflict) => (
             <li key={conflict.code}>{conflict.message}</li>
           ))}
         </ul>
@@ -257,25 +290,5 @@ function JumpList({
         {children}
       </ul>
     </div>
-  );
-}
-
-export function ManualTakeoverPanel({
-  manualTakeover,
-}: {
-  readonly manualTakeover: ManualTakeoverState;
-}): React.ReactElement {
-  return (
-    <Notice
-      tone="warning"
-      title={manualTakeover.reason}
-      data-testid="gm-ledger-manual-status"
-    >
-      <ul className="mt-1 list-disc space-y-1 pl-5">
-        {manualTakeover.conflicts.map((conflict) => (
-          <li key={conflict}>{conflict}</li>
-        ))}
-      </ul>
-    </Notice>
   );
 }

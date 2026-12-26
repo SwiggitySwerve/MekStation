@@ -16,7 +16,6 @@ import {
 import {
   type Facing,
   FiringArc,
-  type IHexCoordinate,
   type IUnitGameState,
   type IVehicleCombatState,
   type VehicleArmorLocation,
@@ -24,26 +23,7 @@ import {
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 
-import { calculateFiringArc } from './firingArc';
-
-// =============================================================================
-// Arc Span Table (degrees)
-// =============================================================================
-
-/**
- * Degree span for each basic chassis arc. Full 360 degrees is covered by:
- *   Front (120) + Right Side (60) + Rear (120) + Left Side (60) = 360.
- */
-export const VEHICLE_ARC_DEGREES: Readonly<Record<FiringArc, number>> = {
-  [FiringArc.Front]: 120,
-  [FiringArc.Left]: 60,
-  [FiringArc.Right]: 60,
-  [FiringArc.Rear]: 120,
-};
-
-// =============================================================================
 // Turret Arc
-// =============================================================================
 
 /**
  * The arcs a turret weapon reaches.
@@ -77,9 +57,7 @@ export function getTurretArcs(
   }
 }
 
-// =============================================================================
 // Location-Based Firing Arc
-// =============================================================================
 
 /**
  * Compute which firing arc a weapon mounted at `mountLocation` covers
@@ -146,38 +124,7 @@ export function getVehicleWeaponArcs(params: {
   }
 }
 
-/**
- * True if the vehicle's weapon (per its mount config + lock state) can reach
- * the attacker from `attackerPos`.
- */
-export function canVehicleWeaponReach(params: {
-  readonly attackerPos: IHexCoordinate;
-  readonly targetPos: IHexCoordinate;
-  readonly targetFacing: Facing;
-  readonly mountLocation: VehicleArmorLocation;
-  readonly isTurretMounted: boolean;
-  readonly isSponsonMounted: boolean;
-  readonly turretType?: TurretType;
-  readonly turretLocked: boolean;
-}): boolean {
-  const attackerArc = calculateFiringArc(
-    params.attackerPos,
-    params.targetPos,
-    params.targetFacing,
-  );
-  const coverage = getVehicleWeaponArcs({
-    mountLocation: params.mountLocation,
-    isTurretMounted: params.isTurretMounted,
-    isSponsonMounted: params.isSponsonMounted,
-    turretType: params.turretType,
-    turretLocked: params.turretLocked,
-  });
-  return coverage.includes(attackerArc);
-}
-
-// =============================================================================
 // Convenience
-// =============================================================================
 
 /**
  * True if the vehicle's primary turret cannot turn: locked, or jammed until

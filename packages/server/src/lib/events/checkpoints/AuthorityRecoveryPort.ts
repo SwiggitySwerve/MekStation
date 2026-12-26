@@ -1,10 +1,10 @@
 /**
- * The checkpoint-accelerated authority recovery port (umbrella task 15.3).
+ * The checkpoint-accelerated authority recovery port.
  * `AuthorityRecovery` holds the contract, the verdict and the reference path.
  *
  * `checkpointRecoveryPort` adds acceleration, and adds it WITHOUT a second
  * copy of the trust rules. It asks `BranchCheckpointCache.offer` (which
- * admits a row only through `selectRecoveryBase`, so the digest law and
+ * admits a row only through `selectRecoveryBaseAtRevision`, so the digest law and
  * the live-chain-digest binding both hold) and it checks the tail with the
  * shipped `evaluateReplayTailContinuity`. A row the live history cannot
  * attest is not an error - the offer simply is not made, an EARLIER
@@ -21,7 +21,7 @@
  * through the same two shipped kernels; a projector binding for the
  * campaign vocabulary is what would collapse them into one, and that
  * belongs to the campaign-journal work, not here. Concretely, the two
- * doors collapse when the campaign-journal cutover (task 5.7) registers a
+ * doors collapse when the campaign-journal cutover registers a
  * `ReplayProjector` carrying the campaign authority's projector identity
  * and whose every decision applies `applyCampaignEvent` - at that point
  * this port's campaign binding is replaced by

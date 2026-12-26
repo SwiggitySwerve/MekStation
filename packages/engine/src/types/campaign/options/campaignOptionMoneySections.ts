@@ -1,4 +1,7 @@
-/** The sections of the Options page about money, parts and upkeep. */
+/**
+ * The sections of the Options page about money, parts and upkeep, those about
+ * pay last.
+ */
 import type {
   ICampaignOptions,
   StockKind,
@@ -13,7 +16,7 @@ import type {
 } from './workingOption';
 
 import * as on from './campaignOptionConditions';
-import { PAY_ROLES } from './payRoles';
+import { PAY_SECTIONS } from './campaignOptionPaySections';
 import { PLANET_RATINGS } from './planetRatings';
 import { LEGACY_QUALITY_PRICE, type UsedPriceQuality } from './usedPrices';
 
@@ -113,6 +116,23 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
       },
       { key: 'repairCostMultiplier', about: UNITS, ...on.paysRefits },
       { key: 'cancelledOrderRefundMultiplier', whenAbsent: 1, about: PARTS },
+      {
+        key: 'usePlanetaryCostReductions',
+        whenAbsent: false,
+        about: UNITS,
+      },
+      {
+        key: 'planetaryCostReductionsOnContract',
+        whenAbsent: false,
+        about: UNITS,
+        ...on.cheaperRefits,
+      },
+      {
+        key: 'planetaryCostReductionsForMaintenance',
+        whenAbsent: false,
+        about: UNITS,
+        ...on.cheaperUpkeep,
+      },
       { key: 'restockParts', about: PARTS },
     ],
   },
@@ -189,7 +209,12 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
         ...on.planetCounts,
       },
       { key: 'reportEveryPlanetSearched', about: PARTS, ...on.planetCounts },
-      { key: 'clanPartsPenalty', about: CLAN_PARTS, ...on.planetCounts },
+      {
+        key: 'clanPartsPenalty',
+        whenAbsent: false,
+        about: CLAN_PARTS,
+        ...on.planetCounts,
+      },
       {
         key: 'noClanPartsFromInnerSphere',
         whenAbsent: false,
@@ -216,8 +241,11 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
           label: level,
         })),
       },
+      { key: 'variableTechLevel', about: PARTS, ...on.searches },
       { key: 'limitByYear', about: PARTS, ...on.searches },
       { key: 'noExtinctParts', about: PARTS, ...on.searches },
+      { key: 'factionIntroductionYears', about: PARTS, ...on.yearsCount },
+      { key: 'restrictPartsByMission', about: PARTS, ...on.searches },
       {
         key: 'allowClanEquipment',
         about: ['clan', 'equipment', 'units'],
@@ -228,6 +256,7 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
         about: ['innerSphere', 'equipment', 'units'],
         ...on.buysByTechnology,
       },
+      { key: 'publishedRefitsOnly', about: UNITS },
     ],
   },
   {
@@ -250,7 +279,12 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
         ],
       },
       { key: 'unitMarketRarityModifier', about: UNITS, ...on.unitsOffered },
-      { key: 'randomUnitQuality', about: UNITS, ...on.unitsOffered },
+      {
+        key: 'randomUnitQuality',
+        whenAbsent: false,
+        about: UNITS,
+        ...on.unitsOffered,
+      },
       { key: 'payForUnits', about: UNITS, ...on.unitsOffered },
       {
         key: 'reportMarketRestock',
@@ -306,79 +340,18 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
       { key: 'checkMaintenance', about: UNITS },
       { key: 'maintenanceCycleDays', about: UNITS, ...on.checked },
       { key: 'maintenanceCheckModifier', about: UNITS, ...on.checked },
+      {
+        key: 'defaultMaintenanceTime',
+        whenAbsent: 1,
+        about: UNITS,
+        ...on.checked,
+      },
       { key: 'maintenanceByQuality', about: UNITS, ...on.checked },
+      { key: 'useEraMods', about: UNITS },
       { key: 'gentleMaintenanceDamage', about: UNITS, ...on.checked },
       { key: 'logMaintenance', about: UNITS, ...on.checked },
       { key: 'qualityNamesReversed', about: UNITS },
     ],
   },
-  {
-    title: 'Pay And Upkeep',
-    options: [
-      { key: 'payForSalaries' },
-      { key: 'salaryMultiplier', ...on.salaries },
-      { key: 'useRoleBasedSalaries' },
-      { key: 'payForSecondaryRole', ...on.paidByRole },
-      { key: 'overheadPercent', ...on.overheads },
-      { key: 'useFoodAndHousing', ...on.paidByRole },
-      { key: 'standingChangesHousing', whenAbsent: false, ...on.housed },
-      { key: 'useTaxes', ...on.paidByRole },
-      { key: 'taxRate', ...on.taxed },
-      {
-        key: 'taxFrequency',
-        ...on.taxed,
-        choices: [
-          { value: 'monthly', label: 'Monthly' },
-          { value: 'quarterly', label: 'Quarterly' },
-          { value: 'annually', label: 'Yearly' },
-        ],
-      },
-      { key: 'peacetimeCosts' },
-      { key: 'peacetimeCostsShown', ...on.runningCosts },
-      { key: 'runningCostsByTechnology', ...on.runningCosts },
-      { key: 'payForRecruitment' },
-      {
-        key: 'hirePriceRule',
-        whenAbsent: 'table',
-        ...on.paidHires,
-        choices: [
-          { value: 'salary', label: 'Two Monthly Salaries' },
-          { value: 'training', label: 'Training' },
-          { value: 'table', label: 'Fixed Prices' },
-        ],
-      },
-      { key: 'hireTrainingMultiplier', ...on.hiredByTraining },
-      { key: 'trainingCostsMoney' },
-      { key: 'trainingCostMultiplier', ...on.paidTraining },
-      { key: 'payForTransport' },
-      { key: 'useLoanSystem' },
-      { key: 'defaultLoanRate', ...on.lends },
-      { key: 'useShareSystem', whenAbsent: false },
-      { key: 'sharesPercent', ...on.shares },
-      { key: 'sharesForAll', ...on.shares },
-    ],
-  },
-  {
-    title: 'Base Salaries',
-    options: [
-      ...PAY_ROLES.map(({ id, before }) => ({
-        key: `baseSalary${id}` as const,
-        whenAbsent: before,
-        ...on.paidByRole,
-      })),
-      {
-        key: 'salaryExperienceRule',
-        whenAbsent: 'earned',
-        ...on.paidByRole,
-        choices: [
-          { value: 'skill', label: 'Skill' },
-          { value: 'earned', label: 'Experience Points Earned' },
-        ],
-      },
-      { key: 'salaryGreenMultiplier', ...on.paidBySkill },
-      { key: 'salaryRegularMultiplier', ...on.paidBySkill },
-      { key: 'salaryVeteranMultiplier', ...on.paidBySkill },
-      { key: 'salaryEliteMultiplier', ...on.paidBySkill },
-    ],
-  },
+  ...PAY_SECTIONS,
 ];

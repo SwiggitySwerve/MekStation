@@ -1,6 +1,5 @@
 /**
- * The COMMIT half of a GM combat rewind
- * (add-authoritative-history-branches; umbrella 13.5, seam 3b-iv-a).
+ * The COMMIT half of a GM combat rewind.
  *
  * Preview answered "what would break?". This module does the correction:
  * fence the stream, cut a candidate at the approved target, prove it,
@@ -23,7 +22,7 @@
  * cut at the head would replay history forward and leave nothing taken
  * back. Replacement events wait for their own journal change.
  *
- * GM here means the match's current host (finding #55), the same
+ * GM here means the match's current host, the same
  * identity the preview module re-checks through
  * `evaluateGmInterventionAuthority`.
  */
@@ -35,7 +34,10 @@ import type { IGmAuthorityContext } from '@/types/interventions';
 
 import { activateCandidateBranch } from '@/lib/events/journal/EventHistoryActivation';
 import { resolveBranchPath } from '@/lib/events/journal/EventHistoryBranchResolver';
-import { createCorrectionCandidateBranch } from '@/lib/events/journal/EventHistoryCandidateBuild';
+import {
+  blockBuildingBranch,
+  createCorrectionCandidateBranch,
+} from '@/lib/events/journal/EventHistoryCandidateBuild';
 import { verifyCandidatePath } from '@/lib/events/journal/EventHistoryCandidateVerification';
 import { readActiveBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { deriveAndSealCandidateImpact } from '@/lib/events/journal/EventHistoryImpactDerivation';
@@ -51,7 +53,8 @@ import {
   type IGmCombatRewindCommitDeps,
   type IGmCombatRewindCommitRequest,
 } from './GmCombatRewindCommitTypes';
-import { matchStreamRef } from './GmCombatRewindPreview';
+import { isBelowRewindFloor, matchStreamRef } from './GmCombatRewindPreview';
+import { splitsAnOrder } from './gmRewindPoints';
 
 export {
   type IGmCombatRewindCommitDeps,
@@ -90,7 +93,7 @@ export async function commitGmCombatRewind<TState>(
   const stream = matchStreamRef(request.matchId);
   const refusal = rewindBoundaryRefusal(
     deps.db,
-    await readRewindBoundary(deps, request.matchId),
+    await readRewindBoundary(deps, request.matchId, request.actor),
   );
   if (refusal) return refusal;
 
@@ -113,13 +116,24 @@ export async function commitGmCombatRewind<TState>(
     );
   }
   const parent = deps.branches.requireBranch(stream, priorHead.branchId);
-  if (
-    request.targetRevision < parent.baseRevision ||
-    request.targetRevision < 1
-  ) {
+  if (isBelowRewindFloor(request.targetRevision, parent.baseRevision)) {
     return refuseCommit(
       'rewind-target-below-branch-base',
       `Revision ${request.targetRevision} precedes branch '${parent.branchId}' base revision ${parent.baseRevision}`,
+    );
+  }
+  if (
+    splitsAnOrder(
+      deps.db,
+      deps.branches,
+      stream,
+      parent.branchId,
+      request.targetRevision,
+    )
+  ) {
+    return refuseCommit(
+      'rewind-target-inside-order',
+      `Revision ${request.targetRevision} lies inside an order`,
     );
   }
 
@@ -178,7 +192,7 @@ async function runCorrection<TState>(
         deps.verification,
       );
     } catch (error) {
-      blockFailedCandidate(deps, stream, candidate.branchId);
+      blockBuildingBranch(deps.branches, stream, candidate.branchId);
       return refuseCommit(
         'candidate-verification-failed',
         error instanceof Error
@@ -198,10 +212,15 @@ async function runCorrection<TState>(
     });
 
     await deps.onLeaseHeld?.(lease);
-    // Verification and impact analysis can yield to a terminal command
-    // or a campaign delivery. Refresh the match facts, then hold the
-    // journal write lock from the final inbox check through activation.
-    const boundary = await readRewindBoundary(deps, request.matchId);
+    // Verification and impact analysis can yield to a terminal command,
+    // a campaign delivery or a change of host or seats. Refresh the match
+    // facts, then hold the journal write lock from the final inbox check
+    // through activation.
+    const boundary = await readRewindBoundary(
+      deps,
+      request.matchId,
+      request.actor,
+    );
     const fence = held;
     const activated = deps.db
       .transaction(() => {
@@ -223,7 +242,7 @@ async function runCorrection<TState>(
       })
       .immediate();
     if ('kind' in activated) {
-      blockFailedCandidate(deps, stream, candidate.branchId);
+      blockBuildingBranch(deps.branches, stream, candidate.branchId);
       return activated;
     }
 
@@ -237,7 +256,7 @@ async function runCorrection<TState>(
     });
   } catch (error) {
     if (candidateBranchId !== null) {
-      blockFailedCandidate(deps, stream, candidateBranchId);
+      blockBuildingBranch(deps.branches, stream, candidateBranchId);
     }
     return mapCommitCaught(error);
   } finally {
@@ -270,25 +289,5 @@ function blockStrandedCandidates<TState>(
     if (branch.status === 'building') {
       deps.branches.transitionBranchStatus(stream, branch.branchId, 'blocked');
     }
-  }
-}
-
-/**
- * M-H4: a candidate this commit built and could not activate is
- * terminal. Blocked while the lease is still held. A failure to block
- * must not replace the refusal or error the caller is owed; the next
- * commit's stranded sweep retries it.
- */
-function blockFailedCandidate<TState>(
-  deps: IGmCombatRewindCommitDeps<TState>,
-  stream: IEventHistoryStreamRef,
-  branchId: string,
-): void {
-  try {
-    if (deps.branches.readBranch(stream, branchId)?.status === 'building') {
-      deps.branches.transitionBranchStatus(stream, branchId, 'blocked');
-    }
-  } catch {
-    // Left `building`; the next commit's sweep blocks it.
   }
 }

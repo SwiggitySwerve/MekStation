@@ -4,13 +4,20 @@
  * One list of every canonical and custom unit, looked up by family and id.
  */
 
+import type { ICustomUnitIndexEntry } from '@/types/persistence/UnitPersistence';
+
+import { isCustomCombatReference } from '@/types/contracts/CustomCombatSnapshot';
 import {
+  formatUnitReference,
   isUnitFamily,
   matchesUnitFamily,
   parseUnitReference,
   unitFamilyKey,
   type UnitFamily,
 } from '@/types/unit/UnitIndex';
+import { isAtHomeDoor } from '@/utils/browserPage';
+import { loadTogether, sharePending } from '@/utils/loadTogether';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import type { IUnitIndexEntry } from '../core/types';
 
@@ -83,11 +90,8 @@ function resolveOptionalBV(bv: unknown, unitKey: string): number | undefined {
   return bv === 0 ? 0 : bv;
 }
 
-function normalizeIndexEntry(
-  unit: IUnitIndexEntry,
-  options: { readonly rejectUnitTypeConflict?: boolean } = {},
-): IUnitIndexEntry {
-  const reference = resolveEntryReference(unit, options);
+function normalizeIndexEntry(unit: IUnitIndexEntry): IUnitIndexEntry {
+  const reference = resolveEntryReference(unit);
   const key = unitFamilyKey(reference.id, reference.family);
   const bv = resolveOptionalBV(unit.bv, key);
   const needsUpdate =
@@ -111,22 +115,91 @@ function normalizeIndexEntry(
   return normalized;
 }
 
-/**
- * Unit search service interface
- */
-export interface IUnitSearchService {
-  initialize(): Promise<void>;
-  getAllUnits(family?: UnitFamily | 'all'): readonly IUnitIndexEntry[];
-  getUnitById(id: string, family?: UnitFamily): IUnitIndexEntry | undefined;
-  addToIndex(unit: IUnitIndexEntry): void;
-  removeFromIndex(id: string, family?: UnitFamily): void;
-  rebuildIndex(): Promise<void>;
+/** A saved design as the unit list shows it, with its family. */
+function customIndexEntry(customUnit: ICustomUnitIndexEntry): IUnitIndexEntry {
+  const customEntry = customUnit as typeof customUnit & {
+    readonly family?: unknown;
+    readonly bv?: unknown;
+  };
+  const reference = resolveEntryReference(
+    {
+      id: customEntry.id,
+      family: customEntry.family,
+      unitType: customEntry.unitType,
+    },
+    { rejectUnitTypeConflict: true },
+  );
+  const bv = resolveOptionalBV(
+    customEntry.bv,
+    unitFamilyKey(reference.id, reference.family),
+  );
+  return {
+    ...(reference.family ? { family: reference.family } : {}),
+    id: reference.id,
+    name: `${customUnit.chassis} ${customUnit.variant}`,
+    chassis: customUnit.chassis,
+    variant: customUnit.variant,
+    tonnage: customUnit.tonnage,
+    techBase: customUnit.techBase,
+    era: customUnit.era,
+    weightClass: customUnit.weightClass,
+    unitType: customUnit.unitType as IUnitIndexEntry['unitType'],
+    filePath: '', // Custom units don't have file paths
+    ...(bv !== undefined ? { bv } : {}),
+  };
+}
+
+/** What a force shows of a unit. */
+export type UnitLabel = Pick<IUnitIndexEntry, 'name' | 'tonnage' | 'bv'>;
+
+const listSavedDesigns = sharePending(() => customUnitApiService.list());
+
+/** One stock unit from its own file, or undefined when the catalog has none. */
+const readStockLabel = sharePending(
+  async (ref: string): Promise<UnitLabel | undefined> => {
+    if (isCustomCombatReference(ref)) return undefined;
+    const { id, family = 'battlemechs' } = parseUnitReference(ref);
+    const response = await fetch(
+      `/api/units?id=${encodeURIComponent(id)}&family=${family}`,
+    );
+    if (response.status === 404) return undefined;
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const { data } = (await response.json()) as {
+      data?: { chassis?: unknown; model?: unknown; tonnage?: number };
+    };
+    if (typeof data?.chassis !== 'string' || typeof data.model !== 'string')
+      throw new Error(`Invalid unit data for ${ref}`);
+    return {
+      name: composeUnitName(data.chassis, data.model),
+      // Infantry has no tonnage in its file and 0 in the list.
+      tonnage: data.tonnage ?? 0,
+    };
+  },
+);
+
+/** The units alone, without the lists; undefined when one of them is unknown. */
+async function readLabels(
+  refs: readonly string[],
+): Promise<ReadonlyMap<string, UnitLabel> | undefined> {
+  const labels = new Map<string, UnitLabel>();
+  const stock = await loadTogether(refs, readStockLabel);
+  for (const [index, ref] of refs.entries()) {
+    const label = stock[index];
+    if (label) labels.set(ref, label);
+  }
+  if (labels.size < refs.length)
+    for (const saved of await listSavedDesigns()) {
+      const unit = customIndexEntry(saved);
+      const ref = formatUnitReference(unit.id, unit.family);
+      if (refs.includes(ref)) labels.set(ref, unit);
+    }
+  return labels.size === refs.length ? labels : undefined;
 }
 
 /**
  * Unit Search Service implementation
  */
-export class UnitSearchService implements IUnitSearchService {
+export class UnitSearchService {
   private allUnits: Map<string, IUnitIndexEntry> = new Map();
   private initialized = false;
   private initPromise: Promise<void> | null = null;
@@ -159,9 +232,11 @@ export class UnitSearchService implements IUnitSearchService {
     // loads never leak partial canonical state.
     const nextAllUnits = new Map<string, IUnitIndexEntry>();
 
-    // Load canonical units
+    // Load canonical units. Strict, so a family that fails to load rejects
+    // this run and the next initialize() tries again.
     const canonicalUnits = await getCanonicalUnitService().getIndex({
       family: 'all',
+      strict: true,
     });
     for (const unit of canonicalUnits) {
       const normalized = normalizeIndexEntry(unit);
@@ -174,37 +249,8 @@ export class UnitSearchService implements IUnitSearchService {
     // Load custom units from API
     const customUnits = await customUnitApiService.list();
     for (const customUnit of customUnits) {
-      const customEntry = customUnit as typeof customUnit & {
-        readonly family?: unknown;
-        readonly bv?: unknown;
-      };
-      const reference = resolveEntryReference(
-        {
-          id: customEntry.id,
-          family: customEntry.family,
-          unitType: customEntry.unitType,
-        },
-        { rejectUnitTypeConflict: true },
-      );
-      const key = unitFamilyKey(reference.id, reference.family);
-      const bv = resolveOptionalBV(customEntry.bv, key);
-
-      // Transform custom unit to IUnitIndexEntry format while preserving family identity
-      const unit: IUnitIndexEntry = {
-        ...(reference.family ? { family: reference.family } : {}),
-        id: reference.id,
-        name: `${customUnit.chassis} ${customUnit.variant}`,
-        chassis: customUnit.chassis,
-        variant: customUnit.variant,
-        tonnage: customUnit.tonnage,
-        techBase: customUnit.techBase,
-        era: customUnit.era,
-        weightClass: customUnit.weightClass,
-        unitType: customUnit.unitType as IUnitIndexEntry['unitType'],
-        filePath: '', // Custom units don't have file paths
-        ...(bv !== undefined ? { bv } : {}),
-      };
-      nextAllUnits.set(key, unit);
+      const unit = customIndexEntry(customUnit);
+      nextAllUnits.set(unitFamilyKey(unit.id, unit.family), unit);
     }
 
     this.allUnits = nextAllUnits;
@@ -228,6 +274,46 @@ export class UnitSearchService implements IUnitSearchService {
   };
 
   /**
+   * Every unit there is, or, when that list cannot be read completely, the
+   * stock units that can be.
+   */
+  listUnits = async (): Promise<{
+    readonly units: readonly IUnitIndexEntry[];
+    readonly complete: boolean;
+  }> => {
+    try {
+      await this.initialize();
+      return { units: this.getAllUnits('all'), complete: true };
+    } catch {
+      const units = await getCanonicalUnitService().getIndex({ family: 'all' });
+      return { units, complete: false };
+    }
+  };
+
+  /**
+   * What a force shows of these units, by normalized reference; unknown ones
+   * are left out. Reads only these units, and every list when one of them is
+   * unknown. A home door lets its guests read only the lists (homeDoorCampaign.ts).
+   */
+  getLabels = async (
+    refs: readonly string[],
+  ): Promise<ReadonlyMap<string, UnitLabel>> => {
+    if (!this.initialized && !isAtHomeDoor()) {
+      const labels = await readLabels(refs).catch(() => undefined);
+      if (labels) return labels;
+    }
+    const wanted = new Set(refs);
+    const { units } = await this.listUnits();
+    return new Map(
+      units
+        .map(
+          (unit) => [formatUnitReference(unit.id, unit.family), unit] as const,
+        )
+        .filter(([ref]) => wanted.has(ref)),
+    );
+  };
+
+  /**
    * Resolve one entry from the complete canonical and custom unit index.
    */
   getUnitById = (
@@ -241,36 +327,6 @@ export class UnitSearchService implements IUnitSearchService {
     }
 
     return this.allUnits.get(unitFamilyKey(reference.id, reference.family));
-  };
-
-  /**
-   * Add a unit, replacing the one with the same family and id
-   */
-  addToIndex = (unit: IUnitIndexEntry): void => {
-    const normalized = normalizeIndexEntry(unit, {
-      rejectUnitTypeConflict: true,
-    });
-    if (!this.initialized) {
-      return;
-    }
-
-    this.allUnits.set(
-      unitFamilyKey(normalized.id, normalized.family),
-      normalized,
-    );
-  };
-
-  /**
-   * Remove a unit
-   */
-  removeFromIndex = (id: string, family?: UnitFamily): void => {
-    assertValidLookupFamily(family);
-    const reference = parseUnitReference(id, family);
-    if (!this.initialized) {
-      return;
-    }
-
-    this.allUnits.delete(unitFamilyKey(reference.id, reference.family));
   };
 
   /**

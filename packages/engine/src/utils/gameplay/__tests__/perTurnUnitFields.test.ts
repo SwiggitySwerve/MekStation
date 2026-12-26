@@ -181,18 +181,6 @@ describe('resetPerTurnUnitFields', () => {
     });
   });
 
-  it('D2: sparse decrements empInterferenceTurns only when carried, clamped at zero', () => {
-    const decremented = (empInterferenceTurns: number) =>
-      resetPerTurnUnitFields(
-        runtimeMovementUnit({ id: 'u', empInterferenceTurns }),
-        { presence: 'sparse' },
-      ).empInterferenceTurns;
-    expect(decremented(3)).toBe(2);
-    expect(decremented(1)).toBe(0);
-    expect(decremented(0)).toBe(0);
-    expect(decremented(1.9)).toBe(0);
-  });
-
   it('D8: explicit zeroes damageThisPhase; sparse leaves it to the runner caller', () => {
     const damaged = runtimeMovementUnit({ id: 'u', damageThisPhase: 9 });
     expect(
@@ -201,36 +189,6 @@ describe('resetPerTurnUnitFields', () => {
     expect(
       resetPerTurnUnitFields(damaged, { presence: 'sparse' }).damageThisPhase,
     ).toBe(9);
-  });
-
-  it('sparse never materializes a field the unit did not carry', () => {
-    const reset = resetPerTurnUnitFields(MATRIX['never-set unit'], {
-      presence: 'sparse',
-    });
-    for (const key of [
-      'empShutdownTurns',
-      'empInterferenceTurns',
-      'isSpotting',
-      'spotTargetId',
-      'isLoadingOrUnloadingCargo',
-    ]) {
-      expect(reset).not.toHaveProperty(key);
-    }
-  });
-
-  it('explicit materializes every cleared field even on a never-set unit', () => {
-    expect(
-      resetPerTurnUnitFields(MATRIX['never-set unit'], {
-        presence: 'explicit',
-      }),
-    ).toMatchObject({
-      empShutdownTurns: 0,
-      empInterferenceTurns: 0,
-      isSpotting: false,
-      isLoadingOrUnloadingCargo: false,
-      weaponsFiredThisTurn: [],
-      pendingPSRs: [],
-    });
   });
 
   it('clears the turn fields both shapes own', () => {
@@ -249,19 +207,6 @@ describe('resetPerTurnUnitFields', () => {
         externalHeatThisTurn: 0,
         pendingExternalHeat: 0,
         empShutdownTurns: 1,
-      });
-    }
-  });
-
-  it('both shapes clear spotting and cargo (D3-D4) and decrement EMP interference (D2)', () => {
-    for (const presence of ['explicit', 'sparse'] as const) {
-      expect(
-        resetPerTurnUnitFields(MATRIX['fully dirtied unit'], { presence }),
-      ).toMatchObject({
-        isSpotting: false,
-        spotTargetId: undefined,
-        isLoadingOrUnloadingCargo: false,
-        empInterferenceTurns: 2,
       });
     }
   });

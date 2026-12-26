@@ -8,13 +8,7 @@ import React, { useMemo, useState } from 'react';
 
 import { Card, EmptyState, Select } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
-import {
-  IAward,
-  IPilotAward,
-  AwardCategory,
-  AwardRarity,
-  AWARD_CATALOG,
-} from '@/types/award';
+import { IAward, IPilotAward, AWARD_CATALOG } from '@/types/award';
 
 import { AwardBadge } from './AwardBadge';
 import { AwardDetailModal } from './AwardDetailModal';
@@ -27,10 +21,6 @@ import { usePilotVaultAwards } from './usePilotVaultAwards';
 
 interface AwardGridProps {
   pilotId: string;
-  showUnearned?: boolean;
-  filterCategory?: AwardCategory;
-  filterRarity?: AwardRarity;
-  columns?: 2 | 3 | 4 | 5 | 6;
   className?: string;
 }
 
@@ -49,10 +39,6 @@ const SORT_OPTIONS: ReadonlyArray<{ value: SortOption; label: string }> = [
 
 export function AwardGrid({
   pilotId,
-  showUnearned = true,
-  filterCategory,
-  filterRarity,
-  columns = 4,
   className = '',
 }: AwardGridProps): React.ReactElement {
   const [selectedAward, setSelectedAward] = useState<IAward | null>(null);
@@ -69,27 +55,12 @@ export function AwardGrid({
     return map;
   }, [vaultAwards]);
 
-  // Filter and sort awards
+  // Sort the catalog, without unearned secret awards
   const displayAwards = useMemo(() => {
-    let awards = [...AWARD_CATALOG];
-
-    // Filter by category
-    if (filterCategory) {
-      awards = awards.filter((a) => a.category === filterCategory);
-    }
-
-    // Filter by rarity
-    if (filterRarity) {
-      awards = awards.filter((a) => a.rarity === filterRarity);
-    }
-
-    // Filter unearned if not showing them
-    if (!showUnearned) {
-      awards = awards.filter((a) => earnedAwardMap.has(a.id));
-    }
-
     // Hide secret awards that haven't been earned
-    awards = awards.filter((a) => !a.secret || earnedAwardMap.has(a.id));
+    const awards = AWARD_CATALOG.filter(
+      (a) => !a.secret || earnedAwardMap.has(a.id),
+    );
 
     // Sort
     switch (sortBy) {
@@ -123,20 +94,11 @@ export function AwardGrid({
     }
 
     return awards;
-  }, [filterCategory, filterRarity, showUnearned, sortBy, earnedAwardMap]);
+  }, [sortBy, earnedAwardMap]);
 
   // Stats
   const earnedCount = vaultAwards.length;
   const totalVisible = displayAwards.length;
-
-  // Grid column classes
-  const gridCols = {
-    2: 'grid-cols-2',
-    3: 'grid-cols-2 sm:grid-cols-3',
-    4: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4',
-    5: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5',
-    6: 'grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6',
-  };
 
   const handleAwardClick = (award: IAward) => {
     setSelectedAward(award);
@@ -190,14 +152,13 @@ export function AwardGrid({
 
         {/* Awards Grid */}
         {displayAwards.length > 0 && (
-          <div className={`grid ${gridCols[columns]} gap-6`}>
+          <div className="grid grid-cols-2 gap-6 sm:grid-cols-3">
             {displayAwards.map((award) => (
               <AwardBadge
                 key={award.id}
                 award={award}
                 earned={earnedAwardMap.has(award.id)}
                 onClick={handleAwardClick}
-                size="md"
               />
             ))}
           </div>
@@ -210,7 +171,6 @@ export function AwardGrid({
           award={selectedAward}
           pilotAward={selectedPilotAward}
           pilotId={pilotId}
-          isOpen={true}
           onClose={handleCloseModal}
         />
       )}

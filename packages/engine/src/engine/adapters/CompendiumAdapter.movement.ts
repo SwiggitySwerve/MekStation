@@ -30,13 +30,14 @@ import {
   movementTerrainProfileFromUnitData,
   pavementRoadBonusProfileFromUnitData,
   standUpCapabilityFromUnitData,
-  waterCapabilityFromUnitData,
 } from './CompendiumAdapter.movementProfiles';
 import { turnsAreFreeFromUnitData } from './CompendiumAdapter.turnRules';
+import { waterCapabilityFromUnitData } from './CompendiumAdapter.waterGear';
 
 export interface AdaptedMovementState {
   walkMP: number;
   landMP?: number;
+  landedMP?: number;
   runMP: number;
   hardenedLegArmor?: boolean;
   jumpMP: number;
@@ -89,6 +90,9 @@ export function calculateMovement(
   return {
     walkMP,
     ...(infantry?.landMP !== undefined ? { landMP: infantry.landMP } : {}),
+    ...(infantry?.landedMP !== undefined
+      ? { landedMP: infantry.landedMP }
+      : {}),
     runMP,
     jumpMP,
     ...(hardenedLegArmor ? { hardenedLegArmor } : {}),

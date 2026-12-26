@@ -9,6 +9,7 @@ import { applyPreset } from '@/lib/campaign/presetService';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
@@ -17,6 +18,15 @@ import {
   deserializeCampaign,
   serializeCampaign,
 } from '../useCampaignStore.persistence';
+
+/** Trades that apply now and then, each on dice of its own: `RARE_TRADES`. */
+const RARE_ROLES: readonly CampaignPersonnelRole[] = [
+  CampaignPersonnelRole.VEHICLE_CREW_VTOL,
+  CampaignPersonnelRole.CONVENTIONAL_AIRCRAFT_PILOT,
+  CampaignPersonnelRole.VESSEL_PILOT,
+  CampaignPersonnelRole.VESSEL_GUNNER,
+  CampaignPersonnelRole.VESSEL_CREW,
+];
 
 describe('initial personnel market at campaign creation', () => {
   beforeEach(() => {
@@ -48,18 +58,18 @@ describe('initial personnel market at campaign creation', () => {
         );
       const campaign = store.getState().campaign as ICampaignWithCommand;
 
-      expect(campaign.personnelMarket?.length).toBeGreaterThanOrEqual(1);
-      expect(campaign.personnelMarket?.length).toBeLessThanOrEqual(3);
+      const offers = campaign.personnelMarket ?? [];
+      const rare = offers.filter(({ role }) => RARE_ROLES.includes(role));
+      // On some days a rare trade comes on top of the 1 to 3 others, once each.
+      expect(new Set(rare.map(({ role }) => role)).size).toBe(rare.length);
+      expect(offers.length - rare.length).toBeGreaterThanOrEqual(1);
+      expect(offers.length - rare.length).toBeLessThanOrEqual(3);
       expect(campaign.currentDate).toEqual(campaign.campaignStartDate);
       expect(campaign.finances.transactions).toEqual([]);
       expect(useCampaignPersistenceStore.getState().baseVersion).toBe(0);
 
       const saved = serializeCampaign(campaign);
-      const loaded = deserializeCampaign(
-        saved,
-        campaign.forces,
-        campaign.missions,
-      ) as ICampaignWithCommand;
+      const loaded = deserializeCampaign(saved) as ICampaignWithCommand;
       const body = serializeCampaignBody(campaign);
       const loadedBody = deserializeCampaignBody(body) as ICampaignWithCommand;
       for (const pool of [

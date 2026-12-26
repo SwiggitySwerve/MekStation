@@ -48,7 +48,6 @@ const BASE_LOCATIONS: { loc: ProtoMechLocation; label: string }[] = [
  * Compact ProtoMech armor diagram.
  *
  * Sized to work inside a 5-column flex row for full-point display.
- * Pip rows use 6px pips to stay narrow.
  */
 export function ProtoMechArmorDiagram({
   className = '',
@@ -149,7 +148,6 @@ export function ProtoMechArmorDiagram({
                 label={label}
                 current={current}
                 max={max}
-                pipSize={6}
                 accentClass="text-cyan-400"
               />
             </div>

@@ -93,16 +93,10 @@ export function resolveProtoOffensiveEquipmentBV(
 /** IDs treated as defensive-only equipment (no weapon BV contribution). */
 const DEFENSIVE_EQUIPMENT_HINTS: readonly string[] = [
   'ams',
-  'amsammo',
   'ecm',
-  'guardian-ecm',
-  'ecm-suite',
-  'angel-ecm',
   'bap',
-  'beagle-active-probe',
   'activeprobe',
   'active-probe',
-  'light-active-probe',
 ];
 
 /** IDs treated as offensive non-weapon equipment (e.g. targeting computer). */
@@ -110,15 +104,8 @@ const OFFENSIVE_EQUIPMENT_HINTS: readonly string[] = [
   'targeting-computer',
   'tc',
   'c3',
-  'c3-master',
-  'c3-slave',
-  'c3i',
   'tag',
 ];
-
-// =============================================================================
-// Helpers
-// =============================================================================
 
 function sumNumericRecord(rec: object | undefined): number {
   if (!rec) return 0;
@@ -160,8 +147,4 @@ function classifyEquipment(
   return 'other';
 }
 
-function isMainGunMount(mount: IProtoMechMountedEquipment): boolean {
-  return mount.isMainGun || mount.location === ProtoLocation.MAIN_GUN;
-}
-
-export { armorTotal, structureTotal, classifyEquipment, isMainGunMount };
+export { armorTotal, structureTotal, classifyEquipment };

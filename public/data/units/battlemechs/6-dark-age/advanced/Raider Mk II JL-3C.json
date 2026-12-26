@@ -54,6 +54,11 @@
     {
       "id": "rotary-ac-2",
       "location": "RIGHT_ARM"
+    },
+    {
+      "id": "retractable-blade",
+      "location": "LEFT_ARM",
+      "slots": [4, 5, 6, 7]
     }
   ],
   "criticalSlots": {

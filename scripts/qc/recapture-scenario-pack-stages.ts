@@ -6,7 +6,6 @@ import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type { IScenarioPackQuarantine } from '../../e2e/scenario-packs/quarantine';
 import type { ManifestEntry } from '../../packages/play/src/lib/scenarioPacks/packSchemas';
 
 import {
@@ -17,13 +16,15 @@ import {
 export type GenesisClass =
   | 'flow-checkpoint'
   | 'anchor-captured'
-  | 'campaign-anchor'
   | 'fast-forward';
 
+/** How a pack is compared. A campaign captured on an anchor journey is checked
+ * by its own predicate, as a flow checkpoint is; an anchored battle by the
+ * match-log rules. */
 export function classifyGenesisSource(entry: ManifestEntry): GenesisClass {
   if (entry.parityAnchorJourney.startsWith('flow:')) return 'flow-checkpoint';
   if (entry.parityAnchorJourney.startsWith('anchor:')) {
-    return entry.kind === 'encounter' ? 'anchor-captured' : 'campaign-anchor';
+    return entry.kind === 'encounter' ? 'anchor-captured' : 'flow-checkpoint';
   }
   if (entry.parityAnchorJourney.startsWith('fast-forward:'))
     return 'fast-forward';
@@ -50,9 +51,8 @@ export interface ValidationResult {
 
 export interface PackRecaptureResult {
   readonly packId: string;
-  readonly status: 'PASS' | 'FAIL' | 'QUARANTINED';
+  readonly status: 'PASS' | 'FAIL';
   readonly ok: boolean;
-  readonly quarantine?: IScenarioPackQuarantine;
   readonly issues: readonly string[];
   readonly committedSizeBytes: number;
   readonly freshSizeBytes: number | null;
@@ -61,7 +61,6 @@ export interface PackRecaptureResult {
 export interface IPackRecaptureSummary {
   readonly passed: number;
   readonly failed: number;
-  readonly quarantined: number;
   readonly total: number;
   readonly ok: boolean;
 }
@@ -148,11 +147,6 @@ export function assertCommittedGenesisInvariants(
           `${entry.id} (committed)`,
         ),
       issues,
-    );
-  }
-  if (genesisClass === 'campaign-anchor') {
-    issues.push(
-      `${entry.id}: unsupported campaign-anchor genesis (${entry.provenance.genesisSource}); no sanctioned co-op minter or campaign checkpoint invariant is registered. Requires the co-op owner's front-door capture contract; this campaign is not a combat match log.`,
     );
   }
 }
@@ -333,15 +327,11 @@ export function remintPack(
         2,
       ),
     );
-    for (const relative of [`.sisyphus/e2e-runtime/${runId}`]) {
-      const source = path.join(deps.repoRoot, relative);
-      if (fs.existsSync(source))
-        fs.cpSync(
-          source,
-          path.join(artifactDirectory, path.basename(relative)),
-          { recursive: true },
-        );
-    }
+    const source = path.join(deps.repoRoot, '.sisyphus/e2e-runtime', runId);
+    if (fs.existsSync(source))
+      fs.cpSync(source, path.join(artifactDirectory, runId), {
+        recursive: true,
+      });
   }
   if (mintResult.error) {
     issues.push(
@@ -371,7 +361,6 @@ export function validateCommittedPayloadStage(
   committedSizeBytes: number,
   issues: string[],
   deps: RecaptureStageDeps,
-  quarantine?: IScenarioPackQuarantine,
 ): PackRecaptureResult | null {
   const committedValidation = deps.validatePayloadAgainstSchemaAndPins(
     entry,
@@ -385,17 +374,6 @@ export function validateCommittedPayloadStage(
       issues,
     );
     return failResult(entry.id, issues, committedSizeBytes);
-  }
-  if (quarantine) {
-    return {
-      packId: entry.id,
-      status: 'QUARANTINED',
-      ok: false,
-      quarantine,
-      issues: [quarantine.reason],
-      committedSizeBytes,
-      freshSizeBytes: null,
-    };
   }
   assertCommittedGenesisInvariants(
     entry,
@@ -448,22 +426,15 @@ export function validateAndCompareFreshStage(input: {
     return failResult(entry.id, issues, committedSizeBytes, freshSizeBytes);
   }
 
-  if (
-    genesisClass === 'flow-checkpoint' ||
-    genesisClass === 'anchor-captured'
-  ) {
+  if (genesisClass !== 'fast-forward') {
     assertFreshGenesisInvariants(entry, genesisClass, freshRaw, issues, deps);
-  } else if (genesisClass === 'fast-forward') {
+  } else {
     compareFastForwardFinances(entry, committedRaw, freshRaw, issues, deps);
     compareFastForwardProvenance(
       entry,
       provenanceBackup,
       provenanceAbsolutePath,
       issues,
-    );
-  } else {
-    issues.push(
-      `${entry.id}: unsupported campaign-anchor genesis; fresh campaign cannot be compared as a match log or fast-forward run`,
     );
   }
 
@@ -482,13 +453,9 @@ export function summarizeRecaptureResults(
 ): IPackRecaptureSummary {
   const passed = results.filter((result) => result.status === 'PASS').length;
   const failed = results.filter((result) => result.status === 'FAIL').length;
-  const quarantined = results.filter(
-    (result) => result.status === 'QUARANTINED',
-  ).length;
   return {
     passed,
     failed,
-    quarantined,
     total: results.length,
     ok: failed === 0,
   };

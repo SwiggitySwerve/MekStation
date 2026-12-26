@@ -6,6 +6,19 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 
 type RosterStatus = Pick<ICampaignRosterEntry, 'status' | 'departureReason'>;
 
+/** A status inside a sentence; its label is `PILOT_STATUS_LABEL`. */
+export const PILOT_STATUS_WORDS: Readonly<Record<CampaignPilotStatus, string>> =
+  {
+    [CampaignPilotStatus.Active]: 'active',
+    [CampaignPilotStatus.Wounded]: 'wounded',
+    [CampaignPilotStatus.Critical]: 'critically wounded',
+    [CampaignPilotStatus.OnLeave]: 'on leave',
+    [CampaignPilotStatus.MIA]: 'missing in action',
+    [CampaignPilotStatus.KIA]: 'killed in action',
+    [CampaignPilotStatus.Retired]: 'retired',
+    [CampaignPilotStatus.Deserted]: 'deserted',
+  };
+
 /** Permanent injuries persist after a pilot is cleared for duty.
  */
 export function canReturnToDuty(
@@ -15,12 +28,34 @@ export function canReturnToDuty(
   return recoveryTime === 0 && !injuries?.some((injury) => !injury.permanent);
 }
 
-/** What returning to duty writes: the wounds healed with the recovery clock. */
-export const RETURNED_TO_DUTY = {
-  status: CampaignPilotStatus.Active,
+/** What full recovery writes. Whoever is on leave stays on leave. */
+export const recovered = ({
+  status,
+}: Pick<RosterStatus, 'status'>): Pick<
+  ICampaignRosterEntry,
+  'status' | 'wounds' | 'recoveryTime'
+> => ({
+  status:
+    status === CampaignPilotStatus.OnLeave
+      ? status
+      : CampaignPilotStatus.Active,
   wounds: 0,
   recoveryTime: 0,
-} as const;
+});
+
+/** The status of someone who joins or comes back with these wounds. */
+export const statusForWounds = ({
+  wounds,
+  recoveryTime,
+}: Pick<
+  ICampaignRosterEntry,
+  'wounds' | 'recoveryTime'
+>): CampaignPilotStatus =>
+  wounds >= 5
+    ? CampaignPilotStatus.Critical
+    : wounds > 0 || recoveryTime > 0
+      ? CampaignPilotStatus.Wounded
+      : CampaignPilotStatus.Active;
 
 /** Employment departure, including legacy markers whose status stayed Active. */
 export function isRosterPilotDeparted(entry: RosterStatus): boolean {
@@ -45,18 +80,34 @@ export function isRosterPilotPaid(
   return !entry.isBondsman && isRosterPilotSalaryEligible(entry);
 }
 
+/** Alive, here and one of ours: neither dead, missing, captured nor departed. */
+export function isRosterPilotPresent(entry: RosterStatus): boolean {
+  return (
+    entry.status !== CampaignPilotStatus.MIA &&
+    isRosterPilotSalaryEligible(entry)
+  );
+}
+
 export function isRosterPilotDeployable(entry: RosterStatus): boolean {
   return (
     entry.status === CampaignPilotStatus.Active && !isRosterPilotDeparted(entry)
   );
 }
 
-/** Wounded and Critical pilots recover; the missing, dead and departed do not. */
-export function isRosterPilotRecovering(entry: RosterStatus): boolean {
+/**
+ * Wounded and Critical pilots recover, and the hurt who are on leave (MekHQ
+ * treats those too: `PersonnelStatus.java:670`); the missing, dead and
+ * departed do not.
+ */
+export function isRosterPilotRecovering(
+  entry: RosterStatus & Pick<ICampaignRosterEntry, 'wounds' | 'recoveryTime'>,
+): boolean {
   return (
     !isRosterPilotDeparted(entry) &&
     (entry.status === CampaignPilotStatus.Wounded ||
-      entry.status === CampaignPilotStatus.Critical)
+      entry.status === CampaignPilotStatus.Critical ||
+      (entry.status === CampaignPilotStatus.OnLeave &&
+        (entry.wounds > 0 || entry.recoveryTime > 0)))
   );
 }
 
@@ -69,11 +120,7 @@ export function isRosterPilotRecovering(entry: RosterStatus): boolean {
 export function holdsCommand(
   entry: RosterStatus & Pick<ICampaignRosterEntry, 'isCommander'>,
 ): boolean {
-  return (
-    entry.isCommander === true &&
-    entry.status !== CampaignPilotStatus.MIA &&
-    isRosterPilotSalaryEligible(entry)
-  );
+  return entry.isCommander === true && isRosterPilotPresent(entry);
 }
 
 /** Older saves returned a pilot to duty without clearing the wound count. */

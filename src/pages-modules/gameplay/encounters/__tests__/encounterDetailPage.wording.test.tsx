@@ -8,7 +8,8 @@ import {
   type IEncounter,
 } from '@/types/encounter';
 
-import { EncounterActionsFooter } from '../EncounterDetailPage.actions';
+jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+
 import { EncounterDetailHeaderActions } from '../encounterDetailPage.helpers';
 import { EncounterBattleSettingsCard } from '../EncounterDetailPage.sections';
 
@@ -45,6 +46,51 @@ it('says beside the buttons why a battle cannot start yet', () => {
   ).not.toBeInTheDocument();
 });
 
+it('puts Launch Battle first and Copy Encounter last', () => {
+  render(header(true));
+  expect(
+    screen.getAllByRole('button').map((button) => button.textContent),
+  ).toEqual(['Launch Battle', 'Quick Resolve', 'Copy Encounter']);
+});
+
+it.each([
+  [
+    'hosted mission still being fought',
+    `coop-${'a'.repeat(64)}`,
+    EncounterStatus.Launched,
+    false,
+  ],
+  [
+    'finished hosted mission',
+    `coop-${'a'.repeat(64)}`,
+    EncounterStatus.Completed,
+    true,
+  ],
+  [
+    'battle still being fought here',
+    'session-1',
+    EncounterStatus.Launched,
+    false,
+  ],
+  ['finished battle', 'session-1', EncounterStatus.Completed, true],
+])('the replay of a %s', (_name, gameSessionId, encounterStatus, offered) => {
+  render(
+    <EncounterDetailHeaderActions
+      encounterStatus={encounterStatus}
+      gameSessionId={gameSessionId}
+      canLaunch={false}
+      isPreparingBattle={false}
+      isBattleLocked
+      onOpenQuickResolve={async () => undefined}
+      onLaunch={nothing}
+      onCopy={nothing}
+    />,
+  );
+  expect(screen.queryAllByTestId('encounter-watch-replay-link')).toHaveLength(
+    offered ? 1 : 0,
+  );
+});
+
 it('shows stored map settings as words', () => {
   const encounter: IEncounter = {
     id: 'enc-1',
@@ -67,11 +113,4 @@ it('shows stored map settings as words', () => {
   expect(screen.getByTestId('deployment-zones')).toHaveTextContent(
     'Player deploys: South • Opponent: North',
   );
-});
-
-it('offers no link to a settings page that does not exist', () => {
-  render(<EncounterActionsFooter onDelete={nothing} />);
-
-  expect(screen.getByTestId('delete-encounter-btn')).toBeInTheDocument();
-  expect(screen.queryByRole('link')).not.toBeInTheDocument();
 });

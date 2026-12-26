@@ -1,5 +1,6 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
+import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -10,6 +11,7 @@ import {
   GameSide,
   MovementType,
 } from '@/types/gameplay';
+import { createHeatGeneratedEvent } from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
   createGameSession,
@@ -18,6 +20,7 @@ import {
   rollInitiative,
   startGame,
 } from '@/utils/gameplay/gameSession';
+import { appendEvent } from '@/utils/gameplay/gameSessionCore';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 
 import { runInteractiveSessionAITurn } from '../InteractiveSession.ai';
@@ -31,7 +34,13 @@ export const grid = createHexGrid({ radius: RADIUS });
 /** The computer's movement turn, with the mover facing away from its enemy. */
 export function battle(
   target: IHexCoordinate,
-  { fogOfWar = false, mover = { q: 0, r: 4 }, moverHeat = 1 } = {},
+  {
+    fogOfWar = false,
+    mover = { q: 0, r: 4 },
+    moverHeat = 0,
+    optionalRules = [] as readonly string[],
+    mapRadius = RADIUS,
+  } = {},
 ): IGameSession {
   const units = [TARGET, MOVER].map((id) => ({
     id,
@@ -45,10 +54,10 @@ export function battle(
   let session = startGame(
     createGameSession(
       {
-        mapRadius: RADIUS,
+        mapRadius,
         turnLimit: 30,
         victoryConditions: ['elimination'],
-        optionalRules: [],
+        optionalRules: [...optionalRules],
         fogOfWar,
       },
       units,
@@ -57,9 +66,9 @@ export function battle(
   );
   // The first turn puts both units in place; the second is the one tested.
   session = advancePhase(rollInitiative(session, GameSide.Opponent, () => 6));
-  for (const [id, to, heat] of [
-    [TARGET, target, 1],
-    [MOVER, mover, moverHeat],
+  for (const [id, to] of [
+    [TARGET, target],
+    [MOVER, mover],
   ] as const) {
     const { position } = session.currentState.units[id];
     session = lockMovement(
@@ -71,13 +80,28 @@ export function battle(
         Facing.South,
         MovementType.Walk,
         1,
-        heat,
+        1,
       ),
       id,
     );
   }
   session = advanceTo(session, GamePhase.Initiative);
-  return advancePhase(rollInitiative(session, GameSide.Opponent, () => 6));
+  session = advancePhase(rollInitiative(session, GameSide.Opponent, () => 6));
+  if (!moverHeat) return session;
+  const { turn, phase } = session.currentState;
+  return appendEvent(
+    session,
+    createHeatGeneratedEvent(
+      session.id,
+      session.events.length,
+      turn,
+      phase,
+      MOVER,
+      moverHeat,
+      'external',
+      moverHeat,
+    ),
+  );
 }
 
 const FRONT_GUN = makeMediumLaser('laser', { mountingArc: FiringArc.Front });
@@ -109,7 +133,11 @@ export function advanceTo(
 }
 
 /** The computer's turn for the mover in a live battle. */
-export function playLiveTurn(start: IGameSession, by: Profiles): IGameSession {
+export function playLiveTurn(
+  start: IGameSession,
+  by: Profiles & { readonly d6Roller?: D6Roller },
+  board = grid,
+): IGameSession {
   let session = start;
   runInteractiveSessionAITurn(
     {
@@ -124,7 +152,7 @@ export function playLiveTurn(start: IGameSession, by: Profiles): IGameSession {
       },
       pilotingByUnit: new Map(),
       tonnageByUnit: new Map(),
-      grid,
+      grid: board,
     },
     MOVER,
   );

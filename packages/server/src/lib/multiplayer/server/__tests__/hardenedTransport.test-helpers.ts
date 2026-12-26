@@ -15,6 +15,11 @@
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
@@ -141,6 +146,13 @@ async function flush(): Promise<void> {
     await Promise.resolve();
   }
 }
+
+// Hosted battles are journaled, and the journal lives in the SQLite service.
+beforeEach(() => {
+  resetSQLiteService();
+  getSQLiteService({ path: ':memory:' }).initialize();
+});
+afterEach(() => resetSQLiteService());
 
 // =============================================================================
 // Active Match Recovery on Startup
@@ -283,7 +295,7 @@ describe('M2 — Host Migration on Host Disconnect', () => {
     store.close();
   });
 
-  it('does not abort the match and migration survives the original host reconnecting', async () => {
+  it('does not abort the match, and the first host has the role again on return', async () => {
     const store = new DurableMatchStore({ path: ':memory:' });
     const matchId = 'migrate-reconnect';
     const host = await makeActiveHost(store, matchId);
@@ -297,8 +309,7 @@ describe('M2 — Host Migration on Host Disconnect', () => {
 
     expect(host.isClosed()).toBe(false); // never aborted
 
-    // The original host reconnects. Privilege STAYS migrated (design
-    // Open-Question resolution — no privilege ping-pong).
+    // The first host is back within the reconnect time (see hostReturns.test).
     const hostSock2 = makeSocket();
     host.attachSocket(hostSock2, 'pid_host');
     await host.handleSessionJoin(
@@ -312,7 +323,7 @@ describe('M2 — Host Migration on Host Disconnect', () => {
     await flush();
 
     const meta = await store.getMatchMeta(matchId);
-    expect(meta.hostPlayerId).toBe('pid_opp'); // still migrated
+    expect(meta.hostPlayerId).toBe('pid_host');
     expect(host.isClosed()).toBe(false);
     store.close();
   });
@@ -505,9 +516,8 @@ describe('M2 — Intent Rate-Limiting', () => {
     const sock = makeSocket();
     host.attachSocket(sock, 'pid_host');
 
-    const seqBefore = (await store.getEvents(matchId)).length;
-    // Drain the bucket, then assert a rejected intent produced nothing.
-    let lastRejected = false;
+    // Drain the bucket, and hold every rejected intent to an unchanged log.
+    let rejected = 0;
     for (let i = 0; i < 200; i++) {
       const intent: IIntent = {
         kind: 'Intent',
@@ -517,16 +527,16 @@ describe('M2 — Intent Rate-Limiting', () => {
         intent: { kind: 'AdvancePhase' },
         intentId: `r-${i}`,
       };
+      const before = (await store.getEvents(matchId)).length;
       const broadcasts = await host.handleIntent(intent, 'conn-x');
-      lastRejected = broadcasts.some(
-        (b) => b.kind === 'Error' && b.code === 'RATE_LIMITED',
-      );
+      if (
+        broadcasts.some((b) => b.kind === 'Error' && b.code === 'RATE_LIMITED')
+      ) {
+        rejected += 1;
+        expect((await store.getEvents(matchId)).length).toBe(before);
+      }
     }
-    expect(lastRejected).toBe(true);
-    const seqAfter = (await store.getEvents(matchId)).length;
-    // Any events came from accepted intents only — a rejected intent
-    // never appended. The final rejected intent in particular added 0.
-    expect(seqAfter).toBeGreaterThanOrEqual(seqBefore);
+    expect(rejected).toBeGreaterThan(0);
     store.close();
   });
 
@@ -574,7 +584,12 @@ describe('M2 — Intent Rate-Limiting', () => {
 // Replay-Attack Protection
 // =============================================================================
 
-describe('M2 — Replay-Attack Protection', () => {
+// A journaled host acknowledges an exact resend instead (intentReplayWindow);
+// DUPLICATE_INTENT is the answer of a battle begun before the journal.
+describe('M2 — Replay-Attack Protection, host without a journal', () => {
+  beforeEach(() => _setCombatJournalAuthorityModeForTests('off'));
+  afterEach(() => _setCombatJournalAuthorityModeForTests(null));
+
   it('a re-sent intent envelope is rejected with DUPLICATE_INTENT and appends no event', async () => {
     const store = new DurableMatchStore({ path: ':memory:' });
     const matchId = 'replay-1';

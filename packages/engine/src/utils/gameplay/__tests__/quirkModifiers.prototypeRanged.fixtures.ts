@@ -72,6 +72,9 @@ export function prototypeSession(
   quirks: readonly string[],
   options: {
     readonly armor?: number;
+    readonly armorType?: string;
+    readonly hasIndustrialStructure?: boolean;
+    readonly reinforcedStructure?: boolean;
     readonly unitType?: UnitType;
     readonly attackerQuirks?: readonly string[];
   } = {},
@@ -94,7 +97,14 @@ export function prototypeSession(
         side: GameSide.Opponent,
         unitType: options.unitType,
         unitQuirks: quirks,
+        hasIndustrialStructure: options.hasIndustrialStructure,
+        ...(options.reinforcedStructure && {
+          structureTypeByLocation: { center_torso: 'reinforced' },
+        }),
         armorByLocation: { center_torso: options.armor ?? 0 },
+        ...(options.armorType
+          ? { armorTypeByLocation: { center_torso: options.armorType } }
+          : {}),
         structureByLocation: { center_torso: 31 },
         criticalSlotManifest: prototypeManifest(),
       }),
@@ -201,7 +211,7 @@ export function runnerPrototypeHit(
     weapon,
     attackRoll: glancing ? 6 : 8,
     toHitNumber: 6,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     d6Roller: scriptedD6([
       ...(tac ? [1, 1] : [3, 4]),

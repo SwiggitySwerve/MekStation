@@ -13,7 +13,6 @@
  *  - 10.5 Integration: double-click unit → camera centers on it,
  *         selection updates
  *  - 10.6 Integration: minimap click → camera pans
- *  - 10.7 Integration: `?` opens help overlay; Esc closes it
  *
  * Why a single file: the camera primitives share state and fixtures
  * (radius, hex coords, DOM refs). Splitting would force fresh
@@ -48,7 +47,6 @@ import {
 } from '@/components/gameplay/minimap/minimapGeometry';
 import { HEX_WIDTH } from '@/constants/hexMap';
 import { useCameraControls } from '@/hooks/useCameraControls';
-import { useGameplayHotkeys } from '@/hooks/useGameplayHotkeys';
 import { GameSide, TokenUnitType, type IUnitToken } from '@/types/gameplay';
 
 // =============================================================================
@@ -380,11 +378,15 @@ describe('Minimap click routes to onCenterAt (task 10.6)', () => {
     };
     (svg as SVGSVGElement).getBoundingClientRect = () => rect as DOMRect;
     // Click in a corner far from the viewport-rect center.
-    fireEvent.mouseDown(svg as Element, {
-      clientX: 5,
-      clientY: 5,
-      button: 0,
-    });
+    // jsdom has no PointerEvent; a MouseEvent carries the fields the map reads.
+    fireEvent(
+      svg as Element,
+      new MouseEvent('pointerdown', {
+        bubbles: true,
+        clientX: 5,
+        clientY: 5,
+      }),
+    );
     expect(onCenterAt).toHaveBeenCalled();
     const call = onCenterAt.mock.calls[0][0];
     expect(typeof call.x).toBe('number');
@@ -413,39 +415,6 @@ describe('HotkeyHelpOverlay (task 10.7)', () => {
     fireEvent.click(screen.getByLabelText(/close shortcuts help/i));
     expect(onClose).toHaveBeenCalled();
   });
-
-  it('? hotkey toggles help via useGameplayHotkeys', () => {
-    const calls: string[] = [];
-    const camera = {
-      zoom: 1,
-      pan: { x: 0, y: 0 },
-      panBy: () => {},
-      panByHex: () => {},
-      zoomTo: () => {},
-      zoomIn: () => {},
-      zoomOut: () => {},
-      centerOn: () => {},
-      prefersReducedMotion: false,
-    };
-    function Probe(): React.ReactElement {
-      useGameplayHotkeys({
-        camera,
-        selectedUnitHex: null,
-        onToggleMinimap: () => calls.push('minimap'),
-        onToggleArcs: () => calls.push('arcs'),
-        onToggleLOS: () => calls.push('los'),
-        onToggleHelp: () => calls.push('help'),
-        onEscape: () => calls.push('escape'),
-        modalOpen: false,
-      });
-      return <div />;
-    }
-    render(<Probe />);
-    fireEvent.keyDown(window, { key: '?' });
-    expect(calls).toContain('help');
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(calls).toContain('escape');
-  });
 });
 
 // =============================================================================
@@ -453,11 +422,13 @@ describe('HotkeyHelpOverlay (task 10.7)', () => {
 // =============================================================================
 
 describe('minimapGeometry', () => {
+  const MINIMAP_FRAME = { width: MINIMAP_SIZE, height: MINIMAP_SIZE };
+
   it('round-trips world → pixel → world', () => {
     const bounds = worldBoundsForRadius(7);
     const world = { x: 50, y: -30 };
-    const pixel = worldToMinimapPixel(world, bounds, MINIMAP_SIZE);
-    const back = minimapPixelToWorld(pixel, bounds, MINIMAP_SIZE);
+    const pixel = worldToMinimapPixel(world, bounds, MINIMAP_FRAME);
+    const back = minimapPixelToWorld(pixel, bounds, MINIMAP_FRAME);
     expect(back.x).toBeCloseTo(world.x, 5);
     expect(back.y).toBeCloseTo(world.y, 5);
   });
@@ -467,12 +438,12 @@ describe('minimapGeometry', () => {
     const zoomed = viewportRectOnMinimap(
       { viewBox: bounds, zoom: 2, pan: { x: 0, y: 0 } },
       bounds,
-      MINIMAP_SIZE,
+      MINIMAP_FRAME,
     );
     const wide = viewportRectOnMinimap(
       { viewBox: bounds, zoom: 1, pan: { x: 0, y: 0 } },
       bounds,
-      MINIMAP_SIZE,
+      MINIMAP_FRAME,
     );
     expect(zoomed.width).toBeLessThan(wide.width);
   });

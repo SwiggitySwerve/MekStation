@@ -41,8 +41,8 @@ const readUnit = (file: string) =>
     equipment?: unknown[];
     criticalSlots?: Record<string, (string | null)[]>;
   };
-const load = (file: string) =>
-  loader.mapToUnitState(parseUnit(readUnit(file)), true);
+const load = (file: string, isCanonical = true) =>
+  loader.mapToUnitState(parseUnit(readUnit(file)), isCanonical);
 function saveAndReopen(state: UnitState) {
   const saved = serializeCustomUnitState(state, {
     id: 'summary-cell-supplement',
@@ -131,10 +131,10 @@ it('reopens a custom Atlas with every installed heat sink and warns only about r
   }
 });
 
-it('pins the empty-summary heat sink census: 17 designs', () => {
-  expect(EMPTY_SUMMARY_SINK_DESIGNS).toHaveLength(17);
+it('pins the empty-summary heat sink census: 9 designs', () => {
+  expect(EMPTY_SUMMARY_SINK_DESIGNS).toHaveLength(9);
   expect(EMPTY_SUMMARY_SINK_DESIGNS).toContain(
-    '1-age-of-war/advanced/Jabberwocky JAW-65A EngineerMech',
+    '4-clan-invasion/advanced/Heavy Lifter HCL-1 CargoMech',
   );
 });
 
@@ -155,7 +155,11 @@ it.each(EMPTY_SUMMARY_SINK_DESIGNS)(
 );
 
 it('an unallocated entry does not make the cells supply heat sinks: Jabberwocky JAW-65A', () => {
-  const state = load('1-age-of-war/advanced/Jabberwocky JAW-65A EngineerMech');
+  // As a saved design; the published unit mounts its two heat sinks.
+  const state = load(
+    '1-age-of-war/advanced/Jabberwocky JAW-65A EngineerMech',
+    false,
+  );
   expect(sourceOnly(state)).toEqual(
     expect.arrayContaining([
       'Left Torso|0|Heat Sink',

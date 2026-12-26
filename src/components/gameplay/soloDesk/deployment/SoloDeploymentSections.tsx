@@ -1,6 +1,6 @@
 /**
- * Shared pieces of the solo deployment panel: the box class and the offered
- * contract terms, shown exactly as the server supplied them.
+ * Shared piece of the solo deployment panel: the offered contract terms, shown
+ * exactly as the server supplied them.
  */
 import type { ComponentProps, ReactElement } from 'react';
 
@@ -9,8 +9,6 @@ import type { ISoloOffer } from '@/types/campaign/SoloOperations';
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { formatCBills } from '@/types/campaign/Money';
-
-export { panelClass } from '../../soloUnitDisplay';
 
 /**
  * The offered pay. `chosen` drops the name, employer, target and system, which
@@ -35,6 +33,9 @@ export function OfferTerms({
     { label: 'Draw pays', value: formatCBills(offer.draw) },
     { label: 'Defeat pays', value: formatCBills(offer.defeat) },
     { label: 'Salvage share', value: `${offer.salvagePercent}%` },
+    ...(offer.airSupport
+      ? [{ label: 'Enemy Aircraft', value: 'Fighters seen nearby' }]
+      : []),
   ];
   return (
     <CampaignPanel

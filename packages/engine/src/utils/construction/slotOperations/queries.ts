@@ -9,6 +9,9 @@ import {
   LOCATION_SLOT_COUNTS,
 } from '@/types/construction/CriticalSlotAllocation';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
+import { isFrameSlotId } from '@/utils/equipment/frameSlots';
+
+import type { KeptCell } from './types';
 
 import { getSlotParts } from './parts';
 import { getFixedSlotNames, type ArmActuatorConfig } from './topology';
@@ -51,6 +54,15 @@ export function getFixedSlotIndices(
   );
 }
 
+export function keptSlotsAt(
+  keptCells: readonly KeptCell[],
+  location: MechLocation,
+): number[] {
+  return keptCells
+    .filter((cell) => cell.location === location)
+    .map((cell) => cell.slot);
+}
+
 export function getAvailableSlotIndices(
   location: MechLocation,
   engineType: EngineType,
@@ -60,6 +72,7 @@ export function getAvailableSlotIndices(
   armActuators?: ArmActuatorConfig,
   cockpitType?: string,
   configuration?: MechConfiguration,
+  keptCells: readonly KeptCell[] = [],
 ): number[] {
   const totalSlots = LOCATION_SLOT_COUNTS[location] || 0;
   const fixedSlots = getFixedSlotIndices(
@@ -72,7 +85,7 @@ export function getAvailableSlotIndices(
     configuration,
   );
 
-  const usedSlots = new Set<number>();
+  const usedSlots = new Set(keptSlotsAt(keptCells, location));
   for (const item of equipment) {
     for (const part of getSlotParts(item)) {
       if (part.location === location)
@@ -93,6 +106,7 @@ export function getAvailableSlotIndices(
 export function isUnhittableEquipment(
   equipment: IMountedEquipmentInstance,
 ): boolean {
+  if (isFrameSlotId(equipment.equipmentId)) return true;
   const name = equipment.name.toLowerCase();
 
   for (const structType of SLOTTED_STRUCTURE_TYPES) {

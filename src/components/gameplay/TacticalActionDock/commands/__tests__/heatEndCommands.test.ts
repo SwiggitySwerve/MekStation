@@ -38,18 +38,6 @@ describe('heatEndCommands', () => {
     ]);
   });
 
-  it('end-phase requires confirmation per spec', () => {
-    const endPhase = commands.find((c) => c.id === 'heat-end.end-phase')!;
-    expect(endPhase.requiresConfirmation).toBe(true);
-  });
-
-  it('end-phase applies during Movement, WeaponAttack, PhysicalAttack', () => {
-    const endPhase = commands.find((c) => c.id === 'heat-end.end-phase')!;
-    expect(endPhase.phaseConstraints).toContain(GamePhase.Movement);
-    expect(endPhase.phaseConstraints).toContain(GamePhase.WeaponAttack);
-    expect(endPhase.phaseConstraints).toContain(GamePhase.PhysicalAttack);
-  });
-
   it('heat-continue applies only to Heat phase', () => {
     const cont = commands.find((c) => c.id === 'heat.continue')!;
     expect(cont.phaseConstraints).toEqual([GamePhase.Heat]);

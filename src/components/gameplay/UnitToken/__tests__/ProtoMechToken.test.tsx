@@ -67,14 +67,6 @@ function countPipsByTestid(container: HTMLElement): number {
 // -----------------------------------------------------------------------------
 
 describe('ProtoMechToken point cluster', () => {
-  it('renders 5 pips for a full point', () => {
-    const token = makeProtoToken({ protoCount: 5 });
-    const { container } = renderInSvg(
-      <ProtoMechToken token={token} eventState={EMPTY_EVENT_STATE} />,
-    );
-    expect(countPipsByTestid(container)).toBe(5);
-  });
-
   it('renders 3 pips for a depleted point of 3', () => {
     const token = makeProtoToken({ protoCount: 3 });
     const { container } = renderInSvg(

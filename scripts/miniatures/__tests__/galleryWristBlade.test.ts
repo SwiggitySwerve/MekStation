@@ -34,7 +34,7 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 );
 
 const id = 'uraeus-uae-7r',
-  instanceId = 'mount:recovered:mediumvibroblade:Left Arm@4,5';
+  instanceId = 'mount:Left Arm:mediumvibroblade:0';
 
 itWithModels(
   'binds the untransformed Uraeus blade to its measured left wrist rail at both detail levels',

@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { rulesFingerprint } from '@/constants/appVersion';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import {
@@ -122,6 +123,7 @@ async function join(
     ts,
     playerId: 'host',
     token: 'verified-upgrade-token',
+    rulesFingerprint: rulesFingerprint(),
     ...(capability === undefined
       ? {}
       : { replayFidelityReaderMaxVersion: capability }),
@@ -134,36 +136,6 @@ async function join(
 
 describe('reader capability over the serialized socket and real host', () => {
   afterEach(() => jest.restoreAllMocks());
-
-  it('keeps an authenticated socket out of live fan-out until its reader is admitted', async () => {
-    const f = await fixture(2);
-    try {
-      await bindMultiplayerSocketConnection({
-        socket: f.socket,
-        matchId,
-        verifiedPlayerId: 'host',
-        registry: { getOrCreate: async () => f.host },
-        logger: { log: jest.fn(), warn: jest.fn(), error: jest.fn() },
-      });
-      expect(f.host.socketCount()).toBe(0);
-      f.socket.inbound({
-        kind: 'SessionJoin',
-        matchId,
-        ts,
-        playerId: 'host',
-        token: 'verified-upgrade-token',
-      });
-      for (let i = 0; i < 100; i += 1) await Promise.resolve();
-      expect(f.host.socketCount()).toBe(0);
-      expect(f.socket.sent.map((frame) => frame.kind)).toEqual([
-        'LobbyUpdated',
-        'Error',
-        'Close',
-      ]);
-    } finally {
-      await f.host.closeMatch();
-    }
-  });
 
   it('closes a pending reader that never sends SessionJoin', async () => {
     jest.useFakeTimers();
@@ -247,7 +219,7 @@ describe('reader capability over the serialized socket and real host', () => {
           undefined,
           maximum,
           undefined, // The client has no previous stream generation.
-          undefined, // A build before the rules fingerprint.
+          rulesFingerprint() ?? '', // A test run has none; the socket says so.
         );
         expect(f.socket.sent.map((message) => message.kind)).toContain(
           'ReplayChunk',
@@ -272,26 +244,29 @@ describe('reader capability over the serialized socket and real host', () => {
       else process.env.NEXT_PUBLIC_RULES_FINGERPRINT = own;
     });
 
-    it('tells a build with other rules before any part of the game', async () => {
-      const f = await fixture(2);
-      try {
-        await join(f, 4, { rulesFingerprint: 'other-rules' });
-        expect(f.socket.sent.map((message) => message.kind)).toEqual([
-          'LobbyUpdated',
-          'Error',
-          'Close',
-        ]);
-        expect(f.socket.sent[1]).toMatchObject({
-          code: 'PROTOCOL_VIOLATION',
-          reason,
-        });
-        expect(f.host.socketCount()).toBe(0);
-      } finally {
-        await f.host.closeMatch();
-      }
-    });
+    it.each(['other-rules', undefined])(
+      'tells a client that names %s before any part of the game',
+      async (rulesFingerprint) => {
+        const f = await fixture(2);
+        try {
+          await join(f, 4, { rulesFingerprint });
+          expect(f.socket.sent.map((message) => message.kind)).toEqual([
+            'LobbyUpdated',
+            'Error',
+            'Close',
+          ]);
+          expect(f.socket.sent[1]).toMatchObject({
+            code: 'PROTOCOL_VIOLATION',
+            reason,
+          });
+          expect(f.host.socketCount()).toBe(0);
+        } finally {
+          await f.host.closeMatch();
+        }
+      },
+    );
 
-    it.each(['rules-of-the-host', undefined])(
+    it.each(['rules-of-the-host'])(
       'admits a client that names %s',
       async (rulesFingerprint) => {
         const f = await fixture(2);

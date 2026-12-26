@@ -6,15 +6,9 @@ import {
   BALLISTIC_AMMO_COLORS,
   detectAmmoSubType,
   getAmmoColors,
-  getCategoryColors,
-  getCategoryBadgeVariant,
-  getCategoryLabel,
-  getCategorySlotClasses,
   getCategoryIndicatorClass,
   getCategoryAccentClass,
   getEquipmentAccentClasses,
-  classifyEquipmentByName,
-  getEquipmentSlotClassesByName,
 } from '@/utils/colors/equipmentColors';
 
 describe('EquipmentColors Utility', () => {
@@ -48,140 +42,11 @@ describe('EquipmentColors Utility', () => {
     });
   });
 
-  describe('getCategoryColors', () => {
-    it('should return colors for a category', () => {
-      const colors = getCategoryColors(EquipmentCategory.ENERGY_WEAPON);
-      expect(colors.label).toBe('Energy');
-      expect(colors.slotBg).toContain('yellow');
-    });
-  });
-
-  describe('getCategoryBadgeVariant', () => {
-    it('should return correct badge variant', () => {
-      expect(getCategoryBadgeVariant(EquipmentCategory.ENERGY_WEAPON)).toBe(
-        'yellow',
-      );
-      expect(getCategoryBadgeVariant(EquipmentCategory.BALLISTIC_WEAPON)).toBe(
-        'red',
-      );
-    });
-  });
-
-  describe('getCategoryLabel', () => {
-    it('should return correct label', () => {
-      expect(getCategoryLabel(EquipmentCategory.ENERGY_WEAPON)).toBe('Energy');
-      expect(getCategoryLabel(EquipmentCategory.AMMUNITION)).toBe('Ammo');
-    });
-  });
-
-  describe('getCategorySlotClasses', () => {
-    it('should return slot classes', () => {
-      const classes = getCategorySlotClasses(EquipmentCategory.ENERGY_WEAPON);
-      expect(classes).toContain('bg-yellow-600');
-      expect(classes).toContain('text-black');
-    });
-  });
-
   describe('getCategoryIndicatorClass', () => {
     it('should return indicator class', () => {
       expect(getCategoryIndicatorClass(EquipmentCategory.ENERGY_WEAPON)).toBe(
         'bg-yellow-300',
       );
-    });
-  });
-
-  describe('classifyEquipmentByName', () => {
-    it.each([
-      ['Medium Laser', EquipmentCategory.ENERGY_WEAPON],
-      ['ER Large Laser', EquipmentCategory.ENERGY_WEAPON],
-      ['Small Pulse Laser', EquipmentCategory.ENERGY_WEAPON],
-      ['PPC', EquipmentCategory.ENERGY_WEAPON],
-      ['ER PPC', EquipmentCategory.ENERGY_WEAPON],
-      ['Heavy PPC', EquipmentCategory.ENERGY_WEAPON],
-      ['AC/10', EquipmentCategory.BALLISTIC_WEAPON],
-      ['Ultra AC/5', EquipmentCategory.BALLISTIC_WEAPON],
-      ['LB 10-X Autocannon', EquipmentCategory.BALLISTIC_WEAPON],
-      ['LRM 10', EquipmentCategory.MISSILE_WEAPON],
-      ['SRM 6', EquipmentCategory.MISSILE_WEAPON],
-      ['MRM 20', EquipmentCategory.MISSILE_WEAPON],
-      ['Gauss Rifle', EquipmentCategory.BALLISTIC_WEAPON],
-      ['Light Gauss Rifle', EquipmentCategory.BALLISTIC_WEAPON],
-      ['Machine Gun', EquipmentCategory.BALLISTIC_WEAPON],
-      ['Heavy Machine Gun', EquipmentCategory.BALLISTIC_WEAPON],
-      ['Flamer', EquipmentCategory.ENERGY_WEAPON],
-      ['Heavy Flamer', EquipmentCategory.ENERGY_WEAPON],
-      ['AC/10 Ammo', EquipmentCategory.AMMUNITION],
-      ['LRM Ammo', EquipmentCategory.AMMUNITION],
-      ['Machine Gun Ammunition', EquipmentCategory.AMMUNITION],
-      ['Tracer rounds', EquipmentCategory.AMMUNITION],
-      ['Laser Ammo', EquipmentCategory.AMMUNITION],
-      ['Heat Sink', 'heatsink'],
-      ['Double Heat Sink', 'heatsink'],
-      ['Clan Double Heatsink', 'heatsink'],
-      ['Targeting Computer', EquipmentCategory.ELECTRONICS],
-      ['C3 Computer', EquipmentCategory.ELECTRONICS],
-      ['Guardian ECM Suite', EquipmentCategory.ELECTRONICS],
-      ['Angel ECM', EquipmentCategory.ELECTRONICS],
-      ['Beagle Active Probe', EquipmentCategory.ELECTRONICS],
-      ['BAP', EquipmentCategory.ELECTRONICS],
-      ['C3 Master', EquipmentCategory.ELECTRONICS],
-      ['C3 Slave', EquipmentCategory.ELECTRONICS],
-      ['Hatchet', EquipmentCategory.PHYSICAL_WEAPON],
-      ['Sword', EquipmentCategory.PHYSICAL_WEAPON],
-      ['Claws', EquipmentCategory.PHYSICAL_WEAPON],
-      ['Jump Jet', EquipmentCategory.MOVEMENT],
-      ['Improved Jump Jets', EquipmentCategory.MOVEMENT],
-      ['MASC', EquipmentCategory.MOVEMENT],
-      ['Clan MASC', EquipmentCategory.MOVEMENT],
-      ['Supercharger', EquipmentCategory.MOVEMENT],
-      ['Endo Steel', EquipmentCategory.STRUCTURAL],
-      ['Endo-Steel', EquipmentCategory.STRUCTURAL],
-      ['Ferro-Fibrous Armor', EquipmentCategory.STRUCTURAL],
-      ['Light Ferro-Fibrous', EquipmentCategory.STRUCTURAL],
-      ['Unknown Widget', EquipmentCategory.MISC_EQUIPMENT],
-      ['Custom Equipment', EquipmentCategory.MISC_EQUIPMENT],
-    ])('classifies %s', (name, category) => {
-      expect(classifyEquipmentByName(name)).toBe(category);
-    });
-
-    it('should classify equipment correctly', () => {
-      expect(classifyEquipmentByName('Medium Laser')).toBe(
-        EquipmentCategory.ENERGY_WEAPON,
-      );
-      expect(classifyEquipmentByName('AC/20')).toBe(
-        EquipmentCategory.BALLISTIC_WEAPON,
-      );
-      expect(classifyEquipmentByName('LRM 20')).toBe(
-        EquipmentCategory.MISSILE_WEAPON,
-      );
-      expect(classifyEquipmentByName('Heat Sink')).toBe('heatsink');
-      expect(classifyEquipmentByName('ECM Suite')).toBe(
-        EquipmentCategory.ELECTRONICS,
-      );
-      expect(classifyEquipmentByName('Jump Jet')).toBe(
-        EquipmentCategory.MOVEMENT,
-      );
-      expect(classifyEquipmentByName('Endo Steel')).toBe(
-        EquipmentCategory.STRUCTURAL,
-      );
-    });
-
-    it('should return MISC for unknown equipment', () => {
-      expect(classifyEquipmentByName('Random Widget')).toBe(
-        EquipmentCategory.MISC_EQUIPMENT,
-      );
-    });
-  });
-
-  describe('getEquipmentSlotClassesByName', () => {
-    it('should return correct classes for heat sinks', () => {
-      const classes = getEquipmentSlotClassesByName('Heat Sink');
-      expect(classes).toContain(HEATSINK_COLORS.slotBg);
-    });
-
-    it('should return correct classes for weapons', () => {
-      const classes = getEquipmentSlotClassesByName('Medium Laser');
-      expect(classes).toContain('bg-yellow-600');
     });
   });
 

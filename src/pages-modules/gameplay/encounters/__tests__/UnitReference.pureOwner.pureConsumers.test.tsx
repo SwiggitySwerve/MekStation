@@ -5,13 +5,8 @@
  * UnitReference.pureOwner.test.tsx.
  */
 
-import { render, screen } from '@testing-library/react';
-import React from 'react';
-
 import type { IForce } from '@/types/force';
 
-import { MapConfigEditor } from '@/pages-modules/gameplay/encounters/PreBattlePage.sections';
-import { TerrainPreset } from '@/types/encounter';
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 
 describe('UnitReference — neutral dependency-free owner & pure UI isolation', () => {
@@ -113,15 +108,7 @@ describe('UnitReference — neutral dependency-free owner & pure UI isolation', 
         expect(Object.is(catalogBVReport.normalizeValidBV(-0), 0)).toBe(true);
         expect(catalogBVReport.normalizeValidBV(undefined)).toBeUndefined();
 
-        // PreBattlePage.sections itself uses only UnitReference statically
-        // (its barrel re-export of SkirmishLauncher is stubbed here to isolate
-        // PreBattlePage.sections' own dependency graph).
-        jest.doMock(
-          '@/pages-modules/gameplay/encounters/SkirmishLauncher',
-          () => ({
-            SkirmishLauncher: () => null,
-          }),
-        );
+        // PreBattlePage.sections itself uses only UnitReference statically.
         const preBattleSections = jest.requireActual<
           typeof import('@/pages-modules/gameplay/encounters/PreBattlePage.sections')
         >('@/pages-modules/gameplay/encounters/PreBattlePage.sections');
@@ -141,25 +128,6 @@ describe('UnitReference — neutral dependency-free owner & pure UI isolation', 
       jest.dontMock('@/stores/campaign/useCampaignStore');
       jest.dontMock('@/stores/campaign/useCampaignRosterStore');
       jest.dontMock('@/stores/campaign/useCampaignPersistenceStore');
-      jest.dontMock('@/pages-modules/gameplay/encounters/SkirmishLauncher');
     }
-  });
-
-  it('preserves disabled controls in PreBattlePage MapConfigEditor', () => {
-    render(
-      <MapConfigEditor
-        mapConfig={{
-          radius: 8,
-          terrain: TerrainPreset.Rough,
-          playerDeploymentZone: 'south',
-          opponentDeploymentZone: 'north',
-        }}
-        onChange={jest.fn()}
-        disabled={true}
-      />,
-    );
-
-    expect(screen.getByTestId('map-radius-select')).toBeDisabled();
-    expect(screen.getByTestId('terrain-preset-select')).toBeDisabled();
   });
 });

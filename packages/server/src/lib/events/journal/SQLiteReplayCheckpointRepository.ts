@@ -1,5 +1,5 @@
 /**
- * SQLite replay checkpoint repository (replay-safety PR 15B).
+ * SQLite replay checkpoint repository.
  *
  * Borrowed-handle adapter (same idiom as the SQLite event journal)
  * over the PR-15A `replay_checkpoints` table. Checkpoints stay
@@ -12,16 +12,16 @@
  *   is delete-then-insert and must not masquerade as update). A slot
  *   collision is a typed `duplicate-checkpoint`; re-recording is an
  *   explicit `discard` followed by a fresh `record`.
- * - `selectRecoveryBase` reads candidate rows newest-revision-first
- *   for the expected pipeline identity and admits only fully written,
- *   digest-true, compatible rows. Digest verification is HONEST on
+ * - `selectRecoveryBaseAtRevision` reads the row at one revision for
+ *   the expected pipeline identity and admits it only when it is fully
+ *   written, digest-true and compatible. Digest verification is HONEST on
  *   both axes: the state digest is proven against the stored bytes,
  *   and the source-tail digest is compared against a CALLER-SUPPLIED
  *   expectation (required by the signature) computed from the journal
  *   tail - it is never defaulted from the row's own claim, which
  *   would self-satisfy the comparison and forge the PR-14
- *   `digestsVerified` flag. Corrupt or incompatible rows are
- *   skipped and reported by id - never returned, never repaired, and
+ *   `digestsVerified` flag. A corrupt or incompatible row is
+ *   reported by id - never returned, never repaired, and
  *   NOT auto-deleted (discard is the caller's explicit move). When
  *   nothing qualifies the decision is `full-replay`.
  * - Reads and selection are SELECT-only: journal authority rows, the
@@ -72,11 +72,6 @@ interface ICheckpointMetadataRow {
   readonly source_tail_digest: string;
   readonly state_digest: string;
 }
-
-type RevisionFilter =
-  | { readonly kind: 'all' }
-  | { readonly kind: 'through'; readonly revision: number }
-  | { readonly kind: 'exact'; readonly revision: number };
 
 const METADATA_COLUMNS =
   'checkpoint_id, stream_id, branch_id, revision, schema_pipeline_fingerprint, projector_id, projector_version, source_tail_digest, state_digest';
@@ -201,30 +196,10 @@ export class SQLiteReplayCheckpointRepository {
   }
 
   /**
-   * Selects the newest fully-written, digest-true, compatible
-   * checkpoint at or below `throughRevision`, or full replay. Corrupt
-   * and incompatible rows are skipped (reported by id) - a corrupt
-   * cache can only cost acceleration, never correctness.
-   */
-  public selectRecoveryBase(
-    expected: IReplayCheckpointExpectation & {
-      readonly sourceTailDigest: string;
-    },
-    throughRevision?: number,
-  ): ReplayCheckpointRecoveryBase {
-    return this.selectMatchingRecoveryBase(
-      expected,
-      throughRevision === undefined
-        ? { kind: 'all' }
-        : { kind: 'through', revision: throughRevision },
-    );
-  }
-
-  /**
-   * Selects the fully-written, digest-true, compatible checkpoint at
-   * exactly `revision`, or full replay. Shares the exact same metadata
-   * validation, compatibility evaluation, and state-digest verification
-   * as `selectRecoveryBase` without scanning earlier revisions.
+   * The fully written, digest-true, compatible checkpoint at exactly
+   * `revision`, or full replay. The table holds at most one row per
+   * identity and revision. A corrupt or incompatible row is reported by
+   * id: a corrupt cache can only cost acceleration, never correctness.
    */
   public selectRecoveryBaseAtRevision(
     expected: IReplayCheckpointExpectation & {
@@ -232,75 +207,52 @@ export class SQLiteReplayCheckpointRepository {
     },
     revision: number,
   ): ReplayCheckpointRecoveryBase {
-    return this.selectMatchingRecoveryBase(expected, {
-      kind: 'exact',
-      revision,
-    });
-  }
-
-  private selectMatchingRecoveryBase(
-    expected: IReplayCheckpointExpectation & {
-      readonly sourceTailDigest: string;
-    },
-    revisionFilter: RevisionFilter,
-  ): ReplayCheckpointRecoveryBase {
-    const revisionClause =
-      revisionFilter.kind === 'all'
-        ? ''
-        : revisionFilter.kind === 'through'
-          ? ' AND revision <= ?'
-          : ' AND revision = ?';
-    const parameters: unknown[] = [
-      expected.streamId,
-      expected.branchId,
-      expected.projectorId,
-      expected.projectorVersion,
-      expected.schemaPipelineFingerprint,
-    ];
-    if (revisionFilter.kind !== 'all') parameters.push(revisionFilter.revision);
-    const rows = this.db
+    const row = this.db
       .prepare(
         `SELECT ${METADATA_COLUMNS} FROM replay_checkpoints
          WHERE stream_id = ? AND branch_id = ? AND projector_id = ?
-           AND projector_version = ? AND schema_pipeline_fingerprint = ?${revisionClause}
-         ORDER BY revision DESC`,
+           AND projector_version = ? AND schema_pipeline_fingerprint = ?
+           AND revision = ?`,
       )
-      .all(...parameters) as ICheckpointMetadataRow[];
+      .get(
+        expected.streamId,
+        expected.branchId,
+        expected.projectorId,
+        expected.projectorVersion,
+        expected.schemaPipelineFingerprint,
+        revision,
+      ) as ICheckpointMetadataRow | undefined;
+    const checkpoint = row && this.admitRow(row, expected);
+    return checkpoint
+      ? Object.freeze({
+          kind: 'checkpoint',
+          checkpoint,
+          skippedCheckpointIds: Object.freeze([]),
+        })
+      : Object.freeze({
+          kind: 'full-replay',
+          skippedCheckpointIds: Object.freeze(row ? [row.checkpoint_id] : []),
+        });
+  }
 
-    const skipped: string[] = [];
-    for (const row of rows) {
-      const metadata = this.validateMetadata(row);
-      if (metadata === null) {
-        skipped.push(row.checkpoint_id);
-        continue;
-      }
-      // Check metadata & caller's journal-derived source-tail digest
-      // compatibility BEFORE loading/parsing/hashing state_json so
-      // stale rows skip payload work. State bytes are NEVER trusted
-      // until `hydrateVerifiedState` proves they hash to `stateDigest`.
-      const verdict = evaluateReplayCheckpointCompatibility(metadata, {
-        ...expected,
-        stateDigest: metadata.stateDigest,
-      });
-      if (!verdict.compatible || !verdict.digestsVerified) {
-        skipped.push(row.checkpoint_id);
-        continue;
-      }
-      const recorded = this.hydrateVerifiedState(row.checkpoint_id, metadata);
-      if (recorded === null) {
-        skipped.push(row.checkpoint_id);
-        continue;
-      }
-      return Object.freeze({
-        kind: 'checkpoint',
-        checkpoint: recorded,
-        skippedCheckpointIds: Object.freeze(skipped),
-      });
-    }
-    return Object.freeze({
-      kind: 'full-replay',
-      skippedCheckpointIds: Object.freeze(skipped),
+  private admitRow(
+    row: ICheckpointMetadataRow,
+    expected: IReplayCheckpointExpectation & {
+      readonly sourceTailDigest: string;
+    },
+  ): IRecordedReplayCheckpoint | null {
+    const metadata = this.validateMetadata(row);
+    if (metadata === null) return null;
+    // Check metadata & caller's journal-derived source-tail digest
+    // compatibility BEFORE loading/parsing/hashing state_json so
+    // stale rows skip payload work. State bytes are NEVER trusted
+    // until `hydrateVerifiedState` proves they hash to `stateDigest`.
+    const verdict = evaluateReplayCheckpointCompatibility(metadata, {
+      ...expected,
+      stateDigest: metadata.stateDigest,
     });
+    if (!verdict.compatible || !verdict.digestsVerified) return null;
+    return this.hydrateVerifiedState(row.checkpoint_id, metadata);
   }
 
   /**

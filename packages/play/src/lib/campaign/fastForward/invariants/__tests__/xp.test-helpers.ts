@@ -2,15 +2,9 @@
  * XP progression invariants for the headless campaign fast-forward
  * suites (spec "XP Progression Invariants Through Engine-Driven Combat").
  *
- * These invariants deliberately do NOT re-derive expected XP AMOUNTS —
- * `awardScenarioXP` / `awardKillXP`'s business rules already carry 37 +
- * 17 + 427 lines of unit coverage (`xpAwards.test.ts`, `XPCalculator
- * .test.ts`, `skillCostTraits.test.ts` — see proposal "Correction to the
- * council brief"). What is genuinely uncovered before this change is
- * whether an ENGINE-DRIVEN outcome's counters move AT ALL through
- * production pilot attribution (design D9) without fixture id-rigging —
- * so these invariants check the COUNTERS `applyPilotDelta`
- * (`postBattleProcessor.helpers.ts:84-166`) owns directly:
+ * These check the counters `applyPilotDelta`
+ * (`postBattleProcessor.helpers.ts`) owns, not the XP amounts: the award
+ * rules have their own unit tests. The counters are
  * `campaignMissions` (+1 per applied outcome per participating pilot)
  * and `campaignKills` (+= the outcome's per-unit kill attribution,
  * unconditional on side/win — only the XP kill BONUS is gated by
@@ -31,10 +25,6 @@
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
-
-// =============================================================================
-// (a) Monotonicity across the run
-// =============================================================================
 
 /**
  * Assert no roster entry's `xp` or `campaignXpEarned` is ever lower at a
@@ -87,10 +77,6 @@ export function assertXpNonDecreasing(
   }
 }
 
-// =============================================================================
-// (b) Apply-once per outcome, keyed on match id
-// =============================================================================
-
 /**
  * Assert re-publishing an already-applied outcome (same match id) and
  * processing another day left every roster entry's XP-adjacent counters
@@ -126,10 +112,6 @@ export function assertXpApplicationUnchangedByDuplicate(
     }
   }
 }
-
-// =============================================================================
-// (c) Awards match participation
-// =============================================================================
 
 /**
  * Assert one applied outcome's mission/kill counters landed exactly on

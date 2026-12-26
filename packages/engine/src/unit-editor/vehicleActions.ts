@@ -26,6 +26,7 @@ import { autoAllocateVehicleArmor } from '@/utils/construction/vehicle/editorArm
 import {
   computeStoredVehicleEngineRating,
   computeCruiseMPFromRating,
+  computeFlankMP,
   isSmallSupportVehicle,
 } from '@/utils/construction/vehicle/engine';
 import {
@@ -35,13 +36,20 @@ import {
 } from '@/utils/construction/vehicle/powerAmplifier';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 
-import { calculateFlankMP } from './vehicleSelectors';
 import {
   type VehicleStore,
   type VehicleState,
   createEmptyVehicleArmorAllocation,
   createEmptyVTOLArmorAllocation,
 } from './vehicleState';
+
+/** The armor tonnage a point edit moves to, or nothing when it stays. */
+function armorTonnagePatch(
+  ...edit: Parameters<typeof syncVehicleArmorTonnageAfterPointEdit>
+): { armorTonnage?: number } {
+  const armorTonnage = syncVehicleArmorTonnageAfterPointEdit(...edit);
+  return armorTonnage === undefined ? {} : { armorTonnage };
+}
 
 export function setIsOmniLogic(
   state: VehicleStore,
@@ -95,7 +103,7 @@ export function setEngineRatingLogic(
   return {
     engineRating: rating,
     cruiseMP,
-    flankMP: calculateFlankMP(cruiseMP),
+    flankMP: computeFlankMP(cruiseMP),
     isModified: true,
     lastModifiedAt: Date.now(),
   };
@@ -107,7 +115,7 @@ export function setCruiseMPLogic(
 ): Partial<VehicleStore> {
   return {
     cruiseMP,
-    flankMP: calculateFlankMP(cruiseMP),
+    flankMP: computeFlankMP(cruiseMP),
     engineRating: computeStoredVehicleEngineRating(
       state.tonnage,
       cruiseMP,
@@ -188,14 +196,6 @@ export function setMotionTypeLogic(
   const nextUnitType =
     state.unitType === UnitType.SUPPORT_VEHICLE ? state.unitType : unitType;
   const armorChanged = armorAllocation !== state.armorAllocation;
-  const nextArmorTonnage = armorChanged
-    ? syncVehicleArmorTonnageAfterPointEdit(state, {
-        ...state,
-        unitType: nextUnitType,
-        armorAllocation,
-      })
-    : undefined;
-
   return {
     motionType,
     engineRating: computeStoredVehicleEngineRating(
@@ -212,9 +212,13 @@ export function setMotionTypeLogic(
       unitType: nextUnitType,
     }).isSuperheavy,
     armorAllocation,
-    ...(nextArmorTonnage === undefined
-      ? {}
-      : { armorTonnage: nextArmorTonnage }),
+    ...(armorChanged
+      ? armorTonnagePatch(state, {
+          ...state,
+          unitType: nextUnitType,
+          armorAllocation,
+        })
+      : {}),
     // A new layout has no stated source locations; its save writes them all.
     ...(armorChanged
       ? { sourceArmorLocations: undefined }
@@ -278,15 +282,9 @@ export function setLocationArmorLogic(
       profile,
     ),
   };
-  const nextArmorTonnage = syncVehicleArmorTonnageAfterPointEdit(state, {
-    ...state,
-    armorAllocation,
-  });
   return {
     armorAllocation,
-    ...(nextArmorTonnage === undefined
-      ? {}
-      : { armorTonnage: nextArmorTonnage }),
+    ...armorTonnagePatch(state, { ...state, armorAllocation }),
     isModified: true,
     lastModifiedAt: Date.now(),
   };
@@ -316,19 +314,16 @@ export function setTurretTypeLogic(
       false,
       false,
     );
-    const nextArmorTonnage = syncVehicleArmorTonnageAfterPointEdit(state, {
-      ...state,
-      turret: null,
-      secondaryTurret: null,
-      armorAllocation,
-    });
     return {
       turret: null,
       secondaryTurret: null,
       armorAllocation,
-      ...(nextArmorTonnage === undefined
-        ? {}
-        : { armorTonnage: nextArmorTonnage }),
+      ...armorTonnagePatch(state, {
+        ...state,
+        turret: null,
+        secondaryTurret: null,
+        armorAllocation,
+      }),
       isModified: true,
       lastModifiedAt: Date.now(),
     };
@@ -371,17 +366,14 @@ export function setHasSecondaryTurretLogic(
       true,
       false,
     );
-    const nextArmorTonnage = syncVehicleArmorTonnageAfterPointEdit(state, {
-      ...state,
-      secondaryTurret: null,
-      armorAllocation: nextAllocation,
-    });
     return {
       secondaryTurret: null,
       armorAllocation: nextAllocation,
-      ...(nextArmorTonnage === undefined
-        ? {}
-        : { armorTonnage: nextArmorTonnage }),
+      ...armorTonnagePatch(state, {
+        ...state,
+        secondaryTurret: null,
+        armorAllocation: nextAllocation,
+      }),
       isModified: true,
       lastModifiedAt: Date.now(),
     };

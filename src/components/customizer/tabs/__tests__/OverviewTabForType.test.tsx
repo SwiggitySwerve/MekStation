@@ -24,7 +24,6 @@ import {
   ProtoMechOverviewTab,
   VehicleOverviewTab,
 } from '../NonMechOverviewTabs';
-import { OverviewTab } from '../OverviewTab';
 import { OverviewTabForType } from '../OverviewTabForType';
 
 const NON_MECH_DISPATCH: ReadonlyArray<
@@ -52,11 +51,4 @@ describe('OverviewTabForType — dispatch wiring', () => {
       expect(element.type).toBe(expected);
     },
   );
-
-  it('routes the BattleMech branch to the mech OverviewTab', () => {
-    // The dispatcher returns the mech OverviewTab element for mech types;
-    // assert by element type so the test needs no mech store provider.
-    const element = OverviewTabForType({ unitType: UnitType.BATTLEMECH });
-    expect(element.type).toBe(OverviewTab);
-  });
 });

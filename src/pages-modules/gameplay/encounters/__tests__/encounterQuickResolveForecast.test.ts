@@ -12,7 +12,6 @@ import type { IEncounter } from '@/types/encounter';
 import type { IGameSession } from '@/types/gameplay';
 
 import { GameEngine } from '@/engine/GameEngine';
-import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
 import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
@@ -35,17 +34,20 @@ import {
   type IForce,
 } from '@/types/force';
 import { DEFAULT_HOUSE_RULES } from '@/types/gameplay/HouseRules';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
+import {
+  createEncounterGrid,
+  createGridFromTerrainPreset,
+} from '@/utils/gameplay/sessionTerrain';
 
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
-import {
-  buildEncounterQuickSimHref,
-  useQuickResolveEncounterPrep,
-} from '../encounterDetailPage.helpers';
 import { usePreparedQuickSimBattle } from '../quickSimPage.helpers';
+import { useQuickResolveEncounterPrep } from '../useQuickResolveEncounterPrep';
 
 jest.mock('@/services/units/CanonicalUnitService', () => ({
   getCanonicalUnitService: () => ({
+    getIndex: async () => [],
     getById: jest.fn(async (id: string) =>
       id === 'atlas-as7-d' ? { ...atlas, id } : null,
     ),
@@ -336,6 +338,42 @@ describe('encounter Quick Resolve forecast — campaign encounters', () => {
     expect(session.config.encounterId).toBeNull();
   });
 
+  it('forecasts on the encounter’s loaded board', async () => {
+    loadCampaign();
+    const encounter = campaignEncounter();
+    const board = {
+      name: 'Ridge',
+      radius: 5,
+      width: 11,
+      height: 11,
+      hexesOutside: 30,
+      hexes: [
+        {
+          coordinate: { q: 0, r: 0 },
+          elevation: 3,
+          features: [{ type: TerrainType.Rough, level: 2 }],
+        },
+      ],
+      leftOut: [],
+      simplified: [],
+    };
+    const hook = detailHook({
+      encounter: {
+        ...encounter,
+        mapConfig: { ...encounter.mapConfig, board },
+      },
+      playerForce: linkedPlayer(),
+      opponentForce: opfor(),
+    });
+    await settle();
+
+    await act(async () => hook.result.current.openQuickResolveModal());
+
+    expect(hook.result.current.battle!.engineConfig!.grid).toEqual(
+      createEncounterGrid({ radius: 5, board }),
+    );
+  });
+
   it('refuses when the roster assignment drifted from the force slot', async () => {
     loadCampaign('some-other-design');
     const hook = detailHook({
@@ -582,7 +620,6 @@ describe('full Quick Sim page forecast', () => {
     const hook = renderHook(() =>
       usePreparedQuickSimBattle({
         ...props,
-        battle: null,
         isInitialized: true,
         pilots: [],
         showToast,
@@ -619,22 +656,6 @@ describe('full Quick Sim page forecast', () => {
     expect(hook.result.current.battle).toBeNull();
     expect(hook.showToast).toHaveBeenCalledWith(
       errorToast(/is assigned 'some-other-design'/),
-    );
-  });
-});
-
-describe('full Quick Sim page link', () => {
-  it('keeps the route campaign and mission so the page forecasts the same battle', () => {
-    expect(
-      buildEncounterQuickSimHref('enc 1', {
-        campaignId: CAMPAIGN,
-        missionId: 'mission-2',
-      }),
-    ).toBe(
-      `/gameplay/encounters/enc%201/sim?campaignId=${CAMPAIGN}&missionId=mission-2`,
-    );
-    expect(buildEncounterQuickSimHref('enc-1', {})).toBe(
-      '/gameplay/encounters/enc-1/sim',
     );
   });
 });

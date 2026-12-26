@@ -29,6 +29,7 @@ import {
   type IMovementDeclaredPayload,
   type IMovementInvalidPayload,
 } from '@/types/gameplay';
+import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 import { hexNeighbor } from '@/utils/gameplay/hexMath';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 import {
@@ -38,16 +39,12 @@ import {
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { projectStandUpPsr } from '@/utils/gameplay/standUpRules';
 
-import {
-  createMinimalGrid,
-  toMovementCapability,
-} from '../../GameEngine.helpers';
+import { createMinimalGrid } from '../../GameEngine.helpers';
 import { InteractiveSession } from '../../InteractiveSession';
 import { gameUnitsWithAdaptedCombatSeeds } from '../../InteractiveSession.setup';
 import { adaptUnitFromData } from '../CompendiumAdapter';
 import { calculateMovement } from '../CompendiumAdapter.movement';
 import {
-  isQuadMekUnitData,
   isQuadVeeUnitData,
   isTripodUnitData,
   mekChassisIdentityFromUnitData,
@@ -212,25 +209,20 @@ describe('CompendiumAdapter & InteractiveSession.setup Quad/QuadVee hydration', 
     ) as unknown as Record<string, unknown>;
 
     expect(mekChassisIdentityFromUnitData(goliath)).toBe('quad');
-    expect(isQuadMekUnitData(goliath)).toBe(true);
     expect(isQuadVeeUnitData(goliath)).toBe(false);
     expect(isTripodUnitData(goliath)).toBe(false);
 
     expect(mekChassisIdentityFromUnitData(arion)).toBe('quadvee');
-    expect(isQuadMekUnitData(arion)).toBe(false);
     expect(isQuadVeeUnitData(arion)).toBe(true);
     expect(isTripodUnitData(arion)).toBe(false);
 
     expect(mekChassisIdentityFromUnitData(atlas)).toBe('biped');
-    expect(isQuadMekUnitData(atlas)).toBe(false);
 
     expect(mekChassisIdentityFromUnitData(ares)).toBe('tripod');
     expect(isTripodUnitData(ares)).toBe(true);
-    expect(isQuadMekUnitData(ares)).toBe(false);
 
     for (const nonMek of [carrier, buraq, basiliskQuad]) {
       expect(mekChassisIdentityFromUnitData(nonMek)).toBeUndefined();
-      expect(isQuadMekUnitData(nonMek)).toBe(false);
       expect(isQuadVeeUnitData(nonMek)).toBe(false);
       expect(isTripodUnitData(nonMek)).toBe(false);
     }
@@ -313,6 +305,7 @@ describe('CompendiumAdapter & InteractiveSession.setup Quad/QuadVee hydration', 
 
     // Standing up: intact Quad auto-succeeds; destroyed front leg requires PSR.
     const intactStand = projectStandUpPsr({
+      grid: undefined,
       unitState: { ...ordinaryUnit, prone: true },
       unitPiloting: 5,
       movementCapability: ordinaryCap,
@@ -320,6 +313,7 @@ describe('CompendiumAdapter & InteractiveSession.setup Quad/QuadVee hydration', 
     expect(intactStand.required).toBe(false);
 
     const damagedStand = projectStandUpPsr({
+      grid: undefined,
       unitState: {
         ...ordinaryUnit,
         prone: true,
@@ -331,36 +325,35 @@ describe('CompendiumAdapter & InteractiveSession.setup Quad/QuadVee hydration', 
     expect(damagedStand.required).toBe(true);
   });
 
-  it('hydrates Arion (QuadVee) without inherent isQuad or quad stand-up leak, preserving Mek-mode lateral shift and blocking Vehicle/converting modes', () => {
+  it('hydrates Arion (QuadVee) with four legs, preserving Mek-mode lateral shift and blocking Vehicle/converting modes', () => {
     const arion = loadCatalogJson(ARION_PATH);
     const adapted = adaptUnitFromData(arion);
     const capability = toMovementCapability(adapted);
 
-    expect('isQuad' in adapted).toBe(false);
+    expect(adapted.isQuad).toBe(true);
     expect('isTripod' in adapted).toBe(false);
-    expect('conversionMode' in adapted).toBe(false);
+    expect(adapted.conversionMode).toBe('mek');
     expect(capability.unitHeight).toBe(1);
     expect(capability.unitHeightProfile).toEqual({
       kind: 'quadvee',
       standingHeight: 1,
     });
-    expect(capability.standUpCapability).toBeUndefined();
+    expect(capability.standUpCapability?.standUpLegProfile).toBe('quad');
 
-    // Explicit vehicle-mode conversionMode on unitData preserves vehicle height and conversionMode without encoding isQuad.
+    // Explicit vehicle-mode conversionMode on unitData preserves vehicle height and conversionMode.
     const adaptedTracked = adaptUnitFromData({
       ...arion,
       conversionMode: 'tracked',
     } as unknown as IFullUnit);
-    expect('isQuad' in adaptedTracked).toBe(false);
+    expect(adaptedTracked.isQuad).toBe(true);
     expect(adaptedTracked.conversionMode).toBe('tracked');
     expect(adaptedTracked.unitHeight).toBe(0);
-    expect(adaptedTracked.standUpCapability).toBeUndefined();
 
-    // Mek mode InteractiveSession: ordinary (+1 -> 2 MP) and MA (+0 -> 1 MP); stand-up PSR still required.
+    // Mek mode InteractiveSession: ordinary (+1 -> 2 MP) and MA (+0 -> 1 MP); it stands without a roll (QuadMek.java:318-320).
     const mekSession = createInteractiveSessionForUnit(arion);
     const mekUnit = mekSession.getState().units.p0;
     const mekCap = requiredMovementCapability(mekSession);
-    expect(mekUnit.isQuad).toBeUndefined();
+    expect(mekUnit.isQuad).toBe(true);
     expect(mekCap?.unitHeightProfile).toEqual({
       kind: 'quadvee',
       standingHeight: 1,
@@ -378,11 +371,12 @@ describe('CompendiumAdapter & InteractiveSession.setup Quad/QuadVee hydration', 
     expect(mekMaMove.mpUsed).toBe(1);
 
     const mekStand = projectStandUpPsr({
+      grid: undefined,
       unitState: { ...mekUnit, prone: true },
       unitPiloting: 5,
       movementCapability: mekCap,
     });
-    expect(mekStand.required).toBe(true);
+    expect(mekStand.required).toBe(false);
 
     // Vehicle mode via RuntimeMovementStateChanged: tracked capability, no mekLegProfile, lateral blocked even with MA.
     const vehicleSession = createInteractiveSessionForUnit(arion, {
@@ -457,6 +451,33 @@ describe('CompendiumAdapter & InteractiveSession.setup Quad/QuadVee hydration', 
     const convertingMove = commitForwardRightLateralWalk(convertingSession);
     expect(convertingMove.accepted).toBe(true);
     expect(convertingMove.mpUsed).toBe(5);
+  });
+
+  // LandAirMek.java:601-615 and QuadVee.java:378-391 ignore a mode the unit lacks.
+  it.each([
+    [{ conversionMode: 'fighter', mode: 'vehicle' }, 'vehicle', 0],
+    [{ conversionMode: 'fighter' }, 'mek', 1],
+    // QuadVee.java:368-374: a tracked movement mode is the vehicle mode.
+    [{ motionType: 'Tracked' }, 'tracked', 0],
+  ])('reads a QuadVee with %j as %s', (fields, conversionMode, unitHeight) => {
+    const adapted = adaptUnitFromData(
+      { ...loadCatalogJson(ARION_PATH), ...fields },
+      { side: GameSide.Player },
+    );
+    expect(adapted).toMatchObject({ conversionMode, unitHeight });
+  });
+
+  it('skips a vehicle mode on a LAM', () => {
+    const adapted = adaptUnitFromData(
+      {
+        ...loadCatalogJson(MARAUDER_PATH),
+        configuration: 'LAM',
+        conversionMode: 'vehicle',
+        mode: 'AirMek',
+      },
+      { side: GameSide.Player },
+    );
+    expect(adapted.unitHeight).toBe(0);
   });
 
   it('preserves omission on regular Bipeds, preserves Tripod identity/legality, and never tags non-Meks (including Quad BA and Quad ProtoMech) as QuadMeks', () => {

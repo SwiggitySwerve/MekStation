@@ -2,9 +2,11 @@ import type {
   VehicleLocation,
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
+import type { CombatLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { TokenUnitType } from '@/types/gameplay';
+import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 export const HULL_DOWN_LEG_WEAPON_BLOCKED_REASON =
@@ -75,20 +77,8 @@ export function isRepresentedVehicleAttacker({
   );
 }
 
-export function normalizeWeaponMountLocation(
-  location: string | null | undefined,
-): string | undefined {
-  if (!location) return undefined;
-
-  const normalized = location
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
-
-  if (!normalized) return undefined;
-
-  const aliases: Readonly<Record<string, string>> = {
+const MOUNT_LOCATION_ALIASES: ReadonlyMap<string, string> = new Map(
+  Object.entries({
     hd: 'head',
     h: 'head',
     ct: 'center_torso',
@@ -129,9 +119,42 @@ export function normalizeWeaponMountLocation(
     rr_leg: 'rear_right_leg',
     rrl: 'rear_right_leg',
     rear_right_leg: 'rear_right_leg',
-  };
+  }),
+);
 
-  return aliases[normalized] ?? normalized;
+export function normalizeWeaponMountLocation(
+  location: string | null | undefined,
+): string | undefined {
+  if (!location) return undefined;
+  // Unit states and rosters hold these names already, in either case.
+  const known = MOUNT_LOCATION_ALIASES.get(location.toLowerCase());
+  if (known) return known;
+
+  const normalized = location
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+
+  if (!normalized) return undefined;
+
+  return MOUNT_LOCATION_ALIASES.get(normalized) ?? normalized;
+}
+
+const REAR_TORSO_SHORTHAND: Readonly<Record<string, string>> = {
+  ctr: 'center_torso',
+  ltr: 'left_torso',
+  rtr: 'right_torso',
+};
+
+/** The normalized name, and that of the front for the rear of a torso. */
+export function canonicalWeaponMountLocation(
+  location: string | null | undefined,
+): string | undefined {
+  const normalized = normalizeWeaponMountLocation(location);
+  if (!normalized) return undefined;
+  const expanded = REAR_TORSO_SHORTHAND[normalized] ?? normalized;
+  return getFrontCombatLocation(expanded as CombatLocation);
 }
 
 export function isLegMountedWeaponLocation(

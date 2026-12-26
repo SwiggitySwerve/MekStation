@@ -69,7 +69,7 @@ export function makeManifestWithWeapons(): CriticalSlotManifest {
       {
         slotIndex: 7,
         componentType: 'equipment',
-        componentName: 'CASE',
+        componentName: 'Communications Equipment',
         destroyed: false,
       },
     ],
@@ -93,9 +93,6 @@ export {
   applyCriticalHitEffect,
   checkTACTrigger,
   processTAC,
-  getActuatorToHitModifier,
-  actuatorPreventsAttack,
-  actuatorHalvesDamage,
 } from '../criticalHitResolution';
 export type {
   ICriticalSlotEntry,

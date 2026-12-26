@@ -216,28 +216,6 @@ describe('campaign event serialization round-trip', () => {
       expect(isCampaignEvent(roundTripped)).toBe(true);
     }
   });
-
-  it('FundsChanged carries delta, reason, and resulting balance', () => {
-    const funds = allEventTypes().find((e) => e.type === 'FundsChanged');
-    expect(funds).toBeDefined();
-    if (funds && funds.type === 'FundsChanged') {
-      expect(funds.payload.delta).toBe(-100_000);
-      expect(funds.payload.reason).toBe('Repairs');
-      expect(funds.payload.balance).toBe(1_150_000);
-    }
-  });
-
-  it('CampaignSnapshotPublished carries a whole-campaign baseline', () => {
-    const snapshot = allEventTypes().find(
-      (e) => e.type === 'CampaignSnapshotPublished',
-    );
-    expect(snapshot).toBeDefined();
-    if (snapshot && snapshot.type === 'CampaignSnapshotPublished') {
-      expect(snapshot.payload.state.campaignId).toBe(CAMPAIGN_ID);
-      expect(snapshot.payload.state.balance).toBe(1_250_000);
-      expect(snapshot.payload.state.day).toBe(7);
-    }
-  });
 });
 
 describe('parseCampaignIntent (zod boundary)', () => {

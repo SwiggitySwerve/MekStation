@@ -79,7 +79,7 @@ const overlaps = (a: IBox, b: IBox) =>
 const passButton = (page: Page) =>
   page
     .getByTestId('compact-pass')
-    .getByRole('button', { name: 'Pass activation', exact: true });
+    .getByRole('button', { name: 'Pass Activation', exact: true });
 
 const activeUnit = (page: Page) =>
   page.evaluate(
@@ -253,10 +253,12 @@ test('the active mover sees its range, pending gait and locked route without res
   // The cost ledger and the map key sit behind the same Orders button.
   await panel.getByRole('button', { name: 'More movement options' }).click();
   await panel
-    .getByRole('button', { name: 'Movement cost', exact: true })
+    .getByRole('button', { name: 'Movement Cost', exact: true })
     .click();
   await expect(page.getByTestId('ledger-row-0')).toBeVisible();
-  await panel.getByRole('button', { name: 'Map key', exact: true }).click();
+  await panel
+    .getByRole('button', { name: 'Movement Key', exact: true })
+    .click();
   await expect(page.getByTestId('mp-legend')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
@@ -737,15 +739,15 @@ test('keeps history, order tools and site navigation in the edge menus of a desk
   await expect(run).toHaveAttribute('aria-pressed', 'true');
   await panel.getByRole('button', { name: 'More movement options' }).click();
   for (const [name, id] of [
-    ['Movement cost', 'movement-cost-ledger'],
+    ['Movement Cost', 'movement-cost-ledger'],
     ['Posture', 'movement-posture-palette'],
-    ['Map key', 'mp-legend'],
+    ['Movement Key', 'mp-legend'],
   ]) {
     const tool = panel.getByRole('button', { name, exact: true });
     await tool.click();
     await expect(tool).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByTestId(id)).toBeVisible();
-    if (name === 'Movement cost')
+    if (name === 'Movement Cost')
       await expect(page.getByTestId('ledger-row-0')).toBeVisible();
   }
   await page.screenshot({ path: info.outputPath('desktop-orders.png') });
@@ -1269,7 +1271,12 @@ async function withShortStreet(page: Page) {
       const { hexes } = host.getGrid();
       for (const [key, hex] of hexes) {
         const step = from.r - hex.coord.r;
-        if (hex.coord.q === from.q && step >= 0 && step <= 2) {
+        const aside = hex.coord.q - from.q;
+        // Two hexes ahead, and the one beside the last.
+        if (
+          (aside === 0 && step >= 0 && step <= 2) ||
+          (aside === 1 && step === 2)
+        ) {
           hexes.set(key, { ...hex, terrain: 'pavement', elevation: 0 });
         }
       }
@@ -1315,39 +1322,32 @@ for (const phone of [false, true]) {
       await plotGroundRoute(
         page,
         phone ? 'touch' : 'mouse',
-        `hex-${q}-${r - 2}`,
+        `hex-${q + 1}-${r - 2}`,
       );
       await press(page.getByTestId('compact-orders'));
       const run = page.getByTestId('budget-option-run');
       const warning = page.getByTestId('budget-check-run-0');
       await expect(run).toBeVisible();
-      await expect(warning).toHaveCount(0);
-      const heading = page.getByTestId('facing-picker-trigger');
-      const turnRight = page.getByRole('button', {
-        name: 'Turn right',
-        exact: true,
-      });
-      if (phone) {
-        await heading.tap();
-        await turnRight.tap();
-        await heading.tap();
-      } else {
-        // The keyboard turns there and back from the same heading bubble,
-        // and the warning follows the heading both ways.
+      // The route turns once on pavement and then leaves that hex.
+      await expect(warning).toHaveCount(1);
+      if (!phone) {
+        // Turning in the last hex, paved as well, adds no roll, and the
+        // keyboard turns there and back from the same heading bubble.
+        const heading = page.getByTestId('facing-picker-trigger');
+        const arrival = (await heading.getAttribute('aria-label')) ?? '';
         await heading.focus();
         await page.keyboard.press('Enter');
         await expect(heading).toHaveAttribute('aria-expanded', 'true');
-        await expect(heading).toHaveAccessibleName(/ N$/);
-        await turnRight.press('Enter');
-        await expect(heading).toHaveAccessibleName(/ NE$/);
+        await page
+          .getByRole('button', { name: 'Turn right', exact: true })
+          .press('Enter');
+        await expect(heading).not.toHaveAccessibleName(arrival);
         await expect(warning).toHaveCount(1);
+        await expect(page.getByTestId('budget-check-run-1')).toHaveCount(0);
         await page
           .getByRole('button', { name: 'Turn left', exact: true })
           .press('Space');
-        await expect(heading).toHaveAccessibleName(/ N$/);
-        await expect(warning).toHaveCount(0);
-        await turnRight.click();
-        await expect(heading).toHaveAccessibleName(/ NE$/);
+        await expect(heading).toHaveAccessibleName(arrival);
         await heading.click();
         await expect(heading).toHaveAttribute('aria-expanded', 'false');
       }
@@ -1358,7 +1358,10 @@ for (const phone of [false, true]) {
         'skidding',
       );
       const reasonCode = await warning.getAttribute('data-check-reason-code');
-      await expect(warning).toContainText(`hex ${q},${r - 2}`);
+      const [, turnHex] =
+        /hex (-?\d+,-?\d+)/.exec(await warning.innerText()) ?? [];
+      // The first hex or the one ahead, never the last.
+      expect([`${q},${r}`, `${q},${r - 1}`]).toContain(turnHex);
       const tn = Number(await warning.getAttribute('data-check-target-number'));
       expect(tn).toBeGreaterThan(0);
       const triggered = () =>
@@ -1377,7 +1380,7 @@ for (const phone of [false, true]) {
       else await run.click();
       await expect(run).toHaveAttribute('data-budget-selected', 'true');
       const marker = page.getByTestId('movement-check-marker');
-      await expect(marker).toHaveAttribute('data-hex', `${q},${r - 2}`);
+      await expect(marker).toHaveAttribute('data-hex', turnHex);
       await expect(marker).toHaveAccessibleName(
         await warning.locator('span:not([aria-hidden])').innerText(),
       );

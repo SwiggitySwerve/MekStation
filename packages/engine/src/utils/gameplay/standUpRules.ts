@@ -1,6 +1,6 @@
 import type {
-  IComponentDamageState,
   IGameUnit,
+  IHexGrid,
   IMovementCapability,
   MovementStandUpArmActuator,
   IUnitGameState,
@@ -10,7 +10,11 @@ import type {
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
+import { DEFAULT_COMPONENT_DAMAGE } from './componentDamage';
+import { usesCoreStandingUp } from './coreRules';
 import { isGyroDestroyedForType } from './gyroRules';
+import { isLegLost, lostLocations } from './legDamage';
+import { hasPlaytest2Rule } from './optionalRuleKeys';
 import {
   calculatePSRModifiers,
   createStandingUpPSR,
@@ -18,26 +22,12 @@ import {
 import { buildPsrUnitModifierInputs } from './pilotingSkillRolls/unitModifierInputs';
 import { hasNoArms } from './quirkModifiers';
 
-const DEFAULT_COMPONENT_DAMAGE: IComponentDamageState = {
-  engineHits: 0,
-  gyroHits: 0,
-  sensorHits: 0,
-  lifeSupport: 0,
-  cockpitHit: false,
-  actuators: {},
-  weaponsDestroyed: [],
-  heatSinksDestroyed: 0,
-  jumpJetsDestroyed: 0,
-};
-
 const MEK_STAND_UNIT_TYPES = new Set<UnitType | undefined>([
   undefined,
   UnitType.BATTLEMECH,
   UnitType.OMNIMECH,
   UnitType.INDUSTRIALMECH,
 ]);
-
-const PLAYTEST_2_OPTIONAL_RULE_KEY = 'playtest2';
 
 export interface IStandUpRuleOptions {
   readonly optionalRules?: readonly string[];
@@ -61,33 +51,38 @@ interface IStandUpPsrModifier {
 /**
  * The normal ground movement command gets up before it declares the route.
  * The separate stand-in-place command does not go through this path.
+ * An order to turn while prone (`movement/proneTurn.ts`) does not get up.
  */
 export function movementAttemptsStandUp(
   unit: Pick<IUnitGameState, 'prone'>,
   movementType: MovementType,
+  stayProne?: boolean,
 ): boolean {
   return (
+    !stayProne &&
     unit.prone === true &&
     movementType !== MovementType.Jump &&
     movementType !== MovementType.Stationary
   );
 }
 
-/** The session roster, including pilot skill, is authoritative at commit. */
+/** The stand-up roll of a unit in a battle with a roster. */
 export function projectRosterStandUpPsr(
   unitState: IUnitGameState,
   unit: Pick<IGameUnit, 'piloting' | 'unitType'>,
   movementCapability: IMovementCapability | undefined,
   standUpMode: StandUpMode,
   optionalRules: readonly string[] | undefined,
+  grid: IHexGrid | undefined,
 ): IStandUpPsrProjection {
   return projectStandUpPsr({
     unitState,
-    unitPiloting: unit.piloting,
+    unitPiloting: unitState.piloting ?? unit.piloting,
     unitType: unit.unitType,
     movementCapability,
     standUpMode,
     optionalRules,
+    grid,
   });
 }
 
@@ -98,6 +93,7 @@ export function projectStandUpPsr({
   movementCapability,
   standUpMode = 'normal',
   optionalRules = [],
+  grid,
 }: {
   readonly unitState: IUnitGameState;
   readonly unitPiloting?: number;
@@ -105,21 +101,20 @@ export function projectStandUpPsr({
   readonly movementCapability?: IMovementCapability;
   readonly standUpMode?: StandUpMode;
   readonly optionalRules?: readonly string[];
+  /** The board the unit stands up on. */
+  readonly grid: IHexGrid | undefined;
 }): IStandUpPsrProjection {
   const psr = createStandingUpPSR(unitState.id);
-  const modifiers = calculatePSRModifiers(
+  const modifiers = calculatePSRModifiers({
     psr,
-    unitState.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
-    unitState.pilotWounds,
-    {
-      ...buildPsrUnitModifierInputs(unitState),
-      gyroType: unitState.gyroType,
-      optionalRules,
-      unitType: unitState.unitType ?? unitType,
-      pilotingSkill: unitPiloting,
-    },
-  );
-  const playtest2Modifiers = playtest2TryingToStandModifiers(optionalRules);
+    componentDamage: unitState.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
+    pilotWounds: unitState.pilotWounds,
+    ...buildPsrUnitModifierInputs(unitState, { grid }),
+    optionalRules,
+    unitType: unitState.unitType ?? unitType,
+    pilotingSkill: unitPiloting,
+  });
+  const playtest2Modifiers = tryingToStandModifiers(optionalRules);
   const representedStandUpModifiers = representedStandUpCapabilityModifiers(
     unitState,
     movementCapability,
@@ -174,25 +169,13 @@ export function projectStandUpPsr({
   };
 }
 
-function playtest2TryingToStandModifiers(
+/** The Core rules' -1 to stand up (CoreRulesPSR.standing). */
+function tryingToStandModifiers(
   optionalRules: readonly string[],
 ): readonly IStandUpPsrModifier[] {
-  return hasOptionalRule(optionalRules, PLAYTEST_2_OPTIONAL_RULE_KEY)
+  return hasPlaytest2Rule(optionalRules) || usesCoreStandingUp(optionalRules)
     ? [{ name: 'Trying to stand', value: -1 }]
     : [];
-}
-
-function hasOptionalRule(
-  optionalRules: readonly string[],
-  expectedKey: string,
-): boolean {
-  return optionalRules.some(
-    (rule) => normalizedOptionalRuleKey(rule) === expectedKey,
-  );
-}
-
-function normalizedOptionalRuleKey(rule: string): string {
-  return rule.toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
 
 function shouldApplyCarefulStandModifier(
@@ -271,7 +254,7 @@ export function destroyedLegAndArmsStandBlock(
 
   const destroyed = new Set(unitState.destroyedLocations);
   const hasDestroyedLeg =
-    destroyed.has('left_leg') || destroyed.has('right_leg');
+    isLegLost(unitState, 'left_leg') || isLegLost(unitState, 'right_leg');
   const bothArmsDestroyed =
     destroyed.has('left_arm') && destroyed.has('right_arm');
 
@@ -332,7 +315,7 @@ function standUpAutomaticSuccessReason(
 
 function hasDestroyedQuadLeg(unitState: IUnitGameState): boolean {
   const destroyed = new Set(
-    unitState.destroyedLocations.map(normalizedLocationKey),
+    lostLocations({ ...unitState, isQuad: true }).map(normalizedLocationKey),
   );
   return QUAD_STAND_LEG_LOCATION_KEYS.some((location) =>
     destroyed.has(location),

@@ -8450,21 +8450,21 @@
           "id": "hunchback-original",
           "name": "Original",
           "source": "hunchback-original",
-          "original": "Hunchback-HBK-4G.stl",
+          "original": "hunchback.stl",
           "sourceHash": "c2dfeb8e297ecb29e6b83df501f9710d7361e28cca7e7c3da98b293abf071ed8",
           "board": {
-            "sha256": "7fbd087faa06dda38bac51574b71e153c45b370145cf166f5a881b9127d9af7e",
-            "bytes": 455964,
-            "triangles": 8854
+            "sha256": "10ac70201b0ccad094685417cf57c38d2cda989ed54764455f380e5bdce37819",
+            "bytes": 457556,
+            "triangles": 8800
           },
           "studio": {
-            "sha256": "7e7721421b2a32182b8577036383e487ad1d421b0010c87ed97e01b151fb257c",
-            "bytes": 1514120,
-            "triangles": 42128
+            "sha256": "d7eac79ca65bb0df3e3d9a95d7107dd2993ad3de0accd24f1b390e6688fc0c49",
+            "bytes": 1504948,
+            "triangles": 42000
           },
           "thumbnail": {
-            "sha256": "e63f17f3ee8e5c9ddefb7ae88dec996d63816dd1c01e866c6313af6aedc7928d",
-            "bytes": 13662
+            "sha256": "dff2a9afc4f2904bc85df8e37f766c1814164db9ffbe40b14c1060a5a72ff3ea",
+            "bytes": 13664
           }
         }
       ]

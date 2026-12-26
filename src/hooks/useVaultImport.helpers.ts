@@ -157,18 +157,12 @@ function applyImportResult(
   result: IImportResult,
   setters: Pick<
     ImportContentOptions<unknown>,
-    | 'failureStep'
-    | 'setConflicts'
-    | 'setError'
-    | 'setImporting'
-    | 'setResult'
-    | 'setStep'
+    'failureStep' | 'setConflicts' | 'setError' | 'setResult' | 'setStep'
   >,
 ): void {
   if (hasImportConflicts(result)) {
     setters.setConflicts(result.data.conflicts);
     setters.setStep('conflicts');
-    setters.setImporting(false);
     return;
   }
 

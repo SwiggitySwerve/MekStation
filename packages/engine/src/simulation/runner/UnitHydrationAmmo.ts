@@ -12,8 +12,9 @@ import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalo
 import { nativeOneShotAmmoMounts } from '@/utils/construction/equipmentBV/nativeOneShotAmmoMounts';
 import { currentEquipmentId } from '@/utils/construction/equipmentBV/sourceLookupAliases';
 import { AMMUNITION_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
-import { lbxRoundType } from '@/utils/gameplay/ammoTracking/state';
+import { atmRound, lbxRoundType } from '@/utils/gameplay/ammoTracking/state';
 import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
+import { isPopUpMineLauncher } from '@/utils/gameplay/battlearmor/popUpMines';
 import { parsePipeSeparatedCritEntry } from '@/utils/physical/criticalSlotUtils';
 
 import type { AmmoLookup, ICatalogAmmoStats } from './UnitHydrationTypes';
@@ -49,12 +50,21 @@ export function isAmmunitionCriticalSlot(slotText: string): boolean {
 }
 
 /**
- * What the bin's rounds are made to do: armor-piercing by their catalog record,
- * the guidance of missiles by the bin's name.
+ * What the bin's rounds are made to do: by their catalog record, or the guidance
+ * of missiles by the bin's name.
  */
 function binMunition(name: string, ammoId: string): AmmoMunition | undefined {
   if (/^ac-\d+-ap-ammo$/.test(ammoId)) return 'armor-piercing';
-  if (/semi-?guided/i.test(name)) return 'semi-guided';
+  if (/^ac-\d+-precision-ammo$/.test(ammoId)) return 'precision';
+  if (/^ammo-(?:srm|mml)-.+-ax$/.test(ammoId)) return 'anti-armor';
+  // Loose rounds, `srm-tandem-charge-ammo`, and those of one launcher size.
+  const special =
+    /^(?:clan-)?ammo-[ls]rm-\d+-(fragmentation|inferno|swarm|tandem-charge|thunder)$/.exec(
+      ammoId,
+    )?.[1] ?? /^[ls]rm-(fragmentation|tandem-charge)-ammo$/.exec(ammoId)?.[1];
+  if (special) return special as AmmoMunition;
+  if (/semi-?guided/i.test(name) || /^is-ammo-sg-mortar-/.test(ammoId))
+    return 'semi-guided';
   const kind = /(artemis[ -]v|artemis|narc)-capable/i.exec(name)?.[1];
   return kind
     ? (`${kind.toLowerCase().replace(' ', '-')}-capable` as AmmoMunition)
@@ -123,6 +133,11 @@ function lbxClusterAmmoWeaponType(ammoId: string): string | undefined {
   return lbx ? lbxRoundType(Number(lbx[1]), 'cluster') : undefined;
 }
 
+/** An ATM bin that does not hold standard rounds keeps the id that says so. */
+function atmAmmoWeaponType(ammoId: string): string | undefined {
+  return atmRound({ weaponType: ammoId }) && ammoId;
+}
+
 function weaponTypeFromAmmoStats(ammo: ICatalogAmmoStats): string | undefined {
   // This explicit full-bin catalog row feeds both machine guns (IS and Clan),
   // so no single compatible id names its family. Its packaging suffix is not
@@ -138,6 +153,15 @@ function weaponTypeFromAmmoStats(ammo: ICatalogAmmoStats): string | undefined {
   return weaponTypeFromAmmoId(ammo.id);
 }
 
+/**
+ * The ammunition id in a bin's name. Stored campaigns, repair tickets and battles
+ * find a bin by its name, and the Clan light machine gun bins were named after
+ * the Inner Sphere record before they had records of their own.
+ */
+function binNameOf(ammoId: string): string {
+  return ammoId.replace(/^clan-(?=light-machine-gun-ammo-(?:full|half)$)/, '');
+}
+
 function ammoBinIdForCriticalSlot(
   sourceLocation: string,
   slotIndex: number,
@@ -147,7 +171,7 @@ function ammoBinIdForCriticalSlot(
   const runnerLocation =
     runnerCriticalLocationFromCatalogLocation(sourceLocation);
   return runnerLocation !== undefined
-    ? `${runnerLocation}-${slotIndex}-${ammoId}${bin > 0 ? `-${bin + 1}` : ''}`
+    ? `${runnerLocation}-${slotIndex}-${binNameOf(ammoId)}${bin > 0 ? `-${bin + 1}` : ''}`
     : undefined;
 }
 
@@ -206,6 +230,7 @@ export function hydrateAmmoStateFromFullUnit(
     ...UNIT_DEFINITION_FAMILIES.aerospace.unitTypes,
     // Field guns.
     ...UNIT_DEFINITION_FAMILIES.infantry.unitTypes,
+    ...UNIT_DEFINITION_FAMILIES.protomechs.unitTypes,
   ];
   if (nativeTypes.includes(fullUnit.unitType))
     return hydrateNativeAmmo(fullUnit, ammoLookup);
@@ -255,6 +280,7 @@ const BATTLE_ARMOR_ROCKETS = /-(isbarl\d)-(?:registry-)?\d+$/;
  * The rounds that come with one-shot launchers. MegaMek gives each its own
  * ammunition at no location, one round and two for the Fusillade
  * (Entity.java:5117-5175, 48fcb2f64), so it cannot explode in a critical hit.
+ * A squad's mine launcher holds one mine for each of its `troopers`.
  */
 export function oneShotAmmoState(
   weapons: readonly {
@@ -262,6 +288,7 @@ export function oneShotAmmoState(
     readonly ammoWeaponType?: string;
     readonly isOneShot?: boolean;
   }[],
+  troopers = 1,
 ): Record<string, IAmmoSlotState> {
   const state: Record<string, IAmmoSlotState> = {};
   const mounts = new Map<string, number>();
@@ -276,7 +303,9 @@ export function oneShotAmmoState(
     const rocket = BATTLE_ARMOR_ROCKETS.exec(weapon.id)?.[1];
     const binId = `one-shot-${rocket ? `${rocket}-registry` : weaponType}-${mount}`;
     // An SRM, Streak or Narc one-shot that resolved to its ordinary launcher.
-    const rounds = listedRounds ?? 1;
+    const rounds = isPopUpMineLauncher(weaponType)
+      ? troopers
+      : (listedRounds ?? 1);
     state[binId] = {
       binId,
       weaponType,
@@ -288,6 +317,22 @@ export function oneShotAmmoState(
     };
   }
   return state;
+}
+
+/**
+ * A ProtoMech's ammunition is counted in shots, not tons, and its unit file
+ * ends the name with that count, `Clan Ammo SRM-2 (10)`
+ * (BLKProtoMekFile.java:198-229, 48fcb2f64).
+ */
+function countedRounds(mount: {
+  readonly id: string;
+  readonly name?: string;
+}): { readonly id: string; readonly shots?: number } {
+  const count = / \((\d+)\)$/.exec(mount.name ?? '')?.[1];
+  const ending = `-${count}`;
+  return count !== undefined && mount.id.endsWith(ending)
+    ? { id: mount.id.slice(0, -ending.length), shots: Number(count) }
+    : { id: mount.id };
 }
 
 /** One equipment occurrence is one physical bin; retain native location keys.
@@ -305,7 +350,8 @@ function hydrateNativeAmmo(
     const clan =
       /^cl(?!uster)/i.test(mount.id) ||
       (!/^is/i.test(mount.id) && fullUnit.techBase === 'CLAN');
-    const group = getNativeAmmoBVGroup(mount.id);
+    const { id, shots = bin.shots } = countedRounds(mount);
+    const group = getNativeAmmoBVGroup(id);
     const compatible = ammo.compatibleWeaponIds.filter(
       (id) => !group || getNativeAmmoBVGroup(id) === group,
     );
@@ -313,6 +359,7 @@ function hydrateNativeAmmo(
     const weaponType =
       mmlAmmoWeaponType(ammo.id) ??
       lbxClusterAmmoWeaponType(ammo.id) ??
+      atmAmmoWeaponType(ammo.id) ??
       (compatible.length === 1
         ? compatible[0]
         : (compatible.find((id) => id.startsWith('clan-') === clan) ??
@@ -322,18 +369,18 @@ function hydrateNativeAmmo(
     const ownType =
       group === undefined || getNativeAmmoBVGroup(weaponType) === group
         ? weaponType
-        : mount.id;
+        : id;
     const location = mount.location.toLowerCase();
     // A design saved with a retired id keeps the bin name its campaign holds.
     const named = currentEquipmentId(mount.id) === bin.ammoId;
-    const binId = `${location}-${index}-${named ? mount.id : bin.ammoId}`;
+    const binId = `${location}-${index}-${binNameOf(named ? mount.id : bin.ammoId)}`;
     const munition = binMunition(`${mount.id} ${mount.name ?? ''}`, ammo.id);
     state[binId] = {
       binId,
       weaponType: ownType,
       location,
-      remainingRounds: bin.shots,
-      maxRounds: bin.shots,
+      remainingRounds: shots,
+      maxRounds: shots,
       isExplosive: ammo.isExplosive,
       ...(munition && { munition }),
     };

@@ -86,19 +86,6 @@
   --scrollbar-track: var(--surface-deep);
   --scrollbar-width: 8px;
 
-  /* Armor Diagram Status Colors */
-  --armor-healthy: #22c55e;
-  --armor-moderate: #f59e0b;
-  --armor-low: #f97316;
-  --armor-critical: #ef4444;
-  --armor-selected: #3b82f6;
-  --armor-selected-stroke: #60a5fa;
-
-  /* Standard Transition Durations */
-  --transition-fast: 150ms;
-  --transition-normal: 200ms;
-  --transition-slow: 300ms;
-
   /* Surface/Container Backgrounds */
   --surface-base: #1e293b; /* slate-800 */
   --surface-deep: #0f172a; /* slate-900 */
@@ -125,11 +112,13 @@
   /* Danger words: as readable as secondary text in every palette, 9:1 on the default one. */
   --danger: #fca5a5;
 
-  /* Font Size (updated by GlobalStyleProvider) */
-  --font-size-base: 16px;
+  /* Font Size (updated by GlobalStyleProvider): a share of the browser's own
+     text size, which all rem sizes follow. */
+  --font-size-base: 100%;
+}
 
-  /* Touch Targets (WCAG 2.5.5 minimum) */
-  --touch-target-min: 44px;
+html {
+  font-size: var(--font-size-base);
 }
 
 body {
@@ -337,166 +326,6 @@ body {
   }
 }
 
-/* Custom Theme Classes */
-.navy-section {
-  background-color: var(--surface-base);
-  padding: 0.75rem;
-  border-radius: 0.375rem;
-}
-
-.navy-section label {
-  color: var(--text-primary);
-  font-weight: 500;
-  font-size: 0.875rem;
-  margin-bottom: 0.25rem;
-  display: block;
-}
-
-.navy-section h3 {
-  color: var(--text-primary);
-  font-weight: 600;
-  margin-bottom: 0.5rem;
-}
-
-.navy-section button {
-  color: var(--text-primary);
-}
-
-.navy-section button:hover {
-  color: var(--text-secondary);
-}
-
-.list-item-card {
-  display: block;
-  padding: 1rem;
-  margin-bottom: 1rem;
-  background-color: #f9fafb;
-  box-shadow:
-    0 4px 6px -1px rgba(0, 0, 0, 0.1),
-    0 2px 4px -1px rgba(0, 0, 0, 0.06);
-  border-radius: 0.5rem;
-  transition: all 0.15s ease-in-out;
-  text-decoration: none;
-}
-
-.list-item-card:hover {
-  background-color: var(--surface-base);
-  color: var(--text-primary);
-}
-
-.list-item-card:hover * {
-  color: white !important;
-}
-
-.content-card {
-  background-color: #f9fafb;
-  padding: 1rem 1.5rem;
-  box-shadow:
-    0 10px 15px -3px rgba(0, 0, 0, 0.1),
-    0 4px 6px -2px rgba(0, 0, 0, 0.05);
-  border-radius: 0.5rem;
-}
-
-.list-item-link {
-  color: #2563eb;
-  transition: all 0.15s ease-in-out;
-}
-
-.list-item-link:hover {
-  color: var(--text-primary);
-  background-color: var(--surface-base);
-  padding: 0.25rem 0.5rem;
-  border-radius: 0.25rem;
-}
-
-/* Utility class to hide scrollbars */
-.scrollbar-hide {
-  -ms-overflow-style: none; /* Internet Explorer 10+ */
-  scrollbar-width: none; /* Firefox */
-}
-
-.scrollbar-hide::-webkit-scrollbar {
-  display: none; /* Safari and Chrome */
-}
-
-/* Elegant auto-hide scrollbars for better UX */
-.scrollbar-elegant {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--border-default) 30%, transparent)
-    transparent;
-  transition: scrollbar-color 0.3s ease;
-}
-
-.scrollbar-elegant:hover {
-  scrollbar-color: color-mix(in srgb, var(--border-default) 80%, transparent)
-    color-mix(in srgb, var(--surface-base) 30%, transparent);
-}
-
-.scrollbar-elegant::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.scrollbar-elegant::-webkit-scrollbar-track {
-  background: transparent;
-  border-radius: 3px;
-}
-
-.scrollbar-elegant::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--border-default) 30%, transparent);
-  border-radius: 3px;
-  border: none;
-  transition: background 0.3s ease;
-}
-
-.scrollbar-elegant::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--border-default) 80%, transparent);
-}
-
-.scrollbar-elegant::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
-/* Auto-hide variant - completely invisible until hover */
-.scrollbar-autohide {
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-  transition: scrollbar-color 0.3s ease;
-}
-
-.scrollbar-autohide:hover {
-  scrollbar-color: color-mix(in srgb, var(--border-default) 60%, transparent)
-    color-mix(in srgb, var(--surface-base) 20%, transparent);
-}
-
-.scrollbar-autohide::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
-}
-
-.scrollbar-autohide::-webkit-scrollbar-track {
-  background: transparent;
-  border-radius: 2px;
-}
-
-.scrollbar-autohide::-webkit-scrollbar-thumb {
-  background: transparent;
-  border-radius: 2px;
-  transition: background 0.3s ease;
-}
-
-.scrollbar-autohide:hover::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--border-default) 60%, transparent);
-}
-
-.scrollbar-autohide::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--border-default) 80%, transparent);
-}
-
-.scrollbar-autohide::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
 /* Custom thin scrollbars for better UX (legacy) */
 .scrollbar-thin {
   scrollbar-width: thin;
@@ -527,15 +356,6 @@ body {
   background: var(--surface-base);
 }
 
-/* Scrollbar variants */
-.scrollbar-thumb-slate-600::-webkit-scrollbar-thumb {
-  background: var(--border-default);
-}
-
-.scrollbar-track-slate-800::-webkit-scrollbar-track {
-  background: var(--surface-base);
-}
-
 /* ========================================
    GLOBAL SCROLLBAR STYLING DOCUMENTATION
    ======================================== */
@@ -546,270 +366,8 @@ body {
  * that matches the tab components throughout the application.
  * 
  * Override classes available:
- * - .scrollbar-hide - Completely hides scrollbars
- * - .scrollbar-elegant - Auto-hiding elegant variant
- * - .scrollbar-autohide - Completely invisible until hover
  * - .scrollbar-thin - Legacy explicit thin scrollbars
  */
-
-/* ========================================
-   COMPONENT UTILITY CLASSES
-   ======================================== */
-
-/* 
- * Reusable component classes for the dark slate theme.
- * Use these to reduce className verbosity in pages.
- */
-
-/* Page Layout */
-.page-container {
-  @apply min-h-screen bg-surface-deep p-6;
-}
-
-.page-container-gradient {
-  @apply min-h-screen bg-gradient-to-br from-surface-deep via-surface-base to-surface-deep;
-}
-
-.page-max-width {
-  @apply max-w-7xl mx-auto;
-}
-
-.page-max-width-narrow {
-  @apply max-w-5xl mx-auto;
-}
-
-/* Cards */
-.card {
-  @apply bg-surface-base/30 border border-border-theme rounded-xl p-6;
-}
-
-.card-header {
-  @apply bg-surface-base/50 border border-border-theme rounded-xl p-6;
-}
-
-.card-interactive {
-  @apply bg-surface-base/30 border border-border-theme rounded-xl p-4
-         hover:border-border-theme-strong hover:bg-surface-base/50 transition-all cursor-pointer;
-}
-
-.card-gradient {
-  @apply bg-surface-base/40 backdrop-blur border border-border-theme/50 rounded-2xl p-6
-         transition-all duration-300 hover:border-border-theme-strong hover:bg-surface-base/60
-         hover:shadow-xl hover:shadow-accent/10;
-}
-
-/* Inputs */
-.input-dark {
-  @apply w-full bg-surface-raised/50 border border-border-theme-strong rounded-lg px-4 py-2
-         text-text-theme-primary placeholder-text-theme-muted focus:outline-none transition-colors min-h-[44px];
-}
-
-.input-dark:focus {
-  @apply border-accent;
-}
-
-.input-dark-cyan:focus {
-  @apply border-cyan-500;
-}
-
-.input-dark-emerald:focus {
-  @apply border-emerald-500;
-}
-
-.input-dark-violet:focus {
-  @apply border-violet-500;
-}
-
-/* Selects */
-.select-dark {
-  @apply bg-surface-raised/50 border border-border-theme-strong rounded-lg px-4 py-2
-         text-text-theme-primary focus:outline-none transition-colors min-h-[44px];
-}
-
-.select-dark:focus {
-  @apply border-accent;
-}
-
-/* Buttons */
-.btn {
-  @apply px-4 py-2 rounded-lg font-medium transition-colors min-h-[44px];
-}
-
-.btn-primary {
-  @apply bg-accent hover:bg-accent-hover text-on-accent;
-}
-
-.btn-secondary {
-  @apply bg-surface-raised hover:bg-surface-base border border-border-theme-strong text-text-theme-primary;
-}
-
-.btn-ghost {
-  @apply bg-transparent hover:bg-surface-raised/50 text-text-theme-secondary hover:text-text-theme-primary;
-}
-
-.btn-pagination {
-  @apply px-3 py-2 bg-surface-base border border-border-theme rounded-lg
-         text-text-theme-secondary hover:text-text-theme-primary hover:border-border-theme-strong
-         disabled:opacity-50 disabled:cursor-not-allowed transition-colors min-h-[44px];
-}
-
-/* Badges */
-.badge {
-  @apply px-2 py-1 rounded text-xs font-medium border;
-}
-
-.badge-pill {
-  @apply px-3 py-1 rounded-full text-sm border;
-}
-
-/* Badge Colors */
-.badge-blue {
-  @apply bg-blue-600/20 text-blue-400 border-blue-600/30;
-}
-
-.badge-emerald {
-  @apply bg-emerald-600/20 text-emerald-400 border-emerald-600/30;
-}
-
-.badge-purple {
-  @apply bg-purple-600/20 text-purple-400 border-purple-600/30;
-}
-
-.badge-amber {
-  @apply bg-amber-600/20 text-amber-400 border-amber-600/30;
-}
-
-.badge-orange {
-  @apply bg-orange-600/20 text-orange-400 border-orange-600/30;
-}
-
-.badge-red {
-  @apply bg-red-600/20 text-red-400 border-red-600/30;
-}
-
-.badge-cyan {
-  @apply bg-cyan-600/20 text-cyan-400 border-cyan-600/30;
-}
-
-.badge-violet {
-  @apply bg-violet-600/20 text-violet-400 border-violet-600/30;
-}
-
-.badge-yellow {
-  @apply bg-yellow-600/20 text-yellow-400 border-yellow-600/30;
-}
-
-.badge-slate {
-  @apply bg-surface-raised/20 text-text-theme-secondary border-border-theme/30;
-}
-
-/* Tables */
-.table-dark {
-  @apply w-full;
-}
-
-.table-dark thead {
-  @apply bg-surface-base;
-}
-
-.table-dark th {
-  @apply px-6 py-4 text-left text-text-theme-secondary text-sm uppercase tracking-wide font-medium;
-}
-
-.table-dark tbody {
-  @apply divide-y divide-border-theme/50;
-}
-
-.table-dark tr {
-  @apply hover:bg-surface-raised/30 transition-colors min-h-[44px];
-}
-
-.table-dark td {
-  @apply px-6 py-4 h-[44px];
-}
-
-/* Section Headers */
-.section-title {
-  @apply text-lg font-semibold text-text-theme-primary mb-4 flex items-center gap-2;
-}
-
-.section-title-amber {
-  @apply text-lg font-semibold text-amber-400 mb-4 flex items-center gap-2;
-}
-
-.section-title-cyan {
-  @apply text-lg font-semibold text-cyan-400 mb-4 flex items-center gap-2;
-}
-
-.section-title-rose {
-  @apply text-lg font-semibold text-rose-400 mb-4 flex items-center gap-2;
-}
-
-.section-title-emerald {
-  @apply text-lg font-semibold text-emerald-400 mb-4 flex items-center gap-2;
-}
-
-/* Stat Display */
-.stat-row {
-  @apply flex justify-between items-center;
-}
-
-.stat-label {
-  @apply text-text-theme-secondary;
-}
-
-.stat-value {
-  @apply text-text-theme-primary font-mono;
-}
-
-.stat-value-highlight {
-  @apply text-text-theme-primary font-mono bg-surface-raised/50 px-3 py-1 rounded;
-}
-
-/* Loading States */
-.loading-spinner {
-  @apply w-12 h-12 border-4 border-t-transparent rounded-full animate-spin mx-auto mb-4;
-}
-
-.loading-spinner-amber {
-  @apply w-12 h-12 border-4 border-amber-400 border-t-transparent rounded-full animate-spin mx-auto mb-4;
-}
-
-.loading-spinner-cyan {
-  @apply w-12 h-12 border-4 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto mb-4;
-}
-
-/* Empty States */
-.empty-state {
-  @apply bg-surface-raised/30 rounded-lg p-8 text-center text-text-theme-secondary
-         border border-dashed border-border-theme-strong;
-}
-
-/* Links */
-.back-link {
-  @apply inline-flex items-center text-text-theme-secondary hover:text-accent transition-colors mb-6;
-}
-
-.back-link-cyan {
-  @apply inline-flex items-center text-text-theme-secondary hover:text-cyan-400 transition-colors mb-6;
-}
-
-/* Notices/Alerts */
-.notice {
-  @apply border rounded-xl p-6;
-}
-
-.notice-amber {
-  @apply border rounded-xl p-6 bg-amber-600/10 border-amber-600/30;
-}
-
-.notice-red {
-  @apply border rounded-xl p-6 bg-red-900/20 border-red-600/30;
-}
-
-.notice-emerald {
-  @apply border rounded-xl p-6 bg-emerald-600/10 border-emerald-600/30;
-}
 
 /* ========================================
    DIALOG UTILITY CLASSES
@@ -845,11 +403,6 @@ body {
   @apply flex items-center justify-between px-4 py-3 border-t border-border-theme bg-surface-base/50;
 }
 
-/* Dialog Close Button */
-.dialog-close-btn {
-  @apply p-1 text-text-theme-secondary hover:text-text-theme-primary transition-colors;
-}
-
 /* Dialog Tables */
 .dialog-table {
   @apply w-full text-sm;
@@ -874,35 +427,6 @@ body {
 
 .dialog-table-row-selected {
   @apply bg-accent-muted;
-}
-
-/* ========================================
-   TYPOGRAPHY UTILITY CLASSES
-   ======================================== */
-
-/*
- * Display and heading typography utilities inspired by COMP/CON.
- * Use these for distinctive, bold page headers and section titles.
- */
-
-/* Display title - spaced letters "C O M P E N D I U M" style */
-.text-display {
-  @apply text-5xl font-light tracking-[0.3em] uppercase text-center text-text-theme-primary;
-}
-
-/* Display title - smaller variant */
-.text-display-sm {
-  @apply text-3xl font-light tracking-[0.25em] uppercase text-center text-text-theme-primary;
-}
-
-/* Section header - bold uppercase like COMP/CON category headers */
-.text-section-header {
-  @apply text-xl font-bold tracking-wide uppercase text-text-theme-primary;
-}
-
-/* Subtitle text - for descriptions under headers */
-.text-subtitle {
-  @apply text-sm text-text-theme-secondary tracking-wide;
 }
 
 /* ========================================
@@ -963,224 +487,6 @@ body {
  * - bg-surface-base/30 - Darker/deeper card variant
  * - bg-surface-base/60 - Hover state for /50 backgrounds
  */
-
-/* ========================================
-   ARMOR DIAGRAM STYLES
-   ======================================== */
-
-/* Status indicator dots */
-.status-dot {
-  @apply w-2.5 h-2.5 rounded-full;
-}
-
-.status-dot-healthy {
-  background-color: var(--armor-healthy);
-}
-
-.status-dot-moderate {
-  background-color: var(--armor-moderate);
-}
-
-.status-dot-low {
-  background-color: var(--armor-low);
-}
-
-.status-dot-critical {
-  background-color: var(--armor-critical);
-}
-
-.status-dot-glow {
-  box-shadow: 0 0 6px currentColor;
-}
-
-/* Diagram containers (variant-specific) */
-.diagram-container {
-  @apply bg-surface-base rounded-lg border border-border-theme p-4;
-}
-
-.diagram-container-neon {
-  @apply bg-surface-deep rounded-lg border border-cyan-500/30 p-5;
-}
-
-.diagram-container-tactical {
-  @apply bg-surface-deep rounded-lg border border-border-theme p-4;
-}
-
-.diagram-container-premium {
-  @apply rounded-2xl border border-border-theme p-5;
-  background: linear-gradient(
-    180deg,
-    var(--surface-base) 0%,
-    var(--surface-deep) 100%
-  );
-}
-
-/* Diagram headers */
-.diagram-header {
-  @apply flex items-center justify-between mb-4;
-}
-
-.diagram-title {
-  @apply text-lg font-semibold text-text-theme-primary;
-}
-
-.diagram-title-neon {
-  @apply text-lg font-semibold text-cyan-400;
-  text-shadow: 0 0 10px rgba(34, 211, 238, 0.5);
-}
-
-.diagram-title-tactical {
-  @apply text-sm font-mono font-bold text-text-theme-primary tracking-wider;
-}
-
-/* Diagram legends */
-.diagram-legend {
-  @apply flex justify-center items-center gap-3 mt-4 text-xs;
-}
-
-.diagram-legend-item {
-  @apply flex items-center gap-1.5;
-}
-
-/* Diagram instructions */
-.diagram-instructions {
-  @apply text-xs text-text-theme-secondary text-center mt-2;
-}
-
-.diagram-instructions-neon {
-  @apply text-xs text-cyan-600/50 text-center mt-3;
-}
-
-.diagram-instructions-tactical {
-  @apply text-xs text-text-theme-muted font-mono text-center mt-3;
-}
-
-/* ========================================
-   VALUE/STAT DISPLAY STYLES
-   ======================================== */
-
-/* Value colors for StatDisplay, status bars */
-.value-positive {
-  @apply text-green-400 font-medium;
-}
-
-.value-negative {
-  @apply text-red-400 font-medium;
-}
-
-.value-warning {
-  @apply text-amber-400 font-medium;
-}
-
-.value-neutral {
-  @apply text-text-theme-primary font-medium;
-}
-
-.value-muted {
-  @apply text-text-theme-secondary;
-}
-
-/* Inline status indicators */
-.status-valid {
-  @apply text-green-400;
-}
-
-.status-warning {
-  @apply text-amber-400;
-}
-
-.status-error {
-  @apply text-red-400;
-}
-
-.status-info {
-  @apply text-blue-400;
-}
-
-/* ========================================
-   INTERACTIVE FOCUS STATES
-   ======================================== */
-
-/* Base focus ring style */
-.focus-ring-base {
-  @apply focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-surface-deep;
-}
-
-/* Accent-colored focus rings (for use with accent color system) */
-.focus-ring-amber {
-  @apply focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-surface-deep focus:ring-amber-500;
-}
-
-.focus-ring-cyan {
-  @apply focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-surface-deep focus:ring-cyan-500;
-}
-
-.focus-ring-emerald {
-  @apply focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-surface-deep focus:ring-emerald-500;
-}
-
-.focus-ring-violet {
-  @apply focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-surface-deep focus:ring-violet-500;
-}
-
-.focus-ring-blue {
-  @apply focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-surface-deep focus:ring-blue-500;
-}
-
-/* ========================================
-   HOVER STATE PATTERNS
-   ======================================== */
-
-/* Standard hover patterns documented */
-.hover-brighten {
-  @apply hover:bg-surface-base/60 hover:border-border-theme-strong;
-}
-
-.hover-lift {
-  @apply hover:-translate-y-0.5 transition-transform;
-}
-
-.hover-glow {
-  @apply hover:shadow-lg hover:shadow-accent/10;
-}
-
-.hover-glow-cyan {
-  @apply hover:shadow-lg hover:shadow-cyan-900/20;
-}
-
-/* ========================================
-   DIAGRAM BUTTON VARIANTS
-   ======================================== */
-
-/* Base diagram button */
-.diagram-btn {
-  @apply px-3 py-1.5 text-sm font-medium rounded transition-colors;
-}
-
-/* Clean Tech variant button */
-.diagram-btn-clean {
-  @apply bg-amber-600 hover:bg-amber-500 text-white;
-}
-
-/* Neon Operator variant button */
-.diagram-btn-neon {
-  @apply bg-transparent border border-cyan-500 text-cyan-400 hover:bg-cyan-500/20;
-}
-
-/* Tactical HUD variant button */
-.diagram-btn-tactical {
-  @apply bg-transparent border border-amber-600 text-amber-400 hover:bg-amber-900/30 font-mono;
-}
-
-/* Premium Material variant button */
-.diagram-btn-premium {
-  @apply bg-amber-500/20 text-amber-400 border border-amber-500/50 hover:bg-amber-500/30 rounded-full;
-}
-
-/* Error state for all diagram buttons */
-.diagram-btn-error {
-  @apply bg-red-600 hover:bg-red-500 text-white;
-}
 
 /* ========================================
    UI THEME CLASSES
@@ -1420,8 +726,7 @@ body {
 
 .theme-tactical h1,
 .theme-tactical h2,
-.theme-tactical h3,
-.theme-tactical .section-title {
+.theme-tactical h3 {
   @apply font-mono tracking-wider uppercase;
 }
 
@@ -1637,45 +942,6 @@ body {
     display: none !important;
   }
 
-  /* Page breaks */
-  .page-break-before {
-    page-break-before: always;
-  }
-
-  .page-break-after {
-    page-break-after: always;
-  }
-
-  .avoid-page-break {
-    page-break-inside: avoid;
-  }
-
-  /* Unit Card Print Styles */
-  .unit-card-print,
-  [class*='UnitCard'] {
-    background: white !important;
-    border: 1px solid #333 !important;
-    color: black !important;
-    page-break-inside: avoid;
-    margin-bottom: 1rem;
-    padding: 1rem !important;
-    box-shadow: none !important;
-  }
-
-  /* Card headers */
-  [class*='UnitCard'] h2,
-  [class*='UnitCard'] h3 {
-    color: black !important;
-    border-bottom: 1px solid #999;
-    padding-bottom: 0.5rem;
-    margin-bottom: 0.5rem;
-  }
-
-  /* Stats and values */
-  [class*='UnitCard'] .font-mono {
-    font-family: 'Courier New', Courier, monospace !important;
-  }
-
   /* Badges - convert to bordered text */
   [class*='Badge'],
   .badge {
@@ -1683,30 +949,6 @@ body {
     border: 1px solid #666 !important;
     color: black !important;
     padding: 0.125rem 0.5rem !important;
-  }
-
-  /* Tables */
-  [class*='UnitCard'] table {
-    border-collapse: collapse;
-    width: 100%;
-  }
-
-  [class*='UnitCard'] th,
-  [class*='UnitCard'] td {
-    border: 1px solid #ccc;
-    padding: 0.25rem 0.5rem;
-    text-align: left;
-  }
-
-  [class*='UnitCard'] th {
-    background: #f0f0f0 !important;
-    font-weight: bold;
-  }
-
-  /* Weapons table specific */
-  [class*='UnitCard'] [class*='weapons'] th,
-  [class*='UnitCard'] [class*='weapons'] td {
-    font-size: 10pt;
   }
 
   /* Heat indicators - use text instead of colors */
@@ -1784,22 +1026,9 @@ body {
     border-bottom: 1px dotted #ccc;
   }
 
-  /* Quirks as comma-separated list */
+  /* Quirk chips on one inline run */
   [class*='quirks'] .flex-wrap {
     display: inline !important;
-  }
-
-  [class*='quirks'] .badge {
-    display: inline !important;
-    margin-right: 0.25rem;
-  }
-
-  [class*='quirks'] .badge::after {
-    content: ',';
-  }
-
-  [class*='quirks'] .badge:last-child::after {
-    content: '';
   }
 
   /* Notes/fluff text */

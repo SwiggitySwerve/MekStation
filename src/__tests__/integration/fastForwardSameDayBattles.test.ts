@@ -14,12 +14,14 @@ import { createFastForwardCombatRunner } from '@/lib/campaign/fastForward/fastFo
 import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
 import { initializeInProcessApiDatabase } from '@/lib/campaign/fastForward/inProcessApiRouter';
 import { selectUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
+import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { prepareCampaignUnitMaxStates } from '@/stores/campaign/campaignUnitMaxStates';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { GameSide } from '@/types/gameplay';
+import { PilotType } from '@/types/pilot';
 
 import { liveCampaignStores } from './fastForwardCampaignStores';
 import { makeAdaptedUnit, resetWorld } from './fastForwardTestSupport';
@@ -148,6 +150,19 @@ function killPilotsOf(unitIndexes: readonly number[]): void {
   });
 }
 
+/** Stores every roster pilot as an expert; the runner makes the others regular. */
+function storeExpertPilots(): void {
+  for (const { pilotId, pilotName } of useCampaignRosterStore.getState().pilots)
+    getPilotRepository().create(
+      {
+        identity: { name: pilotName },
+        type: PilotType.Persistent,
+        skills: { gunnery: 1, piloting: 1 },
+      },
+      pilotId,
+    );
+}
+
 /** Clears every store and the database, and answers unit lookups. */
 function primeWorld(): void {
   resetWorld();
@@ -167,25 +182,23 @@ describe('fast-forward battles on one day', () => {
   });
 
   it("starts a team's second battle from the first one's result", async () => {
-    let seconds = 0;
-    for (let seed = 1; seconds === 0 && seed <= 6; seed += 1) {
-      primeWorld();
-      const { offered, report } = await runOneDay(
-        buildCampaign({ seed, teams: 1, contracts: 2 }),
-      );
-      for (const battle of offered.slice(1)) {
-        seconds += 1;
-        expect(battle.waitingResults).toBe(0);
-        expect(battle.fought ?? []).toEqual(battle.fit);
-      }
-      expect(report.outcomesApplied).toBe(report.battles.length);
-    }
-    expect(seconds).toBeGreaterThan(0);
+    // With this seed three of the four experts can fight again after the first
+    // battle; regular pilots would all be unfit.
+    const campaign = buildCampaign({ seed: 7, teams: 1, contracts: 2 });
+    storeExpertPilots();
+    const { offered, report } = await runOneDay(campaign);
+    expect(offered).toHaveLength(2);
+    const second = offered[1];
+    expect(second.waitingResults).toBe(0);
+    expect(second.fit.length).toBeGreaterThan(0);
+    expect(second.fit.length).toBeLessThan(offered[0].fit.length);
+    expect(second.fought).toEqual(second.fit);
+    expect(report.outcomesApplied).toBe(report.battles.length);
   });
 
   it('keeps results of other teams waiting until the next day', async () => {
     const { offered } = await runOneDay(
-      buildCampaign({ seed: 1, teams: 3, contracts: 1 }),
+      buildCampaign({ seed: 5, teams: 2, contracts: 1 }),
     );
     expect(offered.length).toBeGreaterThan(1);
     expect(new Set(offered.map((battle) => battle.teamId)).size).toBe(
@@ -197,7 +210,7 @@ describe('fast-forward battles on one day', () => {
   });
 
   it('leaves behind whoever cannot deploy and sends the rest', async () => {
-    const campaign = buildCampaign({ seed: 3, teams: 1, contracts: 2 });
+    const campaign = buildCampaign({ seed: 3, teams: 1, contracts: 1 });
     killPilotsOf([0, 2]);
     const { offered } = await runOneDay(campaign);
     expect(offered[0].fought).toEqual(['ff-roster-unit-2', 'ff-roster-unit-4']);

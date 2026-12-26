@@ -6,9 +6,7 @@
  * AND replaySource=Quick stamped on every event.
  *
  * Tests use a tmpdir cwd to avoid touching the real
- * `simulation-reports/` tree. The Node-vs-browser branch in
- * `persistQuickGame` falls through to the Node path here because
- * `process.versions.node` is set under jest.
+ * `simulation-reports/` tree.
  */
 
 import { sha256 } from 'js-sha256';
@@ -183,17 +181,6 @@ describe('buildQuickManifestEntry', () => {
         winner: null,
       }).turns,
     ).toBe(4);
-  });
-
-  it('accepts supplied force BV when GameCreated has no per-unit BV', () => {
-    expect(
-      buildQuickManifestEntry({
-        ...baseInput,
-        events: [gameCreatedEvent([])],
-        winner: 'player',
-        bvTotal: 3909,
-      }).bvTotal,
-    ).toBe(3909);
   });
 
   it('falls back to turns=0 when no turn_started events', () => {
@@ -446,35 +433,11 @@ describe('persistQuickGame (Node env)', () => {
       'simulation-reports',
       'replay-index.json',
     );
-    const indexJson = JSON.parse(await readFile(indexPath, 'utf-8')) as {
-      entries: unknown[];
-    };
-    // Index file format from PR 2 stores entries under `entries: []`.
-    // If the writer's serialization shape is just an array, adapt:
-    const entries: unknown[] = Array.isArray(indexJson)
-      ? indexJson
-      : indexJson.entries;
+    const entries = JSON.parse(await readFile(indexPath, 'utf-8')) as unknown[];
     expect(entries).toHaveLength(1);
     const entry = entries[0] as { replaySource: ReplaySource; id: string };
     expect(entry.replaySource).toBe(ReplaySource.Quick);
     expect(entry.id).toBe(FIXTURE_GAME_ID);
-  });
-
-  it('creates the partition directory if missing', async () => {
-    // tmpdir starts empty — `simulation-reports/quick/` doesn't exist.
-    const result = await persistQuickGame({
-      gameId: FIXTURE_GAME_ID,
-      events: [gameCreatedEvent([])],
-      winner: null,
-      aiVariant: 'unknown',
-      cwd,
-    });
-    expect(result.persisted).toBe(true);
-
-    const files = await readdir(
-      path.resolve(cwd, 'simulation-reports', 'quick'),
-    );
-    expect(files).toContain(`${FIXTURE_GAME_ID}.jsonl`);
   });
 
   it('audit W5.2: a payload-less game_created throws BEFORE any write — no orphan JSONL, no manifest', async () => {

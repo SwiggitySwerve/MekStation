@@ -5,16 +5,6 @@
  * Reads catalog units directly from disk using `fs.readFileSync`, bypassing
  * the fetch-based singleton (`getCanonicalUnitService()`), which routes through
  * Next.js / browser infrastructure that is unavailable in bare Node scripts.
- *
- * Design choice — Option A (separate factory, no singleton swap):
- *   This file exports `getNodeCanonicalUnitService()` as a standalone factory.
- *   The fetch-based singleton in `CanonicalUnitService.ts` is left completely
- *   untouched. CLI consumers (Phase 5 swarm runner) explicitly import this
- *   factory; browser/Next.js code never touches it.
- *   If `NODE_CATALOG_LOADER=fs` env flag is preferred in Phase 5, Phase 5 can
- *   wire this service at its entry point — no global swap needed.
- *
- * Loader pattern lifted from `scripts/validate-units/validate-bv.ts:4648-5193`.
  */
 
 import * as fs from 'fs';
@@ -34,6 +24,7 @@ import {
 import {
   mapRawIndexRows,
   type RawUnitIndexEntry,
+  withPublishedModel,
 } from '@/services/units/unitIndexMapper';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import {
@@ -45,7 +36,6 @@ import {
   type UnitLookupOptions,
 } from '@/types/unit/UnitIndex';
 import { itemAt } from '@/utils/indexed';
-import { logger } from '@/utils/logger';
 import { RecentCache } from '@/utils/recentCache';
 import { unitTechLabel } from '@/utils/unit/unitTechLabel';
 
@@ -65,20 +55,11 @@ if (typeof window !== 'undefined' && !isJestRuntime) {
   );
 }
 
-// =============================================================================
-// Raw index shapes (matches the on-disk index.json format)
-// =============================================================================
-
-type RawIndexUnit = RawUnitIndexEntry;
-
 /**
  * Top-level shape of `public/data/units/battlemechs/index.json`.
  */
 interface RawIndexFile {
-  version: string;
-  generatedAt: string;
-  totalUnits: number;
-  units: RawIndexUnit[];
+  units: RawUnitIndexEntry[];
 }
 
 export interface NodeCanonicalUnitServiceOptions {
@@ -100,10 +81,6 @@ export interface GetIndexEntryOptions extends UnitLookupOptions {
    */
   readonly rawIndex?: readonly IUnitIndexEntry[];
 }
-
-// =============================================================================
-// NodeCanonicalUnitService
-// =============================================================================
 
 /**
  * Synchronous, fs-based catalog reader.
@@ -140,9 +117,6 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
   /** Families whose index file is absent (ENOENT), with the absence's expiry. */
   private readonly missingFamilies = new Map<UnitFamily, number>();
 
-  /** Cached version stamp from the index file (populated when index loads). */
-  private indexVersionCache: string | null = null;
-
   /** The full units last used, so repeated getById calls do not read the disk. */
   private readonly unitCache = new RecentCache<IFullUnit>(UNIT_CACHE_LIMIT);
 
@@ -164,13 +138,12 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     this.bvEnricher = new NodeCatalogBVEnricher({
       chunkSize: options.bvChunkSize,
       calculateBV: options.calculateBV,
-      storedValuesPath: path.join(this.projectRoot, STORED_BATTLE_VALUES),
+      // `npm run start:server` names its own file (build-api-server.mjs).
+      storedValuesPath:
+        process.env.STORED_BATTLE_VALUES_FILE ??
+        path.join(this.projectRoot, STORED_BATTLE_VALUES),
     });
   }
-
-  // ---------------------------------------------------------------------------
-  // Private helpers
-  // ---------------------------------------------------------------------------
 
   /**
    * Load and cache the raw index file from disk.
@@ -208,8 +181,6 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
       if (!byId.has(entry.id)) byId.set(entry.id, entry);
     }
     this.entryIndex.set(family, byId);
-    if (family === 'battlemechs')
-      this.indexVersionCache = rawFile.version ?? 'unknown';
     return entries;
   }
 
@@ -248,10 +219,6 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     id: string,
     options: UnitLookupOptions,
   ): IFullUnit | null => this.getByIdSync(id, options);
-
-  // ---------------------------------------------------------------------------
-  // ICanonicalUnitService implementation
-  // ---------------------------------------------------------------------------
 
   getIndexSync = (
     options: UnitIndexOptions = {},
@@ -339,25 +306,6 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
   };
 
   /**
-   * Return the version stamp from the catalog index file.
-   * Used as a cache key by `bvCatalogPrewarmer` so the BV cache invalidates
-   * automatically when the catalog regenerates with a new version.
-   */
-  getCatalogVersion = (): string => {
-    if (this.indexVersionCache === null) {
-      try {
-        this.loadRawIndex('battlemechs');
-      } catch (error) {
-        logger.warn(
-          'Canonical mech index is unreadable; version unknown',
-          error,
-        );
-      }
-    }
-    return this.indexVersionCache ?? 'unknown';
-  };
-
-  /**
    * Load a single unit by id.
    * Resolves the file path from the raw index entry, reads + parses the JSON,
    * and caches the result in `unitCache` for subsequent calls.
@@ -393,7 +341,6 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     }
 
     // Resolve the file path against the catalog base directory.
-    // pattern: scripts/validate-units/validate-bv.ts:5173 `path.join(basePath, iu.path)`
     const unitFilePath = path.join(this.projectRoot, 'public', entry.filePath);
 
     // An indexed source failure must remain distinguishable from an absent ID
@@ -413,9 +360,9 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
 
     // The validated value is structurally an `IFullUnit` (the contract is a
     // permissive superset of the index shape, and `IFullUnit` carries a
-    // `[key: string]: unknown` catchall). Keep the original parsed object as
-    // the cached value so no schema-side field coercion changes the data.
-    const unit = parsedJson as IFullUnit;
+    // `[key: string]: unknown` catchall). Keep the original parsed object,
+    // not the schema's output, so no field coercion changes the data.
+    const unit = withPublishedModel(parsedJson as IFullUnit);
 
     // Cache and return the parsed unit.
     this.unitCache.set(key, unit);
@@ -430,25 +377,8 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
   };
 
   /**
-   * Bulk load units by id list. Returns only those that resolved successfully.
-   */
-  getByIds = async (
-    ids: string[],
-    options: UnitLookupOptions = {},
-  ): Promise<IFullUnit[]> => {
-    const results: IFullUnit[] = [];
-    for (const id of ids) {
-      const unit = await this.getById(id, options);
-      if (unit !== null) {
-        results.push(unit);
-      }
-    }
-    return results;
-  };
-
-  /**
    * Filter the index by the given criteria. Mirrors the fetch-based service's
-   * query() so Phase 4's random force generator can swap implementations.
+   * query() so the random force generator can swap implementations.
    */
   query = async (
     criteria: IUnitQueryCriteria,
@@ -484,25 +414,16 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     this.indexCache.clear();
     this.entryIndex.clear();
     this.missingFamilies.clear();
-    this.indexVersionCache = null;
     this.bvEnricher.clear();
     this.unitCache.clear();
   };
 }
-
-// =============================================================================
-// Factory
-// =============================================================================
 
 /** Singleton holder — one instance per process unless overridden. */
 let _nodeServiceInstance: NodeCanonicalUnitService | null = null;
 
 /**
  * Return the process-singleton `NodeCanonicalUnitService`.
- *
- * Option A (per design D2): this is a *separate* factory that Node CLI scripts
- * call explicitly. The fetch-based `getCanonicalUnitService()` is NOT replaced.
- * Phase 5 (CLI runner) imports and calls this when running in Node.
  */
 export function getNodeCanonicalUnitService(): NodeCanonicalUnitService {
   if (!_nodeServiceInstance) {

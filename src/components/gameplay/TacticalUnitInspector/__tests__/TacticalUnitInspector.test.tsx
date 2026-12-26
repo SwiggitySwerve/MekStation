@@ -31,9 +31,17 @@ import type {
   IUnitGameState,
   IWeaponStatus,
 } from '@/types/gameplay';
-import type { PlayerId } from '@/types/gameplay/TacticalShellInterfaces';
+import type {
+  OpponentIntelTier,
+  PlayerId,
+} from '@/types/gameplay/TacticalShellInterfaces';
 
-import { GameSide, LockState, MovementType } from '@/types/gameplay';
+import {
+  GameSide,
+  LockState,
+  MovementType,
+  type SideRecord,
+} from '@/types/gameplay';
 
 import { TacticalUnitInspector } from '../TacticalUnitInspector';
 
@@ -114,7 +122,7 @@ function makeWeapon(
 function makeSession(
   units: IGameUnit[],
   unitStates: IUnitGameState[],
-  sideOwners?: Record<GameSide, string>,
+  sideOwners?: SideRecord<string>,
 ): IGameSession {
   const stateMap: Record<string, IUnitGameState> = {};
   for (const us of unitStates) {
@@ -270,10 +278,10 @@ describe('TacticalUnitInspector', () => {
       'Mechwarrior Smith',
     );
     expect(screen.getByTestId('inspector-pilot-skills').textContent).toContain(
-      '3',
+      'G3',
     );
     expect(screen.getByTestId('inspector-pilot-skills').textContent).toContain(
-      '4',
+      'P4',
     );
 
     // Heat
@@ -289,23 +297,6 @@ describe('TacticalUnitInspector', () => {
     // Weapons — mediumLaser is ready, lrm20 has ammo warning
     expect(screen.getByTestId(`inspector-weapon-ml-1`)).toBeTruthy();
     expect(screen.getByTestId(`inspector-weapon-lrm-1`)).toBeTruthy();
-  });
-
-  it('renders gunnery 3 / piloting 4 skills correctly in pilot-skills cell', () => {
-    render(
-      <TacticalUnitInspector
-        inspectedUnitId={FRIENDLY_ID}
-        session={session}
-        viewerPlayerId={VIEWER_PLAYER_ID}
-        viewerSide={GameSide.Player}
-        fogContact={null}
-        opponentVisibilityScopes={{}}
-        supplemental={{ pilotNames: { [FRIENDLY_ID]: 'Smith' } }}
-      />,
-    );
-    const skills = screen.getByTestId('inspector-pilot-skills');
-    expect(skills.textContent).toContain('G3');
-    expect(skills.textContent).toContain('P4');
   });
 
   // ---------------------------------------------------------------------------
@@ -512,5 +503,38 @@ describe('TacticalUnitInspector', () => {
     expect(screen.getByTestId('inspector-redacted')).toBeTruthy();
     expect(screen.queryByTestId('fogged-contact-panel')).toBeNull();
     expect(document.body.textContent).not.toContain('Mad Cat Prime');
+  });
+
+  it("shows a taser's effect on an enemy, in a hidden battle only at exact intel", () => {
+    const signs = (fogOfWar: boolean, tier: OpponentIntelTier) => {
+      const shocked = makeSession(
+        [friendlyUnit, opponentUnit],
+        [
+          friendlyState,
+          {
+            ...opponentState,
+            shock: { interferenceTurns: 3 },
+          },
+        ],
+        session.sideOwners ?? undefined,
+      );
+      const { unmount } = render(
+        <TacticalUnitInspector
+          inspectedUnitId={OPPONENT_ID}
+          session={{ ...shocked, config: { ...shocked.config, fogOfWar } }}
+          viewerPlayerId={VIEWER_PLAYER_ID}
+          viewerSide={GameSide.Player}
+          fogContact={null}
+          opponentVisibilityScopes={{ [OPPONENT_PLAYER_ID]: tier }}
+        />,
+      );
+      const text = screen.queryByTestId('shock-signs')?.textContent ?? null;
+      unmount();
+      return text;
+    };
+    expect(signs(false, 'rough')).toBe('3');
+    expect(signs(false, 'silhouette')).toBeNull();
+    expect(signs(true, 'rough')).toBeNull();
+    expect(signs(true, 'exact')).toBe('3');
   });
 });

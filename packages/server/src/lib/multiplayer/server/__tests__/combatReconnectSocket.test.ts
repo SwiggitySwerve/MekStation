@@ -29,8 +29,8 @@
 
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
-import { GameEventType } from '@/types/gameplay';
-import { RECONNECT_INITIAL_MS } from '@/types/multiplayer/Protocol';
+import { GameEventType, GamePhase } from '@/types/gameplay';
+import { RECONNECT_MAX_MS } from '@/types/multiplayer/Protocol';
 
 import type { DurableMatchStore } from '../DurableMatchStore';
 import type { ServerMatchHost } from '../ServerMatchHost';
@@ -182,7 +182,8 @@ async function reconnect(
   });
   if (between) await between();
   const count = server.connectionsOf(seat.playerId).length;
-  jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+  // The longest wait: a second drop right after the first waits longer.
+  jest.advanceTimersByTime(RECONNECT_MAX_MS);
   return untilJoined(server, seat, count + 1);
 }
 
@@ -392,7 +393,18 @@ describe('combat reconnect over a loopback WebSocket', () => {
         replacesStream: true,
         newGeneration: true,
         generationChanged: true,
-        replaced: [{ matchId: MATCH_ID, clearedPendingIntentCount: 1 }],
+        replaced: [
+          {
+            matchId: MATCH_ID,
+            clearedPendingIntentCount: 1,
+            // It hears of the rewind it missed.
+            wentBackTo: {
+              turn: 1,
+              phase: GamePhase.Initiative,
+              at: expect.any(String),
+            },
+          },
+        ],
         pending: 0,
         // Only the original write: the cleared order is never resent.
         staleWrites: 1,

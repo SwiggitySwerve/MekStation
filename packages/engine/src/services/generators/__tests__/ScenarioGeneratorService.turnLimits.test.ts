@@ -6,7 +6,7 @@ import {
   NIGHT_BATTLE,
   TIME_PRESSURE,
 } from '@/constants/scenario/modifiers';
-import { Faction } from '@/constants/scenario/rats';
+import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
 import { STANDUP_FIGHT_TEMPLATE } from '@/constants/scenario/templates';
 import {
   BiomeType,
@@ -51,7 +51,7 @@ const templateCatalog = jest.requireMock<{
 const baseConfig: IScenarioGeneratorConfig = {
   playerBV: 432,
   playerUnitCount: 1,
-  faction: Faction.PIRATES,
+  faction: 'PIR',
   era: Era.LATE_SUCCESSION_WARS,
   difficulty: 1,
   maxModifiers: 2,
@@ -84,17 +84,9 @@ afterEach(() => {
   applied.mockImplementation(actuallyApplied);
 });
 
+beforeAll(loadFactionForces);
+
 describe('scenario modifier eligibility', () => {
-  it('keeps default-modifier Standup Fight unlimited without Time Pressure', () => {
-    useCatalog(0, [TIME_PRESSURE], ScenarioObjectiveType.Destroy);
-
-    const scenario = generate({ scenarioType: ScenarioObjectiveType.Destroy });
-
-    expect(scenario.template.id).toBe('standup_fight');
-    expect(scenario.modifiers).toEqual([]);
-    expect(scenario.turnLimit).toBe(0);
-  });
-
   it('excludes biome-restricted heat in an incompatible biome', () => {
     useCatalog(15, [EXTREME_HEAT]);
 

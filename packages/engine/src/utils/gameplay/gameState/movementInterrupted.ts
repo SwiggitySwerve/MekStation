@@ -4,11 +4,27 @@ import {
   type IMovementInterruptedPayload,
 } from '@/types/gameplay';
 
+import { heatWithMove } from '../movement/declaredHeat';
 import { turretFacingAfterChassisTurn } from '../vehicleFiringArc';
 
 /**
- * Puts the unit where the move really ended, counts the hexes entered, and
- * moves the units that gave way.
+ * Whether the unit may use the MP it has left; a skid ends the turn
+ * (MovePathHandler.java:3660).
+ */
+export function leavesMpToUse(
+  cause: IMovementInterruptedPayload['cause'],
+): boolean {
+  return (
+    cause === 'fall' ||
+    cause === 'sideslip' ||
+    cause === 'mine' ||
+    cause === 'probe'
+  );
+}
+
+/**
+ * Puts the unit where the move really ended, counts the hexes entered and the
+ * kind of move reached, and moves the units that gave way.
  */
 export function applyMovementInterrupted(
   state: IGameState,
@@ -33,17 +49,27 @@ export function applyMovementInterrupted(
         facing: payload.facing,
         secondaryFacing: turretFacingAfterChassisTurn(unit, payload.facing),
         hexesMovedThisTurn: payload.hexesMoved,
+        ...(payload.movementType !== undefined
+          ? {
+              movementThisTurn: payload.movementType,
+              sprintedThisTurn: payload.movementType === MovementType.Sprint,
+            }
+          : {}),
+        heat: heatWithMove(state, unit, payload.heatChange ?? 0),
         ...(payload.cause === 'skid' ? { skiddedThisTurn: true } : {}),
+        ...(payload.roadBonusLost ? { roadBonusLost: true } : {}),
         // A screen told of the order after the fall would otherwise stand it up.
         ...(payload.cause === 'fall' ? { prone: true } : {}),
         // A jump ends the turn where it lands (MovePathHandler.java:1882).
-        ...(payload.cause === 'fall' &&
+        ...(leavesMpToUse(payload.cause) &&
         payload.mpSpent !== undefined &&
         unit.movementThisTurn !== MovementType.Jump
           ? {
               movingOnAfterFall: {
                 mpSpent: payload.mpSpent,
                 hexesMoved: payload.hexesMoved,
+                ...(payload.cause === 'mine' ? { mine: true as const } : {}),
+                ...(payload.cause === 'probe' ? { probe: true as const } : {}),
               },
             }
           : {}),

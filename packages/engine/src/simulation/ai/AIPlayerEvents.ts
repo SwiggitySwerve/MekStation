@@ -8,7 +8,7 @@ import type {
 import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type {
   PhysicalAttackINarcPodSelection,
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 
@@ -22,6 +22,12 @@ export interface IMovementEvent {
     movementType: MovementType;
     /** The unit walks there backwards. */
     backward?: true;
+    /** It takes the way round the buildings (`withoutBuildings`). */
+    avoidsBuildings?: true;
+    /** It is prone and stays so (`staysDown`). */
+    staysDown?: true;
+    /** It takes the way round the ice (`withoutThinIce`). */
+    avoidsIce?: true;
     mpUsed: number;
     heatGenerated: number;
     steps?: readonly IMovementStep[];
@@ -34,6 +40,12 @@ export interface IAttackEvent {
     attackerId: string;
     targetId: string;
     weapons: readonly string[];
+    /** Present when the plan flips the arms to the rear first. */
+    flipArms?: true;
+    /** Present when the plan turns directional torso mounts first. */
+    turnMounts?: readonly { readonly weaponId: string; readonly on: boolean }[];
+    /** The feed orders that load the rounds the plan counts on. */
+    ammoFeeds?: readonly string[];
     /**
      * Optional per-weapon target override for multi-target fire. When absent,
      * every declared weapon uses `targetId`, preserving the legacy single-target
@@ -41,7 +53,7 @@ export interface IAttackEvent {
      */
     weaponTargets?: Readonly<Record<string, string>>;
     /**
-     * Per `add-ai-resource-planning` (A2) design D4: the firing mode the bot
+     * The firing mode the bot
      * selected for each declared weapon, keyed by weapon id. Present only
      * when the bot's tier enables `weaponModeSelection` and at least one
      * declared weapon is multi-mode; absent (and the combat engine resolves
@@ -80,7 +92,7 @@ export interface IRetreatEvent {
   payload: {
     unitId: string;
     edge: 'north' | 'south' | 'east' | 'west';
-    reason: 'structural_threshold' | 'vital_crit';
+    reason: 'crippled' | 'air_support_over';
   };
 }
 
@@ -90,7 +102,7 @@ export interface IPhysicalAttackEvent {
     attackerId: string;
     targetId: string;
     attackType: PhysicalAttackType;
-    limb?: PhysicalAttackLimb;
+    limb?: PhysicalOrderLimb;
     twoHandedZweihander?: boolean;
     selectedINarcPod?: PhysicalAttackINarcPodSelection;
     blockerStepOutDecision?: IPhysicalDominoStepOutDecisionPayload;

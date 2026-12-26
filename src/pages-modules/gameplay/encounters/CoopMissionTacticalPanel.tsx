@@ -9,19 +9,30 @@
  * cannot verify ends in a refusal that names the way back in.
  */
 import Link from 'next/link';
-import { useMemo, type ComponentProps, type ReactElement } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  type ComponentProps,
+  type ReactElement,
+} from 'react';
 
 import type { CoopMissionRefusalReason } from '@/lib/campaign/coop/coopMissionEntry';
 
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { readSoloReviewRules } from '@/components/gameplay/soloReview/soloReviewRules';
+import { DamagedMatch } from '@/components/multiplayer/DamagedMatch';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurfaceLoader';
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
 import { Button, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
+import { useHostConnection } from '@/lib/campaign/hooks/useHostConnection';
+import { SIGN_IN_EXPIRED, SIGN_IN_REFUSED } from '@/lib/multiplayer/client';
 import { buildWsUrl } from '@/lib/multiplayer/client/playerToken';
 import { useCoopAssignedCatalogUnits } from '@/pages-modules/multiplayer/coopAssignedCatalogUnits';
+import { useGmRewindProducers } from '@/pages-modules/multiplayer/useGmRewindProducers';
 import { useHostedBattleRoster } from '@/pages-modules/multiplayer/useHostedMovementCapabilities';
 import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -32,6 +43,7 @@ import {
   type ICoopMissionCredential,
 } from './useCoopMissionEntry';
 import { useRecordCoopMissionOutcome } from './useRecordCoopMissionOutcome';
+import { useReloadFinishedEncounter } from './useReloadFinishedEncounter';
 
 type SurfaceProps = ComponentProps<typeof NetworkedGameSurface>;
 
@@ -104,7 +116,7 @@ function CoopMissionRefusal({
       action={
         onRetry && (
           <Button variant="secondary" onClick={onRetry}>
-            Try again
+            Try Again
           </Button>
         )
       }
@@ -124,6 +136,7 @@ function CoopMissionTacticalSession({
   campaignId,
   missionId,
   onRetry,
+  onGone,
   fetchImpl,
 }: IRejoinLinksProps & {
   readonly matchId: string;
@@ -132,15 +145,19 @@ function CoopMissionTacticalSession({
   readonly localSide: SurfaceProps['verifiedLocalSide'];
   readonly unitOwners: SurfaceProps['unitOwners'];
   readonly onRetry: () => void;
+  /** Called when the server says it does not run this battle. */
+  readonly onGone: () => void;
   readonly fetchImpl: typeof fetch;
 }): ReactElement {
   const auth = useMemo(
     () => ({ playerId: credential.playerId, token: credential.wireToken }),
     [credential.playerId, credential.wireToken],
   );
-  const session = useMultiplayerSession(buildWsUrl(matchId), matchId, auth, {
-    maxReconnectAttempts: 2,
-  });
+  useHostConnection(
+    campaignId,
+    credential.playerId === hostPlayerId ? credential.sessionId : null,
+  );
+  const session = useMultiplayerSession(buildWsUrl(matchId), matchId, auth);
   const rules = useMemo(
     () =>
       session.mirrorEvents.length > 0
@@ -162,22 +179,59 @@ function CoopMissionTacticalSession({
     viewer: localSide ?? null,
     assigned,
   });
+  const { rewindPoints, onPreviewRewind, onConfirmRewind } =
+    useGmRewindProducers({ matchId, wireToken: credential.wireToken });
+  const finished =
+    session.mirrorSession?.currentState.status === GameStatus.Completed;
+  useReloadFinishedEncounter(finished, matchId);
   useRecordCoopMissionOutcome({
-    finished:
-      session.mirrorSession?.currentState.status === GameStatus.Completed,
+    finished,
     campaignId,
     missionId,
     fetchImpl,
   });
 
+  const gone = session.closedInfo?.code === 'UNKNOWN_MATCH';
+  useEffect(() => {
+    if (gone) onGone();
+  }, [gone, onGone]);
+
   if (session.status === 'reload-required') return <ReplayReloadRequired />;
-  if (
-    session.status === 'error' ||
-    session.closedInfo?.code === 'RECONNECT_LIMIT'
-  ) {
+  if (session.closedInfo?.code === 'MATCH_QUARANTINED')
+    return <DamagedMatch matchId={matchId} wireToken={credential.wireToken} />;
+  if (session.closedInfo?.code === 'MATCH_SETTLING')
+    return (
+      <Notice
+        tone="info"
+        title="The Computer Is Fighting This Battle"
+        className="mb-6"
+        data-testid="coop-mission-settling"
+      >
+        <p>
+          The host had it settled without playing. The result goes on the
+          campaign by itself.
+        </p>
+        {campaignId && (
+          <Link
+            className={linkClass}
+            href={`${campaignHref(campaignId)}/missions`}
+          >
+            Open missions
+          </Link>
+        )}
+      </Notice>
+    );
+  const closedBy = session.closedInfo?.code;
+  const signInEnded =
+    closedBy === SIGN_IN_EXPIRED
+      ? 'credential-expired'
+      : closedBy === SIGN_IN_REFUSED
+        ? 'credential-refused'
+        : undefined;
+  if (session.status === 'error' || signInEnded) {
     return (
       <CoopMissionRefusal
-        message={REFUSAL_MESSAGES.unavailable}
+        message={REFUSAL_MESSAGES[signInEnded ?? 'unavailable']}
         campaignId={campaignId}
         missionId={missionId}
         onRetry={onRetry}
@@ -195,7 +249,8 @@ function CoopMissionTacticalSession({
       )}
       {rules && rules.kind !== 'unreadable' && (
         <BattleRulesSummary
-          title="Rules used in this battle"
+          title="Rules Used in This Battle"
+          chosen={rules.kind === 'recorded' ? rules.chosen : undefined}
           rules={rules.kind === 'recorded' ? rules.rules : undefined}
         />
       )}
@@ -212,10 +267,27 @@ function CoopMissionTacticalSession({
         onTakeOver={(slotId) =>
           session.sendIntent({ kind: 'TakeOver', slotId })
         }
+        onRevealUnit={
+          localSide
+            ? undefined
+            : (unitId, detail, toSide) =>
+                session.sendIntent({
+                  kind: 'RevealUnit',
+                  unitId,
+                  detail,
+                  toSide,
+                })
+        }
+        // The surface offers it to a host who only watches.
+        rewindPoints={rewindPoints}
+        onPreviewRewind={localSide ? undefined : onPreviewRewind}
+        onConfirmRewind={localSide ? undefined : onConfirmRewind}
         status={session.status}
         pausedInfo={session.pausedInfo}
         closedInfo={session.closedInfo}
+        onReconnect={session.reconnectNow}
         intentError={session.intentError}
+        wentBackTo={session.wentBackTo}
         onClearIntentError={session.clearIntentError}
         onSendGameIntent={session.sendGameIntent}
         clientLifecycle={session.clientLifecycle}
@@ -223,15 +295,23 @@ function CoopMissionTacticalSession({
         movementCapabilities={roster?.capabilities}
         playerAdapted={roster?.playerAdapted}
       />
+      {session.clientLifecycle?.loadFailed && (
+        <RejoinLinks campaignId={campaignId} missionId={null} />
+      )}
     </section>
   );
 }
 
-function FinishedCoopMission(props: {
+function FinishedCoopMission({
+  matchId,
+  ...props
+}: {
+  readonly matchId: string | null | undefined;
   readonly campaignId: string | null;
   readonly missionId: string | null;
   readonly fetchImpl: typeof fetch;
 }): ReactElement {
+  useReloadFinishedEncounter(true, matchId);
   useRecordCoopMissionOutcome({ finished: true, ...props });
   return (
     <section className={panelClass} data-testid="coop-mission-completed">
@@ -247,6 +327,16 @@ export function CoopMissionTacticalPanel(
   props: ICoopMissionEntryInput,
 ): ReactElement | null {
   const { state, retry } = useCoopMissionEntry(props);
+  // A battle that ended while this page was cut off is no longer run by the
+  // server, but its record says how it ended. Read once for each battle, so an
+  // answer that still calls it active cannot start this again.
+  const reread = useRef<string | null>(null);
+  const matchId = props.gameSessionId ?? null;
+  const rereadOnce = useCallback(() => {
+    if (reread.current === matchId) return;
+    reread.current = matchId;
+    retry();
+  }, [matchId, retry]);
   const campaignId = props.routeCampaignId ?? props.encounterCampaignId ?? null;
   const missionId = props.routeMissionId;
   const { fetchImpl } = props.ports ?? DEFAULT_COOP_MISSION_ENTRY_PORTS;
@@ -284,6 +374,7 @@ export function CoopMissionTacticalPanel(
     case 'completed':
       return (
         <FinishedCoopMission
+          matchId={props.gameSessionId}
           campaignId={campaignId}
           missionId={missionId}
           fetchImpl={fetchImpl}
@@ -300,6 +391,7 @@ export function CoopMissionTacticalPanel(
           campaignId={campaignId}
           missionId={missionId}
           onRetry={retry}
+          onGone={rereadOnce}
           fetchImpl={fetchImpl}
         />
       );

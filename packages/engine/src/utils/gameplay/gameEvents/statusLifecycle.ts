@@ -1,6 +1,7 @@
 import {
   GameEventType,
   type GamePhase,
+  type IConsciousnessRolledPayload,
   type IGameEvent,
   type IPilotHitPayload,
   type IPilotWakeUpRolledPayload,
@@ -13,7 +14,12 @@ import { createEventBase } from './base';
 
 type PilotHitEdgeOptions = Pick<
   IPilotHitPayload,
-  'edgeReroll' | 'edgeSuperseded' | 'edgeTrigger' | 'edgePointsRemaining'
+  | 'knockedOutRoles'
+  | 'pilotExtraHits'
+  | 'edgeReroll'
+  | 'edgeSuperseded'
+  | 'edgeTrigger'
+  | 'edgePointsRemaining'
 >;
 
 export interface ICreatePilotHitEventInput extends IGameplayEventContext {
@@ -88,6 +94,12 @@ export function createPilotHitEvent(
     source: eventInput.source,
     consciousnessCheckRequired: eventInput.consciousnessCheckRequired,
     consciousnessCheckPassed: eventInput.consciousnessCheckPassed,
+    ...(eventInput.edge?.knockedOutRoles?.length
+      ? { knockedOutRoles: eventInput.edge.knockedOutRoles }
+      : {}),
+    ...(eventInput.edge?.pilotExtraHits && {
+      pilotExtraHits: eventInput.edge.pilotExtraHits,
+    }),
     ...(eventInput.edge?.edgeReroll !== undefined
       ? { edgeReroll: eventInput.edge.edgeReroll }
       : {}),
@@ -175,6 +187,7 @@ export function createPilotWakeUpRolledEvent(
     targetNumber: input.targetNumber,
     roll: input.roll,
     awake: input.awake,
+    ...(input.crewRole && { crewRole: input.crewRole }),
   };
   return {
     ...createEventBase(
@@ -184,6 +197,26 @@ export function createPilotWakeUpRolledEvent(
       turn,
       phase,
       unitId,
+    ),
+    payload,
+  };
+}
+
+export function createConsciousnessRolledEvent({
+  gameId,
+  sequence,
+  turn,
+  phase,
+  ...payload
+}: IGameplayEventContext & IConsciousnessRolledPayload): IGameEvent {
+  return {
+    ...createEventBase(
+      gameId,
+      sequence,
+      GameEventType.ConsciousnessRolled,
+      turn,
+      phase,
+      payload.unitId,
     ),
     payload,
   };

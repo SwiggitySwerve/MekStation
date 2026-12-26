@@ -9,89 +9,49 @@ import type {
   IObjectiveCapturedPayload,
   IObjectiveLostPayload,
   IObjectiveProgressPayload,
+  IVictoryPointsScoredPayload,
 } from '@/types/gameplay';
 import type {
   IObjectiveMarker,
   ObjectiveSide,
 } from '@/types/scenario/ScenarioInterfaces';
 
-import { GameEventType, GamePhase } from '@/types/gameplay';
+import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { entryAt } from '@/utils/indexed';
 
+import { pointsThisTurn } from './battleMission';
 import { advanceObjectiveControl } from './objectiveEngine';
-
-interface IObjectiveLifecycleEventInput {
-  readonly gameId: string;
-  readonly sequence: number;
-  readonly turn: number;
-  readonly objectiveId: string;
-  readonly hexKey: string;
-  readonly phase?: GamePhase;
-}
-
-interface ICreateObjectiveCapturedEventInput extends IObjectiveLifecycleEventInput {
-  readonly capturingSide: ObjectiveSide;
-}
 
 /**
  * Builds an `ObjectiveCaptured` event. Emitted when a marker's
  * `controlSide` changes to a concrete side.
  */
 function createObjectiveCapturedEvent(
-  input: ICreateObjectiveCapturedEventInput | string,
-  ...legacy:
-    | []
-    | [
-        sequence: number,
-        turn: number,
-        objectiveId: string,
-        hexKey: string,
-        capturingSide: ObjectiveSide,
-        phase?: GamePhase,
-      ]
+  gameId: string,
+  sequence: number,
+  turn: number,
+  objectiveId: string,
+  hexKey: string,
+  capturingSide: ObjectiveSide,
+  phase: GamePhase,
 ): IGameEvent {
-  const [sequence, turn, objectiveId, hexKey, capturingSide, phase] =
-    legacy as [
-      number,
-      number,
-      string,
-      string,
-      ObjectiveSide,
-      GamePhase | undefined,
-    ];
-  const eventInput =
-    typeof input !== 'string'
-      ? input
-      : {
-          gameId: input,
-          sequence,
-          turn,
-          objectiveId,
-          hexKey,
-          capturingSide,
-          phase,
-        };
   const payload: IObjectiveCapturedPayload = {
-    objectiveId: eventInput.objectiveId,
-    hexKey: eventInput.hexKey,
-    capturingSide: eventInput.capturingSide,
-    turn: eventInput.turn,
+    objectiveId,
+    hexKey,
+    capturingSide,
+    turn,
   };
   return {
     ...createEventBase(
-      eventInput.gameId,
-      eventInput.sequence,
+      gameId,
+      sequence,
       GameEventType.ObjectiveCaptured,
-      eventInput.turn,
-      eventInput.phase ?? GamePhase.End,
+      turn,
+      phase,
     ),
     payload,
   };
-}
-
-interface ICreateObjectiveLostEventInput extends IObjectiveLifecycleEventInput {
-  readonly losingSide: ObjectiveSide;
 }
 
 /**
@@ -99,51 +59,27 @@ interface ICreateObjectiveLostEventInput extends IObjectiveLifecycleEventInput {
  * controlled becomes contested / neutral / flips.
  */
 function createObjectiveLostEvent(
-  input: ICreateObjectiveLostEventInput | string,
-  ...legacy:
-    | []
-    | [
-        sequence: number,
-        turn: number,
-        objectiveId: string,
-        hexKey: string,
-        losingSide: ObjectiveSide,
-        phase?: GamePhase,
-      ]
+  gameId: string,
+  sequence: number,
+  turn: number,
+  objectiveId: string,
+  hexKey: string,
+  losingSide: ObjectiveSide,
+  phase: GamePhase,
 ): IGameEvent {
-  const [sequence, turn, objectiveId, hexKey, losingSide, phase] = legacy as [
-    number,
-    number,
-    string,
-    string,
-    ObjectiveSide,
-    GamePhase | undefined,
-  ];
-  const eventInput =
-    typeof input !== 'string'
-      ? input
-      : {
-          gameId: input,
-          sequence,
-          turn,
-          objectiveId,
-          hexKey,
-          losingSide,
-          phase,
-        };
   const payload: IObjectiveLostPayload = {
-    objectiveId: eventInput.objectiveId,
-    hexKey: eventInput.hexKey,
-    losingSide: eventInput.losingSide,
-    turn: eventInput.turn,
+    objectiveId,
+    hexKey,
+    losingSide,
+    turn,
   };
   return {
     ...createEventBase(
-      eventInput.gameId,
-      eventInput.sequence,
+      gameId,
+      sequence,
       GameEventType.ObjectiveLost,
-      eventInput.turn,
-      eventInput.phase ?? GamePhase.End,
+      turn,
+      phase,
     ),
     payload,
   };
@@ -224,10 +160,6 @@ export function runObjectiveControlPass(
     nextObjectives[key] = change.marker;
 
     if (change.lost) {
-      const losing =
-        change.previousControlSide !== 'neutral'
-          ? change.previousControlSide
-          : change.marker.controlSide;
       events.push(
         createObjectiveLostEvent(
           gameId,
@@ -235,7 +167,7 @@ export function runObjectiveControlPass(
           turn,
           change.marker.id,
           change.marker.hexKey,
-          losing,
+          change.previousControlSide,
           phase,
         ),
       );
@@ -265,6 +197,24 @@ export function runObjectiveControlPass(
           phase,
         ),
       );
+    }
+  }
+
+  if (state.mission?.kind === 'control_points') {
+    for (const side of [GameSide.Player, GameSide.Opponent] as const) {
+      const points = pointsThisTurn(nextObjectives, side);
+      if (points === 0) continue;
+      const payload: IVictoryPointsScoredPayload = { side, points, turn };
+      events.push({
+        ...createEventBase(
+          gameId,
+          sequence++,
+          GameEventType.VictoryPointsScored,
+          turn,
+          phase,
+        ),
+        payload,
+      });
     }
   }
 

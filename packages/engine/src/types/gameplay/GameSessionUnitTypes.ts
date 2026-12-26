@@ -1,6 +1,5 @@
 /**
  * Game session configuration and unit binding types
- * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */
 
 import type { CustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapshot';
@@ -9,15 +8,26 @@ import type { IC3EquipmentMountState } from '@/utils/gameplay/c3Network';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import type { EngineType } from '../construction/EngineType';
+import type {
+  ICrewSeatSkills,
+  MechCrewType,
+  PerCrewSeat,
+} from '../pilot/MechCrewType';
 import type { SPAUnitType } from '../pilot/SPADesignation';
+import type { AerospaceArc } from '../unit/AerospaceArcTypes';
 import type { GroundMotionType } from '../unit/BaseUnitInterfaces';
 import type { TurretType } from '../unit/VehicleInterfaces';
-import type { IAmmoConstructionInit } from './AmmoTypes';
+import type { IAmmoConstructionData } from './AmmoTypes';
 import type { ICrewFatigue } from './CrewFatigue';
 import type { IEnvironmentalConditions } from './EnvironmentalConditions';
+import type { FogDetail } from './FogView';
 import type { GameSide } from './GameSessionCoreTypes';
-import type { IUnitGameState } from './GameSessionStateTypes';
-import type { MovementMotiveMode, RangeBracket } from './HexGridInterfaces';
+import type { IPlaceAboard, IUnitGameState } from './GameSessionStateTypes';
+import type {
+  IHexCoordinate,
+  MovementMotiveMode,
+  RangeBracket,
+} from './HexGridInterfaces';
 import type { RecordedHouseRules } from './HouseRules';
 import type { ISmallUnitWeaponFacts } from './SmallUnitWeaponTypes';
 import type { VehicleArmorLocation } from './VehicleCombatInterfaces';
@@ -43,13 +53,17 @@ export interface IGameConfig {
   readonly neuralInterfaceMode?: string | null;
   /** Double-blind tactical visibility mode for multiplayer/fog-aware UIs. */
   readonly fogOfWar?: boolean;
+  /** With hidden information: the most a side learns of an enemy unit. Absent: all. */
+  readonly fogDetail?: FogDetail;
+  /** How far from the middle row each side starts. Absent: the usual rows. */
+  readonly deployRow?: number;
   /** Environmental conditions (default: standard daylight, 1.0g, etc.) */
   readonly environmentalConditions?: IEnvironmentalConditions;
   /**
-   * Per `wire-encounter-to-campaign-round-trip` Wave 5: encounter that
-   * launched this session. Always populated when the session originated
-   * from `EncounterService.launchEncounter`. Null/undefined for the
-   * legacy quick-play / SimulationRunner flows that bypass that path.
+   * Encounter that launched this session. Always populated when the
+   * session originated from `EncounterService.launchEncounter`.
+   * Null/undefined for the quick-play / SimulationRunner flows that
+   * bypass that path.
    */
   readonly encounterId?: string | null;
   /**
@@ -68,23 +82,20 @@ export interface IGameConfig {
    */
   readonly scenarioId?: string | null;
   /**
-   * Per `add-combat-morale-and-withdrawal` (D5): the Forced Withdrawal
-   * optional rule. When `true`, an end-of-phase check withdraws any
-   * unit — player or bot — whose side `battleMorale` is `BROKEN` or
-   * worse, or that is crippled (a vital-component critical, or more
-   * than 50% internal-structure loss). Defaults to `false` (omitted),
-   * preserving the current fight-to-destruction behavior.
+   * The Forced Withdrawal optional rule. When `true`, an end-of-phase
+   * check withdraws any unit — player or bot — whose side `battleMorale`
+   * is `BROKEN` or worse, or that is crippled (a vital-component critical,
+   * or more than 50% internal-structure loss). Omitted means `false`:
+   * units fight to destruction.
    */
   readonly forcedWithdrawal?: boolean;
   /**
-   * Per `add-sp-combat-determinism` (design D3): the resolved PRNG seed
-   * this session's dice + AI random were derived from, persisted so
-   * recovery can re-seed deterministically from position zero (D4).
-   * `runToCompletion` always stamps its resolved `this.seed`; the
-   * interactive constructor stamps the optional trailing constructor
-   * arg only when a caller supplies one — direct constructions that
-   * omit it (MP, most tests) persist no seed, preserving existing
-   * behavior.
+   * The resolved PRNG seed this session's dice + AI random were derived
+   * from, persisted so recovery can re-seed deterministically from
+   * position zero. `runToCompletion` always stamps its resolved
+   * `this.seed`; the interactive constructor stamps the optional trailing
+   * constructor arg only when a caller supplies one — direct constructions
+   * that omit it (MP, most tests) persist no seed.
    */
   readonly seed?: number | null;
 }
@@ -149,6 +160,12 @@ export interface IWeaponFirepower {
   readonly longRange: number;
   /** The ammunition it draws on; absent when it needs none. */
   readonly ammoType?: string;
+  /**
+   * An aircraft's gun only: its name and the arc it is mounted in, which a
+   * weapon critical needs to pick and explode it.
+   */
+  readonly name?: string;
+  readonly arc?: AerospaceArc;
 }
 
 /**
@@ -157,12 +174,43 @@ export interface IWeaponFirepower {
 export interface IGameUnit {
   /** Development opening only. Construction values below remain full maxima. */
   readonly campaignCondition?: CampaignCondition;
+  /**
+   * The turn this unit joins the battle; absent for one there from the start.
+   * Recorded openings only. Owner: `utils/gameplay/reinforcements.ts`.
+   */
+  readonly arrivesOnTurn?: number;
+  /**
+   * Set for a unit that fights on a player's side but is the computer's to
+   * play. Recorded openings only. Owner: `utils/gameplay/computerPlayed.ts`.
+   */
+  readonly playedBy?: 'computer';
+  /**
+   * Where this unit starts when its usual start hex is impossible for it; absent
+   * when it is not, and in every battle recorded before this. Recorded openings
+   * only. Owner: `utils/gameplay/startHexes.ts`.
+   */
+  readonly startHex?: IHexCoordinate;
+  /**
+   * The vehicle this unit is to start in. Only asked for, never recorded: the
+   * opening answers with `aboard`. Owner: `transport/startAboard.ts`.
+   */
+  readonly startAboard?: string;
+  /**
+   * Its place in the vehicle it starts in; absent for one that starts on the
+   * map. Recorded openings only. Owner: `transport/startAboard.ts`.
+   */
+  readonly aboard?: IPlaceAboard;
   /** Set only by a campaign with fatigue on (`CrewFatigue.ts`). */
   readonly crewFatigue?: ICrewFatigue;
   /** Unit ID */
   readonly id: string;
   /** Unit name */
   readonly name: string;
+  /**
+   * The design alone, where `name` also tells the pilot. Set for display only
+   * and never recorded. Owner: `components/gameplay/unitDesignNames.ts`.
+   */
+  readonly designName?: string;
   /** Which side this unit belongs to */
   readonly side: GameSide;
   /** Unit reference (ID from unit database) */
@@ -181,6 +229,11 @@ export interface IGameUnit {
   /** Pilot skills */
   readonly gunnery: number;
   readonly piloting: number;
+  /**
+   * Each seat's own skills, for a 'Mech with a `crewType`. Absent when the
+   * whole crew has the two above, as in every battle recorded before this.
+   */
+  readonly crewSkills?: PerCrewSeat<ICrewSeatSkills>;
   /** Canonical Special Piloting Ability ids carried by this unit's pilot. */
   readonly pilotSpas?: readonly string[];
   /**
@@ -205,7 +258,7 @@ export interface IGameUnit {
   /** Total heat sinks on unit (default: 10 if not provided) */
   readonly heatSinks?: number;
   /**
-   * Per `wire-heat-generation-and-effects` task 4.2: heat-sink rating.
+   * Heat-sink rating.
    * - `'single'` → 1 dissipation per sink (default when omitted)
    * - `'double'` → 2 dissipation per sink (IS or Clan DHS)
    *
@@ -220,6 +273,9 @@ export interface IGameUnit {
   readonly hasTSM?: boolean;
   readonly hasIndustrialTSM?: IUnitGameState['hasIndustrialTSM'];
   readonly hasIndustrialStructure?: IUnitGameState['hasIndustrialStructure'];
+  readonly standsWithoutHeat?: IUnitGameState['standsWithoutHeat'];
+  readonly structureTypeByLocation?: IUnitGameState['structureTypeByLocation'];
+  readonly unlikeLegsModifier?: IUnitGameState['unlikeLegsModifier'];
   /** MASC construction flag; active use is represented separately. */
   readonly hasMASC?: boolean;
   /** Supercharger construction flag; active use is represented separately. */
@@ -273,6 +329,10 @@ export interface IGameUnit {
   readonly designatedUnitType?: SPAUnitType;
   /** Unit and weapon quirk ids copied into combat state for modifier resolution. */
   readonly unitQuirks?: readonly string[];
+  /** Set on the unit whose pilot leads the force and rolls its initiative. */
+  readonly commandsForce?: true;
+  /** Set on a Clan unit with Improved Sensors, which reach a hex farther. */
+  readonly clanSensors?: true;
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
   /**
    * Explicit source-backed per-unit HQ initiative bonus. MegaMek takes the
@@ -319,12 +379,19 @@ export interface IGameUnit {
   readonly rightArmHasTalons?: IUnitGameState['rightArmHasTalons'];
   readonly leftArmHasClaw?: IUnitGameState['leftArmHasClaw'];
   readonly rightArmHasClaw?: IUnitGameState['rightArmHasClaw'];
+  readonly nonFusionEngine?: IUnitGameState['nonFusionEngine'];
   readonly hasStealthArmor?: IUnitGameState['hasStealthArmor'];
   readonly hasBlueShield?: IUnitGameState['hasBlueShield'];
   readonly hasRadicalHeatSinks?: IUnitGameState['hasRadicalHeatSinks'];
+  readonly hasSearchlight?: IUnitGameState['hasSearchlight'];
+  readonly terrainGear?: IUnitGameState['terrainGear'];
+  readonly airSeal?: IUnitGameState['airSeal'];
+  readonly troopRooms?: IUnitGameState['troopRooms'];
+  readonly transportMass?: IUnitGameState['transportMass'];
   readonly capacitorWeaponIds?: IUnitGameState['capacitorWeaponIds'];
   readonly ecmSuites?: IUnitGameState['ecmSuites'];
   readonly activeProbes?: IUnitGameState['activeProbes'];
+  readonly mineDispensers?: IUnitGameState['mineDispensers'];
   /** The mode a convertible unit starts the battle in. */
   readonly conversionMode?: IUnitGameState['conversionMode'];
   /**
@@ -334,9 +401,9 @@ export interface IGameUnit {
    * unit has zero ammo bins; any ammo-consuming weapon fire will emit
    * `AttackInvalid { reason: 'OutOfAmmo' }`. Producers (e.g.,
    * `InteractiveSession`) populate this from catalog / construction
-   * data per `wire-ammo-consumption`.
+   * data.
    */
-  readonly ammoConstruction?: readonly IAmmoConstructionInit[];
+  readonly ammoConstruction?: readonly IAmmoConstructionData[];
   /**
    * Optional catalog-hydrated critical-slot manifest for interactive combat.
    * Synthetic fixtures can omit it and keep the legacy default manifest.
@@ -372,11 +439,12 @@ export interface IGameUnit {
    * into interactive game sessions. Missing keys mean no CASE protection.
    */
   readonly caseProtection?: Readonly<Record<string, 'case' | 'case_ii'>>;
+  readonly autoEject?: IUnitGameState['autoEject'];
   /**
    * Construction-side `UnitType` (BattleMech / Aerospace / Infantry / Battle
-   * Armor / ProtoMech / Vehicle / etc.). Per `wire-combat-behavior-dispatch`
-   * (Council #1 PR7), `createInitialUnitState` branches on this value to
-   * seed `IUnitGameState.combatState` via the matching per-type factory.
+   * Armor / ProtoMech / Vehicle / etc.). `createInitialUnitState` branches
+   * on this value to seed `IUnitGameState.combatState` via the matching
+   * per-type factory.
    *
    * Optional for backward compatibility: legacy callers (existing fixtures,
    * tests, lobby builders that haven't been updated) leave it `undefined`,
@@ -402,16 +470,13 @@ export interface IGameUnit {
    * tripod hit-location tables and leg rules (MegaMek 48fcb2f64 `TripodMek.java:111-113`).
    */
   readonly isTripod?: boolean;
+  /** A 'Mech's crew of several people; absent means one pilot. */
+  readonly crewType?: MechCrewType;
   /**
    * Optional arm-posture state copied into combat state. Explicit true blocks
    * source-backed push declarations with rear-flipped arms.
    */
   readonly armsFlipped?: boolean;
-  /**
-   * Optional transport/passenger state copied into combat state. Explicit true
-   * blocks source-backed physical target declarations against this unit.
-   */
-  readonly isPassenger?: boolean;
   /**
    * Optional swarm-attack state copied into combat state. Explicit true blocks
    * source-backed physical target declarations against this unit.
@@ -501,6 +566,8 @@ export interface IGameUnit {
     readonly armorByArc: import('@/utils/gameplay/aerospace/state').IAerospaceArcArmor;
     readonly heatSinks: number;
     readonly fuelPoints: number;
+    /** A conventional fighter without a fusion engine burns half. */
+    readonly fuelRate?: 0 | 0.5;
     readonly safeThrust: number;
     readonly maxThrust: number;
     /** Initial altitude band; defaults to `1` (airborne) when omitted. */
@@ -513,14 +580,35 @@ export interface IGameUnit {
     readonly airborneState?: import('@/utils/gameplay/aerospace/state').AerospaceAirborneState;
     /** Dogfight opponent if the scenario starts mid-engagement. */
     readonly dogfightWith?: string;
+    /** A small craft that hovers instead of flying forwards. */
+    readonly spheroid?: true;
+    /** A conventional fighter that can take off and land straight up. */
+    readonly vstol?: true;
+    /** A support aircraft that needs a short runway only. */
+    readonly stol?: true;
+    /** Bombs it can be loaded with; absent for none. */
+    readonly bombCapacity?: number;
+    /** Bombs its bomb bay holds; absent without the quirk for it. */
+    readonly bayCapacity?: number;
   };
   readonly infantryInit?: import('@/types/unit/PersonnelInterfaces').IInfantry;
+  /**
+   * Altitude at the start of a squad or platoon that may land: 1 flying.
+   * Absent in a battle recorded before it, and for units that cannot land.
+   */
+  readonly infantryAltitude?: number;
   readonly protoMechInit?: {
     readonly chassisType: import('@/types/unit/ProtoMechInterfaces').ProtoChassis;
     readonly hasMainGun: boolean;
     readonly armorByLocation: import('@/utils/gameplay/protomech/state').ProtoLocationSlotMap;
     readonly structureByLocation: import('@/utils/gameplay/protomech/state').ProtoLocationSlotMap;
     readonly altitude?: number;
+    /** What a torso critical can hit; see `IProtoMechCombatState`. */
+    readonly torsoMounts?: readonly string[];
+    readonly hasMyomerBooster?: true;
+    readonly hasPartialWing?: true;
+    readonly meleeSystem?: 'standard' | 'quad';
+    readonly dischargeArmor?: true;
   };
   readonly battleArmorInit?: {
     readonly squadSize: number;
@@ -535,11 +623,14 @@ export interface IGameUnit {
     readonly hasBodyLauncher?: true;
     readonly cannotClimbLegs?: true;
     readonly hasMagneticClaws?: true;
+    /** The squad has jump MP, so it flies clear of a host downed in the air. */
+    readonly flies?: true;
     readonly swarmDamage?: {
       readonly perTrooper: number;
       readonly flat: number;
     };
     readonly jumpsOnBooster?: true;
+    readonly fireResistant?: true;
     readonly motion?: 'vtol' | 'umu';
   };
   readonly vehicleInit?: {
@@ -552,15 +643,10 @@ export interface IGameUnit {
     readonly altitude?: number;
     /** Carries an armored motive system. */
     readonly armoredMotiveSystem?: true;
+    /** A support vehicle whose armor has a barrier rating (BAR) under 5. */
+    readonly thinArmor?: true;
     /** Mounts CASE, which a vehicle has once, in its body. */
     readonly hasCase?: true;
     readonly criticalAvailability?: IVehicleCriticalAvailabilityProfile;
   };
 }
-
-// `IAmmoConstructionInit` is imported at the top of this module (so
-// `IGameUnit.ammoConstruction` can reference it) AND re-exported here so
-// existing `import { IAmmoConstructionInit } from '@/types/gameplay/...'`
-// call-sites keep working after the PR6 collapse. Source-of-truth lives in
-// `./AmmoTypes` (also exposed via `@/types/gameplay/AmmoTypes`).
-export type { IAmmoConstructionInit };

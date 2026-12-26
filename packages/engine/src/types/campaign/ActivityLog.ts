@@ -1,34 +1,20 @@
 /**
- * Activity log entry shape (`add-campaign-command-center`, Wave 6.1.B).
+ * Activity log entry shape.
  *
- * The activity log is a 200-entry rolling FIFO buffer surfaced by the
- * dashboard's `<ActivityLogCard>` (and by the full-log page at
- * `/gameplay/campaigns/[id]/log`). Day-advance writes append; nothing
- * else in the campaign-management pipeline changes.
+ * The log keeps the latest 200 entries, oldest dropped first, and the
+ * dashboard's `<ActivityLogCard>` and the full-log page show it. Each
+ * payload carries enough for a one-line summary without the campaign store.
  *
- * The discriminant `category` lines up with `<ActivityLogCard>`'s 6
- * tab buckets. Each category-specific payload carries enough data for
- * the dashboard card to render a one-line summary without re-deriving
- * from the campaign store.
- *
- * The 6 categories cover the events the existing `runDayAdvancement`
- * pipeline emits as of Wave 5: cost deductions / loan payments
- * (`finances`), healing tickets (`medical`), pilot turnover events
- * (`personnel`), contract expiry + signing-bonus credit (`finances`),
- * mission completion events (`battle`), procurement deliveries
- * (`acquisitions`), maintenance check outcomes (`technical`). MekHQ's
- * 9-category log has 3 more (politics, skill, diplomacy) — those
- * categories don't emit events yet in MekStation and are intentionally
- * absent from this enum (no empty tabs).
+ * MekHQ's politics, skill and diplomacy categories are left out because
+ * nothing here emits them. `game-master` is never in a local
+ * log, so its tab shows only where there is such an entry.
  */
 
-// =============================================================================
 // Category enum
-// =============================================================================
 
 /**
  * Activity log category. Discriminant for the IActivityLogEntry union.
- * The 6 buckets mirror the dashboard's <ActivityLogCard> tabs (task 3.5).
+ * Each is a tab of the dashboard's <ActivityLogCard>.
  */
 export type ActivityLogCategory =
   | 'battle'
@@ -37,7 +23,8 @@ export type ActivityLogCategory =
   | 'finances'
   | 'acquisitions'
   | 'technical'
-  | 'travel';
+  | 'travel'
+  | 'game-master';
 
 /**
  * Ordered list of all categories — useful for rendering tabs in a
@@ -51,16 +38,12 @@ export const ACTIVITY_LOG_CATEGORIES: readonly ActivityLogCategory[] = [
   'finances',
   'acquisitions',
   'technical',
-  // Per `wire-starmap-into-campaign` (Wave 6.4): travel between star
-  // systems emits a `'travel'` entry so the dashboard's activity-log
-  // surface shows the jump in the same timeline as combat / personnel
-  // changes.
   'travel',
+  // Only a co-op guest's shared log has these: private acts of the game master.
+  'game-master',
 ];
 
-// =============================================================================
 // Category payloads
-// =============================================================================
 
 /**
  * Battle outcome event payload. Emitted when a mission completes — win,
@@ -136,8 +119,7 @@ export interface ITechnicalActivityPayload {
 }
 
 /**
- * Travel event — campaign force jumped between star systems.
- * Per `wire-starmap-into-campaign` (Wave 6.4): emitted by
+ * Travel event — campaign force jumped between star systems. Emitted by
  * `useCampaignStore.travelToSystem` when the player commits a jump.
  * The `fromSystemId` is the previous `campaign.currentSystemId` (or
  * `'terra'` when the field was unset — the legacy-campaign default).
@@ -152,9 +134,7 @@ export interface ITravelActivityPayload {
   readonly toSystemName: string;
 }
 
-// =============================================================================
 // Discriminated union
-// =============================================================================
 
 /**
  * A day event with no payload of its own: the log keeps the event's own
@@ -236,22 +216,16 @@ export type IActivityLogEntry =
       readonly payload: IDayEventActivityPayload;
     });
 
-// =============================================================================
 // Retention cap
-// =============================================================================
 
 /**
- * Maximum entries retained in the activity log slice (task 1.2). When
+ * Maximum entries retained in the activity log slice. When
  * an `appendActivityLogEntry` call would push the size above this cap,
  * the slice drops the oldest entries (FIFO) until size <= cap. Bounded
  * retention is the only thing keeping the persisted log from growing
  * without bound across long campaigns.
  */
 export const ACTIVITY_LOG_MAX_ENTRIES = 200;
-
-// =============================================================================
-// Type guards
-// =============================================================================
 
 /** True iff `value` looks like an IActivityLogEntry. Defensive; used at the persistence boundary. */
 export function isActivityLogEntry(value: unknown): value is IActivityLogEntry {

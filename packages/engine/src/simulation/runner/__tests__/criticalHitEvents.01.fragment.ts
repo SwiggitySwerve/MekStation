@@ -13,57 +13,13 @@
  *     specific slot is destroyed.
  */
 
-import type { ICriticalHitPayload } from '@/types/gameplay/GameSessionInterfaces';
-import type {
-  CriticalHitEvent,
-  CriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution/types';
-import type {
-  IResolveDamageResult,
-  IUnitDamageState,
-} from '@/utils/gameplay/damage';
-import type { D6Roller } from '@/utils/gameplay/diceTypes';
+import type { IUnitDamageState } from '@/utils/gameplay/damage';
 
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  IAmmoExplosionPayload,
-  IAmmoSlotState,
-  IComponentDestroyedPayload,
-  ICriticalHitResolvedPayload,
-  IDamageAppliedPayload,
-  IGameEvent,
-  IGameState,
-  IPilotHitPayload,
-  IPSRTriggeredPayload,
-  IUnitDestroyedPayload,
-  IUnitGameState,
-  LockState,
-  MovementType,
-  PSRTrigger,
-} from '@/types/gameplay';
-import {
-  buildCriticalSlotManifest,
-  buildDefaultCriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution';
+import { PSRTrigger } from '@/types/gameplay';
+import { buildDefaultCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import { resolveDamage } from '@/utils/gameplay/damage';
-import { applyEvent } from '@/utils/gameplay/gameState/gameStateReducer';
 
-import type { IWeapon } from '../../ai/types';
-
-import { BotPlayer } from '../../ai/BotPlayer';
-import { SeededRandom } from '../../core/SeededRandom';
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
-import { runAttackPhase } from '../phases/weaponAttack';
-import { applyCritAmmoExplosions } from '../phases/weaponAttackAmmoExplosions';
-import { emitCritEvents } from '../phases/weaponAttackHelpers';
-import { resolveWeaponHit } from '../phases/weaponAttackHitResolution';
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
-import { buildDamageState } from '../SimulationRunnerState';
 // =============================================================================
 // Scripted-roller helpers
 // =============================================================================
@@ -106,7 +62,7 @@ it('Scenario: structure damage with crit roll 8 produces 1 critical hit entry', 
   expect(result.criticalHits[0].slot.destroyed).toBe(true);
 });
 
-it('Scenario: engine critical emits an engine-hit PSR trigger', () => {
+it('Scenario: an engine critical asks for no piloting roll', () => {
   const roller = scriptedRoller([4, 4, 1]);
   const state = buildPrimedDamageState({ location: 'center_torso' });
   const stateWithCtx: IUnitDamageState = {
@@ -125,16 +81,11 @@ it('Scenario: engine critical emits an engine-hit PSR trigger', () => {
     roller,
   );
 
-  expect(criticalEvents).toContainEqual(
-    expect.objectContaining({
-      type: 'psr_triggered',
-      payload: expect.objectContaining({
-        unitId: 'opponent-1',
-        reasonCode: PSRTrigger.EngineHit,
-        triggerSource: PSRTrigger.EngineHit,
-      }),
-    }),
-  );
+  // MegaMek 48fcb2f64 TWGameManager.java:21040-21063 counts the hit, and only
+  // the third one or an explosion does more.
+  expect(criticalEvents?.map(({ type }) => type)).toEqual([
+    'critical_hit_resolved',
+  ]);
 });
 
 it('Scenario: structure damage with crit roll 7 produces 0 critical hits', () => {
@@ -233,6 +184,11 @@ it('VDNI rolls neural feedback on internal structure damage and wounds on 8+', (
   const state: IUnitDamageState = {
     ...buildPrimedDamageState({ location: 'center_torso' }),
     pilotAbilities: ['vdni'],
+    criticalContext: {
+      unitId: 'opponent-1',
+      manifest: buildDefaultCriticalSlotManifest(),
+      componentDamage: DEFAULT_COMPONENT_DAMAGE,
+    },
   };
 
   const { state: after, neuralFeedbackPilotDamage } = resolveDamage(
@@ -291,6 +247,11 @@ it('does not infer VDNI neural feedback for Prototype DNI internal damage', () =
   const state: IUnitDamageState = {
     ...buildPrimedDamageState({ location: 'center_torso' }),
     pilotAbilities: ['proto_dni'],
+    criticalContext: {
+      unitId: 'opponent-1',
+      manifest: buildDefaultCriticalSlotManifest(),
+      componentDamage: DEFAULT_COMPONENT_DAMAGE,
+    },
   };
 
   const { state: after, neuralFeedbackPilotDamage } = resolveDamage(

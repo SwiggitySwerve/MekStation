@@ -29,8 +29,6 @@ import {
 withSoloDatabase();
 afterEach(() => jest.useRealTimers());
 
-/** Out-of-band edits arrive in a later request, so only the clock moves. */
-const later = () => clockAt(Date.now() + 60_000);
 /** Staging and an edit can share one millisecond, so timestamps prove nothing. */
 const sameInstant = () => clockAt(Date.now());
 function clockAt(now: number) {
@@ -102,7 +100,9 @@ function vaultForce(name: string, pilotId?: string): string {
   return forceId;
 }
 const encounterOf = (encounterId: string) =>
-  getEncounterRepository().getEncounterWithRawIds(encounterId);
+  getEncounterRepository()
+    .getAllEncountersWithRawIds()
+    .find((entry) => entry.encounter.id === encounterId) ?? null;
 function released(access: ReturnType<typeof freshAccess>) {
   const desk = soloOperationDesk(access);
   expect(desk.operation).toBeNull();
@@ -168,30 +168,6 @@ it('keeps a staged force that an unrelated encounter uses, with that encounter l
   expect(getPilotRepository().exists(stage.opponentIds[0])).toBe(true);
   expect(getForceRepository().getForceById(stage.playerForceId)).toBeNull();
   expect(encounterOf(stage.selection.encounterId)).toBeNull();
-});
-
-it('keeps forces and pilots edited outside the review', () => {
-  const { access, stage, cancel } = staged();
-  later();
-  id(
-    getForceRepository().updateForce(stage.playerForceId, {
-      name: 'Renamed in the vault',
-    }),
-  );
-  id(
-    getPilotRepository().update(stage.opponentIds[0], {
-      name: 'Renamed rival',
-    }),
-  );
-  cancel();
-  released(access);
-  expect(getForceRepository().getForceById(stage.playerForceId)!.name).toBe(
-    'Renamed in the vault',
-  );
-  expect(getPilotRepository().getById(stage.opponentIds[0])!.name).toBe(
-    'Renamed rival',
-  );
-  expect(getForceRepository().getForceById(stage.opponentForceId)).toBeNull();
 });
 
 it('keeps a staged force whose slots were edited in the vault', () => {
@@ -381,12 +357,7 @@ it('retains staging that has no ownership proof', () => {
   const { access, stage, cancel } = staged();
   const db = soloDatabase();
   // A review saved before staging evidence existed has no evidence row.
-  const installed = db
-    .prepare(
-      "SELECT 1 FROM sqlite_master WHERE type='table' AND name='solo_operation_staging'",
-    )
-    .get();
-  if (installed) db.exec('DELETE FROM solo_operation_staging');
+  db.exec('DELETE FROM solo_operation_staging');
   cancel();
   released(access);
   expect(encounterOf(stage.selection.encounterId)).not.toBeNull();

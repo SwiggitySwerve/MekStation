@@ -19,7 +19,6 @@ import type {
 } from './workingOption';
 
 import { OPTION_META } from '../CampaignOptionGroup';
-import { defaults } from './campaignOptionMeta';
 import { CAMPAIGN_OPTION_SECTIONS } from './campaignOptionSectionList';
 import { withPartLimits } from './partLimits';
 
@@ -36,7 +35,7 @@ export interface ICampaignOptionField {
 
 /** A field with what the Options page needs to filter and reset it. */
 export interface ICampaignOptionState extends ICampaignOptionField {
-  /** What a new campaign has here. */
+  /** What the campaign it is compared with has here. */
   readonly defaultValue: CampaignOptionValue;
   readonly isDefault: boolean;
   readonly about: readonly OptionSubject[];
@@ -108,17 +107,22 @@ export function campaignOptionSections(options: ICampaignOptions): readonly {
   }));
 }
 
-/** Every option with its value, also those that change nothing just now. */
+/**
+ * Every option with its value, also those that change nothing just now, beside
+ * the value in `fresh`, a new campaign's options (`newCampaignOptions`). An
+ * option the campaign never saved has the value the game reads for it.
+ */
 export function allCampaignOptionSections(
   options: ICampaignOptions,
+  fresh: ICampaignOptions,
 ): readonly ICampaignOptionSection[] {
   const current = withPartLimits(options);
-  const fresh = withPartLimits(defaults);
+  const compared = withPartLimits(fresh);
   return CAMPAIGN_OPTION_SECTIONS.map(({ title, options: section }) => ({
     title,
     fields: section.map((option) => {
       const field = fieldOf(current, option);
-      const defaultValue = fieldOf(fresh, option).value;
+      const defaultValue = fieldOf(compared, option).value;
       const need = option.needs?.(current);
       return {
         ...field,
@@ -132,8 +136,13 @@ export function allCampaignOptionSections(
   }));
 }
 
-const allFields = (options: ICampaignOptions): ICampaignOptionState[] =>
-  allCampaignOptionSections(options).flatMap(({ fields }) => [...fields]);
+const allFields = (
+  options: ICampaignOptions,
+  fresh = options,
+): ICampaignOptionState[] =>
+  allCampaignOptionSections(options, fresh).flatMap(({ fields }) => [
+    ...fields,
+  ]);
 
 const workingOption = (id: string): IWorkingOption | undefined =>
   CAMPAIGN_OPTION_SECTIONS.flatMap((section) => section.options).find(
@@ -191,37 +200,31 @@ export function campaignOptionRefusal(
   return undefined;
 }
 
-/**
- * Why these fields cannot be reset together, or undefined when they can. A
- * reset that only names options which change nothing is refused with the
- * first one's sentence.
- */
+/** Why these fields cannot be reset, or undefined when they can. */
 export function campaignOptionResetRefusal(
   options: ICampaignOptions,
   ids: readonly string[],
 ): string | undefined {
-  const fields = allFields(options);
-  const named = ids.filter((id) => id !== PRICE_GROUPS_RESET_ID);
-  const found = named.map((id) => fields.find((one) => one.id === id));
-  if (found.includes(undefined)) return NOT_CHANGEABLE;
-  return named.length === ids.length && found.every((one) => one?.unavailable)
-    ? found[0]?.unavailable
-    : undefined;
+  const known = new Set(allFields(options).map(({ id }) => id));
+  return ids.every((id) => id === PRICE_GROUPS_RESET_ID || known.has(id))
+    ? undefined
+    : NOT_CHANGEABLE;
 }
 
 /**
- * The options with the listed fields as a new campaign has them; fields
- * already so are not written. `PRICE_GROUPS_RESET_ID` removes every group
- * price.
+ * The options with the listed fields as in `fresh`, a new campaign's options;
+ * fields already so are not written. `PRICE_GROUPS_RESET_ID` removes every
+ * group price.
  */
 export function campaignOptionsReset(
   options: ICampaignOptions,
   ids: readonly string[],
+  fresh: ICampaignOptions,
 ): ICampaignOptions {
   const start = ids.includes(PRICE_GROUPS_RESET_ID)
     ? { ...options, priceGroups: undefined }
     : options;
-  return allFields(start)
+  return allFields(start, fresh)
     .filter((field) => !field.isDefault && ids.includes(field.id))
     .reduce(
       (next, { id, defaultValue }) =>

@@ -96,6 +96,8 @@ npm run fetch:assets   # Download record sheet assets
 npm run dev            # Start at http://localhost:3600
 ```
 
+To play a built copy, run `npm run build` once after each update and then `npm start`. Both ways keep your campaigns in `data/` and your battle replays in `simulation-reports/`. Back up those two folders. If a build finds saves of an older version and `data/` already holds some, it puts them into `data/from-build-<date>/` and prints how to open them.
+
 > **Note**: The `fetch:assets` command downloads record sheet templates and armor pips from the MegaMek mm-data repository via jsDelivr CDN. These assets are required for PDF export and record sheet rendering. See [Asset Management](#asset-management) below for details.
 
 ### Desktop Build

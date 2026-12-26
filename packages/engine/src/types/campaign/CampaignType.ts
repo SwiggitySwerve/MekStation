@@ -7,9 +7,7 @@
  * @module campaign/CampaignType
  */
 
-// =============================================================================
 // Campaign Type Enum
-// =============================================================================
 
 export enum CampaignType {
   MERCENARY = 'mercenary',
@@ -19,9 +17,7 @@ export enum CampaignType {
   COMSTAR = 'comstar',
 }
 
-// =============================================================================
 // Display Names & Descriptions
-// =============================================================================
 
 export const CAMPAIGN_TYPE_DISPLAY: Record<CampaignType, string> = {
   [CampaignType.MERCENARY]: 'Mercenary Company',
@@ -44,9 +40,9 @@ export const CAMPAIGN_TYPE_DESCRIPTIONS: Record<CampaignType, string> = {
     'Operate as ComStar or WoB. HPG access, unique equipment, information warfare.',
 };
 
-// =============================================================================
-// Type Guard
-// =============================================================================
+/** Whether forces of this type serve a House or Clan the campaign can name. */
+export const servesFaction = (type: CampaignType): boolean =>
+  type === CampaignType.HOUSE_COMMAND || type === CampaignType.CLAN;
 
 /**
  * Type guard to check if a value is a valid CampaignType.

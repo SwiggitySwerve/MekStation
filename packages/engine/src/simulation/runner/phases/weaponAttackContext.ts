@@ -6,29 +6,23 @@ import {
   type IGameState,
   RangeBracket,
 } from '@/types/gameplay';
+import { applyDestroyedArtemisFcsToWeapons } from '@/utils/gameplay/fireControlLoss';
 import { canFireInSameHex } from '@/utils/gameplay/infantry/ranged';
+import { clearingTakesAttacks } from '@/utils/gameplay/movement/jamClearingMove';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { IWeapon } from '../../ai/types';
+import type { toAIUnitState } from '../SimulationRunnerSupport';
 import type { getSelectedFiringMode } from './weaponAttackFiringModes';
 
-import {
-  applyDestroyedArtemisFcsToWeapons,
-  type toAIUnitState,
-} from '../SimulationRunnerSupport';
 import { createGameEvent } from './utils';
-
-export {
-  selectPrimaryWeaponAttackTargetId,
-  buildSecondaryTargetState,
-} from '@/utils/gameplay/attackTargets';
 
 export function isInactiveWeaponPhaseUnit(
   unit: IGameState['units'][string] | undefined,
 ): boolean {
   return (
-    !unit || unit.clearingJams === true || !getUnitOperability(unit).canAct
+    !unit || clearingTakesAttacks(unit) || !getUnitOperability(unit).canAct
   );
 }
 

@@ -1,8 +1,7 @@
 /**
  * Host-side intent router.
  *
- * Wave 4 multiplayer foundation B (`add-p2p-game-session-sync` § 5.3 +
- * § 7.2): the host listens for guest-authored intents on the peer
+ * The host listens for guest-authored intents on the peer
  * channel, translates each one via `intentTranslation`, and
  * either:
  *   1. Appends the events through the host's engine (which broadcasts
@@ -11,7 +10,7 @@
  *   3. Broadcasts a structured `peer-rejected` envelope back to the
  *      guest so its UI can surface a toast.
  *
- * § 7.2: when the guest is currently `PeerPending` (their awareness
+ * When the guest is currently `PeerPending` (their awareness
  * dropped — see `gameSessionRoles.deriveLocalMatchStatusFromAwareness`),
  * the router buffers incoming intents instead of applying them. The
  * host will drain the buffer on reconnect (the channel re-delivers
@@ -19,8 +18,13 @@
  * the buffer drain helper exposes the queued intents so a UI banner
  * can show "1 pending action will run on reconnect".
  *
- * Pure module — no React, no global stores. Wiring is done by the
- * page-level hook.
+ * Pure module — no React, no global stores.
+ *
+ * Switched off, and kept on purpose: the owner decided on 23/24 December 2026
+ * to keep play between two browsers without a server for now. That is this
+ * folder, `src/lib/p2p`, and the reconnect channel of `ServerMatchHost`
+ * (`bindReconnectChannel`, `handleReconnectRequest`). Do not report them as
+ * unused.
  */
 
 import type {
@@ -83,6 +87,8 @@ export interface IHostIntentRouterAdapter {
   ) => void;
   /** Apply a host-owned voluntary prone action. */
   readonly goProne: (unitId: string) => void;
+  /** Apply a host-owned Climb or Descend order. */
+  readonly changeAltitude: (unitId: string, direction: 'up' | 'down') => void;
   /** Apply a host-owned MASC/Supercharger activation. */
   readonly activateMovementEnhancement: (
     unitId: string,
@@ -166,42 +172,28 @@ export function createHostIntentRouter(
       switch (translation.command.kind) {
         case 'concede':
           adapter.concede(translation.command.side);
-          return {
-            outcome: 'applied',
-            events: [],
-            command: translation.command,
-          };
+          break;
         case 'advancePhase':
           adapter.advancePhase(translation.command.phase);
-          return {
-            outcome: 'applied',
-            events: [],
-            command: translation.command,
-          };
+          break;
         case 'stand':
           adapter.stand(translation.command.unitId);
-          return {
-            outcome: 'applied',
-            events: [],
-            command: translation.command,
-          };
+          break;
         case 'goProne':
           adapter.goProne(translation.command.unitId);
-          return {
-            outcome: 'applied',
-            events: [],
-            command: translation.command,
-          };
+          break;
+        case 'changeAltitude':
+          adapter.changeAltitude(
+            translation.command.unitId,
+            translation.command.direction,
+          );
+          break;
         case 'activateMovementEnhancement':
           adapter.activateMovementEnhancement(
             translation.command.unitId,
             translation.command.enhancement,
           );
-          return {
-            outcome: 'applied',
-            events: [],
-            command: translation.command,
-          };
+          break;
         case 'applyMovement': {
           if (!adapter.applyMovement) {
             const detail = 'Host movement command authority is unavailable';
@@ -216,13 +208,14 @@ export function createHostIntentRouter(
             };
           }
           adapter.applyMovement(translation.command);
-          return {
-            outcome: 'applied',
-            events: [],
-            command: translation.command,
-          };
+          break;
         }
       }
+      return {
+        outcome: 'applied',
+        events: [],
+        command: translation.command,
+      };
     }
     adapter.broadcastRejection({
       reason: translation.reason,
@@ -235,35 +228,26 @@ export function createHostIntentRouter(
     };
   };
 
+  /** Translates `intent` against the current session and applies the result. */
+  const applyNow = (intent: IGameIntent): HostIntentRouterResult =>
+    tryApply(
+      translateIntentToEvents(
+        intent,
+        adapter.getSession(),
+        adapter.getTranslationAuthority?.(),
+      ),
+    );
+
   const handleIntent = (intent: IGameIntent): HostIntentRouterResult => {
     if (adapter.isGuestPending?.()) {
       buffer.push(intent);
       return { outcome: 'buffered' };
     }
-    const session = adapter.getSession();
-    const translation = translateIntentToEvents(
-      intent,
-      session,
-      adapter.getTranslationAuthority?.(),
-    );
-    return tryApply(translation);
+    return applyNow(intent);
   };
 
-  const flushBuffered = (): HostIntentRouterResult[] => {
-    if (buffer.length === 0) return [];
-    const drained = buffer.splice(0, buffer.length);
-    const results: HostIntentRouterResult[] = [];
-    for (const intent of drained) {
-      const session = adapter.getSession();
-      const translation = translateIntentToEvents(
-        intent,
-        session,
-        adapter.getTranslationAuthority?.(),
-      );
-      results.push(tryApply(translation));
-    }
-    return results;
-  };
+  const flushBuffered = (): HostIntentRouterResult[] =>
+    buffer.splice(0, buffer.length).map(applyNow);
 
   const getBufferState = (): IHostIntentBufferState => ({
     pending: buffer.slice(),

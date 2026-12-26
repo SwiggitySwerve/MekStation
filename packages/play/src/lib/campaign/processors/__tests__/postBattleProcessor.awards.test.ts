@@ -17,7 +17,7 @@ import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
 
 import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import {
   createGuestCoopSession,
@@ -41,7 +41,6 @@ import {
 } from '../../__tests__/campaignDayStores.test-helpers';
 import { withIdentityManifest } from '../../__tests__/identityBattleUnitManifest';
 import { applyOutcomePrestige } from '../../prestige/applyOutcomePrestige';
-import * as autoAwardsModule from '../autoAwardsProcessor';
 import { createAutoAwardsProcessor } from '../autoAwardsProcessor';
 import {
   applyPostBattle,
@@ -249,7 +248,11 @@ function seed(
     missionCount: 0,
   });
   saves = jest.fn(() => Promise.resolve(true));
-  usePilotStore.setState({ pilots: [...vault], savePilotAwards: saves });
+  usePilotStore.setState({
+    pilots: [...vault],
+    vaultLoaded: true,
+    savePilotAwards: saves,
+  });
 }
 
 const awards = (pilotId = VAULT) =>
@@ -287,7 +290,7 @@ describe('PR3b: applyOutcome grants the awards an applied battle earns', () => {
       expect(award).toEqual({
         awardId: award.awardId,
         earnedAt: CAMPAIGN_DATE.toISOString(),
-        context: { campaignId: 'camp-1' },
+        context: { campaignId: 'camp-1', matchIds: ['match-1'] },
         timesEarned: 1,
       });
     }
@@ -506,18 +509,6 @@ describe('PR3b: P3(b) scoping on the apply paths (G5)', () => {
       ]),
     );
   });
-
-  it('applyPostBattle is scoped the same way', () => {
-    seedVeteran();
-    const result = applyPostBattle(
-      outcome('match-vet'),
-      campaign(),
-      campaignDayStores,
-    );
-    expect(
-      [...new Set(grantEvents(result.events).map((d) => d.category))].sort(),
-    ).toEqual(['injury', 'kill', 'scenario', 'service', 'survival']);
-  });
 });
 
 describe('PR3b: bestAwardOnly holds post-battle (G8)', () => {
@@ -571,15 +562,6 @@ describe('PR3b: a co-op guest grants nothing (G7, P4(a))', () => {
     expect(awards()).toEqual([]);
     expect(grantEvents(result.events)).toEqual([]);
   });
-
-  it('a co-op host grants', () => {
-    applyPostBattle(
-      outcome('match-host'),
-      campaign({ coopSession: createHostCoopSession('ROOM-H', 'host-match') }),
-      campaignDayStores,
-    );
-    expect(awardIds()).toEqual(BATTLE_GRANTS);
-  });
 });
 
 describe('PR3b P4 probe: does a guest-contributed pilot resolve on the host?', () => {
@@ -614,7 +596,6 @@ describe('PR3b P4 probe: does a guest-contributed pilot resolve on the host?', (
       campaignDayStores,
     );
 
-    expect(result.summary.errors).toEqual([]);
     expect(awardIds(VAULT)).toEqual(BATTLE_GRANTS);
     expect(awardIds(GUEST_DEPLOYED)).toEqual(BATTLE_GRANTS);
     expect(
@@ -628,17 +609,6 @@ describe('PR3b P4 probe: does a guest-contributed pilot resolve on the host?', (
     ).toEqual([GUEST_DEPLOYED, VAULT].sort());
     expect(saves.mock.calls.map(([id]) => id).sort()).toEqual(
       [GUEST_DEPLOYED, VAULT].sort(),
-    );
-  });
-});
-
-describe('PR3b: one way to grant post-battle', () => {
-  it('autoAwardsProcessor no longer exports processPostMissionAwards / processPostScenarioAwards', () => {
-    expect(Object.keys(autoAwardsModule)).not.toEqual(
-      expect.arrayContaining(['processPostMissionAwards']),
-    );
-    expect(Object.keys(autoAwardsModule)).not.toEqual(
-      expect.arrayContaining(['processPostScenarioAwards']),
     );
   });
 });

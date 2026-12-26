@@ -312,7 +312,7 @@ describe('Other ranged abilities', () => {
   });
 
   it('Shaky Stick protects an airborne target', () => {
-    const shot = { target: FIGHTER };
+    const shot = { target: FIGHTER, distance: 1 };
     expect(change({ abilities: ['shaky_stick'] }, shot, 'targetPilot')).toBe(1);
   });
 
@@ -402,7 +402,8 @@ describe('Implants', () => {
 
   // AbstractAttackAction.java:137.
   it('Enhanced Imaging sees in the dark', () => {
-    expect(change(ei, { ...far, setting: night })).toBe(-4);
+    // The target's searchlight leaves 1 of pitch black's 4 to take off.
+    expect(change(ei, { ...far, setting: night })).toBe(-1);
     expect(change(ei, far)).toBe(0);
   });
 

@@ -1,29 +1,17 @@
 import * as H from './useCommandPreview.test-helpers';
 
 const {
-  CoverLevel,
   GamePhase,
-  MovementType,
   RangeBracket,
   buildCommandPreview,
-  buildMovementCommands,
-  buildPhysicalAttackCommands,
-  buildWeaponAttackCommands,
   charge,
   fire,
   makeCombatInfo,
   makeCtx,
   makePhysicalOption,
-  makeWeapon,
   punch,
-  walk,
 } = H;
 
-type ICombatRangeHex = H.ICombatRangeHex;
-type IMovementRangeHex = H.IMovementRangeHex;
-type IPhysicalAttackOption = H.IPhysicalAttackOption;
-type ITacticalCommandContext = H.ITacticalCommandContext;
-type IWeaponStatus = H.IWeaponStatus;
 type PhysicalAttackInvalidReason = H.PhysicalAttackInvalidReason;
 type PhysicalAttackType = H.PhysicalAttackType;
 describe('buildCommandPreview', () => {
@@ -33,7 +21,6 @@ describe('buildCommandPreview', () => {
       makeCtx({ phase: GamePhase.WeaponAttack, targetUnitId: 'enemy-x' }),
       {
         hitChance: 10,
-        weaponRangeBand: 'long',
         combatInfo: makeCombatInfo({
           rangeBracket: RangeBracket.Medium,
           toHitNumber: 8,
@@ -59,22 +46,6 @@ describe('buildCommandPreview', () => {
           availableWeaponDamage: 10,
           expectedDamage: 7.25,
         }),
-        weaponStatuses: [
-          makeWeapon({ heat: 12 }),
-          makeWeapon({
-            id: 'ac-5',
-            name: 'AC/5',
-            heat: 8,
-            damage: '5',
-            ammoRemaining: 20,
-          }),
-          makeWeapon({
-            id: 'out-of-arc-ppc',
-            name: 'PPC',
-            heat: 10,
-            damage: 10,
-          }),
-        ],
       },
     );
 
@@ -109,7 +80,6 @@ describe('buildCommandPreview', () => {
           weaponIdsAvailable: ['medium-laser'],
           availableWeaponHeat: 3,
         }),
-        weaponStatuses: [makeWeapon()],
       },
     );
 

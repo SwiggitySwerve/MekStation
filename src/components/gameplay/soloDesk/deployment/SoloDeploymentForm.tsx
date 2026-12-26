@@ -2,37 +2,53 @@
  * Proposal form for a new solo operation. It collects identifiers and map
  * settings within the shared battle limits; the server decides the rest.
  */
-import { useId, useState, type FormEvent, type ReactElement } from 'react';
+import {
+  useId,
+  useMemo,
+  useState,
+  type FormEvent,
+  type ReactElement,
+} from 'react';
 
-import type {
-  ISoloOperationDesk,
-  ISoloRosterUnit,
-} from '@/types/campaign/SoloOperations';
+import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
-import { Button, Checkbox, Input, Select } from '@/components/ui';
+import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
+import { Badge, Button, Input, Select } from '@/components/ui';
+import { Disclosure } from '@/components/ui/Disclosure';
+import { planetWords } from '@/lib/campaign/contracts/contractPlanet';
+import { harmfulAir } from '@/lib/campaign/readiness/airReadiness';
+import { useAirRefusals } from '@/lib/campaign/readiness/useAirRefusals';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
-import { TerrainPreset } from '@/types/encounter';
+import { CUSTOM_OBJECTIVE_MAX_LENGTH, TerrainPreset } from '@/types/encounter';
 import {
   MINEFIELD_HELP,
   MINEFIELD_OPTIONS,
 } from '@/utils/gameplay/minefields/minefieldSetting';
 
-import { variantSuffix } from '../roster/soloRosterModel';
 import {
+  conditionsTitle,
+  CUSTOM_OBJECTIVE,
   defaultSelection,
   forceUnits,
+  lacksObjective,
   MATCHED_OPPONENT_LABEL,
+  OBJECTIVE_OPTIONS,
+  objectiveSummary,
   pilotNameFor,
   prepareInput,
   radiusError,
-  READINESS_LABEL,
   selectionError,
   SOLO_DEPLOYMENT_DEFAULTS,
   TERRAIN_LABEL,
   turnLimitError,
+  unusualPlanet,
+  withAirRefusals,
+  ORDINARY_PLANET,
+  type ISoloDeploymentDraft,
   type SoloPrepareInput,
 } from './soloDeploymentModel';
 import { OfferTerms } from './SoloDeploymentSections';
+import { UnitChoice } from './UnitChoice';
 
 export interface ISoloDeploymentFormProps {
   readonly desk: ISoloOperationDesk;
@@ -58,63 +74,6 @@ const opponentOptions = [
   })),
 ];
 
-function UnitChoice({
-  unit,
-  pilotName,
-  checked,
-  onToggle,
-}: {
-  readonly unit: ISoloRosterUnit;
-  readonly pilotName: string;
-  readonly checked: boolean;
-  readonly onToggle: () => void;
-}): ReactElement {
-  const reasonsId = useId();
-  const { unitId, unitName, chassisVariant } = unit.unit;
-  const variant = variantSuffix(unitName, chassisVariant);
-  return (
-    <li>
-      <Checkbox
-        className="border-border-theme-subtle hover:border-border-theme flex min-h-[44px] flex-col justify-center rounded-lg border px-3 py-1"
-        checked={checked}
-        disabled={unit.status === 'blocked'}
-        onChange={onToggle}
-        aria-describedby={unit.reasons.length ? reasonsId : undefined}
-        data-testid={`solo-deploy-unit-${unitId}`}
-        label={
-          <span className="flex flex-wrap gap-x-3">
-            <span className="font-medium">
-              {variant ? `${unitName} ${variant}` : unitName}
-            </span>
-            <span className="sr-only">, </span>
-            <span className="text-text-theme-secondary">{pilotName}</span>
-            <span className="sr-only">, </span>
-            <span className="text-text-theme-muted">
-              {READINESS_LABEL[unit.status]}
-            </span>
-          </span>
-        }
-      />
-      {unit.reasons.length > 0 && (
-        <ul id={reasonsId} className="mt-1 ml-10 space-y-0.5 text-xs">
-          {unit.reasons.map((reason) => (
-            <li
-              key={reason.code}
-              className={
-                reason.severity === 'blocker'
-                  ? 'text-red-400'
-                  : 'text-text-theme-secondary'
-              }
-            >
-              {`${reason.severity === 'blocker' ? 'Blocker' : 'Note'}: ${reason.message}`}
-            </li>
-          ))}
-        </ul>
-      )}
-    </li>
-  );
-}
-
 export function SoloDeploymentForm({
   desk,
   busy,
@@ -127,9 +86,8 @@ export function SoloDeploymentForm({
     desk.forces.find((force) => force.unitIds.length > 0) ?? desk.forces[0];
   const [offerId, setOfferId] = useState(desk.offers[0]?.id ?? '');
   const [forceId, setForceId] = useState(firstForce?.id ?? '');
-  const [rosterUnitIds, setRosterUnitIds] = useState<readonly string[]>(() =>
-    defaultSelection(forceUnits(desk, firstForce?.id ?? '')),
-  );
+  // Until the player picks, the first unit that can go there.
+  const [pickedUnitIds, setPickedUnitIds] = useState<readonly string[]>();
   const [terrain, setTerrain] = useState<TerrainPreset>(
     SOLO_DEPLOYMENT_DEFAULTS.terrain,
   );
@@ -139,13 +97,27 @@ export function SoloDeploymentForm({
   );
   const [opponentRef, setOpponentRef] = useState('');
   const [minefields, setMinefields] = useState('');
+  const [objective, setObjective] = useState('');
+  const [customObjective, setCustomObjective] = useState('');
+  const [ownConditions, setOwnConditions] = useState<
+    NonNullable<ISoloDeploymentDraft['conditions']>
+  >({});
 
   const offer = desk.offers.find((item) => item.id === offerId);
-  const candidates = forceUnits(desk, forceId);
+  const planet = offer?.planet;
+  const conditions = { ...ownConditions, ...unusualPlanet(planet) };
+  const rosterUnits = useMemo(
+    () => desk.units.map(({ unit }) => unit),
+    [desk.units],
+  );
+  const airRefusals = useAirRefusals(rosterUnits, harmfulAir(planet));
+  const candidates = withAirRefusals(forceUnits(desk, forceId), airRefusals);
+  const chosenUnitIds = pickedUnitIds ?? defaultSelection(candidates);
+  const rosterUnitIds = chosenUnitIds.filter((id) => !airRefusals?.has(id));
   const radiusMessage = radiusError(radius);
   const turnMessage = turnLimitError(turnLimit);
   const selectionMessage = selectionError(rosterUnitIds.length, radius);
-  const input = prepareInput({
+  const draft = prepareInput({
     offerId,
     forceId,
     rosterUnitIds,
@@ -154,7 +126,11 @@ export function SoloDeploymentForm({
     turnLimit,
     opponentRef,
     minefields,
+    objective,
+    customObjective,
+    conditions,
   });
+  const input = airRefusals ? draft : undefined;
 
   // Why the proposal cannot be reviewed. The unit messages are already on the
   // page; only a cause named nowhere near the button gets its own line.
@@ -163,7 +139,11 @@ export function SoloDeploymentForm({
       ? 'Choose a contract and a force.'
       : radiusMessage || turnMessage
         ? `Correct the ${radiusMessage ? 'map radius' : 'turn limit'} above.`
-        : undefined;
+        : lacksObjective({ objective, customObjective })
+          ? 'Describe the custom objective above.'
+          : airRefusals
+            ? undefined
+            : 'Checking who can fight in the air there.';
   const reasonId = blocker
     ? blockerId
     : selectionMessage
@@ -181,16 +161,16 @@ export function SoloDeploymentForm({
 
   function chooseForce(next: string): void {
     setForceId(next);
-    setRosterUnitIds(defaultSelection(forceUnits(desk, next)));
+    setPickedUnitIds(undefined);
   }
 
   function toggle(unitId: string): void {
-    setRosterUnitIds((current) =>
-      current.includes(unitId)
-        ? current.filter((id) => id !== unitId)
+    setPickedUnitIds(
+      chosenUnitIds.includes(unitId)
+        ? chosenUnitIds.filter((id) => id !== unitId)
         : candidates
             .map((unit) => unit.unit.unitId)
-            .filter((id) => id === unitId || current.includes(id)),
+            .filter((id) => id === unitId || chosenUnitIds.includes(id)),
     );
   }
 
@@ -222,19 +202,35 @@ export function SoloDeploymentForm({
                     onChange={() => setOfferId(item.id)}
                   />
                   <span className="text-sm">
-                    <span className="text-text-theme-primary block font-medium">
+                    <span className="text-text-theme-primary flex flex-wrap items-center gap-x-2 font-medium">
                       {item.name}
+                      {item.followUp && (
+                        <Badge variant="cyan" size="sm">
+                          Follow-Up
+                        </Badge>
+                      )}
                     </span>
                     <span className="text-text-theme-secondary block">
                       {`${item.employer} vs ${item.target}, ${item.system}`}
                     </span>
+                    {item.planet && (
+                      <span className="text-text-theme-secondary block">
+                        {planetWords(item.planet)}
+                      </span>
+                    )}
                   </span>
                 </label>
               </li>
             ))}
           </ul>
         </fieldset>
-        {offer && <OfferTerms offer={offer} chosen />}
+        {offer && (
+          <OfferTerms
+            // Fighters help only the enemy the server matches.
+            offer={opponentRef ? { ...offer, airSupport: false } : offer}
+            chosen
+          />
+        )}
       </div>
 
       <div>
@@ -283,6 +279,23 @@ export function SoloDeploymentForm({
         </fieldset>
       </div>
 
+      <Select
+        label="Objective"
+        description={objectiveSummary(objective)}
+        value={objective}
+        onChange={(event) => setObjective(event.target.value)}
+        options={OBJECTIVE_OPTIONS}
+      />
+      {objective === CUSTOM_OBJECTIVE && (
+        <Input
+          label="Objective Description"
+          required
+          maxLength={CUSTOM_OBJECTIVE_MAX_LENGTH}
+          value={customObjective}
+          onChange={(event) => setCustomObjective(event.target.value)}
+        />
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2">
         <Select
           label="Terrain"
@@ -326,6 +339,21 @@ export function SoloDeploymentForm({
           error={turnMessage ?? undefined}
         />
       </div>
+
+      <Disclosure title={conditionsTitle(conditions)}>
+        <BattleConditionsControls
+          conditions={conditions}
+          planet={planetWords(planet ?? ORDINARY_PLANET)}
+          onChange={({
+            gravity: _gravity,
+            atmosphere: _atmosphere,
+            taint: _taint,
+            taintKind: _taintKind,
+            temperature: _temperature,
+            ...own
+          }) => setOwnConditions(own)}
+        />
+      </Disclosure>
 
       <div className="flex flex-wrap items-center gap-3">
         <Button

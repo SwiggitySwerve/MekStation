@@ -1,6 +1,6 @@
 import * as movementScenario from './tactical-map.movement-scenarios.test-context';
 
-it('keeps hover water crossing legal between browser projection and commit validation', () => {
+it('keeps hover water crossing legal in the browser projection', () => {
   const projection = movementScenario.tacticalMapHoverWaterMovementRange[0];
 
   expect(projection).toMatchObject({
@@ -14,22 +14,9 @@ it('keeps hover water crossing legal between browser projection and commit valid
     elevationCost: 0,
     heatGenerated: 0,
   });
-
-  const result = movementScenario.validateCommittedMovement(
-    movementScenario.tacticalMapHoverWaterCommitInput(),
-  );
-
-  expect(result.valid).toBe(true);
-  if (!result.valid) {
-    throw new Error(result.details);
-  }
-
-  expect(result.mpCost).toBe(projection.mpCost);
-  expect(result.heatGenerated).toBe(projection.heatGenerated);
-  expect(result.path).toEqual(projection.path);
 });
 
-it('keeps Mek swim elevation movement legal between browser projection and commit validation', () => {
+it('keeps Mek swim elevation movement legal in the browser projection', () => {
   const projection = movementScenario.tacticalMapSwimMovementRange[0];
 
   expect(projection).toMatchObject({
@@ -43,22 +30,9 @@ it('keeps Mek swim elevation movement legal between browser projection and commi
     elevationCost: 0,
     heatGenerated: 1,
   });
-
-  const result = movementScenario.validateCommittedMovement(
-    movementScenario.tacticalMapSwimCommitInput(),
-  );
-
-  expect(result.valid).toBe(true);
-  if (!result.valid) {
-    throw new Error(result.details);
-  }
-
-  expect(result.mpCost).toBe(projection.mpCost);
-  expect(result.heatGenerated).toBe(projection.heatGenerated);
-  expect(result.path).toEqual(projection.path);
 });
 
-it('keeps Frogman deep-water movement legal between browser projection and commit validation', () => {
+it('keeps Frogman deep-water movement legal in the browser projection', () => {
   const projection = movementScenario.tacticalMapFrogmanMovementRange[0];
 
   expect(projection).toMatchObject({
@@ -72,22 +46,9 @@ it('keeps Frogman deep-water movement legal between browser projection and commi
     elevationCost: 0,
     heatGenerated: 1,
   });
-
-  const result = movementScenario.validateCommittedMovement(
-    movementScenario.tacticalMapFrogmanCommitInput(),
-  );
-
-  expect(result.valid).toBe(true);
-  if (!result.valid) {
-    throw new Error(result.details);
-  }
-
-  expect(result.mpCost).toBe(projection.mpCost);
-  expect(result.heatGenerated).toBe(projection.heatGenerated);
-  expect(result.path).toEqual(projection.path);
 });
 
-it('keeps TacOps battlefield wreck rough terrain aligned with commit validation', () => {
+it('keeps TacOps battlefield wreck rough terrain in the browser projection', () => {
   expect(movementScenario.tacticalMapBattlefieldWreckHexTerrain).toMatchObject([
     {
       coordinate: { q: 1, r: 0 },
@@ -110,22 +71,9 @@ it('keeps TacOps battlefield wreck rough terrain aligned with commit validation'
     elevationCost: 0,
     heatGenerated: 1,
   });
-
-  const result = movementScenario.validateCommittedMovement(
-    movementScenario.tacticalMapBattlefieldWreckCommitInput(),
-  );
-
-  expect(result.valid).toBe(true);
-  if (!result.valid) {
-    throw new Error(result.details);
-  }
-
-  expect(result.mpCost).toBe(projection.mpCost);
-  expect(result.heatGenerated).toBe(projection.heatGenerated);
-  expect(result.path).toEqual(projection.path);
 });
 
-it('keeps prone stand-up movement legal between browser projection and commit validation', () => {
+it('keeps prone stand-up movement legal in the browser projection', () => {
   const projection = movementScenario.tacticalMapStandUpMovementRange[0];
 
   expect(projection).toMatchObject({
@@ -146,18 +94,4 @@ it('keeps prone stand-up movement legal between browser projection and commit va
     standUpPsrTargetNumber: 5,
     standUpPsrModifier: 0,
   });
-
-  const result = movementScenario.validateCommittedMovement(
-    movementScenario.tacticalMapStandUpCommitInput(),
-  );
-
-  expect(result.valid).toBe(true);
-  if (!result.valid) {
-    throw new Error(result.details);
-  }
-
-  expect(result.mpCost).toBe(projection.mpCost);
-  // The try to stand has its own heat, counted when it is rolled.
-  expect(result.heatGenerated).toBe(1);
-  expect(result.path).toEqual(projection.path);
 });

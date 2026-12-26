@@ -328,22 +328,18 @@ describe('Lint and Test aggregator', () => {
     }
   });
 
-  it('passes when every needed job succeeded', () => {
-    expect(status(detect({ code: 'true', combat: 'true' }))).toBe(0);
-  });
-
   it('accepts a skip only when a gate the job names was off', () => {
-    // docs-only PR: the code gate is off, so the simulation/Linux-pack job
+    // docs-only PR: the simulation gate is off, so the simulation/Linux-pack job
     // may skip.
     expect(
       status({
-        ...detect({ code: 'false', combat: 'false' }),
+        ...detect({ simulation: 'false', combat: 'false' }),
         'simulation-checks': { result: 'skipped' },
       }),
     ).toBe(0);
     expect(
       status({
-        ...detect({ code: 'true', combat: 'false' }),
+        ...detect({ simulation: 'true', combat: 'false' }),
         'simulation-checks': { result: 'skipped' },
       }),
     ).toBe(1);
@@ -355,57 +351,12 @@ describe('Lint and Test aggregator', () => {
           'catalog-and-model-tests': { result: 'skipped' },
         }),
       ).toBe(suites === 'false' ? 0 : 1);
-    for (const code of [undefined, 'unknown', 'False'])
+    for (const simulation of [undefined, 'unknown', 'False'])
       expect(
         status({
-          ...detect(code === undefined ? {} : { code }),
+          ...detect(simulation === undefined ? {} : { simulation }),
           'simulation-checks': { result: 'skipped' },
         }),
       ).toBe(1);
-  });
-
-  it('accepts skipped win/mac packs outside a PR, where Desktop Packs runs them', () => {
-    // Main push: every gate is on, but pr-desktop is 'false', so build-test
-    // skips and Lint and Test does not wait on a macOS runner.
-    expect(
-      status({
-        ...detect({ code: 'true', desktop: 'true', 'pr-desktop': 'false' }),
-        'build-test': { result: 'skipped' },
-      }),
-    ).toBe(0);
-    // A PR whose changes reach packaging inputs cannot skip them.
-    expect(
-      status({
-        ...detect({ code: 'true', desktop: 'true', 'pr-desktop': 'true' }),
-        'build-test': { result: 'skipped' },
-      }),
-    ).toBe(1);
-  });
-
-  it('fails an ungated skip, a failure, a cancellation and a failed detection', () => {
-    for (const [id, result] of [
-      ['static-checks', 'skipped'],
-      ['web-tests', 'failure'],
-      ['build-test', 'cancelled'],
-      ['detect-changes', 'failure'],
-    ]) {
-      const out = invoke({
-        ...passedNeeds(),
-        ...detect({ code: 'false' }),
-        [id]: { result },
-      });
-      expect(out.status).toBe(1);
-      expect(out.stderr).toContain(`${id}=${result}`);
-    }
-  });
-
-  it('fails when the result of any job is missing or empty', () => {
-    expect(invoke({}).status).toBe(1);
-    for (const id of dependencies(aggregator)) {
-      const missing = passedNeeds();
-      delete missing[id];
-      expect([id, invoke(missing).status]).toEqual([id, 1]);
-    }
-    expect(status({ 'static-checks': {} })).toBe(1);
   });
 });

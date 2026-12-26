@@ -1213,6 +1213,8 @@ describe('SimulationRunner weapon attack legality (A1 / A2 / A6e / A8a)', () => 
 
     it('enforces underwater and torpedo rules with zero side effects on rejection', () => {
       const torpedo = makeTorpedo('srt-4-0');
+      /** The same launcher where the unit stands in the water. */
+      const inWater = makeTorpedo('srt-4-0', { underWater: 'fires' });
       const laser = makeMediumLaser('medium-laser-0');
       const srtBin = makeAmmoBin('srt-4', 10);
 
@@ -1258,7 +1260,7 @@ describe('SimulationRunner weapon attack legality (A1 / A2 / A6e / A8a)', () => 
         state: makeState({ p1: attacker, e1: target }),
         grid: brokenWaterGrid,
         weaponsByUnit: new Map([
-          ['p1', [torpedo]],
+          ['p1', [inWater]],
           ['e1', []],
         ]),
         plans: { p1: { targetId: 'e1', weapons: ['srt-4-0'] } },
@@ -1272,7 +1274,33 @@ describe('SimulationRunner weapon attack legality (A1 / A2 / A6e / A8a)', () => 
       ]);
       expect(brokenPathRun.random.rollsConsumed).toBe(0);
 
-      // 3. Full depth-2 underwater channel: torpedo FIRES, non-torpedo laser is rejected!
+      // 2b. The same water all the way, with the target on the ice over it.
+      const onIce = runScenario({
+        state: makeState({ p1: attacker, e1: target }),
+        grid: makeGrid({
+          '0,0': { terrain: 'water:1' },
+          '0,-1': { terrain: 'water:1' },
+          '0,-2': {
+            terrain: JSON.stringify([
+              { type: TerrainType.Water, level: 1 },
+              { type: TerrainType.Ice, level: 1 },
+            ]),
+          },
+        }),
+        weaponsByUnit: new Map([
+          ['p1', [inWater]],
+          ['e1', []],
+        ]),
+        plans: { p1: { targetId: 'e1', weapons: ['srt-4-0'] } },
+      });
+      expect(invalidPayloads(onIce.events)).toEqual([
+        expect.objectContaining({
+          weaponId: 'srt-4-0',
+          details: 'Weapon underwater, but not target.',
+        }),
+      ]);
+
+      // 3. Full depth-2 underwater channel: torpedo FIRES, a laser above the water is rejected!
       const underwaterGrid = makeGrid({
         '0,0': { terrain: 'water:2' },
         '0,-1': { terrain: 'water:2' },
@@ -1282,7 +1310,7 @@ describe('SimulationRunner weapon attack legality (A1 / A2 / A6e / A8a)', () => 
         state: makeState({ p1: attacker, e1: target }),
         grid: underwaterGrid,
         weaponsByUnit: new Map([
-          ['p1', [torpedo, laser]],
+          ['p1', [inWater, laser]],
           ['e1', []],
         ]),
         plans: {
@@ -1337,78 +1365,6 @@ describe('SimulationRunner weapon attack legality (A1 / A2 / A6e / A8a)', () => 
       expect(declaredPayloads(events).map((p) => p.weapons)).toEqual([
         ['legacy-ml-0'],
       ]);
-    });
-  });
-
-  describe('Target assignment & primary/secondary declaration assessment', () => {
-    it('does not charge secondary target penalty when the only weapon assigned to the front target is rejected', () => {
-      const blockedFrontMl = makeMediumLaser('ml-blocked', {
-        location: 'left_leg',
-        mountingArc: FiringArc.Front,
-      });
-      const legalSideArmMl = makeMediumLaser('ml-legal', {
-        location: 'right_arm',
-        mountingArc: undefined,
-        mountingArcs: [FiringArc.Front, FiringArc.Right],
-      });
-      const attacker = makeUnit(
-        'p1',
-        GameSide.Player,
-        { q: 0, r: 0 },
-        {
-          facing: Facing.North,
-          hullDown: true,
-        },
-      );
-      const frontTarget = makeUnit('e-front', GameSide.Opponent, {
-        q: 0,
-        r: -2,
-      });
-      const sideTarget = makeUnit('e-side', GameSide.Opponent, {
-        q: 2,
-        r: -1,
-      });
-
-      const { events } = runScenario({
-        state: makeState({
-          p1: attacker,
-          'e-front': frontTarget,
-          'e-side': sideTarget,
-        }),
-        weaponsByUnit: new Map([
-          ['p1', [blockedFrontMl, legalSideArmMl]],
-          ['e-front', []],
-          ['e-side', []],
-        ]),
-        plans: {
-          p1: {
-            targetId: 'e-front',
-            weapons: ['ml-blocked', 'ml-legal'],
-            weaponTargets: {
-              'ml-blocked': 'e-front',
-              'ml-legal': 'e-side',
-            },
-          },
-        },
-      });
-
-      expect(invalidPayloads(events)).toEqual([
-        expect.objectContaining({
-          targetId: 'e-front',
-          weaponId: 'ml-blocked',
-          reason: 'InvalidTarget',
-          details: HULL_DOWN_LEG_WEAPON_BLOCKED_REASON,
-        }),
-      ]);
-      const declared = declaredPayloads(events);
-      expect(declared).toHaveLength(1);
-      expect(declared[0].targetId).toBe('e-side');
-      expect(declared[0].toHitNumber).toBe(4);
-      expect(
-        declared[0].modifiers.some((m) =>
-          m.name.toLowerCase().includes('secondary'),
-        ),
-      ).toBe(false);
     });
   });
 });

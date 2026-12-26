@@ -42,3 +42,13 @@ export const LOCATION_GRID =
 /** The same row for a unit with no rear armor column. */
 export const LOCATION_GRID_NO_REAR =
   'grid grid-cols-[minmax(0,1fr)_3.25rem_4.75rem] items-baseline gap-x-2';
+
+/** The same row for a unit with armor alone by location (aircraft). */
+export const LOCATION_GRID_ARMOR_ONLY =
+  'grid grid-cols-[minmax(0,1fr)_3.25rem] items-baseline gap-x-2';
+
+/** The columns of a location table: rear only ever goes with structure. */
+export function locationGrid(hasRear: boolean, hasStructure: boolean): string {
+  if (hasRear) return LOCATION_GRID;
+  return hasStructure ? LOCATION_GRID_NO_REAR : LOCATION_GRID_ARMOR_ONLY;
+}

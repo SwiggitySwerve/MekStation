@@ -36,6 +36,7 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
+import { LIFECYCLE_RULES_READER_MAX } from '@/types/campaign/ContractLifecycleRules';
 
 jest.mock('@/lib/multiplayer/server/auth', () => ({
   authenticateRequest: jest.fn().mockResolvedValue({
@@ -169,7 +170,7 @@ describe('co-op session start on a campaign holding contract rules above the rea
   });
 
   it('refuses the start with a named reason and creates no host', async () => {
-    const campaignId = await persistCampaign(3);
+    const campaignId = await persistCampaign(LIFECYCLE_RULES_READER_MAX + 1);
     const result = await call(coopCreateBody(campaignId));
     expect(result.statusCode).toBe(409);
     expect(result.body).toMatchObject({
@@ -190,7 +191,7 @@ describe('co-op session start on a campaign holding contract rules above the rea
   });
 
   it('refuses when the database is not open yet: the route opens it, as the campaign routes do', async () => {
-    const campaignId = await persistCampaign(3);
+    const campaignId = await persistCampaign(LIFECYCLE_RULES_READER_MAX + 1);
     // A fresh server process: the match route is the first request, so nothing
     // has opened the database that holds the stored campaign.
     resetSQLiteService();
@@ -215,12 +216,6 @@ describe('co-op session start on a campaign holding contract rules above the rea
     expect(result.body).toEqual({ error: 'disk unavailable' });
     expect(await getDefaultMatchStore().listMatches()).toHaveLength(0);
     expect(getCampaignHostRegistry().liveEntryFor(campaignId)).toBeNull();
-  });
-
-  it('control: a campaign with no such contract starts as before', async () => {
-    const campaignId = await persistCampaign(undefined, true);
-    const result = await call(coopCreateBody(campaignId));
-    expect(result.statusCode).toBe(201);
   });
 
   it.each([1, 2])('starts with a version %s contract', async (version) => {

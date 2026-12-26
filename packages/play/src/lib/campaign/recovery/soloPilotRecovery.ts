@@ -10,8 +10,11 @@
  * an upstream parity value. Skill costs and vocational XP come from their
  * campaign owners.
  */
-import type { ICampaignOptions } from '@/types/campaign/Campaign';
-import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
+import type { ICampaign, ICampaignOptions } from '@/types/campaign/Campaign';
+import type {
+  SerializedCampaignRosterEntry,
+  SerializedCampaignRosterState,
+} from '@/types/campaign/SerializedCampaign';
 import type { IPilot, IPilotSkills } from '@/types/pilot/PilotInterfaces';
 
 import { SKILL_CATALOG } from '@/constants/campaign/skillCatalog';
@@ -26,15 +29,20 @@ import {
   hasLeftoverWounds,
   isRosterPilotDeployable,
   isRosterPilotRecovering,
-  RETURNED_TO_DUTY,
+  recoveryDaysOn,
+  recovered,
 } from '@/lib/campaign/personnel/statusRules';
 import { formatCBills } from '@/types/campaign/Money';
+import { plural } from '@/utils/formatting/plural';
 import { entryAt } from '@/utils/indexed';
 
 import type { ISoloRecoveryWork } from './soloRecoveryWork';
 
+import { addCampaignDays } from '../campaignCalendar';
+import { workingDoctors } from '../medical/doctorCapacity';
 import { healInjuries } from '../medical/healing';
 import { deserializeRosterEntry } from '../persistence/rosterEntry';
+import { keptSkills, laterTrades } from '../personnel/tradeSkills';
 import { campaignSkillUpgradeCost } from '../progression/combatSkillUpgrade';
 import { skillTrainingPrice } from '../progression/skillTrainingCost';
 import { awardVocationalXP } from '../progression/xpAwards';
@@ -65,16 +73,12 @@ function storedCount(value: unknown): number | undefined {
     : undefined;
 }
 
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`;
-}
-
 /** Back on duty: everything that can heal has healed. */
 function returnedToDuty(
   entry: SerializedCampaignRosterEntry,
 ): SerializedCampaignRosterEntry {
   const injuries = entry.injuries?.filter(({ permanent }) => permanent);
-  return { ...entry, ...RETURNED_TO_DUTY, ...(injuries ? { injuries } : {}) };
+  return { ...entry, ...recovered(entry), ...(injuries ? { injuries } : {}) };
 }
 
 /**
@@ -82,7 +86,9 @@ function returnedToDuty(
  * and injuries drop by the elapsed days: one injury after another, or under
  * Advanced Medical all of them at once, the counter then being the longest
  * one's. No doctor treats anyone here and nothing is rolled: an untreated
- * injury simply rests, it neither stalls nor becomes permanent. Some older
+ * injury simply rests, it neither stalls nor becomes permanent. Under
+ * Alternate Medical no injury heals without a roll, so this changes nothing
+ * and the day's checks do the healing (`runSoloDayChecks`). Some older
  * saves already restored Active after the last day of recovery but retained
  * the wound count.
  */
@@ -95,7 +101,9 @@ export function recoverPilotOverTime(
     throw new RangeError(`Elapsed days must be a whole number, got ${days}`);
   if (
     days === 0 ||
-    (!isRosterPilotRecovering(entry) && !hasLeftoverWounds(entry)) ||
+    (!hasLeftoverWounds(entry) &&
+      (medicalSystem === MedicalSystem.ALTERNATE ||
+        !isRosterPilotRecovering(entry))) ||
     recoveryBlocker(entry)
   )
     return entry;
@@ -114,23 +122,105 @@ export function recoverPilotOverTime(
       };
 }
 
+/** The dates and options that decide how far a day of rest heals someone. */
+type RestCampaign = Pick<ICampaign, 'options' | 'currentDate'>;
+
+/** Ten years; a longer record is reported by its stored counter. */
+const LONGEST_REST = 3650;
+
+/** Days of recovery made up on the `index`th day from the campaign's date. */
+function healedOn(campaign: RestCampaign, index: number): number {
+  return recoveryDaysOn(
+    campaign.options,
+    addCampaignDays(campaign.currentDate, index),
+  );
+}
+
 /**
- * The clinic takes one day a wound under either medical system and returns
- * the pilot to duty. It is offered only when that beats the rest left, which
- * under Advanced Medical is the longest injury's.
+ * `recoverPilotOverTime` after `days` calendar days from the campaign's date,
+ * each making up what an ordinary campaign day makes up at the healing speed.
+ * Wounds left over from a finished recovery clear on any day.
  */
-function careOrder(entry: SerializedCampaignRosterEntry): ISoloRecoveryWork {
+export function restPilot(
+  entry: SerializedCampaignRosterEntry,
+  campaign: RestCampaign,
+  days: number,
+): SerializedCampaignRosterEntry {
+  let healing = 0;
+  for (let index = 0; index < days; index += 1)
+    healing += healedOn(campaign, index);
+  return recoverPilotOverTime(
+    entry,
+    hasLeftoverWounds(entry) ? days : healing,
+    campaign.options.medicalSystem,
+  );
+}
+
+/**
+ * The calendar days of rest until a recovering pilot is back on duty, at least
+ * one. It counts the injuries still open, which can outlast the stored counter
+ * after a change of medical system.
+ */
+export function restDaysNeeded(
+  entry: SerializedCampaignRosterEntry,
+  campaign: RestCampaign,
+): number {
+  let healing = 0;
+  for (let index = 0; index < LONGEST_REST; index += 1) {
+    healing += healedOn(campaign, index);
+    const rested = recoverPilotOverTime(
+      entry,
+      healing,
+      campaign.options.medicalSystem,
+    );
+    if (canReturnToDuty(rested.injuries, rested.recoveryTime)) return index + 1;
+  }
+  return Math.max(1, entry.recoveryTime);
+}
+
+/**
+ * The lengths of rest worth offering for this pilot: none when a day changes
+ * nothing, else a day, and until a recovering pilot is back on duty. Alternate Medical promises no such day: a week holds the one
+ * check of somebody without a doctor, and with one the last check comes after
+ * `recoveryTime` days at the earliest.
+ */
+export function restsToOffer(
+  entry: SerializedCampaignRosterEntry,
+  campaign: RestCampaign,
+  { pilots }: Pick<SerializedCampaignRosterState, 'pilots'>,
+): number[] {
+  if (recoverPilotOverTime(entry, 1) === entry) return [];
+  if (!isRosterPilotRecovering(entry)) return [1];
+  if (campaign.options.medicalSystem !== MedicalSystem.ALTERNATE)
+    return [1, restDaysNeeded(entry, campaign)];
+  return workingDoctors(pilots.map(deserializeRosterEntry)).length
+    ? [1, 7, Math.max(1, entry.recoveryTime)]
+    : [1, 7];
+}
+
+/**
+ * The clinic takes one day a wound under Standard or Advanced Medical and
+ * returns the pilot to duty. It is offered only when that beats the days of rest left
+ * at the campaign's healing speed.
+ */
+function careOrder(
+  entry: SerializedCampaignRosterEntry,
+  campaign: RestCampaign,
+): ISoloRecoveryWork {
   const base = {
     kind: 'care' as const,
     pilotId: entry.pilotId,
     title: `Clinic care for ${entry.pilotName}`,
     stock: [],
   };
-  const blocker = recoveryBlocker(entry);
+  const blocker =
+    campaign.options.medicalSystem === MedicalSystem.ALTERNATE
+      ? 'Under Alternate Medical every injury heals by its own checks, so the clinic cannot promise a day. Rest, and hire a doctor for a check every day.'
+      : recoveryBlocker(entry);
   if (blocker)
     return { ...base, days: 0, cost: 0, details: [], blocked: blocker };
-  const { wounds, recoveryTime } = entry;
-  const rest = Math.max(1, recoveryTime);
+  const { wounds } = entry;
+  const rest = restDaysNeeded(entry, campaign);
   const days = Math.max(1, wounds);
   const cost = days * SOLO_PILOT_DAY_PRICE;
   const blocked =
@@ -289,9 +379,61 @@ function trainOrder(
     training,
     title,
     details,
-    pilot: { ...entry, xp: xp - cost },
+    pilot: {
+      ...entry,
+      ...keptSkills(entry, skill, pilot.skills, options),
+      xp: xp - cost,
+    },
     skills: { ...pilot.skills, [skill]: next },
   };
+}
+
+/** Training in the skills of later trades, which the roster entry holds. */
+function laterTradeOrders(
+  entry: SerializedCampaignRosterEntry,
+  pilot: IPilot,
+  options: ICampaignOptions,
+): ISoloRecoveryWork[] {
+  const xp = storedCount(entry.xp);
+  return laterTrades(entry, pilot.skills, {
+    ...options,
+    traits: entry.traits,
+  }).flatMap(({ trade, steps }) =>
+    steps.flatMap(({ name, rating, value, cost }) => {
+      if (cost === undefined || xp === undefined) return [];
+      const skill = `${trade} ${entryAt(SKILL_CATALOG, rating).name}`;
+      const short = xp < cost;
+      return [
+        {
+          kind: 'train' as const,
+          pilotId: entry.pilotId,
+          days: 1,
+          cost: SOLO_PILOT_DAY_PRICE,
+          stock: [],
+          title: `Train ${entry.pilotName} in ${skill} ${value} → ${value - 1}`,
+          training: { skill, xpCost: cost },
+          details: [
+            `${skill} ${value} → ${value - 1} (lower is better)`,
+            short
+              ? `Costs ${cost} XP. Campaign XP ${xp}.`
+              : `Campaign XP ${xp} → ${xp - cost} (${cost} XP)`,
+            `1 simulator day at ${formatCBills(SOLO_PILOT_DAY_PRICE)}`,
+          ],
+          ...(short
+            ? {
+                blocked: `${entry.pilotName} has ${xp} XP and needs ${cost} XP.`,
+              }
+            : {
+                pilot: {
+                  ...entry,
+                  tradeSkills: { ...entry.tradeSkills, [name]: value - 1 },
+                  xp: xp - cost,
+                },
+              }),
+        },
+      ];
+    }),
+  );
 }
 
 /**
@@ -303,19 +445,23 @@ function trainOrder(
 export function soloPilotOrders(
   entry: SerializedCampaignRosterEntry,
   pilot: IPilot,
-  options: ICampaignOptions,
+  campaign: RestCampaign,
 ): ISoloRecoveryWork[] {
+  const { options } = campaign;
   if (pilot.id !== entry.pilotId) return [];
-  if (isRosterPilotRecovering(entry)) return [careOrder(entry)];
+  if (isRosterPilotRecovering(entry)) return [careOrder(entry, campaign)];
   if (
     !isRosterPilotDeployable(entry) ||
     entry.wounds !== 0 ||
     !canReturnToDuty(entry.injuries, entry.recoveryTime)
   )
     return [];
-  const training = TRAINABLE_SKILLS.map((skill) =>
-    trainOrder(skill, entry, pilot, options),
-  );
+  const training = [
+    ...TRAINABLE_SKILLS.map((skill) =>
+      trainOrder(skill, entry, pilot, options),
+    ),
+    ...laterTradeOrders(entry, pilot, options),
+  ];
   const dailyXP =
     storedCount(
       awardVocationalXP(deserializeRosterEntry(entry), pilot, options)?.amount,

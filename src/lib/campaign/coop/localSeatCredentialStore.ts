@@ -11,6 +11,11 @@ import {
 
 /** Browser request adapter: credentials remain request-local, never persisted. */
 export type LocalSeatId = 'local-seat-1' | 'local-seat-2';
+
+/** The seat on this computer a choice other than the own vault stands for. */
+export const seatIdFor = (
+  choice: Exclude<CoopCredentialChoice, 'primary'>,
+): LocalSeatId => (choice === 'seat1' ? 'local-seat-1' : 'local-seat-2');
 export interface ILocalSeatPublic {
   seatId: LocalSeatId;
   status: 'unprovisioned' | 'active' | 'revoked';
@@ -273,7 +278,7 @@ export async function mintCoopCredential(
             ? { password }
             : {
                 action: 'mint',
-                seatId: choice === 'seat1' ? 'local-seat-1' : 'local-seat-2',
+                seatId: seatIdFor(choice),
                 password,
               },
         ),
@@ -342,6 +347,18 @@ export function readCoopCredentialStatus(
   });
 }
 
+let announceReplaced: (matchId: string) => void = () => undefined;
+
+/**
+ * `listener` is told each match whose bearer is replaced here. The host session
+ * handover registers itself; it imports this module, so not the other way round.
+ */
+export function onCoopCredentialReplaced(
+  listener: (matchId: string) => void,
+): void {
+  announceReplaced = listener;
+}
+
 /** Recheck the match's public binding after minting before replacing its bearer. */
 export function replaceCoopCredential(
   expected: ICoopCredentialBinding,
@@ -373,4 +390,5 @@ export function replaceCoopCredential(
       displayName: minted.displayName,
     });
   });
+  announceReplaced(expected.matchId);
 }

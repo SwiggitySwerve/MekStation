@@ -9,11 +9,14 @@ import type {
   IGameUnit,
   IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
-import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
+import type {
+  IHexCoordinate,
+  IHexGrid,
+} from '@/types/gameplay/HexGridInterfaces';
 
-import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
+import { sidesOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 
-import { hexDistance } from './hexMath';
+import { coordToKey, hexDistance, hexesInRange } from './hexMath';
 import {
   calculateOccupiedLOS,
   resolveOccupiedLineOfSightContext,
@@ -23,7 +26,7 @@ import { combatStateWithRosterUnitTypes } from './unitRosterTypes';
 
 // IUnitGameState has no canonical sensor-range field today, so use the
 // fog-of-war spec baseline until a state field is introduced.
-const DEFAULT_SENSOR_RANGE = 10;
+export const DEFAULT_SENSOR_RANGE = 10;
 
 export interface IVisibilitySideAssignment {
   readonly playerId: string;
@@ -254,8 +257,8 @@ export function visibleUnitsForPlayer(
 
 /**
  * Whether the player observes through this unit: an explicit side owner is
- * exclusive; otherwise every player whose first assignment is the unit's
- * side shares it (team vision, on by default in pinned MegaMek 48fcb2f64:
+ * exclusive; otherwise every player assigned to the unit's side shares it
+ * (team vision, on by default in pinned MegaMek 48fcb2f64:
  * `GameOptions.java:142`, applied at `TWGameManager.java:25841-25847`).
  * Observation only: command authority and owner-only fog events keep their
  * single-owner checks.
@@ -269,7 +272,7 @@ function isUnitOwnedByPlayer(
   if (explicitOwner !== undefined) return explicitOwner === playerId;
   const assignments = state.sideAssignments;
   if (assignments?.some((assignment) => assignment.side === unit.side)) {
-    return sideOfPlayer(assignments, playerId) === unit.side;
+    return sidesOfPlayer(assignments, playerId).includes(unit.side);
   }
   return unit.side === playerId;
 }
@@ -297,6 +300,20 @@ export function isWithinSensorRange(
 ): boolean {
   return (
     hexDistance(observer.position, target.position) <= getSensorRange(observer)
+  );
+}
+
+/** The hexes of the board in which `observer` would see another unit. */
+export function hexesInSight(
+  observer: IUnitGameState,
+  state: VisibilityState,
+): readonly IHexCoordinate[] {
+  const losContext = resolveVisibilityLineOfSightContext(state);
+  return hexesInRange(observer.position, getSensorRange(observer)).filter(
+    (hex) =>
+      losContext.grid.hexes.has(coordToKey(hex)) &&
+      calculateOccupiedLOS(losContext, observer.position, hex, observer.id)
+        .hasLOS,
   );
 }
 

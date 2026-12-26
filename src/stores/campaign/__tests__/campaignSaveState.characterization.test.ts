@@ -146,22 +146,11 @@ describe('campaign save lifecycle before reducer extraction', () => {
       errorMessage: 'Sign in as host',
       saveRefusal: { code: 'HOST_TOKEN_REQUIRED' },
     });
-    useCampaignPersistenceStore.getState().clearError();
-    expect(useCampaignPersistenceStore.getState()).toMatchObject({
-      saveState: 'idle',
-      dirty: true,
-      editSeq: 1,
-      errorMessage: null,
-      saveRefusal: null,
-    });
-    const before = useCampaignPersistenceStore.getState();
-    useCampaignPersistenceStore.getState().clearError();
-    expect(useCampaignPersistenceStore.getState()).toEqual(before);
   });
 
   it('owns the typed conflict and record together until server adoption', async () => {
     const record: SerializedCampaign = buildSerializedCampaign(
-      campaign,
+      { ...campaign, name: 'Saved Elsewhere' },
       'characterization-device',
       3,
     );

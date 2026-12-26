@@ -7,6 +7,7 @@
  */
 import type { Server } from 'node:http';
 
+import { once } from 'node:events';
 import { request } from 'node:http';
 import { WebSocket } from 'ws';
 
@@ -25,7 +26,9 @@ let server: Server;
 let door: IHomeDoor;
 let port: number;
 const answered: string[] = [];
+let serverSideClosed: Promise<unknown>;
 const combat = jest.fn(async ({ socket }) => {
+  serverSideClosed = once(socket, 'close');
   socket.send('bound');
   return { connectionKey: 'k' };
 });
@@ -150,6 +153,8 @@ it('joins the guest’s socket to the match as the guest, and no other', async (
     ws.on('error', reject);
   });
   expect(first).toBe('bound');
+  // The server logs the close, and Jest refuses a log after the last test.
+  await serverSideClosed;
   expect(combat).toHaveBeenCalledTimes(1);
   expect(combat.mock.calls[0]?.[0]).toMatchObject({
     matchId: 'match-1',

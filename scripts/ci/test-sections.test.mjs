@@ -72,7 +72,7 @@ test('section names come first; everything after them goes to Jest', () => {
 test('an unknown section is refused with the names that exist', () => {
   assert.throws(
     () => otherSectionsPatterns('play', 'melee'),
-    /"melee" is not a section of play; expected campaign-days, /,
+    /"melee" is not a section of play; expected simulator, campaign-days, /,
   );
 });
 
@@ -84,7 +84,11 @@ test('changed files become one command per package', () => {
       'packages/engine/src/simulation/SimulationRunner.ts',
       'src/pages/api/units/index.ts',
     ]),
-    ['npm run test:engine -- melee simulator', 'npm run test:server -- api'],
+    [
+      'npm run test:engine -- melee',
+      'npm run test:play -- simulator',
+      'npm run test:server -- api',
+    ],
   );
 });
 
@@ -129,4 +133,167 @@ test('test:changed picks the tests that cover a file directly', () => {
   );
   assert.deepEqual([...chosen.values()], ['changed itself']);
   assert.deepEqual(uncovered, [`${engine}/rules/lonely.ts`]);
+});
+
+test('a joined branch also gets the tests that name no changed file', () => {
+  const engine = 'packages/engine/src';
+  const sources = {
+    'src/pages-modules/battle/sections.tsx': '',
+    'src/pages-modules/battle/index.ts': "export * from './sections';",
+    'src/pages/battle.tsx': "import '@/pages-modules/battle';",
+    'src/__tests__/pages/links.test.tsx': "import '@/pages/battle';",
+    'src/__tests__/pages/other.test.tsx': "import '@/pages/other';",
+    'scripts/__tests__/callers.test.ts':
+      'readdirSync(dir).filter((name) => /\\.(ts|tsx)$/.test(name));',
+    'scripts/__tests__/data.test.ts': "readdirSync('public/data');",
+    'packages/play/src/readiness.ts': '',
+    'packages/server/src/deploy.ts': "import '@/readiness';",
+    'packages/server/src/__tests__/casualty.test.ts': "import '../deploy';",
+    [`${engine}/rules/fall.ts`]: '',
+    [`${engine}/engine/__tests__/fire.scenario.test.ts`]: '',
+    [`${engine}/engine/__tests__/catalogArmor.test.ts`]: '',
+    [`${engine}/engine/__tests__/session.test.ts`]: '',
+    [`${engine}/rules/__tests__/parts.test.ts`]: "import './parts.fragment';",
+    [`${engine}/rules/__tests__/parts.fragment.ts`]: "import '../fall';",
+    [`${engine}/rules/ruleTypes.ts`]:
+      "/** All rules. */\nexport { fall, type IFall } from './fall';\nexport * from './kick';",
+    [`${engine}/rules/__tests__/ruleTypes.test.ts`]: "import '../ruleTypes';",
+    [`${engine}/rules/__tests__/far.test.ts`]: "import '../ruleTypes';",
+    [`${engine}/rules/usesFall.ts`]:
+      "export * from './fall';\nexport const b = 1;",
+    [`${engine}/rules/__tests__/uses.test.ts`]: "import '../usesFall';",
+    [`${engine}/rules/__tests__/list.test.ts`]: "read('src/rules/fall.ts');",
+  };
+  const choose = (file, bundle) =>
+    [
+      ...chooseTests(
+        [file],
+        Object.keys(sources),
+        (name) => sources[name],
+        bundle,
+      ).chosen,
+    ].map(([name, why]) => [path.posix.basename(name), why]);
+  const page = 'src/pages-modules/battle/sections.tsx';
+  const readsSource = ['callers.test.ts', 'reads the source tree'];
+  assert.deepEqual(choose(page, false), []);
+  assert.deepEqual(choose(page, true), [
+    ['links.test.tsx', 'reaches sections.tsx through battle.tsx'],
+    readsSource,
+  ]);
+  // From one package into the next.
+  assert.deepEqual(choose('packages/play/src/readiness.ts', true), [
+    ['casualty.test.ts', 'reaches readiness.ts through deploy.ts'],
+    readsSource,
+  ]);
+  const named = ['ruleTypes.test.ts', 'named after ruleTypes.ts'];
+  assert.deepEqual(choose(`${engine}/rules/fall.ts`, false), [named]);
+  assert.deepEqual(choose(`${engine}/rules/fall.ts`, true), [
+    named,
+    ['parts.test.ts', 'uses fall.ts through other files'],
+    ['far.test.ts', 'uses fall.ts through other files'],
+    readsSource,
+    ['list.test.ts', 'names fall.ts'],
+    ['fire.scenario.test.ts', 'an engine scenario'],
+    ['catalogArmor.test.ts', 'an engine scenario'],
+  ]);
+  assert.deepEqual(choose('README.md', true), []);
+});
+
+test('a joined branch gets the tests of what uses a changed engine file', () => {
+  const engine = 'packages/engine/src';
+  const sources = {
+    [`${engine}/utils/load.ts`]: '',
+    [`${engine}/units/UnitApi.ts`]: "import '@/utils/load';",
+    [`${engine}/units/__tests__/UnitApi.test.ts`]:
+      "import './UnitApi.test-helpers';",
+    [`${engine}/units/__tests__/UnitApi.test-helpers.ts`]:
+      "import '../UnitApi';",
+    // One of the many tests that only happen to use it.
+    [`${engine}/units/__tests__/screen.test.ts`]: "import '../UnitApi';",
+    [`${engine}/utils/index.ts`]: "export * from './load';",
+    [`${engine}/units/Mount.ts`]: "import '@/utils';",
+    [`${engine}/units/__tests__/Mount.test.ts`]: "import './mounts';",
+  };
+  const choose = (bundle) => [
+    ...chooseTests(
+      [`${engine}/utils/load.ts`],
+      Object.keys(sources),
+      (name) => sources[name],
+      bundle,
+    ).chosen,
+  ];
+  assert.deepEqual(choose(false), []);
+  assert.deepEqual(choose(true), [
+    [
+      `${engine}/units/__tests__/UnitApi.test.ts`,
+      'named after UnitApi.ts, which uses load.ts',
+    ],
+    [
+      `${engine}/units/__tests__/Mount.test.ts`,
+      'named after Mount.ts, which uses load.ts',
+    ],
+  ]);
+});
+
+test('a joined branch gets the tests that name the folder of changed data', () => {
+  const sources = {
+    'public/data/equipment/official/ammunition/other.json': '',
+    'public/data/units/index.json': '',
+    'src/__tests__/count.test.ts':
+      "join(cwd, 'public/data/equipment/official');",
+    'src/__tests__/apart.test.ts': "join(cwd, 'public', 'data', 'equipment');",
+    'src/__tests__/files.test-helpers.ts': "read('public/data/equipment');",
+    'src/__tests__/helped.test.ts': "import './files.test-helpers';",
+    'src/__tests__/units.test.ts': "read('public/data/units');",
+    'src/__tests__/beside.test.ts':
+      "read('public/data/equipment/official/weapons/missile.json');",
+    'src/__tests__/schema.test.ts':
+      "read('public/data/equipment/_schema/unit-schema.json');",
+  };
+  const choose = (bundle) => [
+    ...chooseTests(
+      ['public/data/equipment/official/ammunition/other.json'],
+      Object.keys(sources),
+      (name) => sources[name],
+      bundle,
+    ).chosen,
+  ];
+  const why = 'reads public/data/equipment';
+  assert.deepEqual(choose(false), []);
+  assert.deepEqual(choose(true), [
+    ['src/__tests__/count.test.ts', `${why}/official`],
+    ['src/__tests__/apart.test.ts', why],
+    ['src/__tests__/helped.test.ts', why],
+    ['src/__tests__/beside.test.ts', `${why}/official/weapons/missile.json`],
+  ]);
+});
+
+test('a file split into parts is one step for a joined branch', () => {
+  const sources = {
+    'src/token/Token.marks.tsx': '',
+    'src/token/Token.tsx': "import './Token.marks';",
+    'src/map/Map.layers.tsx': "import '../token/Token';",
+    'src/map/Map.tsx': "import './Map.layers';",
+    'src/map/__tests__/Map.opening.test.tsx': "import '../Map';",
+    'src/map/Mapper.tsx': "import './Map.layers';",
+    'src/map/__tests__/Mapper.test.tsx': "import '../Mapper';",
+    'src/page/Page.tsx': "import '../map/Map';",
+    'src/page/__tests__/Page.test.tsx': "import '../Page';",
+  };
+  const { chosen } = chooseTests(
+    ['src/token/Token.marks.tsx'],
+    Object.keys(sources),
+    (name) => sources[name],
+    true,
+  );
+  // Not the page or the mapper: they are one step further.
+  assert.deepEqual(
+    [...chosen],
+    [
+      [
+        'src/map/__tests__/Map.opening.test.tsx',
+        'reaches Token.marks.tsx through Map.tsx',
+      ],
+    ],
+  );
 });

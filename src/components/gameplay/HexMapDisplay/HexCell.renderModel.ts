@@ -4,24 +4,18 @@ import type {
   IHexTerrain,
   IMovementRangeHex,
 } from '@/types/gameplay';
-import type {
-  ITacticalMapCombatLosBlockerReference,
-  ITacticalMapProjectionSourceReference,
-  TacticalMapCombatProjectionStatus,
-  TacticalMapHexProjectionIntent,
-  TacticalMapHexProjectionStatus,
-  TacticalMapMovementCostProjectionStatus,
-  TacticalMapMovementHazardProjectionStatus,
-  TacticalMapMovementProjectionStatus,
-} from '@/utils/gameplay/tacticalMapProjection';
+import type { ITacticalMapCombatLosBlockerReference } from '@/utils/gameplay/tacticalMapProjection';
 
-import type { ElevationStackAttributeState } from './HexCell.elevationStackAttributes';
+import { getPrimaryTerrainFeature } from '@/utils/gameplay/terrainMovementCost';
+
+import type { IsometricElevationStackMetrics } from './HexCell.isometricStack';
 import type { HexOverlayState } from './HexCell.overlayModel';
 
 import { formatCombatLabel, formatMovementLabel } from './HexCell.labels';
 import {
   buildOverlayAttributes,
   formatHexOverlayLabel,
+  type HexTacticalProjectionProps,
   type SvgDataAttributes,
 } from './HexCell.overlayAttributes';
 import {
@@ -43,16 +37,14 @@ import {
   terrainCliffExitDirectionsAttribute,
   terrainCliffExitLabelsAttribute,
 } from './HexMapDisplay.terrainMetadata';
-import { getPrimaryTerrainFeature } from './renderHelpers';
 
-export interface HexCellRenderModelOptions {
+export interface HexCellRenderModelOptions extends HexTacticalProjectionProps {
   readonly combatInfo?: ICombatRangeHex;
   readonly combatLosBlockerFor?: readonly ITacticalMapCombatLosBlockerReference[];
   readonly elevation: number;
   readonly elevationLabel: string;
-  readonly elevationStackMetrics: ElevationStackAttributeState;
+  readonly elevationStackMetrics: IsometricElevationStackMetrics;
   readonly hex: IHexCoordinate;
-  readonly isInPath: boolean;
   readonly isIsometricOccluder: boolean;
   readonly isUnreachableHover?: boolean;
   readonly movementInfo?: IMovementRangeHex;
@@ -62,34 +54,16 @@ export interface HexCellRenderModelOptions {
   readonly occlusionReasons?: string;
   readonly overlayState: HexOverlayState;
   readonly pathIndex?: number;
-  readonly tacticalProjectionBlockedReasons?: readonly string[];
-  readonly tacticalProjectionCombatStatus?: TacticalMapCombatProjectionStatus;
-  readonly tacticalProjectionExplanation?: string;
-  readonly tacticalProjectionIntent?: TacticalMapHexProjectionIntent;
-  readonly tacticalProjectionMovementCostReasons?: readonly string[];
-  readonly tacticalProjectionMovementCostStatus?: TacticalMapMovementCostProjectionStatus;
-  readonly tacticalProjectionMovementHazardReasons?: readonly string[];
-  readonly tacticalProjectionMovementHazardStatus?: TacticalMapMovementHazardProjectionStatus;
-  readonly tacticalProjectionMovementStatus?: TacticalMapMovementProjectionStatus;
-  readonly tacticalProjectionSourceReferences?: readonly ITacticalMapProjectionSourceReference[];
-  readonly tacticalProjectionStatus?: TacticalMapHexProjectionStatus;
   readonly terrain?: IHexTerrain;
 }
 
 export interface HexCellRenderModel {
-  readonly combatLosBlockerReasons?: string;
-  readonly combatLosBlockerTargetHexes?: string;
   readonly hexLabel: string;
   readonly movementOptions: readonly NonNullable<
     IMovementRangeHex['movementModeOptions']
   >[number][];
   readonly overlayAttributes: SvgDataAttributes;
-  readonly overlayBlockedReasons?: string;
-  readonly overlayLabel?: string;
-  readonly overlayRuleReferences?: string;
-  readonly overlaySourceReferences?: string;
   readonly rootAttributes: SvgDataAttributes;
-  readonly terrainFeatures: NonNullable<IHexTerrain['features']>;
   readonly terrainType: string | null;
 }
 
@@ -136,7 +110,6 @@ export function buildHexCellRenderModel(
   const terrainCliffExitDirections =
     terrainCliffExitDirectionsAttribute(terrain);
   const terrainCliffExitLabels = terrainCliffExitLabelsAttribute(terrain);
-  const movementOptionCount = movementInfo?.movementModeOptions?.length;
   const movementOptions = movementOptionsForRootAttributes(movementInfo);
   const combatLosBlockerTargetHexes =
     formatCombatLosBlockerTargetHexes(combatLosBlockerFor);
@@ -209,7 +182,6 @@ export function buildHexCellRenderModel(
     isUnreachableHover,
     movementInfo,
     occluderElevation,
-    movementOptionCount,
     movementOptions,
     occludedUnitIds,
     occlusionReasons,
@@ -252,17 +224,10 @@ export function buildHexCellRenderModel(
   });
 
   return {
-    combatLosBlockerReasons,
-    combatLosBlockerTargetHexes,
     hexLabel,
     movementOptions,
     overlayAttributes,
-    overlayBlockedReasons,
-    overlayLabel,
-    overlayRuleReferences,
-    overlaySourceReferences,
     rootAttributes,
-    terrainFeatures,
     terrainType,
   };
 }

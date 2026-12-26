@@ -11,17 +11,9 @@ import { MechLocation } from '../construction/CriticalSlotAllocation';
  */
 export enum LocationRestriction {
   NONE = 'None', // Can be placed anywhere
-  ARM_ONLY = 'Arm Only', // Arms only
   TORSO_ONLY = 'Torso Only', // CT, LT, RT only
-  LEG_ONLY = 'Leg Only', // Legs only
-  HEAD_ONLY = 'Head Only', // Head only
   NOT_HEAD = 'Not Head', // Anywhere except head
-  NOT_LEGS = 'Not Legs', // Anywhere except legs
-  NOT_ARMS = 'Not Arms', // Anywhere except arms
-  CENTER_TORSO = 'Center Torso', // CT only
-  SIDE_TORSO = 'Side Torso', // LT or RT only
   TORSO_OR_LEG = 'Torso or Leg', // CT, LT, RT, LL, RL (for jump jets)
-  FRONT_ONLY = 'Front Only', // Front-facing locations
 }
 
 /**
@@ -121,12 +113,15 @@ export const PLACEMENT_RULES: readonly EquipmentPlacementRule[] = [
     canSplit: false,
     maxPerLocation: 3,
   },
+  {
+    equipmentId: 'prototype-improved-jump-jet',
+    restriction: LocationRestriction.TORSO_OR_LEG,
+    mustBeContiguous: false,
+    canSplit: false,
+    maxPerLocation: 6,
+  },
 ] as const;
 
-const ARM_LOCATION_VALUES = [
-  MechLocation.LEFT_ARM,
-  MechLocation.RIGHT_ARM,
-] as const;
 const TORSO_LOCATION_VALUES = [
   MechLocation.CENTER_TORSO,
   MechLocation.LEFT_TORSO,
@@ -136,15 +131,8 @@ const LEG_LOCATION_VALUES = [
   MechLocation.LEFT_LEG,
   MechLocation.RIGHT_LEG,
 ] as const;
-const SIDE_TORSO_LOCATION_VALUES = [
-  MechLocation.LEFT_TORSO,
-  MechLocation.RIGHT_TORSO,
-] as const;
 
-const ARM_LOCATIONS = new Set<MechLocation>(ARM_LOCATION_VALUES);
 const TORSO_LOCATIONS = new Set<MechLocation>(TORSO_LOCATION_VALUES);
-const LEG_LOCATIONS = new Set<MechLocation>(LEG_LOCATION_VALUES);
-const SIDE_TORSO_LOCATIONS = new Set<MechLocation>(SIDE_TORSO_LOCATION_VALUES);
 const TORSO_OR_LEG_LOCATIONS = new Set<MechLocation>([
   ...TORSO_LOCATION_VALUES,
   ...LEG_LOCATION_VALUES,
@@ -156,21 +144,10 @@ const LOCATION_RESTRICTION_CHECKS: Readonly<
   Record<LocationRestriction, LocationRestrictionCheck>
 > = {
   [LocationRestriction.NONE]: () => true,
-  [LocationRestriction.ARM_ONLY]: (location) => ARM_LOCATIONS.has(location),
   [LocationRestriction.TORSO_ONLY]: (location) => TORSO_LOCATIONS.has(location),
-  [LocationRestriction.LEG_ONLY]: (location) => LEG_LOCATIONS.has(location),
-  [LocationRestriction.HEAD_ONLY]: (location) => location === MechLocation.HEAD,
   [LocationRestriction.NOT_HEAD]: (location) => location !== MechLocation.HEAD,
-  [LocationRestriction.NOT_LEGS]: (location) => !LEG_LOCATIONS.has(location),
-  [LocationRestriction.NOT_ARMS]: (location) => !ARM_LOCATIONS.has(location),
-  [LocationRestriction.CENTER_TORSO]: (location) =>
-    location === MechLocation.CENTER_TORSO,
-  [LocationRestriction.SIDE_TORSO]: (location) =>
-    SIDE_TORSO_LOCATIONS.has(location),
   [LocationRestriction.TORSO_OR_LEG]: (location) =>
     TORSO_OR_LEG_LOCATIONS.has(location),
-  [LocationRestriction.FRONT_ONLY]: (location) =>
-    location !== MechLocation.CENTER_TORSO,
 };
 
 /**
@@ -188,7 +165,6 @@ export function getPlacementRule(
 export function isValidLocationForEquipment(
   equipmentId: string,
   location: MechLocation,
-  restriction?: LocationRestriction,
 ): boolean {
   const rule = getPlacementRule(equipmentId);
 
@@ -197,10 +173,9 @@ export function isValidLocationForEquipment(
     return false;
   }
 
-  const actualRestriction =
-    restriction ?? rule?.restriction ?? LocationRestriction.NONE;
-
-  return LOCATION_RESTRICTION_CHECKS[actualRestriction](location);
+  return LOCATION_RESTRICTION_CHECKS[
+    rule?.restriction ?? LocationRestriction.NONE
+  ](location);
 }
 
 /**

@@ -180,6 +180,9 @@ export function useOrderedTokens({
   ]);
 }
 
+/** One shared empty lookup: a new one projects and redraws every hex again. */
+const NO_COMBAT_RANGE: ReadonlyMap<string, ICombatRangeHex> = new Map();
+
 export function useCombatRangeLookup({
   selectedToken,
   friendlySide,
@@ -208,7 +211,6 @@ export function useCombatRangeLookup({
   readonly environmentalConditions?: IEnvironmentalConditions;
 }): ReadonlyMap<string, ICombatRangeHex> {
   return useMemo(() => {
-    const map = new Map<string, ICombatRangeHex>();
     if (
       !selectedToken ||
       selectedToken.side !== friendlySide ||
@@ -217,8 +219,9 @@ export function useCombatRangeLookup({
         combatState !== undefined &&
         combatState.phase !== GamePhase.WeaponAttack)
     ) {
-      return map;
+      return NO_COMBAT_RANGE;
     }
+    const map = new Map<string, ICombatRangeHex>();
     for (const combatInfo of deriveCombatRangeHexes({
       attacker: selectedToken,
       targetUnitId,

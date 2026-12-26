@@ -2,7 +2,9 @@ import type { EligibilityBaseInput } from './eligibilityBaseInput';
 import type { IEligibilityContext } from './eligibilityContext';
 import type { IPhysicalAttackInput, IPhysicalAttackOption } from './types';
 
+import { bothArmsOption } from './bothArms';
 import { carriedPhysicalWeapons, isTorsoLimb } from './carriedWeapons';
+import { canClub, canFindClub } from './clubs';
 import { buildOption } from './eligibilityOptionFactory';
 import { canGasAttack } from './gasAttack';
 import {
@@ -12,6 +14,7 @@ import {
   canDFA,
   canGrapplePhysical,
   canKick,
+  canFrenzy,
   canLegAttack,
   canStopSwarm,
   canSwarmAttack,
@@ -22,26 +25,10 @@ import {
   canThrashPhysical,
   canTripPhysical,
 } from './restrictions';
-
-const TACOPS_JUMP_JET_ATTACK_OPTIONS = new Set([
-  'tacops_jump_jet_attack',
-  'advanced_combat_tac_ops_jump_jet_attack',
-  'jump_jet_attack',
-]);
-
-function jumpJetAttackOptionEnabled(context: IEligibilityContext): boolean {
-  if (context.tacOpsJumpJetAttackEnabled === true) return true;
-  return (
-    context.optionalRules?.some((rule) =>
-      TACOPS_JUMP_JET_ATTACK_OPTIONS.has(
-        rule
-          .trim()
-          .toLowerCase()
-          .replace(/[\s-]+/g, '_'),
-      ),
-    ) ?? false
-  );
-}
+import {
+  grapplingEnabled,
+  jumpJetAttackEnabled,
+} from './restrictionTacOpsValidationHelpers';
 
 function appendGrappleOptions(
   attackOptions: IPhysicalAttackOption[],
@@ -49,21 +36,7 @@ function appendGrappleOptions(
   context: IEligibilityContext,
   targetId: string,
 ): void {
-  const grapplingEnabled =
-    baseInput.tacOpsGrapplingEnabled === true ||
-    baseInput.optionalRules?.some((rule) =>
-      [
-        'tacops_grappling',
-        'advanced_combat_tac_ops_grappling',
-        'grappling',
-      ].includes(
-        rule
-          .trim()
-          .toLowerCase()
-          .replace(/[\s-]+/g, '_'),
-      ),
-    );
-  if (!grapplingEnabled) return;
+  if (!grapplingEnabled(baseInput)) return;
 
   const grappleInput: IPhysicalAttackInput = {
     ...baseInput,
@@ -160,7 +133,7 @@ function appendJumpJetOption(
   context: IEligibilityContext,
   targetDistance: number,
 ): void {
-  if (targetDistance !== 1 || !jumpJetAttackOptionEnabled(context)) return;
+  if (targetDistance !== 1 || !jumpJetAttackEnabled(context)) return;
 
   const jumpJetSelectedLeg = context.jumpJetAttackSelectedLeg ?? 'right';
   const limb = jumpJetSelectedLeg === 'left' ? 'leftLeg' : 'rightLeg';
@@ -178,6 +151,37 @@ function appendJumpJetOption(
       limb,
     ),
   );
+}
+
+/**
+ * Pick Up Club, only while the unit may, and Club while it carries one. The
+ * first is aimed at no one; it rides with the rows of each enemy in reach.
+ */
+function appendClubOptions(
+  attackOptions: IPhysicalAttackOption[],
+  baseInput: EligibilityBaseInput,
+  context: IEligibilityContext,
+): void {
+  const weaponsFiredFromArm = [
+    ...(context.weaponsFiredFromLeftArm ?? []),
+    ...(context.weaponsFiredFromRightArm ?? []),
+  ];
+  const find: IPhysicalAttackInput = {
+    ...baseInput,
+    attackType: 'find-club',
+    weaponsFiredFromArm,
+  };
+  const restriction = canFindClub(find);
+  if (restriction.allowed) {
+    attackOptions.push(buildOption('find-club', find, restriction));
+  }
+  if (!baseInput.attackerCarriedClub) return;
+  const swing: IPhysicalAttackInput = {
+    ...baseInput,
+    attackType: 'club',
+    weaponsFiredFromArm,
+  };
+  attackOptions.push(buildOption('club', swing, canClub(swing)));
 }
 
 function appendMeleeWeaponOptions(
@@ -236,6 +240,11 @@ export function buildEligibilityAttackOptions(options: {
       return buildOption(attackType, input, canGasAttack(input));
     });
 
+  if (baseInput.frenzy) {
+    const input: IPhysicalAttackInput = { ...baseInput, attackType: 'frenzy' };
+    return [buildOption('frenzy', input, canFrenzy(input))];
+  }
+
   if (baseInput.legAttack) {
     const legAttackInput: IPhysicalAttackInput = {
       ...baseInput,
@@ -261,8 +270,7 @@ export function buildEligibilityAttackOptions(options: {
     ];
   }
 
-  // Per spec scenario "Fully-intact mech returns punch + kick options":
-  // emit one punch row per arm.
+  // A punch with both arms when both may strike, then one row per arm.
   const leftPunchInput: IPhysicalAttackInput = {
     ...baseInput,
     attackType: 'punch',
@@ -271,8 +279,11 @@ export function buildEligibilityAttackOptions(options: {
     weaponsFiredFromArm: context.weaponsFiredFromLeftArm,
   };
   const leftPunchRestriction = canPunch(leftPunchInput);
-  attackOptions.push(
-    buildOption('punch', leftPunchInput, leftPunchRestriction, 'leftArm'),
+  const leftPunch = buildOption(
+    'punch',
+    leftPunchInput,
+    leftPunchRestriction,
+    'leftArm',
   );
 
   const rightPunchInput: IPhysicalAttackInput = {
@@ -283,9 +294,11 @@ export function buildEligibilityAttackOptions(options: {
     weaponsFiredFromArm: context.weaponsFiredFromRightArm,
   };
   const rightPunchRestriction = canPunch(rightPunchInput);
-  attackOptions.push(
+  const punches = [
+    leftPunch,
     buildOption('punch', rightPunchInput, rightPunchRestriction, 'rightArm'),
-  );
+  ];
+  attackOptions.push(...bothArmsOption(punches), ...punches);
 
   // Kick × 2 legs.
   const leftKickInput: IPhysicalAttackInput = {
@@ -346,6 +359,7 @@ export function buildEligibilityAttackOptions(options: {
   appendThrashOption(attackOptions, baseInput, context, targetDistance);
   appendJumpJetOption(attackOptions, baseInput, context, targetDistance);
   appendMeleeWeaponOptions(attackOptions, baseInput, context);
+  appendClubOptions(attackOptions, baseInput, context);
 
   return attackOptions;
 }

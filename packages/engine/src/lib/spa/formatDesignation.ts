@@ -3,8 +3,8 @@
  * suffix shown next to the SPA's display name (e.g. "Weapon Specialist
  * (Medium Laser)", "Range Master (Long)").
  *
- * Wave 2b stores the full `displayLabel` on every variant, so the formatter
- * is a thin accessor today. Centralising it lets future renames (e.g.
+ * Every variant stores the full `displayLabel`, so the formatter is a
+ * thin accessor. Centralising it lets future renames (e.g.
  * "Long" -> "Long Range") happen in one place.
  */
 

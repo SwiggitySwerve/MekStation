@@ -7,7 +7,7 @@ import type {
   ValidationResult,
 } from '../../packages/engine/src/utils/construction/validate-bv-types';
 
-import { calculateUnitBV } from './validate-bv-calculator';
+import { calculateUnitBV } from '../../packages/engine/src/utils/construction/mechBV/calculator';
 import { parseValidateBvArgs, VALIDATE_BV_USAGE } from './validate-bv-cli';
 import { writeValidationReportArtifacts } from './validate-bv-reporting';
 
@@ -220,8 +220,11 @@ async function main(): Promise<void> {
           }
         }
       }
+      const mulOnly = [...mulBVMap.keys()].filter(
+        (id) => !megamekBVMap.has(id),
+      ).length;
       console.log(
-        `  MUL BV fallback available for: ${mulBVMap.size} units (${mulBVMap.size - megamekBVMap.size > 0 ? mulBVMap.size - megamekBVMap.size + ' additional' : 'all superseded by MegaMek'})`,
+        `  MUL BV fallback available for: ${mulBVMap.size} units (${mulOnly > 0 ? mulOnly + ' additional' : 'all superseded by MegaMek'})`,
       );
     }
   }
@@ -323,11 +326,10 @@ async function main(): Promise<void> {
     // If no index fallback exists either, route the unit into an explicit
     // reference-missing tally that feeds the coverage floor instead of silently
     // treating an absent index field as a usable source.
-    if (!referenceBV || referenceBV === 0) {
+    if (!referenceBV) {
       excluded.push({
         unit: `${iu.chassis} ${iu.model}`,
-        reason:
-          referenceBV === 0 ? 'Zero reference BV' : 'No reference BV available',
+        reason: 'No reference BV available',
       });
       continue;
     }
@@ -363,7 +365,7 @@ async function main(): Promise<void> {
     try {
       const { bv: calcBV, breakdown, issues } = calculateUnitBV(ud, iu.id);
       const diff = calcBV - referenceBV;
-      const pct = referenceBV !== 0 ? (diff / referenceBV) * 100 : 0;
+      const pct = (diff / referenceBV) * 100;
       const absPct = Math.abs(pct);
       const status: ValidationResult['status'] =
         diff === 0

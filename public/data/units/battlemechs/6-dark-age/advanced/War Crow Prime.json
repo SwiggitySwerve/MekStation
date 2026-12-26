@@ -194,5 +194,7 @@
   },
   "mulId": 7545,
   "role": "Brawler",
-  "source": "RG07"
+  "source": "RG07",
+  "isOmni": true,
+  "baseChassisHeatSinks": 14
 }

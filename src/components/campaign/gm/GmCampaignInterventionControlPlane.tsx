@@ -13,43 +13,29 @@ import type {
   IGmTimeCascadePublicEffect,
 } from '@/types/interventions';
 
-import { useStarMap } from '@/components/campaign/useStarMap';
-import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
+import { Button, Notice } from '@/components/ui';
 import { ActionLedger } from '@/lib/interventions/ActionLedger';
 import { registerGmCampaignInterventionImplementers } from '@/lib/interventions/GmCampaignInterventionImplementer';
 import {
-  createGmCascadePreview,
   prepareGmCascadeApproval,
   recordGmCascadeApproval,
 } from '@/lib/interventions/GmCascadePreviewPipeline';
 import { registerGmTimeCascadeInterventionImplementer } from '@/lib/interventions/GmTimeCascadeInterventionImplementer';
 import { projectTimeCascadeEffectsForRecord } from '@/lib/interventions/GmTimeCascadeProjection';
 import { InterventionLedger } from '@/lib/interventions/InterventionLedger';
-import { travelDaysBetween } from '@/lib/starmap/starmapTravelPreview';
+import { travelDaysTo } from '@/lib/starmap/travelDays';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
-import { withBattleQueueAttached } from '@/stores/campaign/useCampaignStore.persistence';
 
-import {
-  buildRepairCompletionCommand,
-  buildSalvageProcessedCommand,
-  buildUnitReloadReconciliationCommand,
-  REPAIR_COMPLETION_ID,
-  gmFixTargets,
-  SALVAGE_PROCESSED_ID,
-  UNIT_RELOAD_RECONCILIATION_ID,
-} from './GmCampaignBaseFixCommands';
+import { BattleCorrectionHistory } from './BattleCorrectionHistory';
+import { BattleCorrectionPanel } from './BattleCorrectionPanel';
+import { gmFixTargets } from './GmCampaignBaseFixCommands';
 import {
   GmCampaignInterventionActions,
   type GmCorrectionRequest,
 } from './GmCampaignInterventionActions';
 import {
-  buildFundsReversalCommand,
-  buildTimeCascadeCommand,
-  GM_ACTOR_ID,
-  FUNDS_REVERSAL_ID,
-  TIME_CASCADE_ID,
   buildPersistedCampaignEventRows,
   mergeLedgerRows,
   refreshLedgerRows,
@@ -57,7 +43,6 @@ import {
   type GmCampaignPreview,
   type GmCampaignUpdate,
   type GmLedgerPreview,
-  type GmLedgerPublicEffect,
   type GmLedgerRow,
   type GmTimeCascadePreview,
   type PlayerLedgerRow,
@@ -67,12 +52,25 @@ import {
   LedgerProjection,
 } from './GmCampaignLedgerProjection';
 import { GmCampaignLedgerStatusCards } from './GmCampaignLedgerStatusCards';
-import {
-  GmPreviewPanel,
-  ManualTakeoverPanel,
-  type IGmPreviewBase,
-} from './GmCampaignPreviewPanels';
+import { GmPreviewPanel, type IGmPreviewBase } from './GmCampaignPreviewPanels';
 import { useGmControlPlane, viewGmControl } from './gmControlPlaneState';
+import { buildGmLedgerPreview } from './gmLedgerPreview';
+import { useTimeJumpReads, type ITimeJumpWait } from './useTimeJumpReads';
+
+const READS: Readonly<Record<ITimeJumpWait['what'], string>> = {
+  'star map': 'star map',
+  pilots: 'pilots',
+  salvage: 'salvage of the last battle',
+  values: 'Battle Values',
+};
+
+/** A preview not on the screen: it waits for what its days read, or it failed. */
+type MissingPreview =
+  | { readonly kind: 'waiting'; readonly request: GmCorrectionRequest }
+  | { readonly kind: 'failed'; readonly reason: string };
+
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
 
 interface GmCampaignInterventionControlPlaneProps {
   readonly campaign: ICampaign;
@@ -84,14 +82,12 @@ interface GmCampaignInterventionControlPlaneProps {
   readonly onApplyCampaignUpdate: (
     updates: GmCampaignUpdate,
   ) => void | Promise<string | null | void>;
-  readonly actorId?: string;
   readonly now?: () => string;
 }
 
 export function GmCampaignInterventionControlPlane({
   campaign,
   onApplyCampaignUpdate,
-  actorId = GM_ACTOR_ID,
   now = () => new Date().toISOString(),
 }: GmCampaignInterventionControlPlaneProps): React.ReactElement {
   const campaignLedger = useMemo(() => {
@@ -111,16 +107,14 @@ export function GmCampaignInterventionControlPlane({
         campaign.gmInterventionEvents,
         campaign.timeCascadeEvents,
         campaign.updatedAt,
-        actorId,
       ),
     [
-      actorId,
       campaign.gmInterventionEvents,
       campaign.timeCascadeEvents,
       campaign.updatedAt,
     ],
   );
-  // Preview, approve and manual takeover are one token-guarded state (K11):
+  // Preview and approve are one token-guarded state (K11):
   // a stale or duplicate control action is refused by `dispatch`.
   const [{ control }, dispatch] = useGmControlPlane();
   const view = viewGmControl(control);
@@ -142,27 +136,17 @@ export function GmCampaignInterventionControlPlane({
     [persistedRows, sessionGmRows],
   );
   const rosterUnits = useCampaignRosterStore((state) => state.units);
-  const { map: starMap } = useStarMap();
-  const hasMap = typeof starMap === 'object';
+  const { starMap, wait, retry } = useTimeJumpReads(campaign);
   const here = campaign.currentSystemId ?? 'terra';
   const systems = useMemo(
     () =>
-      typeof starMap === 'object'
+      starMap
         ? starMap
             .systemsOn(campaign.currentDate)
             .filter(({ id }) => id !== here)
         : [],
     [starMap, campaign.currentDate, here],
   );
-  // A queued battle is applied on the next day and needs the pilot records;
-  // load them now so the preview applies it as the jump will.
-  useEffect(() => {
-    void loadPilotVaultFor(
-      campaign,
-      getCampaignStore().getState().pendingBattleOutcomes,
-      campaignDayStores,
-    );
-  }, [campaign]);
 
   // Balance and date the current preview was computed from; the panel shows
   // them as "before", also after the campaign has moved on.
@@ -172,87 +156,46 @@ export function GmCampaignInterventionControlPlane({
     transactions: [],
   });
 
-  const handlePreview = (request: GmCorrectionRequest): void => {
-    const authority = {
-      actorId,
-      role: 'gm' as const,
-      gameId: `campaign:${campaign.id}:gm-ledger`,
-      campaignId: campaign.id,
-      ownedStateRefs: [`campaign:${campaign.id}`],
-    };
-    const campaignPreview = (
-      command: ReturnType<typeof buildFundsReversalCommand>,
-      interventionId: string,
-    ): GmCampaignPreview =>
-      createGmCascadePreview({
-        ledger: campaignLedger,
-        command,
-        state: campaign as IGmCampaignInterventionState,
-        authority,
-        interventionId,
-        now,
-      }) as GmCampaignPreview;
-    const build = (): GmLedgerPreview => {
-      const base = { actorId, campaign, reason: request.reason };
-      switch (request.type) {
-        case 'funds':
-          return campaignPreview(
-            buildFundsReversalCommand({
-              ...base,
-              entry: request.entry,
-              amountCents: request.amountCents,
-            }),
-            FUNDS_REVERSAL_ID,
-          );
-        case 'repair':
-          return campaignPreview(
-            buildRepairCompletionCommand({
-              ...base,
-              ticketId: request.targetId,
-            }),
-            REPAIR_COMPLETION_ID,
-          );
-        case 'salvage':
-          return campaignPreview(
-            buildSalvageProcessedCommand({
-              ...base,
-              matchId: request.targetId,
-            }),
-            SALVAGE_PROCESSED_ID,
-          );
-        case 'unit-reload':
-          return campaignPreview(
-            buildUnitReloadReconciliationCommand({
-              ...base,
-              unitId: request.targetId,
-              now,
-            }),
-            UNIT_RELOAD_RECONCILIATION_ID,
-          );
-        case 'time':
-          return createGmCascadePreview({
-            ledger: timeLedger,
-            command: buildTimeCascadeCommand({
-              ...base,
-              days: request.days,
-              destinationSystemId: request.destinationSystemId,
-              now,
-            }),
-            state: withBattleQueue(campaign),
-            authority,
-            interventionId: TIME_CASCADE_ID,
-            now,
-          }) as GmLedgerPreview;
-      }
-    };
+  const [missing, setMissing] = useState<MissingPreview | null>(null);
 
-    setPreviewBase({
-      balanceCents: campaign.finances.balance.centsValue,
-      date: campaign.currentDate.toISOString(),
-      transactions: campaign.finances.transactions,
-    });
-    dispatch({ type: 'preview-generated', preview: build() });
+  /** Puts the preview on the screen, or the reason there is none. */
+  const showPreview = (request: GmCorrectionRequest): void => {
+    try {
+      const next = buildGmLedgerPreview(request, {
+        campaign,
+        campaignLedger,
+        timeLedger,
+        now,
+      });
+      setMissing(null);
+      setPreviewBase({
+        balanceCents: campaign.finances.balance.centsValue,
+        date: campaign.currentDate.toISOString(),
+        transactions: campaign.finances.transactions,
+        unitMaxStates: campaign.unitMaxStates,
+      });
+      dispatch({ type: 'preview-generated', preview: next });
+    } catch (error) {
+      // An older preview must not stay there to be approved.
+      dispatch({ type: 'inputs-changed' });
+      setMissing({ kind: 'failed', reason: messageOf(error) });
+    }
   };
+
+  // A time jump's preview waits for everything its days read.
+  const handlePreview = (request: GmCorrectionRequest): void => {
+    if (request.type !== 'time' || !wait) {
+      showPreview(request);
+      return;
+    }
+    dispatch({ type: 'inputs-changed' });
+    setMissing({ kind: 'waiting', request });
+    if (wait.failed) retry();
+  };
+  // Runs after each render, so the preview is of the campaign as it is then.
+  useEffect(() => {
+    if (!wait && missing?.kind === 'waiting') showPreview(missing.request);
+  });
 
   const refreshSessionRows = (): void =>
     refreshLedgerRows(actionLedger, setSessionPlayerRows, setSessionGmRows);
@@ -277,36 +220,46 @@ export function GmCampaignInterventionControlPlane({
    * preparation is reported; otherwise `approve-started` must be accepted
    * (a duplicate or stale approve is refused here, before anything is
    * applied), `apply` makes the change, and only once it
-   * applied does `record` run. A refusal, or a throw anywhere after the
-   * start, is answered under the same token, so nothing escapes the click.
+   * applied does `record` run. A refusal, or a throw anywhere, is answered
+   * under the same token, so nothing escapes the click. Answers whether the
+   * approval was applied.
    */
   const runApproval = async <TState extends GmCampaignUpdate>(
     token: number,
-    prepared: GmCascadeApprovalPreparation<TState>,
+    prepare: () => GmCascadeApprovalPreparation<TState>,
     apply: (
       approved: IGmCascadePreparedApproval<TState>,
     ) => void | string | null | Promise<string | null | void>,
     record: (applied: IGmCascadePreparedApproval<TState>) => void,
-  ): Promise<void> => {
+  ): Promise<boolean> => {
+    let prepared: GmCascadeApprovalPreparation<TState>;
+    try {
+      prepared = prepare();
+    } catch (error) {
+      dispatch({ type: 'approve-blocked', token, reason: messageOf(error) });
+      return false;
+    }
     if (prepared.status === 'blocked') {
       dispatch({ type: 'approve-blocked', token, reason: prepared.reason });
-      return;
+      return false;
     }
-    if (!dispatch({ type: 'approve-started', token })) return;
+    if (!dispatch({ type: 'approve-started', token })) return false;
     try {
       const refusal = await apply(prepared);
       if (typeof refusal === 'string') {
         dispatch({ type: 'approve-refused', token, reason: refusal });
-        return;
+        return false;
       }
       record(prepared);
       dispatch({ type: 'approve-applied', token });
+      return true;
     } catch (error) {
       dispatch({
         type: 'approve-failed',
         token,
-        reason: error instanceof Error ? error.message : String(error),
+        reason: messageOf(error),
       });
+      return false;
     }
   };
 
@@ -317,8 +270,10 @@ export function GmCampaignInterventionControlPlane({
    * without touching any ledger and run through `runApproval`; a time jump
    * is played by the campaign store, everything else is an update.
    */
-  const handleApprove = async (): Promise<void> => {
-    if (control.kind !== 'previewed' && control.kind !== 'refused') return;
+  const handleApprove = async (): Promise<boolean> => {
+    if (control.kind !== 'previewed' && control.kind !== 'refused') {
+      return false;
+    }
     const { token } = control;
     const approvedAt = now();
     const approval = {
@@ -326,21 +281,22 @@ export function GmCampaignInterventionControlPlane({
       interventionId: `${control.preview.interventionId}-${uniqueSuffix()}`,
     };
     if (approval.domain === 'time') {
-      await runApproval(
+      return runApproval(
         token,
-        prepareGmCascadeApproval<
-          IGmTimeCascadeInterventionState,
-          IGmPrivateMetadata,
-          IGmTimeCascadePublicEffect,
-          IGmTimeCascadeInterventionDomainPayload
-        >({
-          ledger: timeLedger,
-          actionLedger,
-          preview: approval as GmTimeCascadePreview,
-          state: campaign as IGmTimeCascadeInterventionState,
-          approvedAt,
-          createdAt: approvedAt,
-        }),
+        () =>
+          prepareGmCascadeApproval<
+            IGmTimeCascadeInterventionState,
+            IGmPrivateMetadata,
+            IGmTimeCascadePublicEffect,
+            IGmTimeCascadeInterventionDomainPayload
+          >({
+            ledger: timeLedger,
+            actionLedger,
+            preview: approval as GmTimeCascadePreview,
+            state: campaign as IGmTimeCascadeInterventionState,
+            approvedAt,
+            createdAt: approvedAt,
+          }),
         ({ record }) => {
           const [effect] = projectTimeCascadeEffectsForRecord(
             record as Parameters<typeof projectTimeCascadeEffectsForRecord>[0],
@@ -351,71 +307,27 @@ export function GmCampaignInterventionControlPlane({
         },
         (prepared) => recordApplied(timeLedger, approval, prepared),
       );
-      return;
     }
 
-    await runApproval(
+    return runApproval(
       token,
-      prepareGmCascadeApproval<
-        IGmCampaignInterventionState,
-        IGmPrivateMetadata,
-        IGmCampaignPublicEffect,
-        IGmCampaignInterventionDomainPayload
-      >({
-        ledger: campaignLedger,
-        actionLedger,
-        preview: approval as GmCampaignPreview,
-        state: campaign as IGmCampaignInterventionState,
-        approvedAt,
-        createdAt: approvedAt,
-      }),
+      () =>
+        prepareGmCascadeApproval<
+          IGmCampaignInterventionState,
+          IGmPrivateMetadata,
+          IGmCampaignPublicEffect,
+          IGmCampaignInterventionDomainPayload
+        >({
+          ledger: campaignLedger,
+          actionLedger,
+          preview: approval as GmCampaignPreview,
+          state: campaign as IGmCampaignInterventionState,
+          approvedAt,
+          createdAt: approvedAt,
+        }),
       ({ state }) => onApplyCampaignUpdate(state),
       (prepared) => recordApplied(campaignLedger, approval, prepared),
     );
-  };
-
-  /**
-   * Records one manual takeover for a conflicted preview. The dispatch is the
-   * guard: once it is accepted the preview is in `manual`, so a repeat click
-   * is refused before anything is appended.
-   */
-  const handleManualTakeover = (): void => {
-    if (control.kind !== 'previewed' || !control.preview.privateMetadata) {
-      return;
-    }
-    const { token, preview } = control;
-    const accepted = dispatch({
-      type: 'manual-recorded',
-      token,
-      conflicts: preview.conflicts.map((conflict) => conflict.message),
-    });
-    if (!accepted) return;
-    const createdAt = now();
-    const targetLedger =
-      preview.domain === 'time' ? timeLedger : campaignLedger;
-    const manualRecord = targetLedger.appendApprovedRecord({
-      // The canned preview id repeats across previews; the token does not.
-      id: `${preview.interventionId}:manual:${token}`,
-      domain: preview.domain,
-      kind: preview.kind,
-      status: 'manual',
-      actorId: preview.actorId,
-      targetRefs: preview.targetRefs,
-      causedBy: preview.causedBy,
-      supersedes: preview.supersedes,
-      privateMetadata: {
-        ...preview.privateMetadata,
-        manualTakeoverNotes:
-          'Manual takeover selected because projected effects conflict with the current cascade state.',
-      },
-      publicEffect: buildManualPublicEffect(preview, campaign),
-      domainPayload: preview.domainPayload,
-      createdAt,
-      approvedAt: createdAt,
-    });
-
-    actionLedger.appendGmInterventionRecord(manualRecord);
-    refreshSessionRows();
   };
 
   return (
@@ -431,21 +343,46 @@ export function GmCampaignInterventionControlPlane({
 
       <GmCampaignInterventionActions
         systems={systems}
-        tripDaysTo={(id) =>
-          hasMap ? travelDaysBetween(here, id, campaign.currentDate) : undefined
-        }
+        tripDaysTo={(id) => (starMap ? travelDaysTo(campaign, id) : undefined)}
         transactions={campaign.finances.transactions}
         fixTargets={gmFixTargets(campaign, rosterUnits)}
         canGenerate={view.canGenerate}
         canApprove={view.canApprove}
-        canTakeManualControl={view.canTakeManualControl}
         onPreview={handlePreview}
-        onInputsChanged={() => dispatch({ type: 'inputs-changed' })}
+        onInputsChanged={() => {
+          dispatch({ type: 'inputs-changed' });
+          setMissing(null);
+        }}
         onApprove={handleApprove}
-        onManualTakeover={handleManualTakeover}
       />
 
-      {preview ? (
+      {missing?.kind === 'failed' ? (
+        <Notice data-testid="gm-ledger-preview-missing">
+          The preview could not be made: {missing.reason}
+        </Notice>
+      ) : null}
+      {missing?.kind === 'waiting' && wait ? (
+        wait.failed ? (
+          <Notice
+            data-testid="gm-ledger-preview-missing"
+            action={
+              <Button variant="secondary" size="sm" onClick={retry}>
+                Try Again
+              </Button>
+            }
+          >
+            The {READS[wait.what]} could not be loaded, and a time jump needs{' '}
+            {wait.what === 'pilots' ? 'them' : 'it'}. Check the connection and
+            try again.
+          </Notice>
+        ) : (
+          <Notice tone="info" data-testid="gm-ledger-preview-missing">
+            Loading the {READS[wait.what]}. The preview follows by itself.
+          </Notice>
+        )
+      ) : null}
+
+      {preview && !missing ? (
         <GmPreviewPanel
           preview={preview}
           base={previewBase}
@@ -454,8 +391,9 @@ export function GmCampaignInterventionControlPlane({
         />
       ) : null}
 
-      {view.manualTakeover ? (
-        <ManualTakeoverPanel manualTakeover={view.manualTakeover} />
+      <BattleCorrectionPanel campaign={campaign} />
+      {campaign.battleCorrections?.length ? (
+        <BattleCorrectionHistory corrections={campaign.battleCorrections} />
       ) : null}
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -468,41 +406,4 @@ export function GmCampaignInterventionControlPlane({
       </div>
     </section>
   );
-}
-
-/** `campaign` as the next day would start from it: with the store's queue. */
-function withBattleQueue(campaign: ICampaign): IGmTimeCascadeInterventionState {
-  const live = getCampaignStore().getState();
-  return live.campaign?.id === campaign.id
-    ? withBattleQueueAttached(
-        campaign,
-        live.pendingBattleOutcomes,
-        live.processedBattleIds,
-      )
-    : campaign;
-}
-
-function buildManualPublicEffect(
-  preview: GmLedgerPreview,
-  campaign: ICampaign,
-): GmLedgerPublicEffect {
-  if (preview.domain === 'time') {
-    const currentDate = campaign.currentDate.toISOString();
-    return {
-      summary: 'GM manual review opened. No campaign state changed.',
-      family: 'time-advance',
-      days: 0,
-      fromDate: currentDate,
-      toDate: currentDate,
-      fromSystemId: campaign.currentSystemId,
-      toSystemId: campaign.currentSystemId,
-      changedStateRefs: [],
-    };
-  }
-
-  return {
-    summary: 'GM manual review opened. No campaign state changed.',
-    family: 'funds-transaction',
-    changedStateRefs: [],
-  };
 }

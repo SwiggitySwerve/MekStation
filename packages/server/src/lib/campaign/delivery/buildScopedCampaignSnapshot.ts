@@ -1,5 +1,5 @@
 /**
- * Scoped CampaignSnapshotPublished builder (design D4, task 3.4).
+ * Scoped CampaignSnapshotPublished builder.
  *
  * Derives one grant's snapshot from projectCampaignStreamForGrant so
  * the scope predicate cannot drift from live delivery. The snapshot
@@ -55,16 +55,11 @@ import { foldCampaignGrantDeliveryItems } from '@/lib/campaign/delivery/foldCamp
 
 import type { IProjectCampaignStreamDeps } from './projectCampaignStreamForGrant';
 
-import { MembershipSourceUnavailableError } from './CampaignGrantMembershipSource';
 import {
   campaignGrantPageView,
+  loadGrant,
   projectCampaignStreamForGrant,
 } from './projectCampaignStreamForGrant';
-
-export {
-  SNAPSHOT_CUT_PAST_HEAD_REASON,
-  SNAPSHOT_GRANT_MISMATCH_REASON,
-} from '@/lib/campaign/delivery/campaignGrantSnapshotTypes';
 
 export interface IBuildScopedCampaignSnapshotRequest {
   readonly principal: IVerifiedPrincipal;
@@ -94,7 +89,7 @@ export type BuildScopedCampaignSnapshotResult =
  * Last contiguous deliverySequence in a page, or 0 when the grant has
  * no in-scope items yet.
  */
-export function projectedHeadDeliverySequence(
+function projectedHeadDeliverySequence(
   items: readonly ICampaignGrantDeliveryItem[],
 ): number {
   const last = items[items.length - 1];
@@ -191,25 +186,6 @@ function scopedSnapshotFromProjectedPage(args: {
 }
 
 /**
- * Loads the grant after a successful projection. A disappearing row
- * becomes membership refusal rather than a snapshot for a ghost grant.
- */
-function loadGrantAfterProjection(
-  deps: IProjectCampaignStreamDeps,
-  grantId: string,
-): ICampaignGrant | null {
-  try {
-    return deps.grantStore.getGrant(grantId);
-  } catch (error) {
-    if (error instanceof MembershipSourceUnavailableError) throw error;
-    throw new MembershipSourceUnavailableError(
-      'Campaign grant read failed',
-      error,
-    );
-  }
-}
-
-/**
  * Builds a scoped snapshot for one grant by reusing the delivery
  * projector (the only scope filter). asOfDeliverySequence omitted
  * means the projected head, which is the late-join compression cut.
@@ -226,7 +202,9 @@ export async function buildScopedCampaignSnapshot(
   if (projected.kind !== 'page') {
     return projected;
   }
-  const grant = loadGrantAfterProjection(deps, request.grantId);
+  // Read again after the projection: a grant that vanished meanwhile is
+  // refused, never served a snapshot.
+  const grant = loadGrant(deps.grantStore, request.grantId);
   if (grant === null) {
     return {
       kind: 'refused',

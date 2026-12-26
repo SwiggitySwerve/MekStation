@@ -1,4 +1,5 @@
 import type { InteractiveSession } from '@/engine/GameEngine';
+
 /**
  * Session lifecycle helpers for `useGameplayStore`.
  *
@@ -10,14 +11,13 @@ import type { InteractiveSession } from '@/engine/GameEngine';
  * Behavior is byte-for-byte identical to the original inline
  * implementation.
  */
-import type { IWeapon } from '@/simulation/ai/types';
-
 import { recoverInteractiveSession } from '@/engine/InteractiveSession';
 import {
   INTERACTIVE_SESSION_STORAGE_UNAVAILABLE_MESSAGE,
   InteractiveSessionRecoveryCorruptError,
   InteractiveSessionRecoveryNotFoundError,
 } from '@/engine/InteractiveSession.persistence';
+import { playersBattle } from '@/engine/playersBattle';
 import { UNKNOWN_PILOT_REF } from '@/lib/campaign/pilotRefPlaceholder';
 import { MatchLogStorageUnavailableError } from '@/lib/p2p/matchLogStorage';
 import {
@@ -30,11 +30,10 @@ import {
   IPilotSpaSummary,
   IWeaponStatus,
 } from '@/types/gameplay';
-import { weaponRangeProfile } from '@/utils/gameplay/range';
 import { nameEchoesUnitIdentity } from '@/utils/gameplay/unitIdentityName';
-import { inferWeaponCategory } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { InteractivePhase } from './useGameplayStore.helpers';
+import { weaponStatusFromEngineWeapon } from './weaponStatus';
 
 /**
  * Per-session UI flag — when set, the page renders the spectator
@@ -188,7 +187,8 @@ export function deriveSupplementalDisplayData(
   interactiveSession: Pick<
     InteractiveSession,
     'getSession' | 'getUnitWeapons' | 'hasUnitWeaponRoster'
-  >,
+  > &
+    Partial<Pick<InteractiveSession, 'getBuiltWeapons'>>,
 ): Pick<
   SessionSlice,
   'maxArmor' | 'maxStructure' | 'pilotNames' | 'heatSinks' | 'unitWeapons'
@@ -216,78 +216,31 @@ export function deriveSupplementalDisplayData(
     if (unitHeatSinks !== undefined) {
       heatSinks[unit.id] = unitHeatSinks;
     }
+    // The screens put them where the unit is (`withWeaponsAboard`).
     // Weapons come from the engine's cached per-unit catalog data — the same
     // arrays the resolvers use — so the record sheet's weapons table and the
     // valid-target derivation stop depending on demo fixtures (task #14).
-    // Older mocks without the accessor keep the empty-map behavior.
-    if (typeof interactiveSession.getUnitWeapons === 'function') {
-      const engineWeapons = interactiveSession.getUnitWeapons(unit.id);
-      // Unknown ids also return []. Only publish an empty entry if the engine
-      // actually has a combat profile for this unit.
-      if (
-        engineWeapons.length > 0 ||
-        interactiveSession.hasUnitWeaponRoster?.(unit.id)
-      ) {
-        // A battle armor squad's weapons have no location: the squad fires them.
-        const unplaced =
-          session.currentState.units[unit.id]?.combatState?.kind === 'squad'
-            ? 'squad'
-            : 'unknown';
-        unitWeapons[unit.id] = engineWeapons.map((weapon) =>
-          weaponStatusFromEngineWeapon(weapon, unplaced),
-        );
-      }
+    const engineWeapons =
+      interactiveSession.getBuiltWeapons?.(unit.id) ??
+      interactiveSession.getUnitWeapons(unit.id);
+    // Unknown ids also return []. Only publish an empty entry if the engine
+    // actually has a combat profile for this unit.
+    if (
+      engineWeapons.length > 0 ||
+      interactiveSession.hasUnitWeaponRoster(unit.id)
+    ) {
+      // A battle armor squad's weapons have no location: the squad fires them.
+      const unplaced =
+        session.currentState.units[unit.id]?.combatState?.kind === 'squad'
+          ? 'squad'
+          : 'unknown';
+      unitWeapons[unit.id] = engineWeapons.map((weapon) =>
+        weaponStatusFromEngineWeapon(weapon, unplaced),
+      );
     }
   }
 
   return { maxArmor, maxStructure, pilotNames, heatSinks, unitWeapons };
-}
-
-// Known source location labels -> the snake_case keys the record sheet's
-// location tables use (same normalization rule as the armor adapter).
-function normalizeWeaponLocation(
-  location: string | undefined,
-  unplaced: string,
-): string {
-  if (!location) return unplaced;
-  return location.toLowerCase().replace(/[^a-z0-9]+/g, '_');
-}
-
-/**
- * Project an engine `IWeapon` (simulation/AI shape) into the display
- * `IWeaponStatus` the record sheet renders. `firedThisTurn` starts false at
- * adoption; ammo counters are omitted (optional fields — the inline ammo
- * display falls back gracefully) because bin-level ammo lives on the unit
- * state, not the weapon.
- */
-function weaponStatusFromEngineWeapon(
-  weapon: IWeapon,
-  unplaced: string,
-): IWeaponStatus {
-  return {
-    id: weapon.id,
-    name: weapon.name,
-    category: inferWeaponCategory(weapon),
-    location: normalizeWeaponLocation(weapon.location, unplaced),
-    ...(weapon.mountingArc !== undefined
-      ? { mountingArc: weapon.mountingArc }
-      : {}),
-    ...(weapon.mountingArcs !== undefined
-      ? { mountingArcs: weapon.mountingArcs }
-      : {}),
-    ...(weapon.vehicleMountLocation !== undefined
-      ? { vehicleMountLocation: weapon.vehicleMountLocation }
-      : {}),
-    ...(weapon.vehicleIsTurretMounted !== undefined
-      ? { vehicleIsTurretMounted: weapon.vehicleIsTurretMounted }
-      : {}),
-    ...(weapon.linkedGunIds ? { linkedGunIds: weapon.linkedGunIds } : {}),
-    destroyed: weapon.destroyed ?? false,
-    firedThisTurn: false,
-    heat: weapon.heat,
-    damage: weapon.damage,
-    ranges: weaponRangeProfile(weapon),
-  };
 }
 
 /**
@@ -297,10 +250,12 @@ function weaponStatusFromEngineWeapon(
  * but lets the caller override later).
  */
 export function setInteractiveSessionLogic(
-  interactiveSession: InteractiveSession,
+  battle: InteractiveSession,
   set: SetFn,
   pilotNames?: Record<string, string>,
 ): void {
+  // With hidden information the page gets only what the player knows.
+  const interactiveSession = playersBattle(battle);
   const session = interactiveSession.getSession();
   const phase = session.currentState.phase;
 

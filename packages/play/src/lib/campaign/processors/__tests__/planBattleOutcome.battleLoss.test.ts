@@ -3,9 +3,14 @@
  * the battle's contract offers part of the price of a unit the battle destroys.
  * Nothing is paid before the player chooses (battleLossCompensation.test.ts).
  */
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IContract } from '@/types/campaign/Mission';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
+import {
+  keepBattleLossWreck,
+  wreckClaimRefusal,
+} from '@/lib/campaign/contracts/battleLossCompensation';
 import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
 import {
   deserializeCampaignBody,
@@ -174,20 +179,20 @@ it('takes the campaign price settings', () => {
   ]);
 });
 
-it('takes the multiplier saved on the offer, not the option of today', () => {
+it('takes the multiplier of today, not the one saved on the offer', () => {
   const input = setup();
   const contract = input.campaign.missions.get('contract-1') as IContract;
   const { campaign } = planBattleOutcome({
     ...input,
     campaign: {
       ...input.campaign,
-      options: { ...input.campaign.options, contractBattleLossMultiplier: 10 },
+      options: { ...input.campaign.options, contractBattleLossMultiplier: 0.5 },
       missions: new Map([
         [
           contract.id,
           {
             ...contract,
-            terms: { ...contract.terms!, multipliers: { battleLoss: 0.5 } },
+            terms: { ...contract.terms!, multipliers: { battleLoss: 10 } },
           },
         ],
       ]),
@@ -351,6 +356,65 @@ it.each([
     expect(tickets.length > 0).toBe(count === 0);
   },
 );
+
+it.each([
+  [GameSide.Player, undefined],
+  [GameSide.Opponent, 'left on a field the enemy held'],
+])(
+  'without an offer, sells a wreck only when %s held the field',
+  (winner, reason) => {
+    const { campaign } = planBattleOutcome({
+      ...setup({ terms: false }),
+      outcome: wreckOutcome(winner),
+    });
+    const loaded = deserializeCampaignBody(
+      JSON.parse(JSON.stringify(serializeCampaign(campaign))),
+    );
+    const refusal = wreckClaimRefusal(loaded, 'unit-1');
+    if (reason) expect(refusal).toContain(reason);
+    else expect(refusal).toBeUndefined();
+  },
+);
+
+it('leaves a wreck behind after a won battle against an interception', () => {
+  const input = setup({ terms: false });
+  const contract = input.campaign.missions.get('contract-1') as IContract;
+  const battle = {
+    id: 'own',
+    encounterId: 'encounter-own',
+    interceptedFrom: { battleId: 'main', unitIds: ['unit-1'] },
+  } as unknown as IContractBattle;
+  const { campaign } = planBattleOutcome({
+    ...input,
+    campaign: {
+      ...input.campaign,
+      missions: new Map(input.campaign.missions).set(contract.id, {
+        ...contract,
+        battles: [battle],
+      } as IContract),
+    },
+    outcome: {
+      ...wreckOutcome(GameSide.Player),
+      scenarioId: 'encounter-own',
+    },
+  });
+  expect(campaign.unitCombatStates['unit-1']).toMatchObject({
+    leftOnField: true,
+  });
+});
+
+it('sells a wreck kept instead of the money, also from a lost field', () => {
+  const { campaign } = planBattleOutcome({
+    ...setup(),
+    outcome: wreckOutcome(GameSide.Opponent),
+  });
+  expect(wreckClaimRefusal(campaign, 'unit-1')).toContain('Choose first');
+  const kept = {
+    ...campaign,
+    ...keepBattleLossWreck(campaign, offers(campaign)[0]),
+  };
+  expect(wreckClaimRefusal(kept, 'unit-1')).toBeUndefined();
+});
 
 it('pays the selling price of the unit as it went into the battle', () => {
   const input = setup();

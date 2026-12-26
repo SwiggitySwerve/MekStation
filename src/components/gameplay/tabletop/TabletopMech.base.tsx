@@ -12,10 +12,12 @@ import React from 'react';
 import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { HEX_HEIGHT } from '@/constants/hexMap';
 
-/** Base outline: a round puck for the player, a hex puck for the opponent. */
+/** Base outline: round for the player, hex for the opponent, square for a
+ * third side or later. */
 export enum TabletopBaseShape {
   Round = 'round',
   Hex = 'hex',
+  Square = 'square',
 }
 
 export interface ITabletopMechBaseProps {
@@ -52,8 +54,11 @@ function groundPoints(
 }
 
 function outline(shape: TabletopBaseShape, r: number): Array<[number, number]> {
-  const sides = shape === TabletopBaseShape.Hex ? 6 : 28;
-  const offset = shape === TabletopBaseShape.Hex ? Math.PI / 6 : 0;
+  const [sides, offset] = {
+    [TabletopBaseShape.Round]: [28, 0],
+    [TabletopBaseShape.Hex]: [6, Math.PI / 6],
+    [TabletopBaseShape.Square]: [4, Math.PI / 4],
+  }[shape];
   return Array.from({ length: sides }, (_, i) => {
     const a = offset + (i * 2 * Math.PI) / sides;
     return [r * Math.cos(a), r * Math.sin(a)] as [number, number];

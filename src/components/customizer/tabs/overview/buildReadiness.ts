@@ -40,11 +40,12 @@ import {
   flattenErrors,
   noteHeading,
   OVERWEIGHT_FIX,
-  plural,
+  UNDERWEIGHT_FIX,
 } from '@/components/customizer/shared/ValidationSummaryRows';
 import { calculateArmorPercentage } from '@/services/pilot-mech-card/PilotMechCardDataService';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import { formatTons } from '@/utils/formatting';
+import { plural } from '@/utils/formatting/plural';
 import { tonnageDifference } from '@/utils/physical/tonnage';
 
 import { formatValidationMessage } from '../../shared/validationMessageFormatting';
@@ -60,11 +61,6 @@ export interface ReadinessRow {
   readonly status: StatStatus;
   /** Severity shown by the row's icon, matching the status panel groups. */
   readonly severity: ReadinessSeverity;
-  /**
-   * Neutral incomplete icon. No row sets it: the Slots row counts slots only
-   * and the Unplaced Equipment row carries the placement error.
-   */
-  readonly pending?: boolean;
   /** One plain sentence describing the current state. */
   readonly sentence: string;
   /** Rule result the readout does not already explain, if any. */
@@ -234,6 +230,8 @@ function weightSentence(
     return `${over} ${max} limit. ${OVERWEIGHT_FIX}`;
   }
   if (remaining === 0) return `All ${max} used.`;
+  // "Underweight by 2.0 t" already states the amount.
+  if (titled && remaining > 0) return UNDERWEIGHT_FIX;
   return `${formatTons(remaining)} free of ${max}.`;
 }
 
@@ -263,7 +261,7 @@ function armorSentence(input: ReadinessInput, status: StatStatus): string {
   const { armorPoints: points, maxArmorPoints: max } = input;
   const percent = calculateArmorPercentage(points, max);
   if (status === 'error') {
-    return `${points} points allocated, ${points - max} over the ${max} maximum.`;
+    return `${plural(points, 'point')} allocated, ${points - max} over the ${max} maximum.`;
   }
   return `${points} of ${max} armor points allocated (${percent}%).`;
 }

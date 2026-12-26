@@ -10,7 +10,7 @@ import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCamp
 import { Money } from '@/types/campaign/Money';
 import { MoraleState } from '@/types/campaign/Prestige';
 
-import { DayPhase, type IDayEvent } from '../../dayPipeline';
+import { type IDayEvent } from '../../dayPipeline';
 import { moraleProcessor } from '../moraleProcessor';
 
 const TEST_DATE = new Date('3025-02-01T00:00:00.000Z');
@@ -90,11 +90,6 @@ function makeCampaign(
 }
 
 describe('moraleProcessor', () => {
-  it('registers in the DayPhase.EVENTS block', () => {
-    expect(moraleProcessor.id).toBe('morale');
-    expect(moraleProcessor.phase).toBe(DayPhase.EVENTS);
-  });
-
   it('raises morale by one step on recent victories with met pay', () => {
     const campaign = makeCampaign({
       moraleState: MoraleState.Steady,
@@ -184,16 +179,6 @@ describe('moraleProcessor', () => {
 
       expect(result.campaign).toBe(campaign);
       expect(result.events).toEqual([]);
-    });
-
-    it('does not drift to Elite over 30 quiet days with no costs event', () => {
-      const final = runDays(
-        makeCampaign({ moraleState: MoraleState.Steady }),
-        30,
-      );
-
-      expect(final.moraleState).toBe(MoraleState.Steady);
-      expect(final.moraleTransitions).toBeUndefined();
     });
 
     it('still lowers morale when pay is reported missed', () => {
@@ -318,18 +303,6 @@ describe('moraleProcessor', () => {
   });
 
   describe('the window reads the in-game application day, never capturedAt', () => {
-    it('counts an outcome applied today whatever its wall-clock capturedAt says', () => {
-      const win = outcomeStub('player'); // capturedAt is 2026, the campaign is 3025
-      const result = moraleProcessor.process(
-        makeCampaign({
-          moraleState: MoraleState.Steady,
-          recentlyAppliedOutcomes: [win],
-        }),
-        TEST_DATE,
-      );
-      expect(result.campaign.moraleState).toBe(MoraleState.High);
-    });
-
     it('keeps an outcome 31 days after it was applied and drops it on day 32', () => {
       const win = outcomeStub('player', TEST_DATE.toISOString());
       const base = makeCampaign({

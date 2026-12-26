@@ -2,11 +2,6 @@
  * Task 6.2a (design D13): the stored offer is durable before the command
  * names it.
  *
- * Predicted red before the product edit: an AcceptContract naming an id no
- * persisted market holds still commits (the pipeline reads no source market
- * at all), `offer-not-durable` is not a `CampaignCommandResult` member, and
- * the committed compact fact mirrors the caller's contract object.
- *
  * Real SQLite throughout, on a temp file, because the property under test is
  * transactional: the market read and the append must be ONE immediate
  * transaction, and neither an in-memory journal nor a mock has one.
@@ -134,7 +129,7 @@ describe('campaign command pipeline contract-offer durability', () => {
       name: 'Grey Death Legion',
       factionId: 'mercenary',
       currentDate: '3025-01-03',
-      finances: { balance: 1_000_000 },
+      finances: { balance: 1_000_000, transactions: [] },
       missions: [],
       ...(market === null ? {} : { contractMarket: market }),
     };
