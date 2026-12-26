@@ -84,7 +84,10 @@ it('salvages beaten tanks and takes their crews prisoner', async () => {
       const tank = enemies.find(({ id }) => id === wreck.unitId)!;
       const design = getNodeCanonicalUnitService().getByIdSync(tank.unitRef)!;
       expect(wreck.designation).toContain(design.chassis);
-      expect(wreck.originalValue).toBe(unitNewPrice(design)!.cBills);
+      // Salvage counts whole C-Bills.
+      expect(wreck.originalValue).toBe(
+        Math.round(unitNewPrice(design)!.cBills),
+      );
     }
     const { prisoners } = desk.prisoners!;
     expect(prisoners.length).toBeLessThanOrEqual(enemies.length);
