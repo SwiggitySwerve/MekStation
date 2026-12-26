@@ -129,7 +129,7 @@ describe('NetworkedBattleHistory', () => {
         />,
       );
       fireEvent.click(trigger());
-      const text = `${name} switched devices. They kept their place`;
+      const text = `${name} switched devices. They kept their seat`;
       const rows = screen
         .getAllByTestId('event-row')
         .filter((row) => row.dataset.eventId === note.id);
@@ -148,7 +148,7 @@ describe('NetworkedBattleHistory', () => {
       expect(actor).not.toHaveAttribute('style');
       for (const query of [
         `${name} switched devices`,
-        'kept their place',
+        'kept their seat',
         'seat moved',
       ]) {
         searchFor(query);

@@ -40,12 +40,13 @@ const REFRESH_MS = 5000;
 const CHECK_MS = 2000;
 const SHOWN = 5;
 /** A short local join time. The year appears only when it is not this one. */
-function joinTime(joined: Date): string {
+function minuteText(joined: Date, seconds = false): string {
   return joined.toLocaleString('en-US', {
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
+    ...(seconds && { second: '2-digit' }),
     ...(joined.getFullYear() !== new Date().getFullYear() && {
       year: 'numeric',
     }),
@@ -90,6 +91,17 @@ const status: Record<AwayGameState, React.ReactElement> = {
     </p>
   ),
 };
+
+/** The join time, with seconds only where another listed game reads the same. */
+function joinTime(game: IAwayGame, games: readonly IAwayGame[]): string {
+  const text = (one: IAwayGame) => minuteText(new Date(one.joinedAt));
+  return minuteText(
+    new Date(game.joinedAt),
+    games.some(
+      (other) => other.matchId !== game.matchId && text(other) === text(game),
+    ),
+  );
+}
 
 /** Distinguish only matching returns in this list. A host can reuse a name and address. */
 function seatLabel(
@@ -374,7 +386,7 @@ export function AwayGames({
   const chosenAt = selected && new Date(selected.joinedAt);
   const problem =
     mismatch && retried && chosenAt && Number.isFinite(chosenAt.getTime())
-      ? `Ask the host to open the ${selected.kind} you joined ${joinTime(chosenAt)}.`
+      ? `Ask the host to open the ${selected.kind} you joined ${joinTime(selected, games)}.`
       : requestOnly
         ? formError?.replace(INVITATION_CODE_HELP, '').trim()
         : formError;
@@ -395,9 +407,10 @@ export function AwayGames({
     formError === DEVICE_TRY_LATER ||
     formError === GUEST_LIST_FULL;
   const codeFirst = Boolean(formError && !mismatch && !requestProblem);
+  // With an address to ask at, the notice and the link below say the rest.
   const source = requestOnly
     ? canAsk
-      ? 'Use a separate invitation only to join as a new player.'
+      ? ''
       : 'Check the address and your name to ask again.'
     : started
       ? canAsk
@@ -506,7 +519,11 @@ export function AwayGames({
     const label = distinction ? `${action} · ${distinction.label}` : action;
     const actionable = !inForm && (open || state === 'needs-code');
     const details =
-      title && state === 'needs-code' ? <p>{invitation}</p> : status[state];
+      title && state === 'needs-code' ? (
+        <p className="text-amber-400">{invitation}</p>
+      ) : (
+        status[state]
+      );
     const kind = LOG_KINDS[game.kind].word;
     const saved = state === 'finished' ? 'Played' : title ? 'Saved' : 'Return';
     const battle = distinction?.label ?? (title && kind);
@@ -514,7 +531,7 @@ export function AwayGames({
     const time = Number.isFinite(joined.getTime()) && (
       <time dateTime={game.joinedAt}>
         {distinction?.order ? '' : 'Joined '}
-        {joinTime(joined)}
+        {joinTime(game, games)}
       </time>
     );
     return (
@@ -616,7 +633,7 @@ export function AwayGames({
     </Button>
   );
 
-  const guidance = (
+  const guidance = (mismatch || source) && (
     <p id="home-source">
       {mismatch ? advice : source}
       {explainRequest &&

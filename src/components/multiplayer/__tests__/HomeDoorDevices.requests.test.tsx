@@ -343,7 +343,7 @@ it('leads with sharing between requests and keeps the open device list through a
 });
 
 it.each([true, false])(
-  'separates approval from the current connection and says where to check it (in battle: %s)',
+  'separates approval from the current connection in a short note (in battle: %s)',
   async (inBattle) => {
     const original = global.fetch;
     global.fetch = jest.fn(async () => ({
@@ -372,10 +372,8 @@ it.each([true, false])(
       );
       fireEvent.click(await screen.findByText('Remembered Devices'));
       expect(
-        screen.getByText(
-          'This list shows approvals. Home Network shows who is connected.',
-        ),
-      ).toBeVisible();
+        screen.queryByText(/list shows approvals|Home Network shows/),
+      ).toBeNull();
       const connection = screen.getByText('Pat (connected)');
       expect(connection).toBeVisible();
       const device = screen.getByTestId('home-door-device');

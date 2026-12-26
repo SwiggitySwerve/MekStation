@@ -116,6 +116,12 @@ export function HomeDoorPanel({
   const designsId = useId();
   const panel = useRef<HTMLElement>(null);
   const [picked, setPicked] = useState('');
+  // A guest who takes the last seat is listed at once, not at the next poll.
+  const wasFull = useRef(seatsFull);
+  useEffect(() => {
+    if (seatsFull && !wasFull.current) void ask();
+    wasFull.current = seatsFull;
+  }, [seatsFull, ask]);
   const localNotice = useForgetNotice(matchId, waiting);
   const forgotten = forgetNotice ?? localNotice;
   const pending = Boolean(
@@ -242,9 +248,9 @@ export function HomeDoorPanel({
       {elsewhere ? 'Closed for This Game' : 'Home Network Closed'}
     </span>
   );
-  const guests = isOpen && status.guests.length > 0 && (
+  const guests = isOpen && (
     <span className="block min-w-0 [overflow-wrap:anywhere]">
-      {guestList(status.guests, playerIds, marked)}
+      {guestList(status.guests, playerIds, marked) || 'Nobody connected'}
     </span>
   );
   const layout = waiting

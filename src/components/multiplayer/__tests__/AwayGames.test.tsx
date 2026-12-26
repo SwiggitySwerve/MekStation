@@ -593,8 +593,7 @@ it('labels another invitation and keeps both saved choices available under the n
     /Ask the host for a new Home Network code/,
   );
   expect(invitation).toAppearBefore(robin);
-  // The reminder is a fact beside the action, not a second warning.
-  expect(invitation).not.toHaveClass('text-amber-400');
+  expect(invitation).toHaveClass('text-amber-400');
   expect(robin).toHaveAccessibleDescription(/Host at.*Home Network code/);
   expect(
     within(screen.getByTestId('away-game-match-1')).getByText(/Host at/),
@@ -947,7 +946,8 @@ it.each(['fresh', 'battle', 'campaign'] as const)(
       });
       const retry = screen.getByRole('button', { name: 'Ask to Join' });
       expect(screen.queryByLabelText('Invitation Code')).toBeNull();
-      expect(screen.getByText(/new player/i)).toBeVisible();
+      // The link alone says what a separate invitation is for.
+      expect(screen.queryByText(/new player|separate invitation/i)).toBeNull();
       const form = retry.closest('form')!;
       fireEvent.submit(form);
       expect(posted).toHaveLength(2);
@@ -1243,4 +1243,31 @@ it('explains what a code opens while the code field is there', async () => {
   askToJoin();
   expect(await screen.findByText(refusal)).toBeVisible();
   expect(screen.getByLabelText('Invitation Code')).toBeVisible();
+});
+
+it('adds seconds only to battles joined in the same minute, also in the second warning', async () => {
+  const year = new Date().getFullYear();
+  const at = (time: string) => `${year}-06-15T12:${time}.000Z`;
+  games = [
+    { ...game, state: 'needs-code', joinedAt: at('00:09') },
+    { ...game, state: 'needs-code', matchId: 'b', joinedAt: at('00:05') },
+    { ...game, matchId: 'c', displayName: 'Blair', joinedAt: at('07:30') },
+  ];
+  refusal = DIFFERENT_GAME;
+  render(<AwayGames />);
+  const row = async (id: string) =>
+    (await screen.findByTestId(`away-game-${id}`)).querySelector('time');
+  expect(await row('match-1')).toHaveTextContent(/:00:09/);
+  expect(await row('b')).toHaveTextContent(/:00:05/);
+  expect(await row('c')).toHaveTextContent(/:07 /);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Enter Code for Robin · Battle 1' }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Ask to Join' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Retry as Robin' }),
+  );
+  expect(
+    await screen.findByText(/open the battle you joined Jun 15, .*:00:05/),
+  ).toBeVisible();
 });

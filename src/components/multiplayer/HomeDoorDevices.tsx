@@ -229,15 +229,12 @@ export function HomeDoorDevices({
         >
           <p>
             {/* The status has no link from a device to a player, and a name is
-                not proof of one. */}
-            <span>
-              This list shows approvals. Home Network shows who is connected.
-            </span>{' '}
+                not proof of one. Home Network lists who is connected. */}
             <span id={forgetEffect}>
               Forget disconnects this device if in use.{' '}
               {inBattle
                 ? 'It needs your approval to rejoin this battle.'
-                : 'It needs approval or a code to join again.'}
+                : 'It then needs approval or a code.'}
             </span>
           </p>
           {numbers.some(Boolean) && (

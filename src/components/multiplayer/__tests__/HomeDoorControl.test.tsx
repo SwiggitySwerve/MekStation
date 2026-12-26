@@ -847,6 +847,38 @@ describe('allowing a device at home', () => {
     expect(panel).not.toHaveTextContent(/Nobody has joined|firewall/);
   });
 
+  it.each([false, true])(
+    'says that nobody is connected while the open network has no guests (in battle: %s)',
+    async (inBattle) => {
+      door({
+        guests: [],
+        requests: [],
+        devices: [{ deviceId: 'phone', kind: 'browser', displayName: 'Robin' }],
+      });
+      render(control({ status: inBattle ? 'active' : 'lobby' }));
+      expect(await screen.findByText('Nobody connected')).toBeVisible();
+      door({ requests: [] });
+      expect(
+        await screen.findByText('Robin (connected)', undefined, {
+          timeout: 4000,
+        }),
+      ).toBeVisible();
+      expect(screen.queryByText('Nobody connected')).toBeNull();
+    },
+  );
+
+  it('asks for the guests at once when the last seat fills', async () => {
+    door({ guests: [], requests: [] });
+    const { rerender } = render(control());
+    await screen.findByText('Nobody connected');
+    door({ requests: [] });
+    rerender(control({ full: true }));
+    // Sooner than the next two-second poll.
+    expect(
+      await screen.findByText('Robin (connected)', undefined, { timeout: 500 }),
+    ).toBeVisible();
+  });
+
   it('keeps a late poll from restoring a forgotten device or a stale connection', async () => {
     jest.useFakeTimers();
     try {
