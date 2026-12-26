@@ -105,7 +105,7 @@ export function rowToEncounter(row: EncounterRow): IEncounter {
  */
 export function extractRawForceIds(
   row: EncounterRow,
-): IEncounterWithRawForceIds {
+): Omit<IEncounterWithRawForceIds, 'soloOperation'> {
   const encounter = rowToEncounter(row);
   const playerForceId = readForceIdFromJson(row.player_force_json);
   const opponentForceId = readForceIdFromJson(row.opponent_force_json);

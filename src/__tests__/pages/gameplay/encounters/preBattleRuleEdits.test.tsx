@@ -152,6 +152,13 @@ it('keeps the chosen hidden information for the next visit, and takes it away', 
   expect(stored.mapConfig.hiddenInformation).toBeNull();
 });
 
+it('does not offer hidden information for a battle that Solo operations fight', async () => {
+  stored = { ...stored, soloOperation: true };
+  render(<PreBattlePage />);
+  expect(await screen.findByLabelText('Minefields')).toBeInTheDocument();
+  expect(screen.queryByLabelText('Hidden Information')).toBeNull();
+});
+
 it('keeps one battle worker ready through the edits and closes it with the page', async () => {
   storedForces = ['Lance A', 'Lance B'].map((id) => ({
     id,

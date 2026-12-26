@@ -295,6 +295,11 @@ export interface IEncounter {
    * encounters authored outside a campaign.
    */
   readonly campaignMeta?: IEncounterCampaignMeta;
+  /**
+   * Set when Solo operations fight this battle. Only the encounter list tells
+   * it; it is not stored with the encounter.
+   */
+  readonly soloOperation?: boolean;
 }
 
 /**

@@ -23,7 +23,10 @@ import { type IEncounterWithRawForceIds } from '@/services/encounter/EncounterRe
 import { EncounterStatus } from '@/types/encounter';
 import { generateUUID } from '@/utils/uuid';
 
-import { hasSoloBattle } from '../campaignPersistence/SoloBattleStore';
+import {
+  hasSoloBattle,
+  readSoloScenario,
+} from '../campaignPersistence/SoloBattleStore';
 import { getSQLiteService } from '../persistence/SQLiteService';
 import {
   canPublishEncounter,
@@ -126,7 +129,12 @@ export class EncounterRepository {
   };
 
   getAllEncountersWithRawIds = (): readonly IEncounterWithRawForceIds[] => {
-    return this.getOrderedRows().map((row) => extractRawForceIds(row));
+    const rows = this.getOrderedRows();
+    const db = getSQLiteService().getDatabase();
+    return rows.map((row) => ({
+      ...extractRawForceIds(row),
+      soloOperation: readSoloScenario(db, row.id) !== undefined,
+    }));
   };
 
   updateEncounter = (
