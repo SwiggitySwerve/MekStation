@@ -6,9 +6,16 @@
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { createMocks, type RequestMethod } from 'node-mocks-http';
 
+import { skipPauses } from '@/__tests__/integration/storeApi.test-helpers';
 import { ToastProvider } from '@/components/shared/Toast';
 import {
   createInProcessApiFetch,
@@ -53,14 +60,16 @@ const LISTS: Readonly<
   'POST /api/pilots': pilotsHandler,
 };
 
-/** The in-process API plus the list, pilot and delete routes this page also calls. */
+// A page that got no answer asks again at once.
+beforeEach(skipPauses);
+afterEach(() => jest.restoreAllMocks());
+
+/** The in-process API plus the list and pilot routes this page also calls. */
 function pageFetch(): typeof fetch {
   const api = createInProcessApiFetch();
   return (async (input: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
-    const [, kind, id] =
-      (method === 'DELETE' && /^\/api\/(forces|pilots)\/(.+)$/.exec(input)) ||
-      [];
+    const [, kind, id] = /^\/api\/(forces|pilots)\/([^/]+)$/.exec(input) ?? [];
     const handler = id
       ? kind === 'forces'
         ? forceHandler
@@ -104,8 +113,8 @@ beforeAll(() => {
 });
 
 /** Opens the page, generates a scenario and presses "Use This Scenario". */
-async function applyFromThePage(): Promise<void> {
-  render(
+async function applyFromThePage(): Promise<ReturnType<typeof render>> {
+  const app = render(
     <ToastProvider>
       <EncounterDetailPage />
     </ToastProvider>,
@@ -113,11 +122,65 @@ async function applyFromThePage(): Promise<void> {
   fireEvent.click(await screen.findByTestId('open-generate-modal-btn'));
   fireEvent.click(screen.getByTestId('generate-scenario-btn'));
   fireEvent.click(await screen.findByTestId('accept-scenario-btn'));
+  return app;
 }
 
+describe('while the server is silent', () => {
+  let working: typeof fetch;
+  let down = false;
+  let asked = 0;
+  beforeEach(() => {
+    down = true;
+    asked = 0;
+    working = global.fetch;
+    global.fetch = (async (input: string, init?: RequestInit) => {
+      // The page loaded its lists before.
+      if (down && input.startsWith('/api/pilots') && (init?.method || asked)) {
+        asked += 1;
+        throw new TypeError('Failed to fetch');
+      }
+      return working(input, init);
+    }) as typeof fetch;
+  });
+  afterEach(() => {
+    global.fetch = working;
+  });
+  const WAITING =
+    'Could not save the opposing pilots. Check that MekStation is running. Trying again…';
+
+  it('says so until it answers', async () => {
+    await applyFromThePage();
+    expect(await screen.findByText(WAITING)).toBeVisible();
+    expect(screen.getAllByText(/Trying again…/)).toHaveLength(1);
+    down = false;
+    // Nothing was stored, so the player has to accept it again.
+    await screen.findByText(
+      'Could not apply the scenario. The encounter is unchanged.',
+    );
+    expect(screen.queryByText(/Trying again…/)).toBeNull();
+  }, 30000);
+
+  it('stops, and says nothing on another page, once the player leaves', async () => {
+    const app = await applyFromThePage();
+    await screen.findByText(WAITING);
+    app.rerender(
+      <ToastProvider>
+        <p>Another page</p>
+      </ToastProvider>,
+    );
+    expect(screen.queryByText(/Trying again…/)).toBeNull();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    const then = asked;
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(asked).toBe(then);
+    expect(screen.queryAllByRole('alert')).toEqual([]);
+    expect(savedEncounter().opponentForce).toBeFalsy();
+  }, 30000);
+});
+
 it.each([
-  ['a pilot', 'POST /api/pilots', 2],
-  ['a unit in the force', 'PUT /api/forces/assignments/', 2],
+  ['the pilots', 'POST /api/pilots', 1],
+  ['the force', 'POST /api/forces', 1],
   ['the encounter', 'PATCH /api/encounters/', 1],
 ])(
   'leaves no force or pilot behind when saving %s fails',
@@ -204,6 +267,40 @@ it('saves the previewed opponent and map on the encounter', async () => {
       'The generated opponent and map are on this encounter.',
     ),
   ).toBeVisible();
+}, 30000);
+
+it('saves one opponent when the browser sends each request twice', async () => {
+  const count = () => [
+    getForceService().getAllForces().length,
+    getPilotService().listPilots().length,
+  ];
+  const working = global.fetch;
+  const twice: string[] = [];
+  global.fetch = (async (input: string, init?: RequestInit) => {
+    if (init?.method === 'POST' && /^\/api\/(pilots|forces)$/.test(input)) {
+      twice.push(input);
+      // The answer to the first one is lost; the page sees the second.
+      await working(input, init);
+    }
+    return working(input, init);
+  }) as typeof fetch;
+  const { opponentForce: replaced } = savedEncounter();
+  const [forces, pilots] = count();
+  try {
+    await applyFromThePage();
+    await screen.findByText(
+      'The generated opponent and map are on this encounter.',
+    );
+  } finally {
+    global.fetch = working;
+  }
+  expect(twice).toEqual(['/api/pilots', '/api/forces']);
+  const { opponentForce } = savedEncounter();
+  // The server deletes the opponent this one replaces.
+  expect(count()).toEqual([
+    forces + (replaced ? 0 : 1),
+    pilots - (replaced?.unitCount ?? 0) + (opponentForce?.unitCount ?? 0),
+  ]);
 }, 30000);
 
 it('keeps the saved opponent when only the lists cannot be refreshed', async () => {

@@ -90,12 +90,11 @@ describe('campaign wizard creation recovery', () => {
     };
   }
 
-  it('repopulates after the second pilot fails instead of saving an empty roster', async () => {
-    const createPilot = jest
-      .spyOn(usePilotStore.getState(), 'createPilot')
-      .mockResolvedValueOnce('vault-first-attempt')
+  it('repopulates after entering the pilots fails instead of saving an empty roster', async () => {
+    const createPilots = jest
+      .spyOn(usePilotStore.getState(), 'createPilots')
       .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce('vault-b');
+      .mockResolvedValueOnce(['vault-a', 'vault-b']);
     const submission = input();
 
     await submitCampaignCreation(submission);
@@ -107,25 +106,23 @@ describe('campaign wizard creation recovery', () => {
 
     await submitCampaignCreation(submission);
 
-    // The first pilot is in the vault already.
-    expect(createPilot).toHaveBeenCalledTimes(3);
+    expect(createPilots).toHaveBeenCalledTimes(2);
     expect(puts).toHaveLength(1);
     expect(
       puts[0].envelope.body.rosterProjection?.units.map((unit) => unit.pilotId),
-    ).toEqual(['vault-first-attempt', 'vault-b']);
+    ).toEqual(['vault-a', 'vault-b']);
     expect(
       puts[0].envelope.body.rosterProjection?.pilots.map(
         (pilot) => pilot.pilotId,
       ),
-    ).toEqual(['vault-first-attempt', 'vault-b']);
+    ).toEqual(['vault-a', 'vault-b']);
     expect(submission.router.push).toHaveBeenCalledTimes(1);
   });
 
   it('hires the first pilots on the campaign start date', async () => {
     jest
-      .spyOn(usePilotStore.getState(), 'createPilot')
-      .mockResolvedValueOnce('vault-a')
-      .mockResolvedValueOnce('vault-b');
+      .spyOn(usePilotStore.getState(), 'createPilots')
+      .mockResolvedValueOnce(['vault-a', 'vault-b']);
 
     await submitCampaignCreation(input());
 
@@ -137,10 +134,9 @@ describe('campaign wizard creation recovery', () => {
   });
 
   it('reuses the complete campaign after a save failure without registering pilots again', async () => {
-    const createPilot = jest
-      .spyOn(usePilotStore.getState(), 'createPilot')
-      .mockResolvedValueOnce('vault-a')
-      .mockResolvedValueOnce('vault-b');
+    const createPilots = jest
+      .spyOn(usePilotStore.getState(), 'createPilots')
+      .mockResolvedValueOnce(['vault-a', 'vault-b']);
     const submission = input();
     failSave = true;
     await submitCampaignCreation(submission);
@@ -150,7 +146,7 @@ describe('campaign wizard creation recovery', () => {
     failSave = false;
     await submitCampaignCreation(submission);
 
-    expect(createPilot).toHaveBeenCalledTimes(2);
+    expect(createPilots).toHaveBeenCalledTimes(1);
     expect(puts[1].envelope.campaignId).toBe(first.campaignId);
     expect(puts[1].envelope.body.rosterProjection).toEqual(
       first.body.rosterProjection,
@@ -160,13 +156,15 @@ describe('campaign wizard creation recovery', () => {
   });
 
   it('saves the current choices after a save failure, as the same campaign', async () => {
-    const createPilot = jest
-      .spyOn(usePilotStore.getState(), 'createPilot')
-      .mockResolvedValueOnce('vault-a')
-      .mockResolvedValueOnce('vault-b')
-      .mockResolvedValueOnce('vault-c');
+    const createPilots = jest
+      .spyOn(usePilotStore.getState(), 'createPilots')
+      .mockResolvedValueOnce(['vault-a', 'vault-b'])
+      .mockResolvedValueOnce(['vault-c']);
     const deletePilot = jest
       .spyOn(usePilotStore.getState(), 'deletePilot')
+      .mockResolvedValue(true);
+    const updatePilot = jest
+      .spyOn(usePilotStore.getState(), 'updatePilot')
       .mockResolvedValue(true);
     const submission = input();
     failSave = true;
@@ -190,7 +188,14 @@ describe('campaign wizard creation recovery', () => {
 
     // Nobody is entered in the vault twice, and the one left out is gone.
     expect(deletePilot.mock.calls).toEqual([['vault-a']]);
-    expect(createPilot).toHaveBeenCalledTimes(3);
+    expect(updatePilot.mock.calls).toEqual([
+      ['vault-b', { name: 'MechWarrior 1' }],
+    ]);
+    expect(
+      createPilots.mock.calls.map(([options]) =>
+        options.map(({ identity }) => identity.name),
+      ),
+    ).toEqual([['MechWarrior 1', 'MechWarrior 2'], ['MechWarrior 2']]);
     const { envelope, baseVersion } = puts[puts.length - 1];
     expect(envelope.campaignId).toBe(first.campaignId);
     expect(baseVersion).toBe(puts[0].baseVersion);
@@ -219,11 +224,9 @@ describe('campaign wizard creation recovery', () => {
 
   it('leaves the campaign alone once the player has left the page', async () => {
     jest
-      .spyOn(usePilotStore.getState(), 'createPilot')
-      .mockResolvedValueOnce('vault-a')
-      .mockResolvedValueOnce('vault-b')
-      .mockResolvedValueOnce('vault-c')
-      .mockResolvedValueOnce('vault-d');
+      .spyOn(usePilotStore.getState(), 'createPilots')
+      .mockResolvedValueOnce(['vault-a', 'vault-b'])
+      .mockResolvedValueOnce(['vault-c', 'vault-d']);
     failSave = true;
     await submitCampaignCreation(input());
     const first = puts[0].envelope.campaignId;
@@ -240,9 +243,10 @@ describe('campaign wizard creation recovery', () => {
   });
 
   it('repopulates after maxima preparation fails partway through assembly', async () => {
-    const createPilot = jest
-      .spyOn(usePilotStore.getState(), 'createPilot')
-      .mockResolvedValue('vault-a');
+    const createPilots = jest
+      .spyOn(usePilotStore.getState(), 'createPilots')
+      .mockResolvedValueOnce(['vault-a'])
+      .mockResolvedValue([]);
     jest
       .mocked(ensureCampaignUnitMaxStates)
       .mockRejectedValueOnce(new Error('Preparation failed'))
@@ -258,7 +262,9 @@ describe('campaign wizard creation recovery', () => {
 
     await submitCampaignCreation(submission);
 
-    expect(createPilot).toHaveBeenCalledTimes(1);
+    expect(createPilots.mock.calls.map(([{ length }]) => length)).toEqual([
+      1, 0,
+    ]);
     expect(puts[0].envelope.body.rosterProjection?.pilots).toHaveLength(1);
     expect(puts[0].envelope.body.rosterProjection?.units).toHaveLength(2);
   });

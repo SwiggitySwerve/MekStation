@@ -30,6 +30,8 @@ export interface PilotChangeResponse {
   success: boolean;
   id?: string;
   pilot?: IPilot;
+  /** The pilots of a list that was created. */
+  pilots?: readonly IPilot[];
   error?: string;
   errorCode?: string;
 }
@@ -76,6 +78,10 @@ export interface PilotStoreActions {
   ) => Promise<PilotChangeResponse>;
   /** Create a new pilot */
   createPilot: (options: ICreatePilotOptions) => Promise<string | null>;
+  /** Create all of these pilots or none; their ids in the same order */
+  createPilots: (
+    options: readonly ICreatePilotOptions[],
+  ) => Promise<readonly string[] | null>;
   /** Create pilot from template */
   createFromTemplate: (
     level: PilotExperienceLevel,

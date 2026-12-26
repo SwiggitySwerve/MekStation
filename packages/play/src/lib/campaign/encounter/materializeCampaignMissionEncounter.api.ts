@@ -7,10 +7,16 @@ import {
   CAMPAIGN_BATTLE_RULES,
   campaignOptionalRules,
 } from '@/utils/gameplay/quirkModifiers';
+import { NoAnswerError, readJson } from '@/utils/loadJson';
+import { logger } from '@/utils/logger';
+import { answerFrom, sendOnce } from '@/utils/lostAnswer';
 
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
 export type FetchImpl = typeof fetch;
+
+/** Gets a sentence to show while the server does not answer, then `null`. */
+export type OnSilent = (sentence: string | null) => void;
 
 export interface ApiFailurePayload {
   readonly error?: string;
@@ -55,6 +61,65 @@ export function assertOperationSuccess(
   if (payload.success === false) {
     throw new Error(messageFromPayload(payload, fallback));
   }
+}
+
+/**
+ * Creates records under ids the page chose, in one request that is never sent
+ * twice. When its answer is lost, `recordPath`, the address of one of them,
+ * tells whether they were stored, asked until the server answers or `left` is
+ * aborted: the player who waits for it has gone to another page.
+ */
+export async function createOnce<T extends object>(
+  path: string,
+  body: object,
+  recordPath: string,
+  fallback: string,
+  {
+    fetchImpl,
+    onSilent,
+    left,
+  }: {
+    readonly fetchImpl: FetchImpl;
+    readonly onSilent: OnSilent;
+    readonly left?: AbortSignal;
+  },
+): Promise<T> {
+  let said: string | null = null;
+  const say = (sentence: string | null) => {
+    if (sentence !== said) onSilent((said = sentence));
+  };
+  const answered = () => say(null);
+  left?.addEventListener('abort', answered);
+  const { ok, payload } = await sendOnce<{
+    readonly ok: boolean;
+    readonly payload: ApiFailurePayload;
+  }>(
+    async () => {
+      const response = await fetchImpl(path, {
+        method: 'POST',
+        headers: apiJsonHeaders(),
+        body: JSON.stringify(body),
+      });
+      return { ok: response.ok, payload: await response.json() };
+    },
+    async () => {
+      const response = await fetchImpl(recordPath).catch(() => {
+        throw new NoAnswerError(fallback);
+      });
+      if (response.status === 404)
+        return { ok: true, payload: answerFrom(false) };
+      const record = await readJson<object>(fallback, response);
+      return { ok: true, payload: { ...answerFrom(true), ...record } };
+    },
+    (sentence, tryingAgain) => {
+      logger.warn(sentence);
+      say(tryingAgain);
+    },
+    left,
+  ).finally(answered);
+  if (!ok) throw new Error(messageFromPayload(payload, fallback));
+  assertOperationSuccess(payload, fallback);
+  return payload as T;
 }
 
 export async function encounterExists(

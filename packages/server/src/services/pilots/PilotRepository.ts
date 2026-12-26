@@ -29,7 +29,7 @@ import {
   PilotStatus,
   DEFAULT_PILOT_SKILLS,
 } from '@/types/pilot';
-import { generateUUID } from '@/utils/uuid';
+import { generateUUID, newRecordId } from '@/utils/uuid';
 
 import { pilotsNamedByCampaigns } from '../campaignPersistence/CampaignRosterPilotReads';
 import { getSQLiteService } from '../persistence/SQLiteService';
@@ -107,7 +107,7 @@ export class PilotRepository implements IPilotRepository {
    */
   create = (
     options: ICreatePilotOptions,
-    id = `pilot-${generateUUID()}`,
+    id = newRecordId('pilot'),
   ): IPilotOperationResult => {
     const db = getSQLiteService().getDatabase();
     const now = new Date().toISOString();

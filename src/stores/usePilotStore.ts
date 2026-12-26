@@ -24,6 +24,7 @@ import type { PilotStore } from './usePilotStore.types';
 import {
   createFromTemplateLogic,
   createPilotLogic,
+  createPilotsLogic,
   createRandomLogic,
   createStatblockLogic,
   deletePilotLogic,
@@ -65,6 +66,7 @@ export const usePilotStore = create<PilotStore>((set, get) => ({
   payFromPilot: (id, route, request, cost) =>
     payFromPilotLogic(id, route, request, cost, set, get),
   createPilot: (options) => createPilotLogic(options, set, get),
+  createPilots: (options) => createPilotsLogic(options, set, get),
   createFromTemplate: (level, identity) =>
     createFromTemplateLogic(level, identity, set, get),
   createRandom: (identity, skills) =>

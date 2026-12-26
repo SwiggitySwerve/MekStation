@@ -92,13 +92,12 @@ function recordingFetch(urls: string[]): typeof fetch {
           force: {
             id: `force-${forces}`,
             assignments: [1, 2, 3, 4].map((n) => ({ id: `a-${forces}-${n}` })),
+            stats: { totalBV: 1000 },
           },
         },
         201,
       );
     }
-    if (url === '/api/forces/force-1')
-      return json({ force: { stats: { totalBV: 1000 } } });
     if (url === '/api/encounters')
       return json(
         { success: true, id: 'enc-1', encounter: { id: 'enc-1' } },

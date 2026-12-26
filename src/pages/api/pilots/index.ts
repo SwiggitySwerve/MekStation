@@ -2,24 +2,32 @@
  * Pilots API - List and Create
  *
  * GET /api/pilots - List all pilots
- * POST /api/pilots - Create a new pilot
+ * POST /api/pilots - Create a new pilot, or with `pilots` a list of them:
+ *   all or, when one is refused, none
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import {
   initializeApiDatabase,
+  refuseFailure,
+  RequestRefusal,
   sendCaughtApiError,
-  sendOperationFailure,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
-import { getPilotService, IPilotOperationResult } from '@/services/pilots';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import {
+  getPilotRepository,
+  getPilotService,
+  IPilotOperationResult,
+} from '@/services/pilots';
 import {
   IPilot,
   ICreatePilotOptions,
   PilotExperienceLevel,
 } from '@/types/pilot';
-import { isValidUUID } from '@/utils/uuid';
+import { itemAt } from '@/utils/indexed';
+import { isNewRecordId } from '@/utils/uuid';
 
 // =============================================================================
 // Response Types
@@ -32,6 +40,12 @@ type ListResponse = {
 
 type CreateResponse = IPilotOperationResult & {
   pilot?: IPilot;
+};
+
+/** The new pilots, in the order they were sent. */
+type CreateListResponse = {
+  success: true;
+  pilots: readonly IPilot[];
 };
 
 // =============================================================================
@@ -64,7 +78,9 @@ interface CreatePilotBody {
 
 export default async function handler(
   req: NextApiRequest,
-  res: NextApiResponse<ListResponse | CreateResponse | ApiErrorResponse>,
+  res: NextApiResponse<
+    ListResponse | CreateResponse | CreateListResponse | ApiErrorResponse
+  >,
 ): Promise<void> {
   if (!initializeApiDatabase(res)) return;
 
@@ -111,113 +127,137 @@ function handleGet(
   }
 }
 
-const isNewPilotId = (id: unknown): id is string =>
-  typeof id === 'string' &&
-  id.startsWith('pilot-') &&
-  isValidUUID(id.slice('pilot-'.length));
-
 /**
- * POST /api/pilots - Create a new pilot
+ * POST /api/pilots - Create a new pilot or a list of them.
+ *
+ * A browser sends a request again by itself when its connection breaks. A page
+ * makes new random ids for each request, so when all of them are stored this is
+ * such a repeat: it gets the stored pilots and writes nothing. With only some
+ * of them stored it is another request, which the taken id refuses whole.
  */
 function handlePost(
   pilotService: ReturnType<typeof getPilotService>,
   req: NextApiRequest,
-  res: NextApiResponse<CreateResponse | ApiErrorResponse>,
+  res: NextApiResponse<CreateResponse | CreateListResponse | ApiErrorResponse>,
 ) {
   try {
-    const body = req.body as CreatePilotBody;
-
-    if (!body.mode) {
-      return res.status(400).json({
-        error: 'Missing required field: mode (full | template | random)',
-      });
-    }
-
-    const { id } = body;
-    if (id !== undefined && !isNewPilotId(id)) {
-      return res.status(400).json({ error: 'Invalid pilot id' });
-    }
-
-    let result: IPilotOperationResult;
-
-    switch (body.mode) {
-      case 'full':
-        if (!body.options) {
-          return res.status(400).json({
-            error: 'Missing required field: options (for full mode)',
-          });
-        }
-        result = pilotService.createPilot(body.options, id);
-        break;
-
-      case 'template':
-        if (!body.template || !body.identity) {
-          return res.status(400).json({
-            error:
-              'Missing required fields: template, identity (for template mode)',
-          });
-        }
-        result = pilotService.createFromTemplate(
-          body.template,
-          body.identity,
-          id,
+    const { pilots } = req.body as { readonly pilots?: unknown };
+    const bodies = pilots === undefined ? [req.body] : pilots;
+    if (!Array.isArray(bodies) || bodies.includes(null))
+      return refuse('Invalid list of pilots');
+    const created = getSQLiteService()
+      .getDatabase()
+      .transaction(() => {
+        const repeated = bodies.every(
+          ({ id }: CreatePilotBody) =>
+            isNewRecordId('pilot', id) && getPilotRepository().exists(id),
         );
-        break;
-
-      case 'random':
-        if (!body.identity) {
-          return res.status(400).json({
-            error: 'Missing required field: identity (for random mode)',
-          });
-        }
-        if (body.skills !== undefined) {
-          const skills = body.skills;
-          if (
-            typeof skills !== 'object' ||
-            skills === null ||
-            !('gunnery' in skills) ||
-            typeof skills.gunnery !== 'number' ||
-            !('piloting' in skills) ||
-            typeof skills.piloting !== 'number'
-          ) {
-            return res.status(400).json({
-              error: 'Invalid skills: expected numeric gunnery and piloting',
-            });
-          }
-          result = pilotService.createRandom(
-            body.identity,
-            undefined,
-            {
-              gunnery: skills.gunnery,
-              piloting: skills.piloting,
-            },
-            id,
-          );
-        } else {
-          result = pilotService.createRandom(
-            body.identity,
-            undefined,
-            undefined,
-            id,
-          );
-        }
-        break;
-
-      default:
-        return res.status(400).json({
-          error: `Invalid mode: ${body.mode}. Must be full, template, or random`,
+        return bodies.map((body): CreateResponse => {
+          const result = repeated
+            ? { success: true, id: body.id }
+            : createPilot(pilotService, body);
+          return {
+            ...result,
+            pilot: pilotService.getPilot(result.id) ?? undefined,
+          };
         });
-    }
-
-    if (result.success && result.id) {
-      const pilot = pilotService.getPilot(result.id);
-      return res.status(201).json({ ...result, pilot: pilot || undefined });
-    } else {
-      sendOperationFailure(res, result, 'Failed to create pilot');
-      return;
-    }
+      })
+      .immediate();
+    return res.status(201).json(
+      pilots === undefined
+        ? itemAt(created, 0)
+        : {
+            success: true,
+            pilots: created.flatMap((one) => one.pilot ?? []),
+          },
+    );
   } catch (error) {
-    sendCaughtApiError(res, error, 'Failed to create pilot');
+    sendCaughtApiError(res, error, CREATE_FAILED);
     return;
   }
+}
+
+const CREATE_FAILED = 'Failed to create pilot';
+
+function refuse(error: string): never {
+  throw new RequestRefusal(400, { error });
+}
+
+/** Stores the pilot of one request body; throws a `RequestRefusal`. */
+function createPilot(
+  pilotService: ReturnType<typeof getPilotService>,
+  body: CreatePilotBody,
+): IPilotOperationResult & { readonly id: string } {
+  if (!body.mode)
+    return refuse('Missing required field: mode (full | template | random)');
+
+  const { id } = body;
+  if (id !== undefined && !isNewRecordId('pilot', id))
+    return refuse('Invalid pilot id');
+
+  let result: IPilotOperationResult;
+
+  switch (body.mode) {
+    case 'full':
+      if (!body.options)
+        return refuse('Missing required field: options (for full mode)');
+      result = pilotService.createPilot(body.options, id);
+      break;
+
+    case 'template':
+      if (!body.template || !body.identity)
+        return refuse(
+          'Missing required fields: template, identity (for template mode)',
+        );
+      result = pilotService.createFromTemplate(
+        body.template,
+        body.identity,
+        id,
+      );
+      break;
+
+    case 'random':
+      if (!body.identity)
+        return refuse('Missing required field: identity (for random mode)');
+      if (body.skills !== undefined) {
+        const skills = body.skills;
+        if (
+          typeof skills !== 'object' ||
+          skills === null ||
+          !('gunnery' in skills) ||
+          typeof skills.gunnery !== 'number' ||
+          !('piloting' in skills) ||
+          typeof skills.piloting !== 'number'
+        )
+          return refuse(
+            'Invalid skills: expected numeric gunnery and piloting',
+          );
+        result = pilotService.createRandom(
+          body.identity,
+          undefined,
+          {
+            gunnery: skills.gunnery,
+            piloting: skills.piloting,
+          },
+          id,
+        );
+      } else {
+        result = pilotService.createRandom(
+          body.identity,
+          undefined,
+          undefined,
+          id,
+        );
+      }
+      break;
+
+    default:
+      return refuse(
+        `Invalid mode: ${body.mode}. Must be full, template, or random`,
+      );
+  }
+
+  refuseFailure(result, CREATE_FAILED);
+  if (!result.id) return refuse(CREATE_FAILED);
+  return { ...result, id: result.id };
 }

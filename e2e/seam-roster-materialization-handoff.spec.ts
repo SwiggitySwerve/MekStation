@@ -68,10 +68,8 @@ interface ForceGetResponse {
 // `src/stores/campaign/useCampaignPersistenceStore.ts`) whose units
 // carry `unitRef` + `pilotId` — the SAME two fields
 // `rosterUnitsToForceUnits` (`packages/play/src/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits.ts`)
-// reads to build each `PUT /api/forces/assignments/:id` body
-// (`unitId: unit.unitRef, pilotId: unit.pilotRef`,
-// `materializeCampaignMissionEncounter.ts:189-190`). Comparing the two
-// is therefore a genuine identity check, not a presence check.
+// reads to build the `units` of the `POST /api/forces` body
+// (`createAssignedForceWithUnits`). Comparing the two is therefore a genuine identity check, not a presence check.
 interface CampaignRosterUnitShape {
   readonly unitRef?: string;
   readonly pilotId?: string;

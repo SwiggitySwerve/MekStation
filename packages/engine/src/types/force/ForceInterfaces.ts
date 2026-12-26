@@ -156,6 +156,8 @@ export interface IForce extends IEntity {
  * Request to create a new force.
  */
 export interface ICreateForceRequest {
+  /** The new force's id, so the page can ask for it if the answer is lost. */
+  readonly id?: string;
   readonly name: string;
   readonly forceType: ForceType;
   readonly affiliation?: string;
