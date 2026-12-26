@@ -131,6 +131,9 @@ export function coopMissionEncounterSettings(
             },
           ]),
       ...(config.forceRetreat ? [{ type: VictoryConditionType.Retreat }] : []),
+      ...(config.mission
+        ? [{ type: VictoryConditionType.Mission, mission: config.mission }]
+        : []),
       ...(config.customObjective === undefined
         ? []
         : [

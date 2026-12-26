@@ -88,6 +88,19 @@ it.each<[string, ICoopMissionMatchConfig]>([
   ['a custom objective', { ...PLAIN, customObjective: 'Hold the gate.' }],
   ['an empty custom objective', { ...PLAIN, customObjective: '' }],
   [
+    'a mission',
+    { ...PLAIN, mission: { kind: 'breakthrough', attacker: 'opponent' } },
+  ],
+  [
+    'a mission and an empty custom objective',
+    {
+      ...PLAIN,
+      mission: { kind: 'base', attacker: 'player' },
+      customObjective: '',
+      turnLimit: 15,
+    },
+  ],
+  [
     'environmental conditions',
     {
       ...PLAIN,

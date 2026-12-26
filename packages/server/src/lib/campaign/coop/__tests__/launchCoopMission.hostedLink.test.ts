@@ -637,12 +637,26 @@ describe('launchCoopMission through the real routes', () => {
     });
   });
 
-  it.each(['Hold the gate.', ''])(
-    'restores the started match’s custom objective %j after a failed link and reload',
-    async (description) => {
-      const victoryConditions = [
-        { type: VictoryConditionType.Custom, description },
-      ];
+  const missionGoal = {
+    type: VictoryConditionType.Mission,
+    mission: { kind: 'base', attacker: 'player' },
+  } as const;
+  const limit = { type: VictoryConditionType.TurnLimit, turnLimit: 15 };
+  const custom = {
+    type: VictoryConditionType.Custom,
+    description: 'Hold the gate.',
+  };
+  const empty = { ...custom, description: '' };
+
+  it.each<[string, IEncounter['victoryConditions']]>([
+    ['a custom objective', [custom]],
+    ['an empty custom objective', [empty]],
+    ['a mission', [missionGoal, limit]],
+    ['a mission with a custom objective', [missionGoal, custom, limit]],
+    ['a mission with an empty custom objective', [missionGoal, empty, limit]],
+  ])(
+    'restores %s after a failed link and reload',
+    async (_name, victoryConditions) => {
       await withRoutes(1, async (fetchImpl) => {
         const first = await startMission(fetchImpl, {
           ...launchEncounterFor('scenario-a'),
