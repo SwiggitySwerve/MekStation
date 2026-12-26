@@ -234,12 +234,14 @@ export function CampaignSaveStatusCard({
       }
     >
       <div className="space-y-2">
-        <p
-          className="text-text-theme-secondary text-sm"
-          data-testid="campaign-last-saved"
-        >
-          Last saved: {formatLastSaved(metadata.lastSavedAt)}
-        </p>
+        {(!pendingWriteConflict || metadata.lastSavedAt) && (
+          <p
+            className="text-text-theme-secondary text-sm"
+            data-testid="campaign-last-saved"
+          >
+            Last saved: {formatLastSaved(metadata.lastSavedAt)}
+          </p>
+        )}
         {dirty && !readOnly && saveState === 'idle' && (
           <p
             className="text-text-theme-secondary text-sm"

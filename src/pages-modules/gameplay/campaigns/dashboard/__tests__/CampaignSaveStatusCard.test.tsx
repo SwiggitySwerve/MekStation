@@ -575,6 +575,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     render(<CampaignSaveStatusCard readOnly />);
     const card = screen.getByTestId('campaign-save-status-card');
     expect(card).toHaveTextContent('Changes stay local and unsent');
+    expect(card).not.toHaveTextContent('Never saved');
     expect(card).toHaveTextContent('version 7');
     expect(card).toHaveTextContent('version 9');
     expect(card).toHaveTextContent(/only this browser counts/i);

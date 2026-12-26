@@ -14,7 +14,11 @@ export function CampaignSaveIndicator({
   campaignId: string;
   className?: string;
 }): React.ReactElement {
-  const heldCampaignId = useCampaignPersistenceStore((s) => s.campaignId);
+  // On a conflicting reload the server record identifies the campaign,
+  // but its save token has deliberately not been adopted.
+  const heldCampaignId = useCampaignPersistenceStore(
+    (s) => s.conflictServerRecord?.campaignId ?? s.campaignId,
+  );
   const saveState = useCampaignPersistenceStore((s) => s.saveState);
   const dirty = useCampaignPersistenceStore((s) => s.dirty);
   const recoveredPendingWrite = useCampaignPersistenceStore(

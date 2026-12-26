@@ -162,6 +162,34 @@ describe('CampaignSaveIndicator in shared campaign navigation', () => {
     expect(link).not.toHaveAccessibleName(/Use Server Version/);
   });
 
+  it('links only the pending campaign when a reload has no adopted save token', () => {
+    useCampaignPersistenceStore.setState({
+      campaignId: null,
+      saveState: 'conflict',
+      dirty: true,
+      conflictServerRecord: buildSerializedCampaign(campaign, 'device', 9),
+      saveConflict: {
+        reason: 'local-edits-predate-server',
+        recoveryAction: 'resync-to-active-head',
+        conflictingFields: [],
+        currentVersion: 9,
+        localBaseVersion: 7,
+      },
+    });
+    noteCampaignBlocked(campaign.id);
+    const { rerender } = render(<CampaignSaveIndicator campaignId="other" />);
+    expect(screen.queryByRole('link')).toBeNull();
+    rerender(<CampaignSaveIndicator campaignId={campaign.id} />);
+    const link = screen.getByRole('link', {
+      name: /Conflict.*local and unsent/i,
+    });
+    expect(link).toHaveAttribute(
+      'href',
+      `/gameplay/campaigns/${campaign.id}#campaign-save-status`,
+    );
+    expect(link).not.toHaveAccessibleName(/Use Server Version/);
+  });
+
   it('announces a new pending state after a clean render', () => {
     useCampaignPersistenceStore.setState({ saveState: 'saved', dirty: false });
     render(<CampaignSaveIndicator campaignId={campaign.id} />);
