@@ -41,7 +41,9 @@ tell that the other side has entries.
 - Nothing that happens to a unit out of sight is told: not its moves, its
   damage, nor its destruction. A wreck is learned of by seeing it.
 - An aircraft in sight shows its speed, its altitude and its turns. Its thrust,
-  fuel and bombs are on the record sheet. While it is off the map it sees
+  fuel and bombs are on the record sheet. Of the hexes it flew over a side is
+  told those that were in its sight, also when it knows the aircraft exactly:
+  it reckons its fire from the closest of these. While it is off the map it sees
   nothing and is out of sight.
 - An own unit that is hit by an unseen one is told of its own damage, not of
   the attacker. The same goes for an own unit that an unseen searchlight lights

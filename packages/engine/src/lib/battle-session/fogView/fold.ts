@@ -38,6 +38,7 @@ import {
   sideSeesHex,
   type FogKnowledge,
 } from './knowledge';
+import { SeenFlights } from './seenFlights';
 import { shownEvent } from './shownEvents';
 import {
   buildFogView,
@@ -76,6 +77,7 @@ export class FogViewFold {
   private state: IGameState;
   private knowledge: FogKnowledge = NO_KNOWLEDGE;
   private readonly copy = new ViewCopy();
+  private readonly flights = new SeenFlights();
   private view: IFogView | null = null;
   private shown = 0;
   private lastTold: readonly IGameEvent[] = [];
@@ -117,11 +119,12 @@ export class FogViewFold {
       this.options.audience !== 'watcher',
     );
     const source = this.source(this.opening);
+    const audience = this.eventAudience(source, before);
+    this.flights.after(this.state.units, this.state.turn, audience);
     const view = buildFogView(source, this.copy);
     const changes = viewChanges(this.view ?? {}, view);
     this.view = view;
     const unknown = unknownUnits(source);
-    const audience = this.eventAudience(source, before);
     const told: IGameEvent[] = [];
     const events = released.flatMap((item) => {
       const visible = shownEvent(item, audience);
@@ -220,6 +223,7 @@ export class FogViewFold {
       },
       audience,
       contacts: contactsOf(this.knowledge, audience),
+      flightInSight: (unit) => this.flights.cut(unit),
     };
   }
 

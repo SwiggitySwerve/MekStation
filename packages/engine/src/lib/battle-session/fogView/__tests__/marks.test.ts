@@ -52,6 +52,7 @@ function known(
   const marked = { ...red!, ...MARKS };
   const contact: IFogContact = { detail: 'exact', seen: true, turn: 1 };
   const { state } = buildFogView({
+    flightInSight: (unit) => unit,
     opening: record[0]!.payload as never,
     session: {
       ...session,
