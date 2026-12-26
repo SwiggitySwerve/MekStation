@@ -82,6 +82,7 @@ describe('in a battle somebody else has become the host of', () => {
 
   it('stays with whoever hosted first', async () => {
     render(battle('pid_host'));
+    fireEvent.click(await screen.findByText('Help Friends Rejoin'));
     expect(
       await screen.findByRole('button', { name: 'Let Friends Back In' }),
     ).toBeVisible();
@@ -144,7 +145,12 @@ it('folds optional sharing when seats are full and keeps a live code visible', a
   const toggle = await screen.findByText('Home Network');
   expect(toggle.tagName).toBe('SUMMARY');
   expect(screen.getByText('Let a Friend Join')).not.toBeVisible();
+  const panel = screen.getByTestId('home-door-control');
+  panel.scrollIntoView = jest.fn();
   fireEvent.click(toggle);
+  await waitFor(() =>
+    expect(panel.scrollIntoView).toHaveBeenCalledWith({ block: 'center' }),
+  );
   expect(screen.getByText('Let a Friend Join')).toBeVisible();
   fireEvent.change(screen.getByLabelText('Network'), {
     target: { value: addresses[0]!.address },
@@ -167,8 +173,13 @@ it('asks which network when there are several, then shows the code', async () =>
   const start = await screen.findByRole('button', {
     name: 'Let a Friend Join',
   });
+  expect(screen.getByRole('combobox', { name: 'Network' })).toHaveDisplayValue(
+    'Choose Network',
+  );
   expect(start).toBeDisabled();
-  expect(start).toHaveAccessibleDescription('Choose a home network first.');
+  expect(start).toHaveAccessibleDescription(
+    'Choose a home network to get a new code.',
+  );
   expect(screen.getByText(/Only people on your home network/)).toBeVisible();
   fireEvent.change(screen.getByLabelText('Network'), {
     target: { value: '192.168.1.20' },
@@ -257,14 +268,25 @@ it('during the battle lets friends back in only while a player is away', async (
   expect(container).toBeEmptyDOMElement();
 
   rerender(control({ status: 'active', friendAway: true }));
-  expect(screen.getByText(/A player is away/)).toBeVisible();
-  expect(
-    screen.getByRole('button', { name: 'Let Friends Back In' }),
-  ).toHaveAccessibleDescription('Choose a home network first.');
+  const toggle = screen.getByText('Help Friends Rejoin');
+  expect(toggle.tagName).toBe('SUMMARY');
+  expect(screen.getByText('Let Friends Back In')).not.toBeVisible();
+  fireEvent.click(toggle);
+  expect(screen.getByText(/still open for another game/)).toBeVisible();
+  const start = screen.getByRole('button', { name: 'Let Friends Back In' });
+  expect(screen.getByRole('combobox', { name: 'Network' })).toHaveDisplayValue(
+    'Choose Network',
+  );
+  expect(start).toBeDisabled();
+  expect(start).toHaveAccessibleDescription(
+    'Choose a home network to get a new code.',
+  );
   fireEvent.change(screen.getByLabelText('Network'), {
     target: { value: '192.168.1.20' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Let Friends Back In' }));
+  expect(start).toBeEnabled();
+  expect(start).not.toHaveAttribute('aria-describedby');
+  fireEvent.click(start);
   expect(await screen.findByText('ABCD EFGH')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Turn Off' })).toBeEnabled();
 });

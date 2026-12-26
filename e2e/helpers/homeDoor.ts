@@ -60,7 +60,10 @@ export async function openDoor(
   const open = door.getByRole('button', {
     name: /^Let (a Friend Join|Friends Back In)$/,
   });
-  await expect(open).toBeVisible({ timeout: 20_000 });
+  const folded = door.locator('details:not([open]) > summary');
+  await expect(open.or(folded)).toBeVisible({ timeout: 20_000 });
+  if (await folded.isVisible()) await folded.click();
+  await expect(open).toBeVisible();
   await pickNetwork(door);
   await open.click();
   const address = /http:\/\/[\d.]+:\d+/;

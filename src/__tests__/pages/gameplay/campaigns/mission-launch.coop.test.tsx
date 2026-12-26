@@ -896,23 +896,26 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     const deploy = screen.getByTestId('participation-deploy');
     const hq = screen.getByTestId('participation-command-hq');
     expect(picker).not.toHaveTextContent(/turn off hidden information/i);
-    expect(deploy).toHaveTextContent(/decide the result of custom objectives/i);
+    expect(picker).not.toHaveTextContent(/custom objective/i);
+    expect(picker).toHaveTextContent(/the rules decide the result/i);
     expect(deploy.querySelector('[data-icon-name="check"]')).toBeVisible();
     fireEvent.change(setting, { target: { value: 'identified' } });
-    expect(picker).toHaveTextContent(
-      /custom objective.*stay in Command HQ or turn off hidden information/i,
-    );
+    expect(picker).not.toHaveTextContent(/custom objective/i);
+    expect(picker).toHaveTextContent(/the rules decide the result/i);
     expect(deploy).toHaveTextContent(/the app referees/i);
     expect(deploy).not.toHaveTextContent(/decide the result/i);
-    expect(hq).toHaveTextContent(
-      /game master.*see both sides.*decide the result/i,
-    );
+    expect(hq).toHaveTextContent(/game master.*see both sides/i);
     expect(setting).toHaveAccessibleDescription(/design.*approximate armor/i);
     expect(setting).toHaveAccessibleDescription(
       /only the host in Command HQ can reveal units, correct mistakes and rewind the battle/i,
     );
     expect(
-      picker.compareDocumentPosition(screen.getByTestId('coop-mission-ground')),
+      picker.compareDocumentPosition(screen.getByTestId('coop-launch-mission')),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(
+      screen
+        .getByTestId('coop-launch-mission')
+        .compareDocumentPosition(screen.getByTestId('coop-mission-ground')),
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 
     fireEvent.click(hq);
@@ -921,10 +924,10 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     expect(deploy.querySelector('[data-icon-name="check"]')).toBeNull();
     fireEvent.change(setting, { target: { value: 'contact' } });
     expect(setting).not.toHaveAccessibleDescription(/approximate armor/i);
-    expect(picker).toHaveTextContent(/turn off hidden information/i);
+    expect(picker).not.toHaveTextContent(/turn off hidden information/i);
     fireEvent.change(setting, { target: { value: 'exact' } });
     expect(setting).toHaveAccessibleDescription(/full record sheet/i);
-    expect(picker).toHaveTextContent(/turn off hidden information/i);
+    expect(picker).not.toHaveTextContent(/turn off hidden information/i);
     fireEvent.change(setting, { target: { value: '' } });
     expect(picker).not.toHaveTextContent(
       /turn off hidden information|the app referees/i,

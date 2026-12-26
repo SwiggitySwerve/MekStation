@@ -29,7 +29,7 @@ export function JoinMatchForm({
       className="space-y-4"
     >
       <p id="jm-source" className="text-text-theme-secondary text-sm">
-        Use the code from Lobby Actions on this computer.
+        Open Room Code in the lobby on this computer.
       </p>
       <Input
         id="jm-roomCode"

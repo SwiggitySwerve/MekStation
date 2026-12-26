@@ -32,8 +32,12 @@ import {
   coopLaunchReadiness,
   hasCoopSession,
 } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
+import { customMissionObjective } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
-import { battleLastTurn } from '@/lib/campaign/encounter/buildEncounterFromScenario';
+import {
+  battleLastTurn,
+  battleSetup,
+} from '@/lib/campaign/encounter/buildEncounterFromScenario';
 import {
   forcesToRoll,
   forceStaysOut,
@@ -571,6 +575,10 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
         others={others}
         isGameMaster={isGameMaster}
         hidden={hidden}
+        customObjective={
+          !!battle &&
+          !!customMissionObjective(battleSetup(battle).victoryConditions)
+        }
         whyStaysHome={(unitId) => {
           const why = whyStaysHome(unitId);
           if (!why) return undefined;

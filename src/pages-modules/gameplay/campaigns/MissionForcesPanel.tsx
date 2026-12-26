@@ -28,6 +28,7 @@ interface IMissionForcesPanelProps {
   readonly others: readonly IMissionPlayer[];
   readonly isGameMaster: boolean;
   readonly hidden: string;
+  readonly customObjective: boolean;
   /** "Name: why" for a unit that damage or the battle's air keeps home. */
   readonly whyStaysHome: (unitId: string) => string | undefined;
   readonly onChoose: (playerId: string, pick: MissionForcePick) => void;
@@ -52,6 +53,7 @@ export function MissionForcesPanel({
   others,
   isGameMaster,
   hidden,
+  customObjective,
   whyStaysHome,
   onChoose,
 }: IMissionForcesPanelProps): React.ReactElement {
@@ -128,6 +130,7 @@ export function MissionForcesPanel({
       <CoopParticipationPicker
         playerName={isGameMaster ? 'You (Host)' : 'You (Guest)'}
         hostHiddenInformation={isGameMaster ? hidden : undefined}
+        customObjective={customObjective}
         value={localPick.choice}
         onChange={(choice) => {
           if (choice === 'command-hq') onChoose(localPlayerId, { choice });

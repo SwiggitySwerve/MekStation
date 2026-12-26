@@ -52,6 +52,7 @@ function renderLobby(
   lobbySeats = seats,
   match?: ILobbyUpdated['match'],
   disconnectedSlots?: ILobbyUpdated['disconnectedSlots'],
+  sharing?: React.ReactNode,
 ) {
   const onIntent = jest.fn();
   const onLeave = jest.fn();
@@ -71,6 +72,7 @@ function renderLobby(
       myPlayerId={myPlayerId}
       onIntent={onIntent}
       onLeave={onLeave}
+      sharing={sharing}
     />,
   );
   return { onIntent, onLeave };
@@ -184,6 +186,28 @@ describe('who does what', () => {
           ? Array.from(entry.children, (line) => line.textContent)
           : entry.textContent,
       );
+
+  it('keeps the roles and setup together before the network controls', () => {
+    renderLobby(
+      'host',
+      seats,
+      {
+        ...match,
+        roles: { reveals: [], goesBack: [hana], result: 'rules' },
+      },
+      undefined,
+      <div>Home Network</div>,
+    );
+    const heading = screen.getByRole('heading', {
+      name: 'Battle Setup and Roles',
+    });
+    expect(heading.nextElementSibling).toBe(screen.getByTestId('match-setup'));
+    expect(
+      screen
+        .getByTestId('match-roles')
+        .compareDocumentPosition(screen.getByText('Home Network')),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
 
   it('names the app as the referee when nobody leads', () => {
     renderLobby('guest', duel({}, { occupant: guest }), {

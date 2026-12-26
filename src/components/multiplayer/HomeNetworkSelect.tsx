@@ -48,7 +48,7 @@ export function HomeNetworkSelect({
         : { label: 'Network' })}
       value={picked}
       onChange={(event) => onPick(event.target.value)}
-      placeholder="Choose Your Home Network"
+      placeholder={inRow ? 'Choose Network' : 'Choose Your Home Network'}
       options={addresses.map((entry) => ({
         value: entry.address,
         label: networkLabel(entry.name, entry.address),

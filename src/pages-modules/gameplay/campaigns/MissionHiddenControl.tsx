@@ -11,7 +11,7 @@ const SIGHT: Record<FogDetail, string> = {
   contact:
     'Each side sees the positions of enemies it spots. Unit details stay hidden.',
   identified:
-    'Each side sees the enemies it spots. After a phase in sight, it learns their design and approximate armor.',
+    'After a phase in sight, you learn an enemy’s design and approximate armor.',
   exact:
     'Each side sees the enemies it spots. Each phase in sight reveals more, up to the full record sheet.',
 };

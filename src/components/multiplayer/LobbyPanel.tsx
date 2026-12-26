@@ -339,15 +339,13 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
   return (
     <div className="flex flex-1 flex-col gap-3 md:gap-4">
       <section className="flex flex-col gap-2 md:gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">
-            {match?.roles ? 'Battle Setup and Roles' : 'Battle Setup'}
-          </h2>
-          {props.sharing}
-        </div>
+        <h2 className="text-base font-semibold">
+          {match?.roles ? 'Battle Setup and Roles' : 'Battle Setup'}
+        </h2>
         <MatchSummary {...lobbyState} />
         <MatchRoles {...lobbyState} myPlayerId={myPlayerId} />
       </section>
+      {props.sharing}
       <div className="grid gap-4 md:grid-cols-2">
         {Array.from(grouped.entries()).map(([side, sideSeats]) => (
           <SidePanel

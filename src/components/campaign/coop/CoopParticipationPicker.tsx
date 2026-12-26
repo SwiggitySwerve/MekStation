@@ -30,6 +30,7 @@ export interface CoopParticipationPickerProps {
   readonly playerName: string;
   /** The host's setting, empty for open play. Guests have no setting. */
   readonly hostHiddenInformation?: string;
+  readonly customObjective?: boolean;
   /** The player's current participation choice. */
   readonly value: CoopParticipationChoice;
   /** Called when the player changes their choice. */
@@ -72,6 +73,7 @@ const OPTIONS: readonly IOption[] = [
 export function CoopParticipationPicker({
   playerName,
   hostHiddenInformation,
+  customObjective = false,
   value,
   onChange,
   otherPlayerChoice,
@@ -89,10 +91,13 @@ export function CoopParticipationPicker({
         }
       : {
           deploy: hidden
-            ? 'Command your force. The app referees and reveals enemies by sight.'
-            : 'Command your force and decide the result of custom objectives.',
-          'command-hq':
-            'As game master, you see both sides and decide the result of custom objectives.',
+            ? 'Command your force. The app referees.'
+            : customObjective
+              ? 'Command your force and decide the result.'
+              : 'Command your force on the battlefield.',
+          'command-hq': customObjective
+            ? 'As game master, you see both sides and decide the result.'
+            : 'As game master, you see both sides.',
         };
   // A launch is blocked when BOTH players chose `command-hq` — there is
   // no one to fight the mission.
@@ -103,8 +108,11 @@ export function CoopParticipationPicker({
     <CampaignPanel
       title={`${playerName} — Mission Participation`}
       note={
-        hidden &&
-        'For a custom objective, stay in Command HQ or turn off hidden information to deploy.'
+        hostHiddenInformation !== undefined &&
+        (customObjective
+          ? hidden &&
+            'For a custom objective, stay in Command HQ or turn off hidden information to deploy.'
+          : 'The rules decide the result.')
       }
       level={3}
       data-testid="coop-participation-picker"
@@ -129,7 +137,7 @@ export function CoopParticipationPicker({
               }
             >
               <span
-                className={`flex items-center justify-between gap-2 text-sm font-semibold ${selected ? 'text-sky-200' : 'text-text-theme-secondary'}`}
+                className={`flex items-center justify-between gap-2 text-sm font-semibold ${selected ? 'text-sky-200' : disabled ? 'text-text-theme-secondary' : 'text-text-theme-primary'}`}
               >
                 {option.label}
                 {selected && <AppIcon name="check" />}
@@ -148,7 +156,7 @@ export function CoopParticipationPicker({
         </div>
       )}
 
-      {children && <div className="mt-3">{children}</div>}
+      {children && <div className="mt-3 empty:hidden">{children}</div>}
 
       {wouldBlockLaunch && (
         <Notice

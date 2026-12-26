@@ -4,7 +4,7 @@
  * is connected, and Turn Off. It talks to `/api/multiplayer/home-door`, which
  * only answers this computer.
  */
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
@@ -73,6 +73,7 @@ export function HomeDoorPanel({
 }): React.ReactElement | null {
   const { state, error, ask } = useHomeDoor();
   const reasonId = useId();
+  const panel = useRef<HTMLElement>(null);
   const [picked, setPicked] = useState('');
   if (!state) return null;
   const { addresses, status } = state;
@@ -93,8 +94,10 @@ export function HomeDoorPanel({
   const address = homeAddress(addresses, picked);
   const pictured = isOpen && !inBattle;
 
-  const folded =
-    seatsFull && !inBattle && !status.open && !status.closedBecause && !error;
+  const folded = inBattle
+    ? friendAway && !isOpen
+    : seatsFull && !status.open && !status.closedBecause && !error;
+  const title = folded && inBattle ? 'Help Friends Rejoin' : 'Home Network';
   const content = (
     <>
       {!inBattle && (
@@ -139,15 +142,7 @@ export function HomeDoorPanel({
           <Button onClick={turnOff}>Turn Off</Button>
         </div>
       ) : (
-        <div
-          className={`flex flex-wrap gap-2 ${inBattle ? 'items-center' : 'items-end'}`}
-        >
-          {inBattle && (
-            <span>
-              A player is away. Friends on your home network need a new code to
-              come back.
-            </span>
-          )}
+        <div className="flex flex-wrap items-center gap-2">
           {elsewhere && (
             <span className="basis-full">
               Your home network connection is still open for another game.
@@ -158,13 +153,11 @@ export function HomeDoorPanel({
             addresses={addresses}
             picked={picked}
             onPick={setPicked}
-            inRow={inBattle}
+            inRow
             unavailableId={reasonId}
           />
           {addresses.length > 1 && !address && (
-            <span id={reasonId} className="self-center">
-              Choose a home network first.
-            </span>
+            <span id={reasonId}>Choose a home network to get a new code.</span>
           )}
           <Button
             disabled={address === ''}
@@ -189,20 +182,27 @@ export function HomeDoorPanel({
 
   return (
     <section
+      ref={panel}
       data-testid="home-door-control"
-      aria-label="Home Network"
+      aria-label={title}
       className={`border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${inBattle ? 'px-2 py-1' : folded ? 'max-w-full rounded-lg' : 'w-full rounded-lg p-3'} ${pictured ? 'sm:flex sm:items-start sm:justify-between sm:gap-4' : ''}`}
     >
-      <div className="min-w-0">
+      <div className={inBattle && folded ? 'mx-auto max-w-3xl' : 'min-w-0'}>
         {/* While a friend is away the row stands above the board, else in the
           battle's menu. */}
         {!folded && !(inBattle && friendAway) && (
-          <h2 className="text-text-theme-primary font-semibold">
-            Home Network
-          </h2>
+          <h2 className="text-text-theme-primary font-semibold">{title}</h2>
         )}
         {folded ? (
-          <Disclosure title="Home Network" className="rounded-lg">
+          <Disclosure
+            title={title}
+            className="rounded-lg"
+            onOpenChange={(open) => {
+              // Keep the invitation above the lobby's sticky launch bar.
+              if (open && !inBattle)
+                panel.current?.scrollIntoView?.({ block: 'center' });
+            }}
+          >
             {content}
           </Disclosure>
         ) : (

@@ -348,40 +348,6 @@ export function CoopMissionLaunchSurface({
             {nobodyCanFight && <NobodyCanFight campaign={loadedCampaign} />}
             {children}
           </div>
-          <div className="min-w-0 space-y-4 lg:row-span-2">
-            {battle && (
-              <CampaignFactList
-                className="max-w-xl"
-                data-testid="coop-launch-battle"
-                facts={battleFacts(battle, loadedCampaign, () => groundText)}
-              />
-            )}
-            {guest && !battle && (
-              <p
-                data-testid="coop-guest-ground"
-                className="border-border-theme-subtle text-text-theme-secondary max-w-xl rounded border px-3 py-2 text-sm font-medium"
-              >
-                Ground · {groundText}
-              </p>
-            )}
-            {arrival}
-            {!guest && (
-              <MissionGroundControl
-                ground={ground}
-                own={ownGround}
-                map={missionMap(battle, ground, playerUnits)}
-                mission={
-                  battle &&
-                  battleSetup(battle).victoryConditions.find(
-                    (condition) => condition.mission,
-                  )?.mission
-                }
-                playerUnits={playerUnits}
-                disabled={isLaunching}
-                onChange={onGroundChange}
-              />
-            )}
-          </div>
           <div className="min-w-0 space-y-4">
             {airBarsForce ? (
               <Notice tone="warning" data-testid="coop-launch-air-bars-force">
@@ -435,7 +401,7 @@ export function CoopMissionLaunchSurface({
               </p>
             ) : null}
             {!battleOpen && (
-              <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+              <div className="flex flex-wrap justify-end gap-2">
                 {!guest && (
                   <SettleCoopBattleButton
                     disabled={disabled}
@@ -461,6 +427,40 @@ export function CoopMissionLaunchSurface({
                       : 'Launch Mission'}
                 </Button>
               </div>
+            )}
+          </div>
+          <div className="min-w-0 space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+            {battle && (
+              <CampaignFactList
+                className="max-w-xl"
+                data-testid="coop-launch-battle"
+                facts={battleFacts(battle, loadedCampaign, () => groundText)}
+              />
+            )}
+            {guest && !battle && (
+              <p
+                data-testid="coop-guest-ground"
+                className="border-border-theme-subtle text-text-theme-secondary max-w-xl rounded border px-3 py-2 text-sm font-medium"
+              >
+                Ground · {groundText}
+              </p>
+            )}
+            {arrival}
+            {!guest && (
+              <MissionGroundControl
+                ground={ground}
+                own={ownGround}
+                map={missionMap(battle, ground, playerUnits)}
+                mission={
+                  battle &&
+                  battleSetup(battle).victoryConditions.find(
+                    (condition) => condition.mission,
+                  )?.mission
+                }
+                playerUnits={playerUnits}
+                disabled={isLaunching}
+                onChange={onGroundChange}
+              />
             )}
           </div>
         </div>

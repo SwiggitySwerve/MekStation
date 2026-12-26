@@ -64,8 +64,22 @@ it.each<[ResultAuthority, readonly string[]]>([
       onDeclare={onDeclare}
     />,
   );
-  for (const name of labels)
-    expect(screen.getByRole('button', { name })).toBeInTheDocument();
+  const hint = {
+    alone: 'Record who met the objective. Concede ends the battle early.',
+    claim: 'The other side must agree to a win or draw.',
+    ruling: 'Your ruling ends the battle.',
+  }[authority];
+  const group = screen.getByRole('group', { name: 'Objective Result' });
+  expect(group).toHaveAccessibleDescription(hint);
+  for (const name of labels) {
+    const choice = screen.getByRole('button', { name });
+    expect(group).toContainElement(choice);
+    expect(choice).toBeEnabled();
+    expect(choice).toHaveClass(
+      'text-text-theme-primary',
+      'border-border-theme-strong/60',
+    );
+  }
   fireEvent.click(screen.getByRole('button', { name: labels[1] }));
   expect(onDeclare).not.toHaveBeenCalled();
   const prefix = authority === 'ruling' ? 'ruling' : 'declare-result';

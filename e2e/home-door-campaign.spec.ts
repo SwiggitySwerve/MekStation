@@ -94,7 +94,9 @@ test('a friend joins the co-op campaign over the home network', async ({
     await expect(friend.getByTestId('mission-forces')).toContainText(
       'The Game Master',
     );
-    await friend.getByRole('button', { name: /^deploy onto the map/i }).click();
+    const deploy = friend.getByRole('button', { name: /^deploy on the map/i });
+    await deploy.click();
+    await expect(deploy).toHaveAttribute('aria-pressed', 'true');
     await host.getByRole('button', { name: /^remain in command hq/i }).click();
     await expect(
       host.getByLabel('Force for Robin').locator('option:checked'),

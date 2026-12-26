@@ -8,7 +8,7 @@ import React from 'react';
 import type { IGameSession } from '@/types/gameplay';
 
 import { ConfirmedOrder } from '@/components/multiplayer/NetworkedConfirmedOrder';
-import { Button } from '@/components/ui/Button';
+import { Button, buttonClasses } from '@/components/ui/Button';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { Notice } from '@/components/ui/Notice';
 import { GameSide, GameStatus } from '@/types/gameplay';
@@ -43,6 +43,7 @@ export function DeclareResultControl({
   offers,
   onDeclare,
 }: IDeclareResultControlProps): React.ReactElement | null {
+  const guidanceId = React.useId();
   const state = session.currentState;
   if (!state.customVictory || state.status !== GameStatus.Active) return null;
   const ruling = authority === 'ruling';
@@ -80,12 +81,30 @@ export function DeclareResultControl({
           {state.customVictory.description}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <p id={guidanceId} className="text-text-theme-secondary mb-2 text-sm">
+        {ruling
+          ? 'Your ruling ends the battle.'
+          : authority === 'claim'
+            ? 'The other side must agree to a win or draw.'
+            : 'Record who met the objective. Concede ends the battle early.'}
+      </p>
+      <div
+        role="group"
+        aria-label="Objective Result"
+        aria-describedby={guidanceId}
+        className={
+          open.length === 2
+            ? 'grid grid-cols-2 gap-2 [&>[data-order-confirmation]]:col-span-full [&>[data-order-confirmation]]:row-start-2'
+            : 'grid grid-cols-1 gap-2'
+        }
+      >
         {open.map(([winner, label]) => (
           <ConfirmedOrder
             key={winner}
             testId={`${ruling ? 'ruling' : 'declare-result'}-${winner}`}
             label={label}
+            triggerClassName={buttonClasses('secondary')}
+            harmless={waits(winner)}
             enabled={enabled}
             describedBy={undefined}
             authorityKey={`${session.id}:${side}:${authority}`}
@@ -95,7 +114,7 @@ export function DeclareResultControl({
                 ? 'The battle goes on until the other side agrees.'
                 : 'The battle ends now with this result. This cannot be undone.'
             }
-            confirmLabel="Declare Result"
+            confirmLabel={waits(winner) ? 'Send Proposal' : 'Declare Result'}
             onConfirm={() => onDeclare(winner)}
           />
         ))}

@@ -635,7 +635,7 @@ export default function LobbyPage(): React.ReactElement {
           menu={
             session.lobbyState.hostPlayerId === playerId && (
               <LobbyMenu
-                roomCode={roomCode}
+                roomCode={isMatchId(roomCode) ? undefined : roomCode}
                 onEndLobby={async () => {
                   await endLobby(resolution.matchId, tokenState.wireToken);
                   await router.push('/multiplayer');
