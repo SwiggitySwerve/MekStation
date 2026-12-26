@@ -116,7 +116,8 @@ beforeEach(async () => {
   _setDefaultMatchStoreForTests(store);
   // The record is the match log alone; the journal is not in it.
   _setCombatJournalAuthorityModeForTests('off');
-  await startRewindableDuel(store, false);
+  // Only its record is needed: a host left connected outlives this file.
+  (await startRewindableDuel(store, false)).host.stopServing();
   _setCombatJournalAuthorityModeForTests(null);
   setBattle('lobby', 'nobody');
   door = createHomeDoor({
