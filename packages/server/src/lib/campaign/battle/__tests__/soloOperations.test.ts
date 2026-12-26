@@ -273,6 +273,11 @@ it.each(['snapshot', 'journal'] as const)(
 it('offers a follow-up to the last won mission for one round', async () => {
   const access = freshAccess();
   enrollSoloWorkspace(access, twoUnitCompany(), 'snapshot');
+  // Fighters near every contract, so no draw decides this test.
+  saveProgress(access, (body) => ({
+    ...body,
+    options: { ...body.options, enemyAirSupport: 100 },
+  }));
   const desk = () => soloOperationDesk(access);
   const review = (commandId: string, index: number) => {
     const { head, forces, offers } = desk();
@@ -336,9 +341,13 @@ it('offers a follow-up to the last won mission for one round', async () => {
 
   // Withdrawing from it brings it back; losing it ends the chain.
   const staged = review('two', 3);
-  // A prepared battle keeps its settings, whatever the planet.
+  // A prepared battle keeps its settings, whatever the planet. The enemy was
+  // chosen here (`operationSettings`), and fighters help only a matched one.
   const { planet: _planet, ...followUp } = won.offers[3]!;
-  expect(desk().operation).toMatchObject({ offer: followUp });
+  expect(followUp.airSupport).toBe(true);
+  expect(desk().operation).toMatchObject({
+    offer: { ...followUp, airSupport: false },
+  });
   expect(desk().operation).not.toHaveProperty('offer.planet');
   cancelSoloOperation(access, staged.launchId);
   expect(desk().offers).toEqual(won.offers);
