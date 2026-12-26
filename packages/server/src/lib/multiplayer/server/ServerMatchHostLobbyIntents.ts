@@ -87,6 +87,10 @@ export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureCon
   readonly prepareBattle: (meta: IMatchMeta) => Promise<IPreparedBattle>;
   /** Whether the player has an open connection to this match. */
   readonly isConnected: (playerId: string) => boolean;
+  /** Connected players who are asked right now whether they are there. */
+  readonly askedPlayers: () => readonly string[];
+  /** Asks a connected player; without an answer in time they are away. */
+  readonly askWhetherHere: (playerId: string) => void;
   /**
    * Take `sides` out through the journal; none aborts the game. Resolves to
    * null when this match does not use the journal.
@@ -427,6 +431,7 @@ export async function handleLobbyIntent(
     result.meta,
     ctx.session.getSession(),
     ctx.isConnected,
+    ctx.askedPlayers(),
     envelope.intentId,
   );
   ctx.broadcast(update);

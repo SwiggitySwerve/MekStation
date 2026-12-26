@@ -30,7 +30,10 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { GameEventType } from '@/types/gameplay';
-import { readReplayFidelityVersion } from '@/types/gameplay/ReplayFidelityVersion';
+import {
+  REPLAY_FIDELITY_READER_MAX_VERSION,
+  readReplayFidelityVersion,
+} from '@/types/gameplay/ReplayFidelityVersion';
 
 import type { DurableMatchStore } from '../DurableMatchStore';
 import type { ServerMatchHost } from '../ServerMatchHost';
@@ -320,6 +323,16 @@ describe('ServerMatchHost warm reconnect across a GM rewind', () => {
       );
       if (command === 'Delivered')
         await commitWithLostReply(host, store, wire, original);
+      // Who gives the fresh order below is here, or the battle waits for them.
+      if (command === 'None')
+        await host.handleSessionJoin(
+          { readyState: 1, send: () => undefined, close: () => undefined },
+          WARM_RECONNECT_GM,
+          undefined,
+          undefined,
+          undefined,
+          REPLAY_FIDELITY_READER_MAX_VERSION,
+        );
       if (mode === 'attached') await commitRewind(store, host, targetRevision);
       else {
         wire.drop();

@@ -138,17 +138,20 @@ export function fieldCommands(
 }
 
 /**
- * Whether another player of the side still commands a unit on the field. One
- * player then cannot concede the battle for both.
+ * Whether another player of the side who is here has a unit on the field. One
+ * player then cannot concede the battle for both. Somebody who is away is not
+ * asked, whoever plays their units meanwhile.
  */
 export function teammateStillFights(
   owners: UnitOwners,
   units: BattleUnits,
   side: string,
   playerId: string,
+  isHere: (playerId: string) => boolean,
 ): boolean {
   return fieldCommands(owners, units).some(
-    (unit) => unit.side === side && unit.commander !== playerId,
+    (unit) =>
+      unit.side === side && unit.owner !== playerId && isHere(unit.owner),
   );
 }
 

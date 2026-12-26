@@ -31,6 +31,7 @@ const unitControlChangedSchema = z
       'owner-returned',
       'given-to-computer',
     ]),
+    toAll: z.boolean().optional(),
   })
   .strict();
 

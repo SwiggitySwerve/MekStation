@@ -129,6 +129,8 @@ export interface IServerMatchHostIntentContext extends IServerMatchHostCaptureCo
   readonly peekNewEvents: () => readonly IGameEvent[];
   readonly closed: boolean;
   readonly isPaused: boolean;
+  /** Whether the player has an open connection to this match. */
+  readonly isConnected: (playerId: string) => boolean;
   /** M-H3: refusal text naming the active pause cause. */
   readonly pauseRefusal?: string;
   readonly sendRefusal: (message: IServerMessage) => void;
@@ -716,7 +718,14 @@ async function refuseForeignUnitCommand(
       return verifiedPrincipalId === meta.hostPlayerId
         ? null
         : refuse('not-host', 'Only the host can concede this mission.');
-    return teammateStillFights(owners, units, side, verifiedPrincipalId)
+    return teammateStillFights(
+      owners,
+      units,
+      side,
+      verifiedPrincipalId,
+      (playerId) =>
+        ctx.isConnected(playerId) && !meta.away?.marked.includes(playerId),
+    )
       ? refuse('teammate-still-fights')
       : null;
   };

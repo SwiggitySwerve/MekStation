@@ -136,6 +136,7 @@ import {
   type IMatchPaused,
   type IServerMessage,
   type IWentBackTo,
+  AWAY_QUESTION_MS,
   nowIso,
 } from '@/types/multiplayer/Protocol';
 import { itemAt } from '@/utils/indexed';
@@ -174,7 +175,12 @@ import {
   resolveRecoveredRandomSeed,
 } from './matchUnitBootstrap';
 import { matchViewerHead } from './matchViewerHead';
-import { withoutAbsence } from './ServerMatchHostAway';
+import {
+  countVotes,
+  isAwayIntent,
+  withoutAbsence,
+  withSilentPlayer,
+} from './ServerMatchHostAway';
 import {
   bindBootstrapMatchId,
   buildHostSession,
@@ -683,6 +689,7 @@ export class ServerMatchHost {
       if (this.closed) return;
       await this.runRewindRebuild(input);
       await this.settleUnitControl();
+      await this.waitAgain();
       await this.driveOpponent();
     });
   };
@@ -736,6 +743,7 @@ export class ServerMatchHost {
       return;
     }
     await this.settleUnitControl();
+    await this.waitAgain();
     await this.driveOpponent();
   }
 
@@ -1163,15 +1171,96 @@ export class ServerMatchHost {
     ...this.unitControl.unattendedSlots(),
   ];
 
+  /**
+   * A battle that went back may need a player whose units were handed over.
+   * With nobody connected the first to join starts the wait.
+   */
+  private async waitAgain(): Promise<void> {
+    if (this.hasConnections() && this.unitControl.waitsWithoutTime())
+      await this.refreshWait();
+  }
+
+  /** Connected players who are asked whether they are there, with the clock. */
+  private readonly questions = new Map<string, ReturnType<typeof setTimeout>>();
+
+  private askedPlayers = (): readonly string[] =>
+    Array.from(this.questions.keys());
+
+  private askWhetherHere = (playerId: string): void => {
+    if (this.questions.has(playerId)) return;
+    const clock = setTimeout(() => {
+      void this.queueCommand(() => this.markSilent(playerId, clock)).catch(
+        (error) => {
+          logger.error('[ServerMatchHost] player not marked as away', error);
+        },
+      );
+    }, AWAY_QUESTION_MS);
+    clock.unref?.();
+    this.questions.set(playerId, clock);
+  };
+
+  /** True when the player was being asked. */
+  private dropQuestion(playerId: string): boolean {
+    clearTimeout(this.questions.get(playerId));
+    return this.questions.delete(playerId);
+  }
+
+  private dropAllQuestions(): void {
+    for (const playerId of this.askedPlayers()) this.dropQuestion(playerId);
+  }
+
+  /** The time to answer is over: the player counts as away. */
+  private async markSilent(
+    playerId: string,
+    clock: ReturnType<typeof setTimeout>,
+  ): Promise<void> {
+    if (this.closed || this.questions.get(playerId) !== clock) return;
+    this.dropQuestion(playerId);
+    const { meta } = await updateMatchSeats(
+      this.store,
+      this.matchId,
+      (current) => withSilentPlayer(current, playerId),
+    ).catch(async (error) => {
+      logger.error('[ServerMatchHost] player not marked as away', error);
+      return { meta: await this.store.getMatchMeta(this.matchId) };
+    });
+    this.broadcast(this.lobbyNow(meta));
+    await this.presenceChanged();
+  }
+
   /** The player is here: see `withoutAbsence`. */
   private async noteHere(playerId: string, acted: boolean): Promise<void> {
+    const answered = acted && this.dropQuestion(playerId);
     const update = await updateMatchSeats(this.store, this.matchId, (meta) =>
       withoutAbsence(meta, playerId, acted),
     );
-    if (update.kind !== 'applied') return;
-    this.broadcast(this.lobbyNow(update.meta));
+    if (answered || update.kind === 'applied')
+      this.broadcast(this.lobbyNow(update.meta));
+    // An order of somebody who was here all along changes nothing.
+    else if (acted) return;
+    await this.presenceChanged();
+  }
+
+  /**
+   * After a change of who is here: hands units back, counts the open answers
+   * again and pauses or resumes. The battle then goes on by itself where the
+   * computer is to act.
+   */
+  private async presenceChanged(): Promise<void> {
+    const waited = this.isPaused;
     await this.settleUnitControl();
-    await this.refreshWait();
+    const counted = await countVotes(buildLobbyContext(this.internals())).catch(
+      (error) => {
+        logger.error('[ServerMatchHost] answers not carried out', error);
+        return null;
+      },
+    );
+    if (counted) this.broadcast(this.lobbyNow(counted.meta));
+    if (counted || this.unitControl.waitsWithoutTime())
+      await this.refreshWait();
+    if (!waited || this.isPaused) return;
+    await this.driveOpponent();
+    await this.settleUnitControl();
   }
 
   /** Commit the unit handovers due now and lift a pause they resolve. */
@@ -1272,17 +1361,21 @@ export class ServerMatchHost {
       }
       return;
     }
+    // Who has no connection is away without being asked.
+    this.dropQuestion(playerId);
     this.announceLobbyPresence(meta, playerId);
     await this.migrateHostIfNeeded(playerId);
     // A stand-in who leaves hands units back to an owner who is here now.
     await this.settleUnitControl();
     if (!this.unitControl.battleNeeds(playerId)) {
+      await this.presenceChanged();
       // The drop stopped the computer's turn; nobody is awaited, so go on.
       await this.driveOpponent();
       return;
     }
-    if (this.unitControl.waitsWithoutTime()) await this.refreshWait();
-    else await this.maybeMarkPlayerPending(playerId);
+    if (!this.unitControl.waitsWithoutTime())
+      await this.maybeMarkPlayerPending(playerId);
+    await this.presenceChanged();
   }
 
   /** The lobby as every member sees it now. */
@@ -1291,6 +1384,7 @@ export class ServerMatchHost {
       meta,
       this.session.getSession(),
       this.lifecycle.hasPlayer,
+      this.askedPlayers(),
     );
   }
 
@@ -1903,8 +1997,11 @@ export class ServerMatchHost {
         await this.noteHere(envelope.playerId, true);
       const waitsWithoutTime = this.unitControl.waitsWithoutTime();
       // A takeover the store refused is tried again before the next order.
+      // So is a decision, unless this order is one: it is counted by itself.
       if (this.unitControl.unattendedSlots().length > 0)
-        await this.settleUnitControl();
+        await (isAwayIntent(envelope.intent) || !this.isPaused
+          ? this.settleUnitControl()
+          : this.presenceChanged());
       const messages = await handleIntentWithContext(
         {
           ...buildIntentContext(this.internals(false, connectionKey)),
@@ -2010,6 +2107,7 @@ export class ServerMatchHost {
     // Cancel every pending grace timer so a finished match does not keep Node
     // alive or hand over units from a closed host.
     this.pendingPeers.clearAll();
+    this.dropAllQuestions();
     // Last-chance publish before teardown. If the match ended naturally the
     // session already published and the publisher's guard makes this a no-op.
     // It catches a match force-closed mid-fight whose win condition is met.
@@ -2054,6 +2152,7 @@ export class ServerMatchHost {
     // A socket that dropped must not leave a grace timer behind.
     this.releaseCampaignPause?.();
     this.pendingPeers.clearAll();
+    this.dropAllQuestions();
     this.dropAllSockets(refusal);
   };
 
@@ -2209,6 +2308,8 @@ export class ServerMatchHost {
         this.commitConcession(envelope, sides, connectionKey),
       prepareBattle: this.prepareBattle,
       isConnected: this.lifecycle.hasPlayer,
+      askedPlayers: this.askedPlayers,
+      askWhetherHere: this.askWhetherHere,
       installFreshCapture: () => this.capture.installFresh(),
       peekNewEvents: () =>
         drainNewEvents(this.session.getSession().events, this.lastBroadcastSeq)

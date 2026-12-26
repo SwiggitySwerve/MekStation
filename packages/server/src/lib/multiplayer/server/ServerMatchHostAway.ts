@@ -1,8 +1,13 @@
 /**
  * Decisions about a player who is away in a hosted match. Whoever decides
  * (`awayDeciders`) answers with an order; once all of them have given the same
- * answer it takes effect. Open answers and the players marked as away are kept
+ * answer it takes effect. Answers are counted again whenever somebody who
+ * decides comes or goes. Open answers and the players marked as away are kept
  * in the match's metadata and travel with every `LobbyUpdated`.
+ *
+ * A player whose page is connected is asked first and counts as away only when
+ * they do nothing for `AWAY_QUESTION_MS`. The question lives in the match host
+ * alone, so a restart drops it.
  *
  * A co-op mission has its own rule: its host takes over at once, and nobody
  * else decides.
@@ -77,72 +82,147 @@ export function withoutAbsence(
   });
 }
 
-interface IAnswer {
-  /** The seat that stands for all of the player's on its side. */
-  readonly slotId: string;
-  readonly agreed: boolean;
-  readonly patch: IMatchMetaPatch | null;
+type Vote = IAwayState['votes'][number];
+
+/** Here: connected and not marked as away. */
+const isHereIn =
+  (ctx: IServerMatchHostLobbyContext, { away }: IMatchMeta) =>
+  (playerId: string): boolean =>
+    ctx.isConnected(playerId) && !away?.marked.includes(playerId);
+
+/** The player of the seat, and every seat they hold on that side. */
+function heldWith({ seats = [] }: IMatchMeta, slotId: string) {
+  const seat = seats.find((each) => each.slotId === slotId);
+  const playerId = seat?.kind === 'human' ? seat.occupant?.playerId : undefined;
+  if (!seat || playerId === undefined) return undefined;
+  const slotIds = seats.flatMap((each) =>
+    each.occupant?.playerId === playerId && each.side === seat.side
+      ? [each.slotId]
+      : [],
+  );
+  return { playerId, slotIds };
 }
 
-/** Counts one answer about a seat; throws why it is refused. */
-function countAnswer(
+/** Whether there is still something to decide about the seat. */
+function isInQuestion(
   ctx: IServerMatchHostLobbyContext,
   meta: IMatchMeta,
-  by: string,
-  asked: string,
-  standIn: string | null,
-): IAnswer {
-  const seats = meta.seats ?? [];
-  const away = meta.away ?? NOBODY_AWAY;
-  const isHere = (playerId: string) =>
-    ctx.isConnected(playerId) && !away.marked.includes(playerId);
-  const seat = seats.find(({ slotId }) => slotId === asked);
-  const absent = seat?.kind === 'human' ? seat.occupant?.playerId : undefined;
-  if (!seat || absent === undefined)
-    throw new LobbyStateError(`No player sits in ${asked}`);
-  const held = seats.flatMap(({ occupant, side, slotId }) =>
-    occupant?.playerId === absent && side === seat.side ? [slotId] : [],
-  );
-  const awaited = ctx.awaitedSlots().some((slotId) => held.includes(slotId));
-  if (standIn === null ? !isHere(absent) : !awaited)
+  { slotId, standIn }: Pick<Vote, 'slotId' | 'standIn'>,
+): boolean {
+  const held = heldWith(meta, slotId);
+  if (!held) return false;
+  return standIn === null
+    ? isHereIn(ctx, meta)(held.playerId) &&
+        !ctx.askedPlayers().includes(held.playerId)
+    : ctx.awaitedSlots().some((each) => held.slotIds.includes(each));
+}
+
+const mayStandIn = (
+  ctx: IServerMatchHostLobbyContext,
+  meta: IMatchMeta,
+  { slotId, standIn }: Pick<Vote, 'slotId' | 'standIn'>,
+): boolean =>
+  standIn === null ||
+  standIn === COMPUTER_CONTROLLER ||
+  standInsFor(meta.seats ?? [], slotId, isHereIn(ctx, meta)).includes(standIn);
+
+/** The metadata with one more answer; throws why it is refused. */
+function withAnswer(
+  ctx: IServerMatchHostLobbyContext,
+  meta: IMatchMeta,
+  { by, slotId: asked, standIn }: Vote,
+): IMatchMetaPatch {
+  const held = heldWith(meta, asked);
+  if (!held) throw new LobbyStateError(`No player sits in ${asked}`);
+  if (!isInQuestion(ctx, meta, { slotId: asked, standIn }))
     throw new LobbyStateError(`${asked} is not in question`);
-  const deciders = awayDeciders(seats, meta.hostPlayerId, asked, isHere);
+  const deciders = awayDeciders(
+    meta.seats ?? [],
+    meta.hostPlayerId,
+    asked,
+    isHereIn(ctx, meta),
+  );
   if (!deciders.includes(by))
     throw new LobbyStateError(`${by} does not decide about ${asked}`);
-  if (
-    standIn !== null &&
-    standIn !== COMPUTER_CONTROLLER &&
-    !standInsFor(seats, asked, isHere).includes(standIn)
-  )
+  if (!mayStandIn(ctx, meta, { slotId: asked, standIn }))
     throw new LobbyStateError(`${standIn} cannot stand in for ${asked}`);
-
-  const [slotId = asked] = held;
+  // However many seats the player holds there, the first stands for all.
+  const [slotId = asked] = held.slotIds;
+  const away = meta.away ?? NOBODY_AWAY;
   const others = away.votes.filter(
     (vote) => vote.slotId !== slotId || vote.by !== by,
   );
-  const votes = [...others, { slotId, by, standIn }];
-  const agreed = deciders.every((decider) =>
-    votes.some(
-      (vote) =>
-        vote.slotId === slotId &&
-        vote.by === decider &&
-        vote.standIn === standIn,
-    ),
-  );
-  if (!agreed) return { slotId, agreed, patch: awayPatch({ ...away, votes }) };
-  const open = away.votes.filter((vote) => vote.slotId !== slotId);
-  const unchanged = standIn !== null && open.length === away.votes.length;
-  return {
-    slotId,
-    agreed,
-    patch: unchanged
-      ? null
-      : awayPatch({
-          marked: standIn === null ? [...away.marked, absent] : away.marked,
-          votes: open,
-        }),
-  };
+  return awayPatch({ ...away, votes: [...others, { slotId, by, standIn }] });
 }
+
+/** What everybody who decides now has answered alike, if they have. */
+function agreedVote(
+  ctx: IServerMatchHostLobbyContext,
+  meta: IMatchMeta,
+  slotId: string,
+): Vote | undefined {
+  const deciders = awayDeciders(
+    meta.seats ?? [],
+    meta.hostPlayerId,
+    slotId,
+    isHereIn(ctx, meta),
+  );
+  const votes = (meta.away?.votes ?? []).filter(
+    (vote) => vote.slotId === slotId && deciders.includes(vote.by),
+  );
+  const [first] = votes;
+  return first &&
+    votes.length === deciders.length &&
+    votes.every(({ standIn }) => standIn === first.standIn) &&
+    isInQuestion(ctx, meta, first) &&
+    mayStandIn(ctx, meta, first)
+    ? first
+    : undefined;
+}
+
+/**
+ * Carries out what everybody who decides now agrees on, and forgets answers
+ * whose question is settled. An answer that could not be carried out stays,
+ * and is tried again with the next count. Null when nothing changed.
+ */
+export async function countVotes(ctx: IServerMatchHostLobbyContext): Promise<{
+  readonly meta: IMatchMeta;
+  readonly messages: readonly IServerMessage[];
+} | null> {
+  const meta = await ctx.store.getMatchMeta(ctx.matchId);
+  const open = meta.status === 'active' ? (meta.away?.votes ?? []) : [];
+  if (open.length === 0) return null;
+  const messages: IServerMessage[] = [];
+  for (const slotId of new Set(open.map((vote) => vote.slotId))) {
+    const vote = agreedVote(ctx, meta, slotId);
+    if (!vote) continue;
+    if (vote.standIn === null) {
+      ctx.askWhetherHere(heldWith(meta, slotId)!.playerId);
+      continue;
+    }
+    const handedOver = await ctx.handOver(slotId, vote.standIn);
+    for (const message of handedOver)
+      if (message.kind === 'Error') throw new Error(message.reason);
+    messages.push(...handedOver);
+  }
+  const stored = await updateMatchSeats(ctx.store, ctx.matchId, (current) => {
+    const away = current.away ?? NOBODY_AWAY;
+    const votes = away.votes.filter((vote) => isInQuestion(ctx, current, vote));
+    return votes.length === away.votes.length
+      ? null
+      : awayPatch({ ...away, votes });
+  });
+  return stored.kind === 'applied' ? { meta: stored.meta, messages } : null;
+}
+
+/** The player has let the question pass: they count as away. */
+export const withSilentPlayer = (
+  { away = NOBODY_AWAY, status }: IMatchMeta,
+  playerId: string,
+): IMatchMetaPatch | null =>
+  status !== 'active' || away.marked.includes(playerId)
+    ? null
+    : awayPatch({ ...away, marked: [...away.marked, playerId] });
 
 /** Carries out one of the orders above; throws why it is refused. */
 export async function handleAwayIntent(
@@ -183,28 +263,21 @@ export async function handleAwayIntent(
       : intent.kind === 'MarkSeatAi'
         ? COMPUTER_CONTROLLER
         : (intent.playerId ?? by);
-  let answer: IAnswer | undefined;
-  const stored = await updateMatchSeats(ctx.store, ctx.matchId, (current) => {
-    answer = countAnswer(ctx, current, by, intent.slotId, standIn);
-    return answer.patch;
-  });
-  if (stored.kind === 'busy' || !answer)
+  const vote = { by, slotId: intent.slotId, standIn };
+  const stored = await updateMatchSeats(ctx.store, ctx.matchId, (current) =>
+    withAnswer(ctx, current, vote),
+  );
+  if (stored.kind === 'busy')
     throw new Error('The answer conflicted with other changes; give it again');
-  const handedOver =
-    answer.agreed && standIn !== null
-      ? await ctx.handOver(answer.slotId, standIn)
-      : [];
-  const messages = [...handedOver];
-  if (stored.kind === 'applied' || handedOver.length === 0) {
-    const update = lobbyUpdate(
-      stored.meta,
-      ctx.session.getSession(),
-      ctx.isConnected,
-      intentId,
-    );
-    ctx.broadcast(update);
-    messages.push(update);
-  }
+  const counted = await countVotes(ctx);
+  const update = lobbyUpdate(
+    counted?.meta ?? stored.meta,
+    ctx.session.getSession(),
+    ctx.isConnected,
+    ctx.askedPlayers(),
+    intentId,
+  );
+  ctx.broadcast(update);
   await ctx.refreshWait();
-  return messages;
+  return [...(counted?.messages ?? []), update];
 }

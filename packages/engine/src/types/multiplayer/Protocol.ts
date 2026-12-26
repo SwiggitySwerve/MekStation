@@ -530,7 +530,13 @@ const TakeOverIntentSchema = z.object({
   playerId: z.string().min(1).optional(),
 });
 
-/** MarkAway: the player of the seat is connected but not at their page. */
+/** How long a connected player has to show that they are there. */
+export const AWAY_QUESTION_MS = 30_000;
+
+/**
+ * MarkAway: the player of the seat is connected but seems not to be at their
+ * page. They are asked first, and are away only when they do nothing in time.
+ */
 const MarkAwayIntentSchema = z.object({
   kind: z.literal('MarkAway'),
   slotId: z.string().min(1),
@@ -1159,6 +1165,11 @@ const AwayStateSchema = z.object({
       standIn: z.string().min(1).nullable(),
     }),
   ),
+  /**
+   * Connected players who are asked whether they are there, for at most
+   * `AWAY_QUESTION_MS`. Never stored.
+   */
+  asked: z.array(z.string().min(1)).optional(),
 });
 export type IAwayState = z.infer<typeof AwayStateSchema>;
 

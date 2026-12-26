@@ -347,6 +347,33 @@ describe('Reconnection Flow (Wave 4)', () => {
     },
   );
 
+  it('MarkSeatAi still takes effect when a concurrent write forces a retry', async () => {
+    const { host, matchId, store } = await makeActiveHost();
+    const hostSock = makeSocket();
+    const oppSock = makeSocket();
+    host.attachSocket(hostSock, 'pid_host');
+    host.attachSocket(oppSock, 'pid_opp');
+    host.detachSocket(oppSock);
+    await flushDrop();
+    const race = raceMetaWrites(store, matchId, (fresh) => ({
+      layout: fresh.layout,
+    }));
+
+    const out = await host.handleIntent({
+      kind: 'Intent',
+      matchId,
+      ts: nowIso(),
+      playerId: 'pid_host',
+      intent: { kind: 'MarkSeatAi', slotId: 'bravo-1' },
+    });
+
+    expect(race.fired()).toBe(1);
+    expect(out.map((frame) => frame.kind)).toContain('LobbyUpdated');
+    expect((await store.getMatchMeta(matchId)).away).toBeUndefined();
+    expect(host.getAwaitedSlotsForTests()).toEqual([]);
+    expect(host.isPausedForReconnect()).toBe(false);
+  });
+
   it('MarkSeatAi for a seat nobody waits for is refused', async () => {
     const { host, matchId } = await makeActiveHost();
     const hostSock = makeSocket();

@@ -318,16 +318,18 @@ export const BATTLE_RULES = {
   } satisfies Record<keyof IObjectiveProgressPayload, Field>),
   // It rises when an enemy is lost, seen or not.
   [GameEventType.MoraleShifted]: null,
-  // Who plays for whom is agreed in the open; which unit it is, is not.
+  // Who plays for whom is agreed in the open; which units and how many is not.
   [GameEventType.UnitControlChanged]: {
-    ...publicRule({
-      unitId: 'contact',
+    roles: UNIT,
+    when: (cut) => cut.payload.toAll === true || cut.reads('unit', 'owner'),
+    fields: {
+      unitId: 'owner',
       ownerPlayerId: 'open',
       controllerPlayerId: 'open',
       reason: 'open',
-    } satisfies Record<keyof IUnitControlChangedPayload, Field>),
-    roles: UNIT,
-  },
+      toAll: () => undefined,
+    } satisfies Record<keyof IUnitControlChangedPayload, Field>,
+  } satisfies IRule,
   // The game master speaks to the side that learns of the unit. Its owner
   // reads of it after the battle, and so do the watchers.
   [GameEventType.UnitRevealed]: {

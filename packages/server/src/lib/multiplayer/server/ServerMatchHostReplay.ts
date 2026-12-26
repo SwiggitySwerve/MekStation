@@ -88,6 +88,8 @@ export interface IServerMatchHostReplayContext {
   readonly pauseSnapshot: () => IMatchPaused | null;
   /** Whether the player has an open connection to this match. */
   readonly isConnected: (playerId: string) => boolean;
+  /** Connected players who are asked right now whether they are there. */
+  readonly askedPlayers: () => readonly string[];
   readonly viewerResolver: AuthorizedViewerResolver;
   readonly deliveryCursors: ViewerDeliveryCursors;
   readonly fogFrames: FogFrames;
@@ -501,7 +503,12 @@ function sendLobbyBaseline(
   viewer: IAuthorizedViewer,
   meta: IMatchMeta,
 ): boolean {
-  const update = lobbyUpdate(meta, ctx.session.getSession(), ctx.isConnected);
+  const update = lobbyUpdate(
+    meta,
+    ctx.session.getSession(),
+    ctx.isConnected,
+    ctx.askedPlayers(),
+  );
   const guarded = MATCH_WIRE_PUBLICATION_BOUNDARY.guardBaseline(viewer, update);
   if (guarded.kind === 'failure') {
     closeUnprojectableSocket(ctx, socket);

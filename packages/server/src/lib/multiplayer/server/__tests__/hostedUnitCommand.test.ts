@@ -282,7 +282,11 @@ describe.each([true, false])('taking over, journal=%s', (authority) => {
 
     expect(await changes()).toEqual([ALLY_TO_HOST]);
     expect(battle.host.isPausedForReconnect()).toBe(false);
-    expect(watcher.kinds(from)).toEqual(['Event', 'MatchResumed']);
+    expect(watcher.kinds(from)).toEqual([
+      'Event',
+      'LobbyUpdated',
+      'MatchResumed',
+    ]);
     expect(accepted(await battle.pass('guest', 'unit-ally'))).toBe(false);
     // The rest of the reconnect time no longer matters.
     await battle.graceExpires();

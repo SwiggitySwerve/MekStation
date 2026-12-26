@@ -804,6 +804,12 @@ export interface IUnitControlChangedPayload {
     | 'controller-disconnected'
     | 'owner-returned'
     | 'given-to-computer';
+  /**
+   * Only with hidden information: whether the other sides are told of this
+   * change, which then names no unit. True for one unit of each player whose
+   * units change hands together.
+   */
+  readonly toAll?: boolean;
 }
 
 /**

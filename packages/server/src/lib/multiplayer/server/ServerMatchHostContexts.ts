@@ -70,6 +70,8 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly commitConcession: IServerMatchHostLobbyContext['commitConcession'];
   readonly prepareBattle: IServerMatchHostLobbyContext['prepareBattle'];
   readonly isConnected: IServerMatchHostLobbyContext['isConnected'];
+  readonly askedPlayers: IServerMatchHostLobbyContext['askedPlayers'];
+  readonly askWhetherHere: IServerMatchHostLobbyContext['askWhetherHere'];
   readonly tryPublishOutcome: () => void;
   /** M-H3: current pause snapshot across every cause (live, not captured). */
   readonly pauseSnapshot: () => IMatchPaused | null;
@@ -132,6 +134,7 @@ export function buildReplayContext(
     maybeResume: host.maybeResume,
     pauseSnapshot: host.pauseSnapshot,
     isConnected: host.isConnected,
+    askedPlayers: host.askedPlayers,
     viewerResolver: host.viewerResolver,
     deliveryCursors: host.deliveryCursors,
     fogFrames: host.fogFrames,
@@ -161,6 +164,7 @@ export function buildIntentContext(
     closed: host.closed,
     isPaused: host.isPaused,
     pauseRefusal: host.pauseRefusal,
+    isConnected: host.isConnected,
     sendRefusal: host.sendRefusal,
     broadcastEvent: host.broadcastEvent,
     broadcastUndeliveredEvent: host.broadcastUndeliveredEvent,
@@ -207,6 +211,8 @@ export function buildLobbyContext(
     commitConcession: host.commitConcession,
     prepareBattle: host.prepareBattle,
     isConnected: host.isConnected,
+    askedPlayers: host.askedPlayers,
+    askWhetherHere: host.askWhetherHere,
     installFreshCapture: host.installFreshCapture,
     drainNewEvents: host.drainNewEvents,
     stampRollsOnNewEvents: host.stampRollsOnNewEvents,

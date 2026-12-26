@@ -438,11 +438,17 @@ export class ServerMatchHostUnitControl {
     changes: readonly IUnitControlChangedPayload[],
   ): Promise<readonly IServerMessage[]> {
     return this.commit(ctx, changes, (scratch) => {
+      const told = new Set<string>();
       for (const change of changes) {
-        const { id, events, currentState } = scratch.getSession();
+        const { id, events, currentState, config } = scratch.getSession();
+        // One notice for each player, or its number would tell the other sides
+        // how many units there are, also of those still on their way.
+        const toAll = !told.has(change.ownerPlayerId);
+        told.add(change.ownerPlayerId);
         scratch.appendEvent(
           createUnitControlChangedEvent({
             ...change,
+            ...(config.fogOfWar && { toAll }),
             gameId: id,
             sequence: events.length,
             turn: currentState.turn,

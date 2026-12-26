@@ -89,6 +89,13 @@ const computer = (by: string, slotId: string) =>
   order(by, { kind: 'MarkSeatAi', slotId });
 const markAway = (by: string, slotId: string) =>
   order(by, { kind: 'MarkAway', slotId });
+/** Asks the player and lets the thirty seconds pass without an answer. */
+const nobodyThere = async (by: string, slotId: string) => {
+  const refused = await markAway(by, slotId);
+  jest.advanceTimersByTime(30_000);
+  await battle.idle();
+  return refused;
+};
 const waits = () => battle.host.isPausedForReconnect();
 const REFUSED = [expect.stringContaining('INVALID_INTENT')];
 
@@ -319,7 +326,7 @@ describe('a player who is connected but asleep', () => {
     expect(await markAway('host', 'bravo-1')).toEqual(REFUSED);
     expect(await markAway('guest', 'bravo-1')).toEqual(REFUSED);
     expect(waits()).toBe(false);
-    expect(await markAway('rival', 'bravo-1')).toEqual([]);
+    expect(await nobodyThere('rival', 'bravo-1')).toEqual([]);
     expect(last('guest', 'MatchPaused')?.pendingSlots).toEqual(['bravo-1']);
     expect(last('host', 'LobbyUpdated')?.away?.marked).toEqual(['guest']);
     expect(refusals(await battle.pass('guest', 'unit-guest'))).toEqual([]);
@@ -330,7 +337,7 @@ describe('a player who is connected but asleep', () => {
   it('stays marked through a new connection and a restart, until one press', async () => {
     await open({ versus: true });
     await battle.untilActive('unit-guest');
-    await markAway('host', 'bravo-1');
+    await nobodyThere('host', 'bravo-1');
     await computer('host', 'bravo-1');
     await battle.drop('guest');
     await battle.join('guest');
@@ -343,6 +350,205 @@ describe('a player who is connected but asleep', () => {
     expect(await order('guest', { kind: 'EndAway' })).toEqual([]);
     await battle.nextPhase('host');
     expect(await changes('unit-guest')).toEqual(['computer', 'guest']);
+  });
+});
+
+describe('a connected player is asked before they count as away', () => {
+  it('for thirty seconds, and nobody decides about them until then', async () => {
+    await open({ versus: true });
+    await battle.untilActive('unit-guest');
+    expect(await markAway('host', 'bravo-1')).toEqual([]);
+    expect(await computer('host', 'bravo-1')).toEqual(REFUSED);
+    for (const player of ['host', 'guest'])
+      expect(last(player, 'LobbyUpdated')?.away).toEqual({
+        marked: [],
+        votes: [],
+        asked: ['guest'],
+      });
+    jest.advanceTimersByTime(29_000);
+    await battle.idle();
+    expect(waits()).toBe(false);
+    // Asking again does not start or shorten the time.
+    expect(await markAway('host', 'bravo-1')).toEqual(REFUSED);
+    jest.advanceTimersByTime(1_000);
+    await battle.idle();
+    expect(waits()).toBe(true);
+    expect(last('host', 'LobbyUpdated')?.away).toEqual({
+      marked: ['guest'],
+      votes: [],
+    });
+    expect(await computer('host', 'bravo-1')).toEqual([]);
+    expect(await changes('unit-guest')).toEqual(['computer']);
+  });
+
+  it.each([
+    ['a press', { kind: 'EndAway' }],
+    ['a refused order', { kind: 'Pass', unitId: 'unit-host' }],
+  ] as const)('and %s answers it', async (_what, intent) => {
+    await open({ versus: true });
+    await battle.untilActive('unit-guest');
+    await markAway('host', 'bravo-1');
+    await order('guest', intent);
+    expect(last('host', 'LobbyUpdated')?.away).toBeUndefined();
+    jest.advanceTimersByTime(60_000);
+    await battle.idle();
+    expect(waits()).toBe(false);
+  });
+
+  it('also by a game master, and a lost connection needs no question', async () => {
+    await open(LED);
+    await battle.untilActive('unit-guest');
+    await markAway('gm', 'bravo-1');
+    expect(waits()).toBe(false);
+    await battle.drop('guest');
+    expect(waits()).toBe(true);
+    expect(last('host', 'LobbyUpdated')?.away).toBeUndefined();
+    expect(await computer('gm', 'bravo-1')).toEqual([]);
+    await battle.join('guest');
+    jest.advanceTimersByTime(60_000);
+    await battle.nextPhase('host');
+    expect(await changes('unit-guest')).toEqual(['computer', 'guest']);
+  });
+
+  it('and a restart drops the question', async () => {
+    await open({ versus: true });
+    await markAway('host', 'bravo-1');
+    await battle.restart();
+    await battle.join('host');
+    await battle.join('guest');
+    jest.advanceTimersByTime(60_000);
+    await battle.idle();
+    expect(last('host', 'LobbyUpdated')?.away).toBeUndefined();
+    expect(waits()).toBe(false);
+  });
+});
+
+describe('the battle goes on when the wait ends', () => {
+  it.each([
+    ['says so', { kind: 'EndAway' }],
+    ['gives an order that is refused', { kind: 'Pass', unitId: 'unit-host' }],
+  ] as const)(
+    'on the turn of the computer, once the last player %s',
+    async (_what, intent) => {
+      await open({ teams: true });
+      await battle.untilActive('unit-rival');
+      await nobodyThere('rival', 'bravo-1');
+      await battle.drop('rival');
+      // Nobody of that side is here, so the other side decides.
+      for (const by of ['host', 'ally']) await computer(by, 'bravo-2');
+      expect(await changes('unit-rival')).toEqual(['computer']);
+      expect(waits()).toBe(true);
+      expect(battle.activeUnitId).toBe('unit-rival');
+      await order('guest', intent);
+      expect(waits()).toBe(false);
+      expect(battle.activeUnitId).not.toBe('unit-rival');
+    },
+  );
+
+  it('and waits again after the battle went back', async () => {
+    await open({ versus: true, meta: (meta) => meta });
+    await battle.untilActive('unit-guest');
+    await battle.drop('guest');
+    const sequence = battle.host.getSessionForTests().events.at(-1)!.sequence;
+    await computer('host', 'bravo-1');
+    expect(waits()).toBe(false);
+    await battle.rewindTo(sequence);
+    expect(waits()).toBe(true);
+    expect(refusals(await battle.pass('host', 'unit-host'))[0]).toContain(
+      'MATCH_PAUSED',
+    );
+    await battle.join('guest');
+    expect(waits()).toBe(false);
+    expect(last('host', 'MatchResumed')).toBeDefined();
+  });
+});
+
+describe('open answers count again when somebody comes or goes', () => {
+  const hostAnswers = async () => {
+    await open({ teams: true });
+    await battle.untilActive('unit-host');
+    await battle.drop('guest');
+    await battle.drop('rival');
+    await computer('host', 'bravo-1');
+    expect(await changes('unit-guest')).toEqual([]);
+  };
+
+  it('when another who decides loses the connection', async () => {
+    await hostAnswers();
+    await battle.drop('ally');
+    expect(await changes('unit-guest')).toEqual(['computer']);
+    expect(last('host', 'LobbyUpdated')?.away).toBeUndefined();
+    expect(last('host', 'MatchPaused')?.pendingSlots).not.toContain('bravo-1');
+  });
+
+  it('when another who decides is marked as away', async () => {
+    await hostAnswers();
+    await nobodyThere('host', 'alpha-2');
+    expect(await changes('unit-guest')).toEqual(['computer']);
+  });
+
+  it('when a teammate with an answer of their own is back', async () => {
+    await open({ teams: true });
+    await battle.drop('guest');
+    await computer('host', 'bravo-1');
+    await battle.drop('rival');
+    await computer('host', 'bravo-1');
+    await battle.join('rival');
+    // Now the teammate alone decides, and has not said anything.
+    expect(await changes('unit-guest')).toEqual([]);
+    expect(await computer('rival', 'bravo-1')).toEqual([]);
+    expect(await changes('unit-guest')).toEqual(['computer']);
+  });
+
+  it('and an answer that could not be carried out is tried again', async () => {
+    await open({ versus: true });
+    await battle.untilActive('unit-guest');
+    await battle.drop('guest');
+    const append = battle.store.appendCommandBatch;
+    const failing = jest
+      .spyOn(battle.store, 'appendCommandBatch')
+      .mockImplementation(async (matchId, batch) => {
+        if (batch.commandId.startsWith('coop-control:'))
+          throw new Error('injected-store-failure');
+        return append(matchId, batch);
+      });
+    expect((await computer('host', 'bravo-1'))[0]).toContain('STORE_FAILURE');
+    expect(await changes('unit-guest')).toEqual([]);
+    expect(waits()).toBe(true);
+    failing.mockRestore();
+    expect(await computer('host', 'bravo-1')).toEqual([]);
+    expect(await changes('unit-guest')).toEqual(['computer']);
+    expect(waits()).toBe(false);
+  });
+});
+
+describe('giving up for a side', () => {
+  const concede = (by: string, side: 'player' | 'opponent') =>
+    order(by, { kind: 'Concede', side });
+
+  it.each(['computer', 'guest', null])(
+    'needs only those who are here, with %s in the place of the absent one',
+    async (standIn) => {
+      await open({ teams: true });
+      await battle.drop('rival');
+      if (standIn === 'computer') await computer('guest', 'bravo-2');
+      if (standIn === 'guest')
+        await order('guest', { kind: 'TakeOver', slotId: 'bravo-2' });
+      expect(await concede('host', 'opponent')).toEqual(REFUSED);
+      expect(await battle.ended()).toBe(false);
+      expect(await concede('guest', 'opponent')).toEqual([]);
+      expect(battle.state.result).toMatchObject({ winner: 'player' });
+    },
+  );
+
+  it('still needs a teammate who is back but not yet in command', async () => {
+    await open({ teams: true });
+    await battle.untilActive('unit-guest');
+    await battle.drop('rival');
+    await order('guest', { kind: 'TakeOver', slotId: 'bravo-2' });
+    await battle.join('rival');
+    expect(battle.commander('unit-rival')).toBe('guest');
+    expect(await concede('guest', 'opponent')).toEqual(REFUSED);
   });
 });
 
@@ -366,4 +572,52 @@ it('hides the unit, not the change, from the other side of a hidden battle', asy
   );
   expect(told).toContain('given-to-computer');
   expect(told).not.toContain('unit-guest');
+});
+
+it('tells the other side of a hidden battle once, however many units wait', async () => {
+  const shown = (frames: readonly IServerMessage[]) =>
+    frames.flatMap((frame) =>
+      frame.kind === 'Event' &&
+      JSON.stringify(frame).includes('unit_control_changed')
+        ? [JSON.stringify(frame)]
+        : [],
+    );
+  await open({
+    versus: true,
+    mapRadius: 20,
+    arrivals: { 'unit-guest-3': 4 },
+    meta: (meta) => ({
+      ...meta,
+      config: { ...meta.config, fogOfWar: true },
+      unitBootstrap: [
+        ...meta.unitBootstrap!,
+        ...['unit-guest-2', 'unit-guest-3'].map((unitId, index) => ({
+          ...meta.unitBootstrap![1],
+          unitId,
+          startHex: { q: 4, r: index + 1 },
+        })),
+      ].map((unit, index) => ({
+        ...unit,
+        startHex: { q: unit.side === 'player' ? -18 : 18, r: -index },
+      })),
+    }),
+  });
+  await battle.drop('guest');
+  const events = () =>
+    battle.sockets
+      .get('host')!
+      .kinds()
+      .filter((kind) => kind === 'Event').length;
+  const before = events();
+  await computer('host', 'bravo-1');
+  expect(await battle.controlChanges()).toHaveLength(3);
+  const told = shown(battle.sockets.get('host')!.frames);
+  expect(told).toHaveLength(1);
+  // No empty message gives the number away either.
+  expect(events() - before).toBe(1);
+  expect(told[0]).not.toContain('unit-guest');
+  await battle.join('guest');
+  await battle.nextPhase('host');
+  expect(await battle.controlChanges()).toHaveLength(6);
+  expect(shown(battle.sockets.get('host')!.frames)).toHaveLength(2);
 });

@@ -84,8 +84,8 @@ tell that the other side has entries.
   that still stand. Everybody is told that the battle went back, and to which
   turn and phase, and nothing else.
 - Who plays for a player who is away is told to everyone, and with it that the
-  player has a unit left. Which unit is named only to its side and to whoever
-  sees it.
+  player has a unit left. The other sides get one notice for each player. It
+  names no unit and does not say how many there are.
 - After the battle everything is shown to everyone.
 
 ## What stays visible
