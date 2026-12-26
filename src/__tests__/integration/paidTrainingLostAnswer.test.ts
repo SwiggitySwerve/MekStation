@@ -7,6 +7,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks, type Body, type RequestMethod } from 'node-mocks-http';
 
+import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
 import campaignHandler from '@/pages/api/campaigns/[id]';
 import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
@@ -29,6 +30,7 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
@@ -456,12 +458,16 @@ it.each([
 it('keeps the whole trade for later when another campaign is opened', async () => {
   const { id } = live();
   const forces = campaignStore().getState().getForcesStore()!;
-  const record = await serverRecord();
-  const body = { ...record.body, id: 'other', name: 'Other' };
-  await sendRecord({ ...record, campaignId: 'other', body }, 0);
+  // An independent campaign cannot inherit this campaign's roster or forces.
+  const other = createCampaign('Other', 'mercenary', { startingFunds: START });
+  const created = await sendRecord(
+    buildSerializedCampaign(other, 'other-device', 1),
+    0,
+  );
+  expect(created.status).toBe(200);
   answerSaves(async (n, save) => {
     if (n > 1) return save();
-    await persistence().loadCampaign('other');
+    await persistence().loadCampaign(other.id);
     return lost();
   });
 
@@ -470,7 +476,9 @@ it('keeps the whole trade for later when another campaign is opened', async () =
     reason: expect.stringContaining('not saved'),
   });
 
+  expect(live().id).toBe(other.id);
   expect(live().name).toBe('Other');
+  expect(useCampaignRosterStore.getState().units).toHaveLength(0);
   expect(live().finances.balance.amount).toBe(START);
   expect(forces.getState().getRootForce()!.unitIds).toEqual(['locust-1']);
 
@@ -480,4 +488,5 @@ it('keeps the whole trade for later when another campaign is opened', async () =
   expect(rootForce().unitIds).toEqual(['locust-1']);
   expect((await persistence().saveCampaign()).status).toBe('saved');
   expect(await serverBalance()).toBe(START - PRICE);
+  expect((await serverRecord(other.id)).body.finances.balance).toBe(START);
 });

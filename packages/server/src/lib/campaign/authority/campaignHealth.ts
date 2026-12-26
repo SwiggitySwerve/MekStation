@@ -62,3 +62,14 @@ export function canAppendCampaignCommand(
 ): boolean {
   return !checkCampaign(campaignId, db).damage;
 }
+
+/** Only the market writers accept partial, pre-cutover market records. The
+ * read-only offer previews need no journal or mutation authority. */
+export function canWriteCampaignMarket(
+  db: Database.Database,
+  campaignId: string,
+): boolean {
+  return readCampaignMigrationMarker(campaignId, db).kind === 'not_found'
+    ? !newerCampaign(db, campaignId)
+    : canAppendCampaignCommand(db, campaignId);
+}

@@ -614,7 +614,11 @@ describe('the game master corrects a counted battle', () => {
         return {
           ...fought,
           matchId: meta.matchId,
-          report: { ...fought.report, winner: GameSide.Player },
+          report: {
+            ...fought.report,
+            matchId: meta.matchId,
+            winner: GameSide.Player,
+          },
           unitDeltas: fought.unitDeltas.map((delta) =>
             delta === wreck
               ? {
@@ -637,7 +641,11 @@ describe('the game master corrects a counted battle', () => {
         await reconcileCoopBattle(
           fixture.entry.host,
           deriveCoopBattleConsequences({
-            outcome: { ...outcome, matchId: SECOND },
+            outcome: {
+              ...outcome,
+              matchId: SECOND,
+              report: { ...outcome.report, matchId: SECOND },
+            },
             campaign: { id: fixture.entry.campaignId },
             playerSide: GameSide.Player,
             missionPayout: 0,

@@ -4,10 +4,6 @@ import {
   isSourceInstance,
   parseCampaignAuthority,
 } from '@/lib/campaign/authority/campaignAuthority';
-import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
-import { newerCampaign } from '@/services/campaignPersistence/campaignVersion';
-
-import { canAppendCampaignCommand } from './campaignHealth';
 
 export function asRecord(
   value: unknown,
@@ -58,17 +54,6 @@ export function readStoredSourceRecord(
     | { readonly version: number; readonly payload: string }
     | undefined;
   if (row === undefined) return null;
-  // Before cutover this reader also serves partial legacy market records.
-  // A journal-owned record has to be playable before a market command can
-  // replace it. Neither kind may be from a newer build.
-  const legacy =
-    readCampaignMigrationMarker(campaignId, db).kind === 'not_found';
-  if (
-    legacy
-      ? newerCampaign(db, campaignId)
-      : !canAppendCampaignCommand(db, campaignId)
-  )
-    return null;
   let parsedJson: unknown;
   try {
     parsedJson = JSON.parse(row.payload);
