@@ -536,9 +536,8 @@ async function capturePosture(
   timeout = 60_000,
 ): Promise<void> {
   const banner = page.getByTestId('tactical-lifecycle-state');
-  // 1. Stable locator: `data-state`, never the wording. Bounded per step so a
-  //    slow posture cannot run into the 60s seat grace and report "Match
-  //    ended" in place of the posture that never arrived.
+  // 1. Stable locator: `data-state`, never the wording. Bounded per step so
+  //    the report names the posture that never arrived.
   await expect
     .poll(() => postureState(page), { timeout, intervals: [100] })
     .toBe(state);
