@@ -277,7 +277,7 @@ test('each player commands their own unit and the host can take over', async ({
     // after Bea no longer has to agree. Dana can still withdraw it.
     const paused = dana.getByTestId('match-pause-overlay');
     await paused.getByRole('button', { name: 'Propose to Concede' }).click();
-    await paused.getByTestId('concede-button-confirm').click();
+    await dana.getByTestId('concede-button-confirm').click();
     const withdraw = paused.getByRole('button', { name: 'Take Back' });
     await expect(withdraw).toBeVisible();
     await expect(takeOver).toBeVisible({ timeout: 40_000 });
