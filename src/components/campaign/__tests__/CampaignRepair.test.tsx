@@ -98,6 +98,9 @@ describe('a campaign that cannot be opened', () => {
     expect(screen.getByTestId('campaign-repair-notice')).toHaveTextContent(
       info.detail,
     );
+    expect(screen.getByTestId('campaign-repair-notice')).not.toHaveTextContent(
+      /no usable save was found/i,
+    );
     expect(screen.queryByRole('button', { name: 'Review Repair' })).toBeNull();
   });
 
@@ -438,7 +441,12 @@ describe('a campaign that cannot be opened', () => {
   });
 
   it('offers nothing without a good save, and deletes only when asked twice', async () => {
-    info = { ...broken, save: null };
+    info = {
+      ...broken,
+      save: null,
+      detail:
+        'The campaign is damaged. No usable save was found on the host computer.',
+    };
     await show(<DamagedCampaignPage campaignId="c" />);
     expect(
       screen.getByRole('heading', { name: 'Read Only · No Usable Save' }),

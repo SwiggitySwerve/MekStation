@@ -216,7 +216,9 @@ same check in [matchesSavedDay](dayAdvanceSnapshot.ts). The campaign ID,
 campaign date, update timestamp and remaining days of work must match the
 attempted save. A guest can advance the date without changing the timestamp
 or doing the work. A save that finishes part of a backlog can still owe later days.
-An explicit conflict rejects the attempt even when both windows saved the same date and timestamp.
+A conflict or an explicit rejection discards the day’s awards, even if a later
+refresh finds the same date and timestamp. A request to sign in again keeps the
+day pending until the host can save it.
 A blocked journal requires a healthy read before another save can succeed.
 
 `campaignBattleOutcomeState.restoreBattleOutcomeState` owns the three-way

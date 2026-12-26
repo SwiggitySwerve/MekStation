@@ -149,7 +149,7 @@ async function saveDay(
     // The day is taken back, so nothing of it is left to save.
     persistence.restoreDirtyAfterRollback(false);
     failed({ kind: 'refused', code: refusalCode });
-    return { committed: false, reason: result.reason };
+    return { committed: false, reason: result.reason, refusalCode };
   }
   if (!sent || get().campaign?.id !== sent.id) {
     failed({ kind: 'unconfirmed' });

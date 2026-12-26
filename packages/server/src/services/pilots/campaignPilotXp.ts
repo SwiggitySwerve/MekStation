@@ -11,7 +11,7 @@ import { BattleCorrectionError } from '@/lib/campaign/battle/battleCorrection';
 export class UncertainPilotCredit extends BattleCorrectionError {
   constructor() {
     super(
-      'The records cannot show how much of a pilot’s experience came from these battles.',
+      'The records on the host computer don’t show how much of a pilot’s experience came from battle.',
     );
   }
 }

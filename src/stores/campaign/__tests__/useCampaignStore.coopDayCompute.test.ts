@@ -1401,6 +1401,51 @@ describe('a record whose date moved without the work', () => {
     ).toBe(false);
   });
 
+  it.each([
+    'conflict',
+    'CAMPAIGN_NOT_CONVERGED',
+    'SYSTEM_CLOSED',
+    'MONEY_MISMATCH',
+  ])(
+    'never releases a rejected day’s award on refresh after %s',
+    async (mode) => {
+      jest.useFakeTimers({
+        now: new Date('2026-12-25T10:00:00Z'),
+        doNotFake: ['setTimeout', 'clearTimeout'],
+      });
+      const { store, server, host, id, startDate, startVersion } =
+        await buildWorld();
+      jest.setSystemTime(Date.now() + 10_000);
+      // Another window finishes the same date at the same instant, without the award.
+      const finishElsewhere = () =>
+        host.commitGuestChange({
+          name: 'Finished elsewhere',
+          currentDate: new Date(startDate + DAY_MS).toISOString(),
+          updatedAt: new Date().toISOString(),
+        });
+      server.onDaySave = () => {
+        server.onDaySave = undefined;
+        if (mode === 'conflict') finishElsewhere();
+        else return { refuse: mode };
+      };
+      expect(await store.getState().advanceDay()).toBeNull();
+      await settle();
+      expect(vaultAwards()).toBe(0);
+      expect(pilotPuts(server)).toEqual([]);
+
+      if (mode !== 'conflict') finishElsewhere();
+      jest.setSystemTime(Date.now() + 60_000);
+      await refresh(id);
+      await settle();
+      expect(store.getState().campaign!.name).toBe('Finished elsewhere');
+      expect(server.record!.version).toBe(startVersion + 1);
+      expect(currentPilot().xp).toBe(0);
+      expect(pilotPuts(server)).toEqual([]);
+      expect(vaultAwards()).toBe(0);
+      expect(server.pilots.get(VAULT_ID)?.awards).toEqual([]);
+    },
+  );
+
   it.each(['conflict', 'later refresh', 'lost reply'])(
     'confirms work before sending awards when two saves share a timestamp (%s)',
     async (mode) => {

@@ -603,7 +603,13 @@ it('goes past kept saves that are damaged too, and says so when none is left', a
     lost: { battleIds: ['battle-2'], recountedBattleIds: ['battle-1'] },
   });
   db().prepare("UPDATE campaign_battle_saves SET save = X'00'").run();
-  expect(await look()).toMatchObject({ damage: 'record', save: null });
+  expect(await look()).toMatchObject({
+    damage: 'record',
+    save: null,
+    detail: expect.stringMatching(
+      /no usable save was found on the host computer/i,
+    ),
+  });
   expect(
     await call(repairHandler, 'POST', { source: 'battle', version: 1 }),
   ).toMatchObject({ status: 404 });
@@ -1457,7 +1463,9 @@ it.each([
     if (legacy) {
       expect(await look()).toMatchObject({
         save: null,
-        detail: expect.stringMatching(/pilot.*experience/i),
+        detail: expect.stringMatching(
+          /host computer.*pilot.*experience.*battle.*repair.*safely/i,
+        ),
       });
       expect(
         (await call(repairHandler, 'POST', { source: 'battle', version: 1 }))

@@ -243,10 +243,6 @@ function CampaignRecovery({
           }
         >
           {recoveryReason(info, page)}
-          {info.damage === 'record' &&
-            !save &&
-            !copy &&
-            ' No usable save was found on the host computer.'}
           {!page && !newer && ' Changes won’t be saved here.'}
         </p>
         {newer ? (

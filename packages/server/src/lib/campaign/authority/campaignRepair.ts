@@ -330,13 +330,25 @@ export async function campaignRepairInfo(
     name: columns.name,
     repaired: latestCampaignRepair(db, campaignId) ?? null,
   };
-  if (!good) return { ...info, save: null };
+  if (!good)
+    return {
+      ...info,
+      save: null,
+      detail:
+        damage === 'record' && !info.repaired
+          ? `${detail} No usable save was found on the host computer.`
+          : detail,
+    };
   const plan = planRepair(db, good, columns, campaignId, columns.savedAt);
   try {
     if (!info.repaired) plan.pilots();
   } catch (error) {
     if (error instanceof UncertainPilotCredit)
-      return { ...info, save: null, detail: error.message };
+      return {
+        ...info,
+        save: null,
+        detail: `${error.message} MekStation can’t repair this campaign safely.`,
+      };
     throw error;
   }
   return {
