@@ -84,6 +84,16 @@ type Finish = ReturnType<typeof finish>;
 // the reflected shape in ivory, glass or polished edges.
 const rolloff = (x: number) => (x < 208 ? x : 255 - 2209 / (x - 161));
 
+/** Depth slack in shadow map cells. The four samples of `shadowAt` lie up to
+ * one cell away in both directions, where a flat face can be the square root
+ * of two times its slope against the light nearer to it. With less slack the
+ * face draws stripes of its own shadow. The normal is averaged at corners and
+ * can face the light a little more than the face does, hence the .1. */
+function shadowBias(direct: number) {
+  const facing = Math.max(0.08, direct - 0.1);
+  return 0.1 + Math.SQRT2 * (Math.sqrt(1 - facing * facing) / facing);
+}
+
 function illuminate(
   eye: IEyeBuffer,
   shadow: IDepthBuffer,
@@ -113,8 +123,7 @@ function illuminate(
       const j = i * 4;
       pixels[j + 3] = 255;
       const direct = positive(nx * SUN[0] + ny * SUN[1] + nz * SUN[2]);
-      const bias =
-        Math.min(2.1, 0.88 / Math.max(0.08, direct)) / shadow.density;
+      const bias = shadowBias(direct) / shadow.density;
       const key = direct > 0 ? 1 - shadowAt(shadow, x, y, z, bias) : 0;
       const contact = occlusion(eye, i, col, row, nx, vy, toward, near);
       const overlap = occlusion(eye, i, col, row, nx, vy, toward, far);
