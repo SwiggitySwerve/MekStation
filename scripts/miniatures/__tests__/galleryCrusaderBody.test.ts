@@ -3,17 +3,16 @@ import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/section
 
 import { describeBodyLosses } from './bodyLosses.test-support';
 
-const hand = '(frame-hand|hand)-';
-/** The elbow, the launcher round the fist, and the fist. */
-const forearm = `(belly|elbow|frame-(belly|elbow|fork|housing|keel|palm|ring|slot)|housing|keel|rail|sleeve|${hand})`;
-const foot = '(ankle|frame-(ankle|link|sole)|heel|instep|toe)';
-/** The knee with its guard and everything under it. */
-const shin = `(brace|calf|frame-(calf|channel|knee|notch|pivot|shin|vent)|knee|shin|${foot})`;
+const hand = '(frame-palm|thumb|finger)';
+/** The elbow bearings belong to the forearm. The struts above them stay put. */
+const forearm = `(bearing-(inner|outer)|elbow|frame-(inset|socket)|housing|rail|${hand})`;
+const foot = '(ankle|frame-arch|heel|instep|toe|foot)';
+const shin = `(bearing|frame-vent|greave|guard|knee|shin|${foot})`;
 
 describeBodyLosses('crusader', {
   chassisId: 'crusader-original',
   waist: 62,
-  panes: ['hd-glass-visor'],
+  panes: ['hd-glass'],
   losses: [
     [S.HEAD, /^hd-/],
     [S.LEFT_TORSO, /^l[ta]-/],
