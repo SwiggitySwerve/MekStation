@@ -18,6 +18,7 @@ import {
   SCENARIO_TEMPLATES,
 } from '@/types/encounter';
 import { mapNumberSchema } from '@/types/gameplay/BattleLimits';
+import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import {
   arrivalTurnsSchema,
   startAboardSchema,
@@ -154,7 +155,15 @@ export function buildEncounterUpdateParts(
   }
   if (input.mapConfig !== undefined) {
     updates.push('map_config_json = ?');
-    const { minefields, board, arrivals, onGround, aboard, ...mapConfig } = {
+    const {
+      minefields,
+      hiddenInformation,
+      board,
+      arrivals,
+      onGround,
+      aboard,
+      ...mapConfig
+    } = {
       ...existing.mapConfig,
       ...input.mapConfig,
     };
@@ -165,6 +174,9 @@ export function buildEncounterUpdateParts(
         mapNumber: mapNumberSchema.optional().parse(mapConfig.mapNumber),
         ...(minefields && {
           minefields: minefieldSettingSchema.parse(minefields),
+        }),
+        ...(hiddenInformation && {
+          hiddenInformation: z.enum(FOG_DETAILS).parse(hiddenInformation),
         }),
         ...(arrivals &&
           Object.keys(arrivals).length > 0 && {

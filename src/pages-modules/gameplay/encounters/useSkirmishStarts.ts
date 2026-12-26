@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import type { StartsOnMap } from '@/components/gameplay/DeploymentZonePreview';
+import type { IMapConfiguration } from '@/types/encounter';
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { createGameSession } from '@/utils/gameplay/gameSession';
+import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
 import { missionVictoryToken } from '@/utils/gameplay/objectives/missionCondition';
 import { skirmishGameUnit } from '@/utils/gameplay/preBattleSessionBuilder';
 import { seedHexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
@@ -49,6 +51,7 @@ export function useSkirmishStarts(
   player: Selections,
   opponent: Selections,
   slots: number,
+  hiddenInformation?: IMapConfiguration['hiddenInformation'],
 ): StartsOnMap {
   const [loaded, setLoaded] = useState<{
     readonly player: Selections;
@@ -89,6 +92,8 @@ export function useSkirmishStarts(
       const { currentState } = createGameSession(
         {
           mapRadius: grid.config.radius,
+          deployRow: soloHiddenOpening(hiddenInformation, grid.config.radius)
+            ?.deployRow,
           turnLimit: 0,
           victoryConditions: [
             mission ? missionVictoryToken(mission) : 'elimination',
@@ -100,6 +105,6 @@ export function useSkirmishStarts(
       );
       return Object.values(currentState.units);
     },
-    [player, opponent, slots, loaded],
+    [player, opponent, slots, loaded, hiddenInformation],
   );
 }

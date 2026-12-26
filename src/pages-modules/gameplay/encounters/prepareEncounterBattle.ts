@@ -20,6 +20,7 @@ import { withCrewSkills } from '@/lib/campaign/personnel/vehicleCrew';
 import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 
@@ -44,6 +45,8 @@ interface IEncounterBattleInput {
   readonly reviewedRules: (campaignId: string) => RecordedHouseRules;
   readonly gameConfig?: EncounterBattleConfig;
   readonly mapConfig?: IMapConfiguration;
+  /** The player gives the orders. Only such a battle hides anything. */
+  readonly fights?: boolean;
 }
 
 interface IPreparedEncounterBattle {
@@ -53,6 +56,7 @@ interface IPreparedEncounterBattle {
     readonly mapRadius: number;
     readonly houseRules?: RecordedHouseRules;
     readonly minefieldSetting?: IMapConfiguration['minefields'];
+    readonly hidden?: ReturnType<typeof soloHiddenOpening>;
     readonly grid: ReturnType<typeof createEncounterGrid>;
   };
 }
@@ -66,6 +70,7 @@ export async function prepareEncounterBattle({
   reviewedRules,
   gameConfig,
   mapConfig,
+  fights = false,
 }: IEncounterBattleInput): Promise<IPreparedEncounterBattle> {
   if (resolved.conflict)
     throw new Error('The encounter forces belong to different campaigns.');
@@ -125,6 +130,9 @@ export async function prepareEncounterBattle({
     : prepared.gameUnits;
 
   const mapRadius = gameConfig?.mapRadius ?? mapConfig?.radius ?? 7;
+  const hidden = fights
+    ? soloHiddenOpening(mapConfig?.hiddenInformation, mapRadius)
+    : undefined;
   return {
     roster,
     prepared: { ...prepared, gameUnits },
@@ -133,6 +141,7 @@ export async function prepareEncounterBattle({
       ...(mapConfig?.minefields
         ? { minefieldSetting: mapConfig.minefields }
         : {}),
+      ...(hidden && { hidden }),
       mapRadius,
       turnLimit: gameConfig?.turnLimit,
       victoryConditions:
@@ -148,6 +157,7 @@ export async function prepareEncounterBattle({
         mapNumber: mapConfig?.mapNumber,
         board: mapConfig?.board,
         mission: recordedMission(gameConfig?.victoryConditions),
+        deployRow: hidden?.deployRow,
       }),
     },
   };

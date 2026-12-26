@@ -3,6 +3,7 @@
  * Type definitions for encounter configuration and game setup.
  */
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
+import type { FogDetail } from '@/types/gameplay/FogView';
 import type { IHexTerrain } from '@/types/gameplay/TerrainTypeDefinitions';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
@@ -162,6 +163,12 @@ export interface IMapConfiguration {
    * an update, to take a stored setting away.
    */
   readonly minefields?: IMinefieldSetting | null;
+  /**
+   * The most the player learns about an enemy unit in a battle they fight
+   * here. Absent: they see everything. `null` only appears in an update, to
+   * take a stored setting away.
+   */
+  readonly hiddenInformation?: FogDetail | null;
   /**
    * The turn each late unit arrives, by its slot in either force. Absent:
    * everyone starts on the map. An update sends all of them, or `null` for none.

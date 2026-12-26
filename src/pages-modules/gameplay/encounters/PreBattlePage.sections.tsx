@@ -8,6 +8,7 @@ import type { IBriefedAlly } from '@/utils/gameplay/forceSummaryBuilder';
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { MAP_RADIUS_OPTIONS } from '@/components/gameplay/generatedEncounterMap';
+import { HiddenInformationSelect } from '@/components/gameplay/HiddenInformationSelect';
 import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
 import { Badge, Card, Select } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
@@ -448,6 +449,7 @@ export function MapConfigEditor({
                 mapNumber={mapConfig.mapNumber}
                 board={mapConfig.board}
                 mission={mission}
+                hiddenInformation={mapConfig.hiddenInformation}
                 onNewMap={(mapNumber) => onChange({ mapNumber })}
                 disabled={disabled}
               />
@@ -469,6 +471,15 @@ export function MapConfigEditor({
               })
             }
             options={[...MINEFIELD_OPTIONS]}
+          />
+        </div>
+        <div className="mt-4">
+          <HiddenInformationSelect
+            value={mapConfig.hiddenInformation}
+            disabled={disabled}
+            onChange={(chosen) =>
+              onChange({ hiddenInformation: chosen ?? null })
+            }
           />
         </div>
         <div className="mt-4">
