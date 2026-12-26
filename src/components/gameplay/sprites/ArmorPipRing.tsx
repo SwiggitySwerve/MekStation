@@ -140,12 +140,8 @@ const PIP_FILL: Record<
 // =============================================================================
 
 export interface ArmorPipRingProps {
-  /**
-   * Per-location armor state for this unit. When omitted the ring assumes
-   * every location is `full` — useful before the gameplay store wires
-   * real armor projection in.
-   */
-  readonly state?: ArmorPipState;
+  /** Per-location armor state for this unit. */
+  readonly state: ArmorPipState;
   /**
    * Unique suffix for the SVG pattern def — typically the unit id. Keeps
    * multiple rings on the same map from stomping each other's <pattern>.
@@ -209,22 +205,20 @@ interface ResolvedPip {
 }
 
 /**
- * Project the optional `ArmorPipState` into an ordered list of pips, leaving
- * out `missing` locations. When no state is provided, every biped location
- * renders as `full`.
+ * Project the `ArmorPipState` into an ordered list of pips, leaving out
+ * `missing` locations.
  */
-function resolveLocations(state: ArmorPipState | undefined): ResolvedPip[] {
+function resolveLocations(state: ArmorPipState): ResolvedPip[] {
   // humanoid + lam both use the biped layout.
   const positions =
-    state?.archetype === 'quad' ? QUAD_POSITIONS : BIPED_POSITIONS;
-  const reported: Readonly<Record<string, PipLocationState>> | undefined =
-    state?.locations;
+    state.archetype === 'quad' ? QUAD_POSITIONS : BIPED_POSITIONS;
+  const reported: Readonly<Record<string, PipLocationState>> = state.locations;
 
   return Object.entries(positions)
     .map(([name, pos]) => ({
       name,
       pos,
-      pipState: reported ? reported[name] : ('full' as const),
+      pipState: reported[name],
     }))
     .filter((pip): pip is ResolvedPip => pip.pipState !== 'missing');
 }

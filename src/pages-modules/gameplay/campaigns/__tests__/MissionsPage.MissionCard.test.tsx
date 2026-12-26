@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
@@ -9,11 +9,19 @@ import { MissionStatus } from '@/types/campaign/enums';
 import { createContract } from '@/types/campaign/Mission';
 
 let mockRunning: { href: string; encounterId: string }[] = [];
+let mockIncomplete = false;
+const mockRetry = jest.fn();
 jest.mock('@/pages-modules/gameplay/games/useUnfinishedBattles', () => ({
-  useUnfinishedBattles: () => ({ battles: mockRunning }),
+  useUnfinishedBattles: () => ({
+    battles: mockRunning,
+    incomplete: mockIncomplete,
+    retry: mockRetry,
+  }),
 }));
 afterEach(() => {
   mockRunning = [];
+  mockIncomplete = false;
+  mockRetry.mockClear();
 });
 
 function makeContract(status: MissionStatus) {
@@ -58,6 +66,21 @@ describe('MissionCard launch affordance', () => {
       screen.getByRole('link', { name: 'Continue Battle' }),
     ).toHaveAttribute('href', '/gameplay/games/extra');
     expect(screen.queryByText(/No battle is offered/)).toBeNull();
+  });
+
+  it('starts no other extra battle while it cannot tell whether one runs', () => {
+    mockIncomplete = true;
+    const mission = {
+      ...makeContract(MissionStatus.ACTIVE),
+      battles: [],
+      scenarioIds: ['enc'],
+    };
+    render(<MissionCard campaignId="campaign-one" mission={mission} next />);
+    expect(screen.queryByRole('link', { name: /Launch/ })).toBeNull();
+    expect(screen.queryByText(/No battle is offered/)).toBeNull();
+    expect(screen.getByText(/could not check/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(mockRetry).toHaveBeenCalledTimes(1);
   });
 
   it.each([true, false])(

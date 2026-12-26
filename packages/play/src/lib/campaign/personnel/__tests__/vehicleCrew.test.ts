@@ -20,6 +20,7 @@ import {
   seatFor,
   seatName,
   seatSwap,
+  settleCrews,
   withoutSurplusCrew,
 } from '../vehicleCrew';
 import {
@@ -154,6 +155,22 @@ it('adds crew behind a serving driver and replaces one who is gone', () => {
   expect(seatFor(unit, person('a'), { crewRole: Role.PILOT })).toBe('drive');
   expect(seatFor({}, undefined, limits)).toBe('drive');
 });
+
+it.each([Status.KIA, Status.MIA, Status.Deserted])(
+  'takes a crew member who is %s out of the seat and leaves the driver',
+  (status) => {
+    const aboard = { assignedUnitId: 'tank' };
+    const { units, pilots } = settleCrews({
+      units: [{ unitId: 'tank', pilotId: 'a', crewIds: ['b'] }],
+      pilots: [person('a', aboard), person('b', { ...aboard, status })],
+    });
+    expect(units).toEqual([{ unitId: 'tank', pilotId: 'a' }]);
+    expect(pilots.map((one) => one.assignedUnitId)).toEqual([
+      'tank',
+      undefined,
+    ]);
+  },
+);
 
 it('wounds on 7 or more and kills below', () => {
   expect(rollWreckHits(faces(3, 4), false)).toBe(1);

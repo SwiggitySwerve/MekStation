@@ -155,11 +155,11 @@ export function UnitCardListView({
         const key = revisionKey(unit);
         try {
           // Brings the equipment catalog, which an empty library never needs.
-          const [design, { projectCustomUnitListCard }] = await Promise.all([
+          const [design, { loadCustomUnitListCard }] = await Promise.all([
             customUnitApiService.getById(unit.id),
             import('@/pages-modules/units/list.projection'),
           ]);
-          return [key, projectCustomUnitListCard(design)] as const;
+          return [key, await loadCustomUnitListCard(design)] as const;
         } catch {
           return [key, UNAVAILABLE] as const;
         }

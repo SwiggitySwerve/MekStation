@@ -8,9 +8,11 @@ import { useEffect, useState } from 'react';
 
 import { CompendiumLayout } from '@/components/compendium';
 import { LoadingState, PageError } from '@/components/ui';
+import { lastListAddress } from '@/hooks/useAddressFilters';
 import { OpenDesignButton } from '@/pages-modules/units/OpenDesignButton';
 import { UnitComparisonLink } from '@/pages-modules/units/UnitComparisonLink';
 import { UnitDetailFacts } from '@/pages-modules/units/UnitDetailFacts';
+import { unitListHref } from '@/pages-modules/units/unitListHref';
 import { IUnitDetails } from '@/types/pages';
 import { isLookUpOnlyFamily, isUnitFamily } from '@/types/unit/UnitIndex';
 import { loadJson, untilAnswered } from '@/utils/loadJson';
@@ -36,7 +38,7 @@ export default function CanonicalUnitDetailPage(): React.ReactElement {
   const router = useRouter();
   const { id } = router.query;
   const family = router.query.family ?? 'battlemechs';
-  const listHref = `/compendium/units${isUnitFamily(family) && family !== 'battlemechs' ? `?family=${family}` : ''}`;
+  const listHref = lastListAddress(unitListHref(family));
 
   const [unit, setUnit] = useState<IUnitDetails | null>(null);
   const [loading, setLoading] = useState(true);

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { IChassisEntry, IChassisIndex } from '@/types/unit/ChassisIndex';
 
@@ -97,10 +97,13 @@ export function ChassisBrowser({
   const filtered = searchChassisIndex(index.chassis, query, weightClass);
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const found = useRef<HTMLParagraphElement>(null);
   const clearFilters = () => {
     setQuery('');
     setWeightClass('');
     setPage(1);
+    // The button goes away; the keyboard goes on from the line below it.
+    found.current?.focus();
   };
 
   return (
@@ -138,7 +141,12 @@ export function ChassisBrowser({
           <Button onClick={clearFilters}>Clear Filters</Button>
         )}
       </div>
-      <p role="status" className="text-text-theme-secondary mb-4 text-sm">
+      <p
+        ref={found}
+        tabIndex={-1}
+        role="status"
+        className="text-text-theme-secondary mb-4 w-fit text-sm"
+      >
         {filtered.length} chassis found
         {!query && !weightClass
           ? ` · ${index.totalVariants.toLocaleString()} variants`

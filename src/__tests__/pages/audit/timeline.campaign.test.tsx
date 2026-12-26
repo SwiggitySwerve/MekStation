@@ -16,6 +16,7 @@ import React from 'react';
 
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { getEventStore } from '@/lib/events/EventStoreService';
 import AuditTimelinePage from '@/pages/audit/timeline';
 import {
@@ -180,16 +181,42 @@ it('filters by campaign dates and exports every match, not only the loaded rows'
   expect((await exported())[0].id).toBe('note-59');
 });
 
-it('dates a day by the campaign, not by the clock on the wall', async () => {
+it('dates a day by the campaign, as its log does', async () => {
   openCompany();
   await advanceDay();
   render(<AuditTimelinePage />);
   expect(deliveries()).toHaveLength(1);
   expect(
-    screen.getByRole('heading', { name: 'Day Jan 25, 3025' }),
+    screen.getByRole('heading', { name: `Day ${formatCampaignDate(TODAY)}` }),
   ).toBeInTheDocument();
   // The heading says the day, so the line does not say it again.
   expect(screen.queryByText(/3025-01-25/)).not.toBeInTheDocument();
+});
+
+it('shows one line for the repairs of a unit that wait', () => {
+  openCompany();
+  const store = useCampaignStore();
+  const { id } = store.getState().campaign!;
+  const message = 'Repair blocked for Atlas: missing parts';
+  act(() => {
+    for (const nth of [0, 1, 2])
+      store.getState().appendActivityLogEntry({
+        id: `act-day-${id}-standing-repair_blocked-Repair blocked for u-1: missing parts-${nth}`,
+        category: 'technical',
+        timestamp: '2026-12-24T12:00:00.000Z',
+        campaignDay: 1,
+        message,
+        payload: {
+          event: 'day-event',
+          dayEventType: 'repair_blocked',
+          severity: 'warning',
+        },
+      });
+  });
+  render(<AuditTimelinePage />);
+  expect(screen.getAllByTitle(message)).toHaveLength(1);
+  // The save keeps all it had.
+  expect(store.getState().activityLog).toHaveLength(3);
 });
 
 it('says when no campaign is open and links to the campaigns list', () => {
