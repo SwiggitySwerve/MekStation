@@ -14,6 +14,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import type { MatchStatus } from '@/types/multiplayer/MatchStatus';
 
 import { BATTLE_STARTED } from '@/lib/multiplayer/homeDoorGame';
+import { scanLink } from '@/lib/multiplayer/homeDoorStatus';
 import {
   startRewindableDuel,
   WARM_RECONNECT_GUEST,
@@ -309,6 +310,8 @@ it.each([
   'checks a saved lobby link before opening another battle ($roomCode, restart $restart)',
   async ({ roomCode, restart }) => {
     await store.updateMatchMeta(MATCH, { roomCode: 'ABC234' });
+    const saved = scanLink(url, code, MATCH).slice(url.length);
+    const legacyQr = '/?code=' + code;
     const a = await cookieOf('Robin');
     setBattle('active', await playerOf(a));
     await store.updateMatchMeta(MATCH, { roomCode: null });
@@ -326,6 +329,7 @@ it.each([
       ({ url, code } = status);
     };
     await bind(roomCode);
+    const bQr = scanLink(url, code, bId).slice(url.length);
     const b = await cookieOf('Robin');
     const newPlayer = await playerOf(b);
     await store.updateMatchMeta(bId, {
@@ -357,6 +361,34 @@ it.each([
     // That cookie might belong to this very link, even if B alone has a code.
     const upgraded = a.split(';')[0] + '; ' + b;
     const current = '/multiplayer/lobby/' + roomCode;
+    // The browser sends lobby cookies only on the lobby path. A legacy QR
+    // never recorded a game ID and the original listener's code has expired.
+    for (const jar of [cookies, upgraded]) {
+      const atRoot = jar
+        .split('; ')
+        .filter((c) => !c.startsWith('mekstation_door_lobby_'))
+        .join('; ');
+      for (const path of [
+        saved,
+        legacyQr,
+        '/',
+        '/multiplayer',
+        '/?game=' + MATCH,
+      ]) {
+        const other = await ask(path, atRoot);
+        expect({ path, status: other.status }).toEqual({ path, status: 409 });
+        expect(other.headers.get('location')).toBeNull();
+        expect(await other.text()).toContain('Open the Current Game');
+      }
+      for (const path of [bQr, '/?game=' + bId]) {
+        const same = await ask(path, atRoot);
+        expect(same.status).toBe(303);
+        expect(
+          await (await ask(same.headers.get('location')!, jar)).text(),
+        ).toBe('app');
+      }
+    }
+    expect((await ask(legacyQr, b)).status).toBe(303);
     const oldLink = await ask(current, upgraded);
     expect(oldLink.status).toBe(409);
     expect(await oldLink.text()).toContain('Open the Current Game');

@@ -22,9 +22,6 @@ jest.mock('@/pages-modules/multiplayer/useDeviceSignIn', () => ({
 jest.mock('@/components/multiplayer/MatchHistory', () => ({
   MatchHistory: () => null,
 }));
-jest.mock('@/components/multiplayer/AwayGames', () => ({
-  AwayGames: () => null,
-}));
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -37,7 +34,7 @@ const saved = 'd61952a7-49e4-4be6-924a-cff0968b8527';
 const playing = '67471b21-8f31-43ac-b892-1acf87cf0a15';
 const watching = '4e5555df-1ce8-4bc3-b1a8-4c7707ae3ec2';
 
-async function renderHub() {
+async function renderHub({ friend = false, changedNetwork = false } = {}) {
   const resume = Promise.withResolvers<void>();
   const invite = Promise.withResolvers<void>();
   const game = {
@@ -49,6 +46,18 @@ async function renderHub() {
     createdAt: '2026-05-10T00:00:00.000Z',
   };
   const list = {
+    games: friend
+      ? [
+          {
+            matchId: 'friend',
+            displayName: 'Robin',
+            address: '192.168.1.20:3816',
+            kind: 'battle',
+            state: 'following',
+            savedBattles: 0,
+          },
+        ]
+      : [],
     lobbies: [],
     spectatable: [
       { ...game, matchId: saved, own: true, resumeHome: true },
@@ -57,7 +66,15 @@ async function renderHub() {
     ],
   };
   jest.spyOn(global, 'fetch').mockImplementation(async (url) => {
-    if (url === '/api/multiplayer/home-door') await resume.promise;
+    if (url === '/api/multiplayer/home-door') {
+      await resume.promise;
+      if (changedNetwork)
+        return {
+          ok: false,
+          status: 409,
+          json: async () => ({ error: 'Choose a network in the battle.' }),
+        } as Response;
+    }
     if (url === '/api/multiplayer/invites/ROOM02') await invite.promise;
     return { ok: true, status: 200, json: async () => list } as Response;
   });
@@ -75,8 +92,63 @@ async function renderHub() {
     </RouterContext.Provider>,
   );
   const home = await screen.findByRole('button', { name: /^Resume Battle/ });
-  return { home, resume, invite, unmount };
+  return { home, resume, invite, unmount, list };
 }
+
+it('leads with the saved host battle, then a returning friend, without clearing either join form', async () => {
+  const { home, list } = await renderHub({ friend: true });
+  const local = screen.getByLabelText('Room Code');
+  const address = screen.getByLabelText('Address');
+  const primary = () => [...document.querySelectorAll('button.bg-accent')];
+  expect(primary()).toEqual([home]);
+  expect(
+    home.compareDocumentPosition(address) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    address.compareDocumentPosition(local) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  fireEvent.change(local, { target: { value: 'ROOM02' } });
+  fireEvent.change(address, { target: { value: '192.168.1.21' } });
+  list.spectatable = list.spectatable.filter(
+    (match) => match.matchId !== saved,
+  );
+  await act(async () => {
+    fireEvent.click(screen.getByTestId('match-browser-refresh'));
+  });
+  expect(screen.queryByRole('button', { name: /^Resume Battle/ })).toBeNull();
+  expect(primary()).toEqual([
+    screen.getByRole('button', { name: 'Open the Game' }),
+  ]);
+  expect(screen.getByLabelText('Room Code')).toHaveValue('ROOM02');
+  expect(screen.getByLabelText('Address')).toHaveValue('192.168.1.21');
+});
+
+it('ignores a late network refusal after the host chooses a different battle', async () => {
+  const { home, resume } = await renderHub({ changedNetwork: true });
+  fireEvent.click(home);
+  fireEvent.click(screen.getByRole('link', { name: /^Return to/ }));
+  await act(async () => resume.resolve());
+  expect(paths()).toEqual(['/multiplayer/lobby/' + playing]);
+  expect(screen.queryByText(/Choose a network/)).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Open on This Computer' }),
+  ).toBeNull();
+  expect(home).toHaveTextContent('Resume Battle');
+});
+
+it('opens the chosen battle locally with the same identity after a network change', async () => {
+  const { home, resume } = await renderHub({ changedNetwork: true });
+  fireEvent.click(home);
+  await act(async () => resume.resolve());
+  expect(paths()).toEqual([]);
+  const local = screen.getByRole('button', { name: 'Open on This Computer' });
+  expect([...document.querySelectorAll('button.bg-accent')]).toEqual([local]);
+  await act(async () => {
+    fireEvent.click(local);
+  });
+  expect(paths()).toEqual(['/multiplayer/lobby/' + saved]);
+  expect(readMultiplayerToken(saved)?.state.wireToken).toBe('wire');
+});
 
 it.each([
   ['Join Match', 'resume'],

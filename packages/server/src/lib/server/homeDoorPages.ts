@@ -17,11 +17,22 @@ export const PAGE_HEADERS = {
   'Cross-Origin-Resource-Policy': 'same-origin',
 };
 
-const STYLE = `body{font:16px system-ui,sans-serif;background:#0f172a;color:#e2e8f0;max-width:24rem;margin:3rem auto;padding:0 1rem}
-label{display:block;margin:1rem 0 .25rem}
-input,button{font:inherit;box-sizing:border-box;width:100%;padding:.6rem;border-radius:.4rem;border:1px solid #475569;background:#1e293b;color:inherit}
-button{margin-top:1.25rem;background:#0e7490;border-color:#0e7490}
-p.problem{color:#fca5a5}`;
+// The door serves no app assets. Match the default theme and the primary
+// button in src/components/ui, including the fine-pointer rule in controlSize.
+const STYLE = `
+body{font:16px/1.5 system-ui,sans-serif;background:#0c0f11;color:#f6f4ed;max-width:24rem;margin:3rem auto;padding:0 1rem;overflow-wrap:anywhere}
+h1{font-size:1.875rem;line-height:1.2;margin:0 0 .5rem}
+p{margin:.5rem 0 1rem;color:#b6bfc6}
+p.problem{color:#fca5a5}
+label{display:block;margin:1rem 0 .25rem;font-size:.875rem;font-weight:500}
+input,button,a{box-sizing:border-box;width:100%;min-height:44px;padding:4px 12px;border:1px solid transparent;border-radius:6px}
+@media (min-width:768px) and (pointer:fine){input,button,a{min-height:32px}}
+input{font:inherit;line-height:1.25;border-color:#87929a;background:#14181a;color:inherit}
+button,a{display:flex;align-items:center;justify-content:center;margin-top:1.25rem;font:500 .875rem/1.25rem system-ui,sans-serif;text-align:center;text-decoration:none;background:#fbbf24;color:#07121c;cursor:pointer}
+button:hover,a:hover{background:#f59e0b}
+form:invalid button{background:transparent;border-color:#87929a;color:inherit}
+form:invalid button:hover{background:#14181a}
+:focus-visible{outline:2px solid #f6f4ed;outline-offset:2px}`;
 
 export function writePage(
   res: ServerResponse,
@@ -30,7 +41,7 @@ export function writePage(
 ): void {
   res.writeHead(status, PAGE_HEADERS);
   res.end(
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MekStation</title><style>${STYLE}</style></head><body>${body}</body></html>`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MekStation</title><style>${STYLE}</style></head><body><main>${body}</main></body></html>`,
   );
 }
 
@@ -48,14 +59,14 @@ export function writeEntryPage(
     res,
     status,
     `<h1>Join a Game</h1>
-<p>${code ? 'The code is filled in. Type your name to join.' : 'Ask the host for the code on their screen.'}</p>
+<p>Returning? Use the browser you joined with to find your seat.</p>
+<p>${code ? 'The code is filled in. Type your name to join.' : 'Ask the host for the code under Home Network. Enter it and your name below.'}</p>
 ${problem ? `<p class="problem" role="alert">${problem}</p>` : ''}
 <form method="post" action="/door">
 <label for="code">Code</label><input id="code" name="code" autocomplete="off" autocapitalize="characters" required maxlength="16"${code && ` value="${code}"`}>
 <label for="name">Your Name</label><input id="name" name="name" autocomplete="nickname" required maxlength="64">
 <button type="submit">Join Game</button>
-</form>
-<p>Came before? Use the same browser and you keep your place.</p>`,
+</form>`,
   );
 }
 
@@ -67,18 +78,19 @@ export function writeBookmarkChoice(
     res,
     409,
     `<h1>Check the Battle</h1>
-<p>This link may be for a different battle. Ask the host which game is open.</p>
-<p><a style="color:#67e8f9" href="${confirmedPage}">Open the Current Game</a></p>`,
+<p>This link may be for a different battle. Ask the host which battle is open.</p>
+<p>If it’s the wrong one, close this page and ask for a new link.</p>
+<p><a href="${confirmedPage}">Open the Current Game</a></p>`,
   );
 }
 
 /** Sent with the session cookie; the browser goes on by itself, now with it. */
-export function writeWayIn(res: ServerResponse): void {
+export function writeWayIn(res: ServerResponse, page = '/'): void {
   writePage(
     res,
     200,
-    `<meta http-equiv="refresh" content="0;url=/"><h1>Welcome</h1>
-<p><a style="color:#67e8f9" href="/">Go to the game</a></p>`,
+    `<meta http-equiv="refresh" content="0;url=${page}"><h1>Welcome</h1>
+<p><a href="${page}">Go to the Game</a></p>`,
   );
 }
 
@@ -96,7 +108,8 @@ export function writeRefusal(res: ServerResponse): void {
     res,
     403,
     `<h1>Not Available Here</h1>
-<p>Ask the host to let you back in.</p>
-<p><a style="color:#67e8f9" href="/">Return to the Game or Enter a Code</a></p>`,
+<p>Returning to a game? Open this link in the browser you joined with.</p>
+<p>If you still need access, ask the host for the code under Home Network.</p>
+<p><a href="/">Open the Game Page</a></p>`,
   );
 }

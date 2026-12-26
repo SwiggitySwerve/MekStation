@@ -186,8 +186,9 @@ it('gives a guest refused during page load a way to enter the code', async () =>
   fetchMock.mockResolvedValue({ ok: false, status: 403 });
   render(page());
   expect(
-    await screen.findByText('Ask the host to let you back in.'),
+    await screen.findByRole('heading', { name: 'Invitation Needed' }),
   ).toBeVisible();
+  expect(screen.getByText(/code under Home Network/)).toBeVisible();
   expect(screen.getByRole('link', { name: 'Enter Code' })).toHaveAttribute(
     'href',
     '/',

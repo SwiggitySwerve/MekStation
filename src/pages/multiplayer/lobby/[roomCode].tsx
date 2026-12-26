@@ -503,8 +503,12 @@ export default function LobbyPage(): React.ReactElement {
     return <LoadingState />;
   }
 
-  if (doorProblem) return <HomeDoorReturn reason={doorProblem} />;
-  if (atDoor && (refused || resolveError)) return <HomeDoorReturn />;
+  const guestMatch =
+    resolution?.matchId ?? readMultiplayerMatchId(roomCode) ?? undefined;
+  if (doorProblem)
+    return <HomeDoorReturn matchId={guestMatch} reason={doorProblem} />;
+  if (atDoor && (refused || resolveError))
+    return <HomeDoorReturn matchId={guestMatch} />;
 
   if (resolveError) {
     return <LobbyResolveError error={resolveError} onRetry={askAgain} />;
@@ -571,7 +575,7 @@ export default function LobbyPage(): React.ReactElement {
     (endedByHost || session.closedInfo?.code === 'UNKNOWN_MATCH')
   )
     return atDoor ? (
-      <HomeDoorReturn reason="ended" />
+      <HomeDoorReturn matchId={guestMatch} reason="ended" />
     ) : (
       <LobbyClosedState byHost={endedByHost} />
     );

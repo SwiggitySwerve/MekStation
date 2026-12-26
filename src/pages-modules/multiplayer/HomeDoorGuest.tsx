@@ -119,7 +119,7 @@ export function HomeDoorGuest({
     };
   }, [store, router.isReady, confirmed]);
 
-  if (failed) return <HomeDoorReturn />;
+  if (failed) return <HomeDoorReturn matchId={confirmed} />;
   if (!seat || !router.isReady) {
     return <LoadingState message="Joining the game..." />;
   }

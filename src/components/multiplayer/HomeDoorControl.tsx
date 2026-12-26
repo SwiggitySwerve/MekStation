@@ -209,7 +209,7 @@ export function HomeDoorPanel({
       {pictured && (
         <figure className="flex shrink-0 flex-col gap-1 max-sm:mt-2 sm:w-32 sm:items-center">
           <PictureCode
-            text={scanLink(status.url, status.code)}
+            text={scanLink(status.url, status.code, status.matchId)}
             label="Picture code with the address and the code"
           />
           <figcaption className="text-xs sm:text-center">

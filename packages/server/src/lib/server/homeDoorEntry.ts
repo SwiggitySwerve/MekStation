@@ -10,7 +10,11 @@ import { seatCookies, sessionOf } from './homeDoorCookies';
 import { readBody, redirect } from './homeDoorHttp';
 import { writeEntryPage, writeRefusal, writeWayIn } from './homeDoorPages';
 import { mayEnterGame } from './homeDoorPlayers';
-import { doorGamePage, type IDoorGame } from './homeDoorPolicy';
+import {
+  confirmedBattlePage,
+  doorGamePage,
+  type IDoorGame,
+} from './homeDoorPolicy';
 
 const TOO_MANY_TRIES = 'Too many wrong codes were tried.';
 
@@ -73,5 +77,5 @@ export function enter(
       'That link does not work any more. Open the game from your MekStation again, or type the code.',
     );
   res.setHeader('Set-Cookie', seatCookies(game, session));
-  writeWayIn(res);
+  writeWayIn(res, confirmedBattlePage(game));
 }

@@ -74,6 +74,8 @@ export default function MultiplayerHubPage(): React.ReactElement {
   const [tokenState, setTokenState] = usePlayerSession();
   const [nameRevision, setNameRevision] = useState(0);
   const [editingName, setEditingName] = useState(false);
+  const [hasResume, setHasResume] = useState(false);
+  const [hasReturn, setHasReturn] = useState(false);
   // A manual Join or Create may still be waiting when a rename signs us in again.
   const latest = useRef({ revision: 0, auth: tokenState });
   const remember = useCallback(
@@ -297,6 +299,48 @@ export default function MultiplayerHubPage(): React.ReactElement {
     });
   }
 
+  const secondary = showSignIn || editingName || !!createdRoom;
+  // Keep the keyed panels mounted when a refresh moves a saved game first.
+  const browser = (
+    <Card
+      key="browser"
+      as="section"
+      className={hasResume ? 'md:col-span-2' : ''}
+    >
+      <MatchBrowser
+        wireToken={tokenState?.wireToken ?? null}
+        onJoinLobby={enterListedLobby}
+        onFollowLink={followLink}
+        onHasResume={setHasResume}
+        secondary={secondary}
+      />
+    </Card>
+  );
+  const localJoin = (
+    <section key="local">
+      <h2 id="join-match" tabIndex={-1} className={sectionHeading}>
+        Join on This Computer
+      </h2>
+      <JoinMatchForm
+        onSubmit={handleJoin}
+        busy={busy.join}
+        error={errorOf('join')}
+        secondary={secondary || hasResume || hasReturn}
+      />
+    </section>
+  );
+  const friendJoin = (
+    <section key="friend">
+      <h2 id="join-at-home" tabIndex={-1} className={sectionHeading}>
+        Join a Friend at Home
+      </h2>
+      <AwayGames
+        onHasReturn={setHasReturn}
+        secondary={secondary || hasResume}
+      />
+    </section>
+  );
+
   return (
     <div className="mx-auto max-w-4xl px-4 pt-4 pb-8 md:pt-8">
       <header className="mb-4">
@@ -414,29 +458,18 @@ export default function MultiplayerHubPage(): React.ReactElement {
         </Card>
       )}
 
-      <div className="grid items-start gap-6 md:grid-cols-2 md:grid-rows-[auto_1fr]">
-        <Card>
-          <section>
-            <h2 id="join-match" tabIndex={-1} className={sectionHeading}>
-              Join on This Computer
-            </h2>
-            <JoinMatchForm
-              onSubmit={handleJoin}
-              busy={busy.join}
-              error={errorOf('join')}
-              secondary={showSignIn || editingName || !!createdRoom}
-            />
-          </section>
-          <section className="border-border-theme-subtle mt-5 border-t pt-5">
-            <h2 id="join-at-home" tabIndex={-1} className={sectionHeading}>
-              Join a Friend at Home
-            </h2>
-            <AwayGames />
-          </section>
+      <div className="grid items-start gap-6 md:grid-cols-2">
+        {hasResume && browser}
+        <Card className="divide-border-theme-subtle divide-y [&>section:first-child]:pb-5 [&>section:last-child]:pt-5">
+          {hasReturn ? [friendJoin, localJoin] : [localJoin, friendJoin]}
         </Card>
         <Card
           as="section"
-          className="md:col-start-2 md:row-span-2 md:row-start-1"
+          className={
+            hasResume
+              ? 'md:col-start-2 md:row-span-2 md:row-start-2'
+              : 'md:col-start-2 md:row-span-3 md:row-start-1'
+          }
         >
           <h2 id="create-match" tabIndex={-1} className={sectionHeading}>
             {createdRoom ? 'Your Lobby' : 'Create Match'}
@@ -482,20 +515,12 @@ export default function MultiplayerHubPage(): React.ReactElement {
             </>
           )}
         </Card>
-        <div className="grid gap-6">
+        {!hasResume && browser}
+        {tokenState && (
           <Card as="section">
-            <MatchBrowser
-              wireToken={tokenState?.wireToken ?? null}
-              onJoinLobby={enterListedLobby}
-              onFollowLink={followLink}
-            />
+            <MatchHistory wireToken={tokenState.wireToken} />
           </Card>
-          {tokenState && (
-            <Card as="section">
-              <MatchHistory wireToken={tokenState.wireToken} />
-            </Card>
-          )}
-        </div>
+        )}
       </div>
     </div>
   );

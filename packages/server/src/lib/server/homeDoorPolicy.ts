@@ -128,7 +128,8 @@ const gameQuery = (game: IDoorGame) =>
 /** Naming the match prevents a reused code from looping back to the question. */
 export function confirmedBattlePage(game: IDoorGame): string {
   return (
-    doorGamePage(game) + (game.roomCode === game.matchId ? '' : gameQuery(game))
+    doorGamePage(game) +
+    (game.campaignId || game.roomCode === game.matchId ? '' : gameQuery(game))
   );
 }
 

@@ -18,6 +18,15 @@ function gameCookie(prefix: string, matchId: string): string {
   return prefix + matchId.replace(/[^\w-]/g, '_');
 }
 
+/** Lobby cookies are path-scoped. Only the session names reach the entry page. */
+export function hasOtherGame(req: IncomingMessage, game: IDoorGame): boolean {
+  const current = gameCookie(SESSION_COOKIE, game.matchId);
+  return (req.headers.cookie ?? '').split(';').some((part) => {
+    const [key] = part.trim().split('=');
+    return key?.startsWith(SESSION_COOKIE) && key !== current;
+  });
+}
+
 /** The session this browser holds for the game, if any. */
 export function sessionOf(
   req: IncomingMessage,
