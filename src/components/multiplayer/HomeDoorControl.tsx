@@ -220,6 +220,7 @@ export function HomeDoorPanel({
     <section
       ref={panel}
       data-testid="home-door-control"
+      data-match-actions={inBattle || undefined}
       aria-label={title}
       className={`border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${layout} ${pictured ? 'sm:flex sm:items-start sm:justify-between sm:gap-4' : ''}`}
     >

@@ -105,6 +105,7 @@ function MarkAwayButton({
     <Button
       type="button"
       variant="secondary"
+      data-match-action
       onClick={() => props.onAway?.({ kind: 'MarkAway', slotId: seat.slotId })}
     >
       Mark {playerLabel(seat.occupant)} as Away

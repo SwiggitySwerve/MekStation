@@ -238,9 +238,7 @@ function GuestBattleRoles({
       {choice === 'command-hq' ? (
         <p>The host is the game master, sees both sides and can rewind.</p>
       ) : (
-        <p>
-          <strong>In open play,</strong> only the host can rewind.
-        </p>
+        <p>The host cannot rewind while deployed, even in open play.</p>
       )}
       <p>
         <strong>With hidden information,</strong>{' '}
@@ -248,7 +246,7 @@ function GuestBattleRoles({
           ? 'the rules and the host can reveal units.'
           : customObjective
             ? 'the host must stay in Command HQ, where they can reveal units and rewind.'
-            : 'the app referees. Only the rules reveal units. Nobody can rewind.'}
+            : 'the app referees. Only the rules reveal units.'}
       </p>
       <p>
         {customObjective

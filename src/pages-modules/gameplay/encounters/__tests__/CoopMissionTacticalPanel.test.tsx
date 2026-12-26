@@ -353,6 +353,8 @@ describe('CoopMissionTacticalPanel', () => {
     const props = surfaceProps[surfaceProps.length - 1];
     expect(props.spectator).toBe(true);
     expect(props.verifiedLocalSide).toBeUndefined();
+    expect(props.onPreviewRewind).toEqual(expect.any(Function));
+    expect(props.onConfirmRewind).toEqual(expect.any(Function));
     (props.onRevealUnit as (...args: string[]) => void)(
       'enemy-1',
       'contact',
@@ -366,13 +368,27 @@ describe('CoopMissionTacticalPanel', () => {
     });
   });
 
-  it('gives a player who fights no way to reveal units', async () => {
-    renderPanel({ ports: ports() });
-    await screen.findByTestId('networked-game-surface');
-    const props = surfaceProps[surfaceProps.length - 1];
-    expect(props.verifiedLocalSide).toBe(GameSide.Player);
-    expect(props.onRevealUnit).toBeUndefined();
-  });
+  it.each([HOST, GUEST])(
+    'gives deployed player %s no controls to reveal units or rewind',
+    async (playerId) => {
+      renderPanel({
+        ports: ports({
+          readCredential: () => ({
+            ...storedToken(),
+            playerId,
+            wireToken: wire(FUTURE, playerId),
+          }),
+        }),
+      });
+      await screen.findByTestId('networked-game-surface');
+      const props = surfaceProps[surfaceProps.length - 1];
+      expect(props.playerId).toBe(playerId);
+      expect(props.verifiedLocalSide).toBe(GameSide.Player);
+      expect(props.onRevealUnit).toBeUndefined();
+      expect(props.onPreviewRewind).toBeUndefined();
+      expect(props.onConfirmRewind).toBeUndefined();
+    },
+  );
 
   it('hands the planner capabilities derived with the recorded assigned copies', async () => {
     const assignedCatalogUnits = [

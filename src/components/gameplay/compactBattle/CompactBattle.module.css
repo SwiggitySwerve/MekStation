@@ -454,10 +454,11 @@
     0 2px 6px #0004,
     0 1px 0 #fff1 inset;
 }
+/* Menu actions use Button's mouse and touch sizes. Battle orders keep 44px. */
 .row button,
 .header button,
 .choice button,
-.panel button {
+.panel button:not(:where([data-match-action], [data-match-actions] *)) {
   min-height: 44px;
   min-width: 44px;
 }

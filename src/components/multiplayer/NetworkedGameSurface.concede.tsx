@@ -53,8 +53,8 @@ export function ConcedeControl({
         explanation
           ? buttonClasses('danger')
           : enabled
-            ? 'min-h-11 rounded border border-rose-700 px-3 py-1.5 text-sm font-medium text-rose-300 hover:bg-rose-900/30'
-            : 'border-border-theme text-text-theme-muted min-h-11 cursor-not-allowed rounded border px-3 py-1.5 text-sm font-medium'
+            ? 'min-h-11 rounded-md border border-rose-700 px-3 py-1.5 text-sm font-medium text-rose-300 hover:bg-rose-900/30'
+            : 'border-border-theme text-text-theme-muted min-h-11 cursor-not-allowed rounded-md border px-3 py-1.5 text-sm font-medium'
       }
       onConfirm={onConcede}
     />
