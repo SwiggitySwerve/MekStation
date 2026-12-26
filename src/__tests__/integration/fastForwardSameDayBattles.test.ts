@@ -14,14 +14,12 @@ import { createFastForwardCombatRunner } from '@/lib/campaign/fastForward/fastFo
 import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
 import { initializeInProcessApiDatabase } from '@/lib/campaign/fastForward/inProcessApiRouter';
 import { selectUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
-import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { prepareCampaignUnitMaxStates } from '@/stores/campaign/campaignUnitMaxStates';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { GameSide } from '@/types/gameplay';
-import { PilotType } from '@/types/pilot';
 
 import { liveCampaignStores } from './fastForwardCampaignStores';
 import { makeAdaptedUnit, resetWorld } from './fastForwardTestSupport';
@@ -32,6 +30,7 @@ jest.mock('@/engine/adapters/CompendiumAdapter', () => ({
 
 const adaptUnitMock = adaptUnit as jest.MockedFunction<typeof adaptUnit>;
 const campaignStore = useCampaignStore;
+const LOCUST = 'locust-lct-1v';
 
 /** What the campaign looked like when one battle was offered to the runner. */
 interface OfferedBattle {
@@ -150,17 +149,41 @@ function killPilotsOf(unitIndexes: readonly number[]): void {
   });
 }
 
-/** Stores every roster pilot as an expert; the runner makes the others regular. */
-function storeExpertPilots(): void {
-  for (const { pilotId, pilotName } of useCampaignRosterStore.getState().pilots)
-    getPilotRepository().create(
-      {
-        identity: { name: pilotName },
-        type: PilotType.Persistent,
-        skills: { gunnery: 1, piloting: 1 },
-      },
-      pilotId,
-    );
+/**
+ * Settles who comes home fit, whatever enemy is drawn: nobody moves, and the
+ * enemy is unarmed, has one point in each place and is shot from afar. The
+ * Locust has no head from the start. The launch check learns that only from
+ * the record the battle leaves, so it can go out once.
+ */
+function onlyTheLocustComesHomeUnfit(): void {
+  adaptUnitMock.mockImplementation(async (unitRef, options) => {
+    const side = options?.side ?? GameSide.Player;
+    const unit = makeAdaptedUnit(unitRef, side);
+    if (!unit) return null;
+    const still = { ...unit, walkMP: 0, runMP: 0 };
+    if (side === GameSide.Player)
+      return {
+        ...still,
+        structure:
+          unitRef === LOCUST ? { ...unit.structure, head: 0 } : unit.structure,
+        weapons: unit.weapons.map((weapon) => ({
+          ...weapon,
+          shortRange: 90,
+          mediumRange: 91,
+          longRange: 92,
+        })),
+      };
+    const every = (sheet: Record<string, number>, points: number) =>
+      Object.fromEntries(Object.keys(sheet).map((place) => [place, points]));
+    const structure = every(unit.structure, 1);
+    return {
+      ...still,
+      weapons: [],
+      armor: every(unit.armor, 0),
+      structure,
+      startingInternalStructure: structure,
+    };
+  });
 }
 
 /** Clears every store and the database, and answers unit lookups. */
@@ -182,10 +205,8 @@ describe('fast-forward battles on one day', () => {
   });
 
   it("starts a team's second battle from the first one's result", async () => {
-    // With this seed three of the four experts can fight again after the first
-    // battle; regular pilots would all be unfit.
+    onlyTheLocustComesHomeUnfit();
     const campaign = buildCampaign({ seed: 7, teams: 1, contracts: 2 });
-    storeExpertPilots();
     const { offered, report } = await runOneDay(campaign);
     expect(offered).toHaveLength(2);
     const second = offered[1];
