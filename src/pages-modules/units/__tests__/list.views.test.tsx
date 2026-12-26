@@ -26,6 +26,7 @@ import {
   UnitCardListView,
   UnitTableView,
 } from '@/pages-modules/units/list.views';
+import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
@@ -82,6 +83,25 @@ describe('UnitCardListView BV and movement projection', () => {
     jest.restoreAllMocks();
   });
 
+  // Without the catalog this design has no Battle Value at all.
+  // First in the file: the other tests load the catalog.
+  it('waits for the equipment catalog before it works out the Battle Value', async () => {
+    expect(getEquipmentRegistry().isReady()).toBe(false);
+    const quickdraw = loadFixture(
+      'battlemechs/3-succession-wars/advanced/Quickdraw QKD-5M.json',
+    );
+    jest
+      .spyOn(customUnitApiService, 'getById')
+      .mockResolvedValue({ ...quickdraw, id: 'custom-atlas-1' } as never);
+
+    render(<UnitCardListView units={[makeEntry()]} />);
+
+    // Loading the whole catalog can take longer than the usual second.
+    expect(
+      await screen.findByText('1,237', {}, { timeout: 10_000 }),
+    ).toBeInTheDocument();
+  }, 15_000);
+
   it('computes verified BV and real movement for a complete custom BattleMech design', async () => {
     const atlas = loadFixture(
       'battlemechs/2-star-league/standard/Atlas AS7-D.json',
@@ -99,6 +119,23 @@ describe('UnitCardListView BV and movement projection', () => {
     expect(getByIdSpy).toHaveBeenCalledWith('custom-atlas-1');
     expect(screen.getByText('3/5/0')).toBeInTheDocument();
     expect(screen.queryByText('0/0/0')).not.toBeInTheDocument();
+  });
+
+  it('shows no Battle Value when the equipment catalog cannot be loaded', async () => {
+    jest
+      .spyOn(getEquipmentRegistry(), 'initialize')
+      .mockResolvedValue('failed');
+    const atlas = loadFixture(
+      'battlemechs/2-star-league/standard/Atlas AS7-D.json',
+    );
+    jest
+      .spyOn(customUnitApiService, 'getById')
+      .mockResolvedValue({ ...atlas, id: 'custom-atlas-1' } as never);
+
+    render(<UnitCardListView units={[makeEntry()]} />);
+
+    expect(await screen.findByText('Unavailable')).toBeInTheDocument();
+    expect(screen.getByText('3/5/0')).toBeInTheDocument();
   });
 
   it('computes verified BV through the single verified path for complete non-mech custom designs', async () => {
