@@ -46,6 +46,8 @@ const OPENING_SIGNS: Readonly<Record<string, ISign>> = {
   },
   // What the game master showed of a unit.
   Shown: { icon: 'eye', className: 'text-tactical-primary' },
+  // What the player's side found itself.
+  Found: { icon: 'eye', className: 'text-tactical-primary' },
   Spotting: { icon: 'spotter', className: 'text-tactical-primary' },
   'Command changed': { icon: 'swap', className: 'text-tactical-primary' },
   Ammo: { icon: 'ammo', className: 'text-tactical-primary' },

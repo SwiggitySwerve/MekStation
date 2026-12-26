@@ -141,6 +141,8 @@ export interface IFogViewSource {
   >;
   readonly audience: FogAudience;
   readonly contacts: SideKnowledge;
+  /** A unit of another side with no more of its flight than was seen. */
+  readonly flightInSight: (unit: IUnitGameState) => IUnitGameState;
 }
 
 /** Whether the audience owns the unit. Watchers own nothing. */
@@ -181,9 +183,10 @@ function unitOnBoard(
   unit: IUnitGameState,
   entry: IGameUnit | undefined,
   contact: IFogContact | undefined,
+  flightInSight: IFogViewSource['flightInSight'],
 ): IUnitGameState | null {
   if (!contact) return null;
-  if (contact.seen) return seenOnce(unit, contact.detail, entry);
+  if (contact.seen) return seenOnce(flightInSight(unit), contact.detail, entry);
   return contact.lastKnown ? lostUnitState(unit, contact.lastKnown) : null;
 }
 
@@ -360,7 +363,7 @@ export function buildFogView(
   for (const [id, unit] of Object.entries(state.units)) {
     const shown = own.has(id)
       ? unit
-      : unitOnBoard(unit, entries.get(id), contacts[id]);
+      : unitOnBoard(unit, entries.get(id), contacts[id], source.flightInSight);
     if (shown) units[id] = withKnownMarks(shown, audience, sides);
   }
   // One that boarded out of sight leaves its mark: without it, all would know.

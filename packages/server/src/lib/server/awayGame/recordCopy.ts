@@ -5,7 +5,10 @@
 
 import type { DoorRecordAnswer } from '@/lib/multiplayer/homeDoorGame';
 import type { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
-import type { IMatchRecordEntry } from '@/lib/multiplayer/server/matchRecordTypes';
+import type {
+  IMatchRecordEntry,
+  IMatchRecordRefusal,
+} from '@/lib/multiplayer/server/matchRecordTypes';
 
 import type { AwayGameBook } from './awayGameBook';
 import type { IDoorClient, IDoorRefusal } from './doorClient';
@@ -28,6 +31,12 @@ export type CopyStep =
 
 const DIFFERS =
   'Your MekStation plays part of this battle differently from the host’s, so the replay may differ.';
+
+/** The battle has not begun, or still runs. That is as it should be. */
+const NOT_YET: ReadonlySet<IMatchRecordRefusal['reason']> = new Set([
+  'not-held',
+  'hidden-information',
+]);
 
 export interface ICopySource {
   readonly door: IDoorClient;
@@ -55,11 +64,11 @@ async function askPage(
   if (reply.kind === 'refused') return reply;
   const page = reply.value;
   if (page.kind === 'refused')
-    // `not-held`: the battle has not begun.
-    return here(false, page.reason === 'not-held' ? null : page.message);
-  return page.header.matchId === matchId
-    ? page
-    : here(false, 'The host sent the record of another battle.');
+    return here(false, NOT_YET.has(page.reason) ? null : page.message);
+  if (page.header.matchId !== matchId)
+    return here(false, 'The host sent the record of another battle.');
+  // An older host also sends a battle that still runs.
+  return page.finished ? page : here(false, null);
 }
 
 /** Whether the host's record no longer holds the entry `last`. */
@@ -103,11 +112,10 @@ export async function copyRecord(
             keptFrom,
             finished: page.finished,
           });
-    const finished = page.finished && !page.more;
     if (
       other ||
       result?.kind === 'refused' ||
-      (finished && store.recheckMatchRecord(matchId))
+      (!page.more && store.recheckMatchRecord(matchId))
     )
       return store.keptFrom(matchId) === null
         ? here(false, result?.kind === 'refused' ? result.message : null)
@@ -116,7 +124,7 @@ export async function copyRecord(
       differs = true;
     // A page without entries that says "more" would be asked for ever.
     if (page.more && page.entries.length > 0) continue;
-    return here(finished, differs ? DIFFERS : null);
+    return here(!page.more, differs ? DIFFERS : null);
   }
 }
 
@@ -143,6 +151,6 @@ async function takeAnew(
     });
     return result.kind === 'refused'
       ? here(false, result.message)
-      : here(page.finished, result.stateDiffersAt === null ? null : DIFFERS);
+      : here(true, result.stateDiffersAt === null ? null : DIFFERS);
   }
 }

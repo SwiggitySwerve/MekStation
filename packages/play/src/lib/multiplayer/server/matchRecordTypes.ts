@@ -114,10 +114,6 @@ export interface IMatchRecordRefusal {
   readonly message: string;
 }
 
-export type MatchRecordCopy =
-  | ({ readonly kind: 'copy' } & IMatchRecordStretch)
-  | IMatchRecordRefusal;
-
 export type MatchRecordCatchUp =
   | {
       readonly kind: 'accepted';

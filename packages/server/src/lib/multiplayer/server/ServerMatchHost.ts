@@ -1899,7 +1899,7 @@ export class ServerMatchHost {
       )
         return messages;
       await this.restartChangedStreams();
-      await this.acknowledgeHiddenOrder(envelope, connectionKey);
+      this.acknowledgeOrder(envelope, connectionKey);
       // The order may have opened the phase in which units change hands, and
       // so may the opponent's reply.
       const answered = [...messages, ...(await this.settleUnitControl())];
@@ -1917,16 +1917,14 @@ export class ServerMatchHost {
   };
 
   /**
-   * With hidden information no frame names the order behind it: that would
-   * tell the others of one. Only the sender learns that it was carried out.
+   * No event names the order behind it: that would tell the others of one.
+   * Only the sender learns that it was carried out.
    */
-  private async acknowledgeHiddenOrder(
+  private acknowledgeOrder(
     { intentId }: IIntent,
     connectionKey?: string,
-  ): Promise<void> {
+  ): void {
     if (intentId === undefined || connectionKey === undefined) return;
-    const { config } = await this.store.getMatchMeta(this.matchId);
-    if (config.fogOfWar !== true) return;
     this.internals(false, connectionKey).sendRefusal({
       kind: 'IntentAck',
       matchId: this.matchId,

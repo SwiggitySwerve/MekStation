@@ -114,8 +114,14 @@ describe('ServerMatchHost stream generation across rewinds', () => {
         await forward(guest.sentIntents()[2]);
         expect(guest.client.lifecycle().pendingIntentCount).toBe(0);
         expect(
-          guest.latest().reads.filter((frame) => frame.kind === 'IntentAck'),
-        ).toEqual([expect.objectContaining({ intentId: original.intentId })]);
+          new Set(
+            guest
+              .latest()
+              .reads.flatMap((frame) =>
+                frame.kind === 'IntentAck' ? [frame.intentId] : [],
+              ),
+          ),
+        ).toEqual(new Set([original.intentId]));
         expect(await store.getEvents(MATCH_ID)).toEqual(committed);
         expect(guest.applied).toEqual(committed.map((event) => event.type));
         expect(await counts(store, host)).toEqual(agreeing(committed.length));

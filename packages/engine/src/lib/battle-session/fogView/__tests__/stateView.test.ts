@@ -49,6 +49,7 @@ function viewWith(
   const { currentState } = session;
   return JSON.stringify(
     buildFogView({
+      flightInSight: (unit) => unit,
       opening: {
         ...opening,
         quickMeta: { bvTotal: 7654321 },
@@ -322,6 +323,7 @@ describe('what lies on the map', () => {
     limbs: Readonly<Record<string, number>> = limbsInHex,
   ) =>
     buildFogView({
+      flightInSight: (unit) => unit,
       opening,
       session: {
         ...session,
@@ -369,6 +371,7 @@ it('leaves a list out that holds only what the other side has', () => {
   const keys = (added: object, audience: GameSide | 'watcher') =>
     Object.keys(
       buildFogView({
+        flightInSight: (unit) => unit,
         opening,
         session: {
           ...session,
@@ -388,6 +391,7 @@ it('leaves a list out that holds only what the other side has', () => {
 describe('a mission', () => {
   const state = (audience: GameSide | 'watcher') =>
     buildFogView({
+      flightInSight: (unit) => unit,
       opening,
       session: {
         ...session,

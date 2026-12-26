@@ -130,6 +130,21 @@ it('tells what the game master showed in one short row with the eye', () => {
   expect(openingSign(log[1].text)?.icon).toBe('eye');
 });
 
+it('tells what a side found itself with the same eye', () => {
+  const found = event(1, T.UnitRevealed, {
+    unitId: 'o1',
+    detail: 'contact',
+    bySight: true,
+  });
+  const row = replayLog([opening, found]).flatMap((turn) => turn.rows)[1];
+  expect([row.actor?.name, row.text, row.result]).toEqual([
+    'Locust',
+    'Found',
+    'Position',
+  ]);
+  expect(openingSign(row.text)?.icon).toBe('eye');
+});
+
 it('says that an old recording did not apply a blow to a vehicle', () => {
   const vehicle = event(0, T.GameCreated, {
     units: [{ id: 'o1', name: 'Scorpion', side: 'opponent', vehicleInit: {} }],

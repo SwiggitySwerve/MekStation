@@ -52,9 +52,8 @@ export type DoorRecordAnswer =
       readonly lastSequence: number;
       /**
        * The chain digest of that entry, also when none is sent: an asker who
-       * holds another one there has a history that no longer counts. It covers
-       * only entries that may be had. Null without any; absent from an older
-       * host.
+       * holds another one there has a history that no longer counts. Absent
+       * from an older host.
        */
       readonly lastDigest?: string | null;
       /** The battle is over: nothing is added after the last entry. */
