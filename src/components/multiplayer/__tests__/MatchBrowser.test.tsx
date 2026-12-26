@@ -74,6 +74,13 @@ function fetchReturning(
   );
 }
 
+function openAfterConnection(join: (id: string) => void) {
+  return async (id: string, prepare?: () => Promise<unknown>) => {
+    if (prepare) await prepare();
+    join(id);
+  };
+}
+
 describe('MatchBrowser', () => {
   it('shows the unlock prompt when no token is supplied', () => {
     render(<MatchBrowser wireToken={null} onJoinLobby={jest.fn()} />);
@@ -153,7 +160,13 @@ describe('MatchBrowser', () => {
     );
     global.fetch = fetchImpl;
     const join = jest.fn();
-    render(<MatchBrowser wireToken="tok" onJoinLobby={join} refreshMs={0} />);
+    render(
+      <MatchBrowser
+        wireToken="tok"
+        onJoinLobby={openAfterConnection(join)}
+        refreshMs={0}
+      />,
+    );
     fireEvent.click(
       await screen.findByRole('button', { name: /^Resume Battle/ }),
     );
@@ -175,7 +188,13 @@ describe('MatchBrowser', () => {
     );
     global.fetch = fetchImpl;
     const join = jest.fn();
-    render(<MatchBrowser wireToken="tok" onJoinLobby={join} refreshMs={0} />);
+    render(
+      <MatchBrowser
+        wireToken="tok"
+        onJoinLobby={openAfterConnection(join)}
+        refreshMs={0}
+      />,
+    );
     const button = await screen.findByRole('button', {
       name: /^Resume Battle/,
     });

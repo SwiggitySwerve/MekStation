@@ -194,6 +194,22 @@ export default function MultiplayerHubPage(): React.ReactElement {
     }
   }
 
+  // Reserve this choice on the click, before the home connection opens.
+  async function enterListedLobby(
+    roomCode: string,
+    prepare?: () => Promise<unknown>,
+  ): Promise<void> {
+    if (!tokenState) return;
+    const choice = ++destination.current;
+    try {
+      if (prepare) await prepare();
+      if (choice === destination.current)
+        await openLobby(roomCode, currentAuth(tokenState));
+    } catch (error) {
+      if (choice === destination.current) throw error;
+    }
+  }
+
   // Creation and a rename's replacement sign-in can finish in either order.
   // Once the server has created a room, retry only sign-in or navigation.
   function enterCreatedLobby(roomCode: string): void {
@@ -438,11 +454,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
           <Card as="section">
             <MatchBrowser
               wireToken={tokenState?.wireToken ?? null}
-              onJoinLobby={(roomCode) => {
-                if (!tokenState) return;
-                destination.current++;
-                void openLobby(roomCode, tokenState);
-              }}
+              onJoinLobby={enterListedLobby}
             />
           </Card>
           {tokenState && (
