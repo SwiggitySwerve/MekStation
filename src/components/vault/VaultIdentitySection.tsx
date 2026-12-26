@@ -87,7 +87,11 @@ function SetPasswordForm({
         autoComplete="new-password"
       />
       <div className="flex justify-end gap-2">
-        {onClose && <Button onClick={onClose}>Cancel</Button>}
+        {onClose && (
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+        )}
         <Button type="submit" variant="primary" isLoading={loading}>
           Save Password
         </Button>
@@ -96,8 +100,8 @@ function SetPasswordForm({
   );
 }
 
-/** Takes the password off; the identity and all it signed stay the same. */
-function TakePasswordOffForm({
+/** Removes the password; the identity and all it signed stay the same. */
+function RemovePasswordForm({
   onClose,
 }: {
   readonly onClose: () => void;
@@ -118,7 +122,7 @@ function TakePasswordOffForm({
         });
       }}
       className={`${vaultGroupClasses} space-y-2`}
-      aria-label="Take Password Off"
+      aria-label="Remove Password"
     >
       <div>
         <h2 className="text-text-theme-primary text-base font-semibold">
@@ -130,8 +134,7 @@ function TakePasswordOffForm({
         >
           <p>Anyone on this computer could play as you.</p>
           <p>
-            Older versions need a password to open your identity. Set one again
-            before switching back.
+            Set a password again before using your profile in an older version.
           </p>
         </div>
       </div>
@@ -146,7 +149,7 @@ function TakePasswordOffForm({
           aria-describedby={warningId}
           autoFocus
         />
-        <p id={reasonId} className="text-text-theme-secondary mt-1 text-xs">
+        <p id={reasonId} className="text-text-theme-secondary mt-1 text-sm">
           Enter your current password to confirm.
         </p>
       </div>
@@ -161,7 +164,7 @@ function TakePasswordOffForm({
           disabled={!password}
           isLoading={loading}
         >
-          Take Password Off
+          Remove Password
         </Button>
       </div>
     </form>
@@ -179,7 +182,7 @@ function PasswordChoice(): React.ReactElement {
   };
   if (open)
     return asksPassword ? (
-      <TakePasswordOffForm onClose={close} />
+      <RemovePasswordForm onClose={close} />
     ) : (
       <SetPasswordForm onClose={close} />
     );
@@ -194,7 +197,7 @@ function PasswordChoice(): React.ReactElement {
         variant={asksPassword ? 'danger' : 'secondary'}
         onClick={() => setOpen(true)}
       >
-        {asksPassword ? 'Take Password Off' : 'Set a Password'}
+        {asksPassword ? 'Remove Password' : 'Set a Password'}
       </Button>
     </div>
   );
@@ -276,19 +279,21 @@ function FriendCode({ code }: { readonly code: string }): React.ReactElement {
 
   return (
     <div className={vaultGroupClasses}>
-      <div className="text-text-theme-secondary mb-1 text-xs">
-        Your Friend Code
-      </div>
-      <div className="flex items-center justify-between">
-        <code className="text-text-theme-primary font-mono text-sm tracking-wider">
-          {code}
-        </code>
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <div className="text-text-theme-secondary text-sm">
+            Your Friend Code
+          </div>
+          <code className="text-text-theme-primary font-mono text-sm tracking-wider">
+            {code}
+          </code>
+        </div>
         <Button onClick={handleCopyFriendCode}>
           {copied ? 'Copied!' : 'Copy'}
         </Button>
       </div>
-      <p className="text-text-theme-secondary mt-2 text-xs">
-        Share this code so others can verify the content you share.
+      <p className="text-text-theme-secondary mt-1 text-sm">
+        Others use this code to verify what you share.
       </p>
     </div>
   );
@@ -352,7 +357,7 @@ export function VaultIdentitySection(): React.ReactElement {
   }
 
   return (
-    <div className="max-w-md space-y-4">
+    <div className="max-w-md space-y-3 sm:space-y-4">
       {asksPassword && (
         <Notice
           tone="success"

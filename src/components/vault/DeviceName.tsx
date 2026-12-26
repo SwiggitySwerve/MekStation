@@ -78,10 +78,12 @@ export function DeviceName({
             onChange={(event) => setDraft(event.target.value)}
           />
         </div>
-        <Button type="submit" variant="primary" disabled={!typed || loading}>
+        <Button type="button" variant="ghost" onClick={() => setDraft(null)}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={!typed || loading}>
           Save Name
         </Button>
-        <Button onClick={() => setDraft(null)}>Cancel</Button>
       </div>
       <Notice className="mt-2">{error}</Notice>
     </form>

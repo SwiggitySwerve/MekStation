@@ -19,7 +19,7 @@ it('puts both ways to join before host setup and links directly to each section'
     screen.getByRole('navigation', { name: 'Multiplayer' }),
   );
   for (const [index, [link, title]] of [
-    ['Room Code', 'Join Match'],
+    ['Room Code', 'Join on This Computer'],
     ['Address and Code', 'Join a Friend at Home'],
     ['Create Match', 'Create Match'],
   ].entries()) {

@@ -56,6 +56,23 @@ it('shows the name a new device gets, without asking for anything', async () => 
   expect(screen.queryByText('Your Friend Code')).toBeNull();
 });
 
+it('keeps Save Password as the only submit action and cancels without saving', () => {
+  render(<VaultIdentitySection />);
+  press('Set a Password');
+  const form = within(screen.getByRole('form', { name: 'Set a Password' }));
+  const cancel = form.getByRole('button', { name: 'Cancel' });
+  expect(cancel).toHaveProperty('type', 'button');
+  expect(form.getByRole('button', { name: 'Save Password' })).toHaveProperty(
+    'type',
+    'submit',
+  );
+  type('New Password', 'password123');
+  type('Confirm Password', 'password123');
+  fireEvent.click(cancel);
+  expect(request).not.toHaveBeenCalled();
+  expect(screen.queryByLabelText('New Password')).toBeNull();
+});
+
 it('sets a password only typed twice alike, after the warning', async () => {
   render(<VaultIdentitySection />);
   expect(screen.getByText('AB-CD')).toBeVisible();
@@ -92,15 +109,15 @@ it('sets a password only typed twice alike, after the warning', async () => {
 it('groups the risks with the current password and lets the player cancel without removing it', () => {
   useIdentityStore.setState({ asksPassword: true });
   render(<VaultIdentitySection />);
-  press('Take Password Off');
-  const form = within(screen.getByRole('form', { name: 'Take Password Off' }));
+  press('Remove Password');
+  const form = within(screen.getByRole('form', { name: 'Remove Password' }));
   expect(form.getByRole('heading', { name: 'Remove Password?' })).toBeVisible();
   const field = form.getByLabelText('Current Password');
   expect(field).toHaveFocus();
   expect(field).toHaveAccessibleDescription(
-    /play as you.*older versions.*set one again/i,
+    /play as you.*set a password again before using your profile in an older version/i,
   );
-  const confirm = form.getByRole('button', { name: 'Take Password Off' });
+  const confirm = form.getByRole('button', { name: 'Remove Password' });
   expect(confirm).toBeDisabled();
   expect(confirm).toHaveAccessibleDescription(/enter your current password/i);
   expect(form.getByText(/enter your current password/i)).toBeVisible();
@@ -113,30 +130,28 @@ it('groups the risks with the current password and lets the player cancel withou
   fireEvent.click(cancel);
   expect(request).not.toHaveBeenCalled();
   expect(screen.queryByLabelText('Current Password')).toBeNull();
-  expect(
-    screen.getByRole('button', { name: 'Take Password Off' }),
-  ).toBeVisible();
-  press('Take Password Off');
+  expect(screen.getByRole('button', { name: 'Remove Password' })).toBeVisible();
+  press('Remove Password');
   expect(screen.getByLabelText('Current Password')).toHaveValue('');
 });
 
-it('takes the password off only with the current one', async () => {
+it('removes the password only with the current one', async () => {
   useIdentityStore.setState({ asksPassword: true });
   render(<VaultIdentitySection />);
-  press('Take Password Off');
+  press('Remove Password');
   expect(screen.getByText(/older version/i)).toBeVisible();
   expect(
-    screen.getByRole('button', { name: 'Take Password Off' }),
+    screen.getByRole('button', { name: 'Remove Password' }),
   ).toHaveAccessibleDescription(/current password/i);
   answer(401, { error: 'Wrong password.' });
   answer(200, { hasIdentity: true, publicIdentity: PUBLIC, hasPassword: true });
   type('Current Password', 'nope');
-  press('Take Password Off');
+  press('Remove Password');
   expect(await screen.findByText('Wrong password.')).toBeVisible();
 
   answer(200, { hasPassword: false });
   type('Current Password', 'password123');
-  press('Take Password Off');
+  press('Remove Password');
   await waitFor(() => expect(screen.queryByText('Vault Unlocked')).toBeNull());
   expect(screen.getByRole('button', { name: 'Set a Password' })).toBeVisible();
   expect(JSON.parse(request.mock.calls[2]?.[1]?.body as string)).toEqual({
