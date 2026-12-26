@@ -8,6 +8,7 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, GameSide } from '@/types/gameplay';
 
 import { airSupportIsOver } from '../airSupport';
+import { ENEMY_AIR_SUPPORT } from '../airSupportId';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const STUKA = 'aerospace/Stuka STU-K5';
@@ -17,7 +18,11 @@ function battle(enemy: readonly string[]) {
   const theirs = enemy.map((file, index) =>
     adapted(file, GameSide.Opponent, `foe-${index}`),
   );
-  return new GameEngine({ seed: 1, mapRadius: 12 })
+  return new GameEngine({
+    seed: 1,
+    mapRadius: 12,
+    optionalRules: [ENEMY_AIR_SUPPORT],
+  })
     .createInteractiveSession(
       ours,
       theirs,
@@ -63,8 +68,11 @@ function shotUp(state: IGameState, id: string, part: number): IGameState {
   });
 }
 
-const over = (state: IGameState, id: string) =>
-  airSupportIsOver(state, state.units[id]!);
+const over = (
+  state: IGameState,
+  id: string,
+  optionalRules: readonly string[] = [ENEMY_AIR_SUPPORT],
+) => airSupportIsOver({ optionalRules }, state, state.units[id]!);
 
 it('ends once half the armor is gone', () => {
   const { currentState } = battle([ATLAS, STUKA]);
@@ -108,6 +116,17 @@ it('never ends for a force that is mostly aircraft, nor for a unit on the ground
   const alone = withUnit(currentState, 'foe-0', { destroyed: true });
   expect(over(alone, 'foe-1')).toBe(false);
   expect(over(alone, 'own')).toBe(false);
+});
+
+it('never ends in a battle without the rule, nor for the player', () => {
+  const { currentState } = battle([ATLAS, STUKA]);
+  const alone = withUnit(shotUp(currentState, 'foe-1', 0.4), 'foe-0', {
+    destroyed: true,
+  });
+  expect(over(alone, 'foe-1')).toBe(true);
+  expect(over(alone, 'foe-1', [])).toBe(false);
+  const ours = withUnit(alone, 'foe-1', { side: GameSide.Player });
+  expect(over(ours, 'foe-1')).toBe(false);
 });
 
 it('has the computer send the fighter home, and says why', () => {

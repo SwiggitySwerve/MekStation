@@ -19,6 +19,8 @@ import { selectUnitFromRAT } from '@/constants/scenario/rats';
 import { enemyTraits } from '@/lib/campaign/contracts/enemySkill';
 import { factionCodesOf } from '@/lib/starmap/factionNames';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { ENEMY_AIR_SUPPORT } from '@/utils/gameplay/aerospace/airSupportId';
+import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
 import { stableStringHash } from './materializeCampaignMissionEncounter.forceUnits';
 
@@ -39,6 +41,15 @@ export function bringsAirSupport(
   const random = new SeededRandom(stableStringHash(`${battle.id}:air`));
   return random.next() * 100 < percent;
 }
+
+/** The rules of a mission's battle: the campaign's, and its enemy's air support. */
+export const missionOptionalRules = (
+  battle: Pick<IContractBattle, 'id'> | undefined,
+  options: ICampaignOptions | undefined,
+): readonly string[] => [
+  ...campaignOptionalRules(options),
+  ...(bringsAirSupport(battle, options) ? [ENEMY_AIR_SUPPORT] : []),
+];
 
 /** How many fly together (`getAeroLanceSize`, :5561). */
 function formationSize(faction: string, random: () => number): number {
