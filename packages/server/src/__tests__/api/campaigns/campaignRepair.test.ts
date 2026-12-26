@@ -912,11 +912,13 @@ function damageNewest(
 }
 it.each([
   { coop: false, damage: 'index' },
+  { coop: false, damage: 'missing pilot state' },
+  { coop: false, damage: 'pilot' },
   { coop: true, damage: 'index' },
   { coop: false, damage: 'unrelated result' },
   { coop: false, damage: 'torn save' },
 ])(
-  'closes only the excluded battle after a damaged $damage (co-op $coop)',
+  'closes only the excluded battle after damage to the save ($damage, co-op $coop)',
   async ({ coop, damage }) => {
     await put({
       ...first().body,
@@ -937,6 +939,8 @@ it.each([
         .all(ID);
     expect(receipts()).toHaveLength(coop ? 2 : 0);
     cutOff();
+    if (damage === 'pilot' || damage === 'missing pilot state')
+      damageNewest(damage);
     if (damage === 'unrelated result') damageNewest(damage);
     else
       db()
@@ -944,7 +948,7 @@ it.each([
           'UPDATE campaign_battle_saves SET battle_ids=?, save=coalesce(?, save) WHERE campaign_id=? AND version=2',
         )
         .run(
-          JSON.stringify([damage === 'index' ? 'phantom' : later.matchId]),
+          JSON.stringify([damage === 'torn save' ? later.matchId : 'phantom']),
           damage === 'torn save' ? Buffer.from('torn') : null,
           ID,
         );
@@ -972,6 +976,25 @@ it.each([
     expect(evidence()).toEqual(original);
   },
 );
+
+it('withholds a torn save whose lone index conflicts with recorded battles', async () => {
+  await put(first().body);
+  await count(wounded('battle-1'));
+  await count(wounded('battle-2'));
+  cutOff();
+  db()
+    .prepare(
+      "UPDATE campaign_battle_saves SET save=X'00', battle_ids=json_array('phantom') WHERE version=2",
+    )
+    .run();
+  const original = [stored(), history(), xpRows()];
+  expect((await look())?.save).toBeNull();
+  expect(
+    (await call(repairHandler, 'POST', { source: 'battle', version: 1 }))
+      .status,
+  ).toBe(404);
+  expect([stored(), history(), xpRows()]).toEqual(original);
+});
 
 it.each(['unrelated result', 'no index or payload'])(
   'refuses repair when no record identifies the excluded battle (%s)',
@@ -1851,15 +1874,19 @@ it.each([
 );
 
 it.each([
-  { earlier: false, waiting: false },
-  { earlier: true, waiting: false },
-  { earlier: true, waiting: true },
+  { coop: true, earlier: false, waiting: false },
+  { coop: true, earlier: true, waiting: false },
+  { coop: true, earlier: true, waiting: true },
+  { coop: false, earlier: true, waiting: false },
+  { coop: false, earlier: true, waiting: true },
 ])(
-  'closes co-op results beyond the save retention window (earlier $earlier, waiting $waiting)',
-  async ({ earlier, waiting }) => {
+  'closes results beyond the save retention window (co-op $coop, earlier $earlier, waiting $waiting)',
+  async ({ coop, earlier, waiting }) => {
     await put({
       ...first().body,
-      coopSession: { mode: 'host', matchId: 'session' },
+      ...(coop && {
+        coopSession: { mode: 'host' as const, matchId: 'session' },
+      }),
     });
     if (earlier) await count(wounded('before-backup'));
     const battles = Array.from({ length: 11 }, (_, i) =>
@@ -1880,7 +1907,22 @@ it.each([
           'SELECT * FROM campaign_combat_outcome_inbox WHERE campaign_id=? ORDER BY last_stream_revision',
         )
         .all(ID);
-    expect(receipts()).toHaveLength(battles.length + Number(earlier));
+    expect(receipts()).toHaveLength(
+      coop ? battles.length + Number(earlier) : 0,
+    );
+    if (!coop) {
+      const records = vaultPilot().battleRecords!;
+      expect(records).toHaveLength(battles.length + Number(earlier));
+      // The same pilot also fought elsewhere. That match must remain open.
+      expect(
+        getPilotRepository().update(pilotId, {
+          battleRecords: [
+            ...records,
+            { ...records[0]!, campaignId: 'other', matchId: 'fresh' },
+          ],
+        }).success,
+      ).toBe(true);
+    }
     expect(
       db()
         .prepare(
@@ -2361,6 +2403,134 @@ describe('recounting a repaired battle after correction', () => {
         expect(original()).toEqual(source);
         expect(pool(id)).toBe(salvage);
       }
+    },
+  );
+
+  it.each([
+    { initial: 'lost', trained: true, outside: 1, deleteFirst: true },
+    { initial: 'won', trained: false, outside: 1, deleteFirst: true },
+    { initial: 'lost', trained: true, outside: 0 },
+    { initial: 'fatal win', trained: true, outside: 1 },
+    { initial: 'lost', trained: false, outside: 1 },
+    { initial: 'won', trained: true, outside: 0 },
+    { initial: 'won', trained: true, outside: 1 },
+    { initial: 'won', trained: false, outside: 0 },
+  ])(
+    'counts a recovered award once after correction and recreation ($initial, training $trained, outside $outside)',
+    async ({ initial, trained, outside, deleteFirst }) => {
+      const { cost } = getPilotService().canImproveGunnery(vaultPilot());
+      if (cost === null) throw new Error('No training');
+      getPilotRepository().addXp(pilotId, cost - 1);
+      const fatal = lostBattle(matchId);
+      const victory = won();
+      const outcome =
+        initial === 'lost'
+          ? fatal
+          : initial === 'won'
+            ? victory
+            : {
+                ...victory,
+                unitDeltas: victory.unitDeltas.map((unit) =>
+                  unit.side === GameSide.Player
+                    ? { ...unit, pilotState: fatal.unitDeltas[0]!.pilotState }
+                    : unit,
+                ),
+              };
+      await put({
+        ...first().body,
+        coopSession: { mode: 'host', matchId: 'session' },
+      });
+      await settle(ID, outcome);
+      cutOff();
+      const source = original();
+      const openCopy = async () => {
+        const copy = await repair();
+        await settle(copy.campaignId, copy.body.pendingBattleOutcomes![0]!);
+        return copy.campaignId;
+      };
+      let id = await openCopy();
+      const correctHits = async (hits: number) =>
+        settle(id, await correct(id, matchId, hits));
+      if (initial !== 'won') {
+        expect(career().xp).toBe(cost - 1);
+        await correctHits(1);
+      }
+      expect(career().xp).toBe(cost);
+      if (trained)
+        expect(
+          (await call(trainHandler, 'POST', { purchaseId: 'skill' }, pilotId))
+            .status,
+        ).toBe(200);
+      if (outside)
+        applyCampaignPilotRecords(db(), {
+          campaignId: 'outside',
+          pilots: [{ pilotId, earned: outside, unspent: outside }],
+        });
+      const expected = career();
+      const salvage = pool(id);
+      const missing = trained ? 0 : 1;
+      const fatalCareer = {
+        ...expected,
+        xp: expected.xp - missing,
+        total: expected.total - missing,
+      };
+      if (deleteFirst) {
+        expect((await call(idHandler, 'DELETE', undefined, id)).status).toBe(
+          204,
+        );
+        id = await openCopy();
+        if (initial !== 'won') await correctHits(1);
+        expect(career()).toEqual(expected);
+      }
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await correctHits(6);
+        expect(career()).toEqual(fatalCareer);
+        if (attempt > 0) {
+          expect((await call(idHandler, 'DELETE', undefined, id)).status).toBe(
+            204,
+          );
+          const previous = id;
+          id = await openCopy();
+          expect(id).not.toBe(previous);
+          expect(career()).toEqual(initial === 'won' ? expected : fatalCareer);
+        }
+        if (!attempt || initial !== 'won') await correctHits(1);
+        expect(career()).toEqual(expected);
+        expect(pool(id)).toBe(salvage);
+        expect(original()).toEqual(source);
+      }
+      // Delete with a live award, then correct the replacement. A point
+      // still available to spend must remain reversible.
+      expect((await call(idHandler, 'DELETE', undefined, id)).status).toBe(204);
+      id = await openCopy();
+      if (initial === 'won') await correctHits(6);
+      expect(career()).toEqual(fatalCareer);
+      // The fatal pilot cannot fly another mission. A later roster
+      // payment must still be independent of the corrected result.
+      expect(
+        (
+          await call(rosterHandler, 'POST', {
+            campaignId: id,
+            corrections: record(id).body.battleCorrections!.length,
+            pilots: [{ pilotId, earned: 1, unspent: 1 }],
+          })
+        ).status,
+      ).toBe(200);
+      const afterFresh = {
+        ...fatalCareer,
+        xp: fatalCareer.xp + 1,
+        total: fatalCareer.total + 1,
+      };
+      expect(career()).toEqual(afterFresh);
+      expect((await call(idHandler, 'DELETE', undefined, id)).status).toBe(204);
+      id = await openCopy();
+      if (initial !== 'won') await correctHits(1);
+      expect(career()).toEqual({
+        ...expected,
+        xp: expected.xp + 1,
+        total: expected.total + 1,
+      });
+      expect(original()).toEqual(source);
     },
   );
 

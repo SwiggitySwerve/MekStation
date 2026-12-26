@@ -46,7 +46,9 @@ export interface ICampaignRepairOrigin {
   readonly salvage?: readonly string[];
   /** Credit already paid above the starting roster, before the first recount. */
   readonly prepaid?: Readonly<Record<string, number>>;
-  /** The roster total after the inherited results counted, before new play. */
+  /** Inherited credit spent on training, even if a correction removes the award. */
+  readonly spent?: Readonly<Record<string, number>>;
+  /** Latest roster total after the inherited results counted, before new play. */
   readonly earned?: Readonly<Record<string, number>>;
 }
 

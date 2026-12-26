@@ -46,10 +46,8 @@ import {
 import { hasSoloBinding } from '@/services/campaignPersistence/SoloCampaignStore';
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { getPilotRepository } from '@/services/pilots/PilotRepository';
 
 import { salvageAtSave, savedBody } from '../battle/campaignBattleCorrection';
-import { readBattlePilots } from '../battle/creditBattlePilots';
 import { validateBattleRecount } from '../battle/validateBattleRecount';
 import {
   combatOutcomesAfter,
@@ -121,24 +119,30 @@ function goodBody(save: ICampaignBattleSave): SerializedCampaignBody | null {
 }
 
 /**
- * A result waiting in a backup can have counted since, even when its
- * indexed save has aged out. A co-op receipt or a pilot's record of this
- * campaign proves it. A result still waiting for its first count does not.
+ * Read only this campaign's match IDs, including pilots hired after the
+ * fallback save. A damaged candidate roster cannot tell us who fought.
  */
 function recordedBattles(
   db: Database.Database,
   saved: SerializedCampaignBody,
-): (id: string) => boolean {
-  const recorded = new Set(
-    readBattlePilots(getPilotRepository(), saved).flatMap((pilot) =>
-      (pilot.battleRecords ?? []).flatMap((battle) =>
-        battle.campaignId === saved.id ? [battle.matchId] : [],
-      ),
-    ),
-  );
-  return (matchId) =>
-    recorded.has(matchId) ||
-    readCombatOutcomeReceipt(db, matchId)?.campaignId === saved.id;
+  receipts: readonly string[],
+): ReadonlySet<string> {
+  const ids = db
+    .prepare(`
+      SELECT json_extract(battle.value, '$.matchId')
+        FROM pilots, json_each(
+          CASE WHEN json_valid(battle_records) THEN battle_records ELSE '[]' END
+        ) AS battle
+       WHERE battle.type = 'object'
+         AND json_extract(battle.value, '$.campaignId') = ?
+         AND json_type(battle.value, '$.matchId') = 'text'
+         AND length(trim(json_extract(battle.value, '$.matchId'))) > 0
+      `)
+    .pluck()
+    .all(saved.id) as string[];
+  const recorded = new Set([...receipts, ...ids]);
+  for (const id of saved.processedBattleIds ?? []) recorded.delete(id);
+  return recorded;
 }
 
 /** The newest state of the campaign that is whole; null without one. */
@@ -187,16 +191,14 @@ function lastGoodSave(
     .toSorted((a, b) => b.save.record.version - a.save.record.version)[0];
   if (!found) return null;
   const { saved, save } = found;
+  const receipts = combatOutcomesAfter(db, campaignId, save.journalRevision);
+  const recorded = recordedBattles(db, saved, receipts);
   const counted = battlesCountedSince(
     db,
     campaignId,
     save.record.version,
-    (candidate) => {
-      const body = goodBody(candidate);
-      if (!body) return null;
-      const recorded = recordedBattles(db, body);
-      return (id) => !body.processedBattleIds?.includes(id) && recorded(id);
-    },
+    recorded,
+    accepts,
   );
   if (!counted) return null;
   const waiting =
@@ -211,10 +213,14 @@ function lastGoodSave(
         ...new Set([
           ...(saved.processedBattleIds ?? []),
           // The log covers co-op results even after their saves expire.
-          // Unshared battles still need the local save index.
-          ...combatOutcomesAfter(db, campaignId, save.journalRevision),
+          // Local saves and pilot records also cover ordinary battles.
+          ...receipts,
           ...counted,
-          ...(waiting.length ? waiting.filter(recordedBattles(db, saved)) : []),
+          ...waiting.filter(
+            (id) =>
+              recorded.has(id) ||
+              readCombatOutcomeReceipt(db, id)?.campaignId === campaignId,
+          ),
         ]),
       ],
     },

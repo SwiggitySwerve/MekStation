@@ -1,11 +1,11 @@
 /**
  * Repair shares pilots. A pilot keeps the one career record for each match,
  * along with anything earned elsewhere. The damaged campaign's XP receipts
- * are immutable. Only a first repair takes back experience since the save.
+ * are immutable. Reopen only unspent credit from the inherited results.
  *
  * Like the receipts, a journal marker survives deleting the playable row.
- * A second repair inherits the previous copy's paid total, capped at the
- * recount so later battles on that copy do not swallow new earnings.
+ * The last recount separates the inherited award from later play. A purchase
+ * survives even a correction that temporarily removes the award.
  */
 import type Database from 'better-sqlite3';
 
@@ -50,6 +50,21 @@ export function repairOrigin(
   };
 }
 
+/** Older markers held only the original receipt and its first recount. */
+export function repairSpending(
+  origin?: ICampaignRepairOrigin,
+): Readonly<Record<string, number>> {
+  if (origin?.spent) return origin.spent;
+  const earned = origin?.earned;
+  if (!earned) return {};
+  return Object.fromEntries(
+    Object.entries(origin.prepaid ?? {}).map(([pilotId, amount]) => [
+      pilotId,
+      Math.min(amount, earned[pilotId] ?? 0),
+    ]),
+  );
+}
+
 /** Close the shared part of a repair at the save that counts its last result. */
 export function recordRepairRecount(
   db: Database.Database,
@@ -69,24 +84,29 @@ export function recordRepairRecount(
     !inherited.every((id) => body.processedBattleIds?.includes(id))
   )
     return;
+  const origin = read.marker.repairOf;
   const earned = earnedByPilot(body);
-  // Spent credit may include later battles the fallback lost altogether.
-  // Once the recount is complete, only its own earnings can offset future XP.
-  if (repair.lost.battleIds.length || read.marker.repairOf.prepaid) {
-    const cap = db.prepare(
-      'UPDATE pilot_campaign_xp SET credited = ? WHERE campaign_id = ? AND pilot_id = ? AND credited > ?',
-    );
-    for (const [pilotId, amount] of Object.entries(earned)) {
-      cap.run(amount, campaignId, pilotId, amount);
+  const spent = { ...repairSpending(origin) };
+  const cap = db.prepare(
+    'UPDATE pilot_campaign_xp SET credited = ? WHERE campaign_id = ? AND pilot_id = ? AND credited > ?',
+  );
+  for (const [pilotId, amount] of Object.entries(earned)) {
+    // The original receipt can include lost battles. Confirm only the part
+    // of it that the inherited results actually earned on their first count.
+    if (!origin.earned && origin.prepaid?.[pilotId]) {
+      spent[pilotId] = Math.max(
+        spent[pilotId] ?? 0,
+        Math.min(origin.prepaid[pilotId], amount),
+      );
     }
+    // A later correction may release the receipt for fresh battles without
+    // undoing a purchase that relied on the previous result.
+    cap.run(amount, campaignId, pilotId, amount);
   }
-  // Later corrections can lower the actual award. Release the excess
-  // receipt, but keep the initial paid limit in case the result changes back.
-  if (read.marker.repairOf.earned) return;
   writeCampaignMigrationMarker(
     {
       ...read.marker,
-      repairOf: { ...read.marker.repairOf, earned },
+      repairOf: { ...origin, earned, spent },
     },
     db,
   );
@@ -125,8 +145,9 @@ export function creditRepairPilots(
     origin.version,
   )?.campaignId;
   const prior = previous && readCampaignMigrationMarker(previous, db);
-  const cap =
-    prior && prior.kind === 'ok' ? prior.marker.repairOf?.earned : undefined;
+  const priorOrigin =
+    prior && prior.kind === 'ok' ? prior.marker.repairOf : undefined;
+  const spent = { ...repairSpending(priorOrigin) };
   const credits = db
     .prepare(
       `SELECT pilot_id AS pilotId, credited, pilots.xp, pilots.total_xp_earned AS total
@@ -160,42 +181,52 @@ export function creditRepairPilots(
      LIMIT 1`);
   for (const { pilotId, credited, xp, total } of credits) {
     if (pilotHeldBySoloWorkspace(db, pilotId)) continue;
-    let kept = credited;
-    if (previous) {
-      if (cap) kept = Math.min(credited, cap[pilotId] ?? 0);
-    } else if (source !== 'record') {
+    // A deleted copy may have played on. Only its inherited results
+    // belong to this repair, even when the latest award dropped to zero.
+    const counted = priorOrigin?.earned;
+    const award = counted
+      ? Math.min(credited, counted[pilotId] ?? 0)
+      : credited;
+    const paid = spent[pilotId] ?? 0;
+    let kept = Math.max(paid, award);
+    if (previous ? counted && origin.waiting?.length : source !== 'record') {
       // A pilot hired after the fallback is absent from its roster. Only a
       // battle actually lost here can take credit from an absent pilot.
       if (
         !Object.hasOwn(roster, pilotId) &&
-        !lostBattle.get(pilotId, origin.campaignId, lost)
+        (previous || !lostBattle.get(pilotId, origin.campaignId, lost))
       )
         continue;
-      // The vault keeps purchased skills. Only experience actually taken
-      // back may be paid again when a pending battle is recounted.
-      const retained = Math.min(credited, roster[pilotId] ?? 0);
+      const retained = Math.max(paid, roster[pilotId] ?? 0);
       const reclaimed = reclaimablePilotXp(
         xp,
         total,
-        credited,
+        award,
         retained,
         pilotsAtSave.get(pilotId),
       );
       if (reclaimed > 0) debit.run(reclaimed, reclaimed, pilotId);
-      // The pilot receipt can also arrive before the battle record or
-      // campaign save. Carry paid credit across that interruption, without
-      // holding back the next battle when the credited result was lost.
+      // A receipt can precede both the battle record and the campaign
+      // save. Keep it for a waiting result, never for a lost battle.
       const inherited =
+        previous ||
         loss?.recountedBattleIds.length ||
         (origin.waiting?.length && !loss?.battleIds.length);
-      kept = inherited ? credited - reclaimed : retained;
+      kept = inherited
+        ? Math.max(paid, award - reclaimed)
+        : Math.min(award, retained);
+      // A purchase may have been made just before deletion. This award
+      // was already confirmed by a recount on the previous copy.
+      if (counted && kept > retained) spent[pilotId] = kept;
     }
     if (Object.hasOwn(roster, pilotId)) {
       carry.run(pilotId, body.id, kept);
       if (kept > (roster[pilotId] ?? 0)) prepaid.set(pilotId, kept);
     }
   }
-  return prepaid.size
-    ? { ...origin, prepaid: Object.fromEntries(prepaid) }
-    : origin;
+  return {
+    ...origin,
+    ...(Object.keys(spent).length && { spent }),
+    ...(prepaid.size && { prepaid: Object.fromEntries(prepaid) }),
+  };
 }

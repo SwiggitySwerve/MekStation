@@ -25,6 +25,7 @@ import {
 import {
   reclaimablePilotXp,
   recordRepairRecount,
+  repairSpending,
 } from './campaignRepairPilots';
 import { deleteCampaignUnitConstructions } from './CampaignUnitConstructionStore';
 import { findSoloWorkspace } from './SoloWorkspaceStore';
@@ -289,7 +290,8 @@ export function battlesCountedSince(
   db: Database.Database,
   campaignId: string,
   version: number,
-  verify: (save: ICampaignBattleSave) => ((id: string) => boolean) | null,
+  recorded: ReadonlySet<string>,
+  accepts: (save: ICampaignBattleSave) => boolean,
 ): readonly string[] | null {
   const rows = db
     .prepare(
@@ -297,25 +299,45 @@ export function battlesCountedSince(
         WHERE campaign_id = ? AND version >= ? ORDER BY version`,
     )
     .iterate(campaignId, version) as IterableIterator<IKeptBattleRow>;
-  const counted: string[] = [];
+  const counted = new Set<string>();
+  let indexOnly = false;
+  let retained = 0;
+  let oldest: number | undefined;
   for (const row of rows) {
-    const { ids, save, restorable } = readKeptBattle(campaignId, row);
-    const confirmed = save && !restorable ? verify(save) : null;
-    if (!save || !confirmed) {
+    oldest ??= row.version;
+    retained++;
+    const { ids, save } = readKeptBattle(campaignId, row);
+    // Damage to the roster or the deltas can prevent replay without
+    // destroying the identity shared by the result and its report.
+    const outcomes = save?.outcomes.every(
+      (result) =>
+        typeof result?.matchId === 'string' &&
+        result.matchId.length > 0 &&
+        result.report?.matchId === result.matchId,
+    )
+      ? save.outcomes.map(({ matchId }) => matchId)
+      : null;
+    if (!outcomes) {
       if (!ids) return null;
-      counted.push(...ids);
+      for (const id of ids) {
+        if (!recorded.has(id) || counted.has(id)) indexOnly = true;
+        counted.add(id);
+      }
       continue;
     }
-    const outcomes = save.outcomes.map(({ matchId }) => matchId);
     if (!ids) {
-      counted.push(...outcomes);
+      if (!outcomes.every((id) => recorded.has(id)) && !(save && accepts(save)))
+        return null;
+      for (const id of outcomes) counted.add(id);
       continue;
     }
     // Keep the agreed IDs and corroborated differences. At least one
     // list must be fully accounted for before we offer the older save.
     const supported = new Set(
       [...outcomes, ...ids].filter(
-        (id) => (ids.includes(id) && outcomes.includes(id)) || confirmed(id),
+        (id) =>
+          (ids.includes(id) && outcomes.includes(id)) ||
+          (!counted.has(id) && recorded.has(id)),
       ),
     );
     if (
@@ -323,9 +345,17 @@ export function battlesCountedSince(
       !ids.every((id) => supported.has(id))
     )
       return null;
-    counted.push(...supported);
+    for (const id of supported) counted.add(id);
   }
-  return counted;
+  const missing = [...recorded].filter((id) => !counted.has(id));
+  // A standalone index and a different unmatched record might describe
+  // the same lost save. Neither a count nor their order can settle it.
+  if (indexOnly && missing.length) return null;
+  // An older backup can predate the entire rolling window. Only actual
+  // campaign records can identify battles whose saves have expired.
+  return retained === KEPT_SAVES && oldest !== version
+    ? [...missing, ...counted]
+    : [...counted];
 }
 
 /** Drops the saves from `version` on: the campaign they belong to is gone. */
@@ -412,6 +442,7 @@ export function restorePilots(
         .map(({ matchId }) => matchId),
     );
   const spent = (row: Row) => Number(row.total_xp_earned) - Number(row.xp);
+  const purchases = repairSpending(origin);
   const newlyPaid: Record<string, number> = {};
   const kept = new Map(pilots.map((save) => [String(save.pilot.id), save]));
   for (const pilotId of new Set([...kept.keys(), ...rosterNow])) {
@@ -425,7 +456,7 @@ export function restorePilots(
     // A repaired roster can lag a paid receipt until the first recount.
     // Correcting that result must not return the price of a pilot's training.
     const inherited = origin?.prepaid?.[pilotId] ?? 0;
-    const prepaid = Math.min(inherited, origin?.earned?.[pilotId] ?? Infinity);
+    const prepaid = origin?.earned ? (purchases[pilotId] ?? 0) : inherited;
     const earnedThen = Math.max(
       recountPending ? prepaid : 0,
       Math.min(saved?.credited ?? onRoster, onRoster),
@@ -456,7 +487,7 @@ export function restorePilots(
     // Recount only credit we actually reversed. A vault purchase made after
     // the first repair must survive the next correction of this match too.
     const carried = Math.max(0, (counted ?? 0) - paid - gained);
-    if (recountPending && carried > 0 && earnedThen + carried > inherited)
+    if (recountPending && carried > 0 && earnedThen + carried > prepaid)
       newlyPaid[pilotId] = earnedThen + carried;
     const next: Row = {
       ...pilot,
@@ -489,7 +520,7 @@ export function restorePilots(
     writeCampaignMigrationMarker(
       {
         ...marker.marker,
-        repairOf: { ...origin, prepaid: { ...origin.prepaid, ...newlyPaid } },
+        repairOf: { ...origin, spent: { ...purchases, ...newlyPaid } },
       },
       db,
     );
