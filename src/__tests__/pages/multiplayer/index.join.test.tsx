@@ -77,3 +77,14 @@ it.each([false, true])(
     ]);
   },
 );
+
+it('keeps one primary action when the home address reveals Ask to Join', () => {
+  const { container } = renderHub();
+  fireEvent.change(screen.getByLabelText('Address'), {
+    target: { value: '192.168.1.20' },
+  });
+  expect(screen.getByRole('button', { name: 'Ask to Join' })).toBeEnabled();
+  expect([...container.querySelectorAll('button.bg-accent')]).toEqual([
+    screen.getByRole('button', { name: 'Join Match' }),
+  ]);
+});

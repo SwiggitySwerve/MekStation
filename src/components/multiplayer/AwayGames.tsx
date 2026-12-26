@@ -538,11 +538,7 @@ export function AwayGames({
                 <Button
                   type="button"
                   fullWidth
-                  variant={
-                    secondary || hasReturn || form.code || mismatch
-                      ? 'secondary'
-                      : 'primary'
-                  }
+                  variant="secondary"
                   disabled={busy}
                   aria-describedby={
                     formError ? 'home-error home-source' : 'home-source'
