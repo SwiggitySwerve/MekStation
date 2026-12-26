@@ -90,6 +90,8 @@ it.each<[GameSide, string, string | null]>([
   expect(screen.queryByTestId('result-proposal-agree') !== null).toBe(
     side === Opponent,
   );
+  if (side === Opponent)
+    expect(screen.getByRole('button', { name: 'Decline' })).toBeEnabled();
   fireEvent.click(screen.getByTestId(button));
   expect(onAnswer).toHaveBeenCalledWith(answer);
 });

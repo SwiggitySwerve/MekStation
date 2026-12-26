@@ -94,7 +94,9 @@ export function networkedResultControls({
         authority="claim"
         enabled={enabled}
         offers={(winner) =>
-          !concedeRefusal || winner === side || winner === 'draw'
+          (!session.config.fogOfWar && !concedeRefusal) ||
+          winner === side ||
+          winner === 'draw'
         }
         onDeclare={answerAs(side)}
       />
@@ -107,6 +109,6 @@ export function networkedResultControls({
         onAnswer={answerAs(answerer)}
       />
     ),
-    ruling,
+    ruling: rivalAnswers || session.config.fogOfWar ? null : ruling,
   };
 }

@@ -21,11 +21,14 @@ import type { IUnitPick } from '@/types/multiplayer/UnitPick';
 
 import { rulesFingerprint } from '@/constants/appVersion';
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
+import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
+import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { setHomeDoor, type IHomeDoor } from '@/lib/server/homeDoorRegistry';
 import matchLogsRoute from '@/pages/api/matches';
 import exportRoute from '@/pages/api/matches/[id]/export';
 import headRoute from '@/pages/api/matches/[id]/head';
 import previewRoute from '@/pages/api/matches/[id]/private-preview';
+import rewindRoute from '@/pages/api/matches/[id]/rewind-commit';
 import timelineRoute from '@/pages/api/matches/[id]/timeline';
 import closedRecordsRoute from '@/pages/api/multiplayer/closed-records';
 import historyRoute from '@/pages/api/multiplayer/history';
@@ -55,7 +58,8 @@ import {
   _setDefaultMatchStoreForTests,
   getDefaultMatchStore,
 } from '../getDefaultMatchStore';
-import { rewindHostRefusal } from '../history/CombatRewindBoundary';
+import { matchStreamRef } from '../history/GmCombatRewindPreview';
+import { matchRoles } from '../lobby/matchRoles';
 import {
   _resetMatchHostRegistry,
   bootstrapMultiplayerServer,
@@ -142,6 +146,8 @@ function _resetMatchHostRegistryKeepingMatches(): void {
 
 beforeEach(() => {
   directory = mkdtempSync(path.join(tmpdir(), 'sealed-picks-'));
+  resetSQLiteService();
+  getSQLiteService({ path: path.join(directory, 'app.db') }).initialize();
   _resetRateLimitBucketsForTests();
   // The unit catalog is fetched; serve it from the repository.
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
@@ -162,6 +168,7 @@ beforeEach(() => {
 afterEach(() => {
   _resetMatchHostRegistry();
   _resetDefaultMatchStore();
+  resetSQLiteService();
   jest.restoreAllMocks();
   rmSync(directory, { recursive: true, force: true });
 });
@@ -333,7 +340,23 @@ const READ_ROUTES: Readonly<Record<string, NextApiHandler>> = {
 async function everythingReadBy(playerId: string): Promise<string> {
   const answers: string[] = [];
   for (const [name, route] of Object.entries(READ_ROUTES)) {
-    const { status, text } = await ask(route, playerId);
+    const { status, text } = await ask(route, playerId, {
+      query: {
+        id: matchId,
+        roomCode,
+        ...(name === 'export' && { streamType: 'match' }),
+        ...(name === 'preview' && { ref: 'private-draft' }),
+      },
+    });
+    if (name === 'export' || name === 'preview') {
+      if (playerId === STRANGER) expect(status).toBe(403);
+      else {
+        expect(status).toBe(500);
+        expect(JSON.parse(text)).toEqual({
+          error: 'fog-projection-unavailable',
+        });
+      }
+    }
     answers.push(`${name} ${status} ${text}`);
   }
   const { text } = await ask(lobbiesRoute, playerId, {
@@ -468,12 +491,6 @@ const headOfPage = (device: Device) =>
   headOf(device.sent.map((text) => JSON.parse(text) as unknown));
 
 describe('a slow connection at the launch', () => {
-  beforeEach(() => {
-    resetSQLiteService();
-    getSQLiteService({ path: path.join(directory, 'app.db') }).initialize();
-  });
-  afterEach(resetSQLiteService);
-
   /** What a page holds is what one opened now is sent, in the same order. */
   async function expectWhole(device: Device, playerId: string) {
     const fresh = heldBy(await connect(playerId));
@@ -505,6 +522,8 @@ describe('a slow connection at the launch', () => {
     expect(heldBy(guest).size).toBe(opening);
 
     guest.bufferedAmount = 0;
+    // Receipts can also be counted on the host's computer.
+    socketLog.log.mockClear();
     // The page confirms what it holds.
     guest.emit(
       'message',
@@ -521,6 +540,7 @@ describe('a slow connection at the launch', () => {
       () => guest.messages('LobbyUpdated').at(-1)?.status === 'active',
     );
     expect(guest.sent.join('\n')).not.toMatch(HOSTS_CHOICE);
+    expect(socketLog.log.mock.calls.join('\n')).not.toContain('DeliveryAck');
     await expectWhole(guest, GUEST);
     await expectWhole(host, HOST);
   });
@@ -897,14 +917,18 @@ describe('who does what, as the lobby says it', () => {
       if (!leaves) await ready(host, HOST, 'alpha-1');
       await ready(guest, GUEST, 'bravo-1');
       expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
-      const meta = await getDefaultMatchStore().getMatchMeta(matchId);
+      const db = getSQLiteService().getDatabase();
+      const branches = new SQLiteEventHistoryBranchStore(db);
+      const stream = matchStreamRef(matchId);
+      const targetRevision = readEffectiveStreamHead(
+        db,
+        branches,
+        stream,
+      ).revision;
       const players = [
         [host, HOST],
         [guest, GUEST],
       ] as const;
-      expect(
-        players.flatMap(([, id]) => (rewindHostRefusal(meta, id) ? [] : [id])),
-      ).toEqual(ids(said?.goesBack));
       const revealed: string[] = [];
       for (const [device, id] of players) {
         const refusal = await send(
@@ -921,8 +945,106 @@ describe('who does what, as the lobby says it', () => {
         if (refusal === undefined) revealed.push(id);
       }
       expect(revealed).toEqual(ids(said?.reveals));
+      if (!revealed.length)
+        expect(
+          await send(guest, GUEST, { kind: 'AdvancePhase' }, headOfPage(guest)),
+        ).toBeUndefined();
+      const head = readEffectiveStreamHead(db, branches, stream);
+      expect(head.revision).toBeGreaterThan(targetRevision);
+      const bodyToCommit = {
+        targetRevision,
+        expectedBranchId: head.branchId,
+        expectedRevision: head.revision,
+        expectedDigest: head.digest,
+        expectedGeneration:
+          branches.readEffectiveHead(stream)!.effectiveGeneration,
+      };
+      for (const id of [GUEST, HOST]) {
+        const { text } = await ask(rewindRoute, id, {
+          method: 'POST',
+          body: bodyToCommit,
+        });
+        expect(JSON.parse(text)).toMatchObject({
+          kind: ids(said?.goesBack).includes(id) ? 'committed' : 'refused',
+        });
+      }
+      expect(readEffectiveStreamHead(db, branches, stream).revision).toBe(
+        goesBack.length ? targetRevision : head.revision,
+      );
     },
   );
+
+  it.each([true, false])(
+    'requires an answer to a playing host, game master=%s',
+    async (master) => {
+      await createLobby({
+        config: {
+          mapRadius: 8,
+          turnLimit: 20,
+          fogOfWar: true,
+          customObjective: 'Hold the gate.',
+        },
+      });
+      const host = await connect(HOST);
+      const guest = await connect(GUEST);
+      await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+      if (master) {
+        await send(host, HOST, { kind: 'LeaveSeat', slotId: 'alpha-1' });
+        await send(host, HOST, { kind: 'SetAiSlot', slotId: 'alpha-1' });
+      } else {
+        await pick(host, HOST, 'alpha-1', WARHAMMER);
+        await ready(host, HOST, 'alpha-1');
+      }
+      await pick(guest, GUEST, 'bravo-1', GRIFFIN);
+      await ready(guest, GUEST, 'bravo-1');
+      expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+      const ruling = { kind: 'DeclareResult', winner: 'draw' } as const;
+      const result = await send(host, HOST, ruling, headOfPage(host));
+      const running = getMatchHostRegistry().get(matchId)!;
+      if (master) {
+        expect(result).toBeUndefined();
+      } else {
+        expect(result).toBeDefined();
+        expect(
+          await send(
+            host,
+            HOST,
+            { ...ruling, side: 'player', winner: 'opponent' },
+            headOfPage(host),
+          ),
+        ).toBeDefined();
+        const propose = () =>
+          send(host, HOST, { ...ruling, side: 'player' }, headOfPage(host));
+        const answer = (winner: 'draw' | null) =>
+          send(
+            guest,
+            GUEST,
+            { ...ruling, side: 'opponent', winner },
+            headOfPage(guest),
+          );
+        expect(await propose()).toBeUndefined();
+        expect(await running.recordIsClosed()).toBe(true);
+        expect(await answer(null)).toBeUndefined();
+        expect(await running.recordIsClosed()).toBe(true);
+        expect(await propose()).toBeUndefined();
+        expect(await answer('draw')).toBeUndefined();
+      }
+      expect(running.getSessionForTests().currentState.result?.winner).toBe(
+        'draw',
+      );
+    },
+  );
+
+  it('uses the name in the seat before the profile name', async () => {
+    await createLobby();
+    const meta = await getDefaultMatchStore().getMatchMeta(matchId);
+    expect(
+      matchRoles(
+        meta,
+        new Map([[HOST, { playerId: HOST, displayName: 'Profile' }]]),
+      )?.secrets?.computerOf.displayName,
+    ).toBe('Hana');
+  });
 
   it('says where the secrets are, and when nobody else can keep the battle', async () => {
     await createLobby();
@@ -934,9 +1056,9 @@ describe('who does what, as the lobby says it', () => {
     await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
     expect(rolesOf(host)?.secrets).toEqual({
       computerOf: computer,
-      onlyThere: true,
     });
     expect(rolesOf(guest)).toEqual(rolesOf(host));
+    expect(rolesOf(host)?.onlyCopyOn).toEqual(computer);
 
     // The friend has a MekStation of their own.
     setHomeDoor({
@@ -949,12 +1071,14 @@ describe('who does what, as the lobby says it', () => {
       await send(guest, GUEST, { kind: 'LeaveSeat', slotId: 'bravo-1' });
       await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
       expect(rolesOf(host)?.secrets).toEqual({ computerOf: computer });
+      expect(rolesOf(host)?.onlyCopyOn).toBeUndefined();
     } finally {
       setHomeDoor(undefined);
     }
 
     await send(host, HOST, { kind: 'LeaveSeat', slotId: 'alpha-1' });
     expect(rolesOf(guest)?.secrets).toBeUndefined();
+    expect(rolesOf(guest)?.onlyCopyOn).toEqual(computer);
   });
 });
 
@@ -973,7 +1097,18 @@ describe('the log of the hosting computer', () => {
     const guest = await connect(GUEST);
     await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
     await pick(host, HOST, 'alpha-1', WARHAMMER);
-    await pick(guest, GUEST, 'bravo-1', { unitRef: 'custom-gone-design' });
+    const reason = await pick(guest, GUEST, 'bravo-1', {
+      unitRef: 'custom-gone-design',
+    });
+    expect(reason).toContain('Choose another one');
+    expect(logger.warn).toHaveBeenCalledWith('[multiplayer] intent refused');
+    jest
+      .spyOn(getNodeCanonicalUnitService(), 'getIndexEntrySync')
+      .mockImplementationOnce(() => {
+        throw new Error('Private catalog error for Griffin GRF-1N');
+      });
+    expect(await pick(guest, GUEST, 'bravo-1', GRIFFIN)).toBeDefined();
+
     await getDefaultMatchStore().updateMatchMeta(matchId, {
       sealedPicks: [
         { playerId: HOST, unit: WARHAMMER, ownSlotId: 'alpha-1' },
@@ -1000,5 +1135,7 @@ describe('the log of the hosting computer', () => {
     const heard = socketLog.log.mock.calls.join('\n');
     expect(heard).toContain('inbound SessionJoin');
     expect(heard).not.toContain('inbound Intent');
+    expect(heard).not.toContain('intent dispatched');
+    expect(said.join('\n')).not.toContain(reason);
   });
 });

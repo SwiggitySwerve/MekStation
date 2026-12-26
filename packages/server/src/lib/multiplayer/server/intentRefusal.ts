@@ -85,15 +85,17 @@ export const engineRefusal = (error: unknown, config: IGameConfig): string =>
 export function intentRefusalMessage(
   matchId: string,
   code: IErrorCode,
-  diagnostic: string,
+  diagnostic: string | undefined,
   intentId?: string,
 ): IntentRefusal {
-  logger.warn('[multiplayer] intent refused', {
-    matchId,
-    intentId,
-    code,
-    diagnostic,
-  });
+  if (diagnostic === undefined) logger.warn('[multiplayer] intent refused');
+  else
+    logger.warn('[multiplayer] intent refused', {
+      matchId,
+      intentId,
+      code,
+      diagnostic,
+    });
   return {
     kind: 'Error',
     matchId,

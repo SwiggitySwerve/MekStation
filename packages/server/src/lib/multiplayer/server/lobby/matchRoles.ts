@@ -46,10 +46,13 @@ export function matchRoles(
 ): IMatchRoles | undefined {
   if (meta.coopCampaign || meta.coopMission) return undefined;
   const { hostPlayerId } = meta;
-  const host = playerRefs.get(hostPlayerId) ?? {
-    playerId: hostPlayerId,
-    displayName: hostPlayerId,
-  };
+  const host = meta.seats?.find(
+    ({ occupant }) => occupant?.playerId === hostPlayerId,
+  )?.occupant ??
+    playerRefs.get(hostPlayerId) ?? {
+      playerId: hostPlayerId,
+      displayName: hostPlayerId,
+    };
   const started: IMatchMeta = {
     ...meta,
     status: 'active',
@@ -75,13 +78,12 @@ export function matchRoles(
     goesBack,
     ...(meta.config.fogOfWar === true &&
       goesBack.length === 0 && {
-        secrets: {
-          computerOf: host,
-          ...(friends.length > 0 &&
-            !friends.some(({ playerId }) => withMekStation.has(playerId)) && {
-              onlyThere: true as const,
-            }),
-        },
+        secrets: { computerOf: host },
+      }),
+    ...(meta.config.fogOfWar === true &&
+      friends.length > 0 &&
+      !friends.some(({ playerId }) => withMekStation.has(playerId)) && {
+        onlyCopyOn: host,
       }),
   };
 }

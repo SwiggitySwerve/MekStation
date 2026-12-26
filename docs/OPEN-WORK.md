@@ -26,7 +26,7 @@ Only the owner can answer these. Nothing waits for them except the work they nam
 
 ## Playing together
 
-The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-work); the rules behind them are in [Playing together](OWNER-DECISIONS.md#playing-together-25-december-2026). "Missing" and "partly" say how far each one is. Faults that lose or leak data (R17, and the leaks in R12) come first.
+The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-work); the rules behind them are in [Playing together](OWNER-DECISIONS.md#playing-together-25-december-2026). "Missing" and "partly" say how far each one is. Faults that lose or leak data (R17) come first.
 
 ### A smooth evening
 
@@ -41,7 +41,6 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
 
 ### Hidden battles and reveals
 
-- **R12, partly.** With the app as referee, nothing on the host's computer (screens, history, logs, downloads) shows the other side before the end. Left: in a battle with a custom objective a host who plays can still rule the result alone, which ends the battle and opens its record; the decision asks for every player's yes. _Where:_ `DeclareResult` in `packages/server/src/lib/multiplayer/server/ServerMatchHostIntent.ts`.
 - **R13, partly.** Every player notices every reveal, also after a reload.
 - **R14, missing.** With everybody's yes, also the yes of an absent player, the battle goes back to the start of a phase; old moves are marked as taken back, undone enemy moves stay hidden until the end, a warning says that nobody can forget what they saw, and dice are rolled again. After a battle the last phase can be taken back until a campaign has the result.
 - **R15, partly** (only who created the match can lead). A spare person can lead as game master, whoever's computer runs the battle.

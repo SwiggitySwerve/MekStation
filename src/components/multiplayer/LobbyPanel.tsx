@@ -292,6 +292,9 @@ function MatchSummary({ seats, match }: ILobbyUpdated): React.ReactElement {
   const facts = [
     severalUnits ? `${teamSize(seats)} Units` : teamSize(seats),
     `${filled.length} of ${playing.length} Seats Filled`,
+    ...(severalUnits && !match?.roles
+      ? [`Up to ${match?.unitsPerPlayer} Units per Player`]
+      : []),
     ...(match
       ? [`Map Radius ${match.mapRadius} Hexes`, match.goal, ...match.rules]
       : []),
@@ -407,12 +410,15 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
           </SidePanel>
         ))}
       </div>
-      {isHost && match?.hiddenInformation && ownSeats.length > 0 && (
-        <p className="text-text-theme-secondary text-sm">
-          To run the battle as game master, leave your seat. You then see
-          everything and can reveal units to any side.
-        </p>
-      )}
+      {isHost &&
+        match?.hiddenInformation &&
+        (ownSeats.length > 0 || !match.roles) && (
+          <p className="text-text-theme-secondary text-sm">
+            {ownSeats.length > 0
+              ? 'To run the battle as game master, leave your seat. You then see everything and can reveal units to any side.'
+              : 'You have no seat, so you run the battle as game master: you see everything and can reveal units to any side.'}
+          </p>
+        )}
       {unitPicks.dialog}
       <ActionBar
         {...props}

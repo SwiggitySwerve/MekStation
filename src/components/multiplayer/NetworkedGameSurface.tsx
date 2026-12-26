@@ -854,7 +854,9 @@ function NetworkedBattle({
       {canRewind && (
         <NetworkedGmRewindControls rewind={rewind} paused={paused} />
       )}
-      {playsAsHost && !paused && results.ruling}
+      {(playsAsHost || (runsBattle && !crew.leadsMission)) &&
+        !paused &&
+        results.ruling}
       {(playsAsHost || (runsBattle && !completed)) && (
         <NetworkedGmCorrection
           session={mirrorSession}

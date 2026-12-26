@@ -14,7 +14,7 @@ export function MatchRoles({
   match,
 }: Pick<ILobbyUpdated, 'seats' | 'match'>): React.ReactElement | null {
   if (!match?.roles) return null;
-  const { goesBack, reveals, secrets } = match.roles;
+  const { goesBack, reveals, secrets, onlyCopyOn } = match.roles;
   const [leader] = goesBack;
   const [revealer] = reveals;
   const plays = seats.some(
@@ -22,6 +22,21 @@ export function MatchRoles({
       isPlayingSeat(seat) && seat.occupant?.playerId === leader?.playerId,
   );
   const units = match.unitsPerPlayer ?? 1;
+  const commands = new Map<string | null, { name: string; count: number }>();
+  for (const seat of seats.filter(isPlayingSeat)) {
+    if (!seat.occupant && seat.kind !== 'ai') continue;
+    const id = seat.occupant?.playerId ?? null;
+    const current = commands.get(id) ?? {
+      name: seat.occupant ? playerLabel(seat.occupant) : 'Computer',
+      count: 0,
+    };
+    current.count += match.units[seat.slotId]?.length ?? 1;
+    commands.set(id, current);
+  }
+  const counts = Array.from(
+    commands.values(),
+    ({ name, count }) => `${name} ${count} ${count === 1 ? 'Unit' : 'Units'}`,
+  ).join(', ');
   const roles: readonly (readonly [AppIconName, string, string])[] = [
     [
       'star',
@@ -36,7 +51,7 @@ export function MatchRoles({
       'eye',
       'Reveals',
       !match.hiddenInformation
-        ? 'Nothing Is Hidden'
+        ? 'No Hidden Units'
         : revealer
           ? `The Rules and ${playerLabel(revealer)}`
           : 'Only the Rules',
@@ -45,12 +60,13 @@ export function MatchRoles({
     [
       'mech',
       'Commands',
-      units > 1
-        ? `Everyone Their Own, up to ${units} Units`
-        : 'Everyone Their Own Unit',
+      [counts, units > 1 && `Up to ${units} Units per Player`]
+        .filter(Boolean)
+        .join(' · ') || 'No Seats Taken',
     ],
   ];
-  const computer = secrets && `${playerLabel(secrets.computerOf)}’s computer`;
+  const owner = onlyCopyOn ?? secrets?.computerOf;
+  const computer = owner && `${playerLabel(owner)}’s computer`;
   return (
     <div data-testid="match-roles" className="flex flex-col gap-3">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm lg:grid-cols-4">
@@ -66,10 +82,10 @@ export function MatchRoles({
           </div>
         ))}
       </dl>
-      {secrets?.onlyThere ? (
+      {onlyCopyOn ? (
         <Notice tone="warning">
-          The battle and its secrets exist only on {computer}. If it fails, the
-          battle is lost.
+          The battle {secrets ? 'and its secrets exist' : 'exists'} only on{' '}
+          {computer}. If it fails, the battle is lost.
         </Notice>
       ) : (
         secrets && (

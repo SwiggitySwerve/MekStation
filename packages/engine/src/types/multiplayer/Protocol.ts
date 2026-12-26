@@ -1188,13 +1188,9 @@ const MatchRolesSchema = z.object({
   /** Who may take the battle back, and so leads it. Nobody: the app referees. */
   goesBack: z.array(PlayerRefSchema),
   /** Set when the secrets are on the computer of somebody who plays. */
-  secrets: z
-    .object({
-      computerOf: PlayerRefSchema,
-      /** Friends have joined, none of them from a MekStation of their own. */
-      onlyThere: z.literal(true).optional(),
-    })
-    .optional(),
+  secrets: z.object({ computerOf: PlayerRefSchema }).optional(),
+  /** Friends have joined, none of them from a MekStation of their own. */
+  onlyCopyOn: PlayerRefSchema.optional(),
 });
 export type IMatchRoles = z.infer<typeof MatchRolesSchema>;
 

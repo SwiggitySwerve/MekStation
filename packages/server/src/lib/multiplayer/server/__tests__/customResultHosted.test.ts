@@ -151,6 +151,27 @@ describe('who may say it', () => {
     expect(await battle.store.getEvents(battle.host.matchId)).toEqual(before);
   });
 
+  it('does not accept an answer from an absent player', async () => {
+    await open({ teams: true });
+    expect(refusals(await say('host', 'player', 'draw'))).toEqual([]);
+    await battle.drop('guest');
+    expect(refusals(await say('guest', 'opponent', 'draw'))).toHaveLength(1);
+    expect(await battle.ended()).toBe(false);
+  });
+
+  it('takes one present opponent’s agreement even with a teammate', async () => {
+    await open({ teams: true });
+    expect(refusals(await say('host', 'player', 'player'))).toEqual([]);
+    expect(refusals(await say('guest', 'opponent', 'player'))).toEqual([]);
+    expect(battle.state.result).toMatchObject({ winner: 'player' });
+  });
+
+  it('does not let a playing host bypass the other player', async () => {
+    await open({ versus: true });
+    expect(refusals(await say('host', undefined, 'player'))).toHaveLength(1);
+    expect(await battle.ended()).toBe(false);
+  });
+
   it('refuses a battle without the objective', async () => {
     await open({ versus: true }, false);
     expect(refusals(await say('host', undefined, 'player'))).toHaveLength(1);
@@ -158,7 +179,11 @@ describe('who may say it', () => {
   });
 
   it.each<[string, ICrewOptions, string]>([
-    ['the host of a match', { versus: true }, 'host'],
+    [
+      'the host against the computer',
+      { versus: true, aiGuest: true, neverJoined: ['guest'] },
+      'host',
+    ],
     ['a game master who commands nothing', { separateGm: true }, 'gm'],
   ])('lets %s rule', async (_case, options, by) => {
     await open(options);

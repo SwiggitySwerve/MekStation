@@ -131,7 +131,7 @@ test('two players command two units each against a smaller side', async ({
     const launch = dana.getByRole('button', { name: 'Launch match' });
     await expect(launch).toBeEnabled({ timeout: 15_000 });
     await expect(bea.getByTestId('match-roles')).toContainText(
-      'Everyone Their Own, up to 2 Units',
+      'Up to 2 Units per Player',
     );
     await pictures(info, dana, 'lobby-ready');
     await launch.click();

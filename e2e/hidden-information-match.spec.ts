@@ -411,6 +411,9 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
       const roles = page.getByTestId('match-roles');
       await expect(roles).toContainText('Game Master as Game Master');
       await expect(roles).toContainText('The Rules and Game Master');
+      await expect(roles).toContainText(
+        'The battle exists only on Game Master’s computer.',
+      );
       await expect(roles).not.toContainText('secrets');
     }
     await chooseUnit(master.page, 'Alpha 1', 'Warhammer WHM-6R');
@@ -890,6 +893,63 @@ test('a host who only watches an open battle goes back, and everybody is told', 
     for (const page of [again.first, again.winner]) await walkForward(page);
   } finally {
     await Promise.all(seats.map(({ page }) => page.context().close()));
+    if (identities.length > 0)
+      await request.delete('/api/e2e/vault-identity', {
+        headers: HEADERS,
+        data: { ids: identities },
+      });
+  }
+});
+
+test('a playing host proposes a result and the other side can decline or agree', async ({
+  browser,
+  request,
+}, info) => {
+  const host = await openSeat(browser);
+  const guest = await openSeat(browser);
+  const identities: string[] = [];
+  try {
+    identities.push(await identity(request, 'Proposing Host'));
+    const roomCode = await hostMatch(host.page, 'Proposing Host', async () => {
+      await host.page.locator('#cm-objective').selectOption('custom');
+      await host.page
+        .getByLabel('Objective Description')
+        .fill('Hold the gate.');
+    });
+    identities.push(await identity(request, 'Answering Guest'));
+    await joinMatch(guest.page, roomCode);
+    await chooseUnit(host.page, 'Alpha 1', 'Warhammer WHM-6R');
+    await chooseUnit(guest.page, 'Bravo 1', 'BattleMaster BLR-1G');
+    await ready(host.page, 'alpha-1');
+    await ready(guest.page, 'bravo-1');
+    await host.page.getByRole('button', { name: 'Launch match' }).click();
+    await expect(unit(host.page, MINE)).toBeVisible({ timeout: 30000 });
+    await openBattleDetails(host.page, 'Match Details');
+    await expect(host.page.getByTestId('ruling')).toHaveCount(0);
+    const propose = async () => {
+      const control = host.page.getByTestId('declare-result');
+      if ((await control.getAttribute('open')) === null)
+        await control.locator('summary').click();
+      await host.page.getByTestId('declare-result-player').click();
+      await host.page.getByTestId('declare-result-player-confirm').click();
+      await expect(guest.page.getByTestId('result-proposal')).toContainText(
+        'the enemy won',
+      );
+    };
+    await propose();
+    await pictures(info, guest.page, 'answer-result');
+    await guest.page
+      .getByRole('button', { name: 'Decline', exact: true })
+      .click();
+    await expect(host.page.getByTestId('result-proposal')).toHaveCount(0);
+    expect(told(host)).not.toMatch(/battlemaster/i);
+    await propose();
+    await guest.page
+      .getByRole('button', { name: 'Agree', exact: true })
+      .click();
+    await expect.poll(() => battle(host)).toMatch(/"record":/);
+  } finally {
+    await Promise.all([host, guest].map(({ page }) => page.context().close()));
     if (identities.length > 0)
       await request.delete('/api/e2e/vault-identity', {
         headers: HEADERS,

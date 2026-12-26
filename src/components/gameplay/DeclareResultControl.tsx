@@ -113,7 +113,7 @@ export interface IResultProposalNoticeProps {
   readonly onAnswer: (winner: VictoryWinner | null) => void;
 }
 
-/** The claimed result: Agree and Refuse for the other side, Withdraw for its own. */
+/** The claimed result: Agree and Decline for the other side, Withdraw for its own. */
 export function ResultProposalNotice({
   session,
   side,
@@ -154,7 +154,7 @@ export function ResultProposalNotice({
               disabled={!enabled}
               onClick={() => onAnswer(null)}
             >
-              {own ? 'Withdraw Proposal' : 'Refuse'}
+              {own ? 'Withdraw Proposal' : 'Decline'}
             </Button>
           </div>
         }

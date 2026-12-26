@@ -712,6 +712,8 @@ async function refuseForeignUnitCommand(
   const crewSpeaksForPlayer =
     coopCampaign || (coopMission && callerSides.length === 0);
   const played = crewSpeaksForPlayer ? ['player'] : callerSides;
+  const present = (playerId: string) =>
+    ctx.isConnected(playerId) && !meta.away?.marked.includes(playerId);
   const refuseGivingUp = (side: string) => {
     // Only the host gives up a mission for everyone.
     if (coopMission)
@@ -723,8 +725,7 @@ async function refuseForeignUnitCommand(
       units,
       side,
       verifiedPrincipalId,
-      (playerId) =>
-        ctx.isConnected(playerId) && !meta.away?.marked.includes(playerId),
+      present,
     )
       ? refuse('teammate-still-fights')
       : null;
@@ -734,17 +735,31 @@ async function refuseForeignUnitCommand(
     return refuseGivingUp(intent.side);
   }
   if (intent.kind === 'DeclareResult') {
-    // No side named: the game master's ruling, and the host is the game master.
-    if (intent.side === undefined)
-      return verifiedPrincipalId === meta.hostPlayerId
+    // A custom objective has exactly two sides. A playing host must use
+    // the same recorded proposal and answer as either side's other players.
+    if (intent.side === undefined) {
+      const alone =
+        !meta.config.fogOfWar &&
+        played.length === 1 &&
+        !otherSideCanAnswer(meta, played[0]!);
+      return hostsAsWatcher(meta, verifiedPrincipalId) ||
+        (alone && verifiedPrincipalId === meta.hostPlayerId)
         ? null
         : refuse('not-game-master', 'Only the game master can rule.');
+    }
     if (!played.includes(intent.side)) return refuse('side-not-played');
+    if (!present(verifiedPrincipalId)) return refuse('player-away');
     const { winner } = intent;
     if (winner === null) return null;
-    // Naming the enemy is giving up.
-    if (winner !== 'draw' && winner !== intent.side)
-      return refuseGivingUp(intent.side);
+    // In a hidden battle a side can accept the enemy's win only in
+    // answer to that claim. Giving up has its own order and checks.
+    if (winner !== 'draw' && winner !== intent.side) {
+      const claim = session.currentState.victoryProposal;
+      if (claim?.by === winner && claim.winner === winner) return null;
+      return meta.config.fogOfWar
+        ? refuse('no-matching-claim')
+        : refuseGivingUp(intent.side);
+    }
     return otherSideCanAnswer(meta, intent.side)
       ? null
       : refuse(
@@ -826,6 +841,8 @@ async function rejectSpectatorIntent(
     mayRule =
       (envelope.intent.kind === 'RevealUnit' ||
         envelope.intent.kind === 'GmCorrection' ||
+        (envelope.intent.kind === 'DeclareResult' &&
+          envelope.intent.side === undefined) ||
         isAwayIntent(envelope.intent)) &&
       hostsAsWatcher(meta, envelope.playerId);
   } catch {

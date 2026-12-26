@@ -36,6 +36,7 @@ import { nowIso } from '@/types/multiplayer/Protocol';
 import { oneSideEachRefusal } from '@/utils/gameplay/hiddenInformation';
 import { logger } from '@/utils/logger';
 
+import { recordIsClosed } from './fogMatchAdmission';
 import {
   disconnectedSlots,
   LAUNCH_WAITS_FOR_DISCONNECTED,
@@ -240,6 +241,7 @@ export async function handleLobbyIntent(
   const out: IServerMessage[] = [];
   const meta = await ctx.store.getMatchMeta(ctx.matchId);
   const intent = envelope.intent;
+  const closed = recordIsClosed(meta);
 
   const reject = (
     code: 'AUTH_REJECTED' | 'INVALID_INTENT' | 'STORE_FAILURE',
@@ -248,7 +250,12 @@ export async function handleLobbyIntent(
     shown?: string,
   ): readonly IServerMessage[] => {
     const err = {
-      ...intentRefusalMessage(ctx.matchId, code, reason, envelope.intentId),
+      ...intentRefusalMessage(
+        ctx.matchId,
+        code,
+        closed ? undefined : reason,
+        envelope.intentId,
+      ),
       ...(shown === undefined ? {} : { reason: shown }),
     };
     ctx.sendRefusal(err);
@@ -321,7 +328,7 @@ export async function handleLobbyIntent(
         battle = await ctx.prepareBattle(meta);
       }
     } catch (e) {
-      if (!(e instanceof LobbyStateError))
+      if (!closed && !(e instanceof LobbyStateError))
         logger.error(
           `[ServerMatchHost ${ctx.matchId}] ${intent.kind} failed`,
           e,
@@ -377,10 +384,11 @@ export async function handleLobbyIntent(
     // completed under a LaunchMatch). That is a refused intent, not a store
     // fault, so it carries the intent code and is logged, never swallowed.
     if (e instanceof InvalidMatchStatusTransitionError) {
-      logger.warn(
-        `[ServerMatchHost ${ctx.matchId}] lobby intent ${intent.kind} refused: match status changed concurrently`,
-        { from: e.from, to: e.to },
-      );
+      if (!closed)
+        logger.warn(
+          `[ServerMatchHost ${ctx.matchId}] lobby intent ${intent.kind} refused: match status changed concurrently`,
+          { from: e.from, to: e.to },
+        );
       return refuse(e);
     }
     return reject(
@@ -390,7 +398,7 @@ export async function handleLobbyIntent(
   }
 
   if (attempt.refusal !== null) {
-    if (attempt.derivations > 1) {
+    if (!closed && attempt.derivations > 1) {
       // Only a concurrent change can make the second look differ from the
       // first, so a refusal here is a lost race worth a trace.
       logger.warn(

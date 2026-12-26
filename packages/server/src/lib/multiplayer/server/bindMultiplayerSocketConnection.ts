@@ -278,8 +278,8 @@ async function handleInbound({
   }
 
   const envelope = parsedEnvelope.data;
-  // Not the orders: a host who plays could count the other side's.
-  if (envelope.kind !== 'Intent')
+  // A playing host could count private orders or their delivery receipts.
+  if (envelope.kind !== 'Intent' && envelope.kind !== 'DeliveryAck')
     logger.log(`[mp-socket] inbound ${envelope.kind} matchId=${matchId}`);
   if (envelope.matchId !== matchId) {
     closeWithTypedError({
@@ -392,11 +392,10 @@ async function dispatchEnvelope({
       );
       // The hosting player can read this log, so in a battle with hidden
       // information it does not say what the other side does.
-      logger.log(
-        `[mp-socket] intent dispatched matchId=${matchId} playerId=${verifiedPlayerId}${
-          (await host.recordIsClosed()) ? '' : ` intent=${envelope.intent.kind}`
-        }`,
-      );
+      if (!(await host.recordIsClosed()))
+        logger.log(
+          `[mp-socket] intent dispatched matchId=${matchId} playerId=${verifiedPlayerId} intent=${envelope.intent.kind}`,
+        );
       return;
   }
 }

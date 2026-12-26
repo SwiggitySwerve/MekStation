@@ -345,7 +345,9 @@ describe('bindMultiplayerSocketConnection', () => {
     await flushAsyncHandlers();
 
     const lines = log.mock.calls.join('\n');
-    expect(lines).toContain('intent dispatched matchId=match-live');
+    expect(lines.includes('intent dispatched matchId=match-live')).toBe(
+      !hidden,
+    );
     expect(lines.includes('AdvancePhase')).toBe(!hidden);
   });
 

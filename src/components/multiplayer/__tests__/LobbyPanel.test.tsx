@@ -95,7 +95,11 @@ describe('a match with hidden information', () => {
   });
 
   it('tells a host without a seat that they run the battle', () => {
-    renderLobby('host', ready, hidden);
+    renderLobby('host', ready, { ...hidden, unitsPerPlayer: 2 });
+    expect(screen.getByText(/Up to 2 Units per Player/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/can reveal units to any side/),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/leave your seat/)).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(
       'Everybody is ready. You run the battle as game master.',
@@ -129,11 +133,19 @@ describe('who does what', () => {
       'The App as Referee',
       'Only the Rules',
       'Nobody',
-      'Everyone Their Own Unit',
+      'Hana 1 Unit, Gil 1 Unit',
     ]);
     expect(
       screen.getByText('Secrets are stored on Hana’s computer until the end.'),
     ).toBeInTheDocument();
+  });
+
+  it('counts both seats at a shared computer', () => {
+    renderLobby('host', duel({}, { occupant: hana }), {
+      ...match,
+      roles: { reveals: [], goesBack: [hana] },
+    });
+    expect(said()[3]).toBe('Hana 2 Units');
   });
 
   it('names the game master', () => {
@@ -141,13 +153,14 @@ describe('who does what', () => {
     renderLobby('guest', seatless, {
       ...match,
       hiddenInformation: true,
-      roles: { reveals: [hana], goesBack: [hana] },
+      roles: { reveals: [hana], goesBack: [hana], onlyCopyOn: hana },
     });
     expect(said().slice(0, 3)).toEqual([
       'Hana as Game Master',
       'The Rules and Hana',
       'Hana',
     ]);
+    expect(screen.getByText(/battle exists only on Hana/)).toBeInTheDocument();
     expect(screen.queryByText(/computer until/)).not.toBeInTheDocument();
   });
 
@@ -159,9 +172,9 @@ describe('who does what', () => {
     });
     expect(said()).toEqual([
       'Hana',
-      'Nothing Is Hidden',
+      'No Hidden Units',
       'Hana',
-      'Everyone Their Own, up to 2 Units',
+      'Hana 1 Unit, Gil 1 Unit · Up to 2 Units per Player',
     ]);
   });
 
@@ -172,7 +185,8 @@ describe('who does what', () => {
       roles: {
         reveals: [],
         goesBack: [],
-        secrets: { computerOf: hana, onlyThere: true },
+        secrets: { computerOf: hana },
+        onlyCopyOn: hana,
       },
     });
     expect(screen.getByTestId('match-roles')).toHaveTextContent(
