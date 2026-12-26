@@ -354,6 +354,7 @@ export function TabletopLabels({
           token,
           projection.rotationStep,
           miniatures.get(token.unitId)?.parts,
+          scale,
         ),
         marked: isChosenTarget(token, targetUnitId),
       };

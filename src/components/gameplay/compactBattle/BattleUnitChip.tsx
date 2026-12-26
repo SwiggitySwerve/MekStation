@@ -24,7 +24,11 @@ export function BattleUnitChip({
   view,
   panel,
   show,
-}: IBattlePanelControls): React.ReactElement {
+  staying = false,
+}: IBattlePanelControls & {
+  /** The open movement tools offer both ways to stay in the hex. */
+  readonly staying?: boolean;
+}): React.ReactElement {
   const { session, phaseQueueProjection: queue } = view;
   const surface = useBattleSurface();
   const wide = surface?.desktop === true;
@@ -87,13 +91,36 @@ export function BattleUnitChip({
   const cycle = useUnitCycle(allies, known, surface?.focusUnit);
   return (
     <>
-      {viewer && ownSide && (
-        <div data-map-fit-inset className={styles.viewerSide}>
-          <div data-map-label-inset>
-            <ViewerSideLabel id={sideId} side={viewer} name={ownSide} />
+      <div className={styles.captions}>
+        {viewer && ownSide && (
+          <div data-map-fit-inset className={styles.viewerSide}>
+            <div data-map-label-inset>
+              <ViewerSideLabel id={sideId} side={viewer} name={ownSide} />
+            </div>
           </div>
+        )}
+        <div
+          ref={surface?.setMarks}
+          className={styles.marks}
+          data-map-label-inset={ownSide ? 'group' : undefined}
+        >
+          {staying && (
+            <ul
+              aria-label="Hold and Pass"
+              data-testid="stay-key"
+              className={styles.markKey}
+              title="Either way the unit stays in its hex and can still shoot"
+            >
+              <li>
+                <b>Hold</b> Stay Here
+              </li>
+              <li>
+                <b>Pass</b> Skip Moving
+              </li>
+            </ul>
+          )}
         </div>
-      )}
+      </div>
       <div
         data-map-fit-inset="group"
         data-unit-chip={wide ? 'wide' : 'compact'}

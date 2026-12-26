@@ -52,6 +52,9 @@ export interface IBattleSurface extends IBattleShots {
   readonly setAsking?: (asking: boolean) => void;
   readonly ledger?: HTMLElement | null;
   readonly legend?: HTMLElement | null;
+  /** Beside the player's own side: what the marks on the hexes stand for. */
+  readonly marks?: HTMLElement | null;
+  readonly setMarks?: (host: HTMLDivElement | null) => void;
   readonly panel: BattlePanel | null;
   /** A team request sent from Match Details continues on the board. */
   readonly dismissDetails?: (() => void) | undefined;
@@ -89,7 +92,8 @@ export function BattleOutlet({
     | 'actions'
     | 'systems'
     | 'ledger'
-    | 'legend';
+    | 'legend'
+    | 'marks';
   readonly children: React.ReactNode;
 }): React.ReactNode {
   const surface = useBattleSurface();

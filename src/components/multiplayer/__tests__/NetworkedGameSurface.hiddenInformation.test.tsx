@@ -93,13 +93,14 @@ function board(
   session: IGameSession,
   audience: FogAudience,
   send = jest.fn<boolean, [IGameIntent]>(() => true),
+  seats: INetworkedGameSurfaceProps['seats'] = [],
 ) {
   const spectator = audience === 'watcher';
   return (
     <NetworkedGameSurface
       mirrorSession={session}
       mirrorEvents={session.events}
-      seats={[]}
+      seats={seats}
       playerId={spectator ? 'watcher' : 'blue'}
       verifiedLocalSide={spectator ? undefined : audience}
       status="ready"
@@ -167,6 +168,47 @@ describe('the board of a battle with hidden information', () => {
       });
     },
   );
+
+  it('names the one player across from the seat list, also while unseen', () => {
+    const side = GameSide.Player;
+    const waiting = firstWhen(
+      side,
+      ({ currentState: state }) =>
+        state.phase === GamePhase.Movement &&
+        state.fogView?.activeSide === GameSide.Opponent &&
+        state.fogView.activeUnitId === null,
+    );
+    const seat = (
+      name: string,
+      playerId: string,
+      displayName: string,
+      kind: 'human' | 'ai' = 'human',
+    ) => ({
+      slotId: `${name.toLowerCase()}-1`,
+      side: name,
+      seatNumber: 1,
+      occupant: { playerId, displayName },
+      kind,
+      ready: true,
+    });
+    const mine = seat('Alpha', 'blue', 'Cal');
+    const { rerender } = render(
+      board(waiting, side, undefined, [mine, seat('Bravo', 'red', 'Dana')]),
+    );
+    const action = screen.getByTestId('sp-advance-phase-button');
+    expect(action).toHaveAccessibleName('Waiting for Dana');
+    expect(action).toHaveTextContent('Dana’s Turn');
+
+    rerender(
+      board(waiting, side, undefined, [mine, seat('Bravo', 'next', 'Robin')]),
+    );
+    expect(action).toHaveAccessibleName('Waiting for Robin');
+
+    rerender(
+      board(waiting, side, undefined, [mine, seat('Bravo', 'bot', 'X', 'ai')]),
+    );
+    expect(action).toHaveAccessibleName('Waiting for opponent');
+  });
 
   it('waits even after the last visible unit acts while another opponent is unseen', () => {
     const side = GameSide.Opponent;

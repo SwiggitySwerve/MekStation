@@ -172,8 +172,9 @@ async function checkPortraitAllies(page: Page) {
   expect(back.x).toBeCloseTo(pill.x, 0);
   expect(back.y).toBeGreaterThanOrEqual(pill.y + pill.height);
   expect(forward.y).toBeCloseTo(back.y, 0);
-  expect(forward.x - back.x - back.width).toBeGreaterThanOrEqual(0);
-  expect(forward.x - back.x - back.width).toBeLessThanOrEqual(6);
+  // A thumb needs 8px between two controls; 320px has no room for it.
+  const space = page.viewportSize()!.width < 340 ? 0 : 8;
+  expect(forward.x - back.x - back.width).toBeCloseTo(space, 0);
   expect(forward.x + forward.width).toBeLessThan(rotate.x);
   expect(back.y).toBeCloseTo(rotate.y, 0);
   for (const button of [previous, next]) {
@@ -764,11 +765,10 @@ test('phone turn list and unit shortcuts leave the middle of the field clear @ga
   const next = (await page
     .getByRole('button', { name: 'Next ally' })
     .boundingBox())!;
-  expect.soft(next.x + next.width).toBeLessThanOrEqual(248);
+  expect.soft(next.x + next.width).toBeLessThanOrEqual(260);
   expect.soft(name.x).toBeLessThanOrEqual(12);
   expect.soft(name.x + name.width).toBeLessThanOrEqual(previous.x);
-  expect.soft(next.x - previous.x - previous.width).toBeGreaterThanOrEqual(0);
-  expect.soft(next.x - previous.x - previous.width).toBeLessThanOrEqual(6);
+  expect.soft(next.x - previous.x - previous.width).toBeCloseTo(8, 0);
   for (const sibling of [previous, next]) {
     expect
       .soft(name.y + name.height / 2)

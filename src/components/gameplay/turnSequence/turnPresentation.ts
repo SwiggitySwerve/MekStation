@@ -174,6 +174,23 @@ function sidesLeftToAct(state: IGameState): GameSide[] {
   return battleSides(state.units).filter((side) => sides.has(side));
 }
 
+/**
+ * Whether a unit has acted in this phase. A partial roster also shows it by
+ * the side acting now, without telling how many units did.
+ */
+function phaseHasBegun(state: IGameState): boolean {
+  const activeSide = state.fogView?.activeSide;
+  return (
+    (!!activeSide && activeSide !== state.firstMover) ||
+    Object.values(state.units).some(
+      (unit) =>
+        isPhaseActivationEligible(unit, state.phase) &&
+        unit.lockState !== LockState.Pending &&
+        unit.lockState !== LockState.Planning,
+    )
+  );
+}
+
 function alternationCue(
   state: IGameState,
   viewer: GameSide | null,
@@ -220,7 +237,7 @@ export function turnInstruction(
         : `${viewedSide(state.initiativeWinner, viewer, sides)} won initiative and chooses which side acts first.`;
     case GamePhase.Movement:
       return (
-        order +
+        (phaseHasBegun(state) ? '' : order) +
         alternationCue(
           state,
           viewer,
@@ -232,7 +249,7 @@ export function turnInstruction(
       );
     case GamePhase.WeaponAttack:
       return (
-        order +
+        (phaseHasBegun(state) ? '' : order) +
         alternationCue(
           state,
           viewer,

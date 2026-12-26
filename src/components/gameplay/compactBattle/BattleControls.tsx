@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { GamePhase, GameStatus, MovementType } from '@/types/gameplay';
+import { GamePhase, GameStatus } from '@/types/gameplay';
 
 import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 import type { movementDecision } from '../MovementIntentComposer/movementDecision';
@@ -21,15 +21,11 @@ import { BattleTopControls } from './BattleTopControls';
 import { BattleUnitChip } from './BattleUnitChip';
 import styles from './CompactBattle.module.css';
 import { FocusedMovementEffects } from './FocusedMovementEffects';
-import move from './MoveTools.module.css';
 import { battlePanelTrigger } from './useBattlePanels';
 
 export interface IControls extends IBattlePanelControls {
   readonly choosing: boolean;
 }
-
-/** What the walk and run letters on the reachable hexes stand for. */
-const GAIT_KEY = 'W Walk · R Run';
 
 type MovementDecision = ReturnType<typeof movementDecision> | null;
 
@@ -124,8 +120,20 @@ function HostedTurn({ view }: { readonly view: IGameplayLayoutViewProps }) {
   const { activeUnitId: id, activeSide } = view.phaseQueueProjection;
   const commander =
     id && activeSide === view.playerSide && view.commandedBy(id);
-  if (!commander)
-    return <span className={styles.opponentTurn}>Opponent’s Turn</span>;
+  if (!commander) {
+    const opponent = view.serverBattle?.opponentName;
+    return (
+      <span className={styles.opponentTurn}>
+        {opponent ? (
+          <>
+            <span className={styles.playerName}>{opponent}</span>’s Turn
+          </>
+        ) : (
+          'Opponent’s Turn'
+        )}
+      </span>
+    );
+  }
   const allies = view.session.units.filter(
     (unit) =>
       unit.side === view.playerSide && !view.isHiddenFromViewer(unit.id),
@@ -203,12 +211,6 @@ export function BattleControls({
   // The quick movement tools hold their own Pass. Under More and Posture it
   // is one step back. Turning hides the tools.
   const toolsOpen = panel === 'orders' && !surface?.turning;
-  // A phone's button has no room for the third letter on its one line. The
-  // description names it, and so does Movement Key under More.
-  const jumps = view.composerDockContext?.budgetOptions?.some(
-    (b) => b.mode === MovementType.Jump && b.budgetMp > 0,
-  );
-  const gaitKey = jumps ? `${GAIT_KEY} · J Jump` : GAIT_KEY;
   return (
     <div
       className={styles.controls}
@@ -252,7 +254,12 @@ export function BattleControls({
             hidden={choosing || panel === 'log' || panel === 'team'}
             data-map-fit-inset
           />
-          <BattleUnitChip view={view} panel={panel} show={show} />
+          <BattleUnitChip
+            view={view}
+            panel={panel}
+            show={show}
+            staying={startMove && toolsOpen && !!passControl}
+          />
         </div>
         {shots > 0 && (
           <button
@@ -332,13 +339,7 @@ export function BattleControls({
               aria-expanded={
                 panel === 'orders' || (moving && surface?.turning === true)
               }
-              title={
-                startMove
-                  ? `Movement · ${gaitKey}`
-                  : moving
-                    ? 'Movement'
-                    : undefined
-              }
+              title={moving ? 'Movement' : undefined}
             >
               {summaryId && decision?.selected ? (
                 <>
@@ -383,12 +384,6 @@ export function BattleControls({
                       {passControl && !showPass && !toolsOpen
                         ? 'Move or Pass'
                         : 'Move'}
-                      {/* On a phone the key takes the room "or Pass" had. */}
-                      {toolsOpen && !surface?.desktop && (
-                        <small className={move.gaitKey} aria-hidden="true">
-                          {GAIT_KEY}
-                        </small>
-                      )}
                     </span>
                   ) : (
                     hosted && (

@@ -261,3 +261,38 @@ describe('overlay strength', () => {
     });
   });
 });
+
+it('names only the movement letters the battle map shows now', async () => {
+  const marks = document.body.appendChild(document.createElement('div'));
+  const jump: IMovementRangeHex = {
+    hex: { q: 0, r: 1 },
+    mpCost: 1,
+    movementType: MovementType.Jump,
+    reachable: true,
+  };
+  const board = (...movementRange: IMovementRangeHex[]) => (
+    <BattleSurface.Provider value={{ marks } as unknown as IBattleSurface}>
+      <HexMapDisplay
+        radius={2}
+        tokens={[actor]}
+        selectedHex={null}
+        movementRange={movementRange}
+        mpLegend={{ active: 'walk', jumpAvailable: true, keyOnly: true }}
+      />
+    </BattleSurface.Provider>
+  );
+  const words = () =>
+    within(marks)
+      .queryAllByRole('listitem')
+      .map((item) => item.textContent);
+  const { rerender } = render(board(walk));
+  await flush();
+  expect(words()).toEqual(['W Walk']);
+  rerender(board(walk, jump));
+  await flush();
+  expect(words()).toEqual(['W Walk', 'J Jump']);
+  rerender(board());
+  await flush();
+  expect(within(marks).queryByRole('list')).toBeNull();
+  marks.remove();
+});

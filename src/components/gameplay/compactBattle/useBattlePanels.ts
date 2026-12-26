@@ -105,6 +105,7 @@ export function useBattlePanels(
   const [posture, setPosture] = useState<HTMLDivElement | null>(null);
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
   const [legend, setLegend] = useState<HTMLDivElement | null>(null);
+  const [marks, setMarks] = useState<HTMLDivElement | null>(null);
   const [ledger, setLedger] = useState<HTMLDivElement | null>(null);
   const [checks, setChecks] = useState<HTMLDivElement | null>(null);
 
@@ -330,6 +331,8 @@ export function useBattlePanels(
       posture,
       actions,
       legend,
+      marks,
+      setMarks,
       ledger,
       checks,
       setAsking,

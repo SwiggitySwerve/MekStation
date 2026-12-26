@@ -155,13 +155,11 @@ it.each([390, 1440])(
       expect(
         screen.queryByRole('button', { name: 'Pass Activation' }),
       ).toBeNull();
-      expect(within(orders).queryByText('W Walk · R Run')).toBeNull();
       fireEvent.click(orders);
       expect(orders).not.toHaveClass('primaryMove');
       // The quick tools hold their own Pass, so this button only names Move.
       expect(within(orders).getByText('Move')).toBeVisible();
       expect(orders).not.toHaveTextContent('or Pass');
-      expect(within(orders).getByText('W Walk · R Run')).toBeVisible();
       expect(orders).toHaveAccessibleName(/Plot or stay.*Move$/);
       // Turning folds the tools and their Pass away again.
       fireEvent.click(screen.getByTestId('facing-picker-trigger'));
@@ -173,9 +171,15 @@ it.each([390, 1440])(
     } else {
       expect(orders).not.toHaveTextContent('or Pass');
       fireEvent.click(orders);
-      expect(orders).not.toHaveTextContent('W Walk');
     }
-    expect(orders).toHaveAttribute('title', 'Movement · W Walk · R Run');
+    // Both ways to stay are explained while the tools offer them.
+    expect(screen.getByTestId('stay-key')).toHaveTextContent(
+      /Hold Stay Here.*Pass Skip Moving/,
+    );
+    expect(screen.getByTestId('movement-lock-in-btn')).toHaveAttribute(
+      'data-lock-tone',
+      'secondary',
+    );
     expect(
       screen.getByRole('button', {
         name: 'Hold Position (lock in as Stationary)',
@@ -197,22 +201,30 @@ it.each([390, 1440])(
   },
 );
 
-it.each([
-  [3, 'Movement · W Walk · R Run · J Jump'],
-  [0, 'Movement · W Walk · R Run'],
-])('explains the jump letter for a unit with %i jump MP', (jumpMP, key) => {
-  const peer = hosted(reach(GamePhase.Movement));
+it('explains the letters and the lowest + mark that stand on the map', async () => {
+  render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
+  await act(async () => {});
+  const words = within(screen.getByRole('list', { name: 'Map Marks' }))
+    .getAllByRole('listitem')
+    .map((item) => item.textContent);
+  const lowest = Math.min(
+    ...screen
+      .getAllByTestId('movement-band-mark')
+      .map((mark) => Number(mark.dataset.evasion)),
+  );
+  expect(words).toEqual(['W Walk', 'R Run', `+${lowest} Harder to Hit`]);
+  // Hold and Pass are explained only beside their buttons.
+  expect(screen.queryByTestId('stay-key')).toBeNull();
+});
+
+it('explains no mark while the map shows none', async () => {
   render(
     <NetworkedGameSurface
-      {...peer}
-      playerAdapted={peer.playerAdapted.map((unit) => ({ ...unit, jumpMP }))}
+      {...hosted(reach(GamePhase.WeaponAttack, opponentId))}
     />,
   );
-  const orders = screen.getByTestId('compact-orders');
-  expect(orders).toHaveAccessibleDescription(key);
-  fireEvent.click(orders);
-  // The visible line stays short enough for a phone.
-  expect(within(orders).getByText('W Walk · R Run')).toBeVisible();
+  await act(async () => {});
+  expect(screen.queryByTestId('map-mark-key')).toBeNull();
 });
 
 it('announces whose turn it is and keeps the phase action unavailable while waiting', () => {
@@ -229,6 +241,33 @@ it('announces whose turn it is and keeps the phase action unavailable while wait
   );
   fireEvent.click(waiting);
   expect(peer.onSendGameIntent).not.toHaveBeenCalled();
+});
+
+it('names the one player it waits for, and follows a seat move', () => {
+  const seat = (side: string, id: string, displayName: string) => ({
+    slotId: `${side.toLowerCase()}-1`,
+    side,
+    seatNumber: 1,
+    occupant: { playerId: id, displayName },
+    kind: 'human' as const,
+    ready: true,
+  });
+  const peer = hosted(reach(GamePhase.WeaponAttack, opponentId));
+  const board = (rival: string) => (
+    <NetworkedGameSurface
+      {...peer}
+      seats={[seat('Alpha', 'seat', 'Dana'), seat('Bravo', 'pid_2', rival)]}
+    />
+  );
+  const { rerender } = render(board('Cal'));
+  const waiting = () => screen.getByTestId('sp-advance-phase-button');
+  expect(waiting()).toHaveTextContent('Cal’s Turn');
+  expect(waiting()).toHaveAccessibleName('Waiting for Cal');
+  rerender(board('Eve'));
+  expect(waiting()).toHaveTextContent('Eve’s Turn');
+  rerender(board(''));
+  expect(waiting()).toHaveTextContent('Opponent’s Turn');
+  expect(waiting()).toHaveAccessibleName('Waiting for opponent');
 });
 
 it('keeps campaign decisions in the details panel and cancels without giving the AI control', () => {
