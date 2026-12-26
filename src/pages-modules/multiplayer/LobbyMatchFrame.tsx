@@ -191,7 +191,7 @@ export function LobbyMatchHeader({
   return (
     <header
       data-testid="lobby-match-header"
-      className="relative flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm"
+      className="relative flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm"
     >
       {finishedGuest === 'header' && <span>{GUEST_EXIT}</span>}
       {!finishedGuest && (
@@ -209,7 +209,9 @@ export function LobbyMatchHeader({
             aria-describedby={warningId}
             className="text-text-theme-secondary hover:text-text-theme-primary flex min-h-11 cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden"
           >
-            <span>{notice.label}</span>
+            <span>
+              Hosted <span>{notice.label}</span>
+            </span>
             <AppIcon
               name="chevron-down"
               size="inline"

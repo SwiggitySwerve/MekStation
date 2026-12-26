@@ -856,6 +856,9 @@ section.panel[data-battle-panel='orders'] {
 }
 /* The scrolling body reports overflow. Its positioned panel anchors the
    cue in the fixed header, clear of the last row of controls. */
+.battle[data-finished] > .panel[data-battle-panel='details'] > .body {
+  container: invitation / scroll-state;
+}
 @container battle (width < 480px) {
   .panel[data-battle-panel='details']
     > .body:has([data-testid='home-door-control'] details[open]) {
@@ -1794,6 +1797,15 @@ section.panel[data-battle-panel='roster'] {
   }
   .battle[data-finished] .panel [data-weapon-headings] {
     letter-spacing: 0.04em;
+  }
+}
+/* A floating GM sheet on a short phone leaves a column for the two units
+   and starts below the taller result with its wrapped replay action. */
+@container battle (orientation: portrait) and (height < 600px) {
+  .battle[data-finished]
+    > .panel[data-battle-panel='details']:has([data-viewer-role='host-gm']) {
+    width: 15.5rem;
+    --panel-top: 13.5rem;
   }
 }
 /* Fit finished Details between the camera buttons and the centred result. */
