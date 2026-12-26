@@ -75,6 +75,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
   const [nameRevision, setNameRevision] = useState(0);
   const [editingName, setEditingName] = useState(false);
   const [hasResume, setHasResume] = useState(false);
+  const hub = useRef<HTMLDivElement>(null);
   const [hasReturn, setHasReturn] = useState(false);
   // A manual Join or Create may still be waiting when a rename signs us in again.
   const latest = useRef({ revision: 0, auth: tokenState });
@@ -336,13 +337,16 @@ export default function MultiplayerHubPage(): React.ReactElement {
       </h2>
       <AwayGames
         onHasReturn={setHasReturn}
+        // The saved game moves above the local join form. Leave the hub
+        // at its new starting point when the player returns from the game.
+        onJoined={() => hub.current?.scrollIntoView?.({ block: 'start' })}
         secondary={secondary || hasResume}
       />
     </section>
   );
 
   return (
-    <div className="mx-auto max-w-4xl px-4 pt-4 pb-8 md:pt-8">
+    <div ref={hub} className="mx-auto max-w-4xl px-4 pt-4 pb-8 md:pt-8">
       <header className="mb-4">
         <Link
           href="/"

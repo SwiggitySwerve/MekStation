@@ -81,11 +81,13 @@ async function ask<T>(body?: object): Promise<T> {
 }
 
 interface IAwayGamesProps {
+  readonly onJoined?: () => void;
   readonly onHasReturn?: (hasReturn: boolean) => void;
   readonly secondary?: boolean;
 }
 
 export function AwayGames({
+  onJoined,
   onHasReturn,
   secondary,
 }: IAwayGamesProps): React.ReactElement {
@@ -374,6 +376,7 @@ export function AwayGames({
               setForm({ address: form.address, name: form.name, code: '' });
               setEntry(null);
               await openGame(game.matchId);
+              onJoined?.();
             });
           }}
         >

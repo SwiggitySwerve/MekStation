@@ -39,11 +39,16 @@ import {
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { protectIdentity } from '@/stores/__tests__/identity.test-helpers';
 import { useIdentityStore } from '@/stores/useIdentityStore';
-import { GameSide, GameStatus } from '@/types/gameplay/GameSessionInterfaces';
+import {
+  GamePhase,
+  GameSide,
+  GameStatus,
+} from '@/types/gameplay/GameSessionInterfaces';
 import {
   decodeTokenFromWire,
   encodeTokenForWire,
 } from '@/types/multiplayer/Player';
+import { createGameEndedEvent } from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
   createGameSession,
@@ -182,7 +187,7 @@ function lobbyState(status: 'lobby' | 'active'): ILobbyUpdated {
   };
 }
 
-function buildMirror() {
+function buildMirror(sequencedTurns = false) {
   let session = createGameSession(
     {
       mapRadius: 6,
@@ -210,11 +215,13 @@ function buildMirror() {
         piloting: 5,
       },
     ],
-    { id: 'match-1', createdAt: '2026-05-19T00:00:00.000Z' },
+    { sequencedTurns, id: 'match-1', createdAt: '2026-05-19T00:00:00.000Z' },
   );
   session = startGame(session, GameSide.Player);
-  session = rollInitiative(session, GameSide.Player);
-  session = advancePhase(session);
+  if (!sequencedTurns) {
+    session = rollInitiative(session, GameSide.Player);
+    session = advancePhase(session);
+  }
   return {
     mirror: buildMirrorSession(session.events),
     events: session.events,
@@ -1279,6 +1286,47 @@ describe('a friend returning at the home door', () => {
       expect(readMultiplayerToken('OTHER')).toBeNull();
     },
   );
+
+  it('shows the guest exit once, by the battle result even with the menu closed', async () => {
+    const active = baseSession('active');
+    const game = buildMirror(true);
+    const events = [
+      ...game.events,
+      createGameEndedEvent(
+        game.mirror!.id,
+        game.events.at(-1)!.sequence + 1,
+        1,
+        GamePhase.Initiative,
+        GameSide.Player,
+        'concede',
+      ),
+    ];
+    mockSession = {
+      ...active,
+      mirrorSession: buildMirrorSession(events),
+      mirrorEvents: events,
+    };
+    const { rerender } = render(<LobbyPage />);
+    const result = await screen.findByTestId('match-result');
+    expect(within(result).getByText('You can close this tab.')).toBeVisible();
+    expect(within(result).queryByRole('link')).toBeNull();
+    fireEvent.click(screen.getByTestId('compact-menu'));
+    fireEvent.click(screen.getByRole('button', { name: 'Match Details' }));
+    const menu = screen.getByTestId('networked-surface-side');
+    expect(within(menu).queryByText('You can close this tab.')).toBeNull();
+    expect(
+      within(menu).queryByRole('link', { name: 'Back to Multiplayer' }),
+    ).toBeNull();
+    mockSession = {
+      ...mockSession,
+      status: 'closed',
+      closedInfo: { reason: 'Match closed' },
+    };
+    rerender(<LobbyPage />);
+    expect(screen.getByTestId('match-result')).toContainElement(
+      screen.getByText('You can close this tab.'),
+    );
+  });
 
   it('lets a guest close the finished game without a link back to the same board', async () => {
     const active = baseSession('active');

@@ -610,6 +610,12 @@ export default function LobbyPage(): React.ReactElement {
   // keeps the narrow lobby column and the application navigation.
   if (hasLaunched(session.lobbyState)) {
     const placement = completed ? 'board' : homeNetworkPlacement(session);
+    const state = session.mirrorSession?.currentState;
+    // A legacy board or an incomplete mirror may have no result card.
+    const exitLocation =
+      state?.result && (state.sequencedTurns || session.status === 'closed')
+        ? 'result'
+        : 'header';
     const homeDoor = (
       <HomeDoorControl
         matchId={resolution.matchId}
@@ -628,7 +634,7 @@ export default function LobbyPage(): React.ReactElement {
           roomHeader={
             <>
               <LobbyMatchHeader
-                finishedGuest={atDoor && completed}
+                finishedGuest={atDoor && completed ? exitLocation : undefined}
                 roomCode={atDoor || isMatchId(roomCode) ? undefined : roomCode}
               />
               {placement === 'menu' && homeDoor}

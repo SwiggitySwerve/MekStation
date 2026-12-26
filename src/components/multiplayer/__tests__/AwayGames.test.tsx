@@ -62,7 +62,8 @@ function fillAndJoin(): void {
 }
 
 it('joins, opens the game in the browser and lists it', async () => {
-  render(<AwayGames />);
+  const onJoined = jest.fn();
+  render(<AwayGames onJoined={onJoined} />);
   fillAndJoin();
   await waitFor(() =>
     expect(window.open).toHaveBeenCalledWith(URL_OF_GAME, '_blank', 'noopener'),
@@ -74,15 +75,21 @@ it('joins, opens the game in the browser and lists it', async () => {
   expect(
     await screen.findByRole('heading', { name: 'Return as Robin' }),
   ).toBeVisible();
+  expect(onJoined).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Open the Game' }));
+  await waitFor(() => expect(window.open).toHaveBeenCalledTimes(2));
+  expect(onJoined).toHaveBeenCalledTimes(1);
   // The code works for this opening of the door only.
   expect(screen.getByLabelText('Code')).toHaveValue('');
 });
 
 it('shows the reason when the host refuses', async () => {
   refusal = 'That code is not right.';
-  render(<AwayGames />);
+  const onJoined = jest.fn();
+  render(<AwayGames onJoined={onJoined} />);
   fillAndJoin();
   expect(await screen.findByText(refusal)).toBeVisible();
+  expect(onJoined).not.toHaveBeenCalled();
   expect(window.open).not.toHaveBeenCalled();
 });
 
