@@ -132,6 +132,83 @@ describe('points file', () => {
     expect(hardpointTableErrors(merged)).toEqual([]);
   });
 
+  describe('the section of a moved seat', () => {
+    const place = [8, 2, 30] as const;
+    const onto = (section: unknown, more: Partial<ISeatPoint> = {}) =>
+      file(
+        point(place, {
+          moved: why,
+          ...more,
+          section: section as SectionId,
+        }),
+      );
+
+    it('is the one the file states', () => {
+      const merged = mergePoints(table, onto(SectionId.RIGHT_UPPER_ARM));
+      const [got] = merged.hardpoints;
+      expect(got.section).toBe(SectionId.RIGHT_UPPER_ARM);
+      expect(got.moved?.was).toEqual(seat);
+      expect(movedSeats(merged)).toEqual([
+        'probe arm: moved from 4.00, 2.00, 30.00 to 8.00, 2.00, 30.00; from right-forearm to right-upper-arm; dropped barrelFit, saddle; new muzzle',
+      ]);
+      expect(hardpointTableErrors(merged)).toEqual([]);
+    });
+
+    it('stays that of the seat when the file states none', () => {
+      const { section: _, ...bare } = point(place, { moved: why });
+      for (const omitted of [bare, { ...bare, section: undefined }]) {
+        const merged = mergePoints(table, file(omitted));
+        expect(merged).toEqual(
+          mergePoints(table, file(point(place, { moved: why }))),
+        );
+        expect(merged.hardpoints[0].section).toBe(SectionId.RIGHT_FOREARM);
+        expect(movedSeats(merged)[0]).not.toContain('forearm');
+      }
+      const { section: __, ...still } = point([4, 2, 30]);
+      expect(mergePoints(table, file(still)).hardpoints).toEqual([seat]);
+    });
+
+    it('must belong to the location of the seat', () => {
+      for (const section of [
+        SectionId.RIGHT_TORSO,
+        SectionId.RIGHT_SHOULDER,
+        SectionId.LEFT_FOREARM,
+        'right-wing',
+        null,
+      ])
+        expect(() => mergePoints(table, onto(section))).toThrow(
+          `probe seat arm: section ${section} is not one of Right Arm`,
+        );
+    });
+
+    it('must exist on the body', () => {
+      const handless = {
+        ...table,
+        sections: table.sections.filter((s) => s !== SectionId.RIGHT_HAND),
+      };
+      expect(
+        mergePoints(table, onto(SectionId.RIGHT_HAND)).hardpoints[0].section,
+      ).toBe(SectionId.RIGHT_HAND);
+      expect(() => mergePoints(handless, onto(SectionId.RIGHT_HAND))).toThrow(
+        'probe seat arm: section right-hand is not one of Right Arm',
+      );
+    });
+
+    it('cannot change without a move', () => {
+      const still = point([4, 2, 30], { section: SectionId.RIGHT_UPPER_ARM });
+      expect(() => mergePoints(table, file(still))).toThrow(
+        'probe seat arm: section differs from the seat of the body',
+      );
+    });
+
+    it('must be stated by an extra point', () => {
+      const { section: _, ...bare } = extra;
+      expect(() => mergePoints(table, file(bare))).toThrow(
+        'probe seat arm-extra-1: section undefined is not one of Right Arm',
+      );
+    });
+  });
+
   it('gives a bay a face for small launchers without moving it', () => {
     const { barrelFit: _, saddle: __, ...plain } = seat;
     const bay: ISeatHardpoint = {

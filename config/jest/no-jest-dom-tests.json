@@ -3730,6 +3730,7 @@
   "scripts/miniatures/__tests__/galleryWristOptics.test.ts",
   "scripts/miniatures/__tests__/galleryWristRacks.test.ts",
   "scripts/miniatures/__tests__/gunBacks.test.ts",
+  "scripts/miniatures/__tests__/gunChecks.test.ts",
   "scripts/miniatures/__tests__/hangingGuns.test.ts",
   "scripts/miniatures/__tests__/headLossGaps.test.ts",
   "scripts/miniatures/__tests__/meshMemory.test.ts",
