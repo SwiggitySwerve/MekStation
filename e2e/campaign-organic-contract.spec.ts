@@ -195,6 +195,7 @@ async function getCampaignContractSnapshot(
  */
 async function contractWithBattle(
   page: Page,
+  strengthPercent?: number,
 ): Promise<{ campaignId: string; missions: string }> {
   const campaignId = await createCampaignViaWizard(page);
   const missions = `/gameplay/campaigns/${campaignId}/missions`;
@@ -204,7 +205,7 @@ async function contractWithBattle(
   await placeOffers(page);
   await accept.click();
 
-  await offerBattleBesideAlly(page);
+  await offerBattleBesideAlly(page, strengthPercent);
   await saveCampaignInContext(page);
   return { campaignId, missions };
 }
@@ -469,7 +470,8 @@ test.describe('organic campaign contract acceptance', () => {
     'fights beside a unit of the employer that the computer plays',
     { tag: ['@campaign', '@strict'] },
     async ({ page }) => {
-      const { missions } = await contractWithBattle(page);
+      // A lone light enemy can fall to the Griffin before the second round.
+      const { missions } = await contractWithBattle(page, 300);
 
       await page.goto(missions);
       await page.locator('[data-testid^="mission-launch-"]').click();
