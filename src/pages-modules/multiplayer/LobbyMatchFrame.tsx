@@ -17,6 +17,7 @@ import { Button, Input, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { SIGN_IN_EXPIRED, SIGN_IN_REFUSED } from '@/lib/multiplayer/client';
 import { getModeNotice } from '@/lib/multiplayer/modeAvailability';
+import { useIdentitySelector } from '@/stores/useIdentityStore';
 
 /** The head of every page around a hosted match, before the battle opens. */
 export function MatchPageHeader({
@@ -79,10 +80,12 @@ export function MatchSignIn({
   /** Its failure is shown here. */
   readonly onSignIn: (password: string) => Promise<void>;
 }): React.ReactElement {
+  const lacksPassword = useIdentitySelector((state) => state.lacksPassword);
   const [password, setPassword] = useState('');
   const [failure, setFailure] = useState<string | null>(null);
   const reasonId = useId();
-  const describedBy = asksPassword ? reasonId : undefined;
+  const showPassword = asksPassword && !lacksPassword;
+  const describedBy = showPassword ? reasonId : undefined;
   return (
     <div className="text-text-theme-primary mx-auto max-w-md px-4 pt-4 pb-8 md:pt-8">
       <MatchPageHeader title={title}>{children}</MatchPageHeader>
@@ -90,10 +93,12 @@ export function MatchSignIn({
         onSubmit={(event) => {
           event.preventDefault();
           setFailure('');
-          onSignIn(password).catch((error: Error) => setFailure(error.message));
+          onSignIn(showPassword ? password : '').catch((error: Error) =>
+            setFailure(error.message),
+          );
         }}
       >
-        {asksPassword && (
+        {showPassword && (
           <>
             <Input
               type="password"
@@ -115,7 +120,7 @@ export function MatchSignIn({
           variant="primary"
           fullWidth
           className="mt-4"
-          disabled={asksPassword && !password}
+          disabled={showPassword && !password}
         >
           {action}
         </Button>

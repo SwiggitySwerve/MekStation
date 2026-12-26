@@ -7,12 +7,14 @@
 import React, { useEffect, useState, useCallback, useId } from 'react';
 
 import { Button, Input, LoadingState, Notice } from '@/components/ui';
+import { newPasswordError } from '@/services/vault/identityLimits';
 import {
   ONLY_ITS_OWN_COMPUTER,
   PASSWORD_NEEDED,
 } from '@/services/vault/passwordNeeded';
 import {
   useIdentitySelector,
+  usePasswordRefresh,
   selectFriendCode,
 } from '@/stores/useIdentityStore';
 
@@ -38,8 +40,9 @@ function SetPasswordForm({
 
   const submit = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault();
-    if (password.length < 8) {
-      setLocalError('Password must be at least 8 characters');
+    const problem = newPasswordError(password);
+    if (problem) {
+      setLocalError(problem);
       return;
     }
     if (password !== confirmPassword) {
@@ -96,6 +99,7 @@ function TakePasswordOffForm({
 }: {
   readonly onClose: () => void;
 }): React.ReactElement {
+  const reasonId = useId();
   const [password, setPassword] = useState('');
   const changePassword = useIdentitySelector((state) => state.changePassword);
   const loading = useIdentitySelector((state) => state.loading);
@@ -112,6 +116,10 @@ function TakePasswordOffForm({
       className="space-y-4"
       aria-label="Take Password Off"
     >
+      <p id={reasonId} className="text-text-theme-secondary text-sm">
+        Enter your current password to remove it. Set one again before using an
+        older version so it can open your identity.
+      </p>
       <Notice>{error}</Notice>
       <Input
         type="password"
@@ -126,6 +134,7 @@ function TakePasswordOffForm({
         <Button
           type="submit"
           variant="primary"
+          aria-describedby={reasonId}
           disabled={!password}
           isLoading={loading}
         >
@@ -173,6 +182,7 @@ function UnlockIdentityForm({
 }: {
   displayName: string;
 }): React.ReactElement {
+  usePasswordRefresh();
   const [password, setPassword] = useState('');
   const reasonId = useId();
   const unlockIdentity = useIdentitySelector((state) => state.unlockIdentity);

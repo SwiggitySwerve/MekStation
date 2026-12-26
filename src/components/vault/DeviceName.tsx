@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { Button, Input, Notice } from '@/components/ui';
+import { DISPLAY_NAME_MAX_LENGTH } from '@/services/vault/identityLimits';
 import {
   useAsksPassword,
   useIdentitySelector,
@@ -71,7 +72,7 @@ export function DeviceName({
             label="Your Name"
             variant="compact"
             value={draft}
-            maxLength={64}
+            maxLength={DISPLAY_NAME_MAX_LENGTH}
             autoFocus
             autoComplete="off"
             onChange={(event) => setDraft(event.target.value)}

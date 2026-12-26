@@ -12,6 +12,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { rejectMissingPassword } from '@/lib/api/passwordNeeded';
 import { isLoopbackConnection } from '@/lib/api/security';
 import { defaultDeviceName } from '@/services/vault/deviceName';
+import { newPasswordError } from '@/services/vault/identityLimits';
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
 import {
   createIdentity,
@@ -121,10 +122,9 @@ async function handlePost(
       return res.status(400).json({ error: 'Password must be text' });
     }
 
-    if (password !== undefined && password.length < 8) {
-      return res.status(400).json({
-        error: 'Password must be at least 8 characters',
-      });
+    if (password !== undefined) {
+      const error = newPasswordError(password);
+      if (error) return res.status(400).json({ error });
     }
 
     // Check if identity already exists

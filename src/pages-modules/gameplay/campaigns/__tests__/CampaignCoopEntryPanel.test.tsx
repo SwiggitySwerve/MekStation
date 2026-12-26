@@ -637,6 +637,15 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
   });
 
   it('keeps an empty create password error generic', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        hasIdentity: true,
+        hasPassword: true,
+        publicIdentity: { displayName: 'Host' },
+      }),
+    });
     render(<CampaignCoopEntryPanel />);
     fireEvent.click(screen.getByTestId('create-coop-campaign-btn'));
 

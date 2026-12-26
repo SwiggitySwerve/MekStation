@@ -76,8 +76,9 @@ describe('the identity of this device', () => {
     answers([200, LOCKED]);
     await expect(ensureNoPassword('Type it.')).rejects.toThrow('Type it.');
     expect(store()).toMatchObject({ asksPassword: true, isUnlocked: false });
+    answers([200, LOCKED]);
     await expect(ensureNoPassword('Type it.')).rejects.toThrow('Type it.');
-    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(2);
   });
 
   it('says what is wrong, and asks for no password, when nobody answers', async () => {
@@ -162,4 +163,25 @@ describe('the identity of this device', () => {
       isUnlocked: true,
     });
   });
+});
+
+it('reports a conflicting first rename and shows the other window’s name', async () => {
+  answers([409, { error: 'Identity already exists.' }], [200, OPEN]);
+  expect(await store().rename('Rook')).toBe(false);
+  expect(store().publicIdentity).toEqual(PUBLIC);
+  expect(store().error).toMatch(/another window/i);
+  answers([200, { success: true }]);
+  expect(await store().rename('Rook')).toBe(true);
+  expect(sent().at(-1)).toEqual([
+    'PATCH',
+    '/api/vault/identity',
+    { displayName: 'Rook' },
+  ]);
+  expect(store().publicIdentity?.displayName).toBe('Rook');
+});
+it('checks again on retry after another window removed the password', async () => {
+  answers([200, LOCKED], [200, OPEN]);
+  await store().checkIdentity();
+  await expect(ensureNoPassword('Type it.')).resolves.toBeUndefined();
+  expect(store().asksPassword).toBe(false);
 });

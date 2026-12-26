@@ -10,7 +10,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { createMatch } from './helpers/createMatch';
-import { markReady, openContextPage } from './helpers/gmTwoPlayerMatchFlow';
+import {
+  connectLobby,
+  markReady,
+  openContextPage,
+} from './helpers/gmTwoPlayerMatchFlow';
 import { OWN_SERVER, startOwnServer } from './helpers/ownServer';
 
 const PASSWORD = 'DeviceIdentity123!';
@@ -108,13 +112,22 @@ test('plays without a password, and asks for one only by choice', async ({
     });
 
     await test.step('take it off again', async () => {
+      const waiting = await openContextPage(browser);
+      expect(await askedForPassword(waiting, url)).toBe(true);
+      await page.bringToFront();
       await page.getByRole('button', { name: 'Take Password Off' }).click();
+      await expect(page.getByText(/older version/i)).toBeVisible();
       await page.getByLabel('Current Password').fill(PASSWORD);
       await page.getByRole('button', { name: 'Take Password Off' }).click();
       await expect(
         page.getByRole('button', { name: 'Set a Password' }),
       ).toBeVisible();
       expect(await identity()).toEqual(before);
+      await waiting.bringToFront();
+      await waiting.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await expect(waiting.getByTestId('device-name')).toContainText('Rook');
+      await expect(waiting.getByLabel('Vault Password')).toHaveCount(0);
+      await waiting.context().close();
       const other = await openContextPage(browser);
       expect(await askedForPassword(other, url)).toBe(false);
       await other.context().close();
@@ -122,5 +135,56 @@ test('plays without a password, and asks for one only by choice', async ({
   } finally {
     server?.kill();
     rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('a password-protected identity signs in and reopens its lobby in another browser', async ({
+  browser,
+}) => {
+  test.skip(!existsSync(OWN_SERVER), 'Needs a production build.');
+  test.setTimeout(120_000);
+  const dir = mkdtempSync(path.join(tmpdir(), 'locked-mekstation-'));
+  let server: ChildProcess | undefined;
+  try {
+    const own = await startOwnServer(dir);
+    server = own.server;
+    const page = await openContextPage(browser);
+    const displayName = 'R'.repeat(65);
+    const created = await page.request.post(own.url + '/api/vault/identity', {
+      data: { displayName, password: PASSWORD },
+    });
+    expect(created.status()).toBe(201);
+    expect(await askedForPassword(page, own.url)).toBe(true);
+    await page.getByLabel('Vault Password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Sign In' }).click();
+    await expect(page.getByLabel('Display Name', { exact: true })).toHaveValue(
+      displayName.slice(0, 64),
+    );
+    await createMatch(page);
+    await expect(page.locator('[data-slot-id="alpha-1"]')).toContainText(
+      displayName.slice(0, 64),
+    );
+    const other = await openContextPage(browser);
+    await other.goto(page.url());
+    await connectLobby(other, PASSWORD);
+    await expect(other.locator('[data-slot-id="alpha-1"]')).toContainText(
+      'You',
+    );
+    await other.context().close();
+    await page.goto(own.url + '/gameplay/campaigns');
+    await page.getByTestId('create-coop-password-input').fill(PASSWORD);
+    await page.getByTestId('create-coop-campaign-btn').click();
+    await expect(page.getByTestId('coop-session-badge')).toContainText(
+      'Co-op session: Host',
+      { timeout: 30_000 },
+    );
+    const identity = await page.request.get(own.url + '/api/vault/identity');
+    expect(await identity.json()).toMatchObject({
+      publicIdentity: { displayName },
+    });
+    await page.context().close();
+  } finally {
+    server?.kill();
+    rmSync(dir, { recursive: true, force: true });
   }
 });

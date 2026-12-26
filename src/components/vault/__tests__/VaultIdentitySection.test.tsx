@@ -86,6 +86,10 @@ it('takes the password off only with the current one', async () => {
   useIdentityStore.setState({ asksPassword: true });
   render(<VaultIdentitySection />);
   press('Take Password Off');
+  expect(screen.getByText(/older version/i)).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Take Password Off' }),
+  ).toHaveAccessibleDescription(/current password/i);
   answer(401, { error: 'Wrong password.' });
   answer(200, { hasIdentity: true, publicIdentity: PUBLIC, hasPassword: true });
   type('Current Password', 'nope');

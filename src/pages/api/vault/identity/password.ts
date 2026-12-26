@@ -23,6 +23,10 @@ import {
   rejectRateLimited,
 } from '@/lib/api/security';
 import { IdentityPasswordBodySchema } from '@/lib/api/securitySchemas';
+import {
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_MAX_LENGTH,
+} from '@/services/vault/identityLimits';
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
 import {
   getPublicIdentity,
@@ -41,7 +45,7 @@ export default async function handler(
     IdentityPasswordBodySchema,
     req,
     res,
-    'Password must be at least 8 characters',
+    `Use ${PASSWORD_MIN_LENGTH} to ${PASSWORD_MAX_LENGTH} characters for a new password.`,
     { includeDetails: false },
   );
   if (!body) return;

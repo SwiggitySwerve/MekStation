@@ -57,9 +57,11 @@ type Step = 'auth' | 'create' | 'join';
 export default function MultiplayerHubPage(): React.ReactElement {
   const router = useRouter();
   const [tokenState, setTokenState] = usePlayerSession();
+  const [nameRevision, setNameRevision] = useState(0);
   const { asksPassword, problem } = useDeviceSignIn(
     tokenState === null,
     setTokenState,
+    nameRevision,
   );
   const lacksPassword = useIdentitySelector((state) => state.lacksPassword);
   const draft = useMatchDraft();
@@ -191,7 +193,13 @@ export default function MultiplayerHubPage(): React.ReactElement {
       </header>
 
       {asksPassword === false && (
-        <DeviceName className="mb-6" onRenamed={() => setTokenState(null)} />
+        <DeviceName
+          className="mb-6"
+          onRenamed={() => {
+            setTokenState(null);
+            setNameRevision((value) => value + 1);
+          }}
+        />
       )}
       {!asksPassword && !tokenState && (
         <Notice className="mb-6">{errorOf('auth') ?? problem}</Notice>

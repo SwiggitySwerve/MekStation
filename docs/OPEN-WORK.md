@@ -29,7 +29,7 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
 
 ### A smooth evening
 
-- **R1, missing.** A friend joins and the host hosts without a password, and player identity, campaigns and seats survive it.
+- **R1, built for local play.** Hosts and friends can play without a vault password. Setting or removing one keeps the same player, campaigns and seats. [Set a password before going back to an older version](../README.md#before-using-an-older-version). Desktop imports have separate ownership limits below.
 - **R2, partly.** A code or picture code lets a friend in once. The same browser or MekStation can return to that game without another code. Still missing is Allow for a new computer.
 - **R4, built for the same network and device.** Resume Battle reopens the connection left on before a restart. The same browser or MekStation keeps its seat for 60 days from joining. If the interface, address or subnet changes, the host chooses a network again. A browser does not send its cookie to a new address. See R5 for a lost sign-in.
 - **R5, missing.** When the host presses Allow, a new device takes over a seat, the old device's connection, token and waiting orders end, and everybody sees a note that is also in the history.

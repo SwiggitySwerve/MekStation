@@ -24,8 +24,16 @@ jest.mock('@/components/multiplayer/AwayGames', () => ({
   AwayGames: () => <div data-testid="away-games" />,
 }));
 jest.mock('@/components/multiplayer/CreateMatchForm', () => ({
-  CreateMatchForm: ({ onSubmit }: { onSubmit: () => void }) => (
-    <button onClick={onSubmit}>Submit Form</button>
+  CreateMatchForm: ({
+    onSubmit,
+    defaultName,
+  }: {
+    onSubmit: () => void;
+    defaultName?: string;
+  }) => (
+    <button data-name={defaultName} onClick={onSubmit}>
+      Submit Form
+    </button>
   ),
 }));
 jest.mock('@/components/multiplayer/JoinMatchForm', () => ({
@@ -109,6 +117,68 @@ describe('MultiplayerHubPage without a password', () => {
     );
   });
 
+  it('ignores the first sign-in if it arrives after a rename', async () => {
+    const real = global.fetch;
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let mints = 0;
+    global.fetch = jest.fn(async (...args: Parameters<typeof fetch>) => {
+      const response = await real(...args);
+      if (args[0] === '/api/multiplayer/auth/token' && ++mints === 1)
+        await pending;
+      return response;
+    }) as typeof fetch;
+    render(<MultiplayerHubPage />);
+    await waitFor(() => expect(mints).toBe(1));
+    answers['GET /api/vault/identity'] = [
+      200,
+      {
+        hasIdentity: true,
+        publicIdentity: { ...PUBLIC, displayName: 'Rook' },
+        hasPassword: false,
+      },
+    ];
+    answers['POST /api/multiplayer/auth/token'] = [
+      200,
+      { token: 'new', playerId: 'p1', displayName: 'Rook' },
+    ];
+    fireEvent.click(screen.getByRole('button', { name: 'Change Name' }));
+    fireEvent.change(screen.getByLabelText('Your Name'), {
+      target: { value: 'Rook' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Name' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('device-name')).toHaveTextContent('Rook'),
+    );
+    await act(async () => {
+      release();
+    });
+    await screen.findByTestId('match-history');
+    expect(screen.getByText('Submit Form')).toHaveAttribute(
+      'data-name',
+      'Rook',
+    );
+    expect(mints).toBe(2);
+  });
+  it('refreshes a cached password prompt on focus after removal elsewhere', async () => {
+    protectIdentity();
+    answers['GET /api/vault/identity'] = [
+      200,
+      { hasIdentity: true, publicIdentity: PUBLIC, hasPassword: false },
+    ];
+    render(<MultiplayerHubPage />);
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(screen.queryByLabelText('Vault Password')).toBeNull();
+    await screen.findByTestId('match-history');
+    expect(asked).toEqual([
+      'GET /api/vault/identity',
+      'POST /api/multiplayer/auth/token',
+    ]);
+  });
   it('signs in again under a new name', async () => {
     render(<MultiplayerHubPage />);
     await screen.findByTestId('match-history');
