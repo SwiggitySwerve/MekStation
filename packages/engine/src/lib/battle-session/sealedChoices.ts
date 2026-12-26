@@ -112,6 +112,27 @@ export function isSecretOrder(event: {
   );
 }
 
+/**
+ * An order the rules refused. It tells what a unit meant to do, so the others
+ * learn of it only when the battle is over. A shot of an open order that can no
+ * longer be fired is told as it happens (`createSealedChoiceReveal`).
+ */
+export const isRefusedOrder = ({ type }: { readonly type: string }): boolean =>
+  type === GameEventType.MovementInvalid ||
+  type === GameEventType.AttackInvalid;
+
+/** An order its own side reads at once and the others later or never. */
+export function isKeptBack(event: {
+  readonly type: string;
+  readonly payload: unknown;
+}): boolean {
+  return (
+    isMatchWireSealedDeclaration(event) ||
+    isSecretOrder(event) ||
+    isRefusedOrder(event)
+  );
+}
+
 /** The campaign opening assigns seats. Adapted profiles never grant access. */
 export function soloPlayerEvents(
   session: Pick<IGameSession, 'units' | 'events'>,
@@ -136,8 +157,7 @@ export function filterSealedChoices(
     events.at(-1)?.sequence ?? -1,
   );
   return events.filter((event) => {
-    if (!isMatchWireSealedDeclaration(event) && !isSecretOrder(event))
-      return true;
+    if (!isKeptBack(event)) return true;
     const actor = declarationActorId(event);
     return (
       (actor !== null && ownedIds.has(actor)) || revealed(event, everyUnit)
@@ -171,6 +191,17 @@ export function createSealedChoiceReveal(
     if (declaration === null) return false;
     if (over && isMatchWireSealedDeclaration(declaration)) return true;
     if (isSecretOrder(declaration)) return over;
+    if (isRefusedOrder(declaration)) {
+      const opened = closesAt.get(
+        finalizationKey(declaration.turn, GamePhase.WeaponAttack),
+      );
+      return (
+        over ||
+        (declaration.type === GameEventType.AttackInvalid &&
+          opened?.some(({ sequence }) => sequence < declaration.sequence) ===
+            true)
+      );
+    }
     // Any other order was never sealed.
     if (!isMatchWireSealedDeclaration(declaration))
       return declaration.type === GameEventType.UnitOrderGiven;

@@ -12,6 +12,7 @@ import path from 'node:path';
 import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
 import { BATTLE_STARTED } from '@/lib/multiplayer/homeDoorGame';
 import { createHostedTurnDriver } from '@/lib/multiplayer/server/__tests__/hostedRecoveryTurn.test-helpers';
+import { storedRecord } from '@/lib/multiplayer/server/__tests__/storedMatchRecord.test-helpers';
 import {
   startRewindableDuel,
   warmReconnectMeta,
@@ -234,12 +235,38 @@ afterEach(async () => {
 
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 
-it('keeps the battle as it is played and saves it when it ends', async () => {
+/**
+ * The friend's copy of a battle that still runs, as an earlier version of the
+ * app took it from an earlier version of the host.
+ */
+const keepEarly = (): void => {
+  const { header, entries } = storedRecord(leader, MATCH);
+  expect(
+    friend.adoptMatchRecord({
+      header,
+      entries,
+      expectedSigner: entries[0]!.signer!,
+      keptFrom: `${HOST}:3816`,
+      finished: true,
+    }),
+  ).toMatchObject({ kind: 'accepted' });
+};
+
+/** The friend's MekStation has asked for the record and got its answer. */
+const answered = async (): Promise<void> => {
+  const ask = jest.spyOn(leader, 'matchRecordPage');
+  await until(() => ask.mock.calls.length > 1);
+  ask.mockRestore();
+};
+
+it('takes the battle when it is over, saves it and says nothing before', async () => {
   await expect(join()).resolves.toMatchObject({
     ok: true,
     value: { matchId: MATCH, kind: 'battle', displayName: 'Robin' },
   });
-  await until(() => rows(friend).length === rows(leader).length);
+  await answered();
+  expect(rows(friend)).toEqual([]);
+  expect(games.list()[0]).toMatchObject({ state: 'following', notice: null });
   expect(saved).toEqual([]);
 
   await endBattle();
@@ -252,7 +279,7 @@ it('keeps the battle as it is played and saves it when it ends', async () => {
 
 it('goes on after a restart without the code', async () => {
   await join();
-  await until(() => rows(friend).length > 0);
+  await answered();
   games.stop();
   await endBattle();
   games = newGames();
@@ -329,20 +356,18 @@ const HOST_GONE = {
 } as const;
 
 it('takes the record anew when the host went back', async () => {
+  keepEarly();
+  goBackTo(rows(leader).length - 2);
   await join();
-  await until(() => rows(friend).length === rows(leader).length);
-  const cut = rows(leader).length - 2;
-  goBackTo(cut);
-  await until(() => rows(friend).length === cut);
   await endBattle();
   await until(() => games.list()[0]?.state === 'finished');
   expect(rows(friend)).toEqual(rows(leader));
 });
 
 it('keeps the old copy until the whole new one is here', async () => {
-  await join();
-  await until(() => rows(friend).length === rows(leader).length);
+  keepEarly();
   const kept = rows(friend);
+  await join();
   let lost = 0;
   const host = joinedHost();
   onRecord = async (matchId, from) => {
@@ -351,33 +376,52 @@ it('keeps the old copy until the whole new one is here', async () => {
     return HOST_GONE;
   };
   goBackTo(kept.length - 2);
+  await endBattle();
   await until(() => lost > 1);
   expect(rows(friend)).toEqual(kept);
   expect(friend.checkMatchRecord(MATCH)).toMatchObject({ kind: 'intact' });
 
   onRecord = null;
-  await until(() => rows(friend).length === kept.length - 2);
-  expect(rows(friend)).toEqual(rows(leader));
-});
-
-it('notices other entries up to the same length', async () => {
-  await join();
-  await until(() => rows(friend).length === rows(leader).length);
-  games.stop();
-  const kept = rows(friend);
-  goBackTo(kept.length - 1);
-  await endBattle();
-  expect(rows(leader)).toHaveLength(kept.length);
-  expect(rows(leader)).not.toEqual(kept);
-
-  games = newGames();
-  games.resume();
   await until(() => games.list()[0]?.state === 'finished');
   expect(rows(friend)).toEqual(rows(leader));
 });
 
-it('keeps up with an older host that names no last digest', async () => {
+it('notices other entries up to the same length', async () => {
+  keepEarly();
+  const kept = rows(friend);
+  goBackTo(kept.length - 1);
   await join();
+  await endBattle();
+  await until(() => games.list()[0]?.state === 'finished');
+  expect(rows(leader)).toHaveLength(kept.length);
+  expect(rows(leader)).not.toEqual(kept);
+  expect(rows(friend)).toEqual(rows(leader));
+});
+
+it('waits for the end with an older host that sends a running battle', async () => {
+  await join();
+  const { header, headerDigest, entries } = storedRecord(leader, MATCH);
+  let asked = 0;
+  onRecord = async () => {
+    asked += 1;
+    return {
+      kind: 'answer',
+      value: {
+        kind: 'copy',
+        header,
+        headerDigest,
+        entries,
+        more: false,
+        lastSequence: entries.length - 1,
+        finished: false,
+      },
+    };
+  };
+  await until(() => asked > 1);
+  expect(rows(friend)).toEqual([]);
+  expect(games.list()[0]).toMatchObject({ state: 'following', notice: null });
+
+  // It names no last digest either.
   const host = joinedHost();
   onRecord = async (matchId, from) => {
     const reply = await host.record(matchId, from);
@@ -386,26 +430,33 @@ it('keeps up with an older host that names no last digest', async () => {
     const { lastDigest: _, ...value } = reply.value;
     return { ...reply, value };
   };
-  await until(() => rows(friend).length === rows(leader).length);
-  goBackTo(rows(leader).length - 2);
-  await until(() => rows(friend).length === rows(leader).length);
   await endBattle();
   await until(() => games.list()[0]?.state === 'finished');
   expect(rows(friend)).toEqual(rows(leader));
 });
 
 it('takes no record of another battle', async () => {
-  await join();
-  await until(() => rows(friend).length === rows(leader).length);
+  keepEarly();
   const kept = rows(friend);
-  const page = leader.matchRecordPage(MATCH, 0);
-  if (page.kind !== 'copy') throw new Error(page.message);
+  await leader.appendEvent(MATCH, endEvent());
+  const { header, headerDigest, entries } = storedRecord(leader, MATCH);
   let asked = 0;
   onRecord = async () => {
     asked += 1;
-    const header = { ...page.header, matchId: 'another' };
-    return { kind: 'answer', value: { ...page, header, lastSequence: 0 } };
+    return {
+      kind: 'answer',
+      value: {
+        kind: 'copy',
+        header: { ...header, matchId: 'another' },
+        headerDigest,
+        entries,
+        more: false,
+        lastSequence: 0,
+        finished: true,
+      },
+    };
   };
+  await join();
   await until(() => asked > 1);
   expect(rows(friend)).toEqual(kept);
   expect(friend.keptFrom('another')).toBeNull();
@@ -432,7 +483,7 @@ it('says a battle is saved only once it is in the library', async () => {
 it('takes a damaged copy anew before the battle counts as saved', async () => {
   await join();
   await leader.appendEvent(MATCH, endEvent());
-  await until(() => rows(friend).length === rows(leader).length);
+  keepEarly();
   friend
     .getDatabase()
     .prepare(
@@ -447,9 +498,9 @@ it('takes a damaged copy anew before the battle counts as saved', async () => {
 });
 
 it('saves a replay that the library opens', async () => {
-  await join();
-  await until(() => rows(friend).length === rows(leader).length);
+  keepEarly();
   await expect(saveKeptReplay(friend, MATCH)).resolves.toBe(false);
+  await join();
   await endBattle();
   await until(() => games.list()[0]?.state === 'finished');
   await expect(saveKeptReplay(friend, MATCH)).resolves.toBe(true);
@@ -466,13 +517,12 @@ it('saves a replay that the library opens', async () => {
 
 it('keeps no copy from a computer with another key', async () => {
   await join();
-  await until(() => rows(friend).length > 0);
-  const kept = rows(friend);
+  await answered();
   jest.spyOn(leader, 'recordKey').mockReturnValue('another key');
   await endBattle();
   await until(() => games.list()[0]?.notice !== null);
   expect(games.list()[0]?.notice).toContain('Another computer');
-  expect(rows(friend)).toEqual(kept);
+  expect(rows(friend)).toEqual([]);
 });
 
 it('says when both computers run different rules', async () => {

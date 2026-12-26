@@ -153,7 +153,11 @@ import { bindViewerDeliveryPersist } from './DurableMatchStore.viewerDelivery';
 import { FogFrames } from './fogFrames';
 import { FogStreamChanges } from './fogStreamChanges';
 import { holdsLobbySeat } from './lobby/lobbyPresence';
-import { launchedUnits, ownPicks } from './lobby/sealedPicks';
+import {
+  launchedUnits,
+  ownPicks,
+  picksUnitsInLobby,
+} from './lobby/sealedPicks';
 import { updateMatchSeats } from './lobby/seatUpdate';
 import { lobbyUpdate } from './lobbyUpdate';
 import {
@@ -1895,7 +1899,7 @@ export class ServerMatchHost {
       )
         return messages;
       await this.restartChangedStreams();
-      await this.acknowledgeHiddenOrder(envelope, connectionKey);
+      this.acknowledgeOrder(envelope, connectionKey);
       // The order may have opened the phase in which units change hands, and
       // so may the opponent's reply.
       const answered = [...messages, ...(await this.settleUnitControl())];
@@ -1913,16 +1917,14 @@ export class ServerMatchHost {
   };
 
   /**
-   * With hidden information no frame names the order behind it: that would
-   * tell the others of one. Only the sender learns that it was carried out.
+   * No event names the order behind it: that would tell the others of one.
+   * Only the sender learns that it was carried out.
    */
-  private async acknowledgeHiddenOrder(
+  private acknowledgeOrder(
     { intentId }: IIntent,
     connectionKey?: string,
-  ): Promise<void> {
+  ): void {
     if (intentId === undefined || connectionKey === undefined) return;
-    const { config } = await this.store.getMatchMeta(this.matchId);
-    if (config.fogOfWar !== true) return;
     this.internals(false, connectionKey).sendRefusal({
       kind: 'IntentAck',
       matchId: this.matchId,
@@ -2453,14 +2455,16 @@ export class ServerMatchHost {
   registerPlayerRef = ({ playerId, displayName }: IPlayerRef): void =>
     void this.playerRefs.set(playerId, { playerId, displayName });
 
-  /** Repeats a player's own choices to every connection they have. */
-  private async tellOwnPicks(playerId: string): Promise<void> {
-    const picks = ownPicks(
-      await this.store.getMatchMeta(this.matchId),
-      playerId,
-    );
-    for (const attached of this.lifecycle.attachedSockets())
-      if (attached.playerId === playerId) this.safeSend(attached.socket, picks);
+  /**
+   * Repeats their own choices to every connection of a player, or of every
+   * player when seats changed, because a choice belongs to a seat.
+   */
+  private async tellOwnPicks(chosenBy?: string): Promise<void> {
+    const meta = await this.store.getMatchMeta(this.matchId);
+    if (!picksUnitsInLobby(meta)) return;
+    for (const { playerId, socket } of this.lifecycle.attachedSockets())
+      if (chosenBy === undefined || playerId === chosenBy)
+        this.safeSend(socket, ownPicks(meta, playerId));
   }
 
   /**
@@ -2479,11 +2483,11 @@ export class ServerMatchHost {
       buildLobbyContext(this.internals(false, connectionKey)),
       envelope,
     );
-    if (
-      envelope.intent.kind === 'PickUnit' &&
-      !messages.some((message) => message.kind === 'Error')
-    )
-      await this.tellOwnPicks(envelope.playerId);
+    if (envelope.intent.kind === 'PickUnit') {
+      if (!messages.some((message) => message.kind === 'Error'))
+        await this.tellOwnPicks(envelope.playerId);
+    } else if (messages.some((message) => message.kind === 'LobbyUpdated'))
+      await this.tellOwnPicks();
     // Seats may have changed - revoked members
     // lose publication + reconnect access immediately.
     await this.revalidateAttachedViewers();

@@ -40,6 +40,7 @@ import {
 } from '../matchRecord';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { createHostedTurnDriver } from './hostedRecoveryTurn.test-helpers';
+import { storedRecord } from './storedMatchRecord.test-helpers';
 import {
   startRewindableDuel,
   warmReconnectMeta,
@@ -54,6 +55,11 @@ function pageOf(store: DurableMatchStore, from = 0) {
   if (page.kind !== 'copy') throw new Error(page.message);
   return page;
 }
+
+/** What a device says of a battle that runs, whatever happened in it. */
+const NOT_OVER_YET =
+  '{"kind":"refused","reason":"hidden-information","sequence":null,' +
+  '"message":"The record of a battle is passed on once the battle is over."}';
 
 const rowsOf = (store: DurableMatchStore): unknown[] =>
   store
@@ -138,14 +144,15 @@ describe('keeping the record of a match another device leads', () => {
 
   afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 
-  /** The first page as a friend would hand it to its store. */
+  /** The leader's record as a friend would hand it to its store. */
   const offer = (entries?: readonly IMatchRecordEntry[]) => {
-    const page = pageOf(leader);
+    const record = storedRecord(leader, MATCH);
     return {
-      header: page.header,
-      entries: entries ?? page.entries,
-      expectedSigner: page.entries[0]!.signer!,
+      header: record.header,
+      entries: entries ?? record.entries,
+      expectedSigner: record.entries[0]!.signer!,
       keptFrom: KEPT_FROM,
+      finished: true,
     };
   };
 
@@ -188,7 +195,7 @@ describe('keeping the record of a match another device leads', () => {
     );
 
   it('starts from a first part and catches up to the same record', async () => {
-    const all = pageOf(leader).entries;
+    const all = offer().entries;
     expect(friend.adoptMatchRecord(offer(all.slice(0, 5)))).toEqual({
       kind: 'accepted',
       added: 5,
@@ -205,7 +212,7 @@ describe('keeping the record of a match another device leads', () => {
     expect(rowsOf(friend)).toEqual(rowsOf(leader));
     expect(friend.checkMatchRecord(MATCH)).toMatchObject({
       kind: 'intact',
-      header: pageOf(leader).header,
+      header: offer().header,
       stateDiffersAt: null,
     });
 
@@ -243,6 +250,7 @@ describe('keeping the record of a match another device leads', () => {
         entries: signed,
         expectedSigner: signer,
         keptFrom,
+        finished: true,
       }),
     ).toMatchObject({ kind: 'accepted' });
   });
@@ -302,34 +310,7 @@ describe('keeping the record of a match another device leads', () => {
       { reason: 'changed', sequence: 0 },
     );
 
-    const opening = entries[0]!.event;
-    const payload = opening.payload as IGameCreatedPayload;
-    const fogged = resigned(header, [
-      {
-        ...entries[0]!,
-        event: {
-          ...opening,
-          payload: {
-            ...payload,
-            config: { ...payload.config, fogOfWar: true },
-          },
-        },
-      },
-    ]);
-    refuses(
-      { entries: fogged.entries, expectedSigner: fogged.signer },
-      { reason: 'hidden-information' },
-    );
-
-    const order = movement();
-    const sealed = resigned(header, [
-      ...entries,
-      { ...entries.at(-1)!, sequence: order.sequence, event: order },
-    ]);
-    refuses(
-      { entries: sealed.entries, expectedSigner: sealed.signer },
-      { reason: 'hidden-information', sequence: order.sequence },
-    );
+    refuses({ finished: false }, JSON.parse(NOT_OVER_YET));
   });
 
   it('puts a whole record in place of its copy, or leaves the copy as it was', async () => {
@@ -434,21 +415,38 @@ describe('keeping the record of a match another device leads', () => {
         minefield: { damagePerLeg: 6, hidden: true },
       }),
     );
-  /** The leader's answers, whole or from any entry on, hold no entry. */
+  const giveSecretOrder = () =>
+    leader.appendEvent(MATCH, {
+      ...createEventBase(
+        MATCH,
+        next(),
+        GameEventType.UnitOrderGiven,
+        2,
+        GamePhase.Movement,
+        ATLAS,
+      ),
+      payload: { unitId: ATLAS, order: 'lay-charges' },
+    } as IGameEvent);
   const tellsNothing = () => {
-    for (const answer of [
-      leader.matchRecordPage(MATCH, 0),
-      leader.matchRecordPage(MATCH, next() - 1),
-      leader.copyMatchRecord(MATCH),
-    ]) {
-      expect(answer).toEqual({
-        kind: 'refused',
-        reason: 'hidden-information',
-        sequence: null,
-        message: expect.stringContaining('before the battle is over'),
-      });
-    }
+    for (const from of [0, 3, next() - 1, next(), next() + 40])
+      expect(JSON.stringify(leader.matchRecordPage(MATCH, from))).toBe(
+        NOT_OVER_YET,
+      );
   };
+
+  it.each<[string, () => unknown]>([
+    ['nothing hidden', () => undefined],
+    ['fog of war', fogTheMatch],
+    ['hidden mines', layHiddenMines],
+    ['a sealed move', () => leader.appendEvent(MATCH, movement())],
+    ['a secret order', giveSecretOrder],
+  ])('gives one answer for a running battle, here with %s', async (_, hide) => {
+    tellsNothing();
+    await hide();
+    tellsNothing();
+    await closePhase();
+    tellsNothing();
+  });
 
   it.each<[string, () => unknown]>([
     ['is played with hidden information', fogTheMatch],
@@ -474,6 +472,7 @@ describe('keeping the record of a match another device leads', () => {
   );
 
   it.each<[string, () => unknown]>([
+    ['hides nothing', () => undefined],
     ['is played with hidden information', fogTheMatch],
     ['has hidden mines', layHiddenMines],
   ])(
@@ -485,75 +484,27 @@ describe('keeping the record of a match another device leads', () => {
     },
   );
 
-  it('names the last digest it may share, also without new entries', async () => {
-    const held = next();
-    const { digest } = pageOf(leader).entries.at(-1)!;
-    const before = [pageOf(leader), pageOf(leader, held)];
-    for (const page of before) expect(page.lastDigest).toBe(digest);
-    expect(before[1]?.entries).toEqual([]);
-
-    // A sealed order: the answers stay the same, read anew or not.
-    await leader.appendEvent(MATCH, movement());
-    for (let round = 0; round < 2; round += 1)
-      expect([pageOf(leader), pageOf(leader, held)]).toEqual(before);
-
-    await closePhase();
-    expect(pageOf(leader, held)).toMatchObject({
-      lastSequence: held + 1,
-      lastDigest: pageOf(leader, held).entries.at(-1)?.digest,
+  it('names its last digest, also without new entries', async () => {
+    await end();
+    await leader.closeMatch(MATCH);
+    const { digest } = offer().entries.at(-1)!;
+    expect(pageOf(leader)).toMatchObject({ lastDigest: digest });
+    expect(pageOf(leader, next())).toMatchObject({
+      entries: [],
+      more: false,
+      lastSequence: next() - 1,
+      lastDigest: digest,
     });
   });
 
-  it('takes a battle with hidden information only when its leader says it is over', () => {
-    const { header, entries } = offer();
-    const opening = entries[0]!.event;
-    const payload = opening.payload as IGameCreatedPayload;
-    const fogged = resigned(header, [
-      {
-        ...entries[0]!,
-        event: {
-          ...opening,
-          payload: {
-            ...payload,
-            config: { ...payload.config, fogOfWar: true },
-          },
-        },
-      },
-      ...entries.slice(1),
-    ]);
-    // Page after page: the rest is judged with what is already kept.
-    const page = (from: number, to: number) => ({
-      ...offer(fogged.entries.slice(from, to)),
-      expectedSigner: fogged.signer,
-    });
-    const refusal = { kind: 'refused', reason: 'hidden-information' };
-    expect(friend.adoptMatchRecord(page(0, 5))).toMatchObject(refusal);
-    expect(rowsOf(friend)).toEqual([]);
-    expect(
-      friend.adoptMatchRecord({ ...page(0, 5), finished: true }),
-    ).toMatchObject({ kind: 'accepted', added: 5 });
-    expect(friend.adoptMatchRecord(page(5, 9))).toMatchObject(refusal);
-    expect(
-      friend.adoptMatchRecord({ ...page(5, 9), finished: true }),
-    ).toMatchObject({ kind: 'accepted', added: 4 });
-    // A copy without its end is passed on to nobody.
-    expect(friend.copyMatchRecord(MATCH)).toMatchObject(refusal);
+  it('passes a copy without its end on to nobody', () => {
+    friend.adoptMatchRecord(offer(offer().entries.slice(0, 5)));
+    expect(JSON.stringify(friend.matchRecordPage(MATCH, 0))).toBe(NOT_OVER_YET);
   });
 
   it('hands a long finished record out whole, a secret order in its first page', async () => {
     const PAGE = 500;
-    const secret = next();
-    await leader.appendEvent(MATCH, {
-      ...createEventBase(
-        MATCH,
-        secret,
-        GameEventType.UnitOrderGiven,
-        2,
-        GamePhase.Movement,
-        ATLAS,
-      ),
-      payload: { unitId: ATLAS, order: 'lay-charges' },
-    } as IGameEvent);
+    await giveSecretOrder();
     while (next() < PAGE + 20)
       await leader.appendEvent(
         MATCH,
@@ -564,71 +515,21 @@ describe('keeping the record of a match another device leads', () => {
           minefield: { damagePerLeg: 6 },
         }),
       );
-    const running = pageOf(leader);
-    expect(running.entries).toHaveLength(secret);
-    expect(running).toMatchObject({ more: false, finished: false });
-
     await end();
     await leader.closeMatch(MATCH);
     const first = pageOf(leader);
     expect(first.entries).toHaveLength(PAGE);
     expect(first).toMatchObject({ more: true, finished: true });
-    // Without the word that the battle is over the order is refused.
-    expect(friend.adoptMatchRecord(offer())).toMatchObject({
-      kind: 'refused',
-      reason: 'hidden-information',
-      sequence: secret,
+    expect(friend.adoptMatchRecord(offer(first.entries))).toMatchObject({
+      kind: 'accepted',
+      added: PAGE,
     });
-    expect(
-      friend.adoptMatchRecord({ ...offer(), finished: first.finished }),
-    ).toMatchObject({ kind: 'accepted', added: PAGE });
 
     const rest = pageOf(leader, PAGE);
     expect(rest).toMatchObject({ more: false, finished: true });
-    expect(
-      friend.adoptMatchRecord({
-        ...offer(rest.entries),
-        finished: rest.finished,
-      }),
-    ).toMatchObject({ kind: 'accepted' });
-    expect(rowsOf(friend)).toEqual(rowsOf(leader));
-  });
-
-  it('hands a long record out in pages that never cut before a reveal', async () => {
-    const PAGE = 500;
-    while (next() < PAGE - 1)
-      await leader.appendEvent(
-        MATCH,
-        createMinefieldChangedEvent(MATCH, next(), 2, GamePhase.Movement, {
-          operation: 'set',
-          hex: { q: 0, r: 0 },
-          reason: 'scenario_setup',
-          minefield: { damagePerLeg: 6 },
-        }),
-      );
-    // The order is entry 499, the last of a first page; its reveal is 500.
-    await leader.appendEvent(MATCH, movement());
-    await closePhase();
-
-    const first = pageOf(leader);
-    expect(first.entries).toHaveLength(PAGE - 1);
-    expect(first).toMatchObject({ more: true, finished: false });
-    expect(friend.adoptMatchRecord(offer(first.entries))).toMatchObject({
+    expect(friend.adoptMatchRecord(offer(rest.entries))).toMatchObject({
       kind: 'accepted',
     });
-
-    await end();
-    expect(pageOf(leader).finished).toBe(false);
-    await leader.closeMatch(MATCH);
-
-    const rest = pageOf(leader, first.entries.length);
-    expect(rest).toMatchObject({ more: false, finished: true });
-    expect(
-      friend.receiveMatchRecord(MATCH, {
-        headerDigest: rest.headerDigest,
-        entries: rest.entries,
-      }),
-    ).toMatchObject({ kind: 'accepted', added: rest.entries.length });
     expect(rowsOf(friend)).toEqual(rowsOf(leader));
     expect(pageOf(friend, next())).toMatchObject({
       entries: [],
@@ -638,6 +539,14 @@ describe('keeping the record of a match another device leads', () => {
   });
 
   describe('what a request costs', () => {
+    const setStatus = (status: string) =>
+      leader
+        .getDatabase()
+        .prepare(
+          `UPDATE mp_matches SET status = ?,
+             meta_json = json_set(meta_json, '$.status', ?)`,
+        )
+        .run(status, status);
     /** Signatures checked while `ask` ran. */
     const verified = (ask: () => DoorRecordAnswer): number => {
       const spy = jest.spyOn(crypto, 'verify');
@@ -646,15 +555,22 @@ describe('keeping the record of a match another device leads', () => {
       return spy.mock.calls.length;
     };
 
-    it('checks each signature once', async () => {
-      const held = next();
-      expect(verified(() => leader.matchRecordPage(MATCH, 0))).toBe(held);
-      expect(verified(() => leader.matchRecordPage(MATCH, held))).toBe(0);
-      expect(verified(() => leader.matchRecordPage(MATCH, 0))).toBe(0);
+    beforeEach(async () => {
+      await end();
+      await leader.closeMatch(MATCH);
+    });
 
-      await closePhase();
-      expect(verified(() => leader.matchRecordPage(MATCH, held))).toBe(1);
-      expect(pageOf(leader, held).entries).toHaveLength(1);
+    it('checks each signature once', () => {
+      expect(verified(() => leader.matchRecordPage(MATCH, 0))).toBe(next());
+      expect(verified(() => leader.matchRecordPage(MATCH, next()))).toBe(0);
+      expect(verified(() => leader.matchRecordPage(MATCH, 0))).toBe(0);
+    });
+
+    it('checks nothing while the battle runs', () => {
+      setStatus('active');
+      const spy = jest.spyOn(crypto, 'verify');
+      tellsNothing();
+      expect(spy).not.toHaveBeenCalled();
     });
 
     it('notices an earlier entry changed or removed after it was checked', async () => {
@@ -671,7 +587,7 @@ describe('keeping the record of a match another device leads', () => {
       expect(leader.matchRecordPage(MATCH, 0)).toMatchObject(damaged);
     });
 
-    it('checks again after the record was cut', () => {
+    it('checks again after the record was cut', async () => {
       const held = next();
       pageOf(leader);
       const db = leader.getDatabase();
@@ -679,7 +595,10 @@ describe('keeping the record of a match another device leads', () => {
         held - 2,
       );
       cutMatchRecord(db, MATCH, held - 2);
-      expect(verified(() => leader.matchRecordPage(MATCH, 0))).toBe(held - 2);
+      setStatus('active');
+      await end();
+      await leader.closeMatch(MATCH);
+      expect(verified(() => leader.matchRecordPage(MATCH, 0))).toBe(held - 1);
     });
 
     it('still checks the whole record at a restart', () => {

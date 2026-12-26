@@ -297,13 +297,14 @@ function rowParts(
       };
     }
     case GameEventType.UnitRevealed: {
-      const { unitId, detail, toSide } = event.payload as IUnitRevealedPayload;
+      const { unitId, detail, toSide, bySight } =
+        event.payload as IUnitRevealedPayload;
       const to =
         toSide && ` to ${turnSideLabel(toSide, recordedSides(events))}`;
       return {
         icon: 'status',
         actor: unit(unitId),
-        text: `Shown (GM)${to ?? ''}`,
+        text: bySight ? 'Found' : `Shown (GM)${to ?? ''}`,
         result: FOG_DETAIL_LABEL[detail],
       };
     }

@@ -55,21 +55,8 @@
  * and fails closed (no reveal) on a row it cannot read rather than
  * revealing a payload no surface committed.
  *
- * NAMED, NOT CLAIMED - WHETHER A NON-ACTOR SHOULD SEE `intentId` AT ALL:
- * the two rows below assert that the reveal, the actor's live frame and
- * the viewer's replay all carry the SAME payload, which is the letter of
- * E2E-22/E2E-26. They deliberately do not assert what that payload may
- * contain. `intentId` is the actor's client-generated command id, echoed
- * so the ACTOR's client can settle its pending intent
- * (`packages/play/src/lib/multiplayer/client.ts` `settlePendingIntent`), and today it
- * rides EVERY live frame to EVERY attached viewer - not just reveals -
- * because `commitThenPublish` broadcasts one stamped copy to all
- * sockets. Withholding it from non-issuers is therefore a systemic
- * projector rule, not a reveal-path rule, and `ViewerFrameProjector`
- * has no issuer identity to key it on today
- * (`AUTHORITY_ONLY_EVENT_FIELDS` is a top-level-field list; `intentId`
- * lives inside `payload`). Reported as its own finding rather than
- * half-implemented here.
+ * No player is told `intentId`, not even on events of their own: a lock without
+ * one would tell of a sealed order. The sender settles on `IntentAck`.
  *
  * E2E-19 requires a lobby rewind preview, its GM-only draft readback,
  *   a recursively payload-free player read, audited access attempts,

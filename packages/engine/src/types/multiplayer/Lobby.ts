@@ -8,7 +8,8 @@
  * these shapes; the seats blob lives on `IMatchMeta.seats`.
  *
  * Locked design choices:
- *   - Team layouts produce 2 sides x N seats; FFA produces N sides x 1.
+ *   - Team layouts produce 2 sides, which may differ in size; FFA produces N
+ *     sides x 1. A seat is one unit; a player may hold several of one side.
  *   - Side names are the first 8 letters of the NATO phonetic alphabet
  *     (`Alpha`, `Bravo`, ...) so extension to larger FFAs is mechanical.
  *   - `slotId` format: `${sideLowercase}-${seatNumber}` e.g. `alpha-1`.
@@ -22,15 +23,15 @@ import { z } from 'zod';
 
 import { PlayerRefSchema, type IPlayerRef } from './Player';
 
+/** How many seats a side can have; a seat is one unit. */
+type SideSize = 1 | 2 | 3 | 4;
+
 /**
- * The complete enumeration of supported team layouts. A new one (e.g.,
- * `5v5`) needs a literal here AND a matching entry in `LAYOUT_SPECS` below.
+ * Every supported team layout: the seats of the two sides, which may differ,
+ * or a free-for-all of single seats.
  */
 export type TeamLayout =
-  | '1v1'
-  | '2v2'
-  | '3v3'
-  | '4v4'
+  | `${SideSize}v${SideSize}`
   | 'ffa-2'
   | 'ffa-3'
   | 'ffa-4'
@@ -39,11 +40,27 @@ export type TeamLayout =
   | 'ffa-7'
   | 'ffa-8';
 
-export const TeamLayoutSchema = z.enum([
+const TWO_SIDES = [
   '1v1',
+  '1v2',
+  '1v3',
+  '1v4',
+  '2v1',
   '2v2',
+  '2v3',
+  '2v4',
+  '3v1',
+  '3v2',
   '3v3',
+  '3v4',
+  '4v1',
+  '4v2',
+  '4v3',
   '4v4',
+] as const satisfies readonly TeamLayout[];
+
+export const TeamLayoutSchema = z.enum([
+  ...TWO_SIDES,
   'ffa-2',
   'ffa-3',
   'ffa-4',
@@ -58,13 +75,13 @@ export const TeamLayoutSchema = z.enum([
  * for matches stored before they left the form.
  */
 export const HOSTED_LAYOUTS = [
-  '1v1',
-  '2v2',
-  '3v3',
-  '4v4',
+  ...TWO_SIDES,
   'ffa-3',
   'ffa-4',
 ] as const satisfies readonly TeamLayout[];
+
+/** The most seats, and so units, one side can have. */
+export const MAX_SIDE_SEATS = 4;
 
 /**
  * NATO phonetic alphabet, first 8 entries — covers FFA-8 (max layout).
@@ -82,50 +99,44 @@ export const SIDE_NAMES: readonly string[] = [
   'Hotel',
 ];
 
-/**
- * Pure declarative table of layout -> {sides, seatsPerSide}. Centralised
- * here so `defaultSeats`, `seatLayoutSpec`, and any future helpers all
- * read the same source of truth. Avoids parsing `'ffa-N'` strings at
- * call sites.
- */
-const LAYOUT_SPECS: Readonly<
-  Record<TeamLayout, { sides: number; seatsPerSide: number }>
-> = {
-  '1v1': { sides: 2, seatsPerSide: 1 },
-  '2v2': { sides: 2, seatsPerSide: 2 },
-  '3v3': { sides: 2, seatsPerSide: 3 },
-  '4v4': { sides: 2, seatsPerSide: 4 },
-  'ffa-2': { sides: 2, seatsPerSide: 1 },
-  'ffa-3': { sides: 3, seatsPerSide: 1 },
-  'ffa-4': { sides: 4, seatsPerSide: 1 },
-  'ffa-5': { sides: 5, seatsPerSide: 1 },
-  'ffa-6': { sides: 6, seatsPerSide: 1 },
-  'ffa-7': { sides: 7, seatsPerSide: 1 },
-  'ffa-8': { sides: 8, seatsPerSide: 1 },
-};
-
 /** Whether the layout sets one side against one other. */
 export function hasTwoSides(layout: TeamLayout): boolean {
   return seatLayoutSpec(layout).sides.length === 2;
 }
 
 /**
- * Resolve a layout to its side roster + per-side seat count. Throws on
- * unknown layouts — callers should rely on the `TeamLayoutSchema` to
- * validate user input upstream.
+ * Resolve a layout to its sides and the seats of each. Throws on unknown
+ * layouts: callers rely on the `TeamLayoutSchema` to validate user input.
  */
 export function seatLayoutSpec(layout: TeamLayout): {
   sides: readonly string[];
-  seatsPerSide: number;
+  /** The number of seats of each side, in the order of `sides`. */
+  seats: readonly number[];
 } {
-  const spec = LAYOUT_SPECS[layout];
-  if (!spec) {
+  if (!TeamLayoutSchema.safeParse(layout).success) {
     throw new Error(`Unknown team layout: ${String(layout)}`);
   }
-  return {
-    sides: SIDE_NAMES.slice(0, spec.sides),
-    seatsPerSide: spec.seatsPerSide,
-  };
+  const seats = layout.startsWith('ffa-')
+    ? Array.from({ length: Number(layout.slice(4)) }, () => 1)
+    : layout.split('v').map(Number);
+  return { sides: SIDE_NAMES.slice(0, seats.length), seats };
+}
+
+/**
+ * The seats for `players` on each side who bring `unitsPerPlayer` units each,
+ * or null when a side cannot hold that many.
+ */
+export function layoutWithUnits(
+  players: TeamLayout,
+  unitsPerPlayer: number,
+): TeamLayout | null {
+  if (unitsPerPlayer === 1) return players;
+  const seats = seatLayoutSpec(players).seats;
+  return (
+    TeamLayoutSchema.safeParse(
+      seats.map((count) => count * unitsPerPlayer).join('v'),
+    ).data ?? null
+  );
 }
 
 /**
@@ -221,21 +232,17 @@ export function buildSlotId(side: string, seatNumber: number): string {
  * lobby state machine) and to occupy the host's seat.
  */
 export function defaultSeats(layout: TeamLayout): IMatchSeat[] {
-  const { sides, seatsPerSide } = seatLayoutSpec(layout);
-  const seats: IMatchSeat[] = [];
-  for (const side of sides) {
-    for (let seat = 1; seat <= seatsPerSide; seat += 1) {
-      seats.push({
-        slotId: buildSlotId(side, seat),
-        side,
-        seatNumber: seat,
-        occupant: null,
-        kind: 'human',
-        ready: false,
-      });
-    }
-  }
-  return seats;
+  const { sides, seats } = seatLayoutSpec(layout);
+  return sides.flatMap((side, index) =>
+    Array.from({ length: seats[index] ?? 0 }, (_, seat) => ({
+      slotId: buildSlotId(side, seat + 1),
+      side,
+      seatNumber: seat + 1,
+      occupant: null,
+      kind: 'human' as const,
+      ready: false,
+    })),
+  );
 }
 
 /**
@@ -257,7 +264,7 @@ export function emptySpectatorSeat(seatNumber: number): IMatchSeat {
 /**
  * Playing seats for `layout` plus one empty spectator for a non-playing host.
  * WHAT: 1v1 stays two unoccupied human seats plus `spectator-1`.
- * WHY: LAYOUT_SPECS must not grow a third tactical seat; the GM sits beside them.
+ * WHY: the layout must not grow a third tactical seat; the GM sits beside them.
  */
 export function defaultSeatsWithSpectatorHost(
   layout: TeamLayout,

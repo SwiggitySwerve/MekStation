@@ -60,12 +60,15 @@ function replaceSeat(
 // occupySeat
 
 /**
- * A joining player occupies an unoccupied human seat. Rejects if:
+ * A joining player occupies an unoccupied human seat. Each seat is one unit,
+ * so with `unitsPerPlayer` above one the player also gets further open seats
+ * of that side, up to that many. A player who gave some up takes one at a
+ * time. Rejects if:
  *   - The slot is unknown
  *   - The slot is `kind: 'ai'`
  *   - The slot is already occupied by another player
- *   - The same player already occupies a different seat in the match
- *     (no double-occupancy — the player must `LeaveSeat` first)
+ *   - The same player already occupies `unitsPerPlayer` seats, or one that is
+ *     not on this side (the player must `LeaveSeat` first)
  *
  * Idempotent for self: if the player already occupies the target seat,
  * the seats array is returned unchanged.
@@ -74,6 +77,7 @@ export function occupySeat(
   seats: readonly IMatchSeat[],
   slotId: string,
   player: IPlayerRef,
+  unitsPerPlayer = 1,
 ): IMatchSeat[] {
   const seat = requireSeat(seats, slotId);
   if (seat.kind !== 'human') {
@@ -85,22 +89,40 @@ export function occupySeat(
   if (seat.occupant) {
     throw new LobbyStateError(`Slot ${slotId} is already occupied`);
   }
-  // Reject if this player is already seated elsewhere — double occupancy
-  // is disallowed. Host can use ReassignSeat to move someone instead.
-  const conflict = seats.find(
-    (s) => s.occupant && s.occupant.playerId === player.playerId,
-  );
+  // Host can use ReassignSeat to move someone instead.
+  const held = seats.filter((s) => s.occupant?.playerId === player.playerId);
+  const conflict =
+    held.length >= unitsPerPlayer
+      ? held[0]
+      : held.find((s) => s.side !== seat.side);
   if (conflict) {
     throw new LobbyStateError(
       `Player ${player.playerId} already occupies slot ${conflict.slotId}`,
     );
   }
-  return replaceSeat(seats, {
-    ...seat,
-    occupant: player,
-    ready: false,
-  });
+  const taken = [
+    seat,
+    ...(held.length === 0 ? openSeatsBeside(seats, seat) : []),
+  ].slice(0, unitsPerPlayer);
+  return taken.reduce(
+    (next, each) =>
+      replaceSeat(next, { ...each, occupant: player, ready: false }),
+    seats.slice(),
+  );
 }
+
+/** The other seats of the same side that a player could take. */
+const openSeatsBeside = (
+  seats: readonly IMatchSeat[],
+  { side, slotId }: IMatchSeat,
+): IMatchSeat[] =>
+  seats.filter(
+    (each) =>
+      each.side === side &&
+      each.slotId !== slotId &&
+      each.kind === 'human' &&
+      !each.occupant,
+  );
 
 // leaveSeat
 
@@ -135,14 +157,16 @@ export function leaveSeat(
 /**
  * Host moves an occupant from `slotId` to a different `(toSide,
  * toSeat)`. Rejects if either slot is unknown, if the source has no
- * occupant, or if the destination is occupied / not human. Auth (host
- * only) is enforced by the caller.
+ * occupant, or if the destination is occupied / not human. A player who may
+ * bring several units changes sides with all their seats, and only when the
+ * other side has room for them. Auth (host only) is enforced by the caller.
  */
 export function reassignSeat(
   seats: readonly IMatchSeat[],
   slotId: string,
   toSide: string,
   toSeat: number,
+  unitsPerPlayer = 1,
 ): IMatchSeat[] {
   const source = requireSeat(seats, slotId);
   if (source.kind !== 'human') {
@@ -162,19 +186,32 @@ export function reassignSeat(
   if (target.occupant) {
     throw new LobbyStateError(`Target slot ${targetId} is already occupied`);
   }
-  // Two-step replace — vacate source, then fill target. Both flips
-  // happen in the same returned array so observers see one transition.
-  let next = replaceSeat(seats, {
-    ...source,
-    occupant: null,
-    ready: false,
-  });
-  next = replaceSeat(next, {
-    ...target,
-    occupant: source.occupant,
-    ready: false,
-  });
-  return next;
+  const { occupant } = source;
+  const moving = [
+    source,
+    ...seats.filter(
+      (each) =>
+        unitsPerPlayer > 1 &&
+        target.side !== source.side &&
+        each.side === source.side &&
+        each.slotId !== slotId &&
+        each.occupant?.playerId === occupant.playerId,
+    ),
+  ];
+  const targets = [target, ...openSeatsBeside(seats, target)];
+  if (targets.length < moving.length) {
+    throw new LobbyStateError(
+      `${target.side} has no room for every unit of ${occupant.playerId}`,
+    );
+  }
+  // Vacate the sources, then fill the targets. All flips happen in the same
+  // returned array so observers see one transition.
+  return [
+    ...moving.map((each) => ({ ...each, occupant: null, ready: false })),
+    ...targets
+      .slice(0, moving.length)
+      .map((each) => ({ ...each, occupant, ready: false })),
+  ].reduce(replaceSeat, seats.slice());
 }
 
 // setAiSlot

@@ -436,7 +436,9 @@ async function submitTogether(run: IRun, first: Actor): Promise<void> {
     }),
   ]);
   expect(errorsOf(trailed.returned)).toEqual(sent);
-  expect(intentAcks([...led.all, ...trailed.all])).toEqual([]);
+  expect(
+    intentAcks([...led.all, ...trailed.all]).map(({ intentId }) => intentId),
+  ).toEqual([intentIdOf(leading.envelope)]);
   // The trailing socket also carries the winner's live events; only the
   // refusal is checked for authority fields.
   expectNoAuthorityFields(errorsOf(trailed.all));
@@ -642,7 +644,9 @@ function expectPrivateFrames(run: IRun): void {
     for (const id of run.authors.keys()) {
       const acks = intentAcks(frames).filter((ack) => ack.intentId === id);
       const expected =
-        run.authors.get(id) === actor ? (run.exactRetries.get(id) ?? 0) : 0;
+        run.authors.get(id) === actor && run.receipts.has(id)
+          ? 1 + (run.exactRetries.get(id) ?? 0)
+          : 0;
       expect([id, acks.length]).toEqual([id, expected]);
     }
   }

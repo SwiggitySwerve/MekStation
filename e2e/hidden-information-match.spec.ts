@@ -16,6 +16,7 @@ import {
   type TestInfo,
 } from '@playwright/test';
 
+import { concede } from './helpers/coopMission';
 import { chooseUnit, createMatch } from './helpers/createMatch';
 import {
   advancePhase,
@@ -23,7 +24,7 @@ import {
   passActivations,
 } from './helpers/gmTwoPlayerTurns';
 import { plotGroundRoute } from './helpers/interactiveQuickSkirmish';
-import { showEventLogToggle } from './helpers/sharedBattle';
+import { openBattleDetails, showEventLogToggle } from './helpers/sharedBattle';
 
 const PASSWORD = 'HiddenMatch123!';
 const HEADERS = {
@@ -249,15 +250,16 @@ test('each side and a watcher learn of the enemy only by finding it', async ({
     await guest.page.keyboard.press('Escape');
     await chooseUnit(host.page, 'Alpha 1', 'Warhammer WHM-6R');
     await chooseUnit(guest.page, 'Bravo 1', 'BattleMaster BLR-1G');
+    await ready(host.page, 'alpha-1');
+    await ready(guest.page, 'bravo-1');
+    // Nothing on the enemy's seat tells of a unit.
     for (const [seat, enemy] of [
       [host, 'bravo-1'],
       [guest, 'alpha-1'],
     ] as const)
       await expect(
         seat.page.locator(`[data-slot-id="${enemy}"]`),
-      ).toContainText('Unit Chosen');
-    await ready(host.page, 'alpha-1');
-    await ready(guest.page, 'bravo-1');
+      ).not.toContainText(/unit|chosen/i);
     await both(host.page, 'lobby-host');
     await both(guest.page, 'lobby-guest');
 
@@ -341,6 +343,25 @@ test('each side and a watcher learn of the enemy only by finding it', async ({
     // A reload gives the same picture back.
     await guest.page.reload();
     await expect(unit(guest.page, MINE)).toBeVisible({ timeout: 30_000 });
+
+    // The log says what the side found, after a reload and after the battle too.
+    await guest.page.setViewportSize({ width: 1440, height: 900 });
+    const found = guest.page
+      .getByTestId('event-log-content')
+      .getByRole('listitem')
+      .filter({ hasText: /Found/ });
+    // The newest first.
+    const steps = [/Rough Condition/, /Position/];
+    await (await showEventLogToggle(guest.page)).click();
+    await expect(found).toHaveText(steps);
+    await both(guest.page, 'found-logged');
+    await openBattleDetails(host.page, 'Match Details');
+    await concede(host.page);
+    await expect.poll(() => battle(guest)).toMatch(/"record":/);
+    await guest.page.reload();
+    await (await showEventLogToggle(guest.page)).click();
+    await expect(found).toHaveText(steps);
+    await both(guest.page, 'found-after-the-battle');
   } finally {
     await Promise.all(
       [host, guest, watcher].map(({ page }) => page.context().close()),

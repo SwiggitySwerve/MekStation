@@ -258,6 +258,7 @@ it('tells everyone of the charges when the battle ends, and copies its record in
       entries: page.entries,
       expectedSigner: page.entries[0]!.signer!,
       keptFrom: 'home',
+      finished: page.finished,
     });
     expect(result).toMatchObject({ kind: 'accepted', stateDiffersAt: null });
     return store.getEvents(CREW_MATCH);
@@ -266,7 +267,7 @@ it('tells everyone of the charges when the battle ends, and copies its record in
     type === GameEventType.UnitOrderGiven;
   const friend = new DurableMatchStore({ path: ':memory:' });
   try {
-    expect((await recordFor(friend)).filter(isOrder)).toEqual([]);
+    expect(battle.store.matchRecordPage(CREW_MATCH, 0).kind).toBe('refused');
     expect(ordersOn('host')).toEqual([]);
 
     expect(

@@ -14,6 +14,7 @@ import {
 } from '@/types/gameplay';
 import {
   createAttackDeclaredEvent,
+  createAttackInvalidEvent,
   createAttacksRevealedEvent,
   createGameEndedEvent,
   createMovementLockedEvent,
@@ -281,6 +282,35 @@ describe('sealed choice reveal history', () => {
       expect(sealedDeclarationsRevealedBy(over, end)).toEqual([detonation]);
     },
   );
+
+  it('keeps a refused attack from the others, not a shot that failed later', () => {
+    const invalid = (sequence: number, reason: 'OutOfRange' | 'OutOfAmmo') =>
+      createAttackInvalidEvent(GAME, sequence, 1, 'red', 'target', reason);
+    const refused = invalid(1, 'OutOfRange');
+    const opened = createAttacksRevealedEvent(GAME, 2, 1, ['red'], 1);
+    const failed = invalid(3, 'OutOfAmmo');
+    const end = createGameEndedEvent(
+      GAME,
+      4,
+      1,
+      GamePhase.WeaponAttack,
+      GameSide.Player,
+      'concede',
+    );
+    const running = [refused, opened, failed];
+    const over = [...running, end];
+    const others = new Set(['blue']);
+
+    expect(filterSealedChoices({ events: running }, others)).toEqual([
+      opened,
+      failed,
+    ]);
+    expect(filterSealedChoices({ events: running }, new Set(['red']))).toEqual(
+      running,
+    );
+    expect(sealedDeclarationsRevealedBy(over, end)).toEqual([refused]);
+    expect(filterSealedChoices({ events: over }, others)).toEqual(over);
+  });
 
   it('names exactly the reveal points the fog state must be kept for', () => {
     expect(

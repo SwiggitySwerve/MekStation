@@ -11,7 +11,13 @@ import type { TeamLayout } from '@/types/multiplayer/Lobby';
 import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import { TerrainPreset, type IImportedBoard } from '@/types/encounter';
 import { mapNumberSchema } from '@/types/gameplay/BattleLimits';
-import { defaultSeats, HOSTED_LAYOUTS } from '@/types/multiplayer/Lobby';
+import {
+  defaultSeats,
+  hasTwoSides,
+  HOSTED_LAYOUTS,
+  layoutWithUnits,
+  MAX_SIDE_SEATS,
+} from '@/types/multiplayer/Lobby';
 import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 
 const STORAGE_KEY = 'mekstation.multiplayer.matchDraft';
@@ -32,7 +38,10 @@ const seatSchema = z
   .partial();
 
 const draftSchema = z.object({
+  /** The players on each side; `seatLayout` has their seats. */
   layout: z.enum(HOSTED_LAYOUTS) satisfies z.ZodType<TeamLayout>,
+  /** Absent is one; a free-for-all always has one. */
+  unitsPerPlayer: z.number().int().min(1).max(MAX_SIDE_SEATS).optional(),
   /** Null until the player types one; then the signed-in name does not count. */
   displayName: z.string().nullable(),
   mapRadius: z.number(),
@@ -61,6 +70,7 @@ export type MatchDraftSeat = Readonly<z.infer<typeof seatSchema>>;
 
 export interface IMatchDraft {
   readonly layout: TeamLayout;
+  readonly unitsPerPlayer?: number;
   readonly displayName: string | null;
   readonly mapRadius: number;
   readonly terrain?: TerrainPreset;
@@ -101,20 +111,46 @@ function read(): IMatchDraft {
   return current;
 }
 
+type DraftSides = Pick<IMatchDraft, 'layout' | 'unitsPerPlayer'>;
+
+/** The units each player may bring: everyone has one in a free-for-all. */
+export const playedUnits = ({
+  layout,
+  unitsPerPlayer = 1,
+}: DraftSides): number => (hasTwoSides(layout) ? unitsPerPlayer : 1);
+
+/** Whether each side can hold the units of its players. */
+export const unitsFit = (draft: DraftSides): boolean =>
+  layoutWithUnits(draft.layout, playedUnits(draft)) !== null;
+
+/** The seats of the match, one for each unit. */
+export const seatLayout = (draft: DraftSides): TeamLayout =>
+  layoutWithUnits(draft.layout, playedUnits(draft)) ?? draft.layout;
+
+/** The seats a host gets who chooses nothing: the first player's. */
+export const hostSeats = (draft: DraftSides): readonly string[] =>
+  defaultSeats(seatLayout(draft))
+    .slice(0, playedUnits(draft))
+    .map(({ slotId }) => slotId);
+
 /** Who plays the seat; unless chosen, the host the first and friends the rest. */
 export function seatPlayer(
-  { layout, seats }: Pick<IMatchDraft, 'layout' | 'seats'>,
+  draft: DraftSides & Pick<IMatchDraft, 'seats'>,
   slotId: string,
 ): SeatPlayer {
-  const first = defaultSeats(layout)[0]?.slotId === slotId;
-  return seats[slotId]?.playedBy ?? (first ? 'here' : 'invite');
+  return (
+    draft.seats[slotId]?.playedBy ??
+    (hostSeats(draft).includes(slotId) ? 'here' : 'invite')
+  );
 }
 
 /** A seat the layout does not have gives its saved pilot back. */
-function freePilots({ layout, seats }: IMatchDraft): IMatchDraft['seats'] {
-  const present = new Set(defaultSeats(layout).map((seat) => seat.slotId));
+function freePilots(draft: IMatchDraft): IMatchDraft['seats'] {
+  const present = new Set(
+    defaultSeats(seatLayout(draft)).map((seat) => seat.slotId),
+  );
   return Object.fromEntries(
-    Object.entries(seats).map(([slotId, seat]) => {
+    Object.entries(draft.seats).map(([slotId, seat]) => {
       if (present.has(slotId)) return [slotId, seat];
       const { savedPilotId: _freed, ...rest } = seat;
       return [slotId, rest];

@@ -64,9 +64,9 @@ const SEALED_TO_ACTOR_UNTIL_REVEALED = Object.freeze({
 });
 
 /**
- * Exhaustive v2 map: only tactical declaration events are sealed, and unit
- * orders: `isMatchWireSealedDeclaration` names those revealed with the shots,
- * `isSecretOrder` those that stay sealed.
+ * Exhaustive v2 map: only tactical declaration events are sealed, orders the
+ * rules refused, and unit orders: `isMatchWireSealedDeclaration` names those
+ * revealed with the shots, `isSecretOrder` those that stay sealed.
  */
 export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.GameCreated]: PUBLIC,
@@ -78,7 +78,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.InitiativeRolled]: PUBLIC,
   [GameEventType.InitiativeOrderSet]: PUBLIC,
   [GameEventType.MovementDeclared]: SEALED_TO_ACTOR_UNTIL_REVEALED,
-  [GameEventType.MovementInvalid]: PUBLIC,
+  [GameEventType.MovementInvalid]: SEALED_TO_ACTOR_UNTIL_REVEALED,
   [GameEventType.MovementInterrupted]: SEALED_TO_ACTOR_UNTIL_REVEALED,
   [GameEventType.MovementLocked]: PUBLIC,
   [GameEventType.RuntimeMovementStateChanged]: PUBLIC,
@@ -138,7 +138,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.AMSInterception]: PUBLIC,
   [GameEventType.DesignatorMarkerApplied]: PUBLIC,
   [GameEventType.WeaponJamChanged]: PUBLIC,
-  [GameEventType.AttackInvalid]: PUBLIC,
+  [GameEventType.AttackInvalid]: SEALED_TO_ACTOR_UNTIL_REVEALED,
   [GameEventType.LocationDestroyed]: PUBLIC,
   [GameEventType.LocationBreached]: PUBLIC,
   [GameEventType.TransferDamage]: PUBLIC,

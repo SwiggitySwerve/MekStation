@@ -213,6 +213,8 @@ const NOT_SESSIONS: Readonly<Record<string, readonly string[]>> = {
     ['...input'],
   'src/lib/multiplayer/server/projection/ViewerPublicationBoundary.ts#guardReplayChunk':
     ['...chunk'],
+  'src/lib/multiplayer/server/projection/ViewerPublicationBoundary.ts#refillPages':
+    ['...page'],
   'src/lib/replay-library/publishServerReplay.ts#publishServerReplay': [
     '...encounter',
   ],

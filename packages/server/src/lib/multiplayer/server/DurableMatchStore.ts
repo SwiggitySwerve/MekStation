@@ -63,7 +63,6 @@ import type {
   IMatchRecordStretch,
   MatchRecordCatchUp,
   MatchRecordCheck,
-  MatchRecordCopy,
 } from '@/lib/multiplayer/server/matchRecordTypes';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
@@ -1708,10 +1707,6 @@ export class DurableMatchStore
   checkMatchRecordAhead = (matchId: string): Promise<void> =>
     this.record.checkAhead(matchId);
 
-  /** This device's record from entry `from` on, for another device. */
-  copyMatchRecord = (matchId: string, from = 0): MatchRecordCopy =>
-    this.exchange.copy(matchId, from);
-
   /**
    * Catches up from another device's entries, all or none of them. Only for a
    * match no host here is running.
@@ -1719,12 +1714,11 @@ export class DurableMatchStore
   receiveMatchRecord = (
     matchId: string,
     stretch: IMatchRecordStretch,
-    finished?: boolean,
   ): MatchRecordCatchUp =>
     // Immediate: nobody else may add an entry between the check and the write.
     this.db
       .transaction(() => {
-        const result = this.exchange.receive(matchId, stretch, finished);
+        const result = this.exchange.receive(matchId, stretch);
         const match = this.getMatchRow(matchId);
         if (match && result.kind === 'accepted' && result.added > 0) {
           this.touchMatch(matchId, match.meta_json);
@@ -1743,7 +1737,7 @@ export class DurableMatchStore
   intactMatchPart = (matchId: string): IIntactMatchPart | null =>
     this.record.intactPart(matchId);
 
-  /** One page of `copyMatchRecord`, as the home door answers it. */
+  /** One page of a finished record, as the home door answers it. */
   matchRecordPage = (matchId: string, from: number): DoorRecordAnswer =>
     this.exchange.page(matchId, from);
 

@@ -61,50 +61,70 @@ const hostLeads = ({ seats = [], hostPlayerId }: IMatchMeta): boolean =>
   );
 
 /**
+ * The player's own choices by the seat they count for now: each for the seat
+ * it was made for, and one whose seat the player has left for a seat of
+ * theirs that has none.
+ */
+function picksBySeat(
+  { seats = [], sealedPicks = [] }: IMatchMeta,
+  playerId: string,
+): ReadonlyMap<string, ISealedPick> {
+  const slots = seats
+    .filter(
+      ({ kind, occupant }) =>
+        kind === 'human' && occupant?.playerId === playerId,
+    )
+    .map(({ slotId }) => slotId);
+  const own = sealedPicks.filter(
+    (pick) => pick.playerId === playerId && pick.slotId === undefined,
+  );
+  const spare = own.filter(
+    ({ ownSlotId }) => ownSlotId === undefined || !slots.includes(ownSlotId),
+  );
+  return new Map(
+    slots.flatMap((slotId) => {
+      const pick =
+        own.find(({ ownSlotId }) => ownSlotId === slotId) ?? spare.shift();
+      return pick ? [[slotId, pick] as const] : [];
+    }),
+  );
+}
+
+/**
  * The choice that counts for a seat as it is taken now: its player's own, or
  * for a computer seat the host's, as long as the host plays no side.
  */
-function pickOf(meta: IMatchMeta, seat: IMatchSeat): IUnitPick | undefined {
-  const { sealedPicks = [], hostPlayerId } = meta;
-  if (seat.kind === 'ai')
-    return hostLeads(meta)
-      ? sealedPicks.find(
-          ({ playerId, slotId }) =>
-            slotId === seat.slotId && playerId === hostPlayerId,
-        )?.unit
-      : undefined;
-  return sealedPicks.find(
-    ({ playerId, slotId }) =>
-      slotId === undefined && playerId === seat.occupant?.playerId,
-  )?.unit;
-}
-
-/** The seats that have a unit. This much every member may know. */
-export function pickedSlots(meta: IMatchMeta): string[] {
-  return (meta.seats ?? [])
-    .filter((seat) => pickOf(meta, seat) !== undefined)
-    .map(({ slotId }) => slotId);
+function sealedPickOf(
+  meta: IMatchMeta,
+  { kind, occupant, slotId }: IMatchSeat,
+): ISealedPick | undefined {
+  if (occupant) return picksBySeat(meta, occupant.playerId).get(slotId);
+  return kind === 'ai' && hostLeads(meta)
+    ? meta.sealedPicks?.find(
+        (pick) => pick.slotId === slotId && pick.playerId === meta.hostPlayerId,
+      )
+    : undefined;
 }
 
 /** What `playerId` chose, for their connections alone. */
 export function ownPicks(meta: IMatchMeta, playerId: string): IOwnPicks {
-  const mine = (meta.sealedPicks ?? []).filter(
-    (pick) => pick.playerId === playerId,
-  );
   return {
     kind: 'OwnPicks',
     matchId: meta.matchId,
     ts: nowIso(),
-    own: mine.find(({ slotId }) => slotId === undefined)?.unit,
-    computers: Object.fromEntries(
-      mine.flatMap(({ slotId, unit }) => (slotId ? [[slotId, unit]] : [])),
+    units: Object.fromEntries(
+      (meta.seats ?? []).flatMap((seat) => {
+        const pick = sealedPickOf(meta, seat);
+        return pick?.playerId === playerId ? [[seat.slotId, pick.unit]] : [];
+      }),
     ),
   };
 }
 
 /** Refuses Ready for a seat without a unit. */
 export function assertUnitPicked(meta: IMatchMeta, slotId: string): void {
-  if (picksUnitsInLobby(meta) && !pickedSlots(meta).includes(slotId))
+  const seat = meta.seats?.find((each) => each.slotId === slotId);
+  if (picksUnitsInLobby(meta) && !(seat && sealedPickOf(meta, seat)))
     throw new LobbyRefusal('Choose your unit first.');
 }
 
@@ -118,15 +138,13 @@ export function withPick(
   const isOwn = seat?.kind === 'human' && seat.occupant?.playerId === playerId;
   const isComputers =
     seat?.kind === 'ai' && playerId === meta.hostPlayerId && hostLeads(meta);
-  if (!picksUnitsInLobby(meta) || (!isOwn && !isComputers))
+  if (!seat || !picksUnitsInLobby(meta) || (!isOwn && !isComputers))
     throw new LobbyRefusal('You cannot choose the unit of this seat.');
-  const pick: ISealedPick = isOwn
-    ? { playerId, unit }
-    : { playerId, slotId, unit };
-  const others = (meta.sealedPicks ?? []).filter(
-    (each) => each.playerId !== playerId || each.slotId !== pick.slotId,
-  );
-  return [...others, pick];
+  const earlier = sealedPickOf(meta, seat);
+  return [
+    ...(meta.sealedPicks ?? []).filter((each) => each !== earlier),
+    { playerId, ...(isOwn ? { ownSlotId: slotId } : { slotId }), unit },
+  ];
 }
 
 /** Refuses a unit this battle cannot take, in words for its player. */
@@ -218,7 +236,7 @@ export async function launchedUnits(
     return {
       row,
       isComputer: seat?.kind === 'ai',
-      pick: seat && pickOf(meta, seat),
+      pick: seat && sealedPickOf(meta, seat)?.unit,
     };
   });
   const missing = rows.find(({ isComputer, pick }) => !isComputer && !pick);

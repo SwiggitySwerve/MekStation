@@ -20,7 +20,11 @@ import {
 } from '@/components/multiplayer/matchObjective';
 import { MechPickerDialog } from '@/components/multiplayer/MechPickerDialog';
 import { SeatPilotDialog } from '@/components/multiplayer/SeatPilotDialog';
-import { seatName, SideRoster } from '@/components/multiplayer/SideRoster';
+import {
+  seatName,
+  SideRoster,
+  sumOfKnown,
+} from '@/components/multiplayer/SideRoster';
 import { teamSize } from '@/components/multiplayer/teamSize';
 import { useMechCatalog } from '@/components/multiplayer/useMechCatalog';
 import { Button, LoadingState, Notice } from '@/components/ui';
@@ -28,7 +32,10 @@ import { describeBattleConditions } from '@/constants/scenario/battleConditions'
 import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import {
   type MatchDraftSeat,
+  playedUnits,
+  seatLayout,
   seatPlayer,
+  unitsFit,
   updateMatchDraft,
   useMatchDraft,
 } from '@/lib/multiplayer/client/matchDraft';
@@ -46,6 +53,10 @@ import { storeMultiplayerToken } from '@/pages-modules/multiplayer/multiplayerAu
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
+import {
+  BV_IMBALANCE_WARNING_THRESHOLD,
+  bvImbalance,
+} from '@/utils/gameplay/bvImbalance';
 import { hidesInformation } from '@/utils/gameplay/hiddenInformation';
 import { minefieldSummary } from '@/utils/gameplay/minefields/minefieldSetting';
 import { terrainSummary } from '@/utils/gameplay/terrainSummary';
@@ -70,7 +81,9 @@ export default function ChooseUnitsPage(): React.ReactElement {
   const router = useRouter();
   const [session] = usePlayerSession();
   const draft = useMatchDraft();
-  const { layout, turnLimit, optionalRules, seats } = draft;
+  const { turnLimit, optionalRules, seats } = draft;
+  const layout = seatLayout(draft);
+  const unitsPerPlayer = playedUnits(draft);
   const {
     mapRadius,
     terrain,
@@ -104,7 +117,8 @@ export default function ChooseUnitsPage(): React.ReactElement {
   // Until then nobody knows the skills of the saved pilots in the seats.
   const awaitsPilots =
     !vaultLoaded && Object.values(seats).some((seat) => seat.savedPilotId);
-  const choosesHere = session !== null && !hidesInformation(draft);
+  const choosesHere =
+    session !== null && !hidesInformation(draft) && unitsFit(draft);
   useEffect(() => {
     if (choosesHere) void loadPilots();
     else void router.replace('/multiplayer');
@@ -128,6 +142,16 @@ export default function ChooseUnitsPage(): React.ReactElement {
     ]),
   );
   const rows = buildRosterSeatRows(layout, inputs);
+  const sides = bySide(rows);
+  const values = sides.map((side) =>
+    sumOfKnown(side.map((row) => units.unitOf(row.unitRef)?.bv)),
+  );
+  const [first, second] = values;
+  const uneven =
+    values.length === 2 &&
+    first !== undefined &&
+    second !== undefined &&
+    bvImbalance(first, second) > BV_IMBALANCE_WARNING_THRESHOLD;
   const edited = rows.find((row) => row.slotId === editing);
   const playerOf = (slotId: string) => seatPlayer(draft, slotId);
   const nobodyPlays = rows.every(
@@ -189,7 +213,12 @@ export default function ChooseUnitsPage(): React.ReactElement {
       <div className="flex flex-1 flex-col gap-4">
         <MatchFacts
           facts={[
-            teamSize(defaultSeats(layout)),
+            ...(unitsPerPlayer > 1
+              ? [
+                  `${teamSize(defaultSeats(layout))} Units`,
+                  `Up to ${unitsPerPlayer} Units per Player`,
+                ]
+              : [teamSize(defaultSeats(layout))]),
             `Map Radius ${mapRadius} Hexes`,
             ...[terrainSummary({ terrain, board }) ?? []].flat(),
             `${turnLimit} Turns`,
@@ -201,7 +230,7 @@ export default function ChooseUnitsPage(): React.ReactElement {
           ]}
         />
         <div className="grid gap-4 md:grid-cols-2">
-          {bySide(rows).map((side) => (
+          {sides.map((side) => (
             <SideRoster
               key={side[0].sideLabel}
               rows={side}
@@ -219,6 +248,11 @@ export default function ChooseUnitsPage(): React.ReactElement {
             />
           ))}
         </div>
+        {uneven && (
+          <Notice tone="warning">
+            {`${sides[first > second ? 0 : 1]?.[0].sideLabel} is stronger: the Battle Values of the sides differ by more than ${BV_IMBALANCE_WARNING_THRESHOLD * 100}%.`}
+          </Notice>
+        )}
         {nobodyPlays && (
           <Notice tone="info">
             The computer plays every seat. Give at least one to a person.
