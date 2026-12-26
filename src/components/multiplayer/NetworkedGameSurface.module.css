@@ -201,6 +201,24 @@
   background: transparent;
   padding: 0;
 }
+/* Keep the host tools on one row below the proposal. An open correction
+   needs the full width again for its form. */
+@container battle (width < 480px) {
+  .resultDetails:has([data-testid='declare-result'][open]):has(
+      > [data-testid='networked-gm-rewind-controls']
+        + [data-testid='networked-gm-correction']:not([open])
+    ) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    > :not(
+      [data-testid='networked-gm-rewind-controls'],
+      [data-testid='networked-gm-correction']
+    ) {
+      grid-column: 1 / -1;
+    }
+  }
+}
 .resultDetails [data-testid='networked-gm-rewind-controls'] {
   background: transparent;
   border: 0;
