@@ -7,14 +7,6 @@ import {
   type TestInfo,
 } from '@playwright/test';
 
-import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
-import {
-  createAttackResolvedEvent,
-  createGameEndedEvent,
-  createPhaseChangedEvent,
-  createUnitDestroyedEvent,
-} from '@/utils/gameplay/gameEvents';
-
 import { expectBattleRoster, expectReadableRoster } from './helpers/battleRail';
 import {
   completePhase,
@@ -213,66 +205,86 @@ async function finishWithVolley(page: Page, units: Map<string, string>) {
     (url) => url.pathname === '/api/multiplayer/socket',
     (route) => {
       const server = route.connectToServer();
+      let lastDelivery = Infinity;
+      route.onMessage((data) => {
+        const frame = JSON.parse(data.toString());
+        // Keep acknowledgements for extra fixture deliveries in this browser.
+        if (
+          frame.kind === 'DeliveryAck' &&
+          frame.deliverySequence > lastDelivery
+        )
+          return;
+        server.send(data);
+      });
       server.onMessage((data) => {
         const frame = JSON.parse(data.toString());
         if (frame.kind !== 'Event' || frame.event.type !== 'game_ended') {
           route.send(data);
           return;
         }
-        const { gameId, turn } = frame.event;
+        lastDelivery = frame.deliverySequence;
+        const { gameId, turn, timestamp } = frame.event;
         const atlas = units.get('Atlas')!;
         const marauder = units.get('Marauder')!;
-        const phase = GamePhase.WeaponAttack;
+        const phase = 'weapon_attack';
         const events = [
-          createPhaseChangedEvent(gameId, 0, turn, GamePhase.Movement, phase),
-          createAttackResolvedEvent(
-            gameId,
-            1,
-            turn,
-            marauder,
-            atlas,
-            'PPC',
-            4,
-            7,
-            false,
-          ),
-          createAttackResolvedEvent(
-            gameId,
-            2,
-            turn,
-            atlas,
-            marauder,
-            'AC/20',
-            10,
-            6,
-            true,
-            'center_torso',
-            20,
-          ),
-          createUnitDestroyedEvent(
-            gameId,
-            3,
-            turn,
-            phase,
-            marauder,
-            'ct_destroyed',
-            { killerUnitId: atlas },
-          ),
-          createGameEndedEvent(
-            gameId,
-            4,
-            turn,
-            phase,
-            GameSide.Player,
-            'destruction',
-          ),
+          {
+            type: 'phase_changed',
+            payload: { fromPhase: 'movement', toPhase: phase },
+          },
+          {
+            type: 'attack_resolved',
+            actorId: marauder,
+            payload: {
+              attackerId: marauder,
+              targetId: atlas,
+              weaponId: 'PPC',
+              roll: 4,
+              toHitNumber: 7,
+              hit: false,
+            },
+          },
+          {
+            type: 'attack_resolved',
+            actorId: atlas,
+            payload: {
+              attackerId: atlas,
+              targetId: marauder,
+              weaponId: 'AC/20',
+              roll: 10,
+              toHitNumber: 6,
+              hit: true,
+              location: 'center_torso',
+              damage: 20,
+            },
+          },
+          {
+            type: 'unit_destroyed',
+            actorId: marauder,
+            payload: {
+              unitId: marauder,
+              cause: 'ct_destroyed',
+              killerUnitId: atlas,
+            },
+          },
+          {
+            type: 'game_ended',
+            payload: { winner: 'player', reason: 'destruction', turns: turn },
+          },
         ];
-        for (const { sequence, visibility, side, ...event } of events) {
+        for (const [offset, event] of events.entries()) {
           route.send(
             JSON.stringify({
               ...frame,
-              deliverySequence: frame.deliverySequence + sequence,
-              event,
+              deliverySequence: lastDelivery + offset,
+              event: {
+                id: crypto.randomUUID(),
+                gameId,
+                turn,
+                timestamp,
+                phase,
+                ...event,
+              },
             }),
           );
         }
