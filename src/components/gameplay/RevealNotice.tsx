@@ -84,27 +84,36 @@ export function RevealNotice({
     <div
       role="status"
       data-testid="reveal-notice"
-      className="bg-surface-deep/95 text-text-theme-primary absolute top-16 left-1/2 z-20 flex w-max max-w-[calc(100%-7rem)] -translate-x-1/2 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border py-1 pr-1 pl-3 text-sm shadow"
+      className="bg-surface-deep text-text-theme-primary absolute top-16 left-1/2 z-20 grid w-max max-w-[calc(100%-7rem)] -translate-x-1/2 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 rounded-lg border py-1 pr-1 pl-3 text-sm shadow sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
       style={{ borderColor: MAP_TOLD_PAINT.fill }}
     >
-      <AppIcon name="eye" size="inline" />
-      <span className="min-w-0 flex-1 basis-40">
-        The game master shows you a unit{name && `: ${name}`}
+      <AppIcon
+        name="eye"
+        size="inline"
+        style={{ color: MAP_TOLD_PAINT.fill }}
+      />
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        GM revealed <strong>{name ?? 'a unit'}</strong>.
         {open.length > 1 && ` (1 of ${open.length})`}
       </span>
-      <span className="ml-auto flex items-center gap-1">
-        {locatedUnitIds.has(unitId) && (
-          <Button
-            onClick={() => {
-              onShow(unitId);
-              answer();
-            }}
-          >
-            Show on Map
-          </Button>
-        )}
-        <IconButton icon="close" label="Close" onClick={answer} />
-      </span>
+      {locatedUnitIds.has(unitId) && (
+        <Button
+          className="col-start-2 justify-self-start sm:col-start-3"
+          onClick={() => {
+            onShow(unitId);
+            answer();
+          }}
+        >
+          Show on Map
+        </Button>
+      )}
+      <IconButton
+        icon="close"
+        iconSize="inline"
+        label="Close reveal"
+        onClick={answer}
+        className="col-start-3 row-span-2 row-start-1 sm:col-start-4 sm:row-span-1"
+      />
     </div>
   );
 }

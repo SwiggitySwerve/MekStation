@@ -371,12 +371,12 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     render(<LobbyPage />);
     await unlockVault();
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Lobby Actions' }),
-    );
+    const code = await screen.findByRole('button', { name: 'Room Code' });
+    expect(code).toBeVisible();
     expect(screen.queryByTestId('room-code')).toBeNull();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Room Code' }));
+    fireEvent.click(code);
     const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveAccessibleName('Join on This Computer');
     expect(within(dialog).getByTestId('room-code')).toHaveTextContent('ROOM01');
     expect(dialog).toHaveTextContent(
       'It works only on this computer. A friend on another device joins with the code under Home Network.',
@@ -1172,13 +1172,16 @@ describe('a friend returning at the home door', () => {
     expect(
       await screen.findByText('Ask the host to let you back in.'),
     ).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: 'Invitation Needed' }),
+    ).toBeVisible();
+    expect(screen.getByText(/code under Home Network/)).toBeVisible();
+    const enter = screen.getByRole('link', { name: 'Enter Code' });
+    expect(enter).toHaveClass('bg-accent');
     expect(readSeat).toHaveBeenCalledWith(
       expect.objectContaining({ method: 'POST' }),
     );
-    expect(screen.getByRole('link', { name: 'Enter Code' })).toHaveAttribute(
-      'href',
-      '/',
-    );
+    expect(enter).toHaveAttribute('href', '/?game=match-1');
     expect(screen.queryByText(/Reconnecting/)).toBeNull();
     expect(screen.queryByLabelText('Vault Password')).toBeNull();
     mockSession = baseSession('active');
@@ -1212,12 +1215,12 @@ describe('a friend returning at the home door', () => {
       expect(screen.queryByText(/Reconnecting/)).toBeNull();
       expect(screen.getByText(/keep trying/)).toBeVisible();
       expect(
-        screen.getByText('Ask the host to let you back in.'),
+        screen.getByRole('heading', { name: 'Waiting for the Host' }),
       ).toBeVisible();
-      expect(screen.getByRole('link', { name: 'Enter Code' })).toHaveAttribute(
-        'href',
-        '/',
-      );
+      expect(screen.getByText(/Keep this page open/)).toBeVisible();
+      const enter = screen.getByRole('link', { name: 'Enter Code' });
+      expect(enter).toHaveClass('bg-transparent');
+      expect(enter).toHaveAttribute('href', '/?game=match-1');
       expect(readSeat.mock.calls.length).toBeGreaterThan(1);
       mockSession = baseSession('active');
       rerender(<LobbyPage />);
@@ -1293,10 +1296,10 @@ describe('a friend returning at the home door', () => {
     expect(
       await screen.findByRole('heading', { name: 'Lobby Ended' }),
     ).toBeVisible();
-    expect(screen.getByText(/Ask the host to let you back in/)).toBeVisible();
+    expect(screen.getByText(/when the host opens a new lobby/)).toBeVisible();
     expect(screen.getByRole('link', { name: 'Try Again' })).toHaveAttribute(
       'href',
-      '/',
+      '/?game=match-1',
     );
     expect(screen.queryByText(/Create a match or join another one/)).toBeNull();
     expect(screen.queryByText('Back to Multiplayer')).toBeNull();
@@ -1469,7 +1472,7 @@ describe('Multiplayer lobby page — in-match header', () => {
     expect(details).toHaveTextContent(hostedWarning);
 
     const code = within(side).getByLabelText('Room code ROOM01');
-    expect(code).toHaveTextContent('ROOM01');
+    expect(code).toHaveTextContent('Room Code ROOM01');
     expect(code).toBeVisible();
     expect(header).toContainElement(code);
   });

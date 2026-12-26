@@ -465,6 +465,9 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     expect(screen.queryByTestId('coop-mission-ground')).toBeNull();
     expect(screen.queryByTestId('coop-mission-hidden')).toBeNull();
     expect(
+      screen.getByTestId('participation-command-hq'),
+    ).not.toHaveTextContent(/game master|decide the result/i);
+    expect(
       screen.getByRole('button', { name: 'Join Mission' }),
     ).toBeInTheDocument();
     expect(screen.getByTestId('coop-participation-picker')).toBeInTheDocument();
@@ -881,6 +884,57 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     );
   });
 
+  it('explains hidden objectives at the host’s choice before the map', async () => {
+    rememberHostedCoopMatch('match-launch-1', 'host');
+    mockGetCampaign.mockReturnValue(makeTravelCampaign());
+    await act(async () => {
+      render(<CoopMissionLaunchPage />);
+    });
+
+    const setting = screen.getByLabelText('Hidden Information');
+    const picker = screen.getByTestId('coop-participation-picker');
+    const deploy = screen.getByTestId('participation-deploy');
+    const hq = screen.getByTestId('participation-command-hq');
+    expect(picker).not.toHaveTextContent(/turn off hidden information/i);
+    expect(picker).not.toHaveTextContent(/custom objective/i);
+    expect(picker).toHaveTextContent(/the rules decide the result/i);
+    expect(deploy.querySelector('[data-icon-name="check"]')).toBeVisible();
+    fireEvent.change(setting, { target: { value: 'identified' } });
+    expect(picker).not.toHaveTextContent(/custom objective/i);
+    expect(picker).toHaveTextContent(/the rules decide the result/i);
+    expect(deploy).toHaveTextContent(/the app referees/i);
+    expect(deploy).not.toHaveTextContent(/decide the result/i);
+    expect(hq).toHaveTextContent(/game master.*see both sides/i);
+    expect(setting).toHaveAccessibleDescription(/design.*approximate armor/i);
+    expect(setting).toHaveAccessibleDescription(
+      /only the host in Command HQ can reveal units, correct mistakes and rewind the battle/i,
+    );
+    expect(
+      picker.compareDocumentPosition(screen.getByTestId('coop-launch-mission')),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(
+      screen
+        .getByTestId('coop-launch-mission')
+        .compareDocumentPosition(screen.getByTestId('coop-mission-ground')),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    fireEvent.click(hq);
+    expect(hq).toHaveAttribute('aria-pressed', 'true');
+    expect(hq.querySelector('[data-icon-name="check"]')).toBeVisible();
+    expect(deploy.querySelector('[data-icon-name="check"]')).toBeNull();
+    fireEvent.change(setting, { target: { value: 'contact' } });
+    expect(setting).not.toHaveAccessibleDescription(/approximate armor/i);
+    expect(picker).not.toHaveTextContent(/turn off hidden information/i);
+    fireEvent.change(setting, { target: { value: 'exact' } });
+    expect(setting).toHaveAccessibleDescription(/full record sheet/i);
+    expect(picker).not.toHaveTextContent(/turn off hidden information/i);
+    fireEvent.change(setting, { target: { value: '' } });
+    expect(picker).not.toHaveTextContent(
+      /turn off hidden information|the app referees/i,
+    );
+    expect(hq).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it.each([
     ['open, as before,', '', undefined],
     [
@@ -919,9 +973,6 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     expect(setting()).toHaveValue('');
     // The fold's title already says it, so the list has a name for screen readers only.
     expect(screen.getAllByText(/Hidden Information/)).toHaveLength(1);
-    expect(screen.getByTestId('coop-mission-hidden')).toHaveTextContent(
-      /correct values and rewind the battle; otherwise nobody can/,
-    );
     fireEvent.change(setting(), { target: { value: pick } });
     // A reload keeps the choice.
     page.unmount();
@@ -2006,7 +2057,7 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     expect(screen.getByTestId('mission-force-own')).toHaveValue('force-guest');
   });
 
-  it('tells a guest which other guest picked what', async () => {
+  it('names each player and updates battle permissions when the host changes picks', async () => {
     const others = ['Ann', 'Bo'].map((name, index) => ({
       participantId: `pid-guest-${index + 2}`,
       isGameMaster: false,
@@ -2022,7 +2073,12 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
           json: async () => ({
             campaignId: CAMPAIGN,
             participants: [
-              { ...member, participantId: 'pid-gm-1', isGameMaster: true },
+              {
+                ...member,
+                participantId: 'pid-gm-1',
+                isGameMaster: true,
+                displayName: 'Hana',
+              },
               { ...member, participantId: 'pid-guest-1' },
               ...others,
             ],
@@ -2036,10 +2092,7 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
       displayName: 'Me',
     });
     mockGetCampaign.mockReturnValue({
-      ...makeSoloLaunchCampaign('Two guests'),
-      forces: new Map([
-        ['force-guest', makeForce('force-guest', ['u-guest-1'])],
-      ]),
+      ...makeTravelCampaign({}, false),
       coopSession: createGuestCoopSession(MATCH, 'ABC234'),
     });
     try {
@@ -2062,6 +2115,39 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
       );
       expect(forces).toHaveTextContent('Ann: Not Picked Yet');
       expect(forces).not.toHaveTextContent(/The Other Player|Me:/);
+      expect(forces).toHaveTextContent('Hana (Host): Not Picked Yet');
+      expect(forces).not.toHaveTextContent(/game master|can rewind/i);
+
+      const socket = sockets[0];
+      socket.open();
+      await act(async () => socket.inject(ownPick('force-host', 'deploy')));
+      expect(forces).toHaveTextContent('Hana (Host): Force force-host');
+      expect(forces).not.toHaveTextContent(/game master|custom objective/i);
+      expect(forces).toHaveTextContent(
+        /in open play, only the host can rewind/i,
+      );
+      expect(forces).toHaveTextContent(
+        /with hidden information, the app referees.*only the rules reveal units.*nobody can rewind/i,
+      );
+      expect(forces).toHaveTextContent(/the rules decide the result/i);
+
+      await act(async () =>
+        socket.inject({
+          ...ownPick('force-host', 'deploy'),
+          participation: { missionId: 'mission-alpha', choice: 'command-hq' },
+        }),
+      );
+      expect(forces).toHaveTextContent('Hana (Host): Command HQ');
+      expect(forces).toHaveTextContent(
+        /the host is the game master.*can rewind/i,
+      );
+      expect(forces).toHaveTextContent(
+        /with hidden information.*host can reveal units/i,
+      );
+      expect(forces).toHaveTextContent(/the rules decide the result/i);
+      expect(forces).not.toHaveTextContent(/app referees|nobody can rewind/i);
+      expect(screen.queryByTestId('mission-force-pid-gm-1')).toBeNull();
+      expect(screen.queryByTestId('coop-mission-hidden')).toBeNull();
     } finally {
       fetchMock.mockRestore();
     }
@@ -2131,6 +2217,9 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
       sockets[0].inject({ ...hostPick, ground: 'MegaMek Board Twin Lakes' }),
     );
     expect(facts()).toHaveTextContent('MegaMek Board Twin Lakes');
+    expect(screen.getByTestId('mission-forces')).toHaveTextContent(
+      'Host: Command HQ',
+    );
     expect(facts()).not.toHaveTextContent('Unless');
     await act(async () => sockets[0].inject(hostPick));
     expect(facts()).toHaveTextContent('Clear, Unless the Host Changes It');
@@ -2199,6 +2288,26 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     expect(screen.getByTestId('coop-reinforcements')).toHaveTextContent(
       /turned back/i,
     );
+  });
+
+  it('shows a guest the host in Command HQ when the chosen force was turned back', async () => {
+    storeCoopCampaignToken({
+      matchId: MATCH,
+      playerId: 'pid-guest-1',
+      wireToken: 'wire',
+      displayName: 'Guest',
+    });
+    mockGetCampaign.mockReturnValue({
+      ...makeTravelCampaign(TURNED_BACK),
+      coopSession: createGuestCoopSession(MATCH, 'ABC234'),
+    });
+    await act(async () => render(<CoopMissionLaunchPage />));
+    sockets[0].open();
+    await act(async () => sockets[0].inject(ownPick('force-guest', 'deploy')));
+    const forces = screen.getByTestId('mission-forces');
+    expect(forces).toHaveTextContent('Host: Command HQ');
+    expect(forces).toHaveTextContent(/the host is the game master/i);
+    expect(forces).not.toHaveTextContent(/the app referees/i);
   });
 
   it('shows a guest results but no chances before the host has said any', async () => {
@@ -2272,6 +2381,9 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
       sockets[0].open();
       await settle();
       expect(screen.getByText('The host starts this mission.')).toBeVisible();
+      await act(async () => sockets[0].inject(ownPick('force-host', 'deploy')));
+      const forces = screen.getByTestId('mission-forces');
+      expect(forces).toHaveTextContent(/the app referees/i);
 
       await launched('another-mission');
       expect(screen.queryByText('Battle in Progress')).toBeNull();
@@ -2284,6 +2396,7 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
       );
       expect(screen.queryByTestId('coop-join-mission')).toBeNull();
       expect(screen.queryByText('The host starts this mission.')).toBeNull();
+      expect(forces).not.toHaveTextContent(/the app referees/i);
     } finally {
       fetchMock.mockRestore();
     }

@@ -2,6 +2,7 @@ import type {
   IMatchStore,
   IPublicationOutboxStore,
 } from '@/lib/multiplayer/server/IMatchStore';
+import type { IRefusalContext } from '@/lib/multiplayer/server/intentRefusal';
 import type {
   IMatchCommandBatch,
   MatchBatchAppendResult,
@@ -21,6 +22,7 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
  */
 import type {
   IEventMessage,
+  IIntent,
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
@@ -45,10 +47,10 @@ export interface ICommitThenPublishResult {
 }
 
 /** Dependencies of `commitThenPublish`. */
-export interface ICommitThenPublishDeps {
-  readonly matchId: string;
+export interface ICommitThenPublishDeps extends IRefusalContext {
   readonly events: readonly IGameEvent[];
   readonly intentId?: string;
+  readonly intent?: IIntent['intent'];
   readonly appendEvent: (event: IGameEvent) => Promise<unknown>;
   readonly sendRefusal: (message: IServerMessage) => void;
   readonly broadcastEvent: (message: IEventMessage) => Promise<void>;
@@ -126,10 +128,10 @@ export async function commitThenPublish(
   } catch (error) {
     if (!(error instanceof UnreadableStoredEventError)) throw error;
     const refusal = intentRefusalMessage(
-      input.matchId,
+      input,
       'INTERNAL_ERROR',
       error.message,
-      input.intentId,
+      input,
     );
     input.sendRefusal(refusal);
     return { committed: false, messages: [refusal] };
@@ -170,10 +172,10 @@ export async function commitThenPublish(
       await deps.appendEvent(event);
     } catch (e) {
       const err = intentRefusalMessage(
-        deps.matchId,
+        deps,
         'STORE_FAILURE',
         e instanceof Error ? e.message : 'Store append failed',
-        deps.intentId,
+        deps,
       );
       deps.sendRefusal(err);
       await deps.closeMatch();
@@ -284,10 +286,10 @@ async function commitBatchThenPublishFromRows(
     });
   } catch (e) {
     const err = intentRefusalMessage(
-      deps.matchId,
+      deps,
       'STORE_FAILURE',
       e instanceof Error ? e.message : 'Store append failed',
-      deps.intentId,
+      deps,
     );
     deps.sendRefusal(err);
     await deps.closeMatch();
@@ -298,21 +300,16 @@ async function commitBatchThenPublishFromRows(
   }
   if (result.kind === 'integrity-conflict' && result.superseded) {
     const err = intentRefusalMessage(
-      deps.matchId,
+      deps,
       'STALE_BRANCH',
       'superseded-command',
-      deps.intentId,
+      deps,
     );
     deps.sendRefusal(err);
     return { committed: false, messages: [err] };
   }
   if (result.kind !== 'committed') {
-    const err = intentRefusalMessage(
-      deps.matchId,
-      'STORE_FAILURE',
-      result.kind,
-      deps.intentId,
-    );
+    const err = intentRefusalMessage(deps, 'STORE_FAILURE', result.kind, deps);
     deps.sendRefusal(err);
     await deps.closeMatch();
     return { committed: false, messages: [err] };

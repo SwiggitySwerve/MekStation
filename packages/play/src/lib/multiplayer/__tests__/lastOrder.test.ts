@@ -1,4 +1,5 @@
 /** What a player is told of the last order after a reload or a lost line. */
+import { GamePhase } from '@/types/gameplay';
 import { nowIso, RECONNECT_INITIAL_MS } from '@/types/multiplayer/Protocol';
 
 import { connect, type IClientWebSocket } from '../client';
@@ -177,6 +178,39 @@ describe('the last order after a reload', () => {
     },
   );
 
+  it('keeps an acknowledged End Phase on a fresh projection of the same history', () => {
+    const page = openPage();
+    page.join();
+    page.client.send({
+      kind: 'AdvancePhase',
+      from: { turn: 1, phase: GamePhase.Movement },
+    });
+    const [{ intentId }] = page.orders();
+    page.inject(ack(intentId));
+    page.client.close();
+    const back = openPage();
+    back.join(GENERATION, { replacesStream: true });
+    expect(back.inquiries()).toEqual([]);
+    expect(back.told).toMatchObject([{ answer: { result: 'accepted' } }]);
+  });
+
+  it('checks an acknowledged End Phase against the new history on a cold reload', () => {
+    const page = openPage();
+    page.join();
+    page.client.send({
+      kind: 'AdvancePhase',
+      from: { turn: 1, phase: GamePhase.Movement },
+    });
+    const [{ intentId }] = page.orders();
+    page.inject(ack(intentId));
+    page.client.close();
+    const back = openPage();
+    back.join(AFTER_REWIND);
+    expect(back.inquiries()).toEqual([intentId]);
+    back.inject({ kind: 'OrderStatus', intentId, result: 'undone' });
+    expect(back.told).toMatchObject([{ answer: { result: 'undone' } }]);
+  });
+
   it('keeps nothing of the lobby', () => {
     const page = openPage();
     page.join();
@@ -329,6 +363,56 @@ it('retries only setup and never sends an active decision again', () => {
   );
 });
 
+it.each([
+  { kind: 'Concede', side: 'player', proposalOnly: true },
+  { kind: 'Concede', side: 'player' },
+  { kind: 'DeclineConcede', side: 'player' },
+] as const)(
+  'asks about $kind without repeating a private decision on reconnect',
+  (intent) => {
+    const page = openPage();
+    page.join();
+    page.client.send(intent);
+    const [original] = page.orders();
+    page.loseLine();
+    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    page.join();
+    expect(page.inquiries()).toEqual([original!.intentId]);
+    page.inject({
+      kind: 'OrderStatus',
+      intentId: original!.intentId,
+      result: 'missed',
+    });
+    page.inject({ kind: 'Heartbeat' });
+    expect(page.orders()).toEqual([original]);
+    expect(page.told).toMatchObject([{ answer: { result: 'unconfirmed' } }]);
+    page.client.close();
+  },
+);
+
+it.each([false, true])(
+  'excludes team votes from the public rewind notice (public order %s)',
+  (publicOrder) => {
+    const page = openPage();
+    const replaced = jest.fn();
+    page.client.on('streamReplaced', replaced);
+    page.join();
+    page.client.send({ kind: 'Concede', side: 'player', proposalOnly: true });
+    page.client.send({ kind: 'DeclineConcede', side: 'player' });
+    if (publicOrder) page.client.send({ kind: 'AdvancePhase' });
+    page.join(AFTER_REWIND, { replacesStream: true });
+    expect(replaced).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clearedPendingIntentCount: publicOrder ? 1 : 0,
+      }),
+    );
+    expect(page.inquiries()).toEqual(
+      page.orders().map(({ intentId }) => intentId),
+    );
+    page.client.close();
+  },
+);
+
 it('does not claim a concession vote was missed without a journal receipt', () => {
   const page = openPage();
   page.join();
@@ -421,19 +505,48 @@ it.each([6, 168])(
   },
 );
 
-it('does not resume a publication by repeating the order after reconnect', () => {
+it('releases an ordinary unanswered order after the inquiry expires on the same connection history', () => {
   const page = pageWithOrder();
-  const intentId = page.order.intentId;
-  page.inject({
-    kind: 'Error',
-    code: 'STORE_FAILURE',
-    intentId,
-    recoveryAction: 'retry-committed-order',
-  });
   page.loseLine();
   jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
   page.join();
+  expect(page.client.lifecycle().pendingIntentCount).toBe(1);
   page.inject({ kind: 'Heartbeat' });
+  page.inject({ kind: 'Heartbeat' });
+  expect(page.client.lifecycle().pendingIntentCount).toBe(0);
   expect(page.orders()).toEqual([page.order]);
-  expect(page.inquiries()).toEqual([intentId, intentId]);
 });
+
+it.each(['accepted', 'lost', 'rewound'] as const)(
+  'checks the original publication on reconnect when the reply is %s',
+  (outcome) => {
+    const page = pageWithOrder();
+    const intentId = page.order.intentId;
+    page.inject({
+      kind: 'Error',
+      code: 'STORE_FAILURE',
+      intentId,
+      recoveryAction: 'retry-committed-order',
+    });
+    page.loseLine();
+    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    page.join(outcome === 'rewound' ? AFTER_REWIND : GENERATION);
+    expect(page.inquiries()).toEqual([intentId]);
+    expect(page.orders()).toEqual([page.order]);
+    if (outcome === 'accepted')
+      page.inject({ kind: 'OrderStatus', intentId, result: 'accepted' });
+    for (let beat = 0; beat < 3; beat++) page.inject({ kind: 'Heartbeat' });
+    if (outcome === 'lost') {
+      expect(page.client.lifecycle().pendingIntentCount).toBe(1);
+      expect(page.orders()).toEqual(Array(4).fill(page.order));
+      page.inject(ack(intentId));
+      expect(page.told.map((item) => item.answer?.result)).toEqual([
+        'unconfirmed',
+        'accepted',
+      ]);
+      page.inject({ kind: 'Heartbeat' });
+      expect(page.orders()).toHaveLength(4);
+    } else expect(page.orders()).toEqual([page.order]);
+    expect(page.client.lifecycle().pendingIntentCount).toBe(0);
+  },
+);

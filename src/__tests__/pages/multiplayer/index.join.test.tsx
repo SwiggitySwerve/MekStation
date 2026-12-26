@@ -37,7 +37,9 @@ it('identifies the source of each code and keeps both entries while moving betwe
   renderHub();
   const room = screen.getByLabelText('Room Code');
   const home = within(screen.getByTestId('away-games')).getByLabelText('Code');
-  expect(room).toHaveAccessibleDescription(/Lobby Actions on this computer/);
+  expect(room).toHaveAccessibleDescription(
+    /Room Code in the lobby on this computer/,
+  );
   expect(home).toHaveAccessibleDescription(/address and code.*Home Network/);
   fireEvent.change(room, { target: { value: 'KR4P7M' } });
   fireEvent.click(screen.getByRole('link', { name: 'Address and Code' }));

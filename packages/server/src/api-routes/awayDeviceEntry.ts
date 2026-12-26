@@ -23,6 +23,7 @@ const DEVICE_ENTRY = z.discriminatedUnion('action', [
       .max(60)
       .refine((address) => parseDoorAddress(address) !== null),
     password: TokenIssueBodySchema.shape.password,
+    returnMatchId: z.string().trim().min(1).max(200).optional(),
   }),
   z.strictObject({
     action: z.literal('check'),
@@ -52,9 +53,9 @@ export async function awayDeviceEntry(
     return;
   }
 
-  const { password, name, address } = body;
+  const { password, name, address, returnMatchId } = body;
   if (rejectLimitedSignIn(req, res, password)) return;
   const identity = await unlockMultiplayerIdentity(req, res, password);
   if (!identity) return;
-  send(await games.request({ name, address }, identity));
+  send(await games.request({ name, address, returnMatchId }, identity));
 }

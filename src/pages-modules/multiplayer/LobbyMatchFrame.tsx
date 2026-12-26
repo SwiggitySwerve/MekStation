@@ -200,7 +200,7 @@ export function LobbyMatchHeader({
             aria-describedby={warningId}
             className="text-text-theme-primary inline-flex h-11 cursor-pointer list-none items-center px-1 font-semibold [&::-webkit-details-marker]:hidden"
           >
-            <span className="border-border-theme rounded border px-1.5 py-0.5">
+            <span className="underline decoration-dotted underline-offset-4">
               {notice.label}
             </span>
           </summary>
@@ -215,9 +215,12 @@ export function LobbyMatchHeader({
       {roomCode && (
         <span
           aria-label={`Room code ${roomCode}`}
-          className="border-border-theme bg-surface-deep text-text-theme-secondary ml-auto shrink-0 rounded border px-2 py-1 font-mono"
+          className="text-text-theme-secondary ml-auto shrink-0 text-right"
         >
-          {roomCode}
+          Room Code{' '}
+          <span className="text-text-theme-primary block font-mono select-all">
+            {roomCode}
+          </span>
         </span>
       )}
     </header>

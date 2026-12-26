@@ -8,9 +8,18 @@ import type { IDoorGuests } from './homeDoorGuests';
 
 import { seatCookies, sessionOf } from './homeDoorCookies';
 import { readBody, redirect } from './homeDoorHttp';
-import { writeEntryPage, writeRefusal, writeWayIn } from './homeDoorPages';
+import {
+  writeBookmarkChoice,
+  writeEntryPage,
+  writeRefusal,
+  writeWayIn,
+} from './homeDoorPages';
 import { mayEnterGame } from './homeDoorPlayers';
-import { doorGamePage, type IDoorGame } from './homeDoorPolicy';
+import {
+  confirmedBattlePage,
+  doorGamePage,
+  type IDoorGame,
+} from './homeDoorPolicy';
 
 const TOO_MANY_TRIES = 'Too many wrong codes were tried.';
 
@@ -36,36 +45,54 @@ export function doorName(form: URLSearchParams): string | undefined {
   return name.success ? name.data : undefined;
 }
 
+export function requestedGameMatches(
+  form: URLSearchParams,
+  game: IDoorGame,
+  required = false,
+): boolean {
+  const selected = form.get('returnMatchId');
+  return selected === null ? !required : selected === game.matchId;
+}
+
 export async function join(
   { game, guests }: IEntry,
   req: IncomingMessage,
   res: ServerResponse,
   address: string,
   close: (reason: string) => Promise<void>,
+  savedReturn: boolean,
 ): Promise<void> {
   const form = await readDoorForm(req);
   if (!form) {
     res.setHeader('Connection', 'close');
     return writeRefusal(res);
   }
+  if (!requestedGameMatches(form, game, savedReturn))
+    return writeBookmarkChoice(res, '/', 412);
+  const retry = (status: number, problem: string) =>
+    writeEntryPage(
+      res,
+      status,
+      problem,
+      '',
+      form.get('returnMatchId') ?? undefined,
+    );
   const name = doorName(form);
-  if (!name)
-    return writeEntryPage(res, 400, 'Type a name of up to 64 characters.');
+  if (!name) return retry(400, 'Type a name of up to 64 characters.');
   const verdict = guests.tryCode(form.get('code') ?? '', address);
   if (verdict === 'close-door') {
-    writeEntryPage(res, 401, 'The door is now closed. Ask the host.');
+    retry(401, 'The door is now closed. Ask the host.');
     await close(TOO_MANY_TRIES);
     return;
   }
   if (verdict === 'blocked')
-    return writeEntryPage(res, 429, 'Too many wrong codes from here.');
-  if (verdict === 'wrong')
-    return writeEntryPage(res, 401, 'That code is not right.');
+    return retry(429, 'Too many wrong codes from here.');
+  if (verdict === 'wrong') return retry(401, 'That code is not right.');
   const earlier = sessionOf(req, game);
   if (!(await mayEnterGame(game, guests.returning(earlier))))
-    return writeEntryPage(res, 409, BATTLE_STARTED);
+    return retry(409, BATTLE_STARTED);
   const admitted = await guests.admit(name, earlier);
-  if (!admitted) return writeEntryPage(res, 429, 'No more players can join.');
+  if (!admitted) return retry(429, 'No more players can join.');
   redirect(res, doorGamePage(game), seatCookies(game, admitted.session));
 }
 
@@ -84,5 +111,5 @@ export function enter(
       'That link does not work any more. Open the game from your MekStation again, or type the code.',
     );
   res.setHeader('Set-Cookie', seatCookies(game, session));
-  writeWayIn(res);
+  writeWayIn(res, confirmedBattlePage(game));
 }

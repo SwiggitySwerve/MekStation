@@ -180,13 +180,29 @@
   /* The map stays usable beside a narrow notice. */
   pointer-events: none;
 }
+/* Aim and the weapon summary occupy the two rows below the round. */
+.battle[data-shooting] .serviceNotice {
+  top: calc(max(var(--edge), env(safe-area-inset-top)) + 9.25rem);
+}
+/* Keep a result decision within reach, clear of the controls below it. */
+@container battle (orientation: portrait) and (min-height: 700px) {
+  .battle:not([data-panel])
+    .serviceNotice:has([data-testid='result-proposal']) {
+    top: auto;
+    bottom: calc(
+      max(var(--edge), env(safe-area-inset-bottom)) + 4 * var(--tool-step)
+    );
+  }
+}
 .serviceNotice > * {
   pointer-events: auto;
 }
 /* A notice from the map stands in the column instead of over it. */
 .serviceNotice > .news {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
   pointer-events: none;
 }
 .serviceNotice > * + .news:not(:empty) {
@@ -196,6 +212,9 @@
   position: static;
   max-width: 100%;
   translate: none;
+}
+.news > [data-testid='reveal-notice'] {
+  width: 100%;
   pointer-events: auto;
 }
 /* Below the camera buttons, so it covers none of them. */
@@ -435,10 +454,11 @@
     0 2px 6px #0004,
     0 1px 0 #fff1 inset;
 }
+/* Match actions use the shared Button height for touch and mouse. */
 .row button,
 .header button,
 .choice button,
-.panel button {
+.panel button:not([data-match-action]) {
   min-height: 44px;
   min-width: 44px;
 }
@@ -600,6 +620,26 @@
 .row .advance:has(button:disabled) {
   background: var(--tactical-surface);
   border-color: var(--hud-edge);
+}
+/* A wait is a status in the action slot. It cannot advance the turn. */
+.row .advance:has([role='status']) {
+  border: 0;
+  border-radius: 22px;
+  box-shadow: none;
+}
+.row .advance [role='status'] {
+  min-width: 0;
+  max-width: 100%;
+}
+.row .advance [role='status'] button {
+  gap: 4px;
+  height: auto;
+  overflow-wrap: anywhere;
+  color: var(--tactical-text-strong);
+  opacity: 1;
+  cursor: default;
+  text-align: left;
+  text-wrap: balance;
 }
 .row .review {
   justify-content: center;
@@ -854,6 +894,19 @@ section.panel[data-battle-panel='orders'] {
 .pending strong {
   color: var(--tactical-warning);
   font-size: 14px;
+}
+/* Reserve the count's own space between the phase and the menu. */
+@container battle (min-width: 380px) and (max-width: 479px) {
+  .pendingSlot {
+    width: 68px;
+    margin-left: 0;
+  }
+  .controls .row .pending {
+    flex-direction: column;
+    gap: 1px;
+    margin-left: 0;
+    padding-inline: 8px;
+  }
 }
 /* The pill stays centred, so on a narrow battle, as on a phone inside the
    mission page, it leaves room for the count between itself and the menu
@@ -1154,7 +1207,7 @@ section.panel[data-battle-panel='orders'] {
     padding: 0;
     gap: 2px;
   }
-  .controls .bottom .orders {
+  .controls .bottom .orders:not(.gmTools) {
     position: relative;
     min-width: 44px;
     height: 44px;
@@ -1169,7 +1222,16 @@ section.panel[data-battle-panel='orders'] {
   .controls .bottom .orders[aria-expanded='true'] {
     color: var(--tactical-primary);
   }
-  .controls .bottom .orders > span {
+  .controls .bottom .orders.gmTools {
+    min-width: 0;
+    max-width: calc(50cqw - 60px);
+    padding-inline: 10px;
+  }
+  .controls .bottom .gmTools small {
+    font: inherit;
+  }
+  .controls .bottom .gmTools > span > span,
+  .controls .bottom .orders:not(.gmTools) > span {
     position: absolute;
     clip-path: inset(50%);
     width: 1px;
@@ -1182,6 +1244,10 @@ section.panel[data-battle-panel='orders'] {
   }
   .controls .bottom .advance {
     max-width: calc(50cqw - 61px);
+  }
+  .controls .bottom .advance [role='status'] button {
+    padding-inline: 4px !important;
+    font-weight: 600;
   }
   .controls .bottom .advance button {
     padding-inline: 4px;
@@ -1734,9 +1800,16 @@ section.panel .teamList svg {
 .battle[data-testid='desktop-battle'] {
   --unit-name-width: clamp(148px, 18cqw, 14rem);
 }
-.battle[data-testid='desktop-battle'] .controls .row .status {
-  /* The pill's text is in px. */
-  max-width: max(15rem, 240px);
+/* A wide touch screen can still use the compact controls. */
+@container battle (min-width: 380px) {
+  .controls .row:not(:has(.pending)) .status {
+    max-width: min(100cqw - 128px, max(15rem, 240px));
+  }
+}
+@container battle (min-width: 480px) {
+  .controls .row .status {
+    max-width: max(15rem, 240px);
+  }
 }
 .battle[data-testid='desktop-battle'] .controls .row .unit {
   max-width: min(24rem, 50cqw - 10px);

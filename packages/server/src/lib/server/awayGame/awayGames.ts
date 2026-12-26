@@ -9,6 +9,7 @@ import type { IAwayCampaign } from '@/lib/multiplayer/awayCampaign';
 import type { AwayGameState, IAwayGame } from '@/lib/multiplayer/awayGame';
 import type { IDoorBuild, IDoorGameInfo } from '@/lib/multiplayer/homeDoorGame';
 
+import { DIFFERENT_GAME } from '@/lib/multiplayer/homeDoorGame';
 import { logger } from '@/utils/logger';
 
 import type { AwayGameBook, IAwayGameRow } from './awayGameBook';
@@ -52,6 +53,7 @@ export interface IAwayGames extends IDeviceRequests {
     readonly address: string;
     readonly code: string;
     readonly name: string;
+    readonly returnMatchId?: string;
   }): Promise<AwayAnswer<IAwayGame>>;
   /** The address that opens a joined game in the browser, once. */
   wayIn(matchId: string): Promise<AwayAnswer<string>>;
@@ -236,7 +238,10 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
       wait: askMs,
     });
 
-  function visit(address: string): AwayAnswer<IDestination> {
+  function visit(
+    address: string,
+    returnMatchId?: string,
+  ): AwayAnswer<IDestination> {
     const at = parseDoorAddress(address);
     if (!at)
       return refuse(
@@ -244,7 +249,12 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
       );
     const sessions = book
       .all()
-      .filter((row) => row.host === at.host && row.port === at.port)
+      .filter(
+        (row) =>
+          row.host === at.host &&
+          row.port === at.port &&
+          (returnMatchId === undefined || row.matchId === returnMatchId),
+      )
       .slice(0, 8)
       .map((row) => row.session);
     const door = connect({ ...at, sessions });
@@ -265,7 +275,7 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
       (expectedMatch !== undefined && expectedMatch !== matchId) ||
       identity.value.matchId !== matchId
     )
-      return refuse('The host opened another game. Ask to join again.');
+      return refuse(DIFFERENT_GAME);
     book.keep({
       matchId,
       kind,
@@ -288,12 +298,16 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
     request: devices.request,
     check: devices.check,
 
-    async join({ address, code, name }) {
-      const destination = visit(address);
+    async join({ address, code, name, returnMatchId }) {
+      const destination = visit(address, returnMatchId);
       if (!destination.ok) return destination;
-      const joined = await destination.value.door.join({ code, name });
+      const joined = await destination.value.door.join({
+        code,
+        name,
+        returnMatchId,
+      });
       if (joined.kind === 'refused') return refuse(joined.message);
-      return keep(destination.value, joined.session);
+      return keep(destination.value, joined.session, returnMatchId);
     },
 
     async wayIn(matchId) {

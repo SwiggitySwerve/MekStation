@@ -78,3 +78,14 @@ it('validates the destination and name before it even opens the key', async () =
     expect((await post({ ...form, ...change })).status).toBe(400);
   expect(mockGetActive).not.toHaveBeenCalled();
 });
+
+it('keeps the chosen game on a device request and refuses an empty selection', async () => {
+  mockGetActive.mockResolvedValue(await createIdentity('Robin'));
+  expect((await post({ ...form, returnMatchId: 'saved' })).status).toBe(202);
+  expect(mockRequest).toHaveBeenCalledWith(
+    { name: form.name, address: form.address, returnMatchId: 'saved' },
+    expect.anything(),
+  );
+  expect((await post({ ...form, returnMatchId: '' })).status).toBe(400);
+  expect(mockRequest).toHaveBeenCalledTimes(1);
+});

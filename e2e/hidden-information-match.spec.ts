@@ -283,6 +283,16 @@ test('each side and a watcher learn of the enemy only by finding it', async ({
       await expect(
         seat.page.locator(`[data-slot-id="${enemy}"]`),
       ).not.toContainText(/unit|chosen/i);
+    // Both see who leads and where the running record is kept.
+    for (const { page } of [host, guest]) {
+      const roles = page.getByTestId('match-roles');
+      await expect(roles).toContainText('The App');
+      await expect(roles).toContainText('Only the Rules');
+      await expect(roles).toContainText('Nobody');
+      await expect(roles).toContainText(
+        'The battle and its secrets exist only on Hidden Host’s computer.',
+      );
+    }
     await both(host.page, 'lobby-host');
     await both(guest.page, 'lobby-guest');
 
@@ -420,10 +430,29 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
 
     await master.page.getByRole('button', { name: 'Leave Seat' }).click();
     await master.page.getByRole('button', { name: /^Set AI: Alpha/ }).click();
-    await expect(master.page.getByText(/You have no seat/)).toBeVisible();
+    for (const { page } of [master, guest]) {
+      const roles = page.getByTestId('match-roles');
+      await expect(roles).toContainText(
+        page === master.page
+          ? 'You are the game master.'
+          : 'Game Master runs the battle.',
+      );
+      await expect(page.getByTestId('lobby-actions')).toContainText(
+        'The rules decide the result.',
+      );
+      await expect(roles).toContainText(
+        page === master.page
+          ? 'You and the Rules'
+          : 'The Rules and Game Master',
+      );
+      await expect(roles).toContainText(
+        'The battle exists only on Game Master’s computer.',
+      );
+      await expect(roles).not.toContainText('secrets');
+    }
     await chooseUnit(master.page, 'Alpha 1', 'Warhammer WHM-6R');
     expect(told(master)).not.toMatch(/battlemaster/i);
-    await shot(master.page, 'game-master-lobby-1440');
+    await pictures(info, master.page, 'game-master-lobby');
     await master.page.getByRole('button', { name: 'Launch match' }).click();
 
     for (const id of [MINE, THEIRS])
@@ -478,7 +507,7 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     await guest.page.reload();
     await expect(notice).toContainText('Warhammer', { timeout: 30_000 });
     await pictures(info, guest.page, 'told-after-reload');
-    await notice.getByRole('button', { name: 'Close' }).click();
+    await notice.getByRole('button', { name: 'Close reveal' }).click();
     const guestLine = await breakableLine(guest.page);
     await guest.page.reload();
     await expect(unit(guest.page, MINE)).toBeVisible({ timeout: 30_000 });
@@ -497,12 +526,12 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     await master.page.reload();
     const lastOrder = master.page.getByTestId('intent-notice-toast');
     await expect(lastOrder).toContainText(
-      'Your order was accepted: Reveal Unit (1 of 2).',
+      'Order accepted. Reveal Unit (1 of 2)',
       { timeout: 30_000 },
     );
     await lastOrder.getByRole('button', { name: 'Dismiss notice' }).click();
     await expect(lastOrder).toContainText(
-      'Your order was not carried out: Reveal Unit.',
+      'Reveal Unit failed. Retry in GM Tools if needed.',
       { timeout: 30_000 },
     );
     await expect(notice).toHaveCount(0);
@@ -527,9 +556,12 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     guestLine.losesOrders = false;
     await guest.page.reload();
     const guestOrder = guest.page.getByTestId('intent-notice-toast');
-    await expect(guestOrder).toContainText('Your order was not carried out', {
-      timeout: 30_000,
-    });
+    await expect(guestOrder).toContainText(
+      'End Phase failed. Retry if still needed.',
+      {
+        timeout: 30_000,
+      },
+    );
     await expect(notice).toContainText('Warhammer');
     for (const width of [390, 1440]) {
       await guest.page.setViewportSize({ width, height: 844 });
@@ -627,7 +659,7 @@ test('three sides hide from each other, and the game master tells one', async ({
       master.page.getByTestId(`reveal-opponent-${MINE}`),
     ).toContainText('Not Found');
     const notice = charlie.page.getByTestId('reveal-notice');
-    await expect(notice).toContainText('shows you a unit: Warhammer');
+    await expect(notice).toContainText('GM revealed Warhammer.');
     await expect(bravo.page.getByTestId('reveal-notice')).toHaveCount(0);
     await both(charlie.page, 'three-told');
     await notice.getByRole('button', { name: 'Show on Map' }).click();
@@ -966,6 +998,81 @@ test('a host who only watches an open battle goes back, and everybody is told', 
     for (const page of [again.first, again.winner]) await walkForward(page);
   } finally {
     await Promise.all(seats.map(({ page }) => page.context().close()));
+    if (identities.length > 0)
+      await request.delete('/api/e2e/vault-identity', {
+        headers: HEADERS,
+        data: { ids: identities },
+      });
+  }
+});
+
+test('a playing host proposes a result and the other side can decline or agree', async ({
+  browser,
+  request,
+}, info) => {
+  const host = await openSeat(browser);
+  const guest = await openSeat(browser);
+  const identities: string[] = [];
+  try {
+    identities.push(await identity(request, 'Proposing Host'));
+    const roomCode = await hostMatch(host.page, 'Proposing Host', async () => {
+      await host.page.locator('#cm-objective').selectOption('custom');
+      await host.page
+        .getByLabel('Objective Description')
+        .fill('Hold the gate.');
+    });
+    await host.page.getByRole('button', { name: /^Set AI: Bravo/ }).click();
+    const launch = host.page.getByRole('button', { name: 'Launch Match' });
+    await expect(launch).toBeDisabled();
+    await expect(launch).toHaveAccessibleDescription(
+      /custom objective needs a player on each side.*leave your seat to become game master/i,
+    );
+    await pictures(info, host.page, 'custom-against-ai');
+    await host.page.getByRole('button', { name: 'Remove AI' }).click();
+    await expect(
+      host.page.getByRole('button', { name: /^Set AI: Bravo/ }),
+    ).toBeVisible();
+    identities.push(await identity(request, 'Answering Guest'));
+    await joinMatch(guest.page, roomCode);
+    await chooseUnit(host.page, 'Alpha 1', 'Warhammer WHM-6R');
+    await chooseUnit(guest.page, 'Bravo 1', 'BattleMaster BLR-1G');
+    await ready(host.page, 'alpha-1');
+    await ready(guest.page, 'bravo-1');
+    await host.page.getByRole('button', { name: 'Launch match' }).click();
+    await expect(unit(host.page, MINE)).toBeVisible({ timeout: 30000 });
+    await openBattleDetails(host.page, 'Match Details');
+    await expect(host.page.getByTestId('ruling')).toHaveCount(0);
+    const propose = async () => {
+      const control = host.page.getByTestId('declare-result');
+      if ((await control.getAttribute('open')) === null)
+        await control.locator('summary').click();
+      await host.page.getByTestId('declare-result-player').click();
+      await host.page.getByTestId('declare-result-player-confirm').click();
+      await expect(guest.page.getByTestId('result-proposal')).toContainText(
+        'Your opponent proposes that you lose. Accepting ends the battle.',
+      );
+    };
+    await propose();
+    await pictures(info, guest.page, 'answer-result');
+    await expect
+      .poll(() =>
+        guest.page
+          .getByTestId('battle-goal')
+          .evaluate((goal) => goal.scrollWidth <= goal.clientWidth),
+      )
+      .toBe(true);
+    await guest.page
+      .getByRole('button', { name: 'Decline', exact: true })
+      .click();
+    await expect(host.page.getByTestId('result-proposal')).toHaveCount(0);
+    expect(told(host)).not.toMatch(/battlemaster/i);
+    await propose();
+    await guest.page
+      .getByRole('button', { name: 'Accept Defeat', exact: true })
+      .click();
+    await expect.poll(() => battle(host)).toMatch(/"record":/);
+  } finally {
+    await Promise.all([host, guest].map(({ page }) => page.context().close()));
     if (identities.length > 0)
       await request.delete('/api/e2e/vault-identity', {
         headers: HEADERS,

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { joinCoopCampaign } from '@/pages-modules/gameplay/campaigns/joinCoopCampaign';
@@ -66,6 +66,7 @@ it('gives a guest their own identity before the lobby mounts', async () => {
   expect(await screen.findByText('the page')).toBeInTheDocument();
   expect(fetchMock).toHaveBeenCalledWith('/api/door/identity', {
     method: 'POST',
+    signal: expect.any(AbortSignal),
   });
   expect(readMultiplayerToken('ABC234')).toMatchObject({
     matchId: 'match-1',
@@ -81,6 +82,40 @@ it('refuses every other screen in plain words', async () => {
     await screen.findByText(/only play the game you were invited to/),
   ).toBeInTheDocument();
   expect(screen.queryByText('the page')).not.toBeInTheDocument();
+});
+
+it('requires the game the guest confirmed even if the listener changes while the page loads', async () => {
+  document.cookie = 'mekstation_door=1; Path=/';
+  mockRouter.query.game = 'previous-game';
+  render(page());
+  expect(await screen.findByText(/Ask the host/)).toBeVisible();
+  expect(screen.queryByText('the page')).toBeNull();
+  expect(readMultiplayerToken('ABC234')).toBeNull();
+});
+
+it('an hourly renewal cannot replace this tab’s confirmed seat with another game', async () => {
+  document.cookie = 'mekstation_door=1; Path=/';
+  jest.useFakeTimers();
+  try {
+    render(page());
+    await screen.findByText('the page');
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        token,
+        displayName: 'Robin',
+        matchId: 'match-2',
+        roomCode: 'ABC234',
+      }),
+    });
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(3_600_000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(readMultiplayerToken('ABC234')?.matchId).toBe('match-1');
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 it('joins the co-op campaign before one of its pages mounts', async () => {
@@ -151,8 +186,9 @@ it('gives a guest refused during page load a way to enter the code', async () =>
   fetchMock.mockResolvedValue({ ok: false, status: 403 });
   render(page());
   expect(
-    await screen.findByText('Ask the host to let you back in.'),
+    await screen.findByRole('heading', { name: 'Invitation Needed' }),
   ).toBeVisible();
+  expect(screen.getByText(/code under Home Network/)).toBeVisible();
   expect(screen.getByRole('link', { name: 'Enter Code' })).toHaveAttribute(
     'href',
     '/',

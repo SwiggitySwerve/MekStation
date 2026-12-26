@@ -55,6 +55,7 @@ const ORDER_NAMES: Partial<Record<IIntentPayload['kind'], string>> = {
   AdvancePhase: 'End Phase',
   Pass: 'Pass',
   Concede: 'Concede',
+  DeclineConcede: 'Decline Concession',
   GmCorrection: 'Correction',
   DeclareResult: 'Declare Result',
   Eject: 'Eject',
@@ -125,10 +126,8 @@ export class OrderHistory {
   private readonly awaiting = new Set<string>();
   private retried = false;
 
-  isAttack(id: string): boolean {
-    return this.orders.some(
-      ({ order }) => order.intentId === id && order.intent.kind === 'Attack',
-    );
+  orderFor(id: string): IIntent | undefined {
+    return this.orders.find(({ order }) => order.intentId === id)?.order;
   }
 
   /** One read-only retry. A missing reply must not block the next notice. */
@@ -172,7 +171,11 @@ export class OrderHistory {
   }
 
   /** An old generation may still contain this order. Only the host can tell. */
-  recover(changed: boolean, tell: (item: ILastOrder) => void): string[] {
+  recover(
+    changed: boolean,
+    tell: (item: ILastOrder) => void,
+    generation?: string,
+  ): string[] {
     this.retried = false;
     const ask: string[] = [];
     for (const item of this.orders) {
@@ -181,6 +184,17 @@ export class OrderHistory {
       if (!this.recovering.has(id)) continue;
       if (changed) this.reported.delete(id);
       if (this.reported.has(id)) continue;
+      // A simultaneous End Phase can be acknowledged without a second
+      // receipt. Only a different history can invalidate that acknowledgement.
+      if (
+        item.answer?.result === 'accepted' &&
+        item.order.intent.kind === 'AdvancePhase' &&
+        item.order.intent.from &&
+        (generation === undefined
+          ? !changed
+          : generation === item.order.expectedHead?.streamGeneration)
+      )
+        continue;
       if (
         !item.answer ||
         item.answer.result === 'accepted' ||
@@ -200,13 +214,7 @@ export class OrderHistory {
     tell: (item: ILastOrder) => void,
   ): void {
     const found = this.orders.find((item) => item.order.intentId === id);
-    if (
-      !found ||
-      this.reported.has(id) ||
-      (found.answer && !this.awaiting.has(id))
-    )
-      return;
-    this.awaiting.delete(id);
+    if (!found) return;
     // Votes and other non-engine decisions may persist without a command
     // receipt. Absence is not proof that they were missed.
     const { kind } = found.order.intent;
@@ -215,6 +223,16 @@ export class OrderHistory {
       (kind === 'Concede' || MATCH_INTENT_KINDS[kind].route !== 'engine')
     )
       answer = { result: 'unconfirmed' };
+    // A timeout releases the queue. A later definitive reply corrects
+    // that notice once, unless the player has already dismissed it.
+    if (
+      found.answer?.result === 'unconfirmed' &&
+      answer.result !== 'unconfirmed'
+    )
+      this.reported.delete(id);
+    else if (this.reported.has(id) || (found.answer && !this.awaiting.has(id)))
+      return;
+    this.awaiting.delete(id);
     const answered = { order: found.order, answer };
     this.orders = this.orders.map((item) => (item === found ? answered : item));
     this.store?.write(this.orders);

@@ -495,3 +495,17 @@ it('names the seat transfer event it can read and accepts an update notice in on
     'player_device_changed',
   );
 });
+
+it('never falls back to an unbound join on an older host', async () => {
+  answer = reply(403);
+  const result = await client().join({
+    code: 'ABCDEFGH',
+    name: 'Robin',
+    returnMatchId: 'match-1',
+  });
+  expect(result.kind).toBe('refused');
+  expect(seen.map((req) => req.url)).toEqual(['/door/return']);
+  expect(new URLSearchParams(seen[0].body).get('returnMatchId')).toBe(
+    'match-1',
+  );
+});

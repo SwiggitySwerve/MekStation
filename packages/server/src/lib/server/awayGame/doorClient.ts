@@ -18,7 +18,11 @@ import {
   HOME_RECORD_FEATURE,
   HOME_RECORD_FEATURE_HEADER,
 } from '@/lib/multiplayer/homeDoorDevices';
-import { BATTLE_STARTED } from '@/lib/multiplayer/homeDoorGame';
+import {
+  BATTLE_STARTED,
+  DIFFERENT_GAME,
+  RETURN_TO_GAME,
+} from '@/lib/multiplayer/homeDoorGame';
 
 import { campaignRecordSchema, type ICampaignRecord } from './campaignCopy';
 import { isDoorAddress, type IDoorAddress } from './doorAddress';
@@ -51,6 +55,7 @@ const PROBLEMS = {
   blocked:
     'The host is not letting you in: too many wrong codes were tried, or no more players can join.',
   started: BATTLE_STARTED,
+  'different-game': DIFFERENT_GAME,
   'bad-name': 'Type a name of up to 64 characters.',
   'not-joined':
     'The host did not let you in. Join again with the code on their screen.',
@@ -96,7 +101,11 @@ export interface IDoorClientOptions extends IDoorAddress {
 }
 
 export interface IDoorClient {
-  join(form: { code: string; name: string }): Promise<DoorJoin>;
+  join(form: {
+    code: string;
+    name: string;
+    returnMatchId?: string;
+  }): Promise<DoorJoin>;
   challenge(name: string): Promise<DoorReply<IDoorChallenge>>;
   request(proof: {
     nonce: string;
@@ -130,6 +139,7 @@ function joinResult({ status, cookies }: IAnswer): DoorJoin {
   if (status === 401) return refused('wrong-code');
   if (status === 429) return refused('blocked');
   if (status === 400) return refused('bad-name');
+  if (status === 412) return refused('different-game');
   if (status === 409) return refused('started');
   const session = cookies
     .map((cookie) => cookie.split(';')[0] ?? '')
@@ -251,8 +261,12 @@ export function createDoorClient(options: IDoorClientOptions): IDoorClient {
   }
 
   return {
-    async join({ code, name }) {
-      return enter(await post('/door', { code, name }));
+    async join({ code, name, returnMatchId }) {
+      return enter(
+        returnMatchId === undefined
+          ? await post('/door', { code, name })
+          : await post(RETURN_TO_GAME, { code, name, returnMatchId }),
+      );
     },
 
     async challenge(name) {

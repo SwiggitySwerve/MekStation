@@ -18,9 +18,14 @@ import {
   sessionOf,
   SESSION_AGE_MS,
 } from './homeDoorCookies';
-import { readDoorForm, doorName } from './homeDoorEntry';
+import { readDoorForm, doorName, requestedGameMatches } from './homeDoorEntry';
 import { redirect, writeJson } from './homeDoorHttp';
-import { writeEntryPage, writePage, writeRefusal } from './homeDoorPages';
+import {
+  writeBookmarkChoice,
+  writeEntryPage,
+  writePage,
+  writeRefusal,
+} from './homeDoorPages';
 import { returningGuest } from './homeDoorPlayers';
 import { doorGamePage, type IDoorGame } from './homeDoorPolicy';
 
@@ -135,6 +140,8 @@ export async function deviceRequest(
   }
   const form = await readDoorForm(req);
   if (!form) return writeRefusal(res);
+  if (!requestedGameMatches(form, game))
+    return writeBookmarkChoice(res, '/', 412);
   if (req.url === '/door/check')
     return answer(
       res,

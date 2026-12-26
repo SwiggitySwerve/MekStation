@@ -58,7 +58,8 @@ import { readJson, requestOk, sendRequest } from '@/utils/loadJson';
 
 interface IInviteResolution {
   readonly matchId: string;
-  readonly status: 'lobby' | 'active' | 'completed';
+  /** A home guest already knows the match. The socket supplies its status. */
+  readonly status?: 'lobby' | 'active' | 'completed';
 }
 
 interface IResolveError {
@@ -88,6 +89,13 @@ function useInviteResolution(roomCode: string | null): {
 
   useEffect(() => {
     if (!roomCode) return;
+    // HomeDoorGuest has just bound this sign-in to one game. A second
+    // invite lookup by code could point at another lobby after launch.
+    const guestMatch = isAtHomeDoor() && readMultiplayerMatchId(roomCode);
+    if (guestMatch) {
+      setResolution({ matchId: guestMatch });
+      return;
+    }
     // No invite names a running match, so a reload does not ask for one.
     const running = isMatchId(roomCode)
       ? roomCode
@@ -360,7 +368,8 @@ function isLobbyFull(
   resolution: IInviteResolution | null,
 ): boolean {
   return (
-    resolution?.status === 'lobby' &&
+    !!resolution &&
+    (resolution.status === 'lobby' || resolution.status === undefined) &&
     !hasLaunched(session.lobbyState) &&
     session.closedInfo?.code === 'AUTH_REJECTED' &&
     NO_SEAT_REASONS.includes(session.closedInfo.reason ?? '')
@@ -494,8 +503,12 @@ export default function LobbyPage(): React.ReactElement {
     return <LoadingState />;
   }
 
-  if (doorProblem) return <HomeDoorReturn reason={doorProblem} />;
-  if (atDoor && (refused || resolveError)) return <HomeDoorReturn />;
+  const guestMatch =
+    resolution?.matchId ?? readMultiplayerMatchId(roomCode) ?? undefined;
+  if (doorProblem)
+    return <HomeDoorReturn matchId={guestMatch} reason={doorProblem} />;
+  if (atDoor && (refused || resolveError))
+    return <HomeDoorReturn matchId={guestMatch} />;
 
   if (resolveError) {
     return <LobbyResolveError error={resolveError} onRetry={askAgain} />;
@@ -562,7 +575,7 @@ export default function LobbyPage(): React.ReactElement {
     (endedByHost || session.closedInfo?.code === 'UNKNOWN_MATCH')
   )
     return atDoor ? (
-      <HomeDoorReturn reason="ended" />
+      <HomeDoorReturn matchId={guestMatch} reason="ended" />
     ) : (
       <LobbyClosedState byHost={endedByHost} />
     );
@@ -671,7 +684,7 @@ export default function LobbyPage(): React.ReactElement {
           menu={
             session.lobbyState.hostPlayerId === playerId && (
               <LobbyMenu
-                roomCode={roomCode}
+                roomCode={isMatchId(roomCode) ? undefined : roomCode}
                 onEndLobby={async () => {
                   await endLobby(resolution.matchId, tokenState.wireToken);
                   await router.push('/multiplayer');
@@ -679,11 +692,6 @@ export default function LobbyPage(): React.ReactElement {
               />
             )
           }
-        />
-        <HomeDoorControl
-          matchId={resolution.matchId}
-          auth={tokenState}
-          session={session}
         />
         {session.intentError?.reason && (
           <Notice
@@ -694,6 +702,13 @@ export default function LobbyPage(): React.ReactElement {
           </Notice>
         )}
         <LobbyPanel
+          sharing={
+            <HomeDoorControl
+              matchId={resolution.matchId}
+              auth={tokenState}
+              session={session}
+            />
+          }
           lobbyState={session.lobbyState}
           ownPicks={session.ownPicks}
           myPlayerId={playerId}

@@ -64,8 +64,22 @@ it.each<[ResultAuthority, readonly string[]]>([
       onDeclare={onDeclare}
     />,
   );
-  for (const name of labels)
-    expect(screen.getByRole('button', { name })).toBeInTheDocument();
+  const hint = {
+    alone: 'Record who met the objective. Concede ends the battle early.',
+    claim: 'The other side must agree to a win or draw.',
+    ruling: 'Your ruling ends the battle.',
+  }[authority];
+  const group = screen.getByRole('group', { name: 'Objective Result' });
+  expect(group).toHaveAccessibleDescription(hint);
+  for (const name of labels) {
+    const choice = screen.getByRole('button', { name });
+    expect(group).toContainElement(choice);
+    expect(choice).toBeEnabled();
+    expect(choice).toHaveClass(
+      'text-text-theme-primary',
+      'border-border-theme-strong/60',
+    );
+  }
   fireEvent.click(screen.getByRole('button', { name: labels[1] }));
   expect(onDeclare).not.toHaveBeenCalled();
   const prefix = authority === 'ruling' ? 'ruling' : 'declare-result';
@@ -90,6 +104,55 @@ it.each<[GameSide, string, string | null]>([
   expect(screen.queryByTestId('result-proposal-agree') !== null).toBe(
     side === Opponent,
   );
+  if (side === Opponent)
+    expect(screen.getByRole('button', { name: 'Decline' })).toBeEnabled();
   fireEvent.click(screen.getByTestId(button));
   expect(onAnswer).toHaveBeenCalledWith(answer);
+});
+
+it.each([
+  [Player, 'Accept Defeat', 'Your opponent proposes that you lose.'],
+  ['draw', 'Accept Draw', 'Your opponent proposes a draw.'],
+] as const)(
+  'names the consequence before accepting %s',
+  (winner, name, sentence) => {
+    const onAnswer = jest.fn();
+    render(
+      <ResultProposalNotice
+        session={declareCustomResult(opened(), Player, winner)}
+        side={Opponent}
+        enabled
+        onAnswer={onAnswer}
+      />,
+    );
+    expect(screen.getByTestId('result-proposal')).toHaveTextContent(
+      sentence + ' Accepting ends the battle.',
+    );
+    const accept = screen.getByRole('button', { name });
+    expect(screen.getAllByRole('button')).toEqual([
+      screen.getByRole('button', { name: 'Decline' }),
+      accept,
+    ]);
+    expect(accept).not.toHaveClass('bg-accent');
+    if (winner === Player) expect(accept).toHaveClass('text-danger');
+    fireEvent.click(accept);
+    expect(onAnswer).toHaveBeenCalledWith(winner);
+  },
+);
+
+it('describes an unanswered draw to its proposer', () => {
+  render(
+    <ResultProposalNotice
+      session={declareCustomResult(opened(), Player, 'draw')}
+      side={Player}
+      enabled
+      onAnswer={jest.fn()}
+    />,
+  );
+  expect(screen.getByTestId('result-proposal')).toHaveTextContent(
+    'You proposed a draw.',
+  );
+  expect(
+    screen.getByRole('button', { name: 'Withdraw Proposal' }),
+  ).toBeEnabled();
 });

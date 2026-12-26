@@ -246,7 +246,7 @@ export function MatchPauseOverlay({
       role="alertdialog"
       aria-modal="true"
       aria-label="Match Paused"
-      className="bg-surface-deep/80 absolute inset-0 z-20 flex flex-col items-center justify-center-safe overflow-y-auto p-3 text-center backdrop-blur-sm"
+      className="bg-surface-deep/80 absolute inset-0 z-20 flex flex-col items-center justify-center-safe overflow-y-auto p-3 text-center [overflow-wrap:anywhere] backdrop-blur-sm [&>*]:shrink-0"
     >
       <h2 className="text-xl font-semibold text-amber-200">Match Paused</h2>
       {info.reason !== 'peer-pending' && (
@@ -272,7 +272,7 @@ export function MatchPauseOverlay({
       )}
       {hosted && (
         <p className="text-text-theme-secondary mt-2 max-w-sm text-sm">
-          There is no time limit, and nobody loses for being away.
+          You can keep waiting. Nobody loses for being away.
         </p>
       )}
       {counting && (
@@ -289,9 +289,6 @@ export function MatchPauseOverlay({
           units until they return.
         </p>
       )}
-      <p className="text-text-theme-muted mt-2 text-xs">
-        Controls are disabled until the match resumes.
-      </p>
       {children}
     </div>
   );
@@ -444,6 +441,8 @@ export interface IIntentErrorToastProps {
   readonly reason?: string;
   /** The last order in words, when the notice says what became of it. */
   readonly order?: string;
+  /** The game master can open the tools on this board. */
+  readonly gmTools?: boolean;
   readonly onDismiss: () => void;
 }
 
@@ -481,14 +480,24 @@ const NOTICE_TONES: Partial<Record<IntentNoticeKind, NoticeTone>> = {
 function lastOrderSentence(
   kind: IntentNoticeKind | undefined,
   order: string,
-): string {
+  gmTools: boolean,
+): React.ReactNode {
   switch (kind) {
     case IntentNoticeKind.LastOrderUnconfirmed:
       return `Could not verify your order: ${order}. Check the battle before trying again.`;
     case IntentNoticeKind.LastOrderAccepted:
-      return `Your order was accepted: ${order}.`;
+      return (
+        <>
+          <strong className="block sm:inline">Order accepted.</strong> {order}
+        </>
+      );
     case IntentNoticeKind.LastOrderMissed:
-      return `Your order was not carried out: ${order}. Check the battle and give it again if needed.`;
+      return (
+        <>
+          <strong className="block sm:inline">{order} failed.</strong>{' '}
+          {gmTools ? 'Retry in GM Tools if needed.' : 'Retry if still needed.'}
+        </>
+      );
     case IntentNoticeKind.LastOrderUndone:
       return `Your order no longer counts: ${order}. The battle went back to an earlier point.`;
     default:
@@ -508,6 +517,7 @@ export function IntentErrorToast({
   code,
   reason,
   order,
+  gmTools = false,
   onDismiss,
 }: IIntentErrorToastProps): React.ReactElement {
   const informational =
@@ -520,7 +530,7 @@ export function IntentErrorToast({
         data-testid={
           informational ? 'intent-notice-toast' : 'intent-error-toast'
         }
-        className="!py-1"
+        className="!gap-x-2 !py-1"
         action={
           <IconButton
             icon="close"
@@ -533,7 +543,7 @@ export function IntentErrorToast({
         }
       >
         <span data-code={code}>
-          {order && lastOrderSentence(kind, order)}
+          {order && lastOrderSentence(kind, order, gmTools)}
           {informational ? (
             reason
           ) : (

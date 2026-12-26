@@ -60,7 +60,25 @@ tell that the other side has entries.
   the attacker. The same goes for an own unit that an unseen searchlight lights
   up: its owner is told that it is lit, not by whom or from where.
 - Orders and plans are the owner's alone until the battle rules reveal them.
-  A sealed order of the other side gives no frame until then.
+  A sealed order of the other side gives no frame until then. The host's
+  logs omit orders, receipts, sealed picks and refusals, even anonymous
+  warnings that could reveal the timing or number of attempts. Only the
+  sender hears why a pick failed. Only the host keeps the running record,
+  even when a guest has MekStation installed.
+- A custom objective has two sides. A host who plays proposes a win or a
+  draw. One present player on the other side can agree or decline. Only a
+  game master without a side may rule alone. A proposal leaves the record
+  closed until the battle ends. A computer cannot agree, so with hidden
+  information the lobby needs either a player on each side or a game
+  master. In a hidden co-op mission with a custom objective the host must
+  stay in Command HQ. A host already playing against the computer in a
+  saved battle or mission can still rule on its objective. Concede is a
+  separate order.
+- Agree, Decline and Withdraw apply only to the proposal the player saw.
+  Agree counts how often that side proposed that result. Decline and
+  Withdraw name no result, so they count every public proposal. Older guests
+  can still answer with a current viewer head. Without either reference,
+  only the first matching proposal is unambiguous.
 - Artillery that lands on a later turn is ordered in secret, and the turn it
   lands is not told. Where the shell comes down is told to everyone, without
   who fired it unless that unit is in sight.
@@ -96,9 +114,14 @@ tell that the other side has entries.
   told what each side has learned since (`rewindKnowledge.ts`), also of orders
   that still stand. Everybody is told that the battle went back, and to which
   turn and phase, and nothing else.
-- Who plays for a player who is away is told to everyone, and with it that the
-  player has a unit left. The other sides get one notice for each player. It
-  names no unit and does not say how many there are.
+- Who plays for a player who is away is told to everyone. The other sides get
+  one notice for each player. It names no unit and does not say how many there
+  are.
+- A pause never reveals whether a player or a whole side has units left.
+  Without a connection they hold up the battle like anybody else, and somebody
+  has to play for them until they are back.
+- A side that talks about giving up does so alone. The others read it once the
+  battle is over.
 - After the battle everything is shown to everyone.
 
 ## What stays visible

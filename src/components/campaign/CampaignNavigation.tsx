@@ -379,7 +379,7 @@ export function CampaignNavigation({
          */}
         {coopSession ? (
           <span
-            className="border-accent text-accent bg-surface-deep/60 ml-auto inline-flex items-center rounded border px-1 py-1 text-[11px] leading-4 font-semibold tracking-normal uppercase max-sm:order-first max-sm:ml-0 max-sm:basis-full sm:px-3 sm:text-xs sm:tracking-wider"
+            className="border-accent text-accent bg-surface-deep/60 ml-auto inline-flex items-center rounded border px-1 py-1 text-xs leading-4 font-semibold tracking-normal uppercase max-sm:order-first max-sm:ml-0 max-sm:basis-full sm:px-3 sm:tracking-wider"
             data-testid="coop-session-badge"
             aria-label={coopBadgeLabel}
           >

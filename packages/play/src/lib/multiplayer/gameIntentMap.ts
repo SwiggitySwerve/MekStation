@@ -182,6 +182,7 @@ export interface IRequestSpotPayload {
  * side the conceding player owns.
  */
 export interface IConcedePayload {
+  readonly proposalOnly?: true;
   readonly side: GameSide;
 }
 
@@ -597,5 +598,12 @@ function toWithdrawIntent(payload: unknown): IIntentPayload | null {
 function toConcedeIntent(payload: unknown): IIntentPayload | null {
   if (!isRecord(payload)) return null;
   const side = ALL_GAME_SIDES.find((each) => each === payload.side);
-  return side ? { kind: 'Concede', side } : null;
+  if (
+    !side ||
+    (payload.proposalOnly !== undefined && payload.proposalOnly !== true)
+  )
+    return null;
+  return payload.proposalOnly
+    ? { kind: 'Concede', side, proposalOnly: true }
+    : { kind: 'Concede', side };
 }

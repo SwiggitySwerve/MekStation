@@ -51,13 +51,13 @@ async function joinFromHome(friend: Page, door: { url: string; code: string }) {
   return { game, join };
 }
 
-async function finishAndKeepCopy(game: Page, join: Locator) {
+async function finishAndKeepCopy(game: Page, join: Locator, matchId: string) {
   await openBattleDetails(game, 'Match Details');
   await game.getByTestId('concede-button').click();
   await game.getByTestId('concede-button-confirm').click();
 
-  // Games are listed newest first. A copy from a previous game cannot count.
-  await expect(join.getByRole('listitem').first()).toContainText(
+  // A finished game moves below ongoing ones, including older campaigns.
+  await expect(join.getByTestId(`away-game-${matchId}`)).toContainText(
     'in your Replay Library',
     {
       timeout: 75_000,
@@ -91,7 +91,9 @@ test('a friend joins from their own MekStation and keeps the battle', async ({
     await friend.goto(`${friends.url}/multiplayer`);
     const { game, join } = await joinFromHome(friend, door);
     // The browser goes on by itself, with the seat this MekStation was given.
-    await game.waitForURL(`${door.url}/multiplayer/lobby/${match.roomCode}`);
+    await game.waitForURL(
+      `${door.url}/multiplayer/lobby/${match.roomCode}?game=${match.matchId}`,
+    );
     await expect(join).toContainText(
       'A copy of each battle is kept here once it is over.',
     );
@@ -103,7 +105,7 @@ test('a friend joins from their own MekStation and keeps the battle', async ({
     );
 
     await launchHomeBattle(host, game);
-    await finishAndKeepCopy(game, join);
+    await finishAndKeepCopy(game, join, match.matchId);
     await friend.goto(`${friends.url}/replay-library`);
     const row = friend.getByTestId(`replay-row-${match.matchId}`);
     await expect(row).toContainText('Dana vs Robin');
@@ -306,7 +308,7 @@ async function restartBattle(
     await closeBattlePanel(resumed);
 
     // The friend's own MekStation also finds the host again and keeps the end.
-    await finishAndKeepCopy(game, join);
+    await finishAndKeepCopy(game, join, match.matchId);
     await expect(control).toContainText(
       'The home connection closes by itself after the battle.',
     );

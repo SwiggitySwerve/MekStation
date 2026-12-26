@@ -12,6 +12,7 @@ import {
   deviceChallenge,
   DEVICE_WAIT_MS,
 } from '@/lib/multiplayer/homeDoorDevices';
+import { DIFFERENT_GAME } from '@/lib/multiplayer/homeDoorGame';
 import { signMessage } from '@/services/vault/IdentityService';
 
 import type { IDoorAddress } from './doorAddress';
@@ -21,7 +22,7 @@ import { refuse, type AwayAnswer } from './awayAnswer';
 
 export interface IDeviceRequests {
   request(
-    form: { address: string; name: string },
+    form: { address: string; name: string; returnMatchId?: string },
     identity: IVaultIdentity,
   ): Promise<AwayAnswer<AwayAdmission>>;
   check(requestId: string): Promise<AwayAnswer<AwayAdmission>>;
@@ -43,7 +44,7 @@ interface IWaiting {
 const expired = 'The request ended. Ask again or use the code.';
 
 export function createDeviceRequests(
-  visit: (address: string) => AwayAnswer<IDestination>,
+  visit: (address: string, returnMatchId?: string) => AwayAnswer<IDestination>,
   keep: (
     destination: IDestination,
     session: string,
@@ -62,13 +63,15 @@ export function createDeviceRequests(
   }
 
   return {
-    async request({ address, name }, identity) {
-      const visitResult = visit(address);
+    async request({ address, name, returnMatchId }, identity) {
+      const visitResult = visit(address, returnMatchId);
       if (!visitResult.ok) return visitResult;
       const { at, door } = visitResult.value;
       const challenge = await door.challenge(name);
       if (challenge.kind === 'refused') return refuse(challenge.message);
       const { nonce, matchId } = challenge.value;
+      if (returnMatchId !== undefined && returnMatchId !== matchId)
+        return refuse(DIFFERENT_GAME);
       const message = deviceChallenge(
         nonce,
         at.host + ':' + at.port,

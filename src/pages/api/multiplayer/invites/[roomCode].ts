@@ -23,6 +23,10 @@ import { refuseNewerMatchData } from '@/api-routes/refuseNewerMatchData';
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
+import {
+  INVITE_NOT_FOUND,
+  lobbyInvite,
+} from '@/lib/multiplayer/server/lobbyInvite';
 import { isValidRoomCode, normalizeRoomCode } from '@/lib/p2p/roomCodes';
 
 interface IResolveResponse {
@@ -60,50 +64,47 @@ async function handler(
   // a Map lookup for obvious junk like `'???'`.
   const normalized = normalizeRoomCode(roomCode);
   if (!isValidRoomCode(normalized)) {
-    res.status(404).json({ error: 'Invite code not found or expired' });
+    res.status(404).json(INVITE_NOT_FOUND);
+    return;
+  }
+
+  if (!identityMode) {
+    const invite = await lobbyInvite(normalized);
+    res.status(invite ? 200 : 404).json(invite ?? INVITE_NOT_FOUND);
     return;
   }
 
   // The bearer header itself: the verifier would otherwise fall back to a
   // query token, which this mode must not accept.
-  if (identityMode && !/^Bearer\s+\S/i.test(req.headers.authorization ?? '')) {
+  if (!/^Bearer\s+\S/i.test(req.headers.authorization ?? '')) {
     res.status(401).json({ error: 'Authentication required' });
     return;
   }
 
   const meta = await getDefaultMatchStore().getMatchByRoomCode(normalized);
   if (!meta) {
-    res.status(404).json({ error: 'Invite code not found or expired' });
+    res.status(404).json(INVITE_NOT_FOUND);
     return;
   }
 
-  if (identityMode) {
-    const auth = await authenticateRequest(req, undefined, {
-      kind: 'campaign-session',
-      id: meta.matchId,
-    });
-    if (!auth.ok) {
-      res.status(401).json({ error: 'Authentication required' });
-      return;
-    }
-    const campaignId = meta.coopCampaign?.campaignId;
-    if (typeof campaignId !== 'string' || campaignId.length === 0) {
-      res.status(404).json({ error: 'Invite code not found or expired' });
-      return;
-    }
-    res.status(200).json({
-      matchId: meta.matchId,
-      status: meta.status,
-      layout: meta.layout,
-      campaignId,
-    });
+  const auth = await authenticateRequest(req, undefined, {
+    kind: 'campaign-session',
+    id: meta.matchId,
+  });
+  if (!auth.ok) {
+    res.status(401).json({ error: 'Authentication required' });
     return;
   }
-
+  const campaignId = meta.coopCampaign?.campaignId;
+  if (typeof campaignId !== 'string' || campaignId.length === 0) {
+    res.status(404).json(INVITE_NOT_FOUND);
+    return;
+  }
   res.status(200).json({
     matchId: meta.matchId,
     status: meta.status,
     layout: meta.layout,
+    campaignId,
   });
 }
 

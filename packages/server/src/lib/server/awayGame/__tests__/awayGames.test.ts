@@ -245,6 +245,60 @@ afterEach(async () => {
 
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 
+it('keeps Robin’s return separate from Blair’s game at the same address', async () => {
+  const address = HOST + ':3816';
+  expect(await join()).toMatchObject({ ok: true });
+  const other = 'd49117e4-8e91-4315-809f-b3c19c1219b0';
+  await leader.createMatch({
+    ...warmReconnectMeta,
+    matchId: other,
+    roomCode: 'DEF567',
+    status: 'lobby',
+  });
+  await door.open({ address: '127.0.0.1', matchId: other, roomCode: 'DEF567' });
+  const code = openDoor().code;
+  expect(await games.join({ address, code, name: 'Blair' })).toMatchObject({
+    ok: true,
+    value: { matchId: other },
+  });
+  const blair = leader.homeGuests.list(other)[0]!.playerId;
+  await leader.updateMatchMeta(other, {
+    status: 'active',
+    roomCode: null,
+    seats: warmReconnectMeta.seats!.map((seat, i) =>
+      i === 1
+        ? { ...seat, occupant: { playerId: blair, displayName: 'Blair' } }
+        : seat,
+    ),
+  });
+  const savedGuest = () =>
+    leader
+      .getDatabase()
+      .prepare(
+        'SELECT * FROM mp_home_guests WHERE match_id = ? AND player_id = ?',
+      )
+      .get(other, blair);
+  const held = savedGuest();
+  expect(held).toBeDefined();
+  const chosen = { address, code, name: 'Robin', returnMatchId: MATCH };
+  await expect(games.join(chosen)).resolves.toMatchObject({
+    ok: false,
+    error: expect.stringMatching(/different game/),
+  });
+  expect(savedGuest()).toEqual(held);
+  expect(games.list().find((row) => row.matchId === other)?.displayName).toBe(
+    'Blair',
+  );
+  await expect(games.wayIn(other)).resolves.toMatchObject({ ok: true });
+  await openFor();
+  await expect(
+    games.join({ ...chosen, code: openDoor().code }),
+  ).resolves.toMatchObject({
+    ok: true,
+    value: { matchId: MATCH, displayName: 'Robin' },
+  });
+});
+
 /**
  * The friend's copy of a battle that still runs, as an earlier version of the
  * app took it from an earlier version of the host.
@@ -824,6 +878,19 @@ describe('a friend asks to join from their own installation', () => {
     await endBattle();
     await until(() => games.list()[0]?.state === 'finished');
     expect(rows(friend)).toEqual(rows(leader));
+  });
+
+  it('never signs a request for a different host game when returning', async () => {
+    const { request } = installation();
+    const device = await unlockIdentity(await createIdentity('Robin'));
+    await expect(
+      games.request({ ...form, returnMatchId: 'another' }, device),
+    ).resolves.toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/different game/),
+    });
+    expect(request).not.toHaveBeenCalled();
+    expect(games.list()).toEqual([]);
   });
 
   it('admits a remembered device immediately', async () => {

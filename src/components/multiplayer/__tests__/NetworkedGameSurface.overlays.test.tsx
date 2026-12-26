@@ -84,16 +84,43 @@ describe('IntentErrorToast notice kinds', () => {
     );
   });
 
+  it('keeps the queue position with the accepted order', () => {
+    render(
+      <IntentErrorToast
+        kind={IntentNoticeKind.LastOrderAccepted}
+        order="Reveal Unit (1 of 2)"
+        onDismiss={jest.fn()}
+      />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Order accepted. Reveal Unit (1 of 2)',
+    );
+  });
+
+  it('points a game master back to the available tools after a miss', () => {
+    render(
+      <IntentErrorToast
+        kind={IntentNoticeKind.LastOrderMissed}
+        order="Reveal Unit"
+        gmTools
+        onDismiss={jest.fn()}
+      />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Reveal Unit failed. Retry in GM Tools if needed.',
+    );
+  });
+
   it.each([
     [
       { kind: IntentNoticeKind.LastOrderAccepted },
       'status',
-      'Your order was accepted: Move.',
+      'Order accepted. Move',
     ],
     [
       { kind: IntentNoticeKind.LastOrderMissed },
       'status',
-      'Your order was not carried out: Move. Check the battle and give it again if needed.',
+      'Move failed. Retry if still needed.',
     ],
     [
       { kind: IntentNoticeKind.LastOrderUndone },

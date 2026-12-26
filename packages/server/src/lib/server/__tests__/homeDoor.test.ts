@@ -826,6 +826,22 @@ describe('Allow on the home network', () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
+  it('declines a stale Ask to Join form before creating any request', async () => {
+    const refused = await post('ask', {
+      name: 'Robin',
+      returnMatchId: 'another',
+    });
+    expect(refused.status).toBe(412);
+    expect(refused.headers['set-cookie']).toBeUndefined();
+    expect(status().requests).toEqual([]);
+    const current = await post('ask', {
+      name: 'Robin',
+      returnMatchId: matchId,
+    });
+    expect(current.status).toBe(303);
+    expect(status().requests).toHaveLength(1);
+  });
+
   it('keeps the browser ticket through the last possible approval and pickup', async () => {
     const reply = await post('ask', { name: 'Bea' });
     const ticket = reply.headers['set-cookie']?.find((line) =>

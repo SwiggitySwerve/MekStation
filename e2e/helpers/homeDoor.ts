@@ -43,7 +43,8 @@ export async function closeDoor(request: APIRequestContext): Promise<void> {
  */
 export async function pickNetwork(panel: Locator): Promise<void> {
   const none = panel.getByText('This computer has no home network address.');
-  test.skip(await none.isVisible(), 'This computer has no home network.');
+  if (await none.isVisible())
+    test.skip(true, 'This computer has no home network.');
   const network = panel.getByLabel('Network');
   if (await network.isVisible()) await network.selectOption({ index: 1 });
 }
@@ -59,7 +60,10 @@ export async function openDoor(
   const open = door.getByRole('button', {
     name: /^Let (a Friend Join|Friends Back In)$/,
   });
-  await expect(open).toBeVisible({ timeout: 20_000 });
+  const folded = door.locator('details:not([open]) > summary');
+  await expect(open.or(folded)).toBeVisible({ timeout: 20_000 });
+  if (await folded.isVisible()) await folded.click();
+  await expect(open).toBeVisible();
   await pickNetwork(door);
   await open.click();
   const address = /http:\/\/[\d.]+:\d+/;

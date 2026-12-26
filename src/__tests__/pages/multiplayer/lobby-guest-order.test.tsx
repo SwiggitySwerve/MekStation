@@ -12,8 +12,10 @@ import {
   hostedMovementSession,
   SEATS,
 } from '@/components/multiplayer/__tests__/hostedMovement.test-helpers';
+import { HomeDoorGuest } from '@/pages-modules/multiplayer/HomeDoorGuest';
 import {
   readMultiplayerToken,
+  storeLaunchedMatch,
   storeMultiplayerToken,
 } from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
 import LobbyPage from '@/pages/multiplayer/lobby/[roomCode]';
@@ -21,7 +23,11 @@ import { encodeTokenForWire } from '@/types/multiplayer/Player';
 import { RECONNECT_INITIAL_MS } from '@/types/multiplayer/Protocol';
 
 jest.mock('next/router', () => ({
-  useRouter: () => ({ query: { roomCode: 'ROOM01' } }),
+  useRouter: () => ({
+    pathname: '/multiplayer/lobby/[roomCode]',
+    isReady: true,
+    query: { roomCode: 'ROOM01' },
+  }),
 }));
 
 let mockSession: IUseMultiplayerSessionResult;
@@ -126,6 +132,46 @@ afterEach(() => {
   document.cookie = 'mekstation_door=; Max-Age=0; Path=/';
 });
 
+it('keeps a cold home sign-in on its battle when a new lobby reuses its code', async () => {
+  document.cookie = 'mekstation_door=1; Path=/';
+  const { wireToken: token, displayName } = signIn();
+  jest.spyOn(global, 'fetch').mockImplementation(async (url) => {
+    const data =
+      url === '/api/door/identity'
+        ? { matchId, roomCode: 'ROOM01', playerId, displayName, token }
+        : { matchId: 'waiting', status: 'lobby', layout: '1v1' };
+    return { ok: true, status: 200, json: async () => data } as Response;
+  });
+  await act(async () => {
+    render(
+      <HomeDoorGuest>
+        <LobbyPage />
+      </HomeDoorGuest>,
+    );
+  });
+  await act(async () => mockSockets[0].onopen?.({}));
+  expect(mockSockets[0].sent).toContainEqual(
+    expect.objectContaining({ kind: 'SessionJoin', matchId }),
+  );
+  expect(readMultiplayerToken('ROOM01')?.matchId).toBe(matchId);
+});
+
+it('joins the confirmed game even if this tab saw another game launch with its code', async () => {
+  document.cookie = 'mekstation_door=1; Path=/';
+  storeLaunchedMatch('ROOM01', 'previous-game');
+  storeMultiplayerToken('ROOM01', signIn(), matchId);
+  jest
+    .spyOn(global, 'fetch')
+    .mockResolvedValue({ ok: false, status: 404 } as Response);
+  await act(async () => {
+    render(<LobbyPage />);
+  });
+  await act(async () => mockSockets[0].onopen?.({}));
+  expect(mockSockets[0].sent).toContainEqual(
+    expect.objectContaining({ kind: 'SessionJoin', matchId }),
+  );
+});
+
 it.each([6, 7 * 24])(
   'checks the same guest’s unanswered Pass on renewal after %i hours',
   async (hours) => {
@@ -192,9 +238,9 @@ it.each([6, 7 * 24])(
         result: 'missed',
       }),
     );
-    expect(
-      screen.getByText(/Your order was not carried out: Pass/),
-    ).toBeVisible();
+    const notice = screen.getByTestId('intent-notice-toast');
+    expect(notice).toBeVisible();
+    expect(notice).toHaveTextContent('Pass failed. Retry if still needed.');
     expect(
       mockSockets
         .flatMap((socket) => socket.sent)
