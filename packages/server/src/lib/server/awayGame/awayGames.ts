@@ -16,7 +16,13 @@ import type { AwayGameBook, IAwayGameRow } from './awayGameBook';
 import type { IDoorClient, IDoorClientOptions } from './doorClient';
 
 import { SESSION_AGE_MS } from '../homeDoorCookies';
+import { refuse, type AwayAnswer } from './awayAnswer';
 import { readCampaignCopy } from './campaignCopy';
+import {
+  createDeviceRequests,
+  type IDestination,
+  type IDeviceRequests,
+} from './deviceRequest';
 import { parseDoorAddress } from './doorAddress';
 import { createDoorClient } from './doorClient';
 import { copyRecord, type IRecordStore } from './recordCopy';
@@ -39,11 +45,9 @@ export interface IAwayGamesOptions {
   readonly askMs?: number;
 }
 
-export type AwayAnswer<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: string };
+export type { AwayAnswer } from './awayAnswer';
 
-export interface IAwayGames {
+export interface IAwayGames extends IDeviceRequests {
   /** Joins with the code, begins the copy and returns the game. */
   join(form: {
     readonly address: string;
@@ -80,8 +84,6 @@ interface IFollowed {
 
 const NOT_SAVED =
   'The battle is here, but could not be put in your Replay Library yet. It is tried again by itself.';
-
-const refuse = (error: string) => ({ ok: false, error }) as const;
 
 export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
   const { book, store, build, saveReplay, askMs = ASK_MS } = options;
@@ -236,49 +238,76 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
       wait: askMs,
     });
 
-  return {
-    async join({ address, code, name, returnMatchId }) {
-      const at = parseDoorAddress(address);
-      if (!at)
-        return refuse(
-          'Type the address on the host’s screen, such as 192.168.1.20:3816.',
-        );
-      const sessions = book
-        .all()
-        .filter(
-          (row) =>
-            row.host === at.host &&
-            row.port === at.port &&
-            (returnMatchId === undefined || row.matchId === returnMatchId),
-        )
-        .slice(0, 8)
-        .map((row) => row.session);
-      const door = connect({ ...at, sessions });
-      const joined = await door.join({ code, name, returnMatchId });
-      if (joined.kind === 'refused') return refuse(joined.message);
-      const [info, identity] = [await door.game(), await door.identity()];
-      if (info.kind === 'refused') return refuse(info.message);
-      if (identity.kind === 'refused') return refuse(identity.message);
-      const { matchId, kind, recordKey } = info.value;
-      if (
-        (returnMatchId !== undefined && matchId !== returnMatchId) ||
-        identity.value.matchId !== matchId
+  function visit(
+    address: string,
+    returnMatchId?: string,
+  ): AwayAnswer<IDestination> {
+    const at = parseDoorAddress(address);
+    if (!at)
+      return refuse(
+        'Type the address on the host’s screen, such as 192.168.1.20:3816.',
+      );
+    const sessions = book
+      .all()
+      .filter(
+        (row) =>
+          row.host === at.host &&
+          row.port === at.port &&
+          (returnMatchId === undefined || row.matchId === returnMatchId),
       )
-        return refuse(DIFFERENT_GAME);
-      book.keep({
-        matchId,
-        kind,
-        ...at,
-        session: joined.session,
-        recordKey,
-        displayName: identity.value.displayName,
-        joinedAt: new Date().toISOString(),
-        finishedAt: null,
+      .slice(0, 8)
+      .map((row) => row.session);
+    const door = connect({ ...at, sessions });
+    return { ok: true, value: { at, door } };
+  }
+
+  async function keep(
+    { at, door }: IDestination,
+    session: string,
+    expectedMatch?: string,
+  ): Promise<AwayAnswer<IAwayGame>> {
+    const info = await door.game();
+    if (info.kind === 'refused') return refuse(info.message);
+    const identity = await door.identity();
+    if (identity.kind === 'refused') return refuse(identity.message);
+    const { matchId, kind, recordKey } = info.value;
+    if (
+      (expectedMatch !== undefined && expectedMatch !== matchId) ||
+      identity.value.matchId !== matchId
+    )
+      return refuse(DIFFERENT_GAME);
+    book.keep({
+      matchId,
+      kind,
+      ...at,
+      session,
+      recordKey,
+      displayName: identity.value.displayName,
+      joinedAt: new Date().toISOString(),
+      finishedAt: null,
+    });
+    const row = book.find(matchId);
+    if (!row) throw new Error('The joined game was not kept');
+    start(row, door);
+    return { ok: true, value: view(row) };
+  }
+
+  const devices = createDeviceRequests(visit, keep);
+
+  return {
+    request: devices.request,
+    check: devices.check,
+
+    async join({ address, code, name, returnMatchId }) {
+      const destination = visit(address, returnMatchId);
+      if (!destination.ok) return destination;
+      const joined = await destination.value.door.join({
+        code,
+        name,
+        returnMatchId,
       });
-      const row = book.find(matchId);
-      if (!row) throw new Error('The joined game was not kept');
-      start(row, door);
-      return { ok: true, value: view(row) };
+      if (joined.kind === 'refused') return refuse(joined.message);
+      return keep(destination.value, joined.session, returnMatchId);
     },
 
     async wayIn(matchId) {
@@ -309,6 +338,7 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
     },
 
     stop() {
+      devices.clear();
       followed.forEach(({ timer }) => clearTimeout(timer));
       followed.clear();
     },

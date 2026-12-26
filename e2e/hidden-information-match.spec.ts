@@ -443,7 +443,7 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
           ? 'You are the game master.'
           : 'Game Master runs the battle.',
       );
-      await expect(page.getByTestId('lobby-actions')).toContainText(
+      await expect(page.getByTestId('match-setup')).toContainText(
         'The rules decide the result.',
       );
       await expect(roles).toContainText(

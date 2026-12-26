@@ -175,6 +175,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.MoraleShifted]: PUBLIC,
   [GameEventType.WithdrawalDeclared]: PUBLIC,
   [GameEventType.ForcedWithdrawalTriggered]: PUBLIC,
+  [GameEventType.PlayerDeviceChanged]: PUBLIC,
   [GameEventType.UnitControlChanged]: PUBLIC,
   [GameEventType.UnitRevealed]: PUBLIC,
   [GameEventType.GmCorrectionApplied]: PUBLIC,

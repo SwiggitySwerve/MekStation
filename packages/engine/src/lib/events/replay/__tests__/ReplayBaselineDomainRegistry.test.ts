@@ -52,6 +52,16 @@ describe('complete replay baseline domain registry', () => {
     },
   );
 
+  it.each([
+    {},
+    { displayName: '' },
+    { displayName: 'Bea', deviceId: 'private' },
+  ])('rejects incomplete or identifying device notes (%j)', (payload) => {
+    expect(() => registry.upcast('player_device_changed', 1, payload)).toThrow(
+      expect.objectContaining({ code: 'invalid-payload' }),
+    );
+  });
+
   it('completeness guard rejects a composition missing a discriminant', () => {
     const partial = REPLAY_BASELINE_DOMAIN_SCHEMA_PACK.filter(
       (registration) => registration.eventType !== 'physical_attack_locked',

@@ -308,7 +308,7 @@ export function MatchPauseOverlay({
       <PauseRecoveryHost.Provider value={recovery}>
         {rejoin}
       </PauseRecoveryHost.Provider>
-      {footer}
+      {footer && <div className="w-full max-w-sm text-left">{footer}</div>}
     </div>
   );
 }

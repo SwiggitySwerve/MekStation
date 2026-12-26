@@ -232,7 +232,7 @@ export function LobbyMatchHeader({
           role="group"
           aria-label={`Local room code ${roomCode}`}
           aria-describedby={localOnlyId}
-          className="text-text-theme-secondary flex basis-full flex-wrap items-baseline gap-x-2 px-2"
+          className="text-text-theme-secondary flex basis-full flex-wrap items-baseline gap-x-2 px-2 in-[[role=alertdialog]]:px-0"
         >
           <span>
             Local Room Code{' '}

@@ -33,6 +33,12 @@ export function drawerRow(
   row: IReplayLogRow,
   event: IGameEvent | undefined,
 ): IReplayLogRow {
+  if (event?.type === GameEventType.PlayerDeviceChanged) {
+    return { ...row, sentence: `${row.sentence}. Their seat moved with them` };
+  }
+  if (row.icon === 'movement' && row.text === 'Stood still' && !row.result) {
+    return { ...row, text: 'held position' };
+  }
   if (row.icon === 'movement' && row.result?.endsWith(' MP')) {
     const points = Number(row.result.slice(0, -3));
     if (!Number.isFinite(points)) return row;

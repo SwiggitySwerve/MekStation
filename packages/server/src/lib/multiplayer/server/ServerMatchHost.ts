@@ -203,6 +203,10 @@ import {
   digestCommandPostState,
 } from './ServerMatchHostDecision';
 import {
+  recordDeviceChange,
+  type IDeviceChange,
+} from './ServerMatchHostDeviceChange';
+import {
   broadcastEvent as broadcastEventWithContext,
   broadcastUndeliveredEvent as broadcastUndeliveredEventWithContext,
   persistInitialEvents,
@@ -1916,6 +1920,23 @@ export class ServerMatchHost {
     return queued;
   }
 
+  /** The home door has retired the previous session before queuing this note. */
+  recordDeviceChange = (
+    playerId: string,
+    move?: IDeviceChange,
+  ): Promise<void> =>
+    this.queueCommand(async () => {
+      await this.retryPendingRewindRebuild();
+      if (this.pendingRewindRebuild)
+        throw new Error('The battle is still recovering from a rewind.');
+      // The recorder checks its own pending receipt before a new decision.
+      await recordDeviceChange(
+        buildIntentContext(this.internals(true)),
+        playerId,
+        move,
+      );
+    });
+
   /** Resolves when no command is queued, those queued meanwhile included. */
   whenIdle = async (): Promise<void> => {
     let last: Promise<unknown>;
@@ -2089,6 +2110,7 @@ export class ServerMatchHost {
     connectionKey?: string,
     verifiedPrincipalId?: string,
     source?: 'socket',
+    sessionCurrent?: () => boolean,
   ): Promise<readonly IServerMessage[]> => {
     // Capture wire provenance before enqueueing. A disconnected socket may
     // disappear from the registry before its already queued command runs.
@@ -2097,6 +2119,9 @@ export class ServerMatchHost {
       (connectionKey !== undefined &&
         this.intentConnections.has(connectionKey));
     return this.queueCommand(async () => {
+      // An order can wait behind another command while its seat moves.
+      // A lost socket alone leaves that device's session valid.
+      if (sessionCurrent && !sessionCurrent()) return [];
       await this.retryPendingRewindRebuild();
       // A recovered order may start an automated activation even when the
       // arriving command will be refused for naming the previous view.
@@ -2253,6 +2278,10 @@ export class ServerMatchHost {
 
   /** Whether anybody is connected. */
   hasConnections = (): boolean => this.lifecycle.count() > 0;
+
+  /** The host's live sockets are authoritative for the away indicator. */
+  isPlayerConnected = (playerId: string): boolean =>
+    this.lifecycle.hasPlayer(playerId);
 
   /** Somebody asked for this host, so it is not let go just now. */
   noteWanted = (): void => this.lifecycle.noteWanted();

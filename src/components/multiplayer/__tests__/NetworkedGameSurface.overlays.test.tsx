@@ -8,7 +8,9 @@ import React from 'react';
 
 import { PENDING_ORDERS_CLEARED_NOTICE } from '@/hooks/multiplayerNotices';
 import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
+import { LobbyMatchHeader } from '@/pages-modules/multiplayer/LobbyMatchFrame';
 
+import { PauseConcession } from '../NetworkedGameSurface.concede';
 import {
   IntentErrorToast,
   MatchPauseOverlay,
@@ -175,7 +177,12 @@ it('explains waiting before optional concession and rejoin help', () => {
         graceRemainingMs: 0,
         pendingExpiresAtMs: null,
       }}
-      matchOptions={<button>Concede</button>}
+      matchOptions={
+        <PauseConcession>
+          <button>Concede</button>
+        </PauseConcession>
+      }
+      footer={<LobbyMatchHeader roomCode="J6UTTY" />}
       rejoin={<button>Rejoin help</button>}
     >
       <button>Choose substitute</button>
@@ -186,7 +193,21 @@ it('explains waiting before optional concession and rejoin help', () => {
   const reassurance = within(dialog).getByText(/nobody loses/);
   expect(screen.getByText('Choose substitute')).toAppearBefore(reassurance);
   expect(reassurance).toAppearBefore(screen.getByText('Concede'));
-  expect(screen.getByText('Concede')).toAppearBefore(
-    screen.getByText('Rejoin help'),
-  );
+  const help = screen.getByText('Rejoin help');
+  expect(screen.getByText('Concede')).toAppearBefore(help);
+
+  const options = within(dialog).getByRole('group', { name: 'Match Options' });
+  const header = within(dialog).getByTestId('lobby-match-header');
+  expect(help).toAppearBefore(header);
+  // Both rows fill a phone and stop at the same width on a wide screen.
+  expect(options).toHaveClass('w-full', 'max-w-sm');
+  expect(header.parentElement).toHaveClass('w-full', 'max-w-sm');
+  expect(
+    within(header).getByRole('link', { name: 'Back to Multiplayer' }),
+  ).toHaveAttribute('href', '/multiplayer');
+  const code = within(header).getByRole('group', {
+    name: 'Local room code J6UTTY',
+  });
+  expect(code).toHaveAccessibleDescription('This computer only');
+  expect(code).toHaveClass('in-[[role=alertdialog]]:px-0');
 });

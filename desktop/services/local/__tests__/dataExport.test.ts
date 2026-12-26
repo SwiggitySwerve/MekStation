@@ -157,6 +157,8 @@ describe('exportUserData', () => {
       `CREATE TABLE vault_identities (id TEXT, display_name TEXT, encrypted_private_key TEXT NOT NULL);
        CREATE TABLE vault_share_links (id TEXT, token TEXT UNIQUE NOT NULL);
        CREATE TABLE local_seat_credentials (seat_id TEXT, encrypted_private_key TEXT NOT NULL);
+       CREATE TABLE local_seat_credential_operations (operation_id TEXT);
+       INSERT INTO local_seat_credential_operations VALUES ('SECRET-operation');
        CREATE TABLE solo_campaign_owners (campaign_id TEXT, credential_hash BLOB);
        INSERT INTO vault_identities VALUES ('i1', 'Natasha', 'SECRET-key');
        INSERT INTO vault_share_links VALUES ('s1', 'SECRET-one'), ('s2', 'SECRET-two');
@@ -208,6 +210,8 @@ describe('exportUserData', () => {
       `CREATE TABLE mp_matches (id TEXT); INSERT INTO mp_matches VALUES ('m1');
        CREATE TABLE mp_home_guests (match_id TEXT, private_key TEXT NOT NULL);
        INSERT INTO mp_home_guests VALUES ('m1', 'SECRET-guest');
+       CREATE TABLE mp_home_devices (device_id TEXT PRIMARY KEY, proof TEXT);
+       INSERT INTO mp_home_devices VALUES ('friend', 'SECRET-device');
        CREATE TABLE mp_away_games (match_id TEXT, session TEXT NOT NULL);
        INSERT INTO mp_away_games VALUES ('m2', 'SECRET-session');`,
     );
@@ -222,6 +226,8 @@ describe('exportUserData', () => {
       expect([name, bytes.includes('SECRET')]).toEqual([name, false]);
     const copy = await databaseIn(zip, 'databases/multiplayer-matches.db');
     expect(copy.prepare('SELECT * FROM mp_home_guests').all()).toEqual([]);
+    expect(copy.prepare('SELECT * FROM mp_home_devices').all()).toEqual([]);
+    expect(db.prepare('SELECT * FROM mp_home_devices').all()).toHaveLength(1);
     expect(copy.prepare('SELECT * FROM mp_away_games').all()).toEqual([
       { match_id: 'm2', session: '' },
     ]);

@@ -92,11 +92,11 @@ async function run() {
     await friend.goto('/multiplayer');
     const join = friend.getByTestId('away-games');
     await fillHomeAddress(join, door.url);
-    await join.getByLabel('Code').fill(door.code);
+    await join.getByLabel('Invitation Code').fill(door.code);
     await join.getByLabel('Your Name').fill('Robin');
     const [game] = await Promise.all([
       friend.context().waitForEvent('page'),
-      join.getByRole('button', { name: 'Join Game' }).click(),
+      join.getByRole('button', { name: 'Join With Code' }).click(),
     ]);
     pages.push(game);
     game.setDefaultTimeout(20000);
@@ -224,6 +224,16 @@ async function run() {
         expect(other.game.url()).toBe(old);
         await expect(
           other.game.getByRole('heading', { name: 'Check the Battle' }),
+        ).toBeVisible();
+        await other.game.getByRole('link', { name: 'Not Now' }).click();
+        await expect(
+          other.game.getByRole('heading', { name: 'Not Opened' }),
+        ).toBeVisible();
+        await other.game
+          .getByRole('link', { name: 'Back to Check the Battle' })
+          .click();
+        await expect(
+          other.game.getByRole('link', { name: 'Open the Current Game' }),
         ).toBeVisible();
         console.log(
           'PROOF other lobby stayed put with 409',

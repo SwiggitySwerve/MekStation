@@ -29,6 +29,7 @@ export const VALID_REPLAY_BASELINE_EVENT_PAYLOADS: Readonly<
   ...VALID_COMBAT_VEHICLE_EVENT_PAYLOADS,
   ...VALID_COMBAT_MISSION_EVENT_PAYLOADS,
   ...VALID_COMBAT_BATTLE_ARMOR_EVENT_PAYLOADS,
+  player_device_changed: { displayName: 'Bea' },
   unit_control_changed: {
     unitId: 'player-1',
     ownerPlayerId: 'pid_guest',

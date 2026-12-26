@@ -7,6 +7,7 @@ import { type ILogParty, LogRow, LogSign } from '@/components/ui/Log';
 
 import type { IReplayLogRow, IReplayLogUnit } from './replayLogRows';
 
+import { DEVICE_CHANGE_TEXT } from '../EventLogDisplay.conditionText';
 import { getIconColor } from '../EventLogDisplay.formatters';
 import { tabletopSideColor } from '../tabletop/TabletopLabels.headingTag';
 import {
@@ -36,7 +37,7 @@ type LogText = (text: string) => React.ReactNode;
 /** A unit in the side colour it has on the map. A name never gets icons; a
  * search only marks it. */
 function party(
-  unit: IReplayLogUnit | undefined,
+  unit: Pick<IReplayLogUnit, 'name' | 'side'> | undefined,
   highlight: string | undefined,
 ): ILogParty | undefined {
   return (
@@ -63,10 +64,17 @@ export function BattleLogRow({
   React.ComponentProps<typeof LogRow>,
   'text' | 'icon' | 'actor' | 'target' | 'detail' | 'result' | 'muted'
 >): React.ReactElement {
-  const show: LogText = (text) => (
-    <BattleLogWords text={text} highlight={highlight} />
-  );
-  const sign = openingSign(row.text);
+  // A public player name can itself be a log word, such as “Passed”. It reads
+  // as the actor, without a side or unit: the event records neither.
+  const deviceChange = row.text.endsWith(DEVICE_CHANGE_TEXT);
+  const player = deviceChange
+    ? { name: row.text.slice(0, -DEVICE_CHANGE_TEXT.length - 1) }
+    : undefined;
+  const show: LogText = (text) => {
+    if (deviceChange) return highlight ? markMatches(text, highlight) : text;
+    return <BattleLogWords text={text} highlight={highlight} />;
+  };
+  const sign = deviceChange ? undefined : openingSign(row.text);
   const labelledOrder =
     sign?.caption && sign.word === 'Initiative' && !!row.result;
   const found = highlight && sign?.word.toLowerCase().includes(highlight);
@@ -79,7 +87,7 @@ export function BattleLogRow({
         found ? MARKED : (sign?.className ?? getIconColor(row.icon))
       }
       iconTitle={sign?.word}
-      actor={party(row.actor, highlight)}
+      actor={party(row.actor ?? player, highlight)}
       text={
         sign ? (
           <>
@@ -93,7 +101,7 @@ export function BattleLogRow({
             {show(sign.rest)}
           </>
         ) : (
-          show(row.text)
+          show(player ? DEVICE_CHANGE_TEXT : row.text)
         )
       }
       target={party(row.target, highlight)}

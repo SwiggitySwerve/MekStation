@@ -4,6 +4,7 @@
  * part is checked there. Nothing of the player's is touched here; `dataSwap.ts`
  * puts the staged files in place.
  */
+import { createHash } from 'crypto';
 import * as fs from 'fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import * as path from 'path';
@@ -14,6 +15,7 @@ import {
   REPLAY_FILE,
   REPLAYS_DIR,
   replayFiles,
+  SECRET_TABLES,
   SIDECAR,
 } from './dataExport';
 import {
@@ -80,11 +82,12 @@ export async function stageImport(
   { versionRefusal, freeBytes = diskFree }: IStageImportOptions,
 ): Promise<IStagedImport> {
   await fs.rm(staging, { recursive: true, force: true });
-  // The data folder is replaced even when the export holds nothing for it.
-  await fs.mkdir(path.join(staging, STAGED_FILES, 'data'), {
-    recursive: true,
-    mode: 0o700,
-  });
+  // Both folders are replaced even when the export holds nothing for them.
+  for (const file of [MAIN_DB, MATCHES_DB])
+    await fs.mkdir(path.dirname(path.join(staging, STAGED_FILES, file)), {
+      recursive: true,
+      mode: 0o700,
+    });
   try {
     const entries = await readZipEntries(zip);
     const targets = plannedTargets(entries);
@@ -111,16 +114,23 @@ export async function stageImport(
     await readJson(path.join(staging, STAGED_SETTINGS));
 
     const files = path.join(staging, STAGED_FILES);
+    const databases: string[] = [];
     for (const [, target] of targets) {
       const file = path.join(staging, target);
       if (file.endsWith('.db') && !isUserFile(files, file)) {
         checkDatabase(file);
+        databases.push(file);
       } else if (isUserFile(files, file) && (await isDatabase(file))) {
         throw new Error(DAMAGED_ZIP);
       }
     }
     const refusal = await versionRefusal(await databaseVersions(files));
     if (refusal) throw new Error(refusal);
+    // After the version, so that a newer app's file is not called damaged.
+    for (const file of databases) {
+      assertOwnDefinitions(file);
+      removeDeviceGrants(file);
+    }
 
     return {
       appVersion: String(info.appVersion),
@@ -219,9 +229,115 @@ function checkDatabase(file: string): void {
     database = new DatabaseSync(file, { readOnly: true });
     assertIntact(database);
   } catch {
-    throw new Error('A database in the export is damaged.');
+    throw new Error(ALTERED);
   } finally {
     database?.close();
+  }
+}
+
+/** One text for all, because details could repeat what the file or a key says. */
+const ALTERED = 'This file was changed or is damaged. Nothing was imported.';
+
+/**
+ * Tables that must be the app's own to the letter, by the start of their names:
+ * the database that holds them, and the SHA-256 of all their entries in its
+ * `sqlite_master`, for every version the app has written. Any other database
+ * may not name them. A change to such a table adds a digest and keeps the old.
+ *
+ * A new column needs one step more: `restoreLocalRows` copies every column of
+ * this computer, so an export from before the change fails on a computer with
+ * seats or remembered devices. Bring the staged tables up to date first. Do not copy only the columns
+ * both sides have: that would drop what this computer keeps in the new one.
+ */
+const OWN_DEFINITIONS: Readonly<
+  Record<string, { database: string; digests: readonly string[] }>
+> = {
+  // Migration 33, in `SQLiteService.localSeatCredentials.migration.ts`.
+  local_seat_credential: {
+    database: MAIN_DB,
+    digests: [
+      '8d5f23314e99a59a2bc6cf8fabb80cf0187e7792b4d3cd89a1926bfc650abee7',
+    ],
+  },
+  // `DEVICE_SCHEMA` in `homeDeviceBook.ts`. Older match databases may hold it.
+  mp_home_devices: {
+    database: MATCHES_DB,
+    digests: [
+      '14dd29ce724bcf60986b6c34e8f6806f14ed3e28a3763060c3d7b32c38867695',
+    ],
+  },
+};
+
+/** The app's own trigger `revoke_deleted_solo_owner` names this table. */
+const WITH_TRIGGER = 'solo_campaign_owners';
+
+/**
+ * Refuses a database whose seat or device tables are not the app's own, or with a
+ * view or trigger that names another table with sign-in data. Emptying such a table
+ * would not make it safe. What this does not catch is in `docs/OPEN-WORK.md`.
+ */
+function assertOwnDefinitions(file: string): void {
+  try {
+    const database = new DatabaseSync(file, { readOnly: true });
+    try {
+      const entries = database
+        .prepare(
+          `SELECT json_array(type, name, tbl_name, CAST(sql AS TEXT)) AS entry
+             FROM sqlite_master`,
+        )
+        .all()
+        .map((row) => String(row.entry))
+        .sort();
+      // SQLite ignores the case of names, and `type` says nothing reliable.
+      const naming = (table: string) =>
+        entries.filter((entry) => entry.toLowerCase().includes(table));
+      for (const [table, own] of Object.entries(OWN_DEFINITIONS)) {
+        // Older match databases have the same file name in another folder.
+        const digests =
+          path.basename(own.database) === path.basename(file)
+            ? own.digests
+            : [];
+        const found = naming(table);
+        const digest = createHash('sha256')
+          .update(found.join('\n'))
+          .digest('hex');
+        if (found.length > 0 && !digests.includes(digest)) {
+          throw new Error(table);
+        }
+      }
+      for (const table of SECRET_TABLES) {
+        if (table === WITH_TRIGGER) continue;
+        for (const entry of naming(table)) {
+          const sql = (JSON.parse(entry) as (string | null)[])[3];
+          // Without a text it is the index SQLite makes for a key.
+          if (sql && !/^CREATE (TABLE|INDEX|UNIQUE INDEX) /.test(sql)) {
+            throw new Error(table);
+          }
+        }
+      }
+    } finally {
+      database.close();
+    }
+  } catch {
+    throw new Error(ALTERED);
+  }
+}
+
+/**
+ * A device is allowed by one host, so no import may bring one. An app that did
+ * not know the table left its rows in the export. They are removed from the
+ * unpacked copy, older match databases included; the export is not changed.
+ */
+function removeDeviceGrants(file: string): void {
+  const database = new DatabaseSync(file);
+  try {
+    const devices = database
+      .prepare("SELECT 1 FROM sqlite_master WHERE name = 'mp_home_devices'")
+      .get();
+    if (devices)
+      database.exec('PRAGMA secure_delete = ON; DELETE FROM mp_home_devices');
+  } finally {
+    database.close();
   }
 }
 

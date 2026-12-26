@@ -73,6 +73,7 @@ import {
   type ITrooperKilledPayload,
   type ITurretLockedPayload,
   type IGmCorrectionAppliedPayload,
+  type IPlayerDeviceChangedPayload,
   type IUnitControlChangedPayload,
   type IUnitRevealedPayload,
   type IUnitEjectedPayload,
@@ -274,6 +275,8 @@ const FOUND: Record<IUnitRevealedPayload['detail'], string> = {
   identified: 'Identified: its position and rough condition are known',
   exact: 'Fully known',
 };
+
+export const DEVICE_CHANGE_TEXT = 'switched devices. They kept their seat';
 
 export const COMMAND_RETURNED_TEXT = 'Command changed: player is back';
 
@@ -776,6 +779,10 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.GmCorrectionApplied]: condition<IGmCorrectionAppliedPayload>(
     'GM correction',
     (p, unitName, sides) => `${gmCorrectionText(p, unitName, sides)} (GM)`,
+  ),
+  [GameEventType.PlayerDeviceChanged]: condition<IPlayerDeviceChangedPayload>(
+    `A player ${DEVICE_CHANGE_TEXT}`,
+    ({ displayName }) => `${displayName || 'A player'} ${DEVICE_CHANGE_TEXT}`,
   ),
   [GameEventType.UnitControlChanged]: condition<IUnitControlChangedPayload>(
     'Command changed',

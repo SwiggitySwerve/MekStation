@@ -18,7 +18,7 @@ type Away = Pick<IMatchMeta, 'away' | 'coopCampaign'>;
 
 /** Connected and not marked as away: such a player can play for another. */
 export const isAtTheTable =
-  ({ isConnected }: IPlayerPresence, { away }: Away) =>
+  ({ isConnected }: Pick<IPlayerPresence, 'isConnected'>, { away }: Away) =>
   (playerId: string): boolean =>
     isConnected(playerId) && !away?.marked.includes(playerId);
 

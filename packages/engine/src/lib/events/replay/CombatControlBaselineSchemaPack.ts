@@ -16,6 +16,7 @@ import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 import { baselinePack, combatBaselineSchemaId } from './baselinePack';
 
 export type CombatControlEventType =
+  | GameEventType.PlayerDeviceChanged
   | GameEventType.UnitControlChanged
   | GameEventType.UnitRevealed
   | GameEventType.GmCorrectionApplied;
@@ -46,6 +47,9 @@ const unitRevealedSchema = z
 export const COMBAT_CONTROL_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =
   baselinePack(
     {
+      [GameEventType.PlayerDeviceChanged]: z
+        .object({ displayName: z.string().min(1) })
+        .strict(),
       [GameEventType.UnitControlChanged]: unitControlChangedSchema,
       [GameEventType.UnitRevealed]: unitRevealedSchema,
       [GameEventType.GmCorrectionApplied]: gmCorrectionSchema,

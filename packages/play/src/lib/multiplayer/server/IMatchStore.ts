@@ -23,6 +23,7 @@ import type {
   IParticipantDeliveryCursorPort,
 } from '@/lib/events/storeCapabilityPorts';
 import type { DoorRecordAnswer } from '@/lib/multiplayer/homeDoorGame';
+import type { IHomeDoorDevice } from '@/lib/multiplayer/homeDoorStatus';
 import type {
   IMatchCommandBatch,
   IMatchCommandReceipt,
@@ -632,8 +633,26 @@ export interface IKeptGuest {
   readonly sessionDigest: string;
 }
 
+/** The host can name and forget a device without ever seeing its proof. */
+export type IHomeDevice = IHomeDoorDevice;
+export type HomeDeviceKind = IHomeDevice['kind'];
+
 /** The home door guests of each game. */
 export interface IHomeGuestBook {
+  /** Back up both databases before adding the device table on first use. */
+  prepareDevices(): Promise<void>;
+  devices(): readonly IHomeDevice[];
+  /** A browser secret's digest or a verified MekStation identity key. */
+  device(kind: HomeDeviceKind, proof: string): IHomeDevice | undefined;
+  allow(kind: HomeDeviceKind, proof: string, displayName: string): IHomeDevice;
+  /** The binding still names the current session of this player in this match. */
+  ownsSession(matchId: string, playerId: string, deviceId: string): boolean;
+  /** Revoke the device and return only the sessions that were still its own. */
+  forget(deviceId: string): readonly { matchId: string; playerId: string }[];
+  findPlayer(
+    matchId: string,
+    playerId: string,
+  ): (IKeptGuest & { readonly lastJoinedAt: string }) | undefined;
   find(
     matchId: string,
     sessionDigest: string,
@@ -643,7 +662,7 @@ export interface IHomeGuestBook {
     matchId: string,
   ): readonly Pick<IKeptGuest, 'playerId' | 'displayName'>[];
   /** Adds or updates a guest and returns the time the session began. */
-  keep(matchId: string, guest: IKeptGuest): string;
+  keep(matchId: string, guest: IKeptGuest, deviceId?: string): string;
   /** Whether the player joined this game through the home door. */
   holds(matchId: string, playerId: string): boolean;
 }
@@ -772,6 +791,8 @@ export interface IMatchStore
   appendCommandBatch?(
     matchId: string,
     batch: IMatchCommandBatch,
+    /** Local, synchronous sibling write. Only for a fresh batch, inside its transaction. */
+    beforeCommit?: () => undefined,
   ): Promise<MatchBatchAppendResult>;
 
   /**

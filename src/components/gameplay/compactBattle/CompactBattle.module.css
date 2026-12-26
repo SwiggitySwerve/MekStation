@@ -605,6 +605,19 @@
   padding: 2px 8px;
   pointer-events: none;
 }
+/* The viewer stays on their own side when the camera follows an enemy. */
+.controls .viewerSide {
+  width: fit-content;
+  max-width: var(--unit-name-width);
+  margin: 0 3px 2px;
+}
+.controls .viewerSide > div {
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: var(--tactical-surface);
+  color: var(--tactical-text-strong);
+  pointer-events: none;
+}
 .controls .unitFocus .viewing {
   display: block;
   font-size: 12px;
@@ -1835,6 +1848,22 @@ section.panel[data-battle-panel='roster'] {
   .battle[data-panel='roster'] .serviceNotice:has(> [data-battle-result]) {
     padding-left: var(--unit-name-width);
     transform: translate(-50%, -50%);
+  }
+}
+@container battle (height < 400px) {
+  /* The camera fits the units above every measured box. Without a box this
+     row stays readable, and the lower unit stays clear of the open list. */
+  .battle[data-finished] .controls .viewerSide {
+    display: contents;
+  }
+  .battle[data-finished] .controls .viewerSide > div {
+    width: fit-content;
+    max-width: var(--unit-name-width);
+    margin: 0 3px 2px;
+  }
+  /* A unit's full name must fit beside the round. */
+  .resultDot {
+    display: none;
   }
 }
 /* With the list open, the result sits below the upper unit on a short

@@ -27,11 +27,13 @@ let door: IHomeDoor;
 let port: number;
 const answered: string[] = [];
 let serverSideClosed: Promise<unknown>;
-const combat = jest.fn(async ({ socket }) => {
-  serverSideClosed = once(socket, 'close');
-  socket.send('bound');
-  return { connectionKey: 'k' };
-});
+const combat = jest.fn(
+  async ({ socket }: { socket: WebSocket; sessionCurrent: () => boolean }) => {
+    serverSideClosed = once(socket, 'close');
+    socket.send('bound');
+    return { connectionKey: 'k' };
+  },
+);
 const campaign = jest.fn();
 
 beforeAll(async () => {
@@ -167,4 +169,22 @@ it('joins the guest’s socket to the match as the guest, and no other', async (
     verifiedPlayerId: identity.playerId,
   });
   expect(campaign).not.toHaveBeenCalled();
+
+  // A dropped connection leaves the session alive. Replacing that session
+  // must invalidate even a check the match saved before the old wire closed.
+  const { sessionCurrent } = combat.mock.calls[0]![0];
+  expect(sessionCurrent()).toBe(true);
+  const replaced = await send(
+    status.port,
+    'POST',
+    '/door',
+    {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Cookie: joined.cookie,
+    },
+    `code=${status.code}&name=Robin`,
+  );
+  expect(replaced.status).toBe(303);
+  expect(replaced.cookie).not.toBe(joined.cookie);
+  expect(sessionCurrent()).toBe(false);
 });

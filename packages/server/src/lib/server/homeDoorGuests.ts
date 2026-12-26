@@ -49,6 +49,7 @@ export interface IDoorGuest {
   readonly displayName: string;
   readonly publicKey: string;
   readonly privateKey: KeyObject;
+  readonly homeSession: string;
 }
 
 export type CodeVerdict = 'right' | 'wrong' | 'blocked' | 'close-door';
@@ -63,12 +64,29 @@ export interface IDoorGuests {
   /**
    * Let a guest in under a new session secret, or null when the door is full.
    * Call only after the code was right. A kept session of this game brings
-   * back its player; any other guest is new.
+   * back its player. Otherwise only a missed pickup on this device can be reused.
+   * The session belongs to a remembered device, so that Forget ends it.
    */
   admit(
     displayName: string,
     returningSession?: string,
+    deviceId?: string,
   ): Promise<{ session: string; guest: IDoorGuest } | null>;
+  /** Only an uncollected place on this device can be reissued on a retry. */
+  grant(
+    displayName: string,
+    deviceId: string,
+    delivery: 'pickup' | 'direct',
+  ): Promise<{ session: string; guest: IDoorGuest } | null>;
+  collect(session: string, playerId: string): boolean;
+  /** Suspend the old session until the match commits the replacement or refuses it. */
+  move(
+    playerId: string,
+    approveDevice: () => string,
+    record: (commit: () => undefined) => Promise<void>,
+  ): Promise<string | null>;
+  revoke(playerId: string): void;
+  sessionCheck(session: string, playerId: string): () => boolean;
   guestOf(session: string | undefined): IDoorGuest | undefined;
   /** The player a kept session of this game would bring back, if any. */
   returning(session: string | undefined): string | undefined;
@@ -88,6 +106,7 @@ export interface IDoorGuestsOptions {
   /** The game the door is open for. */
   readonly matchId: string;
   readonly book: IHomeGuestBook;
+  readonly disconnect?: (playerId: string) => void;
 }
 
 /** The keys and player id of a guest who has not been here before. */
@@ -109,6 +128,7 @@ function newIdentity() {
 export function createDoorGuests({
   matchId,
   book,
+  disconnect,
 }: IDoorGuestsOptions): IDoorGuests {
   const code = Array.from(
     { length: CODE_LENGTH },
@@ -117,7 +137,11 @@ export function createDoorGuests({
   const codeDigest = digest(code);
   const wrongByAddress = new Map<string, number>();
   let wrongInAll = 0;
-  const sessions = new Map<string, { guest: IDoorGuest; until: number }>();
+  const sessions = new Map<
+    string,
+    { guest: IDoorGuest; until: number; unclaimedFor?: string }
+  >();
+  const moving = new Set<string>();
   /** One pass for each session: a newer one replaces it. */
   const passes = new Map<string, { digest: Buffer; until: number }>();
   function drop(session: string) {
@@ -134,15 +158,26 @@ export function createDoorGuests({
   function keptGuest(session: string | undefined) {
     if (!session || !/^[\w-]{43}$/.test(session)) return undefined;
     const kept = book.find(matchId, digest(session).toString('hex'));
-    if (!kept) return undefined;
+    if (!kept || moving.has(kept.playerId)) return undefined;
     const until = Date.parse(kept.lastJoinedAt) + SESSION_AGE_MS;
     return Date.now() < until ? { ...kept, until } : undefined;
+  }
+
+  // Share the same rule for Ask and a correct invitation code. Only the
+  // requesting device can retry its uncollected place on this listener.
+  function uncollected(deviceId: string) {
+    expire();
+    const pending = Array.from(sessions).find(
+      ([, entry]) => entry.unclaimedFor === deviceId,
+    );
+    return pending && keptGuest(pending[0]);
   }
 
   function remember(
     session: string,
     identity: Omit<IKeptGuest, 'sessionDigest'>,
     until: number,
+    unclaimedFor?: string,
   ) {
     const { playerId, displayName, publicKey, privateKey } = identity;
     const guest = {
@@ -150,9 +185,66 @@ export function createDoorGuests({
       displayName,
       publicKey,
       privateKey: createPrivateKey(privateKey),
+      homeSession: digest('mekstation.home-token.v1:' + session).toString(
+        'base64url',
+      ),
     };
-    sessions.set(session, { guest, until });
+    sessions.set(session, { guest, until, unclaimedFor });
     return guest;
+  }
+
+  function revoke(playerId: string) {
+    for (const [session, inside] of sessions)
+      if (inside.guest.playerId === playerId) drop(session);
+    disconnect?.(playerId);
+  }
+
+  function hasRoom(playerId?: string) {
+    expire();
+    return (
+      sessions.size + moving.size < MAX_SESSIONS ||
+      Array.from(sessions.values()).some(
+        ({ guest }) => guest.playerId === playerId,
+      )
+    );
+  }
+
+  function save(
+    session: string,
+    identity: Omit<IKeptGuest, 'sessionDigest'>,
+    deviceId?: string,
+  ) {
+    return book.keep(
+      matchId,
+      { ...identity, sessionDigest: digest(session).toString('hex') },
+      deviceId,
+    );
+  }
+
+  async function issue(
+    displayName: string,
+    kept?: IKeptGuest,
+    deviceId?: string,
+    delivery?: 'pickup' | 'direct',
+  ) {
+    if (!hasRoom(kept?.playerId)) return null;
+    const { playerId, publicKey, privateKey } = kept ?? newIdentity();
+    const session = randomBytes(32).toString('base64url');
+    const identity = { playerId, displayName, publicKey, privateKey };
+    const joined = save(session, identity, deviceId);
+    if (kept) revoke(playerId);
+    const guest = remember(
+      session,
+      identity,
+      Date.parse(joined) + SESSION_AGE_MS,
+      delivery === 'pickup' ? deviceId : undefined,
+    );
+    // The match host names the seat from this store, which keeps the first
+    // name it was given until the profile is updated.
+    const players = getDefaultPlayerStore();
+    await players.getOrCreatePlayer({ playerId, publicKey, displayName });
+    await players.updateProfile(playerId, { displayName });
+    return { session, guest };
   }
 
   return {
@@ -168,33 +260,65 @@ export function createDoorGuests({
       return wrongInAll >= TRIES_IN_ALL ? 'close-door' : 'wrong';
     },
 
-    async admit(displayName, returningSession) {
+    admit(displayName, returningSession, deviceId) {
+      const kept =
+        keptGuest(returningSession) ??
+        (deviceId ? uncollected(deviceId) : undefined);
+      return issue(displayName, kept, deviceId);
+    },
+
+    grant(displayName, deviceId, delivery) {
+      return issue(displayName, uncollected(deviceId), deviceId, delivery);
+    },
+
+    collect(session, playerId) {
       expire();
-      const kept = keptGuest(returningSession);
-      // Somebody already inside takes the place of their earlier session.
-      const earlier = Array.from(sessions).find(
-        ([, inside]) => inside.guest.playerId === kept?.playerId,
-      )?.[0];
-      if (earlier === undefined && sessions.size >= MAX_SESSIONS) return null;
-      const { playerId, publicKey, privateKey } = kept ?? newIdentity();
+      const entry = sessions.get(session);
+      if (entry?.guest.playerId !== playerId) return false;
+      delete entry.unclaimedFor;
+      return true;
+    },
+
+    async move(playerId, approveDevice, record) {
+      const kept = book.findPlayer(matchId, playerId);
+      if (!kept || moving.has(playerId) || !hasRoom(playerId)) return null;
       const session = randomBytes(32).toString('base64url');
-      const identity = { playerId, displayName, publicKey, privateKey };
-      const joined = book.keep(matchId, {
-        ...identity,
-        sessionDigest: digest(session).toString('hex'),
-      });
-      if (earlier !== undefined) drop(earlier);
-      const guest = remember(
-        session,
-        identity,
-        Date.parse(joined) + SESSION_AGE_MS,
-      );
-      // The match host names the seat from this store, which keeps the first
-      // name it was given until the profile is updated.
-      const players = getDefaultPlayerStore();
-      await players.getOrCreatePlayer({ playerId, publicKey, displayName });
-      await players.updateProfile(playerId, { displayName });
-      return { session, guest };
+      moving.add(playerId);
+      try {
+        // Retire transports and passes now so queued orders cannot slip
+        // through. A failed append leaves the original saved session valid.
+        revoke(playerId);
+        let joined: string | undefined;
+        await record(() => {
+          if (
+            book.findPlayer(matchId, playerId)?.sessionDigest !==
+            kept.sessionDigest
+          )
+            throw new Error('The guest has changed during the move.');
+          joined = save(session, kept, approveDevice());
+        });
+        if (!joined) throw new Error('The guest move was not saved.');
+        remember(session, kept, Date.parse(joined) + SESSION_AGE_MS);
+        return session;
+      } finally {
+        moving.delete(playerId);
+      }
+    },
+
+    revoke,
+
+    sessionCheck(session, playerId) {
+      // A connection can close while a legitimate order is still queued.
+      // Only replacement, revocation or expiry invalidates that order.
+      const hash = digest(session).toString('hex');
+      return () => {
+        if (moving.has(playerId)) return false;
+        const current = book.find(matchId, hash);
+        return (
+          current?.playerId === playerId &&
+          Date.now() < Date.parse(current.lastJoinedAt) + SESSION_AGE_MS
+        );
+      };
     },
 
     guestOf(session) {
@@ -202,7 +326,7 @@ export function createDoorGuests({
       expire();
       const current = sessions.get(session);
       if (current) return current.guest;
-      if (sessions.size >= MAX_SESSIONS) return undefined;
+      if (!hasRoom()) return undefined;
       const kept = keptGuest(session);
       return kept && remember(session, kept, kept.until);
     },
@@ -245,10 +369,12 @@ export function createDoorGuests({
       const issuedAt = new Date(nowMs).toISOString();
       const expiresAt = new Date(nowMs + TOKEN_TTL_MS).toISOString();
       const { playerId, publicKey, privateKey } = guest;
+      const homeSession = scope ? guest.homeSession : undefined;
       const payload = canonicalTokenPayload({
         playerId,
         issuedAt,
         expiresAt,
+        homeSession,
         scope,
       });
       const token: IPlayerToken = {
@@ -256,6 +382,7 @@ export function createDoorGuests({
         issuedAt,
         expiresAt,
         publicKey,
+        homeSession,
         scope,
         signature: sign(null, Buffer.from(payload), privateKey).toString(
           'base64',

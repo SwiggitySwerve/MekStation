@@ -76,68 +76,86 @@ export function BattleUnitChip({
     viewer && view.serverBattle?.mode === 'hosted'
       ? view.serverBattle.sideNames?.[viewer]
       : undefined;
+  // Follow the visible camera subject, even when the other side is acting.
+  const enemy = ownSide && unit && unit.side !== viewer;
+  const rosterName =
+    name && !name.includes(visibleName)
+      ? `${visibleName}, ${name}`
+      : (name ?? visibleName);
   const sideId = React.useId();
   // Camera focus only. Cycling never selects another actor in the command store.
   const cycle = useUnitCycle(allies, known, surface?.focusUnit);
   return (
-    <div
-      data-map-fit-inset="group"
-      data-unit-chip={wide ? 'wide' : 'compact'}
-      className={styles.unit}
-    >
-      {known && !view.phoneLayout && (
-        <button
-          type="button"
-          data-testid="compact-unit"
-          title={`Inspect ${name ?? visibleName}`}
-          className={styles.unitSheet}
-          {...trigger('unit')}
-          aria-label={`Inspect ${name ?? visibleName}`}
-        >
-          <AppIcon name="mech" className="size-5 shrink-0" />
-        </button>
-      )}
-      <button
-        type="button"
-        data-testid="compact-focus"
-        className={styles.unitFocus}
-        {...cycle?.swipe}
-        {...trigger('team')}
-        data-camera-focused={!!known && surface?.focusedId === known}
-        title={panel === 'team' ? 'Close team roster' : 'Open team roster'}
-        aria-describedby={ownSide ? sideId : undefined}
-        aria-label={`${viewing ? 'Viewing ' : ''}${name && !name.includes(visibleName) ? visibleName + ', ' : ''}${name ?? visibleName}${side}, team roster`}
-      >
-        <span>
-          {viewing && <small className={styles.viewing}>Viewing</small>}
-          <strong data-side={token?.side}>{visibleName}</strong>
-          {viewer && ownSide && (
+    <>
+      {viewer && ownSide && (
+        <div data-map-fit-inset className={styles.viewerSide}>
+          <div data-map-label-inset>
             <ViewerSideLabel id={sideId} side={viewer} name={ownSide} />
-          )}
-        </span>
-      </button>
-      {cycle && (
+          </div>
+        </div>
+      )}
+      <div
+        data-map-fit-inset="group"
+        data-unit-chip={wide ? 'wide' : 'compact'}
+        className={styles.unit}
+      >
+        {known && !view.phoneLayout && (
+          <button
+            type="button"
+            data-testid="compact-unit"
+            title={`Inspect ${name ?? visibleName}`}
+            className={styles.unitSheet}
+            {...trigger('unit')}
+            aria-label={`Inspect ${name ?? visibleName}`}
+          >
+            <AppIcon name="mech" className="size-5 shrink-0" />
+          </button>
+        )}
         <button
           type="button"
-          data-ally-cycle="previous"
-          aria-label={`Previous ${neighbour}`}
-          title={`Previous ${neighbour}`}
-          onClick={cycle.previous}
+          data-testid="compact-focus"
+          className={styles.unitFocus}
+          {...cycle?.swipe}
+          {...trigger('team')}
+          data-camera-focused={!!known && surface?.focusedId === known}
+          title={panel === 'team' ? 'Close team roster' : 'Open team roster'}
+          aria-describedby={ownSide ? sideId : undefined}
+          aria-label={`${viewing ? 'Viewing ' : ''}${enemy && !side ? 'Enemy ' : ''}${rosterName}${side}, team roster`}
         >
-          <AppIcon name="chevron-left" size="inline" />
+          <span>
+            {(viewing || enemy) && (
+              <small className={styles.viewing}>
+                {viewing && 'Viewing'}
+                {viewing && enemy && ' '}
+                {enemy && 'Enemy'}
+              </small>
+            )}
+            <strong data-side={token?.side}>{visibleName}</strong>
+          </span>
         </button>
-      )}
-      {cycle && (
-        <button
-          type="button"
-          data-ally-cycle="next"
-          aria-label={`Next ${neighbour}`}
-          title={`Next ${neighbour}`}
-          onClick={cycle.next}
-        >
-          <AppIcon name="chevron-right" size="inline" />
-        </button>
-      )}
-    </div>
+        {cycle && (
+          <button
+            type="button"
+            data-ally-cycle="previous"
+            aria-label={`Previous ${neighbour}`}
+            title={`Previous ${neighbour}`}
+            onClick={cycle.previous}
+          >
+            <AppIcon name="chevron-left" size="inline" />
+          </button>
+        )}
+        {cycle && (
+          <button
+            type="button"
+            data-ally-cycle="next"
+            aria-label={`Next ${neighbour}`}
+            title={`Next ${neighbour}`}
+            onClick={cycle.next}
+          >
+            <AppIcon name="chevron-right" size="inline" />
+          </button>
+        )}
+      </div>
+    </>
   );
 }

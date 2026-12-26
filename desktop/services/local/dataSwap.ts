@@ -12,7 +12,11 @@ import {
   APP_FILE,
   carryOverSecrets,
   COPIED_REPLAYS_FILE,
+  holdsRows,
+  LOCAL_DEVICES,
+  LOCAL_SEATS,
   REPLAYS_DIR,
+  restoreLocalRows,
 } from './dataExport';
 import { MAIN_DB, MATCHES_DB, OLDER_MATCHES, STAGED_FILES } from './dataImport';
 import { takeOwnership } from './soloOwnership';
@@ -127,16 +131,24 @@ export async function swapIn(
     const imported = path.join(staged, database);
     const before = (await exists(replaced)) ? replaced : null;
     // An export without this database still gets one, for the identity of this
-    // computer. The folder is gone once it was moved into place.
-    const makesOne = before !== null && database === MAIN_DB;
+    // computer or the devices it remembers. The folder is gone once it was
+    // moved into place.
+    const makesOne =
+      before !== null &&
+      (database === MAIN_DB || holdsRows(before, LOCAL_DEVICES));
     if (!(await exists(makesOne ? path.dirname(imported) : imported))) continue;
+    if (database === MATCHES_DB && !(await exists(imported)))
+      await adoptOlderMatches(staged, imported);
     if (before) carryOverSecrets(before, imported);
     if (database === MAIN_DB) {
+      restoreLocalRows(before, imported, LOCAL_SEATS);
       await takeOwnership(
         imported,
         before,
         path.join(userDataPath, STAGING_DIR, SOLO_SIGN_INS),
       );
+    } else {
+      restoreLocalRows(before, imported, LOCAL_DEVICES);
     }
   }
   for (const { name, hasNew } of journal.items) {
@@ -170,6 +182,26 @@ export async function swapBack(
   }
   // Empty unless something else was put there.
   await fs.rmdir(path.join(userDataPath, journal.previous)).catch(() => {});
+}
+
+/**
+ * The app opens the newest older match database when there is no current one
+ * (`main.matchStorage.ts`). One made here for the remembered devices would end
+ * that, so the same older database becomes the current one now.
+ */
+async function adoptOlderMatches(
+  staged: string,
+  imported: string,
+): Promise<void> {
+  const number = (name: string) => Number(name.split('-').pop());
+  const [newest] = (await fs.readdir(staged))
+    .filter((name) => OLDER_MATCHES.test(name))
+    .sort((a, b) => number(b) - number(a));
+  if (newest)
+    await fs.rename(
+      path.join(staged, newest, path.basename(imported)),
+      imported,
+    );
 }
 
 /** Gives the staged data folder the app's own files of this computer. */

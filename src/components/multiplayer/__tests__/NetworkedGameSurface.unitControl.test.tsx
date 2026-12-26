@@ -26,7 +26,12 @@ import {
   teammateActiveReason,
 } from '@/lib/multiplayer/unitControlNotice';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionInterfaces';
-import { createUnitControlChangedEvent } from '@/utils/gameplay/gameEvents';
+import {
+  createGameEndedEvent,
+  createPhaseChangedEvent,
+  createPlayerDeviceChangedEvent,
+  createUnitControlChangedEvent,
+} from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
   appendEvent,
@@ -162,9 +167,79 @@ function renderFor(
 
 const notice = () => screen.getByTestId('unit-control-notice');
 
+const DEVICE_CHANGE = 'Bea switched devices. They kept their seat';
+const DEVICE_NOTICE = `${DEVICE_CHANGE}.`;
+
 describe('co-op unit control on the battle screen', () => {
   const battle = crewBattle();
   const taken = control(battle, 'pid_host', 'owner-disconnected');
+
+  it('shows the switch in history alone while reading the log', () => {
+    const changed = appendEvent(
+      battle,
+      createPlayerDeviceChangedEvent(battle, 'Bea'),
+    );
+    renderFor('pid_host', changed);
+    fireEvent.click(screen.getByTestId('compact-menu'));
+    fireEvent.click(screen.getByTestId('event-log-toggle'));
+    expect(screen.getByTestId('event-log-content')).toHaveTextContent(
+      DEVICE_CHANGE,
+    );
+    expect(screen.queryByText(DEVICE_NOTICE)).toBeNull();
+    fireEvent.click(screen.getByTestId('event-log-close'));
+    expect(screen.getByText(DEVICE_NOTICE)).toBeVisible();
+  });
+
+  it('keeps the last switch off the result when play ends in the same phase', () => {
+    const changed = appendEvent(
+      battle,
+      createPlayerDeviceChangedEvent(battle, 'Bea'),
+    );
+    renderFor(
+      'pid_guest',
+      appendEvent(
+        changed,
+        createGameEndedEvent(
+          changed.id,
+          changed.events.length,
+          changed.currentState.turn,
+          changed.currentState.phase,
+          GameSide.Player,
+          'concede',
+        ),
+      ),
+    );
+    expect(screen.queryByText(DEVICE_NOTICE)).toBeNull();
+    fireEvent.click(screen.getByTestId('compact-menu'));
+    fireEvent.click(screen.getByTestId('event-log-toggle'));
+    expect(screen.getByTestId('event-log-content')).toHaveTextContent(
+      DEVICE_CHANGE,
+    );
+  });
+
+  it('shows a device change on the hosted board until the next phase', () => {
+    const changed = appendEvent(
+      battle,
+      createPlayerDeviceChangedEvent(battle, 'Bea'),
+    );
+    renderFor('pid_host', changed);
+    expect(screen.getByText(DEVICE_NOTICE)).toBeVisible();
+    cleanup();
+    renderFor(
+      'pid_host',
+      appendEvent(
+        changed,
+        createPhaseChangedEvent(
+          changed.id,
+          changed.events.length,
+          changed.currentState.turn,
+          GamePhase.Movement,
+          GamePhase.WeaponAttack,
+        ),
+      ),
+    );
+    expect(screen.queryByText(DEVICE_NOTICE)).toBeNull();
+  });
 
   it('starts with one of the crew active and nothing to announce', () => {
     expect(battle.currentState.phase).toBe(GamePhase.Movement);
@@ -427,16 +502,23 @@ describe('two players on one side of a hosted match', () => {
     expect(viewport).toHaveClass('grid', 'grid-rows-[auto_minmax(0,1fr)]');
   }
 
+  function expectViewerSide(roster: HTMLElement, side: string) {
+    const label = screen.getByText('You · ' + side);
+    expect(label).toBeVisible();
+    expect(roster).not.toContainElement(label);
+    expect(roster).toHaveAccessibleDescription('You · ' + side);
+  }
+
   it.each([
     ['pid_cal', 'Bravo', 'Alpha'],
     ['pid_bea', 'Alpha', 'Bravo'],
   ])(
-    'identifies only %s’s own side on the roster control even on Dana’s turn',
+    'identifies only %s’s own side beside the roster control even on Dana’s turn',
     (id, own, other) => {
       show(id);
       const roster = screen.getByTestId('compact-focus');
-      expect(within(roster).getByText('You · ' + own)).toBeVisible();
-      expect(roster).toHaveAccessibleDescription('You · ' + own);
+      expectViewerSide(roster, own);
+      expect(screen.queryByText('You · ' + other)).toBeNull();
       expect(roster).not.toHaveTextContent(other);
       expect(roster).not.toHaveTextContent(/pid_|Dana|Bea|Cal/);
       openDetails();
@@ -446,17 +528,48 @@ describe('two players on one side of a hosted match', () => {
     },
   );
 
-  it('identifies a returning guest before the first roll, inside the Forces button', () => {
+  it.each([
+    ['pid_dana', lockMovement(battle, 'player-1'), 'Marauder', 'Alpha'],
+    ['pid_cal', battle, 'Atlas', 'Bravo'],
+  ] as const)(
+    'distinguishes the enemy %s sees from their own side',
+    (player, turn, name, own) => {
+      show(player, turn);
+      const roster = screen.getByTestId('compact-focus');
+      expect(
+        within(roster).getByText(name, { selector: 'strong' }),
+      ).toBeVisible();
+      expect(within(roster).getByText('Viewing Enemy')).toBeVisible();
+      expect(roster).toHaveAccessibleName(`Viewing Enemy ${name}, team roster`);
+      expectViewerSide(roster, own);
+    },
+  );
+
+  it('drops the enemy label when the camera returns to an ally on the enemy turn', () => {
+    show('pid_dana', lockMovement(battle, 'player-1'));
+    const roster = screen.getByTestId('compact-focus');
+    expect(roster).toHaveAccessibleName('Viewing Enemy Marauder, team roster');
+    fireEvent.click(screen.getByRole('button', { name: 'Next ally' }));
+    expect(roster).toHaveAccessibleName('Viewing Atlas, team roster');
+    expect(roster).not.toHaveTextContent('Enemy');
+    expect(roster).toHaveAccessibleDescription('You · Alpha');
+    expect(onSendGameIntent).not.toHaveBeenCalled();
+  });
+
+  it('identifies a returning guest before the first roll, beside the Forces button', () => {
     show('pid_cal', crewBattle('elimination', true));
     const forces = screen.getByTestId('compact-focus');
     expect(forces).toHaveAccessibleName('Forces, team roster');
-    expect(within(forces).getByText('You · Bravo')).toBeVisible();
+    expectViewerSide(forces, 'Bravo');
     expect(forces).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('never labels the board’s default side as a spectator’s own', () => {
     show('pid_watcher', battle, null, undefined, { spectator: true });
-    expect(screen.getByTestId('compact-focus')).not.toHaveTextContent('You ·');
+    const roster = screen.getByTestId('compact-focus');
+    expect(screen.queryByText(/^You ·/)).toBeNull();
+    expect(roster).not.toHaveAccessibleDescription(/You ·/);
+    expect(roster).not.toHaveTextContent('Enemy');
     openDetails();
     expect(screen.getByTestId('networked-surface-side')).not.toHaveTextContent(
       'You ·',

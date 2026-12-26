@@ -422,8 +422,82 @@ describe('bindMultiplayerSocketConnection', () => {
       'conn-host',
       'pid_host',
       'socket',
+      undefined,
     );
     expect(socket.closes).toEqual([]);
+  });
+
+  it('does not bind the old session when the seat moved during admission', async () => {
+    const socket = new MockWireSocket();
+    const host = makeHost();
+    const admitted = Promise.withResolvers<{
+      kind: string;
+      principalId: string;
+    }>();
+    host.admitSocket.mockReturnValueOnce(admitted.promise);
+    let current = true;
+    const binding = bindMultiplayerSocketConnection({
+      socket,
+      registry: makeRegistry(host),
+      matchId: 'match-live',
+      verifiedPlayerId: 'pid_guest',
+      connectionKey: 'old-device',
+      sessionCurrent: () => current,
+      logger: quietLogger,
+    });
+    await flushAsyncHandlers();
+    expect(host.admitSocket).toHaveBeenCalledWith(
+      socket,
+      'pid_guest',
+      'old-device',
+      true,
+    );
+    current = false;
+    admitted.resolve({ kind: 'viewer', principalId: 'pid_guest' });
+    expect(await binding).toBeNull();
+    expect(host.releaseConnection).toHaveBeenCalledWith('old-device');
+    expect(socket.readyState).toBe(3);
+  });
+
+  it('passes the home session check to the queue and ignores later frames after a transfer', async () => {
+    const socket = new MockWireSocket();
+    const host = makeHost();
+    let current = true;
+    const sessionCurrent = () => current;
+    await bindMultiplayerSocketConnection({
+      socket,
+      registry: makeRegistry(host),
+      matchId: 'match-live',
+      verifiedPlayerId: 'pid_guest',
+      connectionKey: 'old-device',
+      sessionCurrent,
+      logger: quietLogger,
+    });
+    const intent = {
+      kind: 'Intent',
+      matchId: 'match-live',
+      ts: new Date().toISOString(),
+      playerId: 'pid_guest',
+      intentId: 'guest-order',
+      intent: { kind: 'AdvancePhase' },
+    } satisfies IClientMessage;
+    socket.inbound(intent);
+    await flushAsyncHandlers();
+    expect(host.handleIntent).toHaveBeenCalledWith(
+      intent,
+      'old-device',
+      'pid_guest',
+      'socket',
+      sessionCurrent,
+    );
+
+    current = false;
+    socket.inbound(intent);
+    await flushAsyncHandlers();
+    expect(host.noteInbound).toHaveBeenCalledTimes(1);
+    expect(host.handleIntent).toHaveBeenCalledTimes(1);
+    expect(host.detachSocket).toHaveBeenCalledWith(socket);
+    expect(socket.readyState).toBe(3);
   });
 
   it.each([
