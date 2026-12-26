@@ -19,21 +19,15 @@ import { networkInterfaces } from 'node:os';
 import { HOME_RECORD_FEATURE_HEADER } from '@/lib/multiplayer/homeDoorDevices';
 import { BATTLE_STARTED, RETURN_TO_GAME } from '@/lib/multiplayer/homeDoorGame';
 import { readHomeEntry } from '@/lib/multiplayer/homeDoorStatus';
-import { verifyPlayerToken } from '@/lib/multiplayer/server/auth';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { InMemoryHomeGuestBook } from '@/lib/multiplayer/server/homeGuestBook';
-import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import {
   INVITE_NOT_FOUND,
   lobbyInvite,
 } from '@/lib/multiplayer/server/lobbyInvite';
-import { readCredentialProtocol } from '@/lib/multiplayer/socketCredentialProtocol';
-import { LIFECYCLE_RULES_REQUEST_HEADER } from '@/types/campaign/ContractLifecycleRules';
-import { decodeTokenFromWire } from '@/types/multiplayer/Player';
 import { logger } from '@/utils/logger';
 
 import { listHomeAddresses, type IHomeAddress } from './homeAddresses';
-import { DOOR_GUEST_HEADER } from './homeDoorCampaign';
 import { hasOtherGame, ownsBookmark, sessionOf } from './homeDoorCookies';
 import { answerDesign } from './homeDoorDesignPage';
 import { createDesignShelf } from './homeDoorDesigns';

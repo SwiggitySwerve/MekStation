@@ -107,7 +107,10 @@ export function writeGameChanged(res: ServerResponse, game: IDoorGame): void {
 }
 
 /** Every correction keeps the game that the guest originally selected. */
-export function entryRetry(res: ServerResponse, form: URLSearchParams) {
+export function entryRetry(
+  res: ServerResponse,
+  form: URLSearchParams,
+): (status: number, problem: string) => void {
   return (status: number, problem: string) =>
     writeEntryPage(res, status, problem, '', selectedGame(form));
 }
