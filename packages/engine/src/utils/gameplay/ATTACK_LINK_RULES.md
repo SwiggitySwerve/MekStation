@@ -48,6 +48,11 @@ The shared break-grapple result preserves existing optional keys. The shared
 squad-removal helper preserves the historical event-fold behavior of deleting
 the target key.
 
+A release at the end of a phase gives nobody a turn in it. The closing effects of
+a phase run after everyone has acted, so `advanceInteractiveSessionPhase` asks
+who still has a turn before them and not again after: a squad, or a 'Mech in a
+chain whip, that they set free acts from the next phase on.
+
 ## Represented deviations
 
 - **Grappled units must not be able to retreat.** MekStation currently permits
