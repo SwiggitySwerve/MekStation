@@ -830,7 +830,9 @@ function NetworkedBattle({
     />
   );
   const openVote = crew.owners.size > 0 && !paused && concession;
-  const crewNotice = crew.owners.size > 0 && (
+  // A fog watcher learns who stands in even when no units are visible.
+  const showCrew = crew.owners.size > 0 || (spectator && !!state.fogView);
+  const crewNotice = showCrew && (
     <>
       {!paused && <AwayNotices {...awayProps} awaited={awaited} />}
       <UnitControlNotice
