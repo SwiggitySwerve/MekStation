@@ -3,7 +3,7 @@
  * Main split-view layout for the gameplay interface.
  */
 
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 
 import { usePhaseQueueProjection } from '@/hooks/gameplay';
 import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
@@ -43,7 +43,6 @@ import {
 } from '@/utils/gameplay/viewerVisibility';
 
 import type { IAttackComposerContext } from './AttackIntentComposer';
-import type { GameplayFogContactMemory } from './GameplayLayout.tokens';
 import type { GameplayLayoutProps } from './GameplayLayout.types';
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 import type { IMovementComposerContext } from './MovementIntentComposer';
@@ -57,7 +56,7 @@ import { useBoardTerrain } from './GameplayLayout.boardTerrain';
 import { buildCommandPreviewInputs } from './GameplayLayout.commandPreview';
 import { useGameplayLayoutControls } from './GameplayLayout.controls';
 import {
-  useFogRedactedEvents,
+  eventsForViewer,
   withoutEnemySecrets,
   withoutOthersRefusedMoves,
 } from './GameplayLayout.fogEvents';
@@ -73,10 +72,7 @@ import {
   unitTonnages,
 } from './GameplayLayout.selection';
 import { useGameplayTacticalProjection } from './GameplayLayout.tacticalProjection';
-import {
-  buildGameplayTokenProjection,
-  resolveFogContactMemory,
-} from './GameplayLayout.tokens';
+import { buildGameplayTokenProjection } from './GameplayLayout.tokens';
 import { viewerSideOf } from './GameplayLayout.types';
 import { useHexAttackPick } from './HexAttackDialog';
 import {
@@ -207,9 +203,11 @@ export function GameplayLayout({
     [combatGrid, config, currentState, playerSide, session.sideOwners, units],
   );
   const { unitInfoLookup, visibilityState, localFogPlayerId } = viewer;
-  // Every reader of the list (log, record sheet, map effects) gets the
-  // viewer's fog-of-war view; the stored events stay untouched.
-  const fogEvents = useFogRedactedEvents(session, localFogPlayerId, combatGrid);
+  // For every reader of the list: log, record sheet, map effects.
+  const fogEvents = useMemo(
+    () => eventsForViewer(session.events, config),
+    [session.events, config],
+  );
   const eventWeaponLookup = useMemo(
     () => ({
       ...revealedWeaponNames(fogEvents),
@@ -240,11 +238,6 @@ export function GameplayLayout({
       shellMode,
       units,
     ],
-  );
-  const fogContactMemoryRef = useRef<GameplayFogContactMemory | null>(null);
-  const fogContactMemory = resolveFogContactMemory(
-    fogContactMemoryRef,
-    session.id,
   );
   const isHiddenFromViewer = useCallback(
     (unitId: string) => isUnitHiddenFromViewer(viewer, unitId),
@@ -397,7 +390,6 @@ export function GameplayLayout({
         playerSide,
         localFogPlayerId,
         visibilityState,
-        fogContactMemory,
         combatGrid,
         unitWeapons: firingWeapons,
         selectedWeaponIds,
@@ -418,7 +410,6 @@ export function GameplayLayout({
       composerSecondaryTargetIds,
       config,
       currentState,
-      fogContactMemory,
       source,
       localFogPlayerId,
       phaseQueueProjection.activeUnitId,

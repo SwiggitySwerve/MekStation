@@ -12,8 +12,10 @@ import type {
 import { buildGameplayTokens } from '@/lib/battle-session/gameplayTokens';
 import { Facing, GameSide, TerrainType } from '@/types/gameplay';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { canPlayerSeeUnit } from '@/utils/gameplay/visibility';
 import { entryAt } from '@/utils/indexed';
 
+import { fogViewOf } from './fogViewOf';
 import {
   requireCombatProjection,
   tacticalMapCombatGrid,
@@ -280,12 +282,29 @@ const tacticalMapFogLosUnitInfo = {
 };
 
 function tacticalMapFogLosTokensForGrid(grid: IHexGrid): readonly IUnitToken[] {
-  const target = entryAt(
+  const { position, facing } = entryAt(
     tacticalMapFogLosCombatState.units,
     tacticalMapFogLosTargetId,
   );
+  const visibilityState = {
+    ...tacticalMapFogLosCombatState,
+    sideOwners: fogSideOwners,
+    grid,
+  };
+  // The viewer last saw the target at its current hex, so behind the
+  // blockers the ghost stays there.
+  const fogView = fogViewOf({
+    [tacticalMapFogLosTargetId]: {
+      seen: canPlayerSeeUnit(
+        fogViewerPlayerId,
+        tacticalMapFogLosTargetId,
+        visibilityState,
+      ),
+      lastKnown: { position, facing },
+    },
+  });
   return buildGameplayTokens({
-    currentState: tacticalMapFogLosCombatState,
+    currentState: { ...tacticalMapFogLosCombatState, fogView },
     config: tacticalMapFogLosSessionStub.config,
     session: tacticalMapFogLosSessionStub,
     unitInfoLookup: tacticalMapFogLosUnitInfo,
@@ -294,19 +313,7 @@ function tacticalMapFogLosTokensForGrid(grid: IHexGrid): readonly IUnitToken[] {
     activeTargetId: tacticalMapFogLosTargetId,
     playerSide: GameSide.Player,
     localFogPlayerId: fogViewerPlayerId,
-    visibilityState: {
-      ...tacticalMapFogLosCombatState,
-      sideOwners: fogSideOwners,
-      grid,
-    },
-    // The viewer last saw the target at its current hex, so behind the
-    // blockers the ghost stays there.
-    fogContactMemory: new Map([
-      [
-        tacticalMapFogLosTargetId,
-        { position: target.position, facing: target.facing },
-      ],
-    ]),
+    visibilityState: { ...visibilityState, fogView },
   });
 }
 
