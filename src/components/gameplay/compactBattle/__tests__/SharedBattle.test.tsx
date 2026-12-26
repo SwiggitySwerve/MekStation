@@ -619,7 +619,13 @@ it.each([
     );
     expect(tools()).toEqual(playerTools);
     expect(mapTools()).toEqual(playerMapTools);
-    expect(screen.getByTestId('spectator-indicator')).toBeVisible();
+    const watching = screen.getByTestId('spectator-indicator');
+    expect(watching).toBeVisible();
+    expect(screen.getByTestId('compact-status').parentElement).toContainElement(
+      watching,
+    );
+    expect(watching.closest('button')).toBeNull();
+    expect(screen.getByText('Rotate Map')).toBeVisible();
     for (const order of [
       'compact-orders',
       'compact-pass',

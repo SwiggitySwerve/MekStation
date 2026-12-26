@@ -105,7 +105,7 @@ describe('compact movement chip owner', () => {
       expect(bottom).toBeLessThanOrEqual(-10);
       expect(top()).toBeGreaterThan(-26);
       expect(Number(badge.querySelector('text')?.getAttribute('y'))).toBe(
-        top() + 10.5,
+        top() + 11,
       );
       const [reserved] = movementChipKeepouts(
         [foreground],
@@ -124,8 +124,8 @@ describe('compact movement chip owner', () => {
     expect(compactMovementChip(walk(2), 0, 0)).toEqual({
       label: 'W2',
       rect: { x: -12, y: -7, width: 24, height: 14 },
-      textY: 3.5,
-      fontSize: 10,
+      textY: 4,
+      fontSize: 12,
     });
     expect(compactMovementChip(walk(12), 100, 50)?.rect).toEqual({
       x: 100 - 29 / 2 - 0,
@@ -157,13 +157,13 @@ describe('compact movement chip owner', () => {
   }
 
   it.each([0.5, 0.7, 1, 1.6, 3])(
-    'keeps the cost font 10-13 screen pixels at scale %f',
+    'keeps the cost font 12-13 screen pixels at scale %f',
     (scale) => {
       const badge = drawnAt(scale);
       expect(badge).not.toBeNull();
       const px =
         Number(badge!.querySelector('text')?.getAttribute('font-size')) * scale;
-      expect(px).toBeGreaterThanOrEqual(10 - 1e-9);
+      expect(px).toBeGreaterThanOrEqual(12 - 1e-9);
       expect(px).toBeLessThanOrEqual(13 + 1e-9);
       // The rect grows with the text so the label stays inside it.
       const rect = badge!.querySelector('rect')!;
@@ -201,6 +201,6 @@ describe('compact movement chip owner', () => {
     );
     const owner = compactMovementChip(walk(3), 0, 0, { scale })!;
     expect(reserved.height).toBeCloseTo(owner.rect.height * scale);
-    expect(reserved.height).toBeCloseTo(14 * (10 / 10));
+    expect(reserved.height).toBeCloseTo(14);
   });
 });

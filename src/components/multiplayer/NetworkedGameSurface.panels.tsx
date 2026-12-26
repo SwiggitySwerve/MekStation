@@ -133,7 +133,7 @@ export function SelectionSummary({
 const VIEWER_ROLE_LABELS: Readonly<Record<CommandScreenViewerRole, string>> = {
   'solo-player': 'Solo player',
   'owner-gm': 'Owner GM',
-  'host-gm': 'Host GM',
+  'host-gm': 'Host and Game Master',
   'guest-player': 'Guest player',
   spectator: 'Spectator',
 };

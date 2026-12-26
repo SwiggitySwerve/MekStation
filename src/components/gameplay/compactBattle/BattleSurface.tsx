@@ -26,6 +26,7 @@ export interface IBattleSurface extends IBattleShots {
   readonly desktop?: boolean;
   /** The game master corrects units here instead of playing them. */
   readonly gmTools?: boolean;
+  readonly spectating?: boolean;
   readonly serverMode?: IServerBattleControls['mode'];
   readonly finished?: {
     readonly sideNames?: IServerBattleControls['sideNames'];

@@ -99,6 +99,8 @@ export interface ILabelLayoutMetrics {
   readonly keepouts?: readonly ILabelRect[] | null;
   /** Opaque controls such as the firing rails must never cover a name. */
   readonly requireClearNames?: boolean;
+  /** Find a nearby compact plate before abbreviating a live unit name. */
+  readonly nearbyNames?: boolean;
 }
 
 export type LabelTextMeasure = (

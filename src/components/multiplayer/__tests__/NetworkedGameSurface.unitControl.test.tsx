@@ -457,7 +457,7 @@ describe('two players on one side of a hosted match', () => {
   };
 
   it.each([
-    ['pid_dana', 'Host GM', 'You resolve orders', 'GM-private'],
+    ['pid_dana', 'Host and Game Master', 'You resolve orders', 'GM-private'],
     ['pid_cal', 'Guest player', 'Host validates your orders', 'Public results'],
   ])(
     'shows %s their authority before result choices',
@@ -500,7 +500,7 @@ describe('two players on one side of a hosted match', () => {
   it('marks Eject as a loss and asks before sending the order', () => {
     show('pid_dana');
     openDetails();
-    const eject = screen.getByRole('button', { name: 'Eject' });
+    const eject = screen.getByRole('button', { name: 'Eject Atlas' });
     expect(eject).toHaveClass(buttonClasses('danger'));
     fireEvent.click(eject);
     expect(screen.getByTestId('eject-button-cancel')).toHaveFocus();
@@ -1112,6 +1112,9 @@ describe('two players on one side of a hosted match', () => {
           'Are you there? Respond within 30 seconds or you’ll be marked as away.',
         ),
       ).toBeVisible();
+      expect(
+        screen.getByText(/Are you there\? Respond within/).textContent,
+      ).toContain('30\u00a0seconds');
       const here = screen.getByRole('button', { name: 'I Am Here' });
       expect(here).toBeVisible();
       if (paused) {

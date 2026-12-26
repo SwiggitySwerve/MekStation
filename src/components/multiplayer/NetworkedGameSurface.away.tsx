@@ -423,8 +423,8 @@ export function AwayNotices(props: IAwayProps): React.ReactElement | null {
           >
             {asked
               ? self
-                ? `Are you there? Respond within ${AWAY_QUESTION_MS / 1000} seconds or you’ll be marked as away.`
-                : `Waiting for ${name} to respond. They’ll be marked away after ${AWAY_QUESTION_MS / 1000} seconds of silence.`
+                ? `Are you there? Respond within ${AWAY_QUESTION_MS / 1000}\u00a0seconds or you’ll be marked as away.`
+                : `Waiting for ${name} to respond. They’ll be marked away after ${AWAY_QUESTION_MS / 1000}\u00a0seconds of silence.`
               : `${sentenceStart(list.format(by))} asked to mark ${self ? 'you' : name} as away.`}
           </BoardNotice>,
         ];

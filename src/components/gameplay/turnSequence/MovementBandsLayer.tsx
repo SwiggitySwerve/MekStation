@@ -13,7 +13,11 @@ import {
   useTabletopProjection,
   useTabletopScale,
 } from '../HexMapDisplay/TabletopContext';
-import { placeThresholdMarks, sharedSide } from './movementBandMarks';
+import {
+  placeThresholdMarks,
+  sharedSide,
+  type IMarkView,
+} from './movementBandMarks';
 import { cameraWorldSize, type IScreenSizeBounds } from './movementTraceModel';
 
 const STROKE_CAP = HEX_SIZE * 0.2;
@@ -71,9 +75,9 @@ const CONTOUR: Readonly<Record<MovementBandEdgeKind, IContourStyle>> = {
   },
 };
 
-const MARK_FONT = 9;
+const MARK_FONT = 11;
 const MARK_FONT_BOUNDS: IScreenSizeBounds = {
-  min: 10,
+  min: 11,
   max: 13,
   maxWorld: HEX_SIZE * 0.8,
 };
@@ -88,7 +92,9 @@ const fmt = (n: number) => Math.round(n * 1000) / 1000;
  */
 export const MovementBands = React.memo(function MovementBands({
   cells,
+  traces,
 }: {
+  readonly traces?: IMarkView['traces'];
   readonly cells: readonly IMovementBandCell[];
 }): React.ReactElement | null {
   const projection = useTabletopProjection();
@@ -143,13 +149,14 @@ export const MovementBands = React.memo(function MovementBands({
   const markFont = cameraWorldSize(MARK_FONT, scale, MARK_FONT_BOUNDS);
   const markSize = (evasion: number) => ({
     width: markFont * (0.62 * ('+' + evasion).length + 0.7),
-    height: markFont * 1.3,
+    height: markFont * 1.1,
   });
   const marks = placeThresholdMarks(cells, {
     center,
     scale,
     occupied,
     markSize,
+    traces,
     ...(projection ? { rotationStep: projection.rotationStep } : {}),
   });
   return (

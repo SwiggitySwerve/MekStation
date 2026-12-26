@@ -110,13 +110,31 @@
 }
 .drawer [data-testid='event-row'] {
   min-height: 2rem;
+  padding-inline: 0.75rem;
   overflow-wrap: anywhere;
+}
+
+/* Give the calculation a full line, then label both decisions together. */
+.drawer [data-initiative-order] {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  row-gap: 0.25rem;
+  padding-block: 0.5rem;
+}
+.drawer [data-initiative-order] > :last-child {
+  grid-column: 2;
+  max-width: none;
+  text-align: left;
 }
 .drawer [data-testid='event-row'] [data-ui-icon],
 .drawer [data-testid='event-log-close'] [data-ui-icon] {
   /* Shared inline icons set their own dimensions. */
   width: 1.25rem !important;
   height: 1.25rem !important;
+}
+.drawer [data-initiative-order] [data-icon-name='first'] {
+  width: 1.5rem !important;
+  height: 1.5rem !important;
 }
 @media (pointer: coarse), (max-width: 599.98px) {
   .drawer [data-testid='event-row'] {

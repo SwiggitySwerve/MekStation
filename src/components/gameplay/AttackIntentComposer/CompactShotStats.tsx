@@ -78,7 +78,7 @@ export function CompactShotStats({
     ? selected?.assignmentBlockedReason
     : selected?.toggleDisabledReason;
   const locked =
-    targetName ?? (staged ? staged + ' picked · Aim' : 'Choose Target');
+    targetName ?? (staged ? staged + ' picked · Aim' : 'Choose a target');
   const actor =
     shooting && surface?.focusedId && surface.focusedId !== shooting.id
       ? names.get(shooting.id)
@@ -91,66 +91,75 @@ export function CompactShotStats({
         data-desktop={desktop || undefined}
         data-map-fit-inset
       >
-        <button
-          type="button"
-          ref={pill}
-          aria-label={
-            targetName
-              ? 'Compare targets · ' +
-                (number ? '#' + number + ' ' : '') +
-                targetName
-              : 'Available targets'
-          }
-          {...cycle?.swipe}
-          aria-keyshortcuts={cycle ? 'ArrowLeft ArrowRight' : undefined}
-          title={
-            !cycle
-              ? undefined
-              : desktop
-                ? 'Click to compare. Scroll or use the arrow keys to change targets.'
-                : 'Tap to compare. Swipe or use the arrow keys to change targets.'
-          }
-          onKeyDown={(event) => {
-            if (
-              !cycle ||
-              event.altKey ||
-              event.metaKey ||
-              event.ctrlKey ||
-              event.shiftKey
-            )
-              return;
-            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-            event.preventDefault();
-            event.stopPropagation();
-            if (event.key === 'ArrowLeft') cycle.previous();
-            else cycle.next();
-          }}
-          aria-expanded={listOpen}
-          data-testid="attack-focused-target"
-          data-target-id={targetId ?? undefined}
-          onClick={() => setComparing(listOpen ? null : targetId)}
-          disabled={!targetId}
-        >
-          {number ? (
-            <span className={styles.contact}>#{number} </span>
-          ) : (
-            <AppIcon name="encounter" className="size-4 shrink-0" />
-          )}
-          <span>{locked}</span>
-          {need !== undefined && (
-            <>
-              <b>{need}+</b>
-              <strong>{odds}%</strong>
-            </>
-          )}
-          {targetId && (
-            <AppIcon
-              name={listOpen ? 'chevron-up' : 'chevron-down'}
-              size="inline"
-              className="size-3 shrink-0"
-            />
-          )}
-        </button>
+        {!targetId ? (
+          <span
+            className={styles.targetHint}
+            data-testid="attack-focused-target"
+          >
+            {locked}
+          </span>
+        ) : (
+          <button
+            type="button"
+            ref={pill}
+            aria-label={
+              targetName
+                ? 'Compare targets · ' +
+                  (number ? '#' + number + ' ' : '') +
+                  targetName
+                : 'Available targets'
+            }
+            {...cycle?.swipe}
+            aria-keyshortcuts={cycle ? 'ArrowLeft ArrowRight' : undefined}
+            title={
+              !cycle
+                ? undefined
+                : desktop
+                  ? 'Click to compare. Scroll or use the arrow keys to change targets.'
+                  : 'Tap to compare. Swipe or use the arrow keys to change targets.'
+            }
+            onKeyDown={(event) => {
+              if (
+                !cycle ||
+                event.altKey ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey
+              )
+                return;
+              if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')
+                return;
+              event.preventDefault();
+              event.stopPropagation();
+              if (event.key === 'ArrowLeft') cycle.previous();
+              else cycle.next();
+            }}
+            aria-expanded={listOpen}
+            data-testid="attack-focused-target"
+            data-target-id={targetId ?? undefined}
+            onClick={() => setComparing(listOpen ? null : targetId)}
+          >
+            {number ? (
+              <span className={styles.contact}>#{number} </span>
+            ) : (
+              <AppIcon name="encounter" className="size-4 shrink-0" />
+            )}
+            <span>{locked}</span>
+            {need !== undefined && (
+              <>
+                <b>{need}+</b>
+                <strong>{odds}%</strong>
+              </>
+            )}
+            {targetId && (
+              <AppIcon
+                name={listOpen ? 'chevron-up' : 'chevron-down'}
+                size="inline"
+                className="size-3 shrink-0"
+              />
+            )}
+          </button>
+        )}
         {stamp && (
           <div
             className={styles.weaponSummary}
