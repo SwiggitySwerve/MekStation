@@ -294,13 +294,21 @@ export function CampaignNavigation({
     );
   };
 
+  // Only the host saves; the card the badge opens is the host's too.
+  const savesHere = coopSession?.mode !== 'guest';
+
   return (
-    <div className="border-border-theme relative mb-6 border-b max-sm:mb-4 max-sm:border-0">
-      {/* Only the host saves; the card the badge opens is the host's too. */}
-      {coopSession?.mode !== 'guest' && (
-        // In the gap above, so that it moves nothing when it comes and goes.
-        <div className="absolute right-0 bottom-full">
-          <CampaignSaveIndicator campaignId={campaignId} className="min-h-6" />
+    <div
+      className={`border-border-theme relative mb-6 border-b max-sm:mb-4 max-sm:border-0 ${savesHere ? 'pt-5 md:pointer-fine:pt-0' : ''}`}
+    >
+      {savesHere && (
+        // In the gap above, which is 24px and with the padding 44px, so that
+        // it moves nothing when it comes and goes.
+        <div className="absolute -top-6 right-0">
+          <CampaignSaveIndicator
+            campaignId={campaignId}
+            className="min-h-[44px] md:pointer-fine:min-h-6"
+          />
         </div>
       )}
       <CoopSessionEndedWatcher coopSession={coopSession} />

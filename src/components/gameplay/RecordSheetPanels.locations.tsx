@@ -58,16 +58,20 @@ export function LocationStatusRow({
       data-testid={`location-row-${location}`}
     >
       <div
-        className={`${locationGrid(!noRearColumn, hasStructure)} ${destroyed ? 'line-through opacity-60' : ''}`}
+        className={`${locationGrid(!noRearColumn, hasStructure)} ${destroyed ? 'opacity-60 [&>[role=cell]]:line-through' : ''}`}
       >
         <span
           role="rowheader"
           className={`flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[13px] font-medium ${SHEET_TONE.text}`}
         >
-          <span className="min-w-0 break-words">{label}</span>
+          <span
+            className={`min-w-0 break-words ${destroyed ? 'line-through' : ''}`}
+          >
+            {label}
+          </span>
           {destroyed && (
             <span
-              className={`${SHEET_DAMAGE_CHIP} no-underline`}
+              className={SHEET_DAMAGE_CHIP}
               data-testid={`location-destroyed-${location}`}
             >
               DESTROYED

@@ -66,9 +66,12 @@ test('offers to clear the filters only while there are some', () => {
     target: { value: WeightClass.LIGHT },
   });
   expect(screen.queryByText('Stormcrow')).toBeNull();
+  clear()!.focus();
   fireEvent.click(clear()!);
   expect(screen.getByText('Stormcrow')).toBeTruthy();
   expect(clear()).toBeNull();
+  // The keyboard goes on from the count, not from the top of the page.
+  expect(document.activeElement).toBe(screen.getByRole('status'));
 });
 
 test('each chassis is one row that says what its variants share', () => {
