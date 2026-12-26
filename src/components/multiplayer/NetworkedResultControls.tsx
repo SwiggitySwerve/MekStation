@@ -77,11 +77,10 @@ export function networkedResultControls({
           side: `${speaker}`,
           winner: winner === null ? null : `${winner}`,
           ...(!answer && winner === 'draw' && { answer: false }),
-          ...(answer &&
-            winner !== null && {
-              answer: true as const,
-              proposalNumber: currentProposalNumber(session),
-            }),
+          ...(answer && {
+            ...(winner !== null && { answer: true as const }),
+            proposalNumber: currentProposalNumber(session, winner),
+          }),
         }),
       );
   const by = session.currentState.victoryProposal?.by;

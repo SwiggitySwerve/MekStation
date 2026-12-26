@@ -421,7 +421,8 @@ export const DeclareResultIntentSchema = z.object({
   kind: z.literal('DeclareResult'),
   /** True answers a claim, false offers a draw. Older guests omit this flag. */
   answer: z.boolean().optional(),
-  /** Which occurrence of this side's claim the other side agreed to. */
+  /** For agreement, count this side's offers of this result. For a null
+   * winner, count all public proposals because the order names no result. */
   proposalNumber: z.number().int().positive().optional(),
   /** The side answering. Absent: a game master's ruling, or one person alone. */
   side: z.enum(['player', 'opponent']).optional(),

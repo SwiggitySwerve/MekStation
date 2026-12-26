@@ -10,7 +10,11 @@ import { declareCustomResult } from '@/utils/gameplay/objectives/customVictory';
 import { networkedResultControls } from '../NetworkedResultControls';
 
 const { Player, Opponent } = GameSide;
-function show(players: string[], side: GameSide, pending = true) {
+function show(
+  players: string[],
+  side: GameSide,
+  pending: boolean | 'replacement' = true,
+) {
   const game = startGame(
     createGameSession(
       {
@@ -24,11 +28,22 @@ function show(players: string[], side: GameSide, pending = true) {
     Player,
   );
   const onSend = jest.fn();
+  const before =
+    pending === 'replacement'
+      ? declareCustomResult(
+          declareCustomResult(game, Player, 'draw'),
+          Player,
+          null,
+        )
+      : game;
   const controls = networkedResultControls({
-    session: pending ? declareCustomResult(game, Player, Player) : game,
+    session: pending ? declareCustomResult(before, Player, Player) : game,
     playerId: 'host',
     side,
-    heldSides: players[1] === 'host' ? [Player, Opponent] : [Player],
+    heldSides:
+      players[0] === 'host' && players[1] === 'host'
+        ? [Player, Opponent]
+        : [side],
     seats: defaultSeats(players.length === 3 ? '1v2' : '1v1').map(
       (seat, i) => ({
         ...seat,
@@ -57,6 +72,27 @@ it.each([Player, Opponent])(
     expect(
       screen.getByRole('button', { name: 'Withdraw Proposal' }),
     ).toBeEnabled();
+  },
+);
+
+it.each([
+  ['Decline', Opponent],
+  ['Withdraw Proposal', Player],
+] as const)(
+  'binds %s to the second public proposal even when its winner changed',
+  (label, side) => {
+    const send = show(
+      side === Opponent ? ['guest', 'host'] : ['host', 'guest'],
+      side,
+      'replacement',
+    );
+    fireEvent.click(screen.getByRole('button', { name: label }));
+    expect(toServerIntent(send.mock.calls[0][0])).toEqual({
+      kind: 'DeclareResult',
+      side,
+      winner: null,
+      proposalNumber: 2,
+    });
   },
 );
 

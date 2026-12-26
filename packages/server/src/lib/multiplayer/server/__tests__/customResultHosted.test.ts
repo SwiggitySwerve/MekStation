@@ -271,6 +271,76 @@ it.each(['player', 'draw'] as const)(
   },
 );
 
+it.each(['player', 'draw'] as const)(
+  'keeps a replacement %s when a delayed Decline or Withdraw arrives on an old save',
+  async (winner) => {
+    await open({ versus: true, authority: false });
+    _setCombatJournalAuthorityModeForTests('enabled');
+    await battle.restart();
+    await battle.join('guest');
+    await battle.join('host');
+    expect(battle.host.isJournalAuthorityEnabled()).toBe(false);
+    expect(refusals(await say('host', 'player', 'draw'))).toEqual([]);
+    expect(refusals(await say('host', 'player', null))).toEqual([]);
+    expect(refusals(await say('host', 'player', winner))).toEqual([]);
+    await battle.restart();
+    await battle.join('host');
+    await battle.join('guest');
+
+    const before = await battle.store.getEvents(battle.host.matchId);
+    for (const [player, side] of [
+      ['guest', 'opponent'],
+      ['host', 'player'],
+    ] as const) {
+      // A previous guest sent no number. A current guest saw proposal 1.
+      expect(refusals(await say(player, side, null))).toHaveLength(1);
+      expect(
+        refusals(
+          await battle.order(player, {
+            kind: 'DeclareResult',
+            side,
+            winner: null,
+            proposalNumber: 1,
+          }),
+        ),
+      ).toHaveLength(1);
+    }
+    expect(await battle.store.getEvents(battle.host.matchId)).toEqual(before);
+    expect(battle.state.victoryProposal).toEqual({ by: 'player', winner });
+    expect(
+      refusals(
+        await battle.order('guest', {
+          kind: 'DeclareResult',
+          side: 'opponent',
+          winner: null,
+          proposalNumber: 2,
+        }),
+      ),
+    ).toEqual([]);
+    expect(battle.state.victoryProposal).toBeUndefined();
+    expect(await endings()).toHaveLength(0);
+  },
+);
+
+it('lets an old guest decline the first claim and a current host withdraw a later claim', async () => {
+  await open({ versus: true, authority: false });
+  expect(refusals(await say('host', 'player', 'player'))).toEqual([]);
+  expect(refusals(await say('guest', 'opponent', null))).toEqual([]);
+  expect(refusals(await say('host', 'player', 'draw'))).toEqual([]);
+  expect(
+    refusals(
+      await battle.order('host', {
+        kind: 'DeclareResult',
+        side: 'player',
+        winner: null,
+        proposalNumber: 2,
+      }),
+    ),
+  ).toEqual([]);
+  expect(battle.state.victoryProposal).toBeUndefined();
+  expect(await endings()).toHaveLength(0);
+});
+
 it('never turns a late Agree into surrender on a pre-journal save', async () => {
   await open({ versus: true, authority: false });
   _setCombatJournalAuthorityModeForTests('enabled');

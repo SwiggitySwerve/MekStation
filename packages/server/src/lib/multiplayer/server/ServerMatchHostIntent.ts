@@ -759,12 +759,14 @@ async function refuseForeignUnitCommand(
     // save with no viewer head. Only Concede gives up the battle.
     const claim = session.currentState.victoryProposal;
     const agrees = claim && claim.by !== side && claim.winner === winner;
-    if (agrees) {
+    if (winner === null && (!claim || intent.answer !== undefined))
+      return refuse('no-matching-claim');
+    if (agrees || winner === null) {
       if (intent.answer === false) return refuse('proposal-already-open');
       // Older guests quote only the viewer head, checked at admission.
       // With neither reference only the first such claim is unambiguous.
       if (proposalNumber === undefined && ctx.viewerHead) return null;
-      return (proposalNumber ?? 1) === currentProposalNumber(session)
+      return (proposalNumber ?? 1) === currentProposalNumber(session, winner)
         ? null
         : refuse(
             'replaced-claim',
@@ -774,7 +776,7 @@ async function refuseForeignUnitCommand(
     if (
       intent.answer ||
       proposalNumber !== undefined ||
-      (winner !== null && winner !== 'draw' && winner !== side)
+      (winner !== 'draw' && winner !== side)
     )
       return refuse('no-matching-claim');
     // Before viewer heads, an old Agree sent after a draw was withdrawn
@@ -793,7 +795,6 @@ async function refuseForeignUnitCommand(
         'no-matching-claim',
         'That draw offer changed. Reload the battle to propose a draw.',
       );
-    if (winner === null) return null;
     return options.both
       ? null
       : refuse(

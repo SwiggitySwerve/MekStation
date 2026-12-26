@@ -1,4 +1,5 @@
 /** Who may speak for each side of a hosted custom objective. */
+import type { IDeclareResultPayload } from '@/lib/multiplayer/gameIntentMap';
 import type {
   IMatchConfig,
   ISideAssignment,
@@ -73,28 +74,34 @@ export function needsGameMaster(
 }
 
 /**
- * Number each occurrence of the same public claim, including after reload.
  * A fogged page sees every proposal, but its event ids and positions are
  * different from the server's. Never send a position in the full record.
+ * Agree names a result. Decline and Withdraw name none, so even a different
+ * result or a change of proposer must advance their number.
  */
-export function currentProposalNumber({
-  currentState,
-  events,
-}: IGameSession): number {
+export function currentProposalNumber(
+  { currentState, events }: IGameSession,
+  winner: IDeclareResultPayload['winner'],
+): number {
   const claim = currentState.victoryProposal;
-  return claim ? proposalCount(events, claim) : 0;
+  if (!claim) return 0;
+  return proposalCount(events, winner === null ? undefined : claim);
 }
 
-/** Old, unmarked draw orders may answer any earlier draw from the other side. */
+/** Count public offers, excluding withdrawals and refusals. */
 export function proposalCount(
   events: IGameSession['events'],
-  claim: IVictoryProposalChangedPayload,
+  claim?: IVictoryProposalChangedPayload,
 ): number {
   let number = 0;
   for (const event of events) {
     if (event.type !== GameEventType.VictoryProposalChanged) continue;
     const { by, winner } = event.payload as IVictoryProposalChangedPayload;
-    if (by === claim.by && winner === claim.winner) number++;
+    if (
+      winner !== null &&
+      (!claim || (by === claim.by && winner === claim.winner))
+    )
+      number++;
   }
   return number;
 }

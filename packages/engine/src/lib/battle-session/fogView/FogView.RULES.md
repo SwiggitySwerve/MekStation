@@ -74,10 +74,11 @@ tell that the other side has entries.
   stay in Command HQ. A host already playing against the computer in a
   saved battle or mission can still rule on its objective. Concede is a
   separate order.
-- Agree applies only to the proposal the player saw. Both sides count how
-  often that side has proposed that result, using only public proposals.
-  Older guests can still answer with a current viewer head. Without either
-  reference, a repeated proposal needs an answer from an updated page.
+- Agree, Decline and Withdraw apply only to the proposal the player saw.
+  Agree counts how often that side proposed that result. Decline and
+  Withdraw name no result, so they count every public proposal. Older guests
+  can still answer with a current viewer head. Without either reference,
+  only the first matching proposal is unambiguous.
 - Artillery that lands on a later turn is ordered in secret, and the turn it
   lands is not told. Where the shell comes down is told to everyone, without
   who fired it unless that unit is in sight.
