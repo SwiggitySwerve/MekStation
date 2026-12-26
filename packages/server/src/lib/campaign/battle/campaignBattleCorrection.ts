@@ -58,16 +58,46 @@ import { saveCampaignRecordThroughJournal } from '../authority/campaignRecordJou
 import { readCombatOutcomeReceipt } from '../sync/campaignCombatOutcomeInbox';
 import { battleConsequences } from './countedBattles';
 
+/** Keep a result only when its report and the crew states can be counted. */
+function canRecount(outcome: IAppliedCombatOutcome): boolean {
+  return (
+    typeof outcome?.matchId === 'string' &&
+    !!outcome.matchId &&
+    outcome.report?.matchId === outcome.matchId &&
+    Array.isArray(outcome.report.units) &&
+    outcome.report.units.every((unit) => typeof unit?.unitId === 'string') &&
+    Array.isArray(outcome.unitDeltas) &&
+    outcome.unitDeltas.every(
+      (delta) =>
+        typeof delta?.unitId === 'string' &&
+        Number.isFinite(delta.pilotState?.wounds) &&
+        typeof delta.pilotState.killed === 'boolean',
+    ) &&
+    outcome.unreadableLog === undefined
+  );
+}
+
 /** The kept record as this version reads it. */
 export function savedBody({
   record,
+  outcomes,
+  pilots,
 }: ICampaignBattleSave): SerializedCampaignBody {
   const hydrated = hydrateCampaignRecord(record, record.instanceId);
   if (
     hydrated.kind === 'failed' ||
     hydrated.record.authority.role !== 'source' ||
     record.schemaVersion > CURRENT_CAMPAIGN_SCHEMA_VERSION ||
-    !canLoadCampaignRecord(hydrated.record, record.campaignId)
+    !canLoadCampaignRecord(hydrated.record, record.campaignId) ||
+    !Array.isArray(outcomes) ||
+    !outcomes.every(canRecount) ||
+    !Array.isArray(pilots) ||
+    pilots.some(
+      (entry) =>
+        typeof entry?.pilot?.id !== 'string' ||
+        !Number.isSafeInteger(entry.pilot.total_xp_earned) ||
+        (entry.credited !== null && !Number.isSafeInteger(entry.credited)),
+    )
   )
     throw new BattleCorrectionError('The save before the battle is damaged.');
   return hydrated.record.body;

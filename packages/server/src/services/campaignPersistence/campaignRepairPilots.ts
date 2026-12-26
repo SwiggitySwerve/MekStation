@@ -18,6 +18,8 @@ import type {
 
 import { pilotHeldBySoloWorkspace } from '@/api-routes/legacySoloWorkspaceGuard';
 
+import type { ICampaignBattleSave } from './CampaignBattleSaves';
+
 import {
   latestCampaignRepair,
   readCampaignMigrationMarker,
@@ -92,6 +94,7 @@ export function creditRepairPilots(
   origin: ICampaignRepairOrigin,
   body: SerializedCampaignBody,
   source: IRepairSave['source'],
+  savedPilots: ICampaignBattleSave['pilots'],
 ): void {
   const previous = latestCampaignRepair(
     db,
@@ -103,7 +106,7 @@ export function creditRepairPilots(
     prior && prior.kind === 'ok' ? prior.marker.repairOf?.earned : undefined;
   const credits = db
     .prepare(
-      `SELECT pilot_id AS pilotId, credited, pilots.xp
+      `SELECT pilot_id AS pilotId, credited, pilots.xp, pilots.total_xp_earned AS total
          FROM pilot_campaign_xp JOIN pilots ON pilots.id = pilot_id
         WHERE campaign_id = ?`,
     )
@@ -111,8 +114,17 @@ export function creditRepairPilots(
     pilotId: string;
     credited: number;
     xp: number;
+    total: number;
   }[];
   const roster = earnedByPilot(body);
+  // Use the vault receipt here. A browser may send the pilot credit
+  // before the campaign save, while its saved roster still trails by one.
+  const otherEarningsAtSave = new Map(
+    savedPilots.map(({ pilot, credited }) => [
+      pilot.id,
+      Number(pilot.total_xp_earned) - (credited ?? 0),
+    ]),
+  );
   const debit = db.prepare(
     'UPDATE pilots SET xp=xp-?, total_xp_earned=max(0,total_xp_earned-?) WHERE id=?',
   );
@@ -126,7 +138,7 @@ export function creditRepairPilots(
      WHERE pilots.id = ? AND json_extract(battle.value, '$.campaignId') = ?
        AND json_extract(battle.value, '$.matchId') IN (SELECT value FROM json_each(?))
      LIMIT 1`);
-  for (const { pilotId, credited, xp } of credits) {
+  for (const { pilotId, credited, xp, total } of credits) {
     if (pilotHeldBySoloWorkspace(db, pilotId)) continue;
     let kept = credited;
     if (previous) {
@@ -142,7 +154,15 @@ export function creditRepairPilots(
       // The vault keeps purchased skills. Only experience actually taken
       // back may be paid again when a pending battle is recounted.
       const retained = Math.min(credited, roster[pilotId] ?? 0);
-      const reclaimed = Math.min(credited - retained, xp);
+      const sinceSave = credited - retained;
+      // Lifetime gains since this save beyond this campaign's own awards
+      // belong to other work. A purchase may have exhausted the balance
+      // before those gains arrived. Never use them to pay for the repair.
+      const elsewhere = Math.max(
+        0,
+        total - credited - (otherEarningsAtSave.get(pilotId) ?? 0),
+      );
+      const reclaimed = Math.min(sinceSave, Math.max(0, xp - elsewhere));
       if (reclaimed > 0) debit.run(reclaimed, reclaimed, pilotId);
       kept = loss?.recountedBattleIds.length ? credited - reclaimed : retained;
     }

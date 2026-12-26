@@ -786,6 +786,18 @@ function damageNewest(
     | 'factionId'
     | 'roster missions'
     | 'missing pilots'
+    | 'invalid start date'
+    | 'invalid transaction date'
+    | 'invalid roster XP'
+    | 'null report units'
+    | 'missing pilot state'
+    | 'wrong match'
+    | 'wrong report'
+    | 'null pilot receipt'
+    | 'malformed pilot total'
+    | 'unrelated result'
+    | 'null force'
+    | 'null standing'
     | 'deployed units',
 ) {
   const raw = db()
@@ -793,6 +805,24 @@ function damageNewest(
     .pluck()
     .get() as Buffer;
   const bad = JSON.parse(gunzipSync(raw).toString());
+  if (part === 'invalid start date')
+    bad.record.body.campaignStartDate = '3025-14-30T00:00:00.000Z';
+  if (part === 'invalid transaction date')
+    bad.record.body.finances.transactions[0].date = '3025-18-80';
+  if (part === 'invalid roster XP')
+    bad.record.body.rosterProjection.pilots[0].campaignXpEarned = {};
+  if (part === 'null report units') bad.outcomes[0].report.units = null;
+  if (part === 'missing pilot state')
+    delete bad.outcomes[0].unitDeltas[0].pilotState;
+  if (part === 'wrong match') bad.outcomes[0].matchId = 'other';
+  if (part === 'null pilot receipt') bad.pilots = [null];
+  if (part === 'malformed pilot total')
+    bad.pilots[0].pilot.total_xp_earned = {};
+  if (part === 'wrong report') bad.outcomes[0].report.matchId = 'other';
+  if (part === 'unrelated result')
+    bad.outcomes[0].matchId = bad.outcomes[0].report.matchId = 'other';
+  if (part === 'null force') bad.record.body.forces[0][1] = null;
+  if (part === 'null standing') bad.record.body.factionStandings.FS = null;
   if (part === 'originDeviceId') delete bad.record.originDeviceId;
   if (part === 'factionId') delete bad.record.body.factionId;
   if (part === 'roster missions')
@@ -837,6 +867,18 @@ it.each([
   'factionId',
   'roster missions',
   'missing pilots',
+  'invalid start date',
+  'invalid transaction date',
+  'invalid roster XP',
+  'null report units',
+  'missing pilot state',
+  'wrong match',
+  'wrong report',
+  'null pilot receipt',
+  'malformed pilot total',
+  'unrelated result',
+  'null force',
+  'null standing',
   'deployed units',
 ] as const)('skips a parseable but invalid battle save (%s)', async (part) => {
   await play();
@@ -846,6 +888,8 @@ it.each([
   const a = await repair();
   expect((await repair()).campaignId).toBe(a.campaignId);
   expect(a.body.rosterProjection?.campaignId).toBe(a.campaignId);
+  expect(a.body.pendingBattleOutcomes?.[0]?.matchId).toBe('battle-1');
+  await count(a.body.pendingBattleOutcomes![0]!, a.campaignId);
 });
 it('repair atomic on forced journal failure', async () => {
   await play();
@@ -1448,6 +1492,51 @@ it('does not count spent XP from a lost battle against the next new battle', asy
   expect(vaultPilot().career!.xp).toBe(award);
 });
 
+it.each([
+  { lost: true, rosterFirst: false },
+  { lost: false, rosterFirst: false },
+  { lost: true, rosterFirst: true },
+])(
+  'keeps XP earned elsewhere after training (lost save $lost, roster sent first $rosterFirst)',
+  async ({ lost, rosterFirst }) => {
+    await put(first().body);
+    const { cost } = getPilotService().canImproveGunnery(vaultPilot());
+    if (cost === null) throw new Error('No gunnery improvement available');
+    getPilotRepository().addXp(pilotId, cost - 2);
+    if (rosterFirst)
+      applyCampaignPilotRecords(db(), {
+        campaignId: ID,
+        pilots: [{ pilotId, earned: 1, unspent: 1 }],
+      });
+    await count(wounded('battle-1'));
+    await count(wounded('battle-2'));
+    expect(vaultPilot().career!.xp).toBe(cost);
+    expect(
+      (await call(trainHandler, 'POST', { purchaseId: 'train-vault' }, pilotId))
+        .status,
+    ).toBe(200);
+    expect(vaultPilot().career!.xp).toBe(0);
+    applyCampaignPilotRecords(db(), {
+      campaignId: 'other',
+      pilots: [{ pilotId, earned: 7, unspent: 7 }],
+    });
+    cutOff();
+    if (lost) damageNewest('authority');
+    const before = stored();
+    const copy = await repair();
+    expect(vaultPilot().career!.xp).toBe(7);
+    await count(copy.body.pendingBattleOutcomes![0]!, copy.campaignId);
+    expect(vaultPilot().career!.xp).toBe(7);
+    await count(wounded('fresh'), copy.campaignId);
+    expect(stored()).toEqual(before);
+    expect(vaultPilot().career).toMatchObject({
+      xp: 8,
+      totalXpEarned: cost + 8,
+    });
+    expect(vaultPilot().skills.gunnery).toBe(3);
+  },
+);
+
 it('keeps the skill and its price after repair and recount', async () => {
   await put(first().body);
   const { cost } = getPilotService().canImproveGunnery(vaultPilot());
@@ -1475,11 +1564,25 @@ it('keeps the skill and its price after repair and recount', async () => {
   }).toEqual({ gunnery: 3, xp: 0, total: cost });
 });
 
-it.each(['body id', 'origin device', 'roster missions'] as const)(
-  'rejects an incoming save with invalid %s before it damages a campaign',
+it.each([
+  'body id',
+  'origin device',
+  'roster missions',
+  'null force',
+  'null standing',
+  'invalid transaction date',
+  'invalid roster XP',
+] as const)(
+  'rejects a malformed incoming save before it damages a campaign (%s)',
   async (part) => {
     await play();
     const bad = JSON.parse(JSON.stringify(record()));
+    if (part === 'invalid transaction date')
+      bad.body.finances.transactions[0].date = '3025-18-80';
+    if (part === 'invalid roster XP')
+      bad.body.rosterProjection.pilots[0].campaignXpEarned = {};
+    if (part === 'null force') bad.body.forces[0][1] = null;
+    if (part === 'null standing') bad.body.factionStandings.FS = null;
     if (part === 'body id') bad.body.id = 'another';
     if (part === 'origin device') delete bad.originDeviceId;
     if (part === 'roster missions') bad.body.rosterProjection.missions = null;

@@ -94,20 +94,9 @@ const readColumns = (
 /** Reads a kept save; null for one of another computer's or a damaged one. */
 function goodBody(save: ICampaignBattleSave): SerializedCampaignBody | null {
   try {
-    if (
-      !Array.isArray(save.outcomes) ||
-      !Array.isArray(save.pilots) ||
-      !Number.isSafeInteger(save.journalRevision)
-    )
-      return null;
+    if (!Number.isSafeInteger(save.journalRevision)) return null;
     const saved = savedBody(save);
-    if (
-      !Number.isSafeInteger(save.record.version) ||
-      save.record.version < 1 ||
-      save.outcomes.some(
-        (outcome) => typeof outcome?.matchId !== 'string' || !outcome.matchId,
-      )
-    )
+    if (!Number.isSafeInteger(save.record.version) || save.record.version < 1)
       return null;
     // Exercise the same repair and journal projection as the write before
     // preferring this candidate to an older save.
@@ -383,7 +372,7 @@ export async function repairCampaign(
               ...design,
               campaignId: repairedId,
             });
-          creditRepairPilots(db, origin, body, source);
+          creditRepairPilots(db, origin, body, source, save.pilots);
         },
       },
     });

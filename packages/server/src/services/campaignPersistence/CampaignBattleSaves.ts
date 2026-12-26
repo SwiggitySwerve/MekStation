@@ -192,24 +192,53 @@ export function listCorrectableBattles(
     .all(campaignId) as string[];
 }
 
+interface IKeptBattleRow {
+  readonly version: number;
+  readonly save: Buffer;
+  readonly battle_ids: string;
+}
+
+/** A readable payload still has to be the save for this row and these battles. */
+function readKeptBattle(
+  campaignId: string,
+  { version, save, battle_ids }: IKeptBattleRow,
+): ICampaignBattleSave | null {
+  try {
+    const parsed = JSON.parse(
+      gunzipSync(save).toString('utf8'),
+    ) as ICampaignBattleSave;
+    const ids: unknown = JSON.parse(battle_ids);
+    if (
+      parsed.record.campaignId === campaignId &&
+      parsed.record.version === version &&
+      Array.isArray(ids) &&
+      ids.length > 0 &&
+      Array.isArray(parsed.outcomes) &&
+      ids.length === parsed.outcomes.length &&
+      parsed.outcomes.every((outcome, index) => outcome.matchId === ids[index])
+    )
+      return parsed;
+  } catch {
+    // A torn save or its broken index is not a usable battle result.
+  }
+  return null;
+}
+
 /** The newest save from before `matchId` counted. */
 export function readSaveBeforeBattle(
   db: Database.Database,
   campaignId: string,
   matchId: string,
 ): ICampaignBattleSave | null {
-  const save = db
+  const row = db
     .prepare(
-      `SELECT save FROM campaign_battle_saves
+      `SELECT version, save, battle_ids FROM campaign_battle_saves
         WHERE campaign_id = ?
           AND EXISTS (SELECT 1 FROM json_each(battle_ids) WHERE value = ?)
         ORDER BY version DESC LIMIT 1`,
     )
-    .pluck()
-    .get(campaignId, matchId) as Buffer | undefined;
-  return save
-    ? (JSON.parse(gunzipSync(save).toString('utf8')) as ICampaignBattleSave)
-    : null;
+    .get(campaignId, matchId) as IKeptBattleRow | undefined;
+  return row ? readKeptBattle(campaignId, row) : null;
 }
 
 /** The newest kept save that can be read, null without one. */
@@ -220,24 +249,13 @@ export function readNewestBattleSave(
 ): ICampaignBattleSave | null {
   const saves = db
     .prepare(
-      `SELECT version, save FROM campaign_battle_saves
+      `SELECT version, save, battle_ids FROM campaign_battle_saves
         WHERE campaign_id = ? ORDER BY version DESC`,
     )
-    .iterate(campaignId) as IterableIterator<{ version: number; save: Buffer }>;
-  for (const { version, save } of saves) {
-    try {
-      const parsed = JSON.parse(
-        gunzipSync(save).toString('utf8'),
-      ) as ICampaignBattleSave;
-      if (
-        parsed.record.campaignId === campaignId &&
-        parsed.record.version === version &&
-        accepts(parsed)
-      )
-        return parsed;
-    } catch {
-      // An older one may be whole.
-    }
+    .iterate(campaignId) as IterableIterator<IKeptBattleRow>;
+  for (const row of saves) {
+    const parsed = readKeptBattle(campaignId, row);
+    if (parsed && accepts(parsed)) return parsed;
   }
   return null;
 }

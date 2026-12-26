@@ -23,6 +23,7 @@ import type {
 } from '@/types/campaign/SerializedCampaign';
 import type { Transaction } from '@/types/campaign/Transaction';
 
+import { campaignPilotRecordsSchema } from '@/lib/campaign/personnel/campaignPilotRecords';
 import { Money } from '@/types/campaign/Money';
 
 import { normalizeShoppingList } from '../acquisition/shoppingList';
@@ -321,7 +322,21 @@ export function canLoadCampaignBody(body: SerializedCampaignBody): boolean {
       Array.isArray(body.factionStandings)
     )
       return false;
-    deserializeCampaignBody(body);
+    // A Date can be constructed from invalid text. Exercise the page's
+    // next save as well as its load, without replacing the stored body.
+    const campaign = deserializeCampaignBody(body);
+    serializeCampaign(campaign);
+    for (const force of campaign.forces.values()) {
+      if (
+        typeof force?.id !== 'string' ||
+        !Array.isArray(force.unitIds) ||
+        force.unitIds.some((id) => typeof id !== 'string')
+      )
+        return false;
+    }
+    for (const standing of Object.values(campaign.factionStandings)) {
+      if (!Number.isFinite(standing?.regard)) return false;
+    }
     // The page restores its roster separately from the campaign itself.
     const roster = body.rosterProjection;
     if (roster === undefined) return true;
@@ -336,8 +351,18 @@ export function canLoadCampaignBody(body: SerializedCampaignBody): boolean {
       )
     )
       return false;
+    // Old rosters can predate the lifetime counter. A present counter
+    // must be usable by the same credit writer that receives the roster.
+    const fields = campaignPilotRecordsSchema.shape.pilots.element.shape;
     for (const pilot of roster.pilots) {
-      if (typeof pilot?.pilotId !== 'string') return false;
+      if (
+        !fields.pilotId.safeParse(pilot?.pilotId).success ||
+        (pilot.xp !== undefined &&
+          !fields.unspent.safeParse(pilot.xp).success) ||
+        (pilot.campaignXpEarned !== undefined &&
+          !fields.earned.safeParse(pilot.campaignXpEarned).success)
+      )
+        return false;
       deserializeRosterEntry(pilot);
     }
     return true;
