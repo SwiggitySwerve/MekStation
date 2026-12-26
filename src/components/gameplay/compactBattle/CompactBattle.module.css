@@ -606,8 +606,9 @@
   pointer-events: none;
 }
 /* The viewer stays on their own side when the camera follows an enemy. */
-.controls .viewerSide {
+.controls .viewerSide > div {
   display: flex;
+  width: fit-content;
   max-width: var(--unit-name-width);
   margin: 0 3px 2px;
   padding: 3px 9px;
@@ -1846,6 +1847,17 @@ section.panel[data-battle-panel='roster'] {
   .battle[data-panel='roster'] .serviceNotice:has(> [data-battle-result]) {
     padding-left: var(--unit-name-width);
     transform: translate(-50%, -50%);
+  }
+}
+@container battle (height < 400px) {
+  /* The camera fits the units above every measured box. Without a box this
+     row stays readable, and the lower unit stays clear of the open list. */
+  .battle[data-finished] .controls .viewerSide {
+    display: contents;
+  }
+  /* A unit's full name must fit beside the round. */
+  .resultDot {
+    display: none;
   }
 }
 /* With the list open, the result sits below the upper unit on a short

@@ -89,7 +89,9 @@ export function BattleUnitChip({
     <>
       {viewer && ownSide && (
         <div data-map-fit-inset className={styles.viewerSide}>
-          <ViewerSideLabel id={sideId} side={viewer} name={ownSide} />
+          <div data-map-label-inset>
+            <ViewerSideLabel id={sideId} side={viewer} name={ownSide} />
+          </div>
         </div>
       )}
       <div
