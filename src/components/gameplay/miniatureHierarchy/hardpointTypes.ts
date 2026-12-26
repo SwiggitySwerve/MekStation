@@ -140,7 +140,9 @@ export interface ISeatSaddle {
 }
 
 /** The two edges a round housing lies between, in body units: `gap` apart
- * and `rise` above the point. A wider housing rests on both. */
+ * and `rise` above the point. A wider housing rests on both. The widest one
+ * which lies between them is `gap` high, and edges above its top would bury
+ * it, so `rise` is at most `gap`. */
 export interface IDrumGap {
   readonly gap: number;
   readonly rise: number;
@@ -203,7 +205,8 @@ export interface IHardpoint {
   /** Reviewed child poses for known weapon combinations on this attachment. */
   readonly weaponLayouts?: readonly IWeaponLayout[];
   readonly saddle?: ISeatSaddle;
-  /** Paint of the saddle and brackets under a gun, dark metal by default. */
+  /** Paint of the saddle and brackets under a gun, dark metal by default. A
+   * cover keeps a paint of its own. */
   readonly supportMaterial?: MechPartMaterial;
   /** Marks an extra connection point: the largest gun measured clear there,
    * in body units. Used only once every ordinary seat of its location and

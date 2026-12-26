@@ -9,6 +9,7 @@ import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import type { IMiniatureMount } from '../../miniatureWorkshop/loadout/types';
 import type { ModuleStyle } from '../weapons';
 
+import { boardScaleFactor } from '../../battleMiniatures/boardScale';
 import { invertFrame } from '../../miniatureHierarchy/frames';
 import {
   ChassisSource,
@@ -255,6 +256,59 @@ describe('an extra point which names the side a gun lies on', () => {
   });
 });
 
+/** Width and length of round housings per weight class, on the battle map. */
+const SIZES: readonly (readonly [
+  number,
+  number,
+  readonly (readonly [ModuleStyle, number, number])[],
+])[] = [
+  [
+    20,
+    35,
+    [
+      ['missile.srm.s1.r6', 3.753, 4.857],
+      ['missile.lrm.s2.r10', 3.83, 6.409],
+      ['missile.lrm.s3.r20', 5.398, 7.477],
+    ],
+  ],
+  [
+    40,
+    55,
+    [
+      ['missile.srm.s1.r6', 4.316, 5.586],
+      ['missile.lrm.s2.r10', 4.405, 7.37],
+      ['missile.lrm.s3.r20', 6.208, 8.598],
+    ],
+  ],
+  [
+    60,
+    75,
+    [
+      ['missile.srm.s1.r6', 4.963, 6.424],
+      ['missile.lrm.s2.r10', 5.066, 8.476],
+      ['missile.lrm.s3.r20', 7.139, 9.888],
+    ],
+  ],
+  [
+    80,
+    100,
+    [
+      ['missile.srm.s1.r6', 5.708, 7.387],
+      ['missile.lrm.s2.r10', 5.826, 9.747],
+      ['missile.lrm.s3.r20', 8.21, 11.371],
+    ],
+  ],
+  [
+    105,
+    135,
+    [
+      ['missile.srm.s1.r6', 6.564, 8.495],
+      ['missile.lrm.s2.r10', 6.699, 11.209],
+      ['missile.lrm.s3.r20', 9.442, 13.077],
+    ],
+  ],
+];
+
 describe('a point which asks for a round housing', () => {
   const wide = { width: 12, height: 12, length: LENGTH };
   const drum = { gap: 6, rise: 4 };
@@ -341,6 +395,51 @@ describe('a point which asks for a round housing', () => {
     expect(cradle.hi[2]).toBeLessThan((drum.lo[2] + drum.hi[2]) / 2);
     expect(cradle.lo[0]).toBeGreaterThan(drum.lo[0]);
     expect(cradle.hi[0]).toBeLessThan(drum.hi[0]);
+  });
+
+  it.each(launchers)(
+    'carries %s on a saddle which rises with it and stands on its post',
+    (style) => {
+      const post = { center: [0, 2, -3], size: [2, 1.5, 6.2] } as const;
+      const local = invertFrame(round.anchor.rest);
+      for (const level of LEVELS)
+        for (const saddle of [undefined, post]) {
+          const { supports, weapons } = seatHardware(
+            { ...round, saddle },
+            [style],
+            level,
+            sizing,
+          );
+          const brace = transformByFrame(supports, local);
+          const { lo, hi } = groupBounds(brace, G.Upper);
+          const gun = groupBounds(transformByFrame(weapons[0], local), G.Upper);
+          // From inside the armor to a quarter of the way up the drum.
+          const up = (hi[2] - gun.lo[2]) / (gun.hi[2] - gun.lo[2]);
+          expect(up).toBeCloseTo(0.24, 2);
+          expect(lo[2]).toBeLessThan(-0.5);
+          if (!saddle) continue;
+          // Above the top of the post there is only the cradle, and it
+          // reaches back over the front of the post.
+          const above = brace.flatMap(({ positions: p }) =>
+            Array.from({ length: p.length / 3 }, (_, i) => i * 3)
+              .filter((i) => p[i + 2] > 0.15)
+              .map((i) => p[i + 1]),
+          );
+          expect(Math.min(...above)).toBeLessThan(2.65);
+        }
+    },
+  );
+
+  // Width and length on the battle map, where a class has one size.
+  it.each(SIZES)('has one size from %i to %i t', (light, heavy, sizes) => {
+    for (const tonnage of [light, heavy])
+      for (const [style, width, length] of sizes) {
+        const box = drumBox(style, { tonnage })!;
+        const scale = boardScaleFactor(tonnage);
+        expect(box.width * scale).toBeCloseTo(width, 2);
+        expect(box.height * scale).toBeCloseTo(width, 2);
+        expect(box.length * scale).toBeCloseTo(length, 2);
+      }
   });
 
   it('gives every launcher its own radius, just wide enough for its tubes', () => {
@@ -440,7 +539,65 @@ describe('a point which asks for a round housing', () => {
   });
 });
 
+describe('the edges beside a round housing', () => {
+  const errors = (drum: object) =>
+    hardpointTableErrors(
+      table([
+        seat('ra-top', 18, {
+          extraPoint: {
+            ...room,
+            side: GunSide.Bottom,
+            drum: drum as { gap: number; rise: number },
+          },
+        }),
+      ]),
+    ).join();
+  it('stand no higher than the widest housing which lies between them', () => {
+    for (const drum of [
+      { gap: 6, rise: 4 },
+      { gap: 6, rise: 6 },
+      { gap: 0.5, rise: 0.1 },
+    ])
+      expect(errors(drum)).toBe('');
+    for (const drum of [
+      { gap: 6, rise: 6.01 },
+      { gap: 6, rise: 500 },
+    ])
+      expect(errors(drum)).toMatch(/round housing/);
+  });
+  it('are given by the gap and the rise alone', () => {
+    for (const more of [{ width: 5 }, { Rise: 4 }, { style: undefined }])
+      expect(errors({ gap: 6, rise: 4, ...more })).toMatch(/round housing/);
+  });
+});
+
 describe('the paint of a support', () => {
+  it.each([undefined, MechPartMaterial.Armor])(
+    'as %s leaves a cover the paint it states, with and without a gun',
+    (supportMaterial) => {
+      const own = MechPartMaterial.Weapon;
+      const emptyCover = { width: 4, height: 4, depth: 1, material: own };
+      const podFace = { width: 4, height: 4, front: 0.5 };
+      for (const more of [{}, { podFace }])
+        for (const gun of 'podFace' in more ? [[], ['laser.s2']] : [[]]) {
+          const { supports } = seatHardware(
+            seat('ra-top', 18, { emptyCover, supportMaterial, ...more }),
+            gun as ModuleStyle[],
+            MountLevel.Studio,
+            sizing,
+          );
+          expect(supports.map((s) => s.material)).toEqual([own]);
+        }
+      // A cover without a paint of its own is a support like any other.
+      const plain = seat('ra-top', 18, {
+        emptyCover: { width: 4, height: 4, depth: 1 },
+        supportMaterial: MechPartMaterial.Weapon,
+      });
+      const { supports } = seatHardware(plain, [], MountLevel.Studio, sizing);
+      expect(supports.map((s) => s.material)).toEqual([own]);
+    },
+  );
+
   const saddle = { center: [0, -0.2, 0], size: [4, 0.6, 3] } as const;
   it.each([undefined, MechPartMaterial.Armor])(
     'is %s on the saddle and the bracket, and not on the gun',
