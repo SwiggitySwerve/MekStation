@@ -142,10 +142,7 @@ export function playOn(
   matchId: string,
   before: IGameState | null | undefined,
   added: readonly IProvenEntryRow[],
-): {
-  readonly state: IGameState | null | undefined;
-  readonly stateDiffersAt: number | null;
-} {
+): number | null {
   let state = before;
   let stateDiffersAt: number | null = null;
   for (const { event, sequence, stateDigest } of added) {
@@ -156,5 +153,5 @@ export function playOn(
     )
       stateDiffersAt ??= sequence;
   }
-  return { state, stateDiffersAt };
+  return stateDiffersAt;
 }

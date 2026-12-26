@@ -61,7 +61,9 @@ it('joins, opens the game in the browser and lists it', async () => {
     { address: '192.168.1.20', code: 'ABCD EFGH', name: 'Robin' },
     { matchId: 'match-1' },
   ]);
-  expect(await screen.findByText(/A copy is kept here/)).toBeVisible();
+  expect(
+    await screen.findByText(/A copy of each battle is kept here/),
+  ).toBeVisible();
   // The code works for this opening of the door only.
   expect(screen.getByRole('textbox', { name: 'Code' })).toHaveValue('');
 });

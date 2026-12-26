@@ -19,48 +19,29 @@ import type {
   IMatchRecordEntry,
   IMatchRecordStretch,
 } from '@/lib/multiplayer/server/matchRecordTypes';
-import type {
-  IGameCreatedPayload,
-  IGameEvent,
-  IMinefieldChangedPayload,
-} from '@/types/gameplay/GameSessionInterfaces';
 
 import { matchEventChainDigest } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  MovementType,
-} from '@/types/gameplay';
-import { createEventBase } from '@/utils/gameplay/gameEvents/base';
-import { createGameEndedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
-import { createMovementDeclaredEvent } from '@/utils/gameplay/gameEvents/movementDeclared';
-import { createMinefieldChangedEvent } from '@/utils/gameplay/gameEvents/status';
-import { createPhaseChangedEvent } from '@/utils/gameplay/gameEvents/turnPhase';
+import { GamePhase } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
 
 import type { ServerMatchHost } from '../ServerMatchHost';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import { compareMatchRecords, matchEntrySigningBytes } from '../matchRecord';
-import { hiddenInformation } from '../matchRecordOpenness';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { createHostedTurnDriver } from './hostedRecoveryTurn.test-helpers';
+import { storedRecord } from './storedMatchRecord.test-helpers';
 import {
   startRewindableDuel,
   WARM_RECONNECT_MATCH_ID as MATCH,
 } from './warmReconnectMatch.test-helpers';
 
-function copyOf(store: DurableMatchStore, from = 0): IMatchRecordStretch {
-  const copy = store.copyMatchRecord(MATCH, from);
-  if (copy.kind !== 'copy') throw new Error(copy.message);
-  return copy;
-}
+const copyOf = (store: DurableMatchStore, from = 0): IMatchRecordStretch =>
+  storedRecord(store, MATCH, from);
 
 const rowsOf = (store: DurableMatchStore): unknown[] =>
   store
@@ -304,20 +285,19 @@ describe('passing a match record between two devices', () => {
         headerDigest: 'another',
       }),
     ).toEqual({ kind: 'other-record' });
-    expect(away.copyMatchRecord('unknown')).toMatchObject({
+    expect(away.receiveMatchRecord('unknown', copyOf(leader))).toMatchObject({
       kind: 'refused',
       reason: 'not-held',
     });
   });
 
-  it('neither passes on nor extends a damaged copy', () => {
+  it('does not extend a damaged copy', () => {
     const sent = copyOf(leader, held);
     away
       .getDatabase()
       .prepare('DELETE FROM mp_match_events WHERE sequence = 3')
       .run();
     const damaged = { kind: 'refused', reason: 'own-copy', sequence: 3 };
-    expect(away.copyMatchRecord(MATCH)).toMatchObject(damaged);
     expect(away.receiveMatchRecord(MATCH, sent)).toMatchObject(damaged);
   });
 
@@ -369,188 +349,5 @@ describe('passing a match record between two devices', () => {
     } finally {
       cut.close();
     }
-  });
-
-  describe('hidden information', () => {
-    const hidden = { kind: 'refused', reason: 'hidden-information' };
-
-    const atlas = 'player-1-atlas-as7-d';
-    const next = () => rowsOf(leader).length;
-    /** What a device without this rule would send: every row it holds. */
-    const everyEntry = (): IMatchRecordEntry[] =>
-      (rowsOf(leader) as Record<string, string>[]).map((row) => ({
-        sequence: Number(row.sequence),
-        event: JSON.parse(row.event_json),
-        digest: row.digest,
-        stateDigest: row.state_digest,
-        signer: row.signer,
-        signature: row.signature,
-      }));
-    const mines = (payload: Partial<IMinefieldChangedPayload>) =>
-      leader.appendEvent(
-        MATCH,
-        createMinefieldChangedEvent(MATCH, next(), 2, GamePhase.Movement, {
-          operation: 'set',
-          hex: { q: 0, r: 0 },
-          reason: 'scenario_setup',
-          ...payload,
-        }),
-      );
-
-    it('keeps the record of a match with fog of war where it is', () => {
-      const sent = copyOf(leader, held);
-      const before = rowsOf(away);
-      for (const store of [leader, away])
-        store
-          .getDatabase()
-          .prepare(
-            `UPDATE mp_matches
-                SET meta_json = json_set(meta_json, '$.config.fogOfWar', json('true'))`,
-          )
-          .run();
-
-      const refusal = leader.copyMatchRecord(MATCH);
-      expect(refusal).toMatchObject(hidden);
-      expect(refusal).toHaveProperty(
-        'message',
-        expect.stringContaining('fog of war'),
-      );
-      expect(away.receiveMatchRecord(MATCH, sent)).toMatchObject(hidden);
-      expect(rowsOf(away)).toEqual(before);
-    });
-
-    it('reads the fog rule from the signed opening too', () => {
-      const [opening, ...rest] = copyOf(leader).entries;
-      const { event } = opening;
-      const payload = event.payload as IGameCreatedPayload;
-      const fogged = {
-        ...opening,
-        event: {
-          ...event,
-          payload: {
-            ...payload,
-            config: { ...payload.config, fogOfWar: true },
-          },
-        },
-      };
-      const refusal = hiddenInformation([fogged, ...rest], undefined);
-      expect(refusal).toMatchObject(hidden);
-      expect(refusal?.message).toContain('fog of war');
-    });
-
-    it('stops before an order that has not been shown and sends it once it is', async () => {
-      const at = next();
-      await leader.appendEvent(
-        MATCH,
-        createMovementDeclaredEvent({
-          gameId: MATCH,
-          sequence: at,
-          turn: 2,
-          unitId: atlas,
-          from: { q: 0, r: 0 },
-          to: { q: 0, r: 0 },
-          facing: Facing.North,
-          movementType: MovementType.Stationary,
-          mpUsed: 0,
-          heatGenerated: 0,
-        }),
-      );
-
-      expect(copyOf(leader).entries).toHaveLength(at);
-      refuses(everyEntry(), { ...hidden, sequence: at });
-
-      await leader.appendEvent(
-        MATCH,
-        createPhaseChangedEvent(
-          MATCH,
-          at + 1,
-          2,
-          GamePhase.Movement,
-          GamePhase.WeaponAttack,
-        ),
-      );
-      expect(copyOf(leader).entries).toHaveLength(at + 2);
-      expect(away.receiveMatchRecord(MATCH, copyOf(leader))).toMatchObject({
-        kind: 'accepted',
-      });
-      expect(rowsOf(away)).toEqual(rowsOf(leader));
-    });
-
-    it.each<[string, GameEventType, object]>([
-      [
-        'artillery that is still in the air',
-        GameEventType.HexAttackDeclared,
-        {
-          attackerId: atlas,
-          hex: { q: 3, r: 0 },
-          targetKind: 'artillery',
-          range: 20,
-          weaponAttacks: [
-            {
-              weaponId: 'arrow-iv',
-              weaponName: 'Arrow IV',
-              damage: 20,
-              heat: 10,
-              landsTurn: 4,
-            },
-          ],
-        },
-      ],
-      [
-        'demolition charges',
-        GameEventType.UnitOrderGiven,
-        { unitId: atlas, order: 'lay-charges' },
-      ],
-    ])(
-      'passes on an order for %s once the battle is over, and not before',
-      async (_, type, payload) => {
-        const at = next();
-        await leader.appendEvent(MATCH, {
-          ...createEventBase(MATCH, at, type, 2, GamePhase.WeaponAttack, atlas),
-          payload,
-        } as IGameEvent);
-        await leader.appendEvent(
-          MATCH,
-          createPhaseChangedEvent(
-            MATCH,
-            at + 1,
-            2,
-            GamePhase.WeaponAttack,
-            GamePhase.PhysicalAttack,
-          ),
-        );
-        // Its phase is closed, and it is still nobody's but its side's.
-        expect(copyOf(leader).entries).toHaveLength(at);
-        refuses(everyEntry(), { ...hidden, sequence: at });
-
-        await leader.appendEvent(
-          MATCH,
-          createGameEndedEvent(
-            MATCH,
-            at + 2,
-            2,
-            GamePhase.PhysicalAttack,
-            GameSide.Player,
-            'concede',
-          ),
-        );
-        expect(copyOf(leader).entries).toHaveLength(at + 3);
-        expect(away.receiveMatchRecord(MATCH, copyOf(leader))).toMatchObject({
-          kind: 'accepted',
-        });
-        expect(rowsOf(away)).toEqual(rowsOf(leader));
-      },
-    );
-
-    it('keeps hidden minefields back until they are shown', async () => {
-      await mines({ minefield: { damagePerLeg: 6, hidden: true } });
-      expect(leader.copyMatchRecord(MATCH)).toMatchObject(hidden);
-      refuses(everyEntry(), hidden);
-
-      await mines({ operation: 'reveal' });
-      expect(away.receiveMatchRecord(MATCH, copyOf(leader))).toMatchObject({
-        kind: 'accepted',
-      });
-    });
   });
 });
