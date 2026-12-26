@@ -54,7 +54,9 @@ export function committedOrderPendingMessage(
   retryable: boolean,
   intent?: IIntent['intent'],
 ): IntentRefusal {
-  if (!intent || !isPrivateVote(intent))
+  // On rejoin the host has a receipt without its original payload. It
+  // cannot tell whether that command was a private vote.
+  if (intent && !isPrivateVote(intent))
     logger.warn('[multiplayer] committed order awaiting publication', {
       matchId,
       intentId,
@@ -94,8 +96,7 @@ export function intentRefusalMessage(
   const intentId = typeof command === 'string' ? command : command?.intentId;
   if (
     typeof command !== 'object' ||
-    !command.intent ||
-    !isPrivateVote(command.intent)
+    (command.intent && !isPrivateVote(command.intent))
   )
     logger.warn('[multiplayer] intent refused', {
       matchId,

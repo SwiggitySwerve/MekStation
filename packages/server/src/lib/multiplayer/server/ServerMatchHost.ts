@@ -1667,7 +1667,6 @@ export class ServerMatchHost {
       ) {
         logger.warn('[ServerMatchHost] missing or mismatched pending receipt', {
           matchId: this.matchId,
-          commandId: id,
         });
         return false;
       }
@@ -1680,10 +1679,13 @@ export class ServerMatchHost {
       return (
         result.recovery === null && this.pendingJournalCommandId === undefined
       );
-    } catch (error) {
+    } catch {
+      // An error from a receipt lookup may include a private order id.
       logger.warn(
         '[ServerMatchHost] committed batch still awaiting publication',
-        error,
+        {
+          matchId: this.matchId,
+        },
       );
       return false;
     }
