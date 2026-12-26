@@ -15,6 +15,7 @@ export interface ICatalogUnit {
 }
 
 interface IUnitFile {
+  readonly unitType?: string;
   readonly engine: { readonly type: string };
   readonly gyro?: { readonly type: string };
   /** The next three are a 'Mech's. */
@@ -70,11 +71,24 @@ function hasAdvancedTech(
   );
 }
 
+/** Only 'Mechs and vehicles are balanced by their technology. */
+const isBalanced = ({ unitType = '' }: IUnitFile): boolean =>
+  unitType !== 'Aerospace';
+
 /**
  * How the vehicles of a table move (IUnitGenerator.MIXED_TANK_VTOL): no rails
  * and nothing that floats.
  */
 const GROUND_AND_VTOL = ['Tracked', 'Wheeled', 'Hover', 'WiGE', 'VTOL'];
+
+/** Whether MekHQ draws a unit that moves like this one. */
+function movesRight({ unitType, motionType }: IUnitFile): boolean {
+  return (
+    !motionType ||
+    unitType === 'Aerospace' ||
+    GROUND_AND_VTOL.includes(motionType)
+  );
+}
 
 const normal = (name: string): string =>
   name.replace(/["']/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -132,9 +146,9 @@ export function createUnitMatcher(input: {
       .find((candidate) => candidate !== undefined);
     let facts: IRatModel | undefined;
     const file = unit && input.readUnit(unit);
-    const { motionType, movement } = file ?? {};
+
     if (!unit || !file) missing.add(key);
-    else if (!motionType || GROUND_AND_VTOL.includes(motionType)) {
+    else if (movesRight(file)) {
       // A mixed unit on a Clan chassis is a Clan unit to the Java.
       const clan =
         unit.techBase === 'CLAN' || file.componentTechBases?.chassis === 'CLAN';
@@ -143,8 +157,11 @@ export function createUnitMatcher(input: {
         introYear: unit.year,
         tonnage: unit.tonnage,
         clanOrMixed: unit.techBase !== 'INNER_SPHERE',
-        starLeague: !clan && hasAdvancedTech(file, input.introductory),
-        ...(movement?.cruiseMP === 0 && { cannotMove: true }),
+        starLeague:
+          !clan &&
+          isBalanced(file) &&
+          hasAdvancedTech(file, input.introductory),
+        ...(file.movement?.cruiseMP === 0 && { neverDrawn: true }),
       };
     }
     found.set(key, facts);

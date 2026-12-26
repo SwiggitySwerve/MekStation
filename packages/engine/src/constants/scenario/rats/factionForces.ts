@@ -1,12 +1,13 @@
 /**
- * Which 'Mechs and vehicles a faction fields in which year and how often, from MegaMek's
- * force generator (seed/faction-forces.json, written by scripts/faction-forces;
- * CC BY-NC-SA 4.0, its notice is in the file).
+ * Which 'Mechs, vehicles and aircraft a faction fields in which year and how
+ * often, from MegaMek's force generator (seed/faction-forces.json, written by
+ * scripts/faction-forces; CC BY-NC-SA 4.0, its notice is in the file).
  *
  * The file is large, so it is a download of its own: `loadFactionForces`
  * fetches it once, and after that `factionForceEntries` answers at once. What a
  * better or worse equipped force fields is a second one, `loadRatedForces`, and
- * the vehicles of every force a third, `loadVehicleForces`.
+ * the vehicles of every force a third, `loadVehicleForces`, and its aircraft a
+ * fourth, `loadAircraftForces`.
  */
 import { UnitTypeCategory } from '@/types/scenario';
 import { itemAt } from '@/utils/indexed';
@@ -20,7 +21,7 @@ import {
   type IFactionForcesFile,
   type IFactionForcesTables,
   type IRatedForcesFile,
-  type IVehicleForcesFile,
+  type IWholeForcesFile,
 } from './factionForcesFile';
 
 export interface IFactionForces {
@@ -121,9 +122,20 @@ const notLoaded = (): Error =>
 
 let loaded: IFactionForces | undefined;
 let vehicles: IFactionForces | undefined;
+let aircraft: IFactionForces | undefined;
 let loading: Promise<IFactionForcesFile> | undefined;
 let loadingRated: Promise<void> | undefined;
 let loadingVehicles: Promise<void> | undefined;
+let loadingAircraft: Promise<void> | undefined;
+
+/** Tables with the ratings in the same file. */
+function wholeForces(
+  { default: json }: { readonly default: unknown },
+  unitType: UnitTypeCategory,
+): IFactionForces {
+  const file = json as IWholeForcesFile;
+  return createFactionForces(file, file, unitType);
+}
 
 /** Fetches the file once. A failed fetch is tried again on the next call. */
 export async function loadFactionForces(): Promise<void> {
@@ -164,9 +176,8 @@ export async function loadRatedForces(): Promise<void> {
 /** The same for the vehicles, rated or not. */
 export async function loadVehicleForces(): Promise<void> {
   loadingVehicles ??= import('./seed/faction-forces-vehicles.json').then(
-    ({ default: json }) => {
-      const file = json as unknown as IVehicleForcesFile;
-      vehicles = createFactionForces(file, file, UnitTypeCategory.Vehicle);
+    (file) => {
+      vehicles = wholeForces(file, UnitTypeCategory.Vehicle);
     },
     (error: unknown) => {
       loadingVehicles = undefined;
@@ -174,6 +185,20 @@ export async function loadVehicleForces(): Promise<void> {
     },
   );
   await loadingVehicles;
+}
+
+/** The same for the aerospace fighters, rated or not. */
+export async function loadAircraftForces(): Promise<void> {
+  loadingAircraft ??= import('./seed/faction-forces-aircraft.json').then(
+    (file) => {
+      aircraft = wholeForces(file, UnitTypeCategory.Aerospace);
+    },
+    (error: unknown) => {
+      loadingAircraft = undefined;
+      throw error;
+    },
+  );
+  await loadingAircraft;
 }
 
 export function isFactionForcesLoaded(): boolean {
@@ -201,4 +226,14 @@ export function factionVehicleEntries(
 ): readonly IRATEntry[] {
   if (!vehicles) throw notLoaded();
   return vehicles.entries(code, year, rating);
+}
+
+/** `factionForceEntries` for aircraft; `loadAircraftForces` comes first. */
+export function factionAircraftEntries(
+  code: string,
+  year: number,
+  rating?: number,
+): readonly IRATEntry[] {
+  if (!aircraft) throw notLoaded();
+  return aircraft.entries(code, year, rating);
 }

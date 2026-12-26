@@ -3,6 +3,7 @@ import type {
   ICampaignClientMessage,
   ICampaignParticipationPayload,
   IServerMessage,
+  MissionHostChoices,
 } from '@/types/multiplayer/Protocol';
 
 import {
@@ -51,16 +52,15 @@ export interface ICampaignSyncTransport {
   sendHostIntent(intent: CampaignHostCommand): void;
   /**
    * `forPlayerId`: the game master picks for that player. `asDefault`: keep
-   * the pick that stands, if there is one. `ground`: the words for the ground
-   * the game master chose for the mission, sent with their own pick.
+   * the pick that stands, if there is one. The rest is
+   * what the game master chose for the battle, sent with their own pick.
    */
   sendParticipation(
     participation: ICampaignParticipationPayload,
     options?: {
       readonly forPlayerId?: string;
       readonly asDefault?: boolean;
-      readonly ground?: string;
-    },
+    } & MissionHostChoices,
   ): void;
   onFrame(handler: CampaignSyncFrameHandler): () => void;
   onError(handler: (error: unknown) => void): () => void;

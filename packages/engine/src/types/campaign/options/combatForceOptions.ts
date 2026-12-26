@@ -318,7 +318,7 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     group: OptionGroupId.Combat,
     label: 'Reinforcements Arrive Later',
     description:
-      'Only the company of the force a contract battle belongs to starts on the map. Units from other forces arrive on a later turn, sooner under a commander with Strategy, and part of the enemy comes later too. Does not apply in co-op.',
+      'Only the company of the force a contract battle belongs to starts on the map. Units from other forces arrive on a later turn, sooner under a commander with Strategy. In co-op the host chooses this for each battle.',
     type: 'boolean',
     defaultValue: defaults.reinforcementsArriveLater ?? false,
   },
@@ -378,6 +378,18 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     max: 10,
     step: 1,
     defaultValue: defaults.enemyVehicleLances ?? 0,
+  },
+  enemyAirSupport: {
+    key: 'enemyAirSupport',
+    group: OptionGroupId.Combat,
+    label: 'Enemy Air Support (%)',
+    description:
+      'In how many contract battles of a hundred the enemy brings fighters. They count toward its strength and fly home once half their armor or their ground force is gone. The mission page warns you.',
+    type: 'number',
+    min: 0,
+    max: 100,
+    step: 5,
+    defaultValue: defaults.enemyAirSupport ?? 0,
   },
   maxUnitsPerLance: {
     key: 'maxUnitsPerLance',

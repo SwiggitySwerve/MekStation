@@ -337,6 +337,11 @@ export interface ICampaignOptions
   readonly enemyMechLances?: number;
   readonly enemyMixedLances?: number;
   readonly enemyVehicleLances?: number;
+  /**
+   * In how many contract battles of a hundred enemy fighters help
+   * (`enemyAirSupport.ts`). Absent in older saves: none.
+   */
+  readonly enemyAirSupport?: number;
 
   readonly maxUnitsPerLance: number;
   readonly maxLancesPerCompany: number;

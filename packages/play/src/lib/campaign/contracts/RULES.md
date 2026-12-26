@@ -69,14 +69,13 @@ CampaignNewDayManager.java:2230-2258).
   before any reinforcement rolls (`StratConDeploymentWizard.commit`), and there
   the whole lance always counts. It also asks a support point for every force
   sent, more for a better roll; there are none here, so reinforcements cost
-  nothing. In a co-op campaign everybody sent starts on the map and counts. The
-  enemy (`selectBattleOpponents`) comes from its faction's table where there is
-  one, at the contract's equipment rating. The percentage is the difficulty
-  option times 85 to 120%, plus 5 points for each level of enemy morale (our own
-  rule). The enemy may have half as many units again as the player, and at least
-  two more (`largestEnemy`, our own rule; MekHQ adds lances until the strength is
-  met). A co-op mission with more than nine player units gets a larger map
-  (`missionMapRadius`).
+  nothing. The enemy (`selectBattleOpponents`) comes from its faction's table
+  where there is one, at the contract's equipment rating. The percentage is the
+  difficulty option times 85 to 120%, plus 5 points
+  for each level of enemy morale (our own rule). The enemy may have half as many
+  units again as the player, and at least two more (`largestEnemy`, our own
+  rule; MekHQ adds lances until the strength is met). A co-op mission with more
+  than nine player units gets a larger map (`missionMapRadius`).
 - **Reinforcements** (`../encounter/missionArrivals.ts`): a force from outside
   the battle's company rolls once, when the player launches. Until then the page
   shows only the chances. The result is saved on the battle
@@ -88,6 +87,16 @@ CampaignNewDayManager.java:2230-2258).
   saved keeps the arrivals it had; nothing is written into it.
   When every force sent is turned back the battle stays open for others until
   its last day. Only declining it or letting that day pass refuses it.
+- **Reinforcements in co-op** follow the same rules, but only in a battle for
+  which the host chose "Other Forces Arrive Later" on the launch page. Otherwise
+  everybody sent starts on the map and counts, since a player whose only force is
+  late or turned back has to wait; the page names those players, with the chance,
+  before anybody rolls. The server rolls on the host's first launch, under the
+  lock that saves results, and the next launch opens the battle
+  (`coopReinforcementRoll.ts`). Once a force has rolled, the choice stands. A
+  force that is turned back or caught leaves its player in Command HQ, and a
+  caught one fights its own battle with nobody else. A campaign whose log the
+  server does not keep has to let everybody start on the map.
 - **An intercepted force** (`interception.ts`): a force that rolled late can be
   caught. The chance is 20% plus the enemy's morale: -10 critical, -5 weakened,
   +5 advancing, +20 dominating, +50 overwhelming, and never when routed. The

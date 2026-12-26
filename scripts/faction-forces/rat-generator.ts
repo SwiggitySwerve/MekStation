@@ -1,6 +1,6 @@
 /**
- * MegaMek's force generator table (ratgenerator at 48fcb2f64) for BattleMeks
- * or for vehicles, with no roles and no network. "RG" below is RATGenerator.java, "FR"
+ * MegaMek's force generator table (ratgenerator at 48fcb2f64) for one
+ * kind of unit, with no roles and no network. "RG" below is RATGenerator.java, "FR"
  * FactionRecord.java, "AR" AvailabilityRating.java, "CR" ChassisRecord.java and
  * "AU" AbstractUnitRecord.java.
  */
@@ -45,7 +45,7 @@ export interface IRatModel {
   /** Star League or later technology on a unit that is not Clan. */
   readonly starLeague: boolean;
   /** A trailer: it has its weight in the table and is never drawn. */
-  readonly cannotMove?: boolean;
+  readonly neverDrawn?: boolean;
 }
 
 export interface IRatChassis {
@@ -179,6 +179,8 @@ export const VEHICLE_WEIGHTS = [
   0,
   ...VEHICLE_WEIGHT_CLASS_LIMITS.map(([heaviest]) => heaviest),
 ];
+/** No aircraft is ultra-light either, and none is above heavy (:100). */
+export const AIRCRAFT_WEIGHTS = [0, 45, 70, 100];
 
 /** Light to assault: what an ordinary force draws from. */
 const WEIGHT_CLASSES = [1, 2, 3, 4];
@@ -372,6 +374,26 @@ export function createRatGenerator(
    * the caller's to check.
    */
   function lookUp(
+    ratings: ReadonlyMap<string, IRating>,
+    faction: IRatFaction | undefined,
+    lineageYear: number,
+    year?: number,
+  ): IRating | undefined {
+    // Every equipment rating asks for the same ones.
+    const known =
+      lookedUp.get(ratings) ?? new Map<string, IRating | undefined>();
+    lookedUp.set(ratings, known);
+    const key = `${faction?.key} ${lineageYear} ${year}`;
+    if (!known.has(key))
+      known.set(key, lookUpAnew(ratings, faction, lineageYear, year));
+    return known.get(key);
+  }
+  const lookedUp = new Map<
+    ReadonlyMap<string, IRating>,
+    Map<string, IRating | undefined>
+  >();
+
+  function lookUpAnew(
     ratings: ReadonlyMap<string, IRating>,
     faction: IRatFaction | undefined,
     lineageYear: number,

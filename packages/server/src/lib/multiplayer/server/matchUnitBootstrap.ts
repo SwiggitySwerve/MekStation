@@ -169,12 +169,15 @@ async function adaptBootstrapUnit(
     position: entry.startHex ?? adapted.position,
     facing,
   };
-  const gameUnit = buildHostGameUnitFromAdapted(
-    entry,
-    side,
-    adaptedWithRuntimeId,
-    optionalRules,
-  );
+  const gameUnit: IGameUnit = {
+    ...buildHostGameUnitFromAdapted(
+      entry,
+      side,
+      adaptedWithRuntimeId,
+      optionalRules,
+    ),
+    ...(entry.arrivesOnTurn && { arrivesOnTurn: entry.arrivesOnTurn }),
+  };
   // With campaign fatigue on, an opponent or ally is a rested crew that tires too.
   const tired: IGameUnit = fatigue
     ? {
@@ -182,6 +185,7 @@ async function adaptBootstrapUnit(
         crewFatigue: {
           points: record?.fatiguePoints ?? 0,
           ...(adapted.crewSlots && { slots: adapted.crewSlots }),
+          ...(entry.arrivesOnTurn && { fromArrival: true as const }),
         },
       }
     : gameUnit;

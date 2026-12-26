@@ -760,8 +760,38 @@ export type ICampaignParticipationPayload = z.infer<
   typeof CampaignParticipationPayloadSchema
 >;
 
-/** The words for the ground the host chose; a board name has up to 100. */
-const missionGroundWordsSchema = z.string().min(1).max(120).optional();
+const percentSchema = z.number().int().min(0).max(100);
+
+/** What the host chose for the battle, for the others to read. */
+const missionHostChoicesShape = {
+  /** The words for the ground; a board name has up to 100. */
+  ground: z.string().min(1).max(120).optional(),
+  /**
+   * The battle other forces arrive later in, and how many have rolled. The rest
+   * depends on who commands: a guest cannot read the pilots that decide it.
+   */
+  later: z
+    .object({
+      battleId: z.string().min(1),
+      rolled: z.number().int().nonnegative(),
+      /** Turns the commander's Strategy takes off. */
+      sooner: z.number().int().nonnegative(),
+      /** How each force's roll can end, by force. */
+      chances: z.record(
+        z.string().min(1),
+        z.object({
+          onTime: percentSchema,
+          late: percentSchema,
+          caught: percentSchema,
+          turnedBack: percentSchema,
+        }),
+      ),
+    })
+    .optional(),
+};
+export type MissionHostChoices = z.infer<
+  z.ZodObject<typeof missionHostChoicesShape>
+>;
 
 export const CampaignParticipationSchema = z.object({
   kind: z.literal('CampaignParticipation'),
@@ -772,8 +802,8 @@ export const CampaignParticipationSchema = z.object({
   forPlayerId: z.string().min(1).optional(),
   /** Sent on opening the page: keeps the pick that already stands. */
   asDefault: z.boolean().optional(),
-  /** Counts only from the host, with their own pick. */
-  ground: missionGroundWordsSchema,
+  // These count only from the host, with their own pick.
+  ...missionHostChoicesShape,
   participation: CampaignParticipationPayloadSchema,
 });
 
@@ -1294,8 +1324,8 @@ const CampaignParticipationMessageSchema = z.object({
   ts: tsSchema,
   playerId: z.string().min(1),
   role: CampaignSyncRoleSchema,
-  /** On the host's pick only. */
-  ground: missionGroundWordsSchema,
+  // On the host's pick only.
+  ...missionHostChoicesShape,
   participation: CampaignParticipationPayloadSchema,
 });
 

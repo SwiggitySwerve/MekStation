@@ -7,6 +7,7 @@ import { factionTitle } from '@/lib/campaign/contracts/contractSelection';
 import { largestEnemy } from '@/lib/campaign/coop/missionPlaces';
 import { factionName } from '@/lib/campaign/factionName';
 import {
+  fieldedAircraftTable,
   fieldedUnitTable,
   fieldedVehicleTable,
   type IUnitTable,
@@ -15,6 +16,7 @@ import { OPFOR_BV_TOLERANCE } from '@/services/generators/OpForGeneratorService'
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { isContract, type IMission } from '@/types/campaign/Mission';
 
+import { drawAirSupport } from './enemyAirSupport';
 import { rollEnemyKinds, type IEnemyLances } from './enemyLances';
 import { stableStringHash } from './materializeCampaignMissionEncounter.forceUnits';
 
@@ -59,13 +61,15 @@ export function enemyForceName(enemy: string): string {
 }
 
 /**
- * Needs `loadStarMap`, `loadRatedForces` for an enemy with a rating and
- * `loadVehicleForces` for one with vehicles.
+ * Needs `loadStarMap`, `loadRatedForces` for an enemy with a rating,
+ * `loadVehicleForces` for one with vehicles and `loadAircraftForces` for one with
+ * air support, whose fighters are last in the list.
  */
 export function selectBattleOpponents({
   battle,
   equipment,
   lances,
+  airSupport = false,
   playerBV,
   playerUnits,
   unitLimit = Infinity,
@@ -80,6 +84,8 @@ export function selectBattleOpponents({
   readonly equipment: number | undefined;
   /** `enemyLancesOf` the campaign; undefined for 'Mechs only. */
   readonly lances: IEnemyLances | undefined;
+  /** `bringsAirSupport`. */
+  readonly airSupport?: boolean;
   readonly playerBV: number;
   readonly playerUnits: number;
   /** The most units the map can hold, where that is known. */
@@ -88,7 +94,7 @@ export function selectBattleOpponents({
   /** Whether a design can fight in this battle; others are never drawn. */
   readonly canFight?: (unitRef: string) => boolean;
 }): readonly { readonly unitRef: string; readonly bv: number }[] {
-  const target = (playerBV * battle.strengthPercent) / 100;
+  const strength = (playerBV * battle.strengthPercent) / 100;
   const year = Number(battle.offeredOn.slice(0, 4));
   const able = ({ entries }: IUnitTable) => ({
     entries: entries.filter(({ sourceUnitId }) => canFight(sourceUnitId)),
@@ -97,50 +103,79 @@ export function selectBattleOpponents({
   const vehicles = lances
     ? able(fieldedVehicleTable(battle.enemy, year, equipment))
     : { entries: [] };
-  const maxUnits = Math.min(largestEnemy(playerUnits), unitLimit);
+  const mostUnits = Math.min(largestEnemy(playerUnits), unitLimit);
   const seeded = new SeededRandom(stableStringHash(`${seed}:${battle.id}`));
   const random = () => seeded.next();
-  const miss = (units: readonly IRATEntry[]): number =>
-    Math.abs(units.reduce((sum, { bv }) => sum + bv, 0) - target);
-  const closest = (draws: readonly (readonly IRATEntry[])[]) =>
-    draws.reduce((a, b) => (miss(b) < miss(a) ? b : a));
-  const draw = (table: Parameters<typeof selectUnitsFromRAT>[0]) =>
-    closest(
-      Array.from({ length: DRAWS }, () =>
-        selectUnitsFromRAT(table, target, {
-          maxUnits,
-          bvTolerance: OPFOR_BV_TOLERANCE,
-          randomFn: random,
-        }),
-      ),
-    );
-  const drawLances = (mix: IEnemyLances) => {
-    const kinds = rollEnemyKinds({
-      faction: battle.enemy,
-      year,
-      equipment,
-      lances: mix,
-      units: maxUnits,
-      random,
-    });
-    return draw((place) => (kinds[place] === 'vehicle' ? vehicles : mechs));
-  };
-  let best: readonly IRATEntry[];
-  // None built yet, or none that can fight in this air.
-  if (!lances || vehicles.entries.length === 0) best = draw(mechs);
-  else {
-    best = drawLances(lances);
-    for (let roll = 1; roll < ROLLS && miss(best) > target * NEAR; roll += 1)
-      best = closest([best, drawLances(lances)]);
+  /** What fights on the ground: up to `maxUnits` worth about `target`. */
+  function groundForce(target: number, maxUnits: number): readonly IRATEntry[] {
+    const miss = (units: readonly IRATEntry[]): number =>
+      Math.abs(units.reduce((sum, { bv }) => sum + bv, 0) - target);
+    const closest = (draws: readonly (readonly IRATEntry[])[]) =>
+      draws.reduce((a, b) => (miss(b) < miss(a) ? b : a));
+    const draw = (table: Parameters<typeof selectUnitsFromRAT>[0]) =>
+      closest(
+        Array.from({ length: DRAWS }, () =>
+          selectUnitsFromRAT(table, target, {
+            maxUnits,
+            bvTolerance: OPFOR_BV_TOLERANCE,
+            randomFn: random,
+          }),
+        ),
+      );
+    const drawLances = (mix: IEnemyLances) => {
+      const kinds = rollEnemyKinds({
+        faction: battle.enemy,
+        year,
+        equipment,
+        lances: mix,
+        units: maxUnits,
+        random,
+      });
+      return draw((place) => (kinds[place] === 'vehicle' ? vehicles : mechs));
+    };
+    let best: readonly IRATEntry[];
+    // None built yet, or none that can fight in this air.
+    if (!lances || vehicles.entries.length === 0) best = draw(mechs);
+    else {
+      best = drawLances(lances);
+      for (let roll = 1; roll < ROLLS && miss(best) > target * NEAR; roll += 1)
+        best = closest([best, drawLances(lances)]);
+    }
+    // A force too weak for any unit in the table meets the lightest one there is.
+    return best.length
+      ? best
+      : [
+          [
+            ...mechs.entries,
+            ...able(fieldedUnitTable('', year, equipment)).entries,
+          ].reduce((a, b) => (b.bv < a.bv ? b : a)),
+        ];
   }
-  // A force too weak for any unit in the table meets the lightest one there is.
-  const force = best.length
-    ? best
-    : [
-        [
-          ...mechs.entries,
-          ...able(fieldedUnitTable('', year, equipment)).entries,
-        ].reduce((a, b) => (b.bv < a.bv ? b : a)),
-      ];
-  return force.map(({ sourceUnitId, bv }) => ({ unitRef: sourceUnitId, bv }));
+
+  const fighters = airSupport
+    ? [
+        ...drawAirSupport({
+          table: able(fieldedAircraftTable(battle.enemy, year, equipment)),
+          faction: battle.enemy,
+          target: strength,
+          // Never more in the air than on the ground.
+          mostUnits: Math.floor(mostUnits / 2),
+          random,
+        }),
+      ]
+    : [];
+  const ground = () =>
+    groundForce(
+      strength - fighters.reduce((sum, { bv }) => sum + bv, 0),
+      mostUnits - fighters.length,
+    );
+  let force = ground();
+  while (fighters.length > force.length) {
+    fighters.pop();
+    force = ground();
+  }
+  return [...force, ...fighters].map(({ sourceUnitId, bv }) => ({
+    unitRef: sourceUnitId,
+    bv,
+  }));
 }

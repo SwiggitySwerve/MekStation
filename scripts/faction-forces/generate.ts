@@ -1,7 +1,7 @@
 /**
- * Writes which faction fields which 'Mech and vehicle in which year, and which
- * factions a player may fight, from MegaMek's data repository (mm-data) and our
- * unit catalog:
+ * Writes which faction fields which 'Mech, vehicle and aircraft in which year,
+ * and which factions a player may fight, from MegaMek's data repository
+ * (mm-data) and our unit catalog:
  *
  *   node --import tsx scripts/faction-forces/generate.ts \
  *     --source <mm-data checkout> [--check] [--unmatched]
@@ -22,7 +22,7 @@ import type {
   IFactionForcesFile,
   IFactionForcesTables,
   IRatedForcesFile,
-  IVehicleForcesFile,
+  IWholeForcesFile,
 } from '../../packages/engine/src/constants/scenario/rats/factionForcesFile';
 import type { IEnemyFactionsFile } from '../../packages/engine/src/constants/scenario/rats/ratTypes';
 import type { IFullUnit } from '../../packages/engine/src/services/units/CanonicalUnitService';
@@ -32,7 +32,11 @@ import { airDoom } from '../../packages/engine/src/engine/adapters/CompendiumAda
 import { calculateUnitBV } from '../../packages/engine/src/utils/construction/bvAdapter';
 import { buildFactionForces, type IForceFaction } from './build-faction-forces';
 import { createUnitMatcher, type ICatalogUnit } from './match-units';
-import { MECH_WEIGHTS, VEHICLE_WEIGHTS } from './rat-generator';
+import {
+  AIRCRAFT_WEIGHTS,
+  MECH_WEIGHTS,
+  VEHICLE_WEIGHTS,
+} from './rat-generator';
 import {
   readEra,
   readFaction,
@@ -48,6 +52,7 @@ const SEED = path.join(
 const OUTPUT = path.join(SEED, 'faction-forces.json');
 const RATED_OUTPUT = path.join(SEED, 'faction-forces-rated.json');
 const VEHICLES_OUTPUT = path.join(SEED, 'faction-forces-vehicles.json');
+const AIRCRAFT_OUTPUT = path.join(SEED, 'faction-forces-aircraft.json');
 const ENEMIES_OUTPUT = path.join(SEED, 'enemy-factions.json');
 const CATALOG = path.join(REPO, 'public/data/units');
 const EQUIPMENT = path.join(REPO, 'public/data/equipment/official');
@@ -85,7 +90,7 @@ function introductoryEquipment(): ReadonlySet<string> {
 
 /** One design and one weight row on each line, so a new version shows why. */
 function format(
-  file: IFactionForcesFile | IRatedForcesFile | IVehicleForcesFile,
+  file: IFactionForcesFile | IRatedForcesFile | IWholeForcesFile,
 ): string {
   const lines = (rows: readonly unknown[]): string =>
     rows.map((row) => JSON.stringify(row)).join(',\n');
@@ -227,6 +232,16 @@ function main(): void {
   const files = readdirSync(generatorFolder)
     .filter((name) => /^\d+\.xml$/.test(name))
     .sort();
+  const documents = files.map((name) => {
+    const document = new DOMParser().parseFromString(
+      readFileSync(path.join(generatorFolder, name), 'utf8'),
+      'text/xml',
+    );
+    return [
+      Number(name.slice(0, -4)),
+      document.documentElement as Element,
+    ] as const;
+  });
   const unmatched = values.unmatched ? Infinity : 25;
 
   /** The tables of the units in one folder of the catalog. */
@@ -251,18 +266,9 @@ function main(): void {
       introductory,
       kind: label,
     });
-    const eras = files.map((name) => {
-      const document = new DOMParser().parseFromString(
-        readFileSync(path.join(generatorFolder, name), 'utf8'),
-        'text/xml',
-      );
-      return readEra(
-        Number(name.slice(0, -4)),
-        document.documentElement as Element,
-        matcher.match,
-        kind,
-      );
-    });
+    const eras = documents.map(([year, root]) =>
+      readEra(year, root, matcher.match, kind),
+    );
     const design = (id: string): FactionForcesDesignRow => {
       const unit = byId.get(id);
       if (!unit) throw new Error(`No catalog unit ${id}`);
@@ -302,10 +308,17 @@ function main(): void {
     'Vehicle',
     VEHICLE_WEIGHTS,
   );
+  const { whole: aircraft } = forcesOf(
+    'aircraft',
+    'aerospace',
+    'Aircraft',
+    AIRCRAFT_WEIGHTS,
+  );
   const outputs: readonly (readonly [string, string])[] = [
     [OUTPUT, format(ordinary)],
     [RATED_OUTPUT, format(rated)],
     [VEHICLES_OUTPUT, format(vehicles)],
+    [AIRCRAFT_OUTPUT, format(aircraft)],
     [
       ENEMIES_OUTPUT,
       // Indented as oxfmt would leave it.
