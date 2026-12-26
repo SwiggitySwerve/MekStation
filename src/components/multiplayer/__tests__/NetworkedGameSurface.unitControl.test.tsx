@@ -167,7 +167,7 @@ function renderFor(
 
 const notice = () => screen.getByTestId('unit-control-notice');
 
-const DEVICE_CHANGE = 'Bea switched devices. Their seat moved with them';
+const DEVICE_CHANGE = 'Bea switched devices. They kept their place';
 const DEVICE_NOTICE = `${DEVICE_CHANGE}.`;
 
 describe('co-op unit control on the battle screen', () => {

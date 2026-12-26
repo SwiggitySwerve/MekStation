@@ -276,8 +276,7 @@ const FOUND: Record<IUnitRevealedPayload['detail'], string> = {
   exact: 'Fully known',
 };
 
-export const DEVICE_CHANGE_TEXT =
-  'switched devices. Their seat moved with them';
+export const DEVICE_CHANGE_TEXT = 'switched devices. They kept their place';
 
 export const COMMAND_RETURNED_TEXT = 'Command changed: player is back';
 

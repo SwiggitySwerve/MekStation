@@ -178,7 +178,7 @@ function describedBy(control: HTMLElement): string | null {
     : (document.getElementById(id)?.textContent ?? null);
 }
 
-const DEVICE_CHANGE = 'Bea switched devices. Their seat moved with them';
+const DEVICE_CHANGE = 'Bea switched devices. They kept their place';
 const DEVICE_NOTICE = `${DEVICE_CHANGE}.`;
 
 it('leaves the switch in the log and keeps the live error visible', () => {

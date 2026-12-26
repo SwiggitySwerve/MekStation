@@ -110,6 +110,7 @@ describe('EventLogDisplay floating drawer', () => {
     expect(screen.getByTestId('event-log-count')).toHaveTextContent(
       'Event Log (12)',
     );
+    expect(drawer).toHaveAccessibleDescription('Event Log (12) Newest first');
     expect(drawer).toContainElement(screen.getByTestId('event-log-content'));
     expect(drawer).toContainElement(screen.getByTestId('event-log-list'));
     expect(screen.getByTestId('event-log-content')).not.toHaveStyle({
@@ -167,7 +168,7 @@ describe('EventLogDisplay floating drawer', () => {
     fireEvent.click(trigger());
     const row = screen.getByTestId('event-row');
     expect(row.querySelector('[data-icon-name="pause"]')).toBeInTheDocument();
-    expect(visibleText(row)).toBe('ATL-7K Held position');
+    expect(visibleText(row)).toBe('ATL-7K held position');
     expect(row).toHaveAttribute('title', 'ATL-7K Stood still (0 MP)');
     for (const value of ['stood still', 'held position']) {
       fireEvent.change(search(), { target: { value } });
@@ -175,7 +176,7 @@ describe('EventLogDisplay floating drawer', () => {
         '1 of 1',
       );
     }
-    expect(visibleText(row)).toBe('ATL-7K Held position');
+    expect(visibleText(row)).toBe('ATL-7K held position');
   });
 
   it('names the recorded winner and first mover beside their icons, even when visible dice suggest otherwise', () => {
@@ -229,7 +230,7 @@ describe('EventLogDisplay floating drawer', () => {
       'Event Log (121)',
     );
     expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
-      'Event Log (121) Grouped into 120 entries',
+      'Event Log (121) Grouped into 120 entries · newest first',
     );
   });
 

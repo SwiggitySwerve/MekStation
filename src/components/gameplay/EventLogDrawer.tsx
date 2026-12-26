@@ -116,12 +116,17 @@ export function EventLogDrawer({
           <h2 className="text-base font-semibold" data-testid="event-log-count">
             Event Log ({eventCount})
           </h2>
-          {entryCount !== eventCount && (
-            <p className="text-text-theme-secondary text-sm">
-              {entryCount < eventCount && 'Grouped into '}
-              {plural(entryCount, 'entry', 'entries')}
-            </p>
-          )}
+          <p className="text-text-theme-secondary text-sm">
+            {entryCount !== eventCount && (
+              <>
+                {entryCount < eventCount && 'Grouped into '}
+                {plural(entryCount, 'entry', 'entries')}
+              </>
+            )}
+            <span className={styles.order}>
+              {entryCount === eventCount ? 'Newest first' : ' · newest first'}
+            </span>
+          </p>
         </div>
         {onJumpToLatest && (
           <button
@@ -129,7 +134,7 @@ export function EventLogDrawer({
             onClick={onJumpToLatest}
             aria-label="Jump to latest"
             title="Jump to latest"
-            className={`text-text-theme-primary hover:bg-surface-raised inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded text-xs font-medium ${FOCUS_RING_INSET_CLASSES}`}
+            className={`text-text-theme-primary hover:bg-surface-raised inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded text-sm font-medium ${FOCUS_RING_INSET_CLASSES}`}
             data-testid="event-log-jump-latest"
           >
             <AppIcon name="arrow-up" size="inline" aria-hidden="true" />

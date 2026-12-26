@@ -6,7 +6,7 @@
  * mutated.
  */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import { createDemoSession } from '@/__fixtures__/gameplay';
@@ -129,17 +129,28 @@ describe('NetworkedBattleHistory', () => {
         />,
       );
       fireEvent.click(trigger());
-      const text = `${name} switched devices. Their seat moved with them`;
+      const text = `${name} switched devices. They kept their place`;
       const rows = screen
         .getAllByTestId('event-row')
         .filter((row) => row.dataset.eventId === note.id);
       expect(rows).toHaveLength(1);
       const [row] = rows;
       expect(row).not.toHaveAttribute('data-unit-id');
-      expect(row).toHaveAttribute('title', text);
+      expect(row).toHaveAttribute(
+        'title',
+        `${text}. Their seat moved with them`,
+      );
       expect(row.textContent?.trim()).toBe(text);
       expect(row.querySelector('.sr-only')).toBeNull();
-      for (const query of [`${name} switched devices`, 'seat moved']) {
+      // The name stands out like the actor of any other row, with no side.
+      const actor = within(row).getByText(name, { exact: true });
+      expect(actor).toHaveClass('font-semibold');
+      expect(actor).not.toHaveAttribute('style');
+      for (const query of [
+        `${name} switched devices`,
+        'kept their place',
+        'seat moved',
+      ]) {
         searchFor(query);
         expect(matchCount()).toBe('1 of 1');
       }

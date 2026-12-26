@@ -38,7 +38,7 @@ const OPENING_SIGNS: Readonly<Record<string, ISign>> = {
   Ran: { icon: 'chevrons-right', className: MOVE },
   Jumped: { icon: 'jump', className: MOVE },
   'Stood still': { icon: 'pause', className: MOVE },
-  'Held position': { icon: 'pause', className: MOVE, caption: true },
+  'held position': { icon: 'pause', className: MOVE, caption: true },
   Heat: { icon: 'flame', className: 'text-orange-400' },
   Placed: { icon: 'pin', className: MOVE },
   Damaged: { icon: 'impact', className: 'text-red-400' },
