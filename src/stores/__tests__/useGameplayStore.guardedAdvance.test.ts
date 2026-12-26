@@ -33,9 +33,13 @@ import {
   GameStatus,
   LockState,
   MovementType,
+  PSRTrigger,
   type IGameUnit,
 } from '@/types/gameplay';
-import { createUnitDestroyedEvent } from '@/utils/gameplay/gameEvents';
+import {
+  createPSRTriggeredEvent,
+  createUnitDestroyedEvent,
+} from '@/utils/gameplay/gameEvents';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { declareMovement } from '@/utils/gameplay/gameSession';
 
@@ -254,12 +258,23 @@ function seedPhaseDamage(session: InteractiveSession): void {
 }
 
 function toEndPhaseWithQueuedPsr(session: InteractiveSession): void {
-  session.advancePhase(); // Initiative -> Movement
-  session.advancePhase(); // Movement -> WeaponAttack
-  seedPhaseDamage(session);
-  session.advancePhase(); // WeaponAttack -> PhysicalAttack (queues the PSR)
-  session.advancePhase(); // PhysicalAttack -> Heat
-  session.advancePhase(); // Heat -> End
+  for (let phase = 0; phase < 5; phase += 1) session.advancePhase();
+  const { id, events, currentState } = session.getSession();
+  // A battle recorded before every phase rolled its own checks still has the
+  // weapon phase's check here.
+  session.appendEvent(
+    createPSRTriggeredEvent({
+      gameId: id,
+      sequence: events.length,
+      turn: currentState.turn,
+      phase: GamePhase.WeaponAttack,
+      unitId: PLAYER,
+      reason: '20+ damage this phase',
+      additionalModifier: 1,
+      triggerSource: PSRTrigger.PhaseDamage20Plus,
+      reasonCode: PSRTrigger.PhaseDamage20Plus,
+    }),
+  );
 }
 
 describe('store Skip and Next Turn use the guarded phase advance (B1)', () => {

@@ -278,6 +278,9 @@ describe('committed missile attacks use the cluster table', () => {
         expect(result.diceDrawn).toEqual([
           ...[6, 6, ...clusterRoll(roll), 3, 4],
           ...struck.slice(1).flatMap(() => [3, 3]),
+          // 20 points ask for a piloting check at the end of the phase: two
+          // pairs, of which the check reads the first die each.
+          ...(expected >= 20 ? [3, 3, 3, 3] : []),
         ]);
       },
     );

@@ -82,7 +82,7 @@ it('goes on to its end by itself when the person concedes', async () => {
 
 // The person's side stays in the battle, and may win the initiative.
 it('goes on when only the computer teammate of the person is left', async () => {
-  await open('2v2', ['host', null, null, null], { mapRadius: 6, turnLimit: 6 });
+  await open('2v2', ['host', null, null, null], { mapRadius: 7, turnLimit: 6 });
   await battle.record((game, sequence) =>
     createUnitDestroyedEvent(
       game.id,

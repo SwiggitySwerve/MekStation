@@ -29,7 +29,6 @@ import {
 } from '@/types/gameplay';
 import { createPhaseChangedEvent } from '@/utils/gameplay/gameEvents/turnPhase';
 import {
-  advancePhase,
   resolveHeatPhase,
   resolvePendingPSRs,
 } from '@/utils/gameplay/gameSession';
@@ -487,14 +486,14 @@ describe('bare TurnStarted: D8 (fixed in C7 PR3)', () => {
 
 describe('Heat-phase shutdown PSR: interactive reference (runner fixed in C7 PR3)', () => {
   // Interactive path: Heat queues the shutdown PSR
-  // (gameSessionHeat.effects.ts:82-101) and the End-phase resolvePendingPSRs
-  // rolls it. The runner used to queue it in runHeatPhase (heatShutdownPsr.ts)
+  // (gameSessionHeat.effects.ts:82-101) and resolvePendingPSRs rolls it at
+  // the end of that phase. The runner used to queue it in runHeatPhase (heatShutdownPsr.ts)
   // with no PSR phase after Heat, so the next resetTurnState cleared it
   // unrolled; SimulationRunner.run now runs runPSRPhase after the Heat phase
   // (heatShutdownPsr.resolution.test.ts asserts the PSRResolved).
   const SHUTDOWN_HEAT = 40; // >= HEAT_THRESHOLDS.AUTO_SHUTDOWN
 
-  it('interactive: the shutdown PSR queued in Heat is rolled in the End phase', () => {
+  it('interactive: the shutdown PSR queued in Heat is rolled before the phase changes', () => {
     let session = resolveHeatPhase(
       withInteractiveUnit(createInteractiveHeatSession(), 'player-1', {
         heat: SHUTDOWN_HEAT,
@@ -502,7 +501,6 @@ describe('Heat-phase shutdown PSR: interactive reference (runner fixed in C7 PR3
       fixedRoller,
     );
     expect(session.currentState.units['player-1'].pendingPSRs).toHaveLength(1);
-    session = advancePhase(session); // Heat -> End
     session = resolvePendingPSRs(session, fixedRoller);
     expect(session.currentState.units['player-1'].pendingPSRs).toEqual([]);
     expect(

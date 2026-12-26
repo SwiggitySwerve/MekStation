@@ -2,7 +2,7 @@
  * An adopted session must name its dice (C-1c PR 0, Option A).
  *
  * `InteractiveSession.fromSession` used to build a session with no
- * roller. The End-phase PSR drain then fell back to `resolvePendingPSRs`'
+ * roller. The PSR drain then fell back to `resolvePendingPSRs`'
  * default `rollDice`, which is `Math.random`: a reconnecting guest that
  * advanced the End phase locally rolled PSRs the host never saw.
  *

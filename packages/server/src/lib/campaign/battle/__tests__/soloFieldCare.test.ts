@@ -57,7 +57,7 @@ it('treats real battle wounds and trains the same pilot before the next paid mis
   await expectSameCustomPlay(async (mode) => {
     const { designId, access, first, final } = await findSoloBattle({
       needs: "two wounds for alpha's pilot in a 'Mech with no location lost",
-      firstSeed: 364,
+      firstSeed: 386,
       seeds: 250,
       play: async (rngSeed) => {
         restartWithLibrary();

@@ -106,7 +106,7 @@ function setupAtWeaponPhase(): IGameSession {
 }
 
 /**
- * The End-phase PSR drain needs a roller: a session with none throws
+ * The PSR drain needs a roller: a session with none throws
  * (`SessionHasNoDiceRollerError`, C-1c PR 0). One seeded stream for the
  * suite; the assertions do not depend on whether a roll passes.
  */
@@ -169,13 +169,13 @@ function seedDamage(
 }
 
 describe('wire-piloting-skill-rolls — engine phase loop', () => {
-  it('engine advance from WeaponAttack queues the PSR', () => {
+  it('engine advance from WeaponAttack asks for the PSR and rolls it', () => {
     let session = setupAtWeaponPhase();
     session = seedDamage(session, 'attacker', 20);
 
     // advanceLivePhase on WeaponAttack should lock + resolve
     // attacks, then call `checkAndQueueDamagePSRs`, then advance to
-    // PhysicalAttack. Attacker should have a pendingPSR at that point.
+    // PhysicalAttack. The check is rolled before the phase changes.
     session = advanceLivePhase(session);
 
     expect(session.currentState.phase).toBe(GamePhase.PhysicalAttack);
@@ -183,32 +183,21 @@ describe('wire-piloting-skill-rolls — engine phase loop', () => {
       (e: IGameEvent) => e.type === GameEventType.PSRTriggered,
     );
     expect(triggered.length).toBe(1);
-    expect(session.currentState.units['attacker'].pendingPSRs?.length).toBe(1);
-  });
-
-  it('engine advance through End phase resolves the queued PSR', () => {
-    let session = setupAtWeaponPhase();
-    session = seedDamage(session, 'attacker', 20);
-
-    // WeaponAttack → PhysicalAttack → Heat → End, resolve at End.
-    session = advanceLivePhase(session); // → PhysicalAttack
-    session = advanceLivePhase(session); // → Heat
-    session = advanceLivePhase(session); // → End
-    session = advanceLivePhase(session); // resolves + advances past End
-
     const resolved = session.events.filter(
       (e: IGameEvent) => e.type === GameEventType.PSRResolved,
     );
-    expect(resolved.length).toBeGreaterThanOrEqual(1);
+    expect(resolved).toHaveLength(1);
+    expect(resolved[0].phase).toBe(GamePhase.WeaponAttack);
+    expect(session.currentState.units['attacker'].pendingPSRs).toEqual([]);
   });
 
   it('replay determinism: deriveState from events reproduces live state', () => {
     let session = setupAtWeaponPhase();
     session = seedDamage(session, 'attacker', 20);
-    session = advanceLivePhase(session); // queues PSR
+    session = advanceLivePhase(session); // asks for the PSR and rolls it
     session = advanceLivePhase(session); // physical → heat
     session = advanceLivePhase(session); // heat → end
-    session = advanceLivePhase(session); // end → resolves PSR
+    session = advanceLivePhase(session); // end → next turn
 
     // Reprocessing the event log produces an identical snapshot for
     // every field `applyPSRTriggered` / `applyPSRResolved` / `applyUnitFell`
