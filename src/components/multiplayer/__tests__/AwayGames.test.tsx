@@ -79,7 +79,8 @@ function fillAndJoin(): void {
 }
 
 it('joins, opens the game in the browser and lists it', async () => {
-  render(<AwayGames />);
+  const onJoined = jest.fn();
+  render(<AwayGames onJoined={onJoined} />);
   fillAndJoin();
   await waitFor(() =>
     expect(window.open).toHaveBeenCalledWith(URL_OF_GAME, '_blank', 'noopener'),
@@ -91,15 +92,21 @@ it('joins, opens the game in the browser and lists it', async () => {
   expect(
     await screen.findByRole('heading', { name: 'Return as Robin' }),
   ).toBeVisible();
+  expect(onJoined).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Open the Game' }));
+  await waitFor(() => expect(window.open).toHaveBeenCalledTimes(2));
+  expect(onJoined).toHaveBeenCalledTimes(1);
   // The code works for this opening of the door only.
   expect(screen.getByLabelText('Code')).toHaveValue('');
 });
 
 it('shows the reason when the host refuses', async () => {
   refusal = 'That code is not right.';
-  render(<AwayGames />);
+  const onJoined = jest.fn();
+  render(<AwayGames onJoined={onJoined} />);
   fillAndJoin();
   expect(await screen.findByText(refusal)).toBeVisible();
+  expect(onJoined).not.toHaveBeenCalled();
   expect(window.open).not.toHaveBeenCalled();
 });
 
@@ -648,7 +655,8 @@ it('retries a mismatched approval for the chosen seat without requiring a code',
   try {
     games = [{ ...game, matchId: 'chosen', state: 'needs-code' }];
     waiting = true;
-    render(<AwayGames />);
+    const onJoined = jest.fn();
+    render(<AwayGames onJoined={onJoined} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Enter Code' }));
     fireEvent.click(screen.getByRole('button', { name: 'Ask to Join' }));
     await screen.findByTestId('away-check-word');
@@ -663,6 +671,7 @@ it('retries a mismatched approval for the chosen seat without requiring a code',
     await waitFor(() => expect(posted).toHaveLength(3));
     expect(posted[2]).toMatchObject({ action: 'ask', returnMatchId: 'chosen' });
     expect(await screen.findByText('Still a Different Game')).toBeVisible();
+    expect(onJoined).not.toHaveBeenCalled();
     expect(window.open).not.toHaveBeenCalled();
   } finally {
     jest.useRealTimers();
@@ -774,17 +783,20 @@ it('shows the check word until Allowed, then opens the game without a code', asy
   jest.useFakeTimers();
   try {
     waiting = true;
-    render(<AwayGames />);
+    const onJoined = jest.fn();
+    render(<AwayGames onJoined={onJoined} />);
     askToJoin();
     expect(await screen.findByTestId('away-check-word')).toHaveTextContent(
       'Cedar',
     );
+    expect(onJoined).not.toHaveBeenCalled();
     expect(window.open).not.toHaveBeenCalled();
     waiting = false;
     await act(async () => {
       await jest.advanceTimersByTimeAsync(3000);
     });
     expect(window.open).toHaveBeenCalledWith(URL_OF_GAME, '_blank', 'noopener');
+    expect(onJoined).toHaveBeenCalledTimes(1);
     expect(posted).toEqual([
       { action: 'ask', name: 'Robin', address: '192.168.1.20' },
       { action: 'check', requestId: 'id' },
@@ -806,13 +818,16 @@ it('shows the check word until Allowed, then opens the game without a code', asy
 
 it('opens a remembered device immediately and keeps the code option when refused', async () => {
   refusal = 'Ask the host to let you back in.';
-  render(<AwayGames />);
+  const onJoined = jest.fn();
+  render(<AwayGames onJoined={onJoined} />);
   askToJoin();
   expect(await screen.findByText(refusal)).toBeVisible();
   expect(screen.getByLabelText('Code')).toBeVisible();
+  expect(onJoined).not.toHaveBeenCalled();
   refusal = null;
   askToJoin();
   await waitFor(() => expect(window.open).toHaveBeenCalledTimes(1));
+  expect(onJoined).toHaveBeenCalledTimes(1);
 });
 
 it('collects a late approval on the first poll after two minutes', async () => {
@@ -861,7 +876,8 @@ it('sends a device password only to start approval, then stops polling on cancel
   try {
     waiting = true;
     useIdentityStore.setState({ asksPassword: true });
-    render(<AwayGames />);
+    const onJoined = jest.fn();
+    render(<AwayGames onJoined={onJoined} />);
     fireEvent.change(screen.getByLabelText('Address'), {
       target: { value: '192.168.1.20' },
     });
@@ -890,6 +906,7 @@ it('sends a device password only to start approval, then stops polling on cancel
       { action: 'check', requestId: 'id' },
     ]);
     expect(screen.getByLabelText('Device Password')).toHaveValue('');
+    expect(onJoined).not.toHaveBeenCalled();
     expect(window.open).not.toHaveBeenCalled();
   } finally {
     jest.useRealTimers();

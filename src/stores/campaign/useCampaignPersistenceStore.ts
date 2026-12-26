@@ -70,6 +70,11 @@ import {
   isSameCampaignContent,
   matchesFlushedCopy,
 } from './campaignFlushedCopy';
+import {
+  noteCampaignBlocked,
+  noteCampaignDamage,
+  useCampaignDamageStore,
+} from './campaignRepair';
 import { snapshotCampaignRoster } from './campaignRosterStore.helpers';
 import {
   putCampaignSave,
@@ -439,6 +444,10 @@ function armSaveRetry(
   autoSaveTimer = setTimeout(retry, SAVE_RETRY_WAITS_MS[step]);
 }
 
+function isCampaignBlocked(id: string | null | undefined): boolean {
+  return !!id && !!useCampaignDamageStore.getState().damaged[id];
+}
+
 function readLiveCampaign(): ICampaign | null {
   const store = getCampaignStoreForRoster();
   return store ? store.getState().campaign : null;
@@ -582,11 +591,16 @@ function rosterUnitsOf(
  * of its crews, then legacy session-keyed combat states (T1). Both are
  * ordinary edits after the load, so autosave persists them.
  */
-async function updateLoadedCampaign(): Promise<void> {
+async function updateLoadedCampaign(
+  id: string,
+  response: Response,
+): Promise<void> {
+  if (isCampaignBlocked(id)) return;
   let traded = false;
   if (!writeIfRoom(() => (traded = updateSeatTrades())) || traded)
     useCampaignPersistenceStore.getState().markDirty();
   await ensureCampaignCombatStateMigration();
+  void addMissingSharedLog(id, response);
 }
 
 /** A retained campaign keeps its own roster, even an intentionally empty one. */
@@ -833,7 +847,11 @@ async function putLiveCampaign(
   if (response.status === 409) {
     const body: unknown = await response.json();
     const blocked = readBlockedSave(body);
-    if (blocked) return { status: 'refused', refusal: blocked };
+    if (blocked) {
+      // The damage can have come since the page opened the campaign.
+      noteCampaignBlocked(envelope.campaignId);
+      return { status: 'refused', refusal: blocked };
+    }
     const { record, conflict } = readConflictBody(body);
     // Another window saved this very change first: nothing is left to choose.
     // One of the two may have dropped the unread copies already.
@@ -1047,6 +1065,7 @@ function openStoredCopy(
   const id = live?.id;
   if (
     !id ||
+    isCampaignBlocked(id) ||
     isCoopCampaign(live) ||
     !get().dirty ||
     get().baseVersion > 0 ||
@@ -1101,6 +1120,16 @@ async function runSave(
   // may be clean. The cause of an automatic save is owned by the bridge.
   if (!campaign || !campaignId) {
     return { status: 'skipped' };
+  }
+  if (isCampaignBlocked(campaignId)) {
+    // A skipped save counts as a successful local commit for legacy campaigns.
+    // Here the edit must stay pending without claiming it was committed.
+    const message = 'This campaign is read only.';
+    return {
+      status: 'error',
+      errorMessage: message,
+      refusal: { code: CAMPAIGN_BLOCKED, reason: CAMPAIGN_BLOCKED, message },
+    };
   }
   // An unadopted legacy copy must not become a server source by
   // accident. A plain create stamps a journal-native cutover marker, which
@@ -1352,6 +1381,9 @@ async function runLoad(
         (await response.json()) as SerializedCampaign,
       );
       if (!current()) return false;
+      // Publish read-only status before a pending edit can trigger a save
+      // or a conflict can offer to replace the browser's copy.
+      noteCampaignDamage(id, response);
       // Unsaved edits of this campaign that another window, or this one when
       // it opened another campaign, wrote over in browser storage.
       if (!guard && !refresh && readPendingWrite()?.campaignId !== id) {
@@ -1417,10 +1449,9 @@ async function runLoad(
           campaign: deserializeCampaignRecord(migrated),
         });
         if (!current()) return false;
-        // The row is now the token's base, so the ordinary save is owed.
+        // The local edit stays pending. Only a writable base allows a save.
         armAutoSaveTimer(set, get);
-        await updateLoadedCampaign();
-        void addMissingSharedLog(id, response);
+        await updateLoadedCampaign(id, response);
         return true;
       }
       // Task 1.3: the cache is keyed, so "is this copy the same thing?"
@@ -1515,8 +1546,7 @@ async function runLoad(
         campaign: loadedCampaign,
         keepsUnsaved: (refresh && cacheStands) || editedSinceInstall,
       });
-      if (current()) await updateLoadedCampaign();
-      void addMissingSharedLog(id, response);
+      if (current()) await updateLoadedCampaign(id, response);
       return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'load failed';
@@ -1654,7 +1684,7 @@ function fireKeepaliveFlush(campaignId: string, body: string): void {
  */
 function armAutoSaveTimer(set: PersistenceSet, get: PersistenceGet): void {
   clearAutoSaveTimer();
-  if (isPendingWriteConflict(get())) {
+  if (isPendingWriteConflict(get()) || isCampaignBlocked(get().campaignId)) {
     return;
   }
   autoSaveTimer = setTimeout(() => {
@@ -1692,7 +1722,7 @@ function flushPendingMutationsAction(
     }
     const campaign = readLiveCampaign();
     const campaignId = state.campaignId ?? campaign?.id ?? null;
-    if (!campaign || !campaignId) {
+    if (!campaign || !campaignId || isCampaignBlocked(campaignId)) {
       return;
     }
     // A co-op campaign's writer is the session, not this PUT path; a
@@ -1856,7 +1886,7 @@ function reconcileAfterDiscardFlushAction(
       return;
     }
     const live = readLiveCampaign();
-    if (isCoopCampaign(live)) {
+    if (isCoopCampaign(live) || isCampaignBlocked(live?.id)) {
       return;
     }
     if (flushed === null) {
@@ -2067,7 +2097,7 @@ function resolveConflictTakeServerAction(
 ): CampaignPersistenceStore['resolveConflictTakeServer'] {
   return async () => {
     const serverRecord = get().conflictServerRecord;
-    if (!serverRecord) {
+    if (!serverRecord || isCampaignBlocked(serverRecord.campaignId)) {
       return false;
     }
     const migrated = migrateClientRecord(serverRecord);

@@ -32,7 +32,47 @@ export interface IImportedCampaignBaseline {
   };
 }
 
+/**
+ * The origin of a repaired journal. The marker and pilot credits survive
+ * deleting its playable row. They let a second repair recognise experience
+ * already paid without touching the damaged campaign.
+ */
+export interface ICampaignRepairOrigin {
+  readonly campaignId: string;
+  readonly version: number;
+  /** Results inherited from the source, including pending ones in a backup. */
+  readonly waiting?: readonly string[];
+  /** Waiting results whose salvage is in the new journal's first snapshot. */
+  readonly salvage?: readonly string[];
+  /** Credit already paid above the starting roster, before the first recount. */
+  readonly prepaid?: Readonly<Record<string, number>>;
+  /** Inherited credit spent on training, even if a correction removes the award. */
+  readonly spent?: Readonly<Record<string, number>>;
+  /** Latest roster total after the inherited results counted, before new play. */
+  readonly earned?: Readonly<Record<string, number>>;
+}
+
+/** Consecutive campaign points occupy [from, to) in the campaign tally
+ * and start at lifetime in the shared pilot's earnings. */
+export interface ICampaignXpPayment {
+  readonly from: number;
+  readonly to: number;
+  readonly lifetime: number;
+  /** Last XP reversal on the pilot stream when these points were earned. */
+  readonly reversal?: number;
+}
+
 export interface ICampaignCutoverMarker {
+  /** Credit protected by a purchase when a battle was corrected before
+   * this campaign ever needed a repair. Only its own results can use it. */
+  readonly correctedPilotSpending?: {
+    readonly waiting: readonly string[];
+    readonly spent: Readonly<Record<string, number>>;
+  };
+  readonly pilotXpPayments?: Readonly<
+    Record<string, readonly ICampaignXpPayment[]>
+  >;
+  readonly repairOf?: ICampaignRepairOrigin;
   readonly campaignId: string;
   readonly state: CampaignAuthorityMigrationState;
   readonly projectorVersion: number;

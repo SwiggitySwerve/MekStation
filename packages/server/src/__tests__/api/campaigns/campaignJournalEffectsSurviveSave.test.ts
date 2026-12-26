@@ -25,6 +25,7 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { applyAuthoritativeStateToGuestCampaign } from '@/lib/campaign/coop/campaignMirrorProjection';
 import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 import {
   callId,
@@ -137,6 +138,57 @@ function hostFoldPut(
 
 describe('U35e journal-only campaign effects survive a whole-envelope save', () => {
   useTempCampaignDatabase('u35e-effects-');
+
+  describe.each(['HTTP', 'active co-op'])('SpendFunds through %s', (door) => {
+    it.each([
+      'version',
+      'finances',
+      'forces',
+      'identity',
+      'null force',
+      'null standing',
+    ])(
+      'refuses to change funds or append a step for invalid %s',
+      async (kind) => {
+        const id = 'r19-spend';
+        const { record } = await createJournalNative(id);
+        const wire = await seatedCaller(id);
+        const host = await openCoopHost(record);
+        const db = getSQLiteService().getDatabase();
+        const changes: Record<string, string> = {
+          version: 'schema_version=99',
+          finances: "payload=json_remove(payload,'$.body.finances')",
+          forces: "payload=json_set(payload,'$.body.forces',json('[null]'))",
+          identity: "payload=json_set(payload,'$.campaignId','another')",
+          'null force': "payload=json_set(payload,'$.body.forces[0][1]',null)",
+          'null standing':
+            "payload=json_set(payload,'$.body.factionStandings.FS',null)",
+        };
+        db.prepare('UPDATE campaigns SET ' + changes[kind] + ' WHERE id=?').run(
+          id,
+        );
+        const state = () => [
+          db.prepare('SELECT * FROM campaigns WHERE id=?').get(id),
+          eventTypes(id),
+          host.getState().balance,
+        ];
+        const before = state();
+        const intent = intentOf(id, 'intent-r19', 'SpendFunds', {
+          amount: 12345,
+          reason: 'repairs',
+        });
+        const result =
+          door === 'HTTP'
+            ? (await postCommand(id, { intent, commandId: 'cmd-r19' }, wire))
+                .status
+            : (await host.applyHostIntent(intent)).ok;
+        expect([result, ...state()]).toEqual([
+          door === 'HTTP' ? 409 : false,
+          ...before,
+        ]);
+      },
+    );
+  });
 
   it('(r1) SpendFunds through the command route survives a stale and a current whole-envelope PUT', async () => {
     const m = await routeCommandThenSaves('r1', 'u35e-spend', 'SpendFunds', {

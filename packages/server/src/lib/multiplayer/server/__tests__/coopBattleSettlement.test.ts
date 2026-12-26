@@ -552,7 +552,18 @@ describe('the game master corrects a counted battle', () => {
     jest.spyOn(logger, 'error').mockImplementation(() => undefined);
     await finish();
     const { version } = await list();
-    jest.spyOn(getPilotRepository(), 'getById').mockImplementationOnce(() => {
+    // The trial also reads the pilots. Interrupt settlement only after
+    // the corrected result is durably waiting on the campaign.
+    const repository = getPilotRepository();
+    const read = repository.getById.bind(repository);
+    const stop = jest.spyOn(repository, 'getById').mockImplementation((id) => {
+      if (
+        !record().body.pendingBattleOutcomes?.some(
+          ({ matchId }) => matchId === missionMatch,
+        )
+      )
+        return read(id);
+      stop.mockRestore();
       throw new Error('the server stopped here');
     });
     await call(
@@ -560,6 +571,9 @@ describe('the game master corrects a counted battle', () => {
       request(missionMatch, version, { winner: GameSide.Player }),
     );
     expect(record().body.processedBattleIds ?? []).toEqual([]);
+    expect(record().body.pendingBattleOutcomes).toMatchObject([
+      { matchId: missionMatch, report: { winner: GameSide.Player } },
+    ]);
 
     await settleCoopMission(
       fixture.store,
@@ -614,7 +628,11 @@ describe('the game master corrects a counted battle', () => {
         return {
           ...fought,
           matchId: meta.matchId,
-          report: { ...fought.report, winner: GameSide.Player },
+          report: {
+            ...fought.report,
+            matchId: meta.matchId,
+            winner: GameSide.Player,
+          },
           unitDeltas: fought.unitDeltas.map((delta) =>
             delta === wreck
               ? {
@@ -637,7 +655,11 @@ describe('the game master corrects a counted battle', () => {
         await reconcileCoopBattle(
           fixture.entry.host,
           deriveCoopBattleConsequences({
-            outcome: { ...outcome, matchId: SECOND },
+            outcome: {
+              ...outcome,
+              matchId: SECOND,
+              report: { ...outcome.report, matchId: SECOND },
+            },
             campaign: { id: fixture.entry.campaignId },
             playerSide: GameSide.Player,
             missionPayout: 0,

@@ -12,6 +12,7 @@ import { useId, useState } from 'react';
 import type { IUseMultiplayerSessionResult } from '@/hooks/useMultiplayerSession';
 
 import { useBattleViewport } from '@/components/common/BattleViewport';
+import { GUEST_EXIT } from '@/components/multiplayer/MatchResult';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { Button, Input, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -177,10 +178,10 @@ export function sessionErrorNotice(
  */
 export function LobbyMatchHeader({
   roomCode,
-  finishedGuest = false,
+  finishedGuest,
 }: {
   /** The home address returns guests to this board, even after the game. */
-  readonly finishedGuest?: boolean;
+  readonly finishedGuest?: 'result' | 'header';
   /** Only a local room has a code to share on this computer. */
   readonly roomCode?: string;
 }): React.ReactElement {
@@ -192,9 +193,8 @@ export function LobbyMatchHeader({
       data-testid="lobby-match-header"
       className="relative flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm"
     >
-      {finishedGuest ? (
-        <span>You can close this tab.</span>
-      ) : (
+      {finishedGuest === 'header' && <span>{GUEST_EXIT}</span>}
+      {!finishedGuest && (
         <Link
           href="/multiplayer"
           className="text-text-theme-primary hover:text-accent inline-flex min-h-11 items-center gap-1 font-medium"

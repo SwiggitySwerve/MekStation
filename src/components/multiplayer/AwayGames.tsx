@@ -123,21 +123,26 @@ async function ask<T>(body?: object, signal?: AbortSignal): Promise<T> {
 async function openGame(
   matchId: string,
   expected?: string,
+  onJoined?: () => void,
   signal?: AbortSignal,
 ): Promise<void> {
   if (expected !== undefined && expected !== matchId)
     throw new Error(DIFFERENT_GAME);
   const { url } = await ask<{ url: string }>({ matchId }, signal);
-  if (!signal?.aborted) window.open(url, '_blank', 'noopener');
+  if (signal?.aborted) return;
+  window.open(url, '_blank', 'noopener');
+  onJoined?.();
 }
 
 interface IAwayGamesProps {
+  readonly onJoined?: () => void;
   readonly onHasReturn?: (hasReturn: boolean) => void;
   readonly onJoiningChange?: (joining: boolean) => void;
   readonly secondary?: boolean;
 }
 
 export function AwayGames({
+  onJoined,
   onHasReturn,
   onJoiningChange,
   secondary,
@@ -218,6 +223,13 @@ export function AwayGames({
     }
   }
 
+  // Only a new admission moves the hub. Reopening a saved seat stays put.
+  const joinGame = useCallback(
+    (game: IAwayGame, signal?: AbortSignal) =>
+      openGame(game.matchId, typed.returnMatchId, onJoined, signal),
+    [typed.returnMatchId, onJoined],
+  );
+
   async function requestSeat(): Promise<void> {
     if (!hasIdentity)
       await ensureNoPassword('Enter your vault password first.');
@@ -231,7 +243,7 @@ export function AwayGames({
     });
     setForm({ ...typed, code: '' });
     if ('game' in result) {
-      await openGame(result.game.matchId, form.returnMatchId);
+      await joinGame(result.game);
     } else setWaiting(result);
   }
 
@@ -258,7 +270,7 @@ export function AwayGames({
           timer = setTimeout(() => void check(), CHECK_MS);
           return;
         }
-        await openGame(reply.game.matchId, typed.returnMatchId, signal);
+        await joinGame(reply.game, signal);
         if (!signal.aborted) {
           setWaiting(null);
           void refresh();
@@ -280,7 +292,7 @@ export function AwayGames({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [waiting, refresh, typed.returnMatchId]);
+  }, [waiting, refresh, joinGame]);
 
   function returnTo(game: IAwayGame): void {
     setWaiting(null);
@@ -596,7 +608,7 @@ export function AwayGames({
                 void run(async () => {
                   setPassword('');
                   const { game } = await ask<{ game: IAwayGame }>(form);
-                  await openGame(game.matchId, form.returnMatchId);
+                  await joinGame(game);
                   setForm({ address: form.address, name: form.name, code: '' });
                   setEntry(null);
                 });

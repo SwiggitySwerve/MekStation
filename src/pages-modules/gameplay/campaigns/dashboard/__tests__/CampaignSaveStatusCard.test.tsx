@@ -78,6 +78,17 @@ describe('CampaignSaveStatusCard launch resync', () => {
     resetCampaignStore();
   });
 
+  /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
+  it('keeps save evidence visible without offering a write to a read-only campaign', () => {
+    render(<CampaignSaveStatusCard readOnly />);
+    expect(screen.getByTestId('campaign-last-saved')).toBeVisible();
+    expect(screen.queryByTestId('campaign-save-now-btn')).toBeNull();
+    expect(screen.queryByTestId('campaign-launch-resync-btn')).toBeNull();
+    expect(
+      screen.getByTestId('campaign-launch-conflict'),
+    ).not.toHaveTextContent(/Resync to launch/);
+  });
+
   function answer(status: number, body: unknown): Response {
     return {
       ok: status >= 200 && status < 300,
@@ -86,8 +97,9 @@ describe('CampaignSaveStatusCard launch resync', () => {
     } as Response;
   }
 
+  const getCampaignStore = useCampaignStore;
   function liveDate(): Date | undefined {
-    return useCampaignStore().getState().campaign?.currentDate;
+    return getCampaignStore().getState().campaign?.currentDate;
   }
 
   async function clickResync(): Promise<void> {
@@ -557,6 +569,134 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     jest.restoreAllMocks();
     useCampaignPersistenceStore.getState().reset();
   });
+
+  /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
+  it('explains a read-only conflict without directing the player to replace the local copy', () => {
+    useCampaignStore().setState({ processedBattleIds: ['only-here'] });
+    render(<CampaignSaveStatusCard readOnly />);
+    const card = screen.getByTestId('campaign-save-status-card');
+    expect(card).toHaveTextContent('Changes stay local and unsent');
+    expect(card).not.toHaveTextContent('Never saved');
+    expect(card).toHaveTextContent('version 7');
+    expect(card).toHaveTextContent('version 9');
+    expect(card).toHaveTextContent(/only this browser counts/i);
+    expect(card).not.toHaveTextContent(
+      /use server version|until you choose|server.s version discards/i,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Use Server Version' }),
+    ).toBeNull();
+  });
+
+  /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
+  it('separates the confirmed server save from recovered browser edits when read only', () => {
+    const lastSavedAt = '2026-12-21T13:00:00.000Z';
+    useCampaignPersistenceStore.setState({
+      saveState: 'idle',
+      dirty: true,
+      recoveredPendingWrite: true,
+      saveConflict: null,
+      conflictServerRecord: null,
+      metadata: {
+        ...useCampaignPersistenceStore.getState().metadata,
+        version: 6,
+        lastSavedAt,
+      },
+    });
+    render(<CampaignSaveStatusCard readOnly />);
+    const card = screen.getByTestId('campaign-save-status-card');
+    expect(card).toHaveTextContent(
+      `Name in this browser · ${localCampaign.name}`,
+    );
+    expect(card).toHaveTextContent(/last session/i);
+    expect(card).toHaveTextContent('Changes stay local and unsent');
+    expect(card).toHaveTextContent(/autosave is off/i);
+    expect(card).toHaveTextContent(
+      /repair leaves out edits held only in this browser/i,
+    );
+    expect(card).toHaveTextContent(/note .*before opening the copy/i);
+    expect(card).toHaveTextContent(/no complete list of edits/i);
+    const saved = screen.getByTestId('campaign-last-saved');
+    expect(saved).toHaveTextContent(/last server save.*version 6/i);
+    expect(saved).toHaveTextContent(new Date(lastSavedAt).toLocaleString());
+    expect(saved.querySelector('time')).toHaveAttribute(
+      'datetime',
+      lastSavedAt,
+    );
+    expect(card).not.toHaveTextContent(
+      /saving now|saving automatically|recovered unsaved changes/i,
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Back to Recovery Options' }),
+    ).toHaveAttribute('href', '#campaign-repair');
+  });
+
+  it('compares versions once when the campaign dates and clocks match, ignoring stale metadata', () => {
+    useCampaignStore().setState({ campaign: server });
+    useCampaignPersistenceStore.setState({
+      metadata: {
+        ...useCampaignPersistenceStore.getState().metadata,
+        version: 88,
+        lastSavedAt: '2025-01-01T00:00:00.000Z',
+      },
+    });
+    render(<CampaignSaveStatusCard readOnly />);
+    const card = screen.getByTestId('campaign-save-status-card');
+    expect(card).toHaveTextContent('Nothing was replaced.');
+    expect(card).toHaveTextContent(
+      /repair leaves out edits held only in this browser/i,
+    );
+    expect(card).toHaveTextContent(/autosave is off/i);
+    expect(screen.queryByTestId('campaign-last-saved')).toBeNull();
+    const local = screen.getByTestId('campaign-pending-write-local');
+    const remote = screen.getByTestId('campaign-pending-write-server');
+    expect(local).toHaveTextContent(/this browser.*based on version 7/i);
+    expect(remote).toHaveTextContent(/server.*version 9.*newer/i);
+    expect(card.textContent?.split(dateText(server.currentDate))).toHaveLength(
+      2,
+    );
+    expect(
+      card.textContent?.split(new Date(server.updatedAt).toLocaleString()),
+    ).toHaveLength(2);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows the actual server name for a read-only conflict when names differ', () => {
+    useCampaignStore().setState({
+      campaign: { ...server, name: 'Renamed here' },
+    });
+    render(<CampaignSaveStatusCard readOnly />);
+    expect(
+      screen.getByTestId('campaign-pending-write-server'),
+    ).toHaveTextContent(server.name);
+    expect(screen.getByTestId('campaign-save-status-card')).toHaveTextContent(
+      'Renamed here',
+    );
+    expect(screen.getByTestId('campaign-save-status-card')).toHaveTextContent(
+      /no complete list of edits/i,
+    );
+  });
+
+  it.each([undefined, 9, 11])(
+    'does not rank a server version above a browser base of %s',
+    (localBaseVersion) => {
+      const { saveConflict } = useCampaignPersistenceStore.getState();
+      if (!saveConflict) throw new Error('Expected a pending conflict');
+      useCampaignPersistenceStore.setState({
+        saveConflict: { ...saveConflict, localBaseVersion },
+      });
+      render(<CampaignSaveStatusCard readOnly />);
+      const local = screen.getByTestId('campaign-pending-write-local');
+      const remote = screen.getByTestId('campaign-pending-write-server');
+      expect(local).toHaveTextContent(
+        `Based on version ${localBaseVersion ?? 'unknown'}`,
+      );
+      expect(local).toHaveTextContent(dateText(localCampaign.currentDate));
+      expect(remote).toHaveTextContent(dateText(server.currentDate));
+      expect(remote).not.toHaveTextContent(/higher|newer/i);
+    },
+  );
 
   it('states what the browser holds and what the server holds', () => {
     render(<CampaignSaveStatusCard />);
