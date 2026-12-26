@@ -59,6 +59,7 @@ import { useGameplayLayoutControls } from './GameplayLayout.controls';
 import {
   useFogRedactedEvents,
   withoutEnemySecrets,
+  withoutOthersRefusedMoves,
 } from './GameplayLayout.fogEvents';
 import { useGameplayLayoutHover } from './GameplayLayout.hover';
 import { useGameplayLayoutPanelState } from './GameplayLayout.layoutState';
@@ -76,6 +77,7 @@ import {
   buildGameplayTokenProjection,
   resolveFogContactMemory,
 } from './GameplayLayout.tokens';
+import { viewerSideOf } from './GameplayLayout.types';
 import { useHexAttackPick } from './HexAttackDialog';
 import {
   liveFiringWeapons,
@@ -218,17 +220,25 @@ export function GameplayLayout({
   const visibleEvents = useMemo(
     () =>
       filterEventsForMovementAnimations(
-        withoutEnemySecrets(fogEvents, session.units, playerSide),
+        withoutOthersRefusedMoves(
+          withoutEnemySecrets(fogEvents, session.units, playerSide),
+          (unitId) =>
+            units.find(({ id }) => id === unitId)?.side ===
+              viewerSideOf({ shellMode, playerSide }) && !commandedBy(unitId),
+        ),
         [...activeAnimations, ...queuedAnimations],
         session.id,
       ),
     [
       activeAnimations,
+      commandedBy,
       fogEvents,
       playerSide,
       queuedAnimations,
       session.id,
       session.units,
+      shellMode,
+      units,
     ],
   );
   const fogContactMemoryRef = useRef<GameplayFogContactMemory | null>(null);

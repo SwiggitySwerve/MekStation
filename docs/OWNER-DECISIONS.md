@@ -73,13 +73,19 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **One repair job per spot** (25 December 2026), done as far as the parts in stock allow, as in MekHQ.
 - **The promotion bonus against leaving is a campaign option** (25 December 2026), off for new campaigns. Campaigns that exist keep the bonus.
 - **The host alone may settle a co-op battle without playing it** (25 December 2026). Guests see the result.
-- **An old campaign without a shared log gets one when it is next opened** (25 December 2026), after a backup of the save.
+- **An old campaign without a shared log gets one when it is next opened** (25 December 2026), after a backup of the save. Built.
 - **While nobody hosts a shared campaign, another profile on the host's own computer may still change it** (25 December 2026). To be looked at again before play with strangers.
 - **The match server may answer "sign-in refused"** (25 December 2026), so the page stops trying and asks the player to sign in again.
 - **A home battle can be opened again while it runs** (25 December 2026). On the host's own computer the present or the first host may open it to the home network again, with a new code. The first host may take the lead back after 60 seconds, only while the present host is away. While the battle runs, only its players get in. A friend whose browser lost its sign-in stays out; letting the host confirm them would be a new way to sign in and needs its own answer.
 - **Six more aircraft loads are sold to campaigns** (25 December 2026), with MegaMek's values: the small and the large fuel-air bomb, the rocket launcher pod, the TAG pod, the air-to-air Arrow and the Light Air-to-Air Missile.
 - **"(AI)" marks the player's side's units that the computer plays on the battle map's name plates** (25 December 2026).
 - **A game master who only watches may go back in a battle with hidden information** (25 December 2026). They are warned first, everybody is told, and each side sees only what it had seen at that moment.
+- **A game master who only watches may also go back in an open battle** (25 December 2026), one without hidden information. The same for the host of a co-op mission was offered and not chosen.
+- **The enemy in campaign battles comes closer to its set strength** (25 December 2026). Its force is drawn until it has 95% of that strength, not 85%, and it may bring up to twice as many units as the player, not one and a half times. A single unit therefore meets at most two (chosen by an agent).
+- **Enemy fighters come in about one of ten contract battles** (25 December 2026) in a new campaign. A campaign that already runs stays at none until the player raises the option.
+- **Real Journey Costs becomes a campaign option** (25 December 2026), off by default.
+- **Units may ride in vehicles in campaign battles and co-op missions** (25 December 2026), once both have been played as a test. Enemy infantry that rides in its vehicles is the step after it.
+- **Two of our own loan rules stay** (25 December 2026), though MekHQ has neither: the player can default only when the company has no money for the payment, and refusing the collateral counts like a broken contract.
 
 ## Gun emplacements are for look-up only
 
@@ -90,6 +96,7 @@ Later the same day the owner also approved the 106 buildings and 32 handheld wea
 ## How screens read
 
 - **Labels use Title Case:** buttons, tabs, headings, field labels and chips. Sentences stay in sentence case.
+- **The ring of armor dots around a unit on the battle map shows only real damage** (25 December 2026). It is drawn in replays and in hosted matches without hidden information. It goes from local live battles, where it looked undamaged whatever had happened.
 
 ## Desktop app and windows
 
@@ -134,6 +141,7 @@ Answers of 22 December 2026. The result is described in [Packages](../packages/R
 - **Kept as built, though MegaMek differs.** 24 December 2026: a vehicle that fails to back over a level stays in its hex; indirect artillery is ordered in the weapon phase; Artillery Support is one Thumper with six shells, one a turn.
 - **The computer keeps playing simply.** 24 December 2026: it gives no charges, implants, clubs or strikes on buildings. Players can.
 - **Beast-mounted infantry has no Mount or Dismount.** 24 December 2026.
+- **Piloting checks are rolled after every phase, as in MegaMek.** 25 December 2026. Finished replays stay as they were.
 - **Laying charges and detonating stay hidden from the other side until they happen.** 24 December 2026.
 - **A dropped player's units go to the host.** In co-op the host takes over the units of a player who leaves; the side does not concede. 22 December 2026, answered "also yes".
 - **Replays and online matches draw mechs at their real size.** 22 December 2026, "yes".
@@ -151,6 +159,7 @@ Answers of 23 December 2026.
   - ECM between two units (line 91), 24 December 2026: Total Warfare for everything, so every hex on the line counts; Core's "only the two ends" is offered as a house rule.
   - Artillery to-hit (line 9), 24 December 2026: Total Warfare stays the standard, +4 direct and +7 past 17 hexes; Core's +4 for every shot is offered as a house rule.
   - The last lines without an answer (5, 6, 17, 18, 22, 27, 45, 46, 49, 59, 76, 81, 85, 89 and 94), 25 December 2026: Total Warfare stays the standard, and each Core rule is offered as a house rule that is off by default. Line 76 needs no switch, because a charge is ordered after all moves.
+  - A leg breached under water (line 105), 25 December 2026: Total Warfare stays the standard; Core's rule, that the leg counts as destroyed, is offered as a house rule that is off by default.
 - **Wrong equipment catalog values are corrected to match MegaMek as they are found.** First a named list, then: "Yeah fix the catalog errors as you find them". Every old and new value is reported.
 - **Quirks always apply, and can be turned off.** "Usually quirks are just a thing that will always happen all the time. [...] go ahead and build in the ability for them to be disabled if somebody really wants to".
 - **A shared game needs a game master.** "game master should probably be required, handing off combat to some kind of AI is not the best option right now but probably explore the possibilities". An automatic referee stays an idea to look into. The design is in [Shared games](SHARED-GAMES-DESIGN.md).
@@ -175,5 +184,8 @@ Answers of 25 December 2026.
 - **Unused sign-in, permission and migration helpers are removed, and so are the unused vault versions and public routes.** Their table and data stay. Built.
 - **Finished migrations may be tidied** if every old database still ends the same. Built once, for the database clean-up (#4035); the yes covered that change only.
 - **The clean-up job may delete GitHub's build caches of finished branches.** Built.
+- **Saved games live in the project's own `data` folder,** so a new build no longer deletes them. Built.
+- **Three steps may be made faster:** creating a campaign, launching a contract battle and accepting a generated opponent.
+- **Small faults come first, then the work the owner has answered.** No new searches for faults or ideas for now.
 - **The 58 old branches that were never merged stay for now.**
 - **Type-only imports in all of `src/`** (`verbatimModuleSyntax`, about 700 files) may be written by a tool at the very end, after the large files are split, when no other work is open.

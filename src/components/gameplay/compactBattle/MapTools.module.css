@@ -318,8 +318,9 @@ section.flyout[data-battle-panel] {
   }
 }
 /* Reserve both long edges for enemies and mounts on a short phone.
-   The parent buttons return to their tool column while a group is open. */
-@container battle (orientation: landscape) {
+   The parent buttons return to their tool column while a group is open.
+   From 570px on the weapon wheel clears the columns, and no button moves. */
+@container battle (orientation: landscape) and (height < 570px) {
   [data-shooting]:not([data-panel]) .lens,
   [data-shooting]:not([data-panel]) .parents {
     display: flex;

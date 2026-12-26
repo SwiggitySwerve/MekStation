@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { useNativeDialogStub } from '@/components/multiplayer/__tests__/nativeDialog.test-support';
@@ -9,7 +16,17 @@ import LibraryPage from '@/pages/units';
 useNativeDialogStub();
 
 const push = jest.fn();
-jest.mock('next/router', () => ({ useRouter: () => ({ push }) }));
+const mockRouter = {
+  pathname: '/units',
+  query: {} as Record<string, string>,
+  isReady: true,
+  push,
+  /** The address the browser keeps for this page. */
+  replace: (to: { query: Record<string, string> }) => {
+    mockRouter.query = to.query;
+  },
+};
+jest.mock('next/router', () => ({ useRouter: () => mockRouter }));
 
 /** 40 Atlases and 2 Locusts: more than one page of 36. */
 const designs = Array.from({ length: 42 }, (_, index) => ({
@@ -49,6 +66,7 @@ const folderItems: Readonly<Record<string, readonly string[]>> = {
 };
 
 beforeEach(() => {
+  mockRouter.query = {};
   listed = designs;
   unreadable = new Set();
   downloads = [];
@@ -176,6 +194,24 @@ it('keeps a selection across pages and filters and exports one file the import r
   await waitFor(() => expect(posted).toHaveLength(41));
   expect(posted).toEqual(expected);
 }, 30000);
+
+it('keeps the search when you open a design and go back', async () => {
+  const user = await openLibrary();
+  await user.type(screen.getByLabelText('Search units'), 'Locust');
+  cleanup();
+  render(
+    <ToastProvider>
+      <LibraryPage />
+    </ToastProvider>,
+  );
+  expect(
+    await screen.findByRole('checkbox', { name: 'Select Locust V40' }),
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText('Search units')).toHaveValue('Locust');
+  expect(
+    screen.queryByRole('checkbox', { name: 'Select Atlas V0' }),
+  ).toBeNull();
+});
 
 it('exports nothing when a design cannot be read, names it and can try again', async () => {
   const user = await openLibrary();

@@ -83,11 +83,13 @@ it('fights with the crew and credits each of them once', async () => {
   const roster = readSoloSource(db, access).record.body.rosterProjection!;
   const member = roster.pilots.find((p) => p.pilotId === mate)!;
   expect(member.campaignMissions).toBe(1);
-  // The match's own id rolls a wreck's casualties: the dead give up the seat.
-  const dead = member.status === CampaignPilotStatus.KIA;
-  expect(member.assignedUnitId).toBe(dead ? undefined : unitId);
-  // Aboard either way while alive: as crew, or as driver if the driver died.
-  expect(crewOf(roster.units[0]!).includes(mate)).toBe(!dead);
+  // The match's own id rolls a wreck's casualties, and the enemy may take the
+  // living prisoner or win them over: all of those give up the seat.
+  const { KIA, MIA, Deserted } = CampaignPilotStatus;
+  const gone = [KIA, MIA, Deserted].includes(member.status);
+  expect(member.assignedUnitId).toBe(gone ? undefined : unitId);
+  // Otherwise aboard: as crew, or as driver if the driver is gone.
+  expect(crewOf(roster.units[0]!).includes(mate)).toBe(!gone);
   expect(getPilotRepository().getById(mate)!.battleRecords).toHaveLength(1);
   expect(applySoloBattle(access, id)).toEqual(receipt);
   expect(getPilotRepository().getById(mate)!.battleRecords).toHaveLength(1);

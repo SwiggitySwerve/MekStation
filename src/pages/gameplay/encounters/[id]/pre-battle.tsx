@@ -565,7 +565,7 @@ export default function PreBattlePage(): React.ReactElement {
           </div>
         </Card>
 
-        <EncounterBattleRules {...rules} />
+        <EncounterBattleRules {...rules} chosen={edited.optionalRules} />
         {(pilotsMissing || (offersSkirmish && !vaultLoaded)) && (
           <PilotsNotLoadedNotice className="mb-6" />
         )}

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useStore } from 'zustand';
 
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IContract } from '@/types/campaign/Mission';
 
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
@@ -18,7 +19,12 @@ import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import { useUnfinishedBattles } from '../games/useUnfinishedBattles';
 import { battleFacts } from './missionContractDisplay';
-import { GIVES_UP_RUNNING, SettleBattleButton } from './SettleBattleButton';
+import {
+  GIVES_UP_RUNNING,
+  MAY_GIVE_UP_RUNNING,
+  SettleBattleButton,
+} from './SettleBattleButton';
+import { UncheckedBattleNotice } from './UncheckedBattleNotice';
 
 export function ContractBattleList({
   campaignId,
@@ -38,10 +44,26 @@ export function ContractBattleList({
   const [error, setError] = useState<string | null>(null);
   const [declining, setDeclining] = useState<string | null>(null);
   const battles = openBattles(contract);
-  const { battles: running } = useUnfinishedBattles({
+  const {
+    battles: running,
+    incomplete,
+    retry,
+  } = useUnfinishedBattles({
     encounterIds: battles.flatMap(({ encounterId }) => encounterId ?? []),
   });
   if (battles.length === 0) return null;
+  const startedOf = ({ encounterId }: IContractBattle) =>
+    running?.find((one) => encounterId && one.encounterId === encounterId);
+  /** It was launched once, and the check for running battles failed. */
+  const isUnchecked = (battle: IContractBattle): boolean =>
+    incomplete && !!battle.encounterId && !startedOf(battle);
+  const givesUp = (battle: IContractBattle): string | undefined =>
+    startedOf(battle)
+      ? GIVES_UP_RUNNING
+      : isUnchecked(battle)
+        ? MAY_GIVE_UP_RUNNING
+        : undefined;
+  const declined = battles.find(({ id }) => id === declining);
   const guest = campaign?.coopSession?.mode === 'guest';
   const launchHref = `/gameplay/campaigns/${encodeURIComponent(
     campaignId,
@@ -62,9 +84,8 @@ export function ContractBattleList({
           // A fought battle offers only its result, which the settle button
           // links to.
           const fought = waitingResult(battle, outcomes) !== undefined;
-          const started = running?.find(
-            ({ encounterId }) => encounterId === battle.encounterId,
-          );
+          const started = startedOf(battle);
+          const unchecked = !fought && isUnchecked(battle);
           return (
             <li
               key={battle.id}
@@ -87,9 +108,10 @@ export function ContractBattleList({
                 <SettleBattleButton
                   contract={contract}
                   battle={battle}
-                  running={started !== undefined}
+                  givesUp={givesUp(battle)}
                 />
-                {!fought && (
+                {unchecked && <UncheckedBattleNotice onRetry={retry} />}
+                {!fought && !unchecked && (
                   <Link
                     prefetch={false}
                     className={buttonClasses(
@@ -127,19 +149,10 @@ export function ContractBattleList({
           setDeclining(null);
         }}
       >
-        {running?.some(
-          ({ encounterId }) =>
-            encounterId &&
-            battles.some(
-              (battle) =>
-                battle.id === declining && battle.encounterId === encounterId,
-            ),
-        ) && `${GIVES_UP_RUNNING} `}
-        {battles.some(
-          (battle) => battle.id === declining && !refusalCounts(battle),
-        )
-          ? 'It does not count against the contract.'
-          : "It counts as a lost battle on this contract and can raise the enemy's morale at the start of the next month."}
+        {declined && givesUp(declined)}{' '}
+        {declined && !refusalCounts(declined)
+          ? 'Declining does not count against the contract.'
+          : "Declining counts as a lost battle on this contract and can raise the enemy's morale at the start of the next month."}
       </ConfirmDialog>
     </section>
   );

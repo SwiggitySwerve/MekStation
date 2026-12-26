@@ -345,7 +345,7 @@ export function BattlePanelContent({
       </div>
       <div
         hidden={!hasOrders || (movement && !holding && moveStep !== 'lock-in')}
-        className={styles.commit}
+        className={`${styles.commit} ${move.commit}`}
         ref={direct ? undefined : panels.setCommit}
       />
     </section>

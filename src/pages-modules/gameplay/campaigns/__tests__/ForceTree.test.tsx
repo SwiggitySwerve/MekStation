@@ -348,3 +348,22 @@ it.each([
   else expect(line).not.toHaveTextContent('Assigned To');
   expect(screen.queryByRole('combobox')).toBeNull();
 });
+
+it('goes on with the next unit after a move by keyboard', async () => {
+  open();
+  await addForce('Second Lance');
+  const field = (unit: string) =>
+    screen.getByLabelText(new RegExp(`^Move ${unit}\\b.* To Force$`));
+  field('Atlas').focus();
+  await move('Atlas', 'Second Lance');
+  expect(field('Marauder')).toHaveFocus();
+  // The last one of a list keeps the focus itself.
+  await move('Marauder', 'Second Lance');
+  expect(field('Marauder')).toHaveFocus();
+
+  // Whoever has gone on to something else stays there.
+  const name = screen.getByLabelText('New Force Name');
+  name.focus();
+  await move('Marauder', 'Two Forces');
+  expect(name).toHaveFocus();
+});
