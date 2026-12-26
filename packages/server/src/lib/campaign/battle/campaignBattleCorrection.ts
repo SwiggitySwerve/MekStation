@@ -30,7 +30,7 @@ import {
   canSpare,
 } from '@/lib/campaign/battle/battleCorrection';
 import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
-import { canLoadCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
+import { canLoadCampaignRecord } from '@/lib/campaign/persistence/serializeCampaign';
 import { seatState } from '@/lib/campaign/personnel/vehicleCrew';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
@@ -67,8 +67,7 @@ export function savedBody({
     hydrated.kind === 'failed' ||
     hydrated.record.authority.role !== 'source' ||
     record.schemaVersion > CURRENT_CAMPAIGN_SCHEMA_VERSION ||
-    record.campaignId !== hydrated.record.body?.id ||
-    !canLoadCampaignBody(hydrated.record.body)
+    !canLoadCampaignRecord(hydrated.record, record.campaignId)
   )
     throw new BattleCorrectionError('The save before the battle is damaged.');
   return hydrated.record.body;

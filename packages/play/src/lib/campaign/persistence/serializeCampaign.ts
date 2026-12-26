@@ -16,6 +16,7 @@ import type { IFinances } from '@/types/campaign/IFinances';
 import type { ILoan } from '@/types/campaign/Loan';
 import type {
   SerializedAmortizedLoan,
+  SerializedCampaign,
   SerializedCampaignBody,
   SerializedFinances,
   SerializedTransaction,
@@ -31,6 +32,7 @@ import {
   rehydrateContractMarket,
   rehydrateMissionMap,
 } from './missionSerialization';
+import { deserializeRosterEntry } from './rosterEntry';
 import { unpackWaitingLogs } from './waitingLogs';
 
 // Finances (nested Money + Date)
@@ -307,9 +309,55 @@ export function deserializeCampaignBody(
 /** The page loader owns the shape. Validate without reserializing and dropping unknown fields. */
 export function canLoadCampaignBody(body: SerializedCampaignBody): boolean {
   try {
+    if (
+      typeof body.id !== 'string' ||
+      !body.id ||
+      typeof body.name !== 'string' ||
+      typeof body.factionId !== 'string' ||
+      typeof body.currentDate !== 'string' ||
+      !Number.isFinite(body.finances?.balance) ||
+      !body.factionStandings ||
+      typeof body.factionStandings !== 'object' ||
+      Array.isArray(body.factionStandings)
+    )
+      return false;
     deserializeCampaignBody(body);
+    // The page restores its roster separately from the campaign itself.
+    const roster = body.rosterProjection;
+    if (roster === undefined) return true;
+    if (
+      roster.campaignId !== body.id ||
+      !Array.isArray(roster.units) ||
+      !Array.isArray(roster.pilots) ||
+      !Array.isArray(roster.missions) ||
+      roster.units.some((unit) => typeof unit?.unitId !== 'string') ||
+      roster.missions.some(
+        (mission) => !Array.isArray(mission?.deployedUnitIds),
+      )
+    )
+      return false;
+    for (const pilot of roster.pilots) {
+      if (typeof pilot?.pilotId !== 'string') return false;
+      deserializeRosterEntry(pilot);
+    }
     return true;
   } catch {
     return false;
   }
+}
+
+/** The requested key, envelope and playable body must name the same campaign.
+ * The device and save time are required by the durable row writer. */
+export function canLoadCampaignRecord(
+  record: SerializedCampaign,
+  campaignId: string,
+): boolean {
+  return (
+    record.campaignId === campaignId &&
+    record.body?.id === campaignId &&
+    typeof record.originDeviceId === 'string' &&
+    typeof record.savedAt === 'string' &&
+    Number.isSafeInteger(record.schemaVersion) &&
+    canLoadCampaignBody(record.body)
+  );
 }

@@ -2,7 +2,7 @@ import type Database from 'better-sqlite3';
 
 import type { CampaignDamage } from '@/types/campaign/CampaignRepair';
 
-import { canLoadCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
+import { canLoadCampaignRecord } from '@/lib/campaign/persistence/serializeCampaign';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { newerCampaign } from '@/services/campaignPersistence/campaignVersion';
@@ -34,7 +34,7 @@ export function checkCampaign(
   const stored = readCampaign(campaignId, db);
   if (
     stored.kind !== 'not_found' &&
-    (stored.kind !== 'ok' || !canLoadCampaignBody(stored.record.body))
+    (stored.kind !== 'ok' || !canLoadCampaignRecord(stored.record, campaignId))
   )
     return damaged({
       damage: 'record',
@@ -53,4 +53,12 @@ export function checkCampaign(
       reason: authority.reason,
     });
   return { damage: null, hasLog: authority.kind === 'journal' };
+}
+
+/** Recheck on the writer's handle after the command's asynchronous reads. */
+export function canAppendCampaignCommand(
+  db: Database.Database,
+  campaignId: string,
+): boolean {
+  return !checkCampaign(campaignId, db).damage;
 }

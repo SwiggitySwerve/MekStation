@@ -40,7 +40,7 @@ import {
   withoutCampaignHouseRules,
 } from '@/lib/campaign/persistence';
 import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
-import { canLoadCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
+import { canLoadCampaignRecord } from '@/lib/campaign/persistence/serializeCampaign';
 import { withReadableLogs } from '@/lib/campaign/persistence/waitingLogs';
 import {
   storedReplayFenceOf,
@@ -315,7 +315,7 @@ export function storeRedeemedReplica(
     if (
       record.schemaVersion > CURRENT_CAMPAIGN_SCHEMA_VERSION ||
       newerCampaign(db, record.campaignId) ||
-      !canLoadCampaignBody(record.body)
+      !canLoadCampaignRecord(record, record.campaignId)
     )
       return { kind: 'refused', reason: 'would-overwrite-source' };
     if (row) {
@@ -331,7 +331,7 @@ export function storeRedeemedReplica(
       if (
         existing.kind === 'failed' ||
         existing.record.authority.role === 'source' ||
-        !canLoadCampaignBody(existing.record.body)
+        !canLoadCampaignRecord(existing.record, record.campaignId)
       ) {
         return { kind: 'refused', reason: 'would-overwrite-source' };
       }
@@ -407,7 +407,10 @@ export function listCampaignSummaries(): ICampaignListResult {
       row.payload,
       hostInstanceId,
     );
-    if (hydrated.kind !== 'ok' || !canLoadCampaignBody(hydrated.record.body)) {
+    if (
+      hydrated.kind !== 'ok' ||
+      !canLoadCampaignRecord(hydrated.record, row.id)
+    ) {
       logger.warn(
         '[CampaignPersistence] skipping unreadable campaign row in list',
         { id: row.id },

@@ -96,6 +96,7 @@ import { shareCountedBattles } from '@/lib/campaign/battle/countedBattles';
 import { savedMoneyRefusal } from '@/lib/campaign/finances/savedMoneyRefusal';
 import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
 import { CAMPAIGN_SAVE_BODY_LIMIT } from '@/lib/campaign/persistence/campaignSaveLimit';
+import { canLoadCampaignRecord } from '@/lib/campaign/persistence/serializeCampaign';
 import { dayPilotRecordsSchema } from '@/lib/campaign/personnel/dayPilotRecords';
 import { savedRefitRefusal } from '@/lib/campaign/refit/refitPipeline';
 import { savedRefitCheck } from '@/lib/campaign/refit/savedRefitCheck';
@@ -502,6 +503,10 @@ async function handler(
           ],
         })
       ) {
+        return;
+      }
+      if (!canLoadCampaignRecord(body.envelope, id)) {
+        res.status(422).json({ error: 'The campaign cannot be read.' });
         return;
       }
       if (live !== null && verdict?.kind === 'member') {

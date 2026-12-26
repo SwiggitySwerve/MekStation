@@ -53,9 +53,10 @@ export function recordRepairRecount(
   const repair = body.battleCorrections?.findLast(
     (change) => 'repairOf' in change && !!change.repairOf,
   );
-  const again = repair?.lost.recountedBattleIds;
+  if (!repair) return;
+  const again = repair.lost.recountedBattleIds;
   if (
-    !again?.some((id) => battles.includes(id)) ||
+    !again.some((id) => battles.includes(id)) ||
     !again.every((id) => body.processedBattleIds?.includes(id))
   )
     return;
@@ -66,10 +67,21 @@ export function recordRepairRecount(
     read.marker.repairOf.earned
   )
     return;
+  const earned = earnedByPilot(body);
+  // Spent credit may include later battles the fallback lost altogether.
+  // Once the recount is complete, only its own earnings can offset future XP.
+  if (repair.lost.battleIds.length) {
+    const cap = db.prepare(
+      'UPDATE pilot_campaign_xp SET credited = ? WHERE campaign_id = ? AND pilot_id = ? AND credited > ?',
+    );
+    for (const [pilotId, amount] of Object.entries(earned)) {
+      cap.run(amount, campaignId, pilotId, amount);
+    }
+  }
   writeCampaignMigrationMarker(
     {
       ...read.marker,
-      repairOf: { ...read.marker.repairOf, earned: earnedByPilot(body) },
+      repairOf: { ...read.marker.repairOf, earned },
     },
     db,
   );
@@ -91,15 +103,18 @@ export function creditRepairPilots(
     prior && prior.kind === 'ok' ? prior.marker.repairOf?.earned : undefined;
   const credits = db
     .prepare(
-      `SELECT pilot_id AS pilotId, credited FROM pilot_campaign_xp WHERE campaign_id=?`,
+      `SELECT pilot_id AS pilotId, credited, pilots.xp
+         FROM pilot_campaign_xp JOIN pilots ON pilots.id = pilot_id
+        WHERE campaign_id = ?`,
     )
     .all(previous ?? origin.campaignId) as {
     pilotId: string;
     credited: number;
+    xp: number;
   }[];
   const roster = earnedByPilot(body);
   const debit = db.prepare(
-    'UPDATE pilots SET xp=max(0,xp-?), total_xp_earned=max(0,total_xp_earned-?) WHERE id=?',
+    'UPDATE pilots SET xp=xp-?, total_xp_earned=max(0,total_xp_earned-?) WHERE id=?',
   );
   const carry = db.prepare(
     'INSERT INTO pilot_campaign_xp (pilot_id,campaign_id,credited) VALUES (?,?,?)',
@@ -111,7 +126,7 @@ export function creditRepairPilots(
      WHERE pilots.id = ? AND json_extract(battle.value, '$.campaignId') = ?
        AND json_extract(battle.value, '$.matchId') IN (SELECT value FROM json_each(?))
      LIMIT 1`);
-  for (const { pilotId, credited } of credits) {
+  for (const { pilotId, credited, xp } of credits) {
     if (pilotHeldBySoloWorkspace(db, pilotId)) continue;
     let kept = credited;
     if (previous) {
@@ -124,9 +139,12 @@ export function creditRepairPilots(
         !lostBattle.get(pilotId, origin.campaignId, lost)
       )
         continue;
-      kept = Math.min(credited, roster[pilotId] ?? 0);
-      const gained = credited - kept;
-      if (gained) debit.run(gained, gained, pilotId);
+      // The vault keeps purchased skills. Only experience actually taken
+      // back may be paid again when a pending battle is recounted.
+      const retained = Math.min(credited, roster[pilotId] ?? 0);
+      const reclaimed = Math.min(credited - retained, xp);
+      if (reclaimed > 0) debit.run(reclaimed, reclaimed, pilotId);
+      kept = loss?.recountedBattleIds.length ? credited - reclaimed : retained;
     }
     if (Object.hasOwn(roster, pilotId)) carry.run(pilotId, body.id, kept);
   }

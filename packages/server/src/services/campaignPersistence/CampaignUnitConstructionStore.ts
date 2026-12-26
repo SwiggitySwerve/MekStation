@@ -279,6 +279,7 @@ export function repairDesigns(
   db: Database.Database,
   campaignId: string,
   designs: Readonly<Record<string, readonly unknown[]>>,
+  units: readonly AssignedDesignUnit[],
 ): {
   readonly records: readonly ICampaignUnitConstruction[];
   readonly missing: readonly string[];
@@ -296,22 +297,39 @@ export function repairDesigns(
   const expected = byUnit(designs.campaign_unit_assignment);
   const records: ICampaignUnitConstruction[] = [];
   const missing: string[] = [];
-  for (const unitId of new Set([...expected.keys(), ...rows.keys()])) {
+  // The saved roster still names its design if both evidence tables were lost.
+  const assigned = new Map(
+    units.filter((unit) => unit.unitRef).map((unit) => [unit.unitId, unit]),
+  );
+  for (const unitId of new Set([
+    ...expected.keys(),
+    ...rows.keys(),
+    ...assigned.keys(),
+  ])) {
     const row = rows.get(unitId);
+    const unit = assigned.get(unitId);
     const digest = expected.get(unitId)?.digest ?? row?.digest;
+    const matchesRoster = (record: ICampaignUnitConstruction) =>
+      !unit || matchesAssignment(record, unit);
     if (row && row.campaign_id === campaignId && row.digest === digest) {
       try {
         const record = toRecord(row);
         assertValid(record);
-        records.push(record);
-        continue;
+        if (matchesRoster(record)) {
+          records.push(record);
+          continue;
+        }
       } catch (error) {
         logger.warn('[CampaignRepair] a kept design was damaged', error);
       }
     }
     try {
       const original = readVerifiedAssignment(db, campaignId, unitId);
-      if (original && original.digest === digest) {
+      if (
+        original &&
+        matchesRoster(original.record) &&
+        (digest !== undefined ? original.digest === digest : !!unit)
+      ) {
         assertValid(original.record);
         records.push(original.record);
         continue;

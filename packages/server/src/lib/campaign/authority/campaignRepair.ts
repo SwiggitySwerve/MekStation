@@ -97,7 +97,6 @@ function goodBody(save: ICampaignBattleSave): SerializedCampaignBody | null {
     if (
       !Array.isArray(save.outcomes) ||
       !Array.isArray(save.pilots) ||
-      !save.designs ||
       !Number.isSafeInteger(save.journalRevision)
     )
       return null;
@@ -262,7 +261,12 @@ function planRepair(
     };
   }
 
-  const designs = repairDesigns(db, campaignId, save.designs);
+  const designs = repairDesigns(
+    db,
+    campaignId,
+    save.designs ?? {},
+    saved.rosterProjection?.units ?? [],
+  );
   const lost: IRepairSave['lost'] = {
     ...body.battleCorrections!.at(-1)!.lost,
     salvagePool: journalState.salvagePool,

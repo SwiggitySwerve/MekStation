@@ -19,6 +19,7 @@ import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import {
   toJournalBatch,
   type CampaignCommandCommitHook,
+  type CampaignCommandGuard,
   type ICampaignJournalEnvelope,
 } from './JournalCampaignEventStore';
 
@@ -130,6 +131,7 @@ export async function appendCampaignCombatOutcomeBatch(
     readonly expectedPostStateDigest: string;
   },
   afterCommit?: CampaignCommandCommitHook,
+  canWrite?: CampaignCommandGuard,
 ): Promise<CampaignCombatOutcomeInboxResult> {
   const batch = toJournalBatch(input);
   return journal.appendWithExtension(batch, (db, append) => {
@@ -146,6 +148,8 @@ export async function appendCampaignCombatOutcomeBatch(
       };
     }
 
+    if (canWrite && !canWrite(db, input.campaignId))
+      return { kind: 'integrity-conflict' };
     const appended = append();
     if (appended.kind !== 'committed') {
       if (appended.kind === 'revision-conflict') {

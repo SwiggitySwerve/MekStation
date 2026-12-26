@@ -40,7 +40,7 @@ import {
   maybeAdoptLegacyCampaign,
 } from '@/lib/campaign/authority/campaignLegacyAdoption';
 import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
-import { canLoadCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
+import { canLoadCampaignRecord } from '@/lib/campaign/persistence/serializeCampaign';
 import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
@@ -167,7 +167,7 @@ export default async function handler(
       });
       return;
     }
-    if (!canLoadCampaignBody(body.envelope.body)) {
+    if (!canLoadCampaignRecord(body.envelope, id)) {
       res.status(422).json({ error: 'The campaign cannot be read.' });
       return;
     }

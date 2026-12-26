@@ -42,11 +42,10 @@ import {
   sendCaughtApiError as sendCampaignError,
 } from '@/api-routes/routeHelpers';
 import { executeCampaignCommand } from '@/lib/campaign/authority/campaignCommandPipeline';
+import { checkCampaign } from '@/lib/campaign/authority/campaignHealth';
 import { expectedScopeForCampaign } from '@/lib/campaign/authority/campaignSessionScope';
-import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
-import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { isActiveCampaignSeat } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
@@ -201,13 +200,14 @@ export default async function handler(
       getSQLiteService().getDatabase(),
       () => new Date().toISOString(),
     );
-    const authority = await resolveCampaignAuthorityFromStores(
-      { readMarker: readCampaignMigrationMarker, journal: () => journal },
-      id,
-    );
+    const { damage, hasLog } = checkCampaign(id);
+    if (damage) {
+      res.status(409).json({ kind: 'blocked', reason: damage.reason });
+      return;
+    }
 
     const result = await executeCampaignCommand(
-      { journal, authority },
+      { journal, authority: { kind: hasLog ? 'journal' : 'snapshot' } },
       {
         campaignId: id,
         intent,
