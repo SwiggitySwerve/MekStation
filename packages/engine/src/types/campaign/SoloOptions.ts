@@ -15,8 +15,10 @@ export const soloOptionsSchema = z.strictObject({
   useFatigue: z.boolean(),
   /** Left out by a page from before it: stays as it is. */
   enemyVehicles: z.boolean().optional(),
+  /** The same. */
+  enemyAircraft: z.boolean().optional(),
 });
 export type ISoloOptions = Pick<
   z.infer<typeof soloOptionsSchema>,
-  'medicalSystem' | 'useFatigue' | 'enemyVehicles'
+  'medicalSystem' | 'useFatigue' | 'enemyVehicles' | 'enemyAircraft'
 >;

@@ -106,11 +106,13 @@ it('starts a new match once the contract counts the last one', async () => {
 });
 
 it.each([
-  ['standup', 0],
-  ['convoy_interdiction', 4],
+  ['standup', 50, 8, 0],
+  ['convoy_interdiction', 50, 8, 4],
+  // Four enemies and four trucks would be one more than half the map holds.
+  ['convoy_interdiction', 1000, 2, 4],
 ])(
-  'sizes the enemy of a %s to the units both players send, and adds %i trucks',
-  async (scenarioType, trucks) => {
+  'sizes the enemy of a %s at %i%% strength to the units both players send and to a map of radius %i, and adds %i trucks',
+  async (scenarioType, strengthPercent, mapRadius, trucks) => {
     fixture = await openRevisionFixture(() => ({
       host: [{ unitId: 'unit-host', unitRef: 'atlas-as7-d' }],
       guest: [{ unitId: 'unit-guest', unitRef: 'marauder-mad-3r' }],
@@ -133,7 +135,7 @@ it.each([
       enemy: 'Kurita',
       scenarioType,
       conditions: {},
-      strengthPercent: 50,
+      strengthPercent,
       offeredOn: '3025-07-04',
       dueOn: '3025-07-10',
     };
@@ -161,7 +163,10 @@ it.each([
     assert.ok(entry);
     const body = missionRequest(entry);
     const response = await post(
-      { ...body, config: { ...body.config, scenarioId: battle.id } },
+      {
+        ...body,
+        config: { ...body.config, mapRadius, scenarioId: battle.id },
+      },
       host,
     );
     assert.ok(response.status < 300, JSON.stringify(response.body));
@@ -171,6 +176,10 @@ it.each([
     ].filter(({ side }) => side === GameSide.Opponent);
     const enemies = opponents.filter(({ unitRef }) => unitRef !== CONVOY_TRUCK);
     expect(opponents).toHaveLength(enemies.length + trucks);
+    if (mapRadius === 2) {
+      expect(enemies).toHaveLength(3);
+      return;
+    }
     const year = Number(battle.offeredOn.slice(0, 4));
     const table = [fieldedUnitTable, fieldedVehicleTable].flatMap(
       (fielded) => fielded(battle.enemy, year).entries,

@@ -122,7 +122,7 @@ it('plays the same casualty battle in both storage modes, credits it once and de
   await expectSameSoloPlay(async (mode) => {
     const { access, first, session, final } = await findSoloBattle({
       needs: casualty,
-      firstSeed: 30,
+      firstSeed: 54,
       play: async (seed) => {
         const { opened, ...launched } = await launchPair(mode, seed);
         const { session } = opened;

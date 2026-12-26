@@ -12,6 +12,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { z } from 'zod';
 
 import {
+  loadAircraftForces,
   loadRatedForces,
   loadVehicleForces,
 } from '@/constants/scenario/rats/factionForces';
@@ -257,6 +258,7 @@ export default async function handler(
       loadCrewEquipment(),
       command?.kind === 'Prepare' && loadRatedForces(),
       command?.kind === 'Prepare' && loadVehicleForces(),
+      command?.kind === 'Prepare' && loadAircraftForces(),
     ]);
     if (command) {
       answer(await executeSoloRequest(access, command));
