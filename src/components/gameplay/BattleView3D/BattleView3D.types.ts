@@ -5,6 +5,7 @@ import type {
   IUnitToken,
   MapIsometricRotationStep,
 } from '@/types/gameplay';
+import type { IFogViewState } from '@/types/gameplay/FogView';
 
 import type { IMovementTrace } from '../turnSequence/movementTraceModel';
 
@@ -36,6 +37,8 @@ export interface BattleView3DBoardProps {
    * mode tints with walk / run and evasion contours. Absent draws none.
    */
   readonly movementBands?: readonly IMovementBandCell[];
+  /** What the player knows in a battle with hidden information. */
+  readonly fogView?: IFogViewState;
 }
 
 /** Props of the lazily loaded WebGL scene (the only module importing three). */

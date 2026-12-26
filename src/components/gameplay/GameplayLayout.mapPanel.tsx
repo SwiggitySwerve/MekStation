@@ -419,6 +419,7 @@ export function GameplayMapPanel({
                   hexTerrain={boardTerrain}
                   tokens={shownTokens}
                   movementBands={bands}
+                  fogView={session.currentState.fogView}
                   routeTotal={waypoints?.routeTotal}
                   traces={traces}
                   validTargetUnitIds={validTargetUnitIds}
