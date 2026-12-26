@@ -4,6 +4,7 @@ import { GameEventType, PSRTrigger } from '@/types/gameplay';
 
 import { createPSRTriggeredEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
+import { isLegLost } from './legDamage';
 import { isLegLocation } from './legLocations';
 import { canFall } from './movement/terrainPsrTriggers';
 import { lostLegModifier } from './pilotingSkillRolls/legModifiers';
@@ -14,13 +15,17 @@ interface ILegEvent {
   readonly location?: string;
   readonly locationDestroyed?: boolean;
   readonly reasonCode?: PSRTrigger;
+  /** A HarJel critical that opened its location. */
+  readonly breached?: boolean;
+  /** A breach that Edge prevented. */
+  readonly held?: boolean;
 }
 
 /**
  * The legs a unit lost this turn and has not yet fallen for, read back from
  * the end of the log. A fall, a stand-up or a check already queued for a lost
  * leg settles what came before it. A leg that is back, by a game master's
- * correction, no longer counts.
+ * correction, no longer counts. A breached leg counts where `isLegLost` says so.
  */
 function unsettledLostLegs(
   events: ICombatLog['events'],
@@ -42,12 +47,14 @@ function unsettledLostLegs(
       break;
     const lost =
       type === GameEventType.LocationDestroyed ||
-      (type === GameEventType.DamageApplied && event.locationDestroyed);
+      (type === GameEventType.DamageApplied && event.locationDestroyed) ||
+      (type === GameEventType.LocationBreached && !event.held) ||
+      (type === GameEventType.CriticalHitResolved && event.breached);
     if (
       lost &&
       event.location !== undefined &&
       isLegLocation(event.location, unit) &&
-      unit.destroyedLocations.includes(event.location)
+      isLegLost(unit, event.location)
     )
       legs.add(event.location);
   }
@@ -57,7 +64,9 @@ function unsettledLostLegs(
 /**
  * The check a unit owes for a leg it lost: a standing 'Mech fails it without a
  * roll, however the leg went (MegaMek 48fcb2f64 Mek.destroyLocation,
- * Mek.java:6279-6284).
+ * Mek.java:6279-6284). So does one whose leg is breached under the Core house
+ * rule; that leg adds nothing beyond a lost leg's own modifier
+ * (TWGameManager.breachLocation, TWGameManager.java:23897-23902).
  */
 export function lostLegPSR(
   events: ICombatLog['events'],
@@ -67,11 +76,12 @@ export function lostLegPSR(
   if (unit.destroyed || unit.hasEjected || !canFall(unit)) return undefined;
   const legs = unsettledLostLegs(events, turn, unit);
   if (legs.size === 0) return undefined;
+  const off = [...legs].filter((leg) => unit.destroyedLocations.includes(leg));
   return {
     entityId: unit.id,
-    reason: 'Leg destroyed',
+    reason: off.length > 0 ? 'Leg destroyed' : 'Leg breached',
     reasonCode: PSRTrigger.LegDestroyed,
-    additionalModifier: lostLegModifier(unit, legs.size),
+    additionalModifier: lostLegModifier(unit, off.length),
     triggerSource: PSRTrigger.LegDestroyed,
     automaticFailure: true,
   };

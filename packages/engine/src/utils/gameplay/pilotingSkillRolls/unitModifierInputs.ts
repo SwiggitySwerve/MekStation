@@ -6,6 +6,7 @@ import type { IPSRResolutionOptions } from './modifierResolution';
 
 import { pilotingFatigueModifier } from '../crewFatigue';
 import { pilotSeatModifier } from '../crewSeats';
+import { lostLocations } from '../legDamage';
 import {
   isQuadVee,
   lostQuadVeeDrives,
@@ -100,7 +101,7 @@ export function buildPsrUnitModifierInputs(
     ...(converting ? { convertingNow: true } : {}),
     ...(groundModifier ? { groundModifier } : {}),
     isTripodMek: state.isTripod ?? unit?.isTripod,
-    destroyedLocations: state.destroyedLocations,
+    destroyedLocations: lostLocations(state),
     pilotConscious: state.pilotConscious,
     gyroType: state.gyroType ?? unit?.gyroType,
     unitType: state.unitType ?? unit?.unitType,

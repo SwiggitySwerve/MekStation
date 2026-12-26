@@ -259,7 +259,8 @@ export interface IAIUnitState {
   readonly isTripod?: boolean;
 
   /**
-   * Destroyed location names copied from `IUnitGameState.destroyedLocations`
+   * The unit's destroyed locations and the legs that count as lost
+   * (`lostLocations`),
    * so `groundTurnRulesForUnit` evaluates actual tripod leg integrity
    * (`Mek.atLeastOneBadLeg`, MegaMek `48fcb2f64` `Mek.java:1397-1404`).
    * Optional; omitted = no destroyed locations.

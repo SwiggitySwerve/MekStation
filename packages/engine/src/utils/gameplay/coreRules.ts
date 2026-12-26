@@ -11,6 +11,7 @@ export const CORE_ARTILLERY = 'core_artillery';
 export const CORE_STANDING_UP = 'core_standing_up';
 export const CORE_LEG_ROLLS = 'core_leg_rolls';
 export const CORE_LEGLESS_IMMOBILE = 'core_legless_immobile';
+export const CORE_BREACHED_LEG = 'core_breached_leg';
 export const CORE_STRIKE_PRONE = 'core_strike_prone';
 export const CORE_LARGE_IN_MELEE = 'core_large_in_melee';
 export const CORE_SHIELD_BLOWS = 'core_shield_blows';
@@ -70,6 +71,13 @@ export function usesCoreLeglessImmobile(
   optionalRules: readonly string[] | undefined,
 ): boolean {
   return optionalRules?.includes(CORE_LEGLESS_IMMOBILE) ?? false;
+}
+
+/** Whether a leg with a hole in it, where air matters, counts as lost. */
+export function usesCoreBreachedLeg(
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return optionalRules?.includes(CORE_BREACHED_LEG) ?? false;
 }
 
 /** Whether a hand weapon reaches a prone 'Mech on the attacker's own level. */

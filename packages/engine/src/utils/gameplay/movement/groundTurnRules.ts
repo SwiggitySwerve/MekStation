@@ -2,6 +2,7 @@ import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
 
 import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 
+import { isLegLost } from '../legDamage';
 import { legLocations } from '../legLocations';
 import { infantryWalkMP } from './costContext';
 
@@ -100,12 +101,14 @@ export function groundTurnOptionsKey(options?: IGroundTurnOptions): string {
  *   unit state carries no infantry/BA `unitType`, so the capability is the
  *   identity real units carry.
  * - Tripod bad leg: MegaMek `Mek.atLeastOneBadLeg` (`Mek.java:1397-1403`) is a
- *   destroyed leg location; a breached leg counts only under an underwater
- *   option MekStation does not represent. Same test as the tripod PSR bonus
+ *   lost leg (`isLegLost`). Same test as the tripod PSR bonus
  *   (`pilotingSkillRolls/modifierResolution.ts` `appendTripodBonus`).
  */
 export function groundTurnRulesForUnit(
-  unit: Pick<IUnitGameState, 'isTripod' | 'destroyedLocations'>,
+  unit: Pick<
+    IUnitGameState,
+    'componentDamage' | 'coreBreachedLeg' | 'destroyedLocations' | 'isTripod'
+  >,
   capability: IMovementCapability | null | undefined,
 ): IGroundTurnRules {
   return {
@@ -113,7 +116,7 @@ export function groundTurnRulesForUnit(
     turnsAreFree: capability?.turnsAreFree === true,
     onlyFirstOfConsecutiveTurnsCosts:
       unit.isTripod === true &&
-      !legLocations(unit).some((leg) => unit.destroyedLocations.includes(leg)),
+      !legLocations(unit).some((leg) => isLegLost(unit, leg)),
     // Only a ProtoMech has its legs in one location.
     ...(unit.destroyedLocations.includes(ProtoLocation.LEGS) && {
       firstTurnIsFree: true,

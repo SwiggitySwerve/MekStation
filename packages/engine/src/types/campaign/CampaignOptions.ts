@@ -297,6 +297,7 @@ export interface ICampaignOptions
   readonly coreStandingUp?: boolean;
   readonly coreLegRolls?: boolean;
   readonly coreLeglessImmobile?: boolean;
+  readonly coreBreachedLeg?: boolean;
   readonly coreStrikeProne?: boolean;
   readonly coreLargeInMelee?: boolean;
   readonly coreShieldBlows?: boolean;
