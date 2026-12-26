@@ -16,6 +16,7 @@ import type {
 } from '@/types/vault';
 
 import { BUILD_VERSION } from '@/constants/appVersion';
+import { rejectMissingPassword } from '@/lib/api/passwordNeeded';
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import {
   API_KDF_RATE_LIMIT,
@@ -26,6 +27,7 @@ import {
 } from '@/lib/api/security';
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
 import {
+  isOpenKey,
   unlockIdentity,
   signMessage,
   getPublicIdentity,
@@ -69,7 +71,10 @@ export default async function handler(
     const { password, contentType, items, description, tags } = body;
 
     // Validate required fields
-    if (!password || typeof password !== 'string') {
+    if (
+      password !== undefined &&
+      (typeof password !== 'string' || password === '')
+    ) {
       return res.status(400).json({ error: 'Password is required' });
     }
 
@@ -99,9 +104,13 @@ export default async function handler(
     // Get active identity
     const repository = getIdentityRepository();
     const stored = await repository.getActive();
+    if (rejectMissingPassword(req, res, stored)) return;
 
     if (!stored) {
       return res.status(404).json({ error: 'No identity found' });
+    }
+    if (password === undefined && !isOpenKey(stored.encryptedPrivateKey)) {
+      return res.status(400).json({ error: 'Password is required' });
     }
 
     // Unlock identity to get private key for signing

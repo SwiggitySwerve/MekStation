@@ -32,7 +32,10 @@ import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
 import { commitGmCombatRewind } from '@/lib/multiplayer/client/commitGmCombatRewind';
 import { previewGmCombatRewind } from '@/lib/multiplayer/client/previewGmCombatRewind';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
+import { storeMultiplayerToken } from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
+import { protectIdentity } from '@/stores/__tests__/identity.test-helpers';
+import { useIdentityStore } from '@/stores/useIdentityStore';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import {
   decodeTokenFromWire,
@@ -240,6 +243,17 @@ function baseSession(status: 'lobby' | 'active'): IUseMultiplayerSessionResult {
   };
 }
 
+function rememberSignIn(): void {
+  const wire = wireToken();
+  const token = decodeTokenFromWire(wire);
+  if (!token) throw new Error('Invalid test token');
+  storeMultiplayerToken(
+    'ROOM01',
+    { wireToken: wire, token, displayName: 'Host' },
+    'match-1',
+  );
+}
+
 function mockFetch(headStatus = 200): void {
   global.fetch = jest.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
@@ -314,6 +328,11 @@ async function openBattleMenu(): Promise<HTMLElement> {
 // Tests
 // =============================================================================
 
+// The player of these tests chose to have a password, unless one says not.
+beforeEach(() => {
+  protectIdentity();
+});
+
 describe('Multiplayer lobby page — surface swap on status', () => {
   beforeEach(() => {
     mockCapabilityInputs.length = 0;
@@ -335,33 +354,163 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     ).toBeInTheDocument();
   });
 
-  it.each([true, false])(
-    'says how seats fill only while one is open (open: %s)',
-    async (open) => {
-      const session = baseSession('lobby');
-      const lobby = lobbyState('lobby');
-      mockSession = {
-        ...session,
-        lobbyState: {
-          ...lobby,
-          seats: lobby.seats.map((seat) =>
-            open && seat.slotId === 'bravo-1'
-              ? { ...seat, occupant: null, ready: false }
-              : seat,
-          ),
-        },
-      };
-      render(<LobbyPage />);
-      await unlockVault();
+  it('keeps the room code away from the invitation for friends at home', async () => {
+    window.sessionStorage.clear();
+    mockSession = { ...baseSession('lobby'), status: 'ready' };
+    mockFetch();
+    render(<LobbyPage />);
+    await unlockVault();
 
-      await screen.findByTestId('match-setup');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Lobby Actions' }),
+    );
+    expect(screen.queryByTestId('room-code')).toBeNull();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Room Code' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('room-code')).toHaveTextContent('ROOM01');
+    expect(dialog).toHaveTextContent(
+      'It works only on this computer. A friend on another device joins with the code under Home Network.',
+    );
+  });
+
+  describe('without a password', () => {
+    beforeEach(() => {
+      window.sessionStorage.clear();
+      useIdentityStore.setState(useIdentityStore.getInitialState(), true);
+      mockFetch();
+      const others = global.fetch;
+      global.fetch = jest.fn(async (...request: Parameters<typeof fetch>) =>
+        request[0] === '/api/vault/identity'
+          ? ({
+              ok: true,
+              status: 200,
+              json: async () => ({
+                hasIdentity: true,
+                publicIdentity: { displayName: 'Host' },
+                hasPassword: false,
+              }),
+            } as Response)
+          : others(...request),
+      ) as unknown as typeof fetch;
+    });
+    const mints = () =>
+      jest
+        .mocked(global.fetch)
+        .mock.calls.filter(([url]) => String(url).includes('/auth/token'))
+        .length;
+
+    it('retries a failed identity read without assuming a password', async () => {
+      mockSession = { ...baseSession('lobby'), status: 'ready' };
+      const real = global.fetch;
+      global.fetch = jest.fn(async (...args: Parameters<typeof fetch>) => {
+        if (args[0] === '/api/vault/identity') throw new Error('offline');
+        return real(...args);
+      }) as typeof fetch;
+      render(<LobbyPage />);
+      const message =
+        'Your identity could not be read. Check that MekStation is running.';
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(message);
+      const retry = screen.getByRole('button', { name: 'Try Again' });
+      expect(alert.compareDocumentPosition(retry)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      expect(retry).toHaveAccessibleDescription(message);
+      expect(screen.queryByLabelText('Vault Password')).toBeNull();
       expect(
-        screen.queryAllByText(
-          'Friends join with this code and get an open seat. The host can fill seats with AI.',
-        ),
-      ).toHaveLength(open ? 1 : 0);
-    },
-  );
+        screen.queryByRole('button', { name: 'Connect to Lobby' }),
+      ).toBeNull();
+      expect(screen.getByText('Preview')).toBeVisible();
+      await act(async () => fireEvent.click(retry));
+      expect(screen.getByRole('alert')).toHaveTextContent(message);
+      expect(mints()).toBe(0);
+      global.fetch = real;
+      fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+      await screen.findByTestId('match-setup');
+      expect(mints()).toBe(1);
+    });
+    it('can retry after a restored sign-in is refused before the password setting is known', async () => {
+      rememberSignIn();
+      mockSession = { ...baseSession('lobby'), status: 'ready' };
+      const page = render(<LobbyPage />);
+      await screen.findByTestId('match-setup');
+      mockSession = {
+        ...baseSession('lobby'),
+        status: 'closed',
+        closedInfo: { code: 'SIGN_IN_REFUSED', reason: 'refused' },
+      };
+      page.rerender(<LobbyPage />);
+      await screen.findByText(/The server did not accept your sign-in/);
+      expect(
+        screen.getByRole('button', { name: 'Connect to Lobby' }),
+      ).toBeEnabled();
+      expect(mints()).toBe(0);
+      mockSession = { ...baseSession('lobby'), status: 'ready' };
+      fireEvent.click(screen.getByRole('button', { name: 'Connect to Lobby' }));
+      await screen.findByTestId('match-setup');
+      expect(mints()).toBe(1);
+    });
+
+    it('sends home guests back through the door without a vault prompt', async () => {
+      document.cookie = 'mekstation_door=1; Path=/';
+      try {
+        render(<LobbyPage />);
+        expect(
+          await screen.findByRole('button', { name: 'Back to the Game' }),
+        ).toBeEnabled();
+        expect(screen.queryByLabelText('Vault Password')).toBeNull();
+        expect(
+          jest.mocked(global.fetch).mock.calls.map(([url]) => url),
+        ).not.toContain('/api/vault/identity');
+      } finally {
+        document.cookie = 'mekstation_door=; Max-Age=0; Path=/';
+      }
+    });
+    it('opens the lobby by itself', async () => {
+      mockSession = { ...baseSession('lobby'), status: 'ready' };
+      render(<LobbyPage />);
+      expect(screen.queryByRole('button')).toBeNull();
+      await screen.findByTestId('match-setup');
+      expect(mints()).toBe(1);
+    });
+
+    it('signs in again by itself when the sign-in has expired', async () => {
+      mockSession = { ...baseSession('lobby'), status: 'ready' };
+      const page = render(<LobbyPage />);
+      await screen.findByTestId('match-setup');
+      const closed = {
+        ...baseSession('lobby'),
+        status: 'closed' as const,
+        closedInfo: { code: 'SIGN_IN_EXPIRED', reason: 'expired' },
+      };
+      mockSession = closed;
+      page.rerender(<LobbyPage />);
+      await waitFor(() => expect(mints()).toBe(2));
+      expect(screen.queryByLabelText('Vault Password')).toBeNull();
+    });
+
+    it('waits for the player when the server refused the sign-in', async () => {
+      mockSession = { ...baseSession('lobby'), status: 'ready' };
+      const page = render(<LobbyPage />);
+      await screen.findByTestId('match-setup');
+      mockSession = {
+        ...baseSession('lobby'),
+        status: 'closed',
+        closedInfo: { code: 'SIGN_IN_REFUSED', reason: 'refused' },
+      };
+      page.rerender(<LobbyPage />);
+      expect(
+        await screen.findByText(/The server did not accept your sign-in/),
+      ).toBeVisible();
+      expect(screen.queryByLabelText('Vault Password')).toBeNull();
+      expect(mints()).toBe(1);
+
+      mockSession = { ...baseSession('lobby'), status: 'ready' };
+      fireEvent.click(screen.getByRole('button', { name: 'Connect to Lobby' }));
+      await screen.findByTestId('match-setup');
+      expect(mints()).toBe(2);
+    });
+  });
 
   it('asks a player who signed in on the Multiplayer page for no password', async () => {
     window.sessionStorage.clear();
@@ -393,29 +542,36 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     ['', true],
     ['mekstation_door=1', false],
   ])('tells a newcomer that the lobby is full: %s', async (cookie, watch) => {
-    jest.spyOn(document, 'cookie', 'get').mockReturnValue(cookie);
-    mockReload.mockClear();
-    mockSession = {
-      ...baseSession('lobby'),
-      status: 'closed',
-      lobbyState: null,
-      closedInfo: {
-        code: 'AUTH_REJECTED',
-        reason: 'not an active member of this match',
-      },
-    };
-    render(<LobbyPage />);
-    await unlockVault();
+    const door = jest.spyOn(document, 'cookie', 'get').mockReturnValue(cookie);
+    try {
+      window.sessionStorage.clear();
+      mockFetch();
+      if (cookie) rememberSignIn();
+      mockReload.mockClear();
+      mockSession = {
+        ...baseSession('lobby'),
+        status: 'closed',
+        lobbyState: null,
+        closedInfo: {
+          code: 'AUTH_REJECTED',
+          reason: 'not an active member of this match',
+        },
+      };
+      render(<LobbyPage />);
+      if (!cookie) await unlockVault();
 
-    const full = await screen.findByTestId('multiplayer-lobby-full');
-    expect(full).toHaveTextContent('Every seat is taken. Ask the host');
-    expect(full).not.toHaveTextContent('no longer');
-    // A friend from the home network has no Multiplayer page to go to.
-    expect(/you can watch it/.test(full.textContent ?? '')).toBe(watch);
-    expect(screen.queryByText('Joining lobby...')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
-    expect(mockReload).toHaveBeenCalledTimes(1);
-    jest.restoreAllMocks();
+      const full = await screen.findByTestId('multiplayer-lobby-full');
+      expect(full).toHaveTextContent('Every seat is taken. Ask the host');
+      expect(full).not.toHaveTextContent('no longer');
+      // A friend from the home network has no Multiplayer page to go to.
+      expect(/you can watch it/.test(full.textContent ?? '')).toBe(watch);
+      expect(screen.queryByText('Joining lobby...')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+      expect(mockReload).toHaveBeenCalledTimes(1);
+    } finally {
+      door.mockRestore();
+      window.sessionStorage.clear();
+    }
   });
 
   it.each([

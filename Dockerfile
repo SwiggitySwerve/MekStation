@@ -48,6 +48,8 @@ ENV HOSTNAME="0.0.0.0"
 # supported: the same-host guard trusts a loopback Host header and the local
 # API has no network authentication. Inside the container the server listens
 # on 0.0.0.0, so containers sharing its Docker network can also reach it.
+# Playing and sharing therefore need a password here, unlike on the desktop:
+# see docker-compose.yml.
 ENV MEKSTATION_CONTAINER_LISTEN=all-interfaces
 
 # Saved replays go in the volume with the databases, in
