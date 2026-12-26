@@ -61,3 +61,12 @@ it('hints only at content that can still scroll below an open host invitation', 
   expect(cue).toContain('right: 52px;');
   expect(battle).toMatch(/\.body::after\s*\{[^}]*pointer-events: none;/);
 });
+
+it('docks only the host’s taller finished details alongside the phone map', () => {
+  const battle = read(
+    'src/components/gameplay/compactBattle/CompactBattle.module.css',
+  );
+  expect(battle).toContain(
+    ".battle:is(:not([data-finished]), :has([data-viewer-role='host-gm']))",
+  );
+});
