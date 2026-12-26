@@ -2,7 +2,10 @@ import { buttonClasses, Notice } from '@/components/ui';
 import { homeEntry } from '@/lib/multiplayer/homeDoorStatus';
 
 /** A full request to the door, outside Next, for the code form or current game. */
-export const HOME_DOOR_ENTRY = '/';
+export function navigateHomeEntry(href: string, mode?: 'replace'): void {
+  if (mode === 'replace') window.location.replace(href);
+  else window.location.assign(href);
+}
 
 const titles = {
   waiting: 'Waiting for the Host',

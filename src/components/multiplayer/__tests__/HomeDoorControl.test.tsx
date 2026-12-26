@@ -11,6 +11,7 @@ import { HOME_DOOR_LINGER_MINUTES } from '@/lib/multiplayer/homeDoorStatus';
 
 import { HomeDoorControl } from '../HomeDoorControl';
 import { HomeNetworkSelect } from '../HomeNetworkSelect';
+import { MatchPauseOverlay } from '../NetworkedGameSurface.overlays';
 
 const addresses = [
   { name: 'eno1', address: '192.168.1.20' },
@@ -384,6 +385,40 @@ describe('while the board waits for a friend', () => {
   const waiting = () =>
     control({ status: 'active', friendAway: true, waiting: true });
 
+  it('offers closed network recovery first and keeps open network help below the wait', async () => {
+    current = { addresses: [addresses[0]], status: { open: false } };
+    render(
+      <MatchPauseOverlay
+        info={{
+          pendingSlots: ['Bravo'],
+          reason: 'peer-pending',
+          graceRemainingMs: 0,
+          pendingExpiresAtMs: null,
+        }}
+        rejoin={waiting()}
+      >
+        <button>Concede</button>
+      </MatchPauseOverlay>,
+    );
+    const start = await screen.findByRole('button', {
+      name: 'Let Friends Back In',
+    });
+    const wait = screen.getByText(/Waiting for/);
+    expect(start).toHaveClass('bg-accent');
+    expect(start).toAppearBefore(screen.getByText('Network Help'));
+    expect(start).toAppearBefore(wait);
+    expect(start).toAppearBefore(
+      screen.getByRole('button', { name: 'Concede' }),
+    );
+    fireEvent.click(start);
+    const sharing = await screen.findByText('Invitation for Other Devices');
+    expect(wait).toAppearBefore(sharing);
+    expect(
+      screen.getByRole('button', { name: 'Turn Off Network' }),
+    ).not.toHaveClass('bg-accent');
+    expect(screen.getAllByTestId('home-door-control')).toHaveLength(1);
+  });
+
   it('keeps the shared network and new code instructions with the selected address', async () => {
     render(waiting());
     await screen.findByRole('heading', { name: 'Help Friends Rejoin' });
@@ -401,7 +436,7 @@ describe('while the board waits for a friend', () => {
       target: { value: addresses[1]!.address },
     });
     expect(start).toBeEnabled();
-    expect(start).not.toHaveClass('bg-accent');
+    expect(start).toHaveClass('bg-accent');
     expect(start).toHaveAccessibleDescription(/friends.*network.*new code/i);
     const help = screen.getByText('Network Help');
     const instructions = screen.getByText(

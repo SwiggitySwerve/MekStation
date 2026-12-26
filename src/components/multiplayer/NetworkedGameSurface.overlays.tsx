@@ -37,6 +37,8 @@ import {
   type UnitOwners,
 } from '@/lib/multiplayer/unitCommand';
 
+import { PauseRecoveryHost } from './NetworkedMenuOutlet';
+
 // =============================================================================
 // Loading state
 // =============================================================================
@@ -215,6 +217,7 @@ export function MatchPauseOverlay({
   children,
 }: IMatchPauseOverlayProps): React.ReactElement {
   const seconds = useGraceCountdown(info);
+  const [recovery, setRecovery] = useState<HTMLDivElement | null>(null);
   const notice = useRef<HTMLDivElement>(null);
   // The viewport and all its previous focus targets are inert during a pause.
   useEffect(() => {
@@ -253,6 +256,7 @@ export function MatchPauseOverlay({
       className="bg-surface-deep/80 absolute inset-0 z-20 flex flex-col items-center justify-center-safe overflow-y-auto p-3 text-center [overflow-wrap:anywhere] backdrop-blur-sm focus-visible:outline-none [&:focus-visible>h2]:outline-2 [&:focus-visible>h2]:outline-offset-4 [&>*]:shrink-0"
     >
       <h2 className="text-xl font-semibold text-amber-200">Match Paused</h2>
+      {rejoin && <div className="contents" ref={setRecovery} />}
       {info.reason !== 'peer-pending' && (
         <p
           data-testid="match-pause-reason"
@@ -294,7 +298,9 @@ export function MatchPauseOverlay({
           There is no time limit, and nobody loses for being away.
         </p>
       )}
-      {rejoin}
+      <PauseRecoveryHost.Provider value={recovery}>
+        {rejoin}
+      </PauseRecoveryHost.Provider>
       {footer}
     </div>
   );
