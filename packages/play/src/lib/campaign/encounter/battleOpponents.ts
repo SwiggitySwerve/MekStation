@@ -8,6 +8,7 @@ import { largestEnemy } from '@/lib/campaign/coop/missionPlaces';
 import { factionName } from '@/lib/campaign/factionName';
 import {
   fieldedAircraftTable,
+  lowestBattleValue,
   fieldedUnitTable,
   fieldedVehicleTable,
   type IUnitTable,
@@ -175,10 +176,10 @@ export function selectBattleOpponents({
     return best.length
       ? best
       : [
-          [
+          lowestBattleValue([
             ...mechs.entries,
             ...able(fieldedUnitTable('', year, equipment)).entries,
-          ].reduce((a, b) => (b.bv < a.bv ? b : a)),
+          ]),
         ];
   }
 

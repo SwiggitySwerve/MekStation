@@ -11,12 +11,15 @@
  * Needs the star map (loadStarMap).
  */
 import type { IRATEntry } from '@/constants/scenario/rats/ratTypes';
-import type { IUnitTable } from '@/lib/campaign/factionUnitTables';
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
 import { selectUnitFromRAT } from '@/constants/scenario/rats';
 import { enemyTraits } from '@/lib/campaign/contracts/enemySkill';
+import {
+  lowestBattleValue,
+  type IUnitTable,
+} from '@/lib/campaign/factionUnitTables';
 import { factionCodesOf } from '@/lib/starmap/factionNames';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { ENEMY_AIR_SUPPORT } from '@/utils/gameplay/aerospace/airSupportId';
@@ -89,6 +92,6 @@ export function drawAirSupport({
     left -= fighter.bv;
   }
   if (fighters.length === 0 && size > 0 && table.entries.length > 0)
-    return [table.entries.reduce((a, b) => (b.bv < a.bv ? b : a))];
+    return [lowestBattleValue(table.entries)];
   return fighters;
 }
