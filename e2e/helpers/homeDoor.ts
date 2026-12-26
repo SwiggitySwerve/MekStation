@@ -72,7 +72,8 @@ export async function openDoor(
   const open = door.getByRole('button', {
     name: /^Let (a Friend Join|Friends Back In)$/,
   });
-  const folded = door.locator('details:not([open]) > summary');
+  // A paused host can reopen directly beside a separate help disclosure.
+  const folded = door.locator('details:not([open]):has(button) > summary');
   await expect(open.or(folded)).toBeVisible({ timeout: 20_000 });
   if (await folded.isVisible()) await folded.click();
   await expect(open).toBeVisible();
