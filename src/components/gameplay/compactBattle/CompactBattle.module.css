@@ -1458,6 +1458,12 @@ section.panel[data-battle-panel='orders'] {
   .battle[data-panel='menu'] .status {
     visibility: visible;
   }
+  /* Floating Details must clear both the Forces and ally-cycle rows. */
+  .battle[data-finished]
+    > .panel[data-battle-panel='details']:has(
+      [data-viewer-role='guest-player'],
+      [data-viewer-role='host-gm']
+    ),
   .panel[data-battle-panel='team'],
   .panel[data-battle-panel='orders']:not(.roundTools) {
     --panel-bottom: calc(
@@ -1788,6 +1794,18 @@ section.panel[data-battle-panel='roster'] {
   }
   .battle[data-finished] .panel [data-weapon-headings] {
     letter-spacing: 0.04em;
+  }
+}
+/* Fit finished Details between the camera buttons and the centred result. */
+@container battle (orientation: landscape) and (width >= 48rem) and (height < 540px) {
+  .battle[data-finished]
+    > .panel[data-battle-panel='details']:has(
+      [data-viewer-role='guest-player'],
+      [data-viewer-role='host-gm']
+    ) {
+    --details-left: calc(var(--panel-left) + 44px + var(--edge));
+    left: var(--details-left);
+    width: min(21rem, 50cqw - var(--details-left) - 6.25rem);
   }
 }
 /* On a short board four turns and both morale meters would land on the

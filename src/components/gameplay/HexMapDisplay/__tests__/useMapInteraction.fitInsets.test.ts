@@ -215,19 +215,45 @@ it('reserves a finished phone Details sheet only where it covers the field', () 
   expect(measureFitInsets(map, { ...portrait, height: 615 })).toEqual([card]);
   expect(measureFitInsets(map, { ...portrait, width: 900 })).toEqual([]);
   const strip = panel.querySelector('div')!;
-  for (const role of ['host-gm', 'spectator']) {
-    strip.dataset.viewerRole = role;
-    expect(measureFitInsets(map, portrait)).toEqual([card]);
-    // A dock shortens the map and moves the rotation buttons up. Refresh
-    // the controls in that smaller viewport without subtracting the dock twice.
-    expect(measureFitFrame(map, { ...portrait, height: 615 })).toEqual({
-      insets: [card],
-      refitDetails: role === 'host-gm',
-    });
-  }
+  strip.dataset.viewerRole = 'spectator';
+  expect(measureFitFrame(map, portrait)).toEqual({
+    insets: [card],
+    refitDetails: false,
+  });
+  // A dock shortens the map and moves the rotation buttons up. Refresh
+  // the controls in that smaller viewport without subtracting the dock twice.
+  strip.dataset.viewerRole = 'host-gm';
+  expect(measureFitFrame(map, { ...portrait, height: 615 })).toEqual({
+    insets: [card],
+    refitDetails: true,
+  });
   strip.dataset.viewerRole = 'guest-player';
   battle.dataset.panel = 'menu';
   expect(measureFitInsets(map, portrait)).toEqual([]);
+});
+
+it.each([
+  [390, 598],
+  [390, 599],
+  [480, 775],
+  [540, 775],
+])('fits a floating host sheet inside a %i × %i field', (width, height) => {
+  const battle = document.createElement('div');
+  battle.dataset.battleRoot = 'compact';
+  battle.dataset.finished = 'true';
+  battle.dataset.panel = 'details';
+  battle.innerHTML =
+    '<div id="map"></div><section data-battle-panel="details"><div data-viewer-role="host-gm"></div></section>';
+  const map = battle.querySelector('#map')!;
+  const panel = battle.querySelector('section')!;
+  const viewport = { left: 0, top: 69, width, height };
+  const y = height - 104 - 235.6875;
+  panel.getBoundingClientRect = () =>
+    new DOMRect(8, viewport.top + y, 336, 235.6875);
+  expect(measureFitFrame(map, viewport)).toEqual({
+    insets: [{ x: 8, y, width: 336, height: 235.6875 }],
+    refitDetails: true,
+  });
 });
 
 it('fits floating desktop Match Details for both players, leaving spectator framing alone', () => {

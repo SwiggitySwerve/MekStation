@@ -127,8 +127,7 @@ function playerDetails(root: Element, portrait: boolean) {
   if (!portrait && !desktop) return null;
   const role =
     panel.querySelector<HTMLElement>('[data-viewer-role]')?.dataset.viewerRole;
-  if (role !== 'host-gm' && role !== 'guest-player') return null;
-  return { panel, docked: role === 'host-gm' && !desktop };
+  return role === 'host-gm' || role === 'guest-player' ? panel : null;
 }
 
 interface IFitViewport {
@@ -151,8 +150,8 @@ export function measureFitFrame(root: ParentNode, viewport: IFitViewport) {
     .flatMap((el) => insetElements(el, 'fit'))
     .map((el) => relativeFrame(el, viewport));
   const details = root instanceof Element && playerDetails(root, portrait);
-  if (details && !details.docked) {
-    const sheet = relativeFrame(details.panel, viewport);
+  if (details) {
+    const sheet = relativeFrame(details, viewport);
     if (intersectsViewport(sheet, width, height)) insets.push(sheet);
   }
   // A dock also moves the rotation buttons up. Keep their new positions
