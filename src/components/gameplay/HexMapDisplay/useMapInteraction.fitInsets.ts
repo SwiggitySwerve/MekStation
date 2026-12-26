@@ -14,6 +14,17 @@ export interface ViewportFrame {
 const FIT_INSET_SELECTOR = '[data-map-fit-inset]';
 const LABEL_INSET_SELECTOR = '[data-map-label-inset]';
 
+function intersectsViewport(box: ViewportFrame, width: number, height: number) {
+  return (
+    box.width > 0 &&
+    box.height > 0 &&
+    box.x < width &&
+    box.x + box.width > 0 &&
+    box.y < height &&
+    box.y + box.height > 0
+  );
+}
+
 /**
  * The part of a `width` x `height` viewport the map's overlays leave
  * clear. Each overlay that reaches into the viewport is cut off with a
@@ -31,14 +42,7 @@ export function insetFitViewport(
   let left = 0;
   let right = 0;
   for (const o of overlays) {
-    const reaches =
-      o.width > 0 &&
-      o.height > 0 &&
-      o.x < width &&
-      o.x + o.width > 0 &&
-      o.y < height &&
-      o.y + o.height > 0;
-    if (!reaches) continue;
+    if (!intersectsViewport(o, width, height)) continue;
     const strips = [
       { edge: 'top', area: (o.y + o.height) * width },
       { edge: 'bottom', area: (height - o.y) * width },
@@ -110,30 +114,47 @@ export function measureLabelInsets(
   return overlays.length ? [...controls, ...overlays] : controls;
 }
 
-/**
- * The marked overlays inside `root`, as rects relative to the viewport's
- * client rect.
- */
-export function measureFitInsets(
-  root: ParentNode | null | undefined,
-  viewport: {
-    readonly left: number;
-    readonly top: number;
-    readonly width?: number;
-    readonly height?: number;
-  },
-): ViewportFrame[] {
-  if (!root) return [];
-  // A finished portrait board can lose height above the map to the home
-  // network notice. Reserve the painted result, including Watch Replay.
-  // Phone Match Details docks below the field. Other sheets place the result separately.
-  const selector =
-    (viewport.height ?? 0) > (viewport.width ?? 0)
-      ? `${FIT_INSET_SELECTOR}, [data-battle-root][data-finished]:is(:not([data-panel]), [data-panel="details"]) [data-battle-result]`
-      : FIT_INSET_SELECTOR;
-  return Array.from(root.querySelectorAll(selector))
+function finishedGuestDetails(root: Element) {
+  const panel = root
+    .closest('[data-battle-root][data-finished][data-panel="details"]')
+    ?.querySelector(':scope > [data-battle-panel="details"]');
+  return panel?.querySelector('[data-viewer-role="guest-player"]')
+    ? panel
+    : null;
+}
+
+interface IFitViewport {
+  readonly left: number;
+  readonly top: number;
+  readonly width?: number;
+  readonly height?: number;
+}
+
+/** Conceding with Details open replaces the live dock with a floating
+ * sheet on a guest's phone. Discard the old order controls only when the
+ * sheet actually covers the portrait field. A dock below it takes no space. */
+export function measureFitFrame(root: ParentNode, viewport: IFitViewport) {
+  const { width = 0, height = 0 } = viewport;
+  const portrait = height > width;
+  const selector = portrait
+    ? `${FIT_INSET_SELECTOR}, [data-battle-root][data-finished]:is(:not([data-panel]), [data-panel="details"]) [data-battle-result]`
+    : FIT_INSET_SELECTOR;
+  const insets = Array.from(root.querySelectorAll(selector))
     .flatMap((el) => insetElements(el, 'fit'))
     .map((el) => relativeFrame(el, viewport));
+  const panel =
+    portrait && root instanceof Element && finishedGuestDetails(root);
+  const sheet = panel && relativeFrame(panel, viewport);
+  const floating = !!sheet && intersectsViewport(sheet, width, height);
+  if (floating) insets.push(sheet);
+  return { insets, floating };
+}
+
+export function measureFitInsets(
+  root: ParentNode | null | undefined,
+  viewport: IFitViewport,
+): ViewportFrame[] {
+  return root ? measureFitFrame(root, viewport).insets : [];
 }
 
 /** A hosted order can grow without a viewport resize. Watch the edge
@@ -166,6 +187,8 @@ export function observeFitInsets(
           : ['data-finished'],
       });
     }
+    const details = finishedGuestDetails(root);
+    if (details) sizes?.observe(details);
     for (const overlay of labelOverlays(root)) {
       const group = overlay.getAttribute('data-map-label-inset') === 'group';
       sizes?.observe(overlay);

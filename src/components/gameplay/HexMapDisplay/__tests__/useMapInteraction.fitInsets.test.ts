@@ -191,3 +191,34 @@ it('fits the upper unit below the measured result on a phone shortened by Close 
   battle.dataset.panel = 'roster';
   expect(measureFitInsets(root, viewport)).toEqual(controls.slice(0, 2));
 });
+
+it('reserves a finished phone Details sheet only where it covers the field', () => {
+  const battle = document.createElement('div');
+  battle.dataset.battleRoot = '';
+  battle.dataset.panel = 'details';
+  battle.innerHTML =
+    '<div id="map"><aside data-battle-result></aside></div><section data-battle-panel="details"><div data-viewer-role="guest-player"></div></section>';
+  const map = battle.querySelector('#map')!;
+  const result = map.querySelector('aside')!;
+  const panel = battle.querySelector('section')!;
+  result.getBoundingClientRect = () => new DOMRect(115, 78, 180, 92);
+  panel.getBoundingClientRect = () => new DOMRect(18, 643, 336, 159);
+  const portrait = { left: 10, top: 20, width: 390, height: 844 };
+  expect(measureFitInsets(map, portrait)).toEqual([]);
+  battle.dataset.finished = 'true';
+  const card = { x: 105, y: 58, width: 180, height: 92 };
+  expect(measureFitInsets(map, portrait)).toEqual([
+    card,
+    { x: 8, y: 623, width: 336, height: 159 },
+  ]);
+  expect(measureFitInsets(map, { ...portrait, height: 615 })).toEqual([card]);
+  expect(measureFitInsets(map, { ...portrait, width: 900 })).toEqual([]);
+  const strip = panel.querySelector('div')!;
+  for (const role of ['host-gm', 'spectator']) {
+    strip.dataset.viewerRole = role;
+    expect(measureFitInsets(map, portrait)).toEqual([card]);
+  }
+  strip.dataset.viewerRole = 'guest-player';
+  battle.dataset.panel = 'menu';
+  expect(measureFitInsets(map, portrait)).toEqual([]);
+});
