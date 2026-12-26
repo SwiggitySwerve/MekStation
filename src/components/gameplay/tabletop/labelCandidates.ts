@@ -77,14 +77,20 @@ export function candidatesFor(
 // Half-plate steps, nearest first. A bounded search keeps a live name near
 // its piece even when a straight line of costs runs across the whole board.
 const step = LABEL_PLATE_COMPACT.height / 2;
-const nearbyOffsets = Array.from({ length: 6 }, (_, row) =>
-  Array.from({ length: 19 }, (_, column) => ({
-    dx: (column - 9) * step,
-    dy: row * step,
-  })),
-)
-  .flat()
-  .sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy));
+const offsets = (rows: number) =>
+  Array.from({ length: rows }, (_, row) =>
+    Array.from({ length: 19 }, (_, column) => ({
+      dx: (column - 9) * step,
+      dy: row * step,
+    })),
+  )
+    .flat()
+    .sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy));
+
+// Keep focus buttons within easy reach of their own piece. Passive
+// names can follow a free lane all the way to the range perimeter.
+const nearbyOffsets = offsets(6);
+const perimeterOffsets = offsets(21);
 
 /**
  * Keep-out pass for names: each named candidate first takes a slot that
@@ -113,8 +119,11 @@ export function preferredNamedPlacement(
     for (const slot of candidate.slots) {
       if (!isHeadSlot(slot)) continue;
       const rect = liftClear(rectFor(candidate, slot), keepouts);
-      if (rect && clear(rect, candidate.detail))
-        return place(candidate, slot, rect);
+      if (rect && clear(rect, candidate.detail)) {
+        if (!nearbyNames) return place(candidate, slot, rect);
+        const lifted = place(candidate, LabelSlot.AboveHigh, rect);
+        if (lifted.leader) return lifted;
+      }
     }
     if (nearbyNames && candidate.plate !== LABEL_PLATE_NORMAL) {
       // Try the gaps just off the centre line before abbreviating.
@@ -124,7 +133,9 @@ export function preferredNamedPlacement(
       // the plate would be closer stacked underneath a neighbour's name.
       let best: ILabelPlacement | null = null;
       let distance = Infinity;
-      for (const { dx, dy } of nearbyOffsets) {
+      const search =
+        candidate.plate === TOUCH_PLATE ? nearbyOffsets : perimeterOffsets;
+      for (const { dx, dy } of search) {
         const gap = Math.hypot(
           Math.max(0, Math.abs(dx) - candidate.width / 2),
           dy,

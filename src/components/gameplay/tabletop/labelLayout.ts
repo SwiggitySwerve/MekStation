@@ -42,9 +42,13 @@ import {
   type ICandidate,
 } from './labelCandidates';
 import { chipSize } from './labelMetrics';
-import { labelMarkerFootprint, rectsOverlap } from './labelReserve';
 import {
-  belowLeader,
+  LABEL_KEEPOUT_GAP_PX,
+  labelMarkerFootprint,
+  rectsOverlap,
+} from './labelReserve';
+import {
+  verticalLeader,
   leaderFor,
   leaderMeets,
   leaderSpans,
@@ -214,15 +218,22 @@ export function layoutTabletopScene(
       ? [...keepouts, ...occupied, ...otherModels]
       : keepouts;
     const leaderTo = (slot: LabelSlot, rect: ILabelRect) => {
-      if (metrics.nearbyNames && slot === LabelSlot.Below) {
-        return belowLeader(rect, item.anchor, model, leaderObstacles);
+      if (
+        metrics.nearbyNames &&
+        (slot === LabelSlot.Below || slot === LabelSlot.AboveHigh)
+      ) {
+        return verticalLeader(rect, item.anchor, model, leaderObstacles);
       }
       const leader = leaderFor(slot, rect, item.anchor, model);
       return leader && leaderMeets(leader, leaderObstacles) ? null : leader;
     };
     const meetsKeepout = (rect: ILabelRect): boolean => {
-      const covers = footprint(rect);
-      return keepouts.some((k) => rectsOverlap(k, covers));
+      const cover = footprint(rect);
+      const gap =
+        metrics.nearbyNames && !item.interactive
+          ? LABEL_KEEPOUT_GAP_PX
+          : undefined;
+      return keepouts.some((k) => rectsOverlap(k, cover, gap));
     };
     const place = (
       candidate: ICandidate,
