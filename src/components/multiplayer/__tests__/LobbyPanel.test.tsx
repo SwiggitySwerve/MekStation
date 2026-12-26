@@ -52,6 +52,7 @@ function renderLobby(
   lobbySeats = seats,
   match?: ILobbyUpdated['match'],
   disconnectedSlots?: ILobbyUpdated['disconnectedSlots'],
+  sharing?: React.ReactNode,
 ) {
   const onIntent = jest.fn();
   const onLeave = jest.fn();
@@ -71,6 +72,7 @@ function renderLobby(
       myPlayerId={myPlayerId}
       onIntent={onIntent}
       onLeave={onLeave}
+      sharing={sharing}
     />,
   );
   return { onIntent, onLeave };
@@ -89,14 +91,76 @@ describe('a match with hidden information', () => {
     { occupant: guest, ready: true },
   );
 
+  it('explains a blocked custom objective beside Launch Match', () => {
+    const launchRefusal =
+      'A custom objective needs a player on each side to agree. Remove AI to invite an opponent, or leave your seat to become game master.';
+    const { onIntent } = renderLobby(
+      'host',
+      duel({ ready: true }, { kind: 'ai', ready: true }),
+      {
+        ...hidden,
+        goal: 'Custom Objective',
+        roles: { reveals: [], goesBack: [], launchRefusal },
+      },
+    );
+    const launch = screen.getByRole('button', { name: 'Launch Match' });
+    expect(launch).toBeDisabled();
+    expect(launch).toHaveAccessibleDescription(launchRefusal);
+    fireEvent.click(launch);
+    expect(onIntent).not.toHaveBeenCalled();
+    const actions = screen.getByTestId('lobby-actions');
+    expect(actions).toHaveTextContent(/leave your seat to become game master/i);
+    fireEvent.click(within(actions).getByRole('button', { name: 'Remove AI' }));
+    expect(onIntent).toHaveBeenCalledWith({
+      kind: 'SetHumanSlot',
+      slotId: 'bravo-1',
+    });
+  });
+
+  it('opens an opposing AI seat even when the first AI is a teammate', async () => {
+    const { onIntent } = renderLobby(
+      'host',
+      seats.map((seat) =>
+        seat.slotId === 'alpha-1'
+          ? seat
+          : { ...seat, occupant: null, kind: 'ai', ready: true },
+      ),
+      {
+        ...hidden,
+        goal: 'Custom Objective',
+        choosesUnits: true,
+        roles: {
+          reveals: [],
+          goesBack: [],
+          launchRefusal:
+            'A custom objective needs a player on each side to agree. Remove AI to invite an opponent, or leave your seat to become game master.',
+        },
+      },
+    );
+    expect(screen.getByRole('button', { name: /Choose Unit/ })).not.toHaveClass(
+      'bg-accent',
+    );
+    const remove = await screen.findByRole('button', { name: /Remove AI/ });
+    expect(remove).toHaveClass('bg-accent');
+    fireEvent.click(remove);
+    expect(onIntent).toHaveBeenCalledWith({
+      kind: 'SetHumanSlot',
+      slotId: 'bravo-1',
+    });
+  });
+
   it('tells a host with a seat how to run the battle instead', () => {
     renderLobby('host', duel({}), hidden);
     expect(screen.getByText(/leave your seat/)).toBeInTheDocument();
   });
 
   it('tells a host without a seat that they run the battle', () => {
-    renderLobby('host', ready, hidden);
-    expect(screen.getByText(/You have no seat/)).toBeInTheDocument();
+    renderLobby('host', ready, { ...hidden, unitsPerPlayer: 2 });
+    expect(screen.getByText(/Up to 2 Units per Player/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/can reveal units to any side/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/leave your seat/)).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(
       'Everybody is ready. You run the battle as game master.',
     );
@@ -108,6 +172,207 @@ describe('a match with hidden information', () => {
     expect(screen.queryByText(/game master/)).not.toBeInTheDocument();
     renderLobby('host', duel({}));
     expect(screen.queryByText(/game master/)).not.toBeInTheDocument();
+  });
+});
+
+describe('who does what', () => {
+  const hana = { playerId: 'host', displayName: 'Hana' };
+  const match = { mapRadius: 8, goal: 'Destroy All', rules: [], units: {} };
+  const said = () =>
+    within(screen.getByTestId('match-roles'))
+      .getAllByRole('definition')
+      .map((entry) =>
+        entry.children.length
+          ? Array.from(entry.children, (line) => line.textContent)
+          : entry.textContent,
+      );
+
+  it('keeps the roles and setup together before the network controls', () => {
+    renderLobby(
+      'host',
+      seats,
+      {
+        ...match,
+        roles: { reveals: [], goesBack: [hana], result: 'rules' },
+      },
+      undefined,
+      <div>Home Network</div>,
+    );
+    const heading = screen.getByRole('heading', {
+      name: 'Battle Setup and Roles',
+    });
+    expect(heading.nextElementSibling).toBe(screen.getByTestId('match-setup'));
+    expect(
+      screen
+        .getByTestId('match-roles')
+        .compareDocumentPosition(screen.getByText('Home Network')),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('names the app as the referee when nobody leads', () => {
+    renderLobby('guest', duel({}, { occupant: guest }), {
+      ...match,
+      hiddenInformation: true,
+      roles: { reveals: [], goesBack: [], secrets: { computerOf: hana } },
+    });
+    expect(said()).toEqual([
+      'The App',
+      'Only the Rules',
+      'Nobody',
+      ['Hana 1 Unit', 'Gil 1 Unit'],
+    ]);
+    expect(
+      screen.getByText('Secrets are stored on Hana’s computer until the end.'),
+    ).toBeInTheDocument();
+  });
+
+  it('puts each commander on a separate line and explains the natural result at launch', () => {
+    renderLobby(
+      'host',
+      duel({ ready: true }, { occupant: guest, ready: true }),
+      {
+        ...match,
+        roles: { reveals: [], goesBack: [hana], result: 'rules' },
+      },
+    );
+    const roles = within(screen.getByTestId('match-roles'));
+    expect(roles.getByText('Can Rewind')).toBeVisible();
+    expect(roles.getByText('Hana 1 Unit')).toBeVisible();
+    expect(roles.getByText('Gil 1 Unit')).toBeVisible();
+    expect(screen.getByTestId('lobby-actions')).toHaveTextContent(
+      'The rules decide the result.',
+    );
+  });
+
+  it.each([true, false])(
+    'a playing host needs agreement on a custom result (hidden %s)',
+    (hidden) => {
+      renderLobby(
+        'host',
+        duel({ ready: true }, { occupant: guest, ready: true }),
+        {
+          ...match,
+          goal: 'Custom Objective · 5\u00a0Turns',
+          hiddenInformation: hidden ? true : undefined,
+          roles: {
+            reveals: [],
+            goesBack: hidden ? [] : [hana],
+            result: 'agreement',
+          },
+        },
+      );
+      expect(screen.getByTestId('lobby-actions')).toHaveTextContent(
+        'Both sides must agree on a custom result.',
+      );
+    },
+  );
+
+  it('distinguishes the neutral host from a playing host', () => {
+    renderLobby(
+      'host',
+      duel(
+        { occupant: null, kind: 'ai', ready: true },
+        { occupant: guest, ready: true },
+      ),
+      {
+        ...match,
+        goal: 'Custom Objective',
+        hiddenInformation: true,
+        roles: { reveals: [hana], goesBack: [hana], result: 'host' },
+      },
+    );
+    expect(screen.getByTestId('match-roles')).toHaveTextContent(
+      'You are the game master.',
+    );
+    expect(screen.getByTestId('lobby-actions')).toHaveTextContent(
+      'You can decide the custom result.',
+    );
+  });
+
+  it('identifies the host who can rule against AI in an open match', () => {
+    renderLobby('host', duel({ ready: true }, { kind: 'ai', ready: true }), {
+      ...match,
+      goal: 'Custom Objective',
+      roles: { reveals: [], goesBack: [hana], result: 'host' },
+    });
+    expect(screen.getByTestId('lobby-actions')).toHaveTextContent(
+      'You can decide the custom result.',
+    );
+  });
+
+  it('does not infer authority from a title sent by an older server', () => {
+    renderLobby(
+      'host',
+      duel({ ready: true }, { occupant: guest, ready: true }),
+      {
+        ...match,
+        goal: 'Custom Objective',
+        roles: { reveals: [], goesBack: [hana] },
+      },
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /^Everybody is ready\.$/,
+    );
+  });
+
+  it('counts both seats at a shared computer', () => {
+    renderLobby('host', duel({}, { occupant: hana }), {
+      ...match,
+      roles: { reveals: [], goesBack: [hana] },
+    });
+    expect(said()[3]).toEqual(['Hana 2 Units']);
+  });
+
+  it('names the game master', () => {
+    const seatless = duel({ occupant: null, kind: 'ai' }, { occupant: guest });
+    renderLobby('guest', seatless, {
+      ...match,
+      hiddenInformation: true,
+      roles: { reveals: [hana], goesBack: [hana], onlyCopyOn: hana },
+    });
+    expect(said().slice(0, 3)).toEqual([
+      'Hana runs the battle.',
+      'The Rules and Hana',
+      'Hana',
+    ]);
+    expect(screen.getByText(/battle exists only on Hana/)).toBeInTheDocument();
+    expect(screen.queryByText(/computer until/)).not.toBeInTheDocument();
+  });
+
+  it('names the host who plays an open battle, and how many units each has', () => {
+    renderLobby('guest', duel({}, { occupant: guest }), {
+      ...match,
+      unitsPerPlayer: 2,
+      roles: { reveals: [], goesBack: [hana] },
+    });
+    expect(said()).toEqual([
+      'Hana',
+      'No Hidden Units',
+      'Hana',
+      ['Hana 1 Unit', 'Gil 1 Unit', 'Up to 2 Units per Player'],
+    ]);
+  });
+
+  it('warns when the battle exists on one computer alone', () => {
+    renderLobby('host', duel({}, { occupant: guest }), {
+      ...match,
+      hiddenInformation: true,
+      roles: {
+        reveals: [],
+        goesBack: [],
+        secrets: { computerOf: hana },
+        onlyCopyOn: hana,
+      },
+    });
+    expect(screen.getByTestId('match-roles')).toHaveTextContent(
+      'The battle and its secrets exist only on Hana’s computer. If it fails, the battle is lost.',
+    );
+    expect(screen.queryByText(/Secrets are stored/)).not.toBeInTheDocument();
+  });
+
+  it('says nothing where the server says nothing', () => {
+    renderLobby('host', duel({}), match);
+    expect(screen.queryByTestId('match-roles')).not.toBeInTheDocument();
   });
 });
 

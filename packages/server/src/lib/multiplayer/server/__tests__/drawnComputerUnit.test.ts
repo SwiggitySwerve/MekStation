@@ -105,7 +105,7 @@ it.each(['bare', 'with its family'])(
   },
 );
 
-it('still draws when the design has no Battle Value', async () => {
+it('still draws without logging the sealed design when it has no Battle Value', async () => {
   const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
   getSQLiteService()
     .getDatabase()
@@ -113,5 +113,5 @@ it('still draws when the design has no Battle Value', async () => {
     .run(design);
 
   await expect(drawnAgainst(design)).resolves.toBeGreaterThan(0);
-  expect(warn).toHaveBeenCalled();
+  expect(warn).not.toHaveBeenCalled();
 });

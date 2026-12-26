@@ -101,10 +101,10 @@ export async function resumeCommittedCommand(
       prior.intentFingerprint === undefined
     ) {
       const refusal = errorMessage(
-        ctx.matchId,
+        ctx,
         'DUPLICATE_INTENT',
         'legacy-command-id',
-        envelope.intentId,
+        envelope,
       );
       ctx.sendRefusal(refusal);
       return finishJournalCommand(journal, [refusal], null);
@@ -183,10 +183,10 @@ export async function resumeCommittedCommand(
   } catch (error) {
     if (!(error instanceof UnreadableStoredEventError)) throw error;
     const refusal = errorMessage(
-      ctx.matchId,
+      ctx,
       'INTERNAL_ERROR',
       error.message,
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(refusal);
     return finishJournalCommand(journal, [refusal], null);
@@ -211,7 +211,8 @@ export async function resumeCommittedCommand(
 
 export async function commitJournalAuthorityCommand(
   ctx: IServerMatchHostIntentContext,
-  envelope: Pick<IIntent, 'playerId' | 'intentId'>,
+  envelope: Pick<IIntent, 'playerId' | 'intentId'> &
+    Partial<Pick<IIntent, 'intent'>>,
   decide: (deps: IDecideCommandBatchDeps) => ICommandDecision,
   intentFingerprint?: string,
 ): Promise<IJournalAuthorityPathResult> {
@@ -264,12 +265,7 @@ export async function commitJournalAuthorityCommand(
     decided = decide(hostDeps);
   } catch (e) {
     if (typeof rollbackDice === 'function') rollbackDice();
-    const err = errorMessage(
-      ctx.matchId,
-      'INVALID_INTENT',
-      engineRefusal(e, ctx.session.getSession().config),
-      envelope.intentId,
-    );
+    const err = errorMessage(ctx, 'INVALID_INTENT', engineRefusal(e), envelope);
     ctx.sendRefusal(err);
     return finishJournalCommand(journal, [err], null);
   }
@@ -292,10 +288,10 @@ export async function commitJournalAuthorityCommand(
     if (!(error instanceof UnreadableStoredEventError)) throw error;
     if (typeof rollbackDice === 'function') rollbackDice();
     const refusal = errorMessage(
-      ctx.matchId,
+      ctx,
       'INTERNAL_ERROR',
       error.message,
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(refusal);
     return finishJournalCommand(journal, [refusal], null);
@@ -349,10 +345,10 @@ export async function commitJournalAuthorityCommand(
 
   if (result.kind === 'revision-conflict') {
     const err = errorMessage(
-      ctx.matchId,
+      ctx,
       'STORE_FAILURE',
       'sequence-conflict',
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(err);
     return finishJournalCommand(journal, [err], {
@@ -367,10 +363,10 @@ export async function commitJournalAuthorityCommand(
   ) {
     if (typeof rollbackDice === 'function') rollbackDice();
     const err = errorMessage(
-      ctx.matchId,
+      ctx,
       result.superseded ? 'STALE_BRANCH' : 'INVALID_INTENT',
       result.superseded ? 'superseded-command' : 'intent-identity-conflict',
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(err);
     return finishJournalCommand(journal, [err], null);

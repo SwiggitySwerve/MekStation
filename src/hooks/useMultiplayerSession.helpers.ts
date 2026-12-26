@@ -8,6 +8,7 @@ import type {
 } from '@/lib/multiplayer/client';
 import type { TacticalLifecycleProjectionSignal } from '@/lib/multiplayer/tacticalLifecycleState';
 import type {
+  IIntent,
   ILobbyUpdated,
   IMatchPaused,
   IOwnPicks,
@@ -380,9 +381,12 @@ function handleClientError(
   setters: Pick<
     MultiplayerSetters,
     'setError' | 'setIntentError' | 'setProjectionSignal' | 'setStatus'
-  >,
+  > &
+    Pick<ConnectionOptions, 'onOrder'>,
 ): void {
-  const err = payload as { code?: string; reason?: string } | Error;
+  const err = payload as
+    | { code?: string; reason?: string; privateVote?: IIntent }
+    | Error;
   if (err instanceof Error) {
     setters.setStatus('error');
     setters.setError({ code: 'CLIENT_ERROR', reason: err.message });
@@ -406,7 +410,12 @@ function handleClientError(
     // posture it knows nothing about.
     const signal = mapClientErrorToProjectionSignal(err);
     if (signal !== null) setters.setProjectionSignal(signal);
-    setters.setIntentError({ code: err.code, reason: err.reason });
+    if (err.privateVote) {
+      setters.onOrder({
+        order: err.privateVote,
+        answer: { result: 'refused', code: err.code, reason: err.reason },
+      });
+    } else setters.setIntentError({ code: err.code, reason: err.reason });
     return;
   }
   setters.setStatus('error');

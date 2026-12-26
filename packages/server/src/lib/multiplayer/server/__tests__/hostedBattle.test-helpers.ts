@@ -33,6 +33,7 @@ import type { IMatchSocket } from '../ServerMatchSocketTypes';
 import { bindMultiplayerSocketConnection } from '../bindMultiplayerSocketConnection';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { fakeTimeouts } from './coopUnitControl.test-helpers';
 import { headOf, quotingHead } from './viewerHead.test-helpers';
 
 /** Commands the player's side. */
@@ -231,8 +232,12 @@ export async function openHostedBattle({
   };
   /** The ally's connection drops and the host takes over what they command. */
   const hostStandsInForAlly = async (): Promise<void> => {
+    fakeTimeouts();
     sockets.get(ALLY)!.close();
-    await flush();
+    await host.whenIdle();
+    jest.advanceTimersByTime(20_000);
+    await host.whenIdle();
+    jest.useRealTimers();
     await sendWire(HOST, { kind: 'TakeOver', slotId: 'alpha-2' });
   };
   /** The unit whose turn it is stands still, or passes its fire or melee. */

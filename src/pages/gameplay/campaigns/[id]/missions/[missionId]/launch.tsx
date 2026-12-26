@@ -32,8 +32,12 @@ import {
   coopLaunchReadiness,
   hasCoopSession,
 } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
+import { customMissionObjective } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
-import { battleLastTurn } from '@/lib/campaign/encounter/buildEncounterFromScenario';
+import {
+  battleLastTurn,
+  battleSetup,
+} from '@/lib/campaign/encounter/buildEncounterFromScenario';
 import {
   forcesToRoll,
   forceStaysOut,
@@ -237,9 +241,17 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       (members?.participants ?? [])
         .filter(
           (member) =>
-            !member.isGameMaster && member.participantId !== localPlayerId,
+            member.participantId !== localPlayerId &&
+            (!member.isGameMaster || guestSession),
         )
-        .map((member) => [member.participantId, coopMemberName(member)]),
+        .map((member) => [
+          member.participantId,
+          member.isGameMaster
+            ? member.displayName
+              ? `${member.displayName} (Host)`
+              : 'Host'
+            : coopMemberName(member),
+        ]),
     );
     const picked = records.filter(
       (record) => record.playerId !== localPlayerId,
@@ -248,14 +260,14 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       if (!names.has(record.playerId))
         names.set(
           record.playerId,
-          record.role === 'host' ? 'The Game Master' : 'The Other Player',
+          record.role === 'host' ? 'Host' : 'The Other Player',
         );
     return Array.from(names, ([playerId, name]) => ({
       playerId,
       name,
       record: picked.find((record) => record.playerId === playerId),
     }));
-  }, [localPlayerId, members, records]);
+  }, [guestSession, localPlayerId, members, records]);
   const deployments = useMemo<readonly IDeployment[]>(
     () =>
       [
@@ -482,6 +494,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     );
   }
 
+  const battleOpen = !!launched && launched.state !== 'no-result';
   const deploying = (contributions ?? []).filter(
     ({ participation }) => participation === 'deploy',
   );
@@ -547,7 +560,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       participationRefusal={refusal}
       participationUnconfirmed={unconfirmed}
       rulesPrompts={rulesPrompts}
-      battleOpen={!!launched && launched.state !== 'no-result'}
+      battleOpen={battleOpen}
       battleNotice={
         launched && (
           <CoopBattleNotice
@@ -570,6 +583,14 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
         localPick={localPick}
         others={others}
         isGameMaster={isGameMaster}
+        hostChoice={
+          guestSession && !battleOpen ? choiceOf(hostRecord) : undefined
+        }
+        hidden={hidden}
+        customObjective={
+          !!battle &&
+          !!customMissionObjective(battleSetup(battle).victoryConditions)
+        }
         whyStaysHome={(unitId) => {
           const why = whyStaysHome(unitId);
           if (!why) return undefined;

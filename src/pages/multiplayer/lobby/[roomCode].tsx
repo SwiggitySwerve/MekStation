@@ -684,7 +684,7 @@ export default function LobbyPage(): React.ReactElement {
           menu={
             session.lobbyState.hostPlayerId === playerId && (
               <LobbyMenu
-                roomCode={roomCode}
+                roomCode={isMatchId(roomCode) ? undefined : roomCode}
                 onEndLobby={async () => {
                   await endLobby(resolution.matchId, tokenState.wireToken);
                   await router.push('/multiplayer');
@@ -692,11 +692,6 @@ export default function LobbyPage(): React.ReactElement {
               />
             )
           }
-        />
-        <HomeDoorControl
-          matchId={resolution.matchId}
-          auth={tokenState}
-          session={session}
         />
         {session.intentError?.reason && (
           <Notice
@@ -707,6 +702,13 @@ export default function LobbyPage(): React.ReactElement {
           </Notice>
         )}
         <LobbyPanel
+          sharing={
+            <HomeDoorControl
+              matchId={resolution.matchId}
+              auth={tokenState}
+              session={session}
+            />
+          }
           lobbyState={session.lobbyState}
           ownPicks={session.ownPicks}
           myPlayerId={playerId}

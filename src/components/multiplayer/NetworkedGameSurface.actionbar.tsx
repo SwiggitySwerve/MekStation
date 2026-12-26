@@ -14,7 +14,7 @@
  * the surface and the bar stays a thin, testable presentational unit.
  */
 
-import React, { useId } from 'react';
+import React from 'react';
 
 import type { IUnitToken } from '@/types/gameplay';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
@@ -93,7 +93,7 @@ export interface INetworkedActionBarProps {
   /** What a teammate's units mean for this player's orders. */
   readonly crew?: Pick<
     ICrewCommand,
-    'commandedBy' | 'waitingFor' | 'concedeRefusal' | 'hidesConcede' | 'offline'
+    'commandedBy' | 'waitingFor' | 'concession' | 'hidesConcede' | 'offline'
   >;
   /** The custom objective's claim control, shown with Concede. */
   readonly resultClaim?: React.ReactNode;
@@ -194,9 +194,8 @@ export function NetworkedActionBar({
     recoveryAction,
   });
 
-  const concedeRefusal = crew?.concedeRefusal;
+  const concession = crew?.concession.kind;
   const offline = crew?.offline ?? controlContext.refused;
-  const concedeReasonId = useId();
   // A teammate's active unit is theirs to eject, not this player's.
   const ownActorId = crew?.waitingFor
     ? null
@@ -204,28 +203,25 @@ export function NetworkedActionBar({
   const concede = crew?.hidesConcede ? null : (
     <>
       {resultClaim}
-      <ConcedeControl
-        enabled={!paused && !offline && !concedeRefusal}
-        describedBy={
-          concedeRefusal
-            ? concedeReasonId
-            : paused || offline
-              ? controlContext.describedBy
-              : undefined
-        }
-        authorityKey={session.id + ':' + localSide}
-        sideName={sideName}
-        onConcede={() =>
-          onSendIntent(concedeIntent(authorPeerId, { side: localSide }))
-        }
-      />
-      {concedeRefusal && (
-        <p
-          id={concedeReasonId}
-          className="text-text-theme-secondary basis-full text-sm"
-        >
-          {concedeRefusal}
-        </p>
+      {/* An open proposal is answered in its notice over the board. */}
+      {concession !== 'open' && (
+        <ConcedeControl
+          enabled={!paused && !offline}
+          describedBy={
+            paused || offline ? controlContext.describedBy : undefined
+          }
+          authorityKey={session.id + ':' + localSide}
+          sideName={sideName}
+          step={concession === 'propose' ? 'propose' : undefined}
+          onConcede={() =>
+            onSendIntent(
+              concedeIntent(authorPeerId, {
+                side: localSide,
+                ...(concession === 'propose' && { proposalOnly: true }),
+              }),
+            )
+          }
+        />
       )}
     </>
   );

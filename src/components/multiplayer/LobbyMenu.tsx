@@ -9,8 +9,8 @@ export function LobbyMenu({
   roomCode,
   onEndLobby,
 }: {
-  /** Of use only at this computer, so the lobby itself does not show it. */
-  readonly roomCode: string;
+  /** A resumed match can have only its internal id. */
+  readonly roomCode?: string;
   /** Ends the lobby for everybody. Rejects with the reason. */
   readonly onEndLobby: () => Promise<void>;
 }): React.ReactElement {
@@ -32,29 +32,37 @@ export function LobbyMenu({
 
   return (
     <>
-      <ActionMenu
-        label="Lobby Actions"
-        items={[
-          { label: 'Room Code', onSelect: () => setShowsCode(true) },
-          {
-            label: 'End Lobby',
-            danger: true,
-            onSelect: () => setAsking(true),
-          },
-        ]}
-      />
-      <Dialog
-        isOpen={showsCode}
-        onClose={() => setShowsCode(false)}
-        title="Room Code"
-        className="max-w-md"
-        footer={<Button onClick={() => setShowsCode(false)}>Close</Button>}
-      >
-        <RoomCode
-          code={roomCode}
-          note="It works only on this computer. A friend on another device joins with the code under Home Network."
+      <div className="flex items-center gap-2">
+        {roomCode && (
+          <Button aria-haspopup="dialog" onClick={() => setShowsCode(true)}>
+            Room Code
+          </Button>
+        )}
+        <ActionMenu
+          label="Lobby Actions"
+          items={[
+            {
+              label: 'End Lobby',
+              danger: true,
+              onSelect: () => setAsking(true),
+            },
+          ]}
         />
-      </Dialog>
+      </div>
+      {roomCode && (
+        <Dialog
+          isOpen={showsCode}
+          onClose={() => setShowsCode(false)}
+          title="Join on This Computer"
+          className="max-w-md"
+          footer={<Button onClick={() => setShowsCode(false)}>Close</Button>}
+        >
+          <RoomCode
+            code={roomCode}
+            note="It works only on this computer. A friend on another device joins with the code under Home Network."
+          />
+        </Dialog>
+      )}
       <ConfirmDialog
         isOpen={asking}
         title="End Lobby?"

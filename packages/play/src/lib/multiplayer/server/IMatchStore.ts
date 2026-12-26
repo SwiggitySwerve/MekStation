@@ -47,6 +47,7 @@ import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { IMatchSeat, TeamLayout } from '@/types/multiplayer/Lobby';
 import type { MatchStatus } from '@/types/multiplayer/MatchStatus';
+import type { IPlayerRef } from '@/types/multiplayer/Player';
 import type { IAwayState } from '@/types/multiplayer/Protocol';
 import type { IUnitPick } from '@/types/multiplayer/UnitPick';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
@@ -225,6 +226,8 @@ export interface IMatchMeta {
   readonly roomCode?: string;
   readonly layout?: TeamLayout;
   readonly seats?: readonly IMatchSeat[];
+  /** The host's chosen name while no seat in the lobby holds it. */
+  readonly lobbyHost?: IPlayerRef;
   readonly unitBootstrap?: readonly IMatchUnitBootstrapEntry[];
   /**
    * With hidden information: what the players chose so far, until the launch
@@ -258,6 +261,15 @@ export interface IMatchMeta {
    * Absent on rows from before it existed, and while there is nothing.
    */
   readonly away?: IAwayState;
+  /** Private acknowledgements in the existing metadata JSON. Votes have no
+   * battle event, and their ids must survive withdrawal and server restart. */
+  readonly voteReceipts?: readonly {
+    readonly playerId: string;
+    readonly intentId: string;
+    readonly kind: 'Concede' | 'DeclineConcede';
+    readonly side: string;
+    readonly proposalOnly: boolean;
+  }[];
   /**
    * Compare-and-swap token for metadata writes. Every `updateMatchMeta`,
    * `updateMatchMetaIf` and `closeMatch` bumps it; an event append does not.
@@ -290,12 +302,14 @@ export type IMatchMetaPatch = Partial<
     | 'status'
     | 'config'
     | 'seats'
+    | 'lobbyHost'
     | 'layout'
     | 'unitBootstrap'
     | 'sealedPicks'
     | 'coopSessionEndedAt'
     | 'firstHost'
     | 'away'
+    | 'voteReceipts'
   >
 > & {
   readonly roomCode?: string | null;

@@ -55,6 +55,7 @@ const ORDER_NAMES: Partial<Record<IIntentPayload['kind'], string>> = {
   AdvancePhase: 'End Phase',
   Pass: 'Pass',
   Concede: 'Concede',
+  DeclineConcede: 'Decline Concession',
   GmCorrection: 'Correction',
   DeclareResult: 'Declare Result',
   Eject: 'Eject',
@@ -125,10 +126,8 @@ export class OrderHistory {
   private readonly awaiting = new Set<string>();
   private retried = false;
 
-  isAttack(id: string): boolean {
-    return this.orders.some(
-      ({ order }) => order.intentId === id && order.intent.kind === 'Attack',
-    );
+  orderFor(id: string): IIntent | undefined {
+    return this.orders.find(({ order }) => order.intentId === id)?.order;
   }
 
   /** One read-only retry. A missing reply must not block the next notice. */

@@ -246,7 +246,7 @@ export function MatchPauseOverlay({
       role="alertdialog"
       aria-modal="true"
       aria-label="Match Paused"
-      className="bg-surface-deep/80 absolute inset-0 z-20 flex flex-col items-center justify-center-safe overflow-y-auto p-3 text-center backdrop-blur-sm"
+      className="bg-surface-deep/80 absolute inset-0 z-20 flex flex-col items-center justify-center-safe overflow-y-auto p-3 text-center [overflow-wrap:anywhere] backdrop-blur-sm [&>*]:shrink-0"
     >
       <h2 className="text-xl font-semibold text-amber-200">Match Paused</h2>
       {info.reason !== 'peer-pending' && (
@@ -272,7 +272,7 @@ export function MatchPauseOverlay({
       )}
       {hosted && (
         <p className="text-text-theme-secondary mt-2 max-w-sm text-sm">
-          There is no time limit, and nobody loses for being away.
+          You can keep waiting. Nobody loses for being away.
         </p>
       )}
       {counting && (
@@ -289,9 +289,6 @@ export function MatchPauseOverlay({
           units until they return.
         </p>
       )}
-      <p className="text-text-theme-muted mt-2 text-xs">
-        Controls are disabled until the match resumes.
-      </p>
       {children}
     </div>
   );

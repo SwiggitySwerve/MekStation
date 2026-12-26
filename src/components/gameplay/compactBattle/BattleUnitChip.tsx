@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { SideMark } from '@/components/multiplayer/SidePanel';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { IBattlePanelControls } from './useBattlePanels';
@@ -42,7 +43,15 @@ export function BattleUnitChip({
         ).get(known)
     : undefined;
   const visibleName = label ?? 'Forces';
-  const neighbour = viewerSideOf(view) ? 'ally' : 'unit';
+  const viewer = viewerSideOf(view);
+  const neighbour = viewer ? 'ally' : 'unit';
+  // A focused unit may belong to somebody else. Identify the viewer by
+  // their own lobby side, even before there is a unit to inspect.
+  const ownSide =
+    viewer && view.serverBattle?.mode === 'hosted'
+      ? view.serverBattle.sideNames?.[viewer]
+      : undefined;
+  const sideId = React.useId();
   // Camera focus only. Cycling never selects another actor in the command store.
   const cycle = useUnitCycle(allies, known, surface?.focusUnit);
   return (
@@ -71,10 +80,20 @@ export function BattleUnitChip({
         {...trigger('team')}
         data-camera-focused={!!known && surface?.focusedId === known}
         title={panel === 'team' ? 'Close team roster' : 'Open team roster'}
+        aria-describedby={ownSide ? sideId : undefined}
         aria-label={`${name && !name.includes(visibleName) ? visibleName + ', ' : ''}${name ?? visibleName}, team roster`}
       >
         <span>
           <strong>{visibleName}</strong>
+          {viewer && ownSide && (
+            <span
+              id={sideId}
+              className="mt-0.5 flex items-center justify-center gap-1.5 text-xs leading-tight"
+            >
+              <SideMark side={viewer} />
+              <span className="truncate">You · {ownSide}</span>
+            </span>
+          )}
         </span>
       </button>
       {cycle && (

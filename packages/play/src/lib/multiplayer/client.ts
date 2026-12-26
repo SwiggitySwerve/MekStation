@@ -59,6 +59,7 @@ import {
   type OrderAnswer,
   type ILastOrder,
 } from './lastOrder';
+import { isPrivateVote } from './privateVote';
 import { createReconnector, type IReconnector } from './reconnector';
 import { isLobbySetup } from './server/matchIntentKinds';
 import { startOpenDeadline, startSilenceDeadline } from './silenceDeadline';
@@ -86,6 +87,7 @@ export type IClientEventName =
 /** What `streamReplaced` tells. */
 export interface IStreamReplaced {
   readonly matchId: string;
+  /** Orders safe to mention on every side of a shared screen. */
   readonly clearedPendingIntentCount: number;
   /** Present when a rewind this page had not heard of was the cause. */
   readonly wentBackTo?: IWentBackTo;
@@ -350,10 +352,14 @@ const SERVER_MESSAGE_HANDLERS: Record<
     if (wentBackTo) emit('wentBackTo', wentBackTo);
     if (start.replacesStream === true || changedGeneration) {
       forgetAppliedStream(state);
-      const clearedPendingIntentCount = sameGeneration
-        ? 0
-        : state.pendingIntents.size;
+      let clearedPendingIntentCount = 0;
       if (!sameGeneration) {
+        // Votes get side-specific answers. Even the generic warning would
+        // tell the next side that somebody had given an order.
+        for (const { envelope } of state.pendingIntents.values()) {
+          if (envelope.kind !== 'Intent' || !isPrivateVote(envelope.intent))
+            clearedPendingIntentCount++;
+        }
         state.pendingIntents.clear();
         state.historyChanged = true;
       }
@@ -504,7 +510,7 @@ const SERVER_MESSAGE_HANDLERS: Record<
       if (
         type === GameEventType.AttackInvalid &&
         typeof id === 'string' &&
-        state.orders.isAttack(id) &&
+        state.orders.orderFor(id)?.intent.kind === 'Attack' &&
         payload
       ) {
         state.orders.answer(
@@ -595,8 +601,14 @@ const SERVER_MESSAGE_HANDLERS: Record<
     )
       return;
     // Other refusals are final, including a failure before commit.
+    const original = error.intentId
+      ? state.orders.orderFor(error.intentId)
+      : undefined;
     settlePendingIntent(state, error.intentId);
     emit('error', {
+      // Trust the order sent from this tab, even if the board has changed hands.
+      ...(original &&
+        isPrivateVote(original.intent) && { privateVote: original }),
       code: error.code,
       reason: error.reason,
       conflictHead: error.conflictHead,
