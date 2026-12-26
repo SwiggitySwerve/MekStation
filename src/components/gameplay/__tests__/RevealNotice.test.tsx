@@ -79,7 +79,7 @@ function show(
 }
 const notice = () => screen.queryByTestId('reveal-notice');
 const close = () =>
-  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Close reveal' }));
 
 describe('the notice that the game master showed a unit', () => {
   beforeEach(() => localStorage.clear());
@@ -88,9 +88,7 @@ describe('the notice that the game master showed a unit', () => {
     const { tell, onShow } = show();
     expect(notice()).not.toBeInTheDocument();
     tell([reveal('red-1', 1)]);
-    expect(notice()).toHaveTextContent(
-      'The game master shows you a unit: Warhammer',
-    );
+    expect(notice()).toHaveTextContent('GM revealed Warhammer.');
     fireEvent.click(screen.getByRole('button', { name: 'Show on Map' }));
     expect(onShow).toHaveBeenCalledWith('red-1');
     expect(notice()).not.toBeInTheDocument();
@@ -100,7 +98,7 @@ describe('the notice that the game master showed a unit', () => {
     show([reveal('red-1', 1, 'contact')], {
       contacts: { 'red-1': contact('contact') },
     });
-    expect(notice()).toHaveTextContent('The game master shows you a unit');
+    expect(notice()).toHaveTextContent('GM revealed a unit.');
     expect(notice()).not.toHaveTextContent('Warhammer');
   });
 

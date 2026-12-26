@@ -22,6 +22,7 @@ import { orderReceiptMessage, orderStatus } from '../orderStatus';
 import { createHostedTurnDriver } from './hostedRecoveryTurn.test-helpers';
 import { stepRecoveryTurn } from './interactiveRecoveryTurn.test-helpers';
 import {
+  counts,
   current,
   MATCH_ID,
   registerViewerHeadMatch,
@@ -51,7 +52,12 @@ let pages = 0;
 async function openPage(
   host: ServerMatchHost,
   lastOrder: ILastOrderStore,
-  line: { losesOrders?: true; losesAnswers?: true } = {},
+  line: {
+    losesOrders?: true;
+    losesAnswers?: true;
+    beforeOrder?: () => Promise<void>;
+    holdInquiry?: () => Promise<void>;
+  } = {},
 ) {
   const { playerId } = current().guest;
   const key = `last-order-${++pages}`;
@@ -77,8 +83,10 @@ async function openPage(
         message.streamGeneration,
       );
     } else if (message.kind === 'OrderInquiry') {
+      await line.holdInquiry?.();
       await host.handleOrderInquiry(key, playerId, message.intentId);
     } else if (message.kind === 'Intent' && !line.losesOrders) {
+      await line.beforeOrder?.();
       await host.handleIntent(message, key, playerId, 'socket');
     }
   };
@@ -133,6 +141,70 @@ async function openPage(
     },
   };
 }
+
+it('keeps the private acknowledgement when two players end the same phase', async () => {
+  const { host, gm, store } = current();
+  const tab = tabStore();
+  const { turn, phase } = host.getSessionForTests().currentState;
+  const before = await recorded();
+  let once: Awaited<ReturnType<typeof counts>> | undefined;
+  const first = await openPage(host, tab, {
+    beforeOrder: async () => {
+      await gm.submit(
+        gm.envelope(
+          'first-press',
+          { kind: 'AdvancePhase', from: { turn, phase } },
+          gm.head(),
+        ),
+      );
+      once = await counts();
+    },
+  });
+  await first.endPhase();
+  expect(await recorded()).toBeGreaterThan(before);
+  expect(await counts()).toEqual(once);
+  const [saved] = tab.read();
+  expect(saved.answer?.result).toBe('accepted');
+  expect(
+    await store.getCommandReceipt(MATCH_ID, saved.order.intentId!),
+  ).toBeNull();
+  first.reload();
+  const back = await openPage(host, tab);
+  expect(back.told).toMatchObject([{ answer: { result: 'accepted' } }]);
+  expect(await counts()).toEqual(once);
+  back.reload();
+});
+
+it('corrects a timeout once when the delayed host answers both inquiries', async () => {
+  const tab = tabStore();
+  const { host } = current();
+  const first = await openPage(host, tab, { losesAnswers: true });
+  const before = await recorded();
+  await first.endPhase();
+  const after = await recorded();
+  expect(after).toBeGreaterThan(before);
+  first.reload();
+  const hold = Promise.withResolvers<void>();
+  const inquiry = Promise.withResolvers<void>();
+  const holdInquiry = jest.fn(() => {
+    inquiry.resolve();
+    return hold.promise;
+  });
+  const ready = openPage(host, tab, { holdInquiry });
+  await inquiry.promise;
+  await jest.advanceTimersByTimeAsync(40001);
+  expect(tab.read()[0].answer?.result).toBe('unconfirmed');
+  hold.resolve();
+  const back = await ready;
+  expect(holdInquiry).toHaveBeenCalledTimes(2);
+  expect(await recorded()).toBe(after);
+  expect(back.told.map((item) => item.answer?.result)).toEqual([
+    'unconfirmed',
+    'accepted',
+  ]);
+  expect(tab.read()[0].answer?.result).toBe('accepted');
+  back.reload();
+});
 
 /** The host after the server started again, with the other player back. */
 async function restarted(): Promise<ServerMatchHost> {

@@ -56,6 +56,7 @@ import { credentialExpired } from './credentialExpiry';
 import {
   OrderHistory,
   type ILastOrderStore,
+  type OrderAnswer,
   type ILastOrder,
 } from './lastOrder';
 import { createReconnector, type IReconnector } from './reconnector';
@@ -539,8 +540,8 @@ const SERVER_MESSAGE_HANDLERS: Record<
   OrderStatus: ({ message, state, emit }) => {
     if (message.kind !== 'OrderStatus') return;
     const { intentId, result, reason } = message;
-    settlePendingIntent(state, intentId);
-    state.orders.answer(
+    finishOrderInquiry(
+      state,
       intentId,
       result === 'refused'
         ? { result, reason, code: 'INVALID_INTENT' }
@@ -1773,17 +1774,10 @@ function resendPendingIntents(
     emitClientEvent(runtime, 'lastOrder', item);
   const ids = scope
     ? orders.onHeartbeat((id) => {
-        settlePendingIntent(runtime.state, id);
-        orders.answer(id, { result: 'unconfirmed' }, tell);
+        finishOrderInquiry(runtime.state, id, { result: 'unconfirmed' }, tell);
       })
-    : orders.recover(historyChanged, tell);
-  if (!scope) {
-    runtime.state.historyChanged = false;
-    // The join resumed any publication the old connection was waiting for.
-    // From this point even a lost answer can only trigger an inquiry.
-    for (const pending of runtime.state.pendingIntents.values())
-      pending.awaitingPublication = false;
-  }
+    : orders.recover(historyChanged, tell, runtime.state.streamGeneration);
+  if (!scope) runtime.state.historyChanged = false;
   for (const intentId of ids) {
     try {
       socket.send(
@@ -1818,6 +1812,23 @@ function resendPendingIntents(
       return;
     }
   }
+}
+
+/** A join can finish while the journal is still offline. An inconclusive
+ * inquiry cannot cancel a publication the host already confirmed. A new
+ * history clears pending envelopes before recovery starts. */
+function finishOrderInquiry(
+  state: IClientState,
+  id: string,
+  answer: OrderAnswer,
+  tell: (item: ILastOrder) => void,
+): void {
+  if (
+    answer.result !== 'unconfirmed' ||
+    !state.pendingIntents.get(id)?.awaitingPublication
+  )
+    settlePendingIntent(state, id);
+  state.orders.answer(id, answer, tell);
 }
 
 /**

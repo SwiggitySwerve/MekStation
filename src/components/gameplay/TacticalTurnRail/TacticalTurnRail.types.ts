@@ -52,6 +52,8 @@ export interface IRailUnit {
 }
 
 export interface PhaseAdvanceControlProps {
+  /** The other player has the turn. Keep the action unavailable and announce who acts. */
+  readonly waiting?: boolean;
   readonly label: string;
   readonly disabled: boolean;
   readonly disabledReason?: string;

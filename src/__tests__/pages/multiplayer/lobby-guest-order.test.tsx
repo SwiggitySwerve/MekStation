@@ -209,9 +209,9 @@ it.each([6, 7 * 24])(
         result: 'missed',
       }),
     );
-    expect(
-      screen.getByText(/Your order was not carried out: Pass/),
-    ).toBeVisible();
+    const notice = screen.getByTestId('intent-notice-toast');
+    expect(notice).toBeVisible();
+    expect(notice).toHaveTextContent('Pass failed. Retry if still needed.');
     expect(
       mockSockets
         .flatMap((socket) => socket.sent)

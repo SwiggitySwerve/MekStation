@@ -14,8 +14,15 @@ import {
   type IFogViewState,
 } from '@/types/gameplay/FogView';
 
+import { BattleOutlet } from './compactBattle/BattleSurface';
+import { isTokenVisibleToViewer } from './fogVisibility';
 import { gameMasterReveals } from './gameMasterReveals';
 import { deriveLabelNames } from './tabletop/labelNames';
+import { tabletopSideColor } from './tabletop/TabletopLabels.headingTag';
+
+/** Map labels and notice share the same five-second lifetime. */
+const EMPTY: ReadonlySet<string> = new Set();
+export const NewlyFound = React.createContext(EMPTY);
 
 export const FOUND_NOTICE_MS = 5000;
 
@@ -72,8 +79,10 @@ export function FoundNotice({
   contacts,
   events,
   tokens,
+  children,
 }: {
-  readonly contacts: Contacts;
+  readonly children?: React.ReactNode;
+  readonly contacts: Contacts | undefined;
   /** The log of the side, as it stands with these contacts. */
   readonly events: readonly IGameEvent[];
   readonly tokens: readonly IUnitToken[];
@@ -84,40 +93,70 @@ export function FoundNotice({
   latestTokens.current = tokens;
   const latestEvents = useRef(events);
   latestEvents.current = events;
-  const [lines, setLines] = useState<readonly string[]>([]);
+  const [news, setNews] = useState<{
+    readonly ids: ReadonlySet<string>;
+    readonly text: string;
+    readonly color?: string;
+  }>();
 
   useEffect(() => {
-    const steps = stepsBetween(before.current, contacts, latestEvents.current);
+    const previous = before.current;
     before.current = contacts;
-    if (steps.length > 0)
-      setLines(
-        steps.map(([detail, ids]) =>
-          stepLine(detail, ids, latestTokens.current),
-        ),
-      );
+    if (!previous || !contacts) {
+      setNews(undefined);
+      return;
+    }
+    const steps = stepsBetween(previous, contacts, latestEvents.current);
+    if (!steps.length) return;
+    const ids = new Set(steps.flatMap(([, units]) => units));
+    const visible = latestTokens.current.filter(isTokenVisibleToViewer);
+    const sides = new Set(
+      visible.filter((t) => ids.has(t.unitId)).map((t) => t.side),
+    );
+    const [side] = sides;
+    setNews({
+      ids,
+      text: steps
+        .map(([detail, units]) => stepLine(detail, units, visible))
+        .join(' · '),
+      color: sides.size === 1 ? tabletopSideColor(side) : undefined,
+    });
   }, [contacts]);
 
   useEffect(() => {
-    if (lines.length === 0) return undefined;
-    const gone = setTimeout(() => setLines([]), FOUND_NOTICE_MS);
+    if (!news) return undefined;
+    const gone = setTimeout(() => setNews(undefined), FOUND_NOTICE_MS);
     return () => clearTimeout(gone);
-  }, [lines]);
+  }, [news]);
 
   return (
-    // Below the round, the chosen target and the weapon, beside the map buttons.
-    <div
-      role="status"
-      className="pointer-events-none absolute inset-x-0 top-[10.25rem] z-20 flex justify-center px-14"
-    >
-      {lines.length > 0 && (
-        <div
-          data-testid="found-notice"
-          className="bg-surface-deep/90 text-text-theme-primary flex max-w-full items-center gap-2 rounded-xl px-3 py-0.5 text-xs leading-5 shadow ring-1 ring-white/30"
-        >
-          <AppIcon name="eye" size="inline" />
-          <span className="min-w-0">{lines.join(' · ')}</span>
-        </div>
+    <NewlyFound.Provider value={contacts && news ? news.ids : EMPTY}>
+      {children}
+      {contacts && (
+        <BattleOutlet into="news">
+          <div
+            role="status"
+            className="pointer-events-none absolute inset-x-0 top-[10.25rem] z-20 flex justify-center empty:hidden"
+          >
+            {news && (
+              <div
+                data-testid="found-notice"
+                style={{ borderColor: news.color }}
+                className="bg-surface-deep text-text-theme-primary flex max-w-full items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold shadow"
+              >
+                <AppIcon
+                  name="eye"
+                  size="control"
+                  style={{ color: news.color }}
+                />
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  {news.text}
+                </span>
+              </div>
+            )}
+          </div>
+        </BattleOutlet>
       )}
-    </div>
+    </NewlyFound.Provider>
   );
 }

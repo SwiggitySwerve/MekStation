@@ -163,21 +163,53 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
     });
   const roster = <BattleRoster game={game} panels={panels} />;
   const hud = (
-    <BattleControls
-      facingHost={panels.setFacing}
-      history={history}
-      decision={decision}
-      commitHost={direct ? setCommit : undefined}
-      setFeedback={setFeedback}
-      setSystems={setSystems}
-      stepsFolded={stepsFolded}
-      passOnly={passReason ? attackPassLabel(passReason) : undefined}
-      passControl={game.passControl}
-      view={view}
-      choosing={choosing}
-      panel={panel}
-      show={show}
-    />
+    <>
+      {/* Let the nameplates avoid the notice stack without moving the camera. */}
+      <div className={styles.serviceNotice} data-map-label-inset>
+        {controls.arrival && (
+          <ArrivalPickPrompt
+            arrival={controls.arrival}
+            marked={!controls.view3d.active}
+          />
+        )}
+        {view.serverBattle?.notice}
+        {view.serverBattle?.missingProfile && (
+          <p
+            role="status"
+            className="bg-tactical-surface text-tactical-text flex items-center gap-2 rounded-md p-2 text-sm"
+          >
+            {view.serverBattle.missingProfile === 'loading' ? (
+              <>
+                <AppIcon
+                  name="loader"
+                  size="inline"
+                  className="text-accent animate-spin"
+                />
+                <span>Loading unit data</span>
+              </>
+            ) : (
+              'Unit data unavailable. You can pass this activation.'
+            )}
+          </p>
+        )}
+        <div ref={setNews} className={styles.news} />
+      </div>
+      <BattleControls
+        facingHost={panels.setFacing}
+        history={history}
+        decision={decision}
+        commitHost={direct ? setCommit : undefined}
+        setFeedback={setFeedback}
+        setSystems={setSystems}
+        stepsFolded={stepsFolded}
+        passOnly={passReason ? attackPassLabel(passReason) : undefined}
+        passControl={game.passControl}
+        view={view}
+        choosing={choosing}
+        panel={panel}
+        show={show}
+      />
+    </>
   );
   return (
     <BattleSurface.Provider
@@ -224,35 +256,6 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
                 weaponNames={view.eventWeaponLookup}
                 onFolded={setStepsFolded}
               />
-            </div>
-            <div className={styles.serviceNotice}>
-              {controls.arrival && (
-                <ArrivalPickPrompt
-                  arrival={controls.arrival}
-                  marked={!controls.view3d.active}
-                />
-              )}
-              {view.serverBattle?.notice}
-              {view.serverBattle?.missingProfile && (
-                <p
-                  role="status"
-                  className="bg-tactical-surface text-tactical-text flex items-center gap-2 rounded-md p-2 text-sm"
-                >
-                  {view.serverBattle.missingProfile === 'loading' ? (
-                    <>
-                      <AppIcon
-                        name="loader"
-                        size="inline"
-                        className="text-accent animate-spin"
-                      />
-                      <span>Loading unit data</span>
-                    </>
-                  ) : (
-                    'Unit data unavailable. You can pass this activation.'
-                  )}
-                </p>
-              )}
-              <div ref={setNews} className={styles.news} />
             </div>
             {choosing && !panel && (
               <div className={styles.choice}>{turnBar}</div>

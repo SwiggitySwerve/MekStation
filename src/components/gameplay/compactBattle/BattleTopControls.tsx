@@ -122,7 +122,8 @@ function PendingUnits({
           setShown(next);
         }}
       >
-        <strong>{pending.length}</strong> <span>Left</span>
+        <strong>{pending.length}</strong>{' '}
+        <span>{pending.length === 1 ? 'Unit' : 'Units'} Left</span>
       </button>
     </span>
   );

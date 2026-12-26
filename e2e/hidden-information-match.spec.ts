@@ -478,7 +478,7 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     await guest.page.reload();
     await expect(notice).toContainText('Warhammer', { timeout: 30_000 });
     await pictures(info, guest.page, 'told-after-reload');
-    await notice.getByRole('button', { name: 'Close' }).click();
+    await notice.getByRole('button', { name: 'Close reveal' }).click();
     const guestLine = await breakableLine(guest.page);
     await guest.page.reload();
     await expect(unit(guest.page, MINE)).toBeVisible({ timeout: 30_000 });
@@ -497,12 +497,12 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     await master.page.reload();
     const lastOrder = master.page.getByTestId('intent-notice-toast');
     await expect(lastOrder).toContainText(
-      'Your order was accepted: Reveal Unit (1 of 2).',
+      'Order accepted. Reveal Unit (1 of 2)',
       { timeout: 30_000 },
     );
     await lastOrder.getByRole('button', { name: 'Dismiss notice' }).click();
     await expect(lastOrder).toContainText(
-      'Your order was not carried out: Reveal Unit.',
+      'Reveal Unit failed. Retry in GM Tools if needed.',
       { timeout: 30_000 },
     );
     await expect(notice).toHaveCount(0);
@@ -527,9 +527,12 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     guestLine.losesOrders = false;
     await guest.page.reload();
     const guestOrder = guest.page.getByTestId('intent-notice-toast');
-    await expect(guestOrder).toContainText('Your order was not carried out', {
-      timeout: 30_000,
-    });
+    await expect(guestOrder).toContainText(
+      'End Phase failed. Retry if still needed.',
+      {
+        timeout: 30_000,
+      },
+    );
     await expect(notice).toContainText('Warhammer');
     for (const width of [390, 1440]) {
       await guest.page.setViewportSize({ width, height: 844 });
@@ -627,7 +630,7 @@ test('three sides hide from each other, and the game master tells one', async ({
       master.page.getByTestId(`reveal-opponent-${MINE}`),
     ).toContainText('Not Found');
     const notice = charlie.page.getByTestId('reveal-notice');
-    await expect(notice).toContainText('shows you a unit: Warhammer');
+    await expect(notice).toContainText('GM revealed Warhammer.');
     await expect(bravo.page.getByTestId('reveal-notice')).toHaveCount(0);
     await both(charlie.page, 'three-told');
     await notice.getByRole('button', { name: 'Show on Map' }).click();

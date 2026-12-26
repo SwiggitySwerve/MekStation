@@ -43,7 +43,8 @@ export async function closeDoor(request: APIRequestContext): Promise<void> {
  */
 export async function pickNetwork(panel: Locator): Promise<void> {
   const none = panel.getByText('This computer has no home network address.');
-  test.skip(await none.isVisible(), 'This computer has no home network.');
+  if (await none.isVisible())
+    test.skip(true, 'This computer has no home network.');
   const network = panel.getByLabel('Network');
   if (await network.isVisible()) await network.selectOption({ index: 1 });
 }

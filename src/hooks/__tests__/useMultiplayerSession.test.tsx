@@ -558,6 +558,45 @@ describe('useMultiplayerSession last order', () => {
     back.unmount();
   });
 
+  it('corrects an unconfirmed notice in place without moving or duplicating it', () => {
+    const page = openPage();
+    act(() => {
+      page.result.current.sendIntent({ kind: 'AdvancePhase' });
+      page.result.current.sendIntent({ kind: 'Pass', unitId: 'unit' });
+    });
+    const sent = page.orders();
+    page.unmount();
+    const back = openPage();
+    const reply = (index: number, result: 'unconfirmed' | 'accepted') =>
+      back.sockets[0].emit({
+        kind: 'OrderStatus',
+        matchId: 'match-1',
+        ts,
+        intentId: sent[index].intentId!,
+        result,
+      });
+    act(() => {
+      reply(0, 'unconfirmed');
+      reply(1, 'accepted');
+    });
+    expect(back.result.current.intentError?.kind).toBe(
+      IntentNoticeKind.LastOrderUnconfirmed,
+    );
+    act(() => {
+      reply(0, 'accepted');
+      reply(0, 'accepted');
+    });
+    expect(back.result.current.intentError).toMatchObject({
+      kind: IntentNoticeKind.LastOrderAccepted,
+      order: 'End Phase (1 of 2)',
+    });
+    act(() => back.result.current.clearIntentError());
+    expect(back.result.current.intentError?.order).toBe('Pass');
+    act(() => back.result.current.clearIntentError());
+    expect(back.result.current.intentError).toBeNull();
+    back.unmount();
+  });
+
   it('still has the reason of a refusal that the reload swept away', () => {
     const page = openPage();
     act(() => page.result.current.sendIntent({ kind: 'AdvancePhase' }));
