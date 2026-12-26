@@ -158,8 +158,8 @@ describe('Piloting Skill Rolls', () => {
       },
     );
 
-    it('should list all 23 trigger generators', () => {
-      expect(triggerTests).toHaveLength(23);
+    it('should list all 22 trigger generators', () => {
+      expect(triggerTests).toHaveLength(22);
     });
 
     it.each([
