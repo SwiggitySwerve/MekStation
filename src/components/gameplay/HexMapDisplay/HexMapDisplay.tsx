@@ -171,6 +171,8 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
       compactTabletop={compactTabletop}
       tokens={tokens}
       moving={movementAnimationsByUnit}
+      movementBands={props.movementBands}
+      movementTraces={props.movementTraces}
     >
       <div
         className={`relative isolate overflow-clip ${className}`}

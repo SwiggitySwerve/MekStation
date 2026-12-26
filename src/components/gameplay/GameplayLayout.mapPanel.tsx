@@ -400,6 +400,7 @@ export function GameplayMapPanel({
         friendlySide={playerSide}
         spectator={watching}
         highlightPath={highlightPath}
+        movementBands={bands}
         movementTraces={traces}
         hoverMpCost={hoverMpCost}
         hoverUnreachable={hoverUnreachable}

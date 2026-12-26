@@ -34,8 +34,10 @@ import {
   type ViewBox,
 } from './useMapInteraction.camera';
 
-// The ground layer and heading plates are siblings. The ground layer hands
-// over its bands, and both use the marks placed here for the same camera.
+// The ground layer and heading plates are siblings, and both use the marks
+// placed here for the same camera. A map told its bands up front places them
+// in the render that brings them. Otherwise the ground layer hands them over,
+// which costs a second render each time they change.
 export const PublishMovementBands = createContext<
   ((source: IMovementBandSource | null) => void) | null
 >(null);
@@ -135,16 +137,29 @@ export function BoardProjectionProvider({
   compactTabletop = false,
   tokens,
   moving,
+  movementBands,
+  movementTraces,
   children,
 }: {
   readonly interaction: MapInteractionState;
   readonly compactTabletop?: boolean;
   readonly tokens: readonly IUnitToken[];
   readonly moving?: ReadonlyMap<string, unknown>;
+  readonly movementBands?: IMovementBandSource['cells'];
+  readonly movementTraces?: IMovementBandSource['traces'];
   readonly children: React.ReactNode;
 }): React.ReactElement {
   const { tabletop, viewportSize, viewBox, zoom, pan, easeFrom } = interaction;
-  const [bands, setBands] = React.useState<IMovementBandSource | null>(null);
+  const [handedOver, setHandedOver] =
+    React.useState<IMovementBandSource | null>(null);
+  const told = useMemo(
+    () =>
+      compactTabletop && movementBands?.length
+        ? { cells: movementBands, traces: movementTraces }
+        : null,
+    [compactTabletop, movementBands, movementTraces],
+  );
+  const bands = told ?? handedOver;
   const stackKey = hexStackKey(tokens, moving);
   const stack = useMemo(() => {
     const stacks = hexStacks(stackKey);
@@ -206,7 +221,9 @@ export function BoardProjectionProvider({
               <TabletopCompactContext.Provider value={compactTabletop}>
                 <HexStackContext.Provider value={stack}>
                   <PublishMovementBands.Provider
-                    value={compactTabletop ? setBands : null}
+                    value={
+                      compactTabletop && !movementBands ? setHandedOver : null
+                    }
                   >
                     <PlacedMovementMarks.Provider value={marks}>
                       <MovementMarkBounds.Provider
