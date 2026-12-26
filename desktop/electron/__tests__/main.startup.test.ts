@@ -233,7 +233,7 @@ describe('desktop quit lifecycle', () => {
   // server was gone already.
   it('asks before it closes a running battle, but not once the app quits', () => {
     registerAppEvents({
-      cleanup: () => new Promise(() => {}),
+      cleanup: async () => undefined,
       createMainWindow: jest.fn(),
       getMainWindow: () => null,
     });
