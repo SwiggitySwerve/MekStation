@@ -1,0 +1,33 @@
+# Local shared battle tests
+
+Run from the repository root on Linux with unprivileged user and network namespaces, iproute2, util-linux, Node 26, the project dependencies and Playwright Chromium installed. Build once with the two browser test flags. Each run creates fresh data and a private network. Only one session can use this checkout at a time.
+
+```bash
+NEXT_PUBLIC_E2E_MODE=true NEXT_PUBLIC_E2E_TEST=true npm run build
+scripts/e2e/play-box.sh combat "$(git rev-parse HEAD)"
+```
+
+To run the harness against a different built checkout, supply that checkout’s commit and root directory. The script checks HEAD. Rebuild after source changes because HEAD cannot identify stale standalone files.
+
+```bash
+build=/absolute/path/to/checkout
+scripts/e2e/play-box.sh roster "$(git -C "$build" rev-parse HEAD)" "$build"
+```
+
+| Command         | Evidence                                                                                                                           |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| battle          | Three players, six units, five turns of passes, matching result and saved record                                                   |
+| combat          | Walk into range, shoot, fight in melee and compare friendly sheets with recorded damage and heat. Use Enter to inspect the roster. |
+| roster          | Repeat combat and click roster entries with the pointer to detect overlapping controls                                             |
+| hidden          | Inspect the fog-of-war board each round and compare both completed guest replays with the host record                              |
+| restart         | Kill the vault host during Movement, restart on the same data and reload the guests without entering a code                        |
+| two-restart     | Resume one of two running games with the same guest. Check the other lobby prompts for a choice and its record stays unchanged.    |
+| vault-restart   | Sign in after restart, use Resume Battle, leave guest A open and reload the phone. Requires protected-host resume support.         |
+| device-restart  | Use a device identity and Resume Battle. Both guest pages stay open. Requires a build with device identity and resume support.     |
+| link10          | Drop guest A’s link for ten seconds while it owns the next order                                                                   |
+| standin         | Wait for the host to notice silent loss, take over and hand back at the next phase                                                 |
+| link90, link300 | Keep that link down for at least 90 or 300 seconds before takeover                                                                 |
+| reload          | Reload immediately after Pass and verify one movement lock                                                                         |
+| code            | Check the invalid-code message, then join with the correct code                                                                    |
+
+The host and guest A run separate standalone servers. Guest B uses a 390 × 844 touch viewport. A fourth namespace is reserved for another device. Opposing sheets can show a damage band in place of exact values. A completed match must have identical ordered SQLite event objects on the host and guest A. Save stdout and stderr to keep the evidence after the temporary data is removed.

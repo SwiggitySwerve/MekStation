@@ -1,0 +1,464 @@
+import { expect, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+
+import { startBox, browsers, pages } from '../scripts/e2e/play-box-network';
+import { chooseUnit, createMatch } from './helpers/createMatch';
+import {
+  seedIdentity,
+  markReady,
+  captureMatchCreation,
+  pass,
+} from './helpers/gmTwoPlayerMatchFlow';
+import { closeDoor, openDoor } from './helpers/homeDoor';
+import { battlePhase } from './helpers/sharedBattle';
+import { playHidden } from './hidden-play';
+import { combatOrder, verifySheets } from './play-box-combat';
+import { nextOrder } from './play-box-orders';
+import { events, seats, receipt } from './play-box-record';
+
+const scenario = process.argv[3];
+async function run() {
+  const { host, friend, phone, restart, connect } = await startBox();
+  const finalRecord = new Map<Page, unknown[]>();
+  function watchEnd(page: Page) {
+    page.on('websocket', (socket) =>
+      socket.on('framereceived', ({ payload }) => {
+        const data = payload.toString();
+        if (!data.includes('"record":') || !data.includes('"game_ended"'))
+          return;
+        const replay = JSON.parse(data).event?.payload?.record;
+        if (Array.isArray(replay)) finalRecord.set(page, replay);
+      }),
+    );
+  }
+  const hidden = scenario === 'hidden';
+  if (hidden) watchEnd(phone);
+  const password = randomUUID() + 'aA1!';
+  const device = scenario === 'device-restart';
+  const two = scenario === 'two-restart';
+  const signed = two || scenario === 'vault-restart';
+  const requireResume = device || signed;
+  const combat = scenario === 'combat' || scenario === 'roster';
+  const fullBattle = combat || scenario === 'battle';
+  async function launch(phoneName: string, second = false) {
+    const { match } = await captureMatchCreation(host, async () => {
+      if (device) {
+        await host.goto('/multiplayer');
+        const identity = host.getByTestId('device-name');
+        await expect(identity).toBeVisible({ timeout: 20000 });
+        await identity.getByRole('button', { name: 'Change Name' }).click();
+        await identity.getByLabel('Your Name').fill('Dana');
+        await identity.getByRole('button', { name: 'Save Name' }).click();
+        await expect(identity).toContainText('You play as Dana');
+      } else {
+        if (!second) await seedIdentity(host.request, 'Dana', password);
+        await host.goto('/multiplayer');
+        await expect(host.getByLabel('Display name')).toBeVisible();
+        if (!second || (await host.getByLabel('Vault Password').isVisible()))
+          await host.getByLabel('Vault Password').fill(password);
+        await host.getByLabel('Display name').fill('Dana');
+      }
+      await host.getByLabel('Units per Player').selectOption('2');
+      await host.getByLabel('Team Size').selectOption('2v1');
+      await host.getByLabel('Turn Limit').fill('5');
+      if (hidden) {
+        await host.getByLabel('Map Radius').fill('8');
+        await host.getByLabel('Hidden Information').selectOption('identified');
+        await host.getByRole('button', { name: 'Create Match' }).click();
+        return;
+      }
+      if (combat) await host.getByLabel('Map Radius').fill('4');
+      await createMatch(
+        host,
+        combat
+          ? { 'Bravo 1': 'Locust LCT-1V', 'Bravo 2': 'Locust LCT-1V' }
+          : {},
+      );
+    });
+    const door = await openDoor(host);
+    expect(door.url).toBe('http://192.168.77.1:3816');
+    console.log('Home connection open', match.matchId);
+    await friend.goto('/multiplayer');
+    const join = friend.getByTestId('away-games');
+    await join.getByLabel('Address').fill(door.url);
+    await join.getByLabel('Code').fill(door.code);
+    await join.getByLabel('Your Name').fill('Robin');
+    const [game] = await Promise.all([
+      friend.context().waitForEvent('page'),
+      join.getByRole('button', { name: 'Join Game' }).click(),
+    ]);
+    pages.push(game);
+    game.setDefaultTimeout(20000);
+    if (hidden) watchEnd(game);
+    // Correlate the gameplay order sent by this page with its stored lock.
+    const passes: {
+      matchId: string;
+      playerId: string;
+      unitId: string;
+      intentId: string;
+    }[] = [];
+    game.on('websocket', (socket) =>
+      socket.on('framesent', ({ payload }) => {
+        if (!new URL(socket.url()).pathname.endsWith('/api/multiplayer/socket'))
+          return;
+        const message = JSON.parse(payload.toString());
+        if (message.kind === 'Intent' && message.intent.kind === 'Pass')
+          passes.push({
+            matchId: message.matchId,
+            playerId: message.playerId,
+            unitId: message.intent.unitId,
+            intentId: message.intentId,
+          });
+      }),
+    );
+    await game.waitForURL(door.url + '/multiplayer/lobby/' + match.roomCode);
+    await phone.goto(door.url);
+    if (scenario === 'code') {
+      await phone
+        .getByLabel('Code')
+        .fill(door.code === 'AAAA AAAA' ? 'BBBB BBBB' : 'AAAA AAAA');
+      await phone.getByLabel('Your Name').fill(phoneName);
+      await phone.getByRole('button', { name: 'Join Game' }).click();
+      await expect(phone.getByRole('alert')).toContainText(
+        'That code is not right.',
+      );
+      console.log('PROOF invalid code refused with clear message');
+    }
+    await phone.getByLabel('Code').fill(door.code);
+    await phone.getByLabel('Your Name').fill(phoneName);
+    await phone.getByRole('button', { name: 'Join Game' }).click();
+    const players = [host, game, phone];
+    for (const [index, player] of players.entries()) {
+      if (hidden) {
+        const [first, second] = [
+          ['Alpha 1', 'Alpha 2'],
+          ['Alpha 3', 'Alpha 4'],
+          ['Bravo 1', 'Bravo 2'],
+        ][index];
+        await chooseUnit(player, first, 'Warhammer WHM-6R');
+        await chooseUnit(player, second, 'BattleMaster BLR-1G');
+      }
+      await markReady(player, ['alpha-1', 'alpha-3', 'bravo-1'][index]);
+    }
+    await host.getByRole('button', { name: 'Launch match' }).click();
+    for (const page of players)
+      await expect(page.getByTestId('networked-game-surface')).toBeVisible({
+        timeout: 60000,
+      });
+    const record = () => events('host', match.matchId);
+    console.log(
+      'Launched',
+      record().map((e) => e.type),
+    );
+    const original = seats(match.matchId);
+    expect(
+      original.map(
+        (seat: { occupant: { displayName: string } }) =>
+          seat.occupant.displayName,
+      ),
+    ).toEqual(['Dana', 'Dana', 'Robin', 'Robin', phoneName, phoneName]);
+    console.log('PROOF six occupied seats, two per player');
+    return { match, game, players, record, original, passes, join };
+  }
+  const other = two ? await launch('Kit') : undefined;
+  if (other) await closeDoor(host.request);
+  const untouched = other?.record();
+  const { match, game, players, record, original, passes, join } = await launch(
+    'Bea',
+    two,
+  );
+  if (scenario === 'code') return;
+  if (hidden) await playHidden(players, record);
+  else {
+    const standIn = ['standin', 'link90', 'link300'].includes(scenario);
+    async function resumeHost(before: ReturnType<typeof record>) {
+      const lobby = host.url();
+      await restart(requireResume);
+      expect(record().slice(0, before.length)).toEqual(before);
+      expect(seats(match.matchId)).toEqual(original);
+      console.log('PROOF persisted seats and prefix', before.length);
+
+      await host.goto('/multiplayer');
+      if (signed) {
+        await host.getByLabel('Vault Password').fill(password);
+        await host
+          .getByRole('button', { name: 'Sign In', exact: true })
+          .click();
+      }
+      const rows = host.getByTestId('match-browser-running-row');
+      if (other) await expect(rows).toHaveCount(2);
+      const resume = (other ? rows.filter({ hasText: 'Bea' }) : host).getByRole(
+        'button',
+        { name: /^Resume Battle/ },
+      );
+      if (requireResume) {
+        await expect(resume).toBeVisible({ timeout: 20000 });
+        console.log('Resume Battle');
+        await resume.click();
+        await expect(host.getByTestId('networked-game-surface')).toBeVisible({
+          timeout: 30000,
+        });
+      } else {
+        await host.goto(lobby);
+        await openDoor(host);
+      }
+      if (other) {
+        const old = other.game.url();
+        const response = await other.game.reload();
+        expect(response?.status()).toBe(409);
+        expect(other.game.url()).toBe(old);
+        await expect(
+          other.game.getByRole('heading', { name: 'Check the Battle' }),
+        ).toBeVisible();
+        console.log(
+          'PROOF other lobby stayed put with 409',
+          other.match.matchId,
+        );
+      }
+      for (const guestPage of [game, phone]) {
+        if (!requireResume || (signed && guestPage === phone)) {
+          const res = await guestPage.reload();
+          console.log('PROOF guest reload status', res?.status());
+        }
+        await expect(
+          guestPage.getByTestId('networked-game-surface'),
+        ).toBeVisible({ timeout: 30000 });
+      }
+      await expect(host.getByTestId('match-pause-overlay')).toHaveCount(0, {
+        timeout: 30000,
+      });
+      await expect(pass(game)).toBeEnabled({ timeout: 30000 });
+      console.log('PROOF both guests resumed, no code, device host', device);
+    }
+    async function disconnectGuest(before: ReturnType<typeof record>) {
+      const started = performance.now();
+      connect(false);
+      try {
+        if (scenario === 'link10')
+          await new Promise((r) => setTimeout(r, 10000));
+        else {
+          await expect(host.getByTestId('match-pause-overlay')).toBeVisible({
+            timeout: 120000,
+          });
+          console.log(
+            'PROOF host noticed after ms',
+            Math.round(performance.now() - started),
+          );
+          const duration =
+            scenario === 'link90' ? 90000 : scenario === 'link300' ? 300000 : 0;
+          await new Promise((r) =>
+            setTimeout(
+              r,
+              Math.max(0, duration - (performance.now() - started)),
+            ),
+          );
+          expect(record()).toEqual(before);
+          await host
+            .getByRole('button', { name: 'Take Over For Robin' })
+            .click();
+          await expect(host.getByTestId('unit-control-notice')).toContainText(
+            'Robin is away',
+          );
+          await expect(pass(host)).toBeEnabled();
+        }
+        if (standIn) {
+          const changes = record().slice(before.length);
+          expect(changes).toHaveLength(2);
+          for (const change of changes)
+            expect(change).toMatchObject({
+              type: 'unit_control_changed',
+              payload: {
+                reason: 'owner-disconnected',
+                ownerPlayerId: original[2].occupant.playerId,
+                controllerPlayerId: original[0].occupant.playerId,
+              },
+            });
+          console.log('PROOF stand-in', changes);
+        } else expect(record()).toEqual(before);
+        console.log(
+          'PROOF no gameplay order during outage',
+          Math.round(performance.now() - started),
+        );
+      } finally {
+        connect(true);
+      }
+      if (standIn) {
+        await expect(game.getByTestId('unit-control-notice')).toContainText(
+          'You take over again',
+          { timeout: 60000 },
+        );
+        await expect(pass(game)).toHaveCount(0);
+      }
+    }
+    let interrupted = false;
+    for (let step = 0; step < 350; step++) {
+      const before = record();
+      if (before.at(-1)?.type === 'game_ended') break;
+
+      const next = await nextOrder(players);
+      if (!next) continue;
+      let { action } = next;
+      const { actor } = next;
+      if (combat)
+        action = await combatOrder(
+          actor,
+          action,
+          actor === phone &&
+            !before.some((e) => e.type === 'movement_declared'),
+        );
+      const phase = await battlePhase(host).innerText();
+      const label = await action
+        .filter({ visible: true })
+        .evaluateAll((nodes) => nodes[0]?.textContent);
+      if (label == null) continue;
+      console.log(before.length, phase, label);
+      if (
+        !interrupted &&
+        actor === game &&
+        before.at(-1)?.phase === 'movement' &&
+        !fullBattle
+      ) {
+        interrupted = true;
+        console.log(
+          'PROOF before',
+          scenario,
+          before.map((e) => e.id),
+        );
+        if (scenario === 'restart' || requireResume) await resumeHost(before);
+        if (scenario === 'link10' || standIn) {
+          await disconnectGuest(before);
+          if (standIn) continue;
+        }
+        const sent = passes.length;
+        await action.click({ timeout: 5000 });
+        if (scenario === 'reload') await game.reload();
+        await expect(game.getByTestId('networked-game-surface')).toBeVisible({
+          timeout: 30000,
+        });
+        await expect
+          .poll(() => record().length, { timeout: 20000 })
+          .toBeGreaterThan(before.length);
+        console.log('PROOF after', record().slice(before.length));
+        const submitted = passes[sent];
+        expect(submitted).toMatchObject({
+          matchId: match.matchId,
+          playerId: original[2].occupant.playerId,
+          unitId: expect.any(String),
+          intentId: expect.any(String),
+        });
+        expect(record().slice(before.length)).toMatchObject([
+          {
+            type: 'movement_locked',
+            actorId: submitted.unitId,
+            payload: { unitId: submitted.unitId, intentId: submitted.intentId },
+          },
+        ]);
+        expect(receipt(match.matchId, submitted.intentId)).toEqual([
+          { actor_id: submitted.playerId, event_count: 1 },
+        ]);
+        expect(record().slice(0, before.length)).toEqual(before);
+        console.log('PROOF accepted actor and intent', submitted);
+      } else await action.click({ timeout: 5000 });
+      await expect
+        .poll(() => record().length, { timeout: 10000 })
+        .toBeGreaterThan(before.length);
+      const last = record().at(-1);
+      if (last?.type === 'phase_changed' && last.payload.toPhase === 'movement')
+        await Promise.all(
+          players.map((p) =>
+            expect(p.getByTestId('phase-name')).toHaveText('Movement', {
+              timeout: 10000,
+            }),
+          ),
+        );
+      if (
+        interrupted &&
+        record().some(
+          (e) =>
+            e.type === 'phase_changed' && e.payload.fromPhase === 'movement',
+        )
+      ) {
+        if (standIn) {
+          await expect(game.getByTestId('unit-control-notice')).toContainText(
+            'Welcome back. You command',
+            { timeout: 20000 },
+          );
+          const changes = record().filter(
+            (e) => e.type === 'unit_control_changed',
+          );
+          expect(changes).toHaveLength(4);
+          const taken = changes
+            .slice(0, 2)
+            .map((e) => e.actorId)
+            .sort();
+          const returned = changes.slice(2);
+          expect(returned.map((e) => e.actorId).sort()).toEqual(taken);
+          for (const change of returned)
+            expect(change.payload).toMatchObject({
+              reason: 'owner-returned',
+              ownerPlayerId: original[2].occupant.playerId,
+              controllerPlayerId: original[2].occupant.playerId,
+            });
+          console.log('PROOF handed back', returned);
+        }
+        if (other) {
+          expect(other.record()).toEqual(untouched);
+          expect(seats(other.match.matchId)).toEqual(other.original);
+          console.log('PROOF other battle unchanged');
+        }
+        const locks = record().filter((e) => e.type === 'movement_locked');
+        expect(locks).toHaveLength(6);
+        expect(new Set(locks.map((e) => e.actorId)).size).toBe(6);
+        expect(seats(match.matchId)).toEqual(original);
+        console.log(
+          'PROOF phase complete, six unique activations',
+          locks.map((e) => [e.actorId, e.id]),
+        );
+        return;
+      }
+    }
+    expect(fullBattle).toBe(true);
+  }
+  const rows = record();
+  expect(rows.at(-1)?.type).toBe('game_ended');
+  await expect(join).toContainText('in your Replay Library', {
+    timeout: 30000,
+  });
+  expect(events('a', match.matchId)).toEqual(rows);
+  const results = await Promise.all(
+    players.map((p) => battlePhase(p).innerText()),
+  );
+  expect(new Set(results).size).toBe(1);
+  console.log('Matched', rows.length, 'events', results);
+  if (hidden) {
+    for (const page of [game, phone]) {
+      await expect.poll(() => finalRecord.has(page)).toBe(true);
+      expect(finalRecord.get(page)).toEqual(rows);
+    }
+    console.log('PROOF both guests received the complete final replay');
+    return;
+  }
+  await verifySheets(players, rows, scenario === 'roster', combat);
+}
+run()
+  .catch(async (error) => {
+    console.error(error);
+    for (const p of pages)
+      console.error(
+        await p
+          .locator('body')
+          .innerText({ timeout: 1000 })
+          .then(
+            (s) =>
+              s
+                .replace(/Code\s*[A-Z0-9]{4} [A-Z0-9]{4}/g, '[redacted]')
+                .slice(-800),
+            () => '(closed)',
+          ),
+      );
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await Promise.allSettled(browsers.map((b) => b.close()));
+    process.exit(process.exitCode ?? 0);
+  });
