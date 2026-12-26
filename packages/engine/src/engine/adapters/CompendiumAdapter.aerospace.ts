@@ -223,10 +223,15 @@ export function tryAdaptAerospaceUnit(
   const bv = calculateBattleValueForUnit(contractUnitToBVUnit(source), options);
   if (bv?.kind !== 'aerospace')
     throw new TypeError('Expected aerospace BV dispatch');
-  const weapons = extractWeapons(definition.equipment ?? [], fullUnit.id, {
-    ...definition,
-    unitType,
-  }).map(withAirReach);
+  const weapons = extractWeapons(
+    definition.equipment ?? [],
+    fullUnit.id,
+    {
+      ...definition,
+      unitType,
+    },
+    { secret: options.secret },
+  ).map(withAirReach);
   const ammoState = {
     ...hydrateAmmoStateFromFullUnit(fullUnit),
     ...oneShotAmmoState(weapons),

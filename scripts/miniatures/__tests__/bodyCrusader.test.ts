@@ -17,13 +17,20 @@ const painted = (material: M) =>
 
 describe('Crusader parts', () => {
   it('has a visor and two fists, but no weapon', () => {
-    expect(names).toHaveLength(260);
-    expect(painted(M.Eye)).toEqual(['hd-glass-visor']);
-    for (const side of ['la', 'ra'])
-      for (const part of ['finger', 'knuckle', 'mid', 'tip'])
-        expect(
-          names.filter((name) => name.startsWith(`${side}-hand-${part}-`)),
-        ).toHaveLength(4);
+    expect(names).toHaveLength(195);
+    expect(painted(M.Eye)).toEqual(['hd-glass']);
+    for (const side of ['la', 'ra']) {
+      expect(
+        names.filter((name) => name.startsWith(`${side}-finger-`)),
+      ).toHaveLength(4);
+      expect(names).toEqual(
+        expect.arrayContaining([
+          `${side}-thumb`,
+          `${side}-thumb-tip`,
+          `${side}-frame-palm`,
+        ]),
+      );
+    }
     expect(
       names.filter((name) =>
         /weapon|gun|barrel|muzzle|cannon|laser|missile|rocket|tube/i.test(name),
@@ -31,48 +38,49 @@ describe('Crusader parts', () => {
     ).toEqual([]);
   });
 
-  it('paints joints, vents and open launchers dark, and leaves the plates armor', () => {
-    expect(painted(M.Frame)).toHaveLength(88);
+  it('separates dark recesses, exposed metal and armor', () => {
+    expect(painted(M.Frame)).toHaveLength(45);
     expect(painted(M.Frame)).toEqual(
       expect.arrayContaining([
-        'ct-frame-neck',
         'ct-frame-waist',
-        'lt-frame-stack',
-        'rt-frame-vent-high',
-        'la-frame-hand-core',
-        'la-frame-housing',
-        'ra-frame-housing',
-        'la-frame-palm',
-        'ra-frame-elbow',
-        'll-frame-hip-box',
-        'rl-frame-hip-box',
-        'll-frame-knee',
-        'rl-frame-ankle',
+        'ct-frame-recess',
+        'hd-frame-face',
+        'lt-frame-exhaust-72-0',
+        'rt-frame-exhaust-67-2',
+        'la-frame-socket',
+        'ra-frame-socket',
+        'ra-frame-palm',
+        'll-frame-bay',
+        'rl-frame-bay',
+        'll-frame-vent-out-0',
+        'rl-frame-arch',
       ]),
     );
-    expect(painted(M.Weapon).sort()).toEqual([
-      'la-elbow-bearing-in',
-      'la-elbow-bearing-out',
-      'll-knee-bearing-in',
-      'll-knee-bearing-out',
-      'ra-elbow-bearing-in',
-      'ra-elbow-bearing-out',
-      'rl-knee-bearing-in',
-      'rl-knee-bearing-out',
-    ]);
+    expect(painted(M.Weapon)).toHaveLength(14);
+    expect(painted(M.Weapon)).toEqual(
+      expect.arrayContaining([
+        'la-bearing-inner',
+        'ra-bearing-outer',
+        'la-bearing-strut-b',
+        'ra-upper-rim',
+        'll-bearing-out',
+        'rl-bearing-in',
+      ]),
+    );
     expect(painted(M.Armor)).toEqual(
       expect.arrayContaining([
         'hd-crest',
-        'hd-visor-surround',
-        'ct-bridge',
-        'lt-stack',
-        'la-hand-back',
-        'ra-hand-thumb',
+        'hd-cheek-l',
+        'ct-bridge-plate',
+        'lt-fin',
         'la-housing',
-        'll-hip-box',
-        'll-hip-plate',
-        'rl-calf-rib-0',
-        'rl-toe-in',
+        'ra-rail-outer',
+        'la-finger-2',
+        'ra-thumb',
+        'll-pod',
+        'rl-hip-plate',
+        'll-greave',
+        'rl-toe-right',
       ]),
     );
   });
@@ -83,7 +91,7 @@ describe('Crusader parts', () => {
         .filter((name) => RegExp(`^${side}[tal]-`).test(name))
         .map((name) => name.slice(1))
         .sort();
-    expect(on('l')).toHaveLength(115);
+    expect(on('l')).toHaveLength(80);
     expect(on('l')).toEqual(on('r'));
   });
 
@@ -96,15 +104,17 @@ describe('Crusader parts', () => {
         )
         .sort(),
     ).toEqual([
+      'ct-abdomen',
       'ct-belly',
       'ct-bridge',
-      'ct-core',
-      'ct-core-low',
-      'ct-frame-collar',
-      'ct-frame-neck',
-      'ct-frame-patch',
+      'ct-bridge-plate',
+      'ct-frame-recess',
+      'ct-lower-back',
       'ct-spine',
     ]);
+    expect(
+      names.filter((name) => name.startsWith('ct-pelvis-joint-')),
+    ).toHaveLength(12);
     for (const name of names.filter((n) => !n.startsWith('ct-')))
       expect([name, crusader.finish(name).group]).toEqual([
         name,
@@ -129,11 +139,11 @@ describeBody('crusader', ({ parts }) => {
 
   it('strides on two flat feet, the left one far in front', () => {
     for (const leg of ['ll', 'rl'])
-      for (const part of ['frame-sole', 'heel', 'toe-in', 'toe-out'])
+      for (const part of ['foot', 'heel'])
         expect(box(RegExp(`^${leg}-${part}$`)).lo[2]).toBeLessThan(0.05);
     const left = box(/^ll-toe-/),
       right = box(/^rl-toe-/);
-    expect(left.hi[1] - right.hi[1]).toBeCloseTo(22.6, 0);
+    expect(left.hi[1] - right.hi[1]).toBeCloseTo(22.4, 1);
     expect(right.lo[0] - left.hi[0]).toBeGreaterThan(25);
   });
 
@@ -147,40 +157,36 @@ describeBody('crusader', ({ parts }) => {
   });
 
   it('holds the right forearm higher than the left one', () => {
-    for (const part of ['elbow-bearing-out', 'housing', 'hand-back']) {
+    for (const part of ['elbow', 'housing', 'frame-palm', 'finger-3']) {
       const left = box(RegExp(`^la-${part}$`)),
         right = box(RegExp(`^ra-${part}$`));
-      expect(right.hi[2] - left.hi[2]).toBeCloseTo(4.6, 0);
+      expect(right.hi[2] - left.hi[2]).toBeCloseTo(4.45, 1);
     }
   });
 
-  it('keeps the rim of the left knee clear of the thigh', () => {
-    expect(firstHit([-100, 5.6, 40.5], [1, 0, 0]).name).toBe(
-      'll-knee-bearing-out',
-    );
+  it('exposes the knee bearing and raises the rail on the left of the skirt', () => {
+    expect(firstHit([-100, 6, 37.5], [1, 0, 0]).name).toBe('ll-bearing-out');
+    const at = (x: number) => firstHit([x, 100, 47.5], [0, -1, 0]);
+    const left = at(-1),
+      right = at(1);
+    expect([left.name, right.name]).toEqual([
+      'ct-pelvis-rail',
+      'ct-pelvis-tab',
+    ]);
+    expect(right.far - left.far).toBeGreaterThan(0.7);
   });
 
-  it('carries the raised rail of the skirt on its own left', () => {
-    const at = (x: number) => firstHit([x, 100, 47.3], [0, -1, 0]);
-    const left = at(-2.9),
-      right = at(2.9);
-    expect([left.name, right.name]).toEqual(['ct-tab', 'ct-tab']);
-    expect(right.far - left.far).toBeGreaterThan(0.8);
-  });
-
-  it('shows one tall pane behind the frame of the visor', () => {
+  it('shows one tall pane between the raised cheek plates', () => {
     const ahead = (x: number, z: number) => firstHit([x, 100, z], [0, -1, 0]);
-    const pane = [83, 85.5, 87].map((z) => ahead(-0.7, z));
-    expect(pane.map((s) => s.name)).toEqual(Array(3).fill('hd-glass-visor'));
-    const sides = [-4, 2.75].map((x) => ahead(x, 85.5));
-    expect(sides.map((s) => s.name)).toEqual(
-      Array(2).fill('hd-visor-surround'),
-    );
+    const pane = [84, 86, 88].map((z) => ahead(-0.7, z));
+    expect(pane.map((s) => s.name)).toEqual(Array(3).fill('hd-glass'));
+    const sides = [-4.2, 2.9].map((x) => ahead(x, 86));
+    expect(sides.map((s) => s.name)).toEqual(['hd-cheek-l', 'hd-cheek-r']);
     for (const side of sides)
-      expect(pane[1].far - side.far).toBeGreaterThan(0.3);
-    expect([ahead(-0.7, 82).name, ahead(-0.7, 88).name]).toEqual([
+      expect(pane[1].far - side.far).toBeGreaterThan(0.5);
+    expect([ahead(-0.7, 82.8).name, ahead(-0.7, 90).name]).toEqual([
       'hd-jaw',
-      'hd-plate',
+      'hd-brow',
     ]);
   });
 
@@ -188,92 +194,68 @@ describeBody('crusader', ({ parts }) => {
   // in the opening, a point beside it, and how deep it must be.
   it.each<[string, string, Vec3, Vec3, Vec3, number]>([
     [
-      'la-frame-housing',
+      'la-frame-socket',
       'la-housing',
       [0, 1, 0],
-      [-33.6, 23, 69.5],
-      [-33.6, 23, 70.5],
-      1,
+      [-33.5, 20, 65],
+      [-38.7, 20, 65],
+      3,
     ],
     [
-      'ra-frame-housing',
+      'ra-frame-socket',
       'ra-housing',
       [0, 1, 0],
-      [37.05, 23, 74],
-      [37.05, 23, 75],
-      1,
+      [36.5, 20, 69.5],
+      [41.8, 20, 69.5],
+      3,
     ],
     [
-      'la-frame-palm',
-      'la-housing',
+      'll-frame-bay',
+      'll-pod',
       [0, 1, 0],
-      [-33.6, 17, 67],
-      [-33.6, 17, 68],
-      6.5,
-    ],
-    [
-      'ra-frame-palm',
-      'ra-housing',
-      [0, 1, 0],
-      [37.05, 17, 71.5],
-      [37.05, 17, 72.5],
-      6.5,
-    ],
-    [
-      'll-frame-hip-box',
-      'll-hip-box',
-      [0, 1, 0],
-      [-18.4, 8.7, 53.2],
-      [-21.4, 8.7, 53.2],
-      1,
-    ],
-    [
-      'rl-frame-hip-box',
-      'rl-hip-box',
-      [0, 1, 0],
-      [18.4, 5.7, 53.2],
-      [21.4, 5.7, 53.2],
-      1,
-    ],
-    [
-      'll-frame-hip-lamp',
-      'll-hip-plate',
-      [0, 1, 0],
-      [-8.1, 10.3, 54.96],
-      [-9.9, 10.3, 54.96],
-      1,
-    ],
-    [
-      'rl-frame-hip-lamp',
-      'rl-hip-plate',
-      [0, 1, 0],
-      [8.1, 7.3, 54.96],
-      [9.9, 7.3, 54.96],
-      1,
-    ],
-    [
-      'lt-frame-stack',
-      'lt-stack',
-      [-0.014, -0.804, 0.594],
-      [-11.47, -7.78, 96.3],
-      [-12.02, -7.77, 96.3],
+      [-15.5, 15, 55.5],
+      [-17.5, 15, 55.5],
       0.7,
     ],
     [
-      'lt-frame-vent-high',
-      'lt-pack',
-      [0.003, -0.999, -0.035],
-      [-8.96, -15.49, 73.38],
-      [-7.81, -15.48, 73.38],
+      'rl-frame-bay',
+      'rl-pod',
+      [0, 1, 0],
+      [17.5, 15, 60.35],
+      [16, 15, 60.35],
       0.6,
     ],
     [
-      'll-frame-vent-out-high',
-      'll-calf-out',
-      [-0.849, -0.41, 0.335],
-      [-22.56, 6.16, 21.71],
-      [-22.23, 5.48, 21.71],
-      0.8,
+      'll-frame-lamp',
+      'll-hip-plate',
+      [0, 1, 0],
+      [-7.4, 15, 55.5],
+      [-9.5, 15, 55.5],
+      0.7,
+    ],
+    [
+      'rl-frame-lamp',
+      'rl-hip-plate',
+      [0, 1, 0],
+      [9.8, 15, 55.5],
+      [7.7, 15, 55.5],
+      0.6,
+    ],
+    [
+      'lt-frame-exhaust-72-0',
+      'lt-pack',
+      [0, -1, 0],
+      [-10, -20, 73],
+      [-7.4, -20, 73],
+      0.5,
+    ],
+    [
+      'll-frame-vent-out-0',
+      'll-shin',
+      [-1, 0, 0],
+      [-26, 6.3, 23.5],
+      [-26, 7.4, 23.5],
+      0.7,
     ],
   ])(
     'opens to %s, deep below %s',

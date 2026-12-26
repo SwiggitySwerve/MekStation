@@ -9,10 +9,12 @@ const COPIED_MS = 1500;
 export function RoomCode({
   code,
   note,
+  primary = false,
 }: {
   readonly code: string;
   /** What the code is for, while it still matters. */
-  readonly note?: string;
+  readonly note?: React.ReactNode;
+  readonly primary?: boolean;
 }): React.ReactElement {
   const text = useRef<HTMLSpanElement>(null);
   const [state, setState] = useState<'idle' | 'copied' | 'selected'>('idle');
@@ -32,6 +34,11 @@ export function RoomCode({
 
   return (
     <div data-menu-avoid>
+      {note && (
+        <p className="text-text-theme-secondary mb-2 max-w-sm text-sm text-pretty">
+          {note}
+        </p>
+      )}
       <p className="text-text-theme-secondary text-sm">Room Code</p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span
@@ -42,6 +49,7 @@ export function RoomCode({
           {code}
         </span>
         <Button
+          variant={primary ? 'primary' : 'secondary'}
           onClick={() => void copy()}
           leftIcon={
             <AppIcon
@@ -54,11 +62,6 @@ export function RoomCode({
           {state === 'copied' ? 'Copied' : 'Copy Code'}
         </Button>
       </div>
-      {note && (
-        <p className="text-text-theme-secondary mt-1 max-w-sm text-sm text-pretty">
-          {note}
-        </p>
-      )}
       <p role="status" className="text-text-theme-secondary text-xs">
         {state === 'selected' && 'The code is selected. Copy it by hand.'}
       </p>

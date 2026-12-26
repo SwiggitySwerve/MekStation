@@ -12,7 +12,7 @@ import { CoopParticipationPicker } from '../CoopParticipationPicker';
 
 describe('CoopParticipationPicker — choice', () => {
   it('marks the current choice as selected', () => {
-    render(
+    const { rerender } = render(
       <CoopParticipationPicker
         playerName="Host Commander"
         value="deploy"
@@ -27,6 +27,26 @@ describe('CoopParticipationPicker — choice', () => {
       'aria-pressed',
       'false',
     );
+    const mark = (choice: string) =>
+      screen
+        .getByTestId(`participation-${choice}`)
+        .querySelector('[data-icon-name]');
+    expect(mark('deploy')).toHaveAttribute('data-icon-name', 'check');
+    expect(mark('command-hq')).toHaveAttribute('data-icon-name', 'circle');
+    rerender(
+      <CoopParticipationPicker
+        playerName="Host Commander"
+        value="command-hq"
+        onChange={() => {}}
+      />,
+    );
+    expect(mark('command-hq')).toHaveAttribute('data-icon-name', 'check');
+    expect(mark('deploy')).toHaveAttribute('data-icon-name', 'circle');
+    expect(
+      screen
+        .getByTestId('coop-participation-picker')
+        .querySelectorAll('[data-icon-name="check"]'),
+    ).toHaveLength(1);
   });
 
   it('forwards a choice change', () => {
@@ -44,6 +64,27 @@ describe('CoopParticipationPicker — choice', () => {
 });
 
 describe('CoopParticipationPicker — launch-blocking warning', () => {
+  it('explains the hidden custom objective restriction only for that objective', () => {
+    const props = {
+      playerName: 'Host',
+      hostHiddenInformation: 'identified',
+      value: 'command-hq' as const,
+      onChange: jest.fn(),
+    };
+    const { rerender } = render(
+      <CoopParticipationPicker {...props} customObjective />,
+    );
+    const picker = screen.getByTestId('coop-participation-picker');
+    expect(picker).toHaveTextContent(
+      /custom objective.*stay in Command HQ or turn off hidden information/i,
+    );
+    expect(screen.getByTestId('participation-command-hq')).toHaveTextContent(
+      /decide the result/i,
+    );
+    rerender(<CoopParticipationPicker {...props} customObjective={false} />);
+    expect(picker).not.toHaveTextContent(/custom objective/i);
+  });
+
   it('warns when both players chose command-hq', () => {
     render(
       <CoopParticipationPicker

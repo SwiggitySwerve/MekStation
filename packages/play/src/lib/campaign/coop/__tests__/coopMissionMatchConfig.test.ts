@@ -5,6 +5,7 @@
 import {
   coopMissionEncounterSettings,
   coopMissionMatchConfig,
+  customMissionObjective,
   type ICoopMissionMatchConfig,
 } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import {
@@ -40,6 +41,19 @@ const PAGE: IEncounter = {
   updatedAt: '2026-12-24T00:00:00.000Z',
 };
 
+it('shows the same custom objective that the match uses, even without a description', () => {
+  expect(customMissionObjective(PAGE.victoryConditions)).toBeUndefined();
+  expect(coopMissionMatchConfig(PAGE)).not.toHaveProperty('customObjective');
+  for (const description of ['', 'Hold the bridge.']) {
+    const objective = { type: VictoryConditionType.Custom, description };
+    const victoryConditions = [...PAGE.victoryConditions, objective];
+    expect(customMissionObjective(victoryConditions)).toEqual(objective);
+    expect(
+      coopMissionMatchConfig({ ...PAGE, victoryConditions }).customObjective,
+    ).toBe(description);
+  }
+});
+
 const PLAIN: ICoopMissionMatchConfig = {
   mapRadius: 8,
   turnLimit: 20,
@@ -71,6 +85,21 @@ it.each<[string, ICoopMissionMatchConfig]>([
   ],
   ['a cripple objective', { ...PLAIN, crippleThreshold: 40 }],
   ['a forced retreat', { ...PLAIN, forceRetreat: true }],
+  ['a custom objective', { ...PLAIN, customObjective: 'Hold the gate.' }],
+  ['an empty custom objective', { ...PLAIN, customObjective: '' }],
+  [
+    'a mission',
+    { ...PLAIN, mission: { kind: 'breakthrough', attacker: 'opponent' } },
+  ],
+  [
+    'a mission and an empty custom objective',
+    {
+      ...PLAIN,
+      mission: { kind: 'base', attacker: 'player' },
+      customObjective: '',
+      turnLimit: 15,
+    },
+  ],
   [
     'environmental conditions',
     {

@@ -26,7 +26,6 @@ import {
   parseUnitReference,
   type UnitFamily,
 } from '@/types/unit/UnitIndex';
-import { logger } from '@/utils/logger';
 
 import { concealedRoster } from '../concealedRoster';
 import { admitMatchUnits, MatchUnitsRefusedError } from '../matchUnitAdmission';
@@ -174,6 +173,7 @@ export async function assertPickAdmitted(
     await admitMatchUnits(
       [{ unitId: unitRef, unitRef, side: 'player' }],
       config.environmentalConditions,
+      { secret: true },
     );
   } catch (error) {
     if (!(error instanceof MatchUnitsRefusedError)) throw error;
@@ -207,8 +207,8 @@ function savedDesignValue(unitRef: string): readonly number[] {
   try {
     const stats = calculateUnitStats(unitRef);
     return 'missingUnit' in stats ? [] : [stats.bv];
-  } catch (error) {
-    logger.warn(`[sealedPicks] '${unitRef}' has no Battle Value`, error);
+  } catch {
+    // Even an anonymous warning would tell the host a saved design was picked.
     return [];
   }
 }
@@ -287,7 +287,9 @@ export async function launchedUnits(
   });
   try {
     return concealedRoster(
-      await admitMatchUnits(entries, config.environmentalConditions),
+      await admitMatchUnits(entries, config.environmentalConditions, {
+        secret: true,
+      }),
     );
   } catch (error) {
     if (!(error instanceof MatchUnitsRefusedError)) throw error;
