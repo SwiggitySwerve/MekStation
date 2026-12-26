@@ -9,6 +9,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import Database from 'better-sqlite3';
 import { createMocks, type Body, type RequestMethod } from 'node-mocks-http';
+import crypto from 'node:crypto';
 import {
   copyFileSync,
   mkdirSync,
@@ -22,6 +23,7 @@ import path from 'node:path';
 
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import { canAppendCampaignCommand } from '@/lib/campaign/authority/campaignHealth';
 import { readCampaignJournalState } from '@/lib/campaign/authority/campaignRecordJournalState';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
@@ -279,6 +281,72 @@ describe('campaign saves and the length of the journal', () => {
     jest.restoreAllMocks();
     resetSQLiteService();
     rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  });
+
+  it('checks a new command without a separate hash per old event', async () => {
+    await create();
+    const costs: number[] = [];
+    for (const length of [5, EVENT_JOURNAL_MAX_PAGE_SIZE + 5]) {
+      await lengthen(length);
+      expect(canAppendCampaignCommand(db(), ID)).toBe(true);
+      await append({
+        type: 'FundsChanged',
+        payload: { delta: 1, reason: 'next', balance: 4321 },
+      });
+      const hash = jest.spyOn(crypto, 'createHash');
+      try {
+        expect(
+          db()
+            .transaction(() => canAppendCampaignCommand(db(), ID))
+            .immediate(),
+        ).toBe(true);
+        costs.push(hash.mock.calls.length);
+      } finally {
+        hash.mockRestore();
+      }
+    }
+    expect(costs[0]).toBeGreaterThan(0);
+    expect(costs[1]).toBe(costs[0]);
+
+    // The last step of a complete page must still be covered after an append.
+    await onOtherConnection((other) =>
+      corrupt(EVENT_JOURNAL_MAX_PAGE_SIZE, '{}', other),
+    );
+    expect(canAppendCampaignCommand(db(), ID)).toBe(false);
+  });
+
+  it.each([
+    'UPDATE event_journal_events SET payload_json = jsonb(json_quote(payload_json)) WHERE stream_revision = 3',
+    'UPDATE event_journal_entity_refs SET role = jsonb(json_quote(role)) WHERE event_id IN (SELECT event_id FROM event_journal_events WHERE stream_revision = 3)',
+  ])('refuses a JSONB blob substituted for verified text: %s', async (sql) => {
+    await create();
+    await lengthen(6);
+    expect(canAppendCampaignCommand(db(), ID)).toBe(true);
+    pastTheGuards(db(), (on) => on.exec(sql));
+    expect(canAppendCampaignCommand(db(), ID)).toBe(false);
+  });
+
+  it('rejects a damaged prefix after a temporary repair rolls back', async () => {
+    await create();
+    await lengthen(6);
+    const good = db()
+      .prepare(
+        'SELECT payload_json FROM event_journal_events WHERE stream_id = ? AND stream_revision = 3',
+      )
+      .pluck()
+      .get(ID) as string;
+    corrupt(3, '{}');
+    expect(canAppendCampaignCommand(db(), ID)).toBe(false);
+    expect(() =>
+      db()
+        .transaction(() => {
+          corrupt(3, good);
+          expect(canAppendCampaignCommand(db(), ID)).toBe(true);
+          throw new Error('roll back the repair');
+        })
+        .immediate(),
+    ).toThrow('roll back the repair');
+    expect(canAppendCampaignCommand(db(), ID)).toBe(false);
   });
 
   it('parses the same few events per save however long the journal is', async () => {
