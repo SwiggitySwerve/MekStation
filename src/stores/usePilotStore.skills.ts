@@ -26,7 +26,7 @@ import type {
   PilotSetFn,
 } from './usePilotStore.types';
 
-import { jsonRequest } from './pilotAnswers';
+import { jsonRequest, pilotPurchase } from './pilotAnswers';
 import { changePilot, sendPilotChange } from './usePilotStore.api';
 
 /** Wound count above which a pilot is automatically marked KIA. */
@@ -47,16 +47,7 @@ export async function improveSkillLogic(
   get: PilotGetFn,
 ): Promise<boolean> {
   const changed = await changePilot(
-    {
-      id: pilotId,
-      path: `/api/pilots/${pilotId}/improve-${skill}`,
-      init: terms
-        ? jsonRequest('POST', { campaign: terms })
-        : { method: 'POST' },
-      // A step makes the rating lower.
-      stored: (now, before) =>
-        !!now && !!before && now.skills[skill] < before.skills[skill],
-    },
+    pilotPurchase(pilotId, `improve-${skill}`, { campaign: terms }),
     `Failed to improve ${skill}`,
     set,
     get,
@@ -188,26 +179,14 @@ export async function removeSPALogic(
 }
 
 /**
- * Have the server take `cost` from a pilot's experience. The caller tells a
+ * Have the server take a price from a pilot's experience. The caller tells a
  * refusal itself; the store's error is set only while the server is silent.
  */
 export const payFromPilotLogic = (
   id: string,
   route: string,
   request: object,
-  cost: number,
   set: PilotSetFn,
   get: PilotGetFn,
 ): Promise<PilotChangeResponse> =>
-  sendPilotChange(
-    {
-      id,
-      path: `/api/pilots/${id}/${route}`,
-      init: jsonRequest('POST', request),
-      stored: (now, before) =>
-        before?.career !== undefined &&
-        now?.career?.xp === before.career.xp - cost,
-    },
-    set,
-    get,
-  );
+  sendPilotChange(pilotPurchase(id, route, request), set, get);

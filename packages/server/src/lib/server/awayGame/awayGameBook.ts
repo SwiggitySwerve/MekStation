@@ -8,6 +8,8 @@
 
 import type Database from 'better-sqlite3';
 
+import type { IMatchRecordEntry } from '@/lib/multiplayer/server/matchRecordTypes';
+
 export interface IAwayGameRow {
   readonly matchId: string;
   readonly kind: 'battle' | 'campaign';
@@ -118,13 +120,18 @@ export class AwayGameBook {
     return row?.kept_at ?? null;
   }
 
-  /** The newest entry of a record kept here, or -1. */
-  lastEntry(matchId: string): number {
+  /** The newest entry of a record kept here; its digest is null if it is gone. */
+  lastEntry(matchId: string): Pick<IMatchRecordEntry, 'sequence' | 'digest'> {
     const row = this.db
       .prepare(
-        'SELECT last_sequence AS last FROM mp_match_records WHERE match_id = ?',
+        `SELECT r.last_sequence AS sequence, e.digest
+           FROM mp_match_records r LEFT JOIN mp_match_events e
+             ON e.match_id = r.match_id AND e.sequence = r.last_sequence
+          WHERE r.match_id = ?`,
       )
-      .get(matchId) as { last: number } | undefined;
-    return row?.last ?? -1;
+      .get(matchId) as
+      | Pick<IMatchRecordEntry, 'sequence' | 'digest'>
+      | undefined;
+    return row ?? { sequence: -1, digest: null };
   }
 }

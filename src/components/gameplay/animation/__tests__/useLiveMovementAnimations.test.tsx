@@ -136,7 +136,7 @@ describe('useLiveMovementAnimations', () => {
         kind: 'movement',
         mode: MovementType.Walk,
         finalFacing: Facing.South,
-        eventSequence: 1,
+        eventId: 'evt-1',
         path: [
           { q: 0, r: 0 },
           { q: 1, r: 0 },

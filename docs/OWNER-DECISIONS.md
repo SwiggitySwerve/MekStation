@@ -29,6 +29,51 @@ The boundary for switching live data is kept with the code: [cutover rules](../p
 
 _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mvp-hard-cutover`.
 
+## Playing together, 25 December 2026
+
+Answers from an interview on the evening of 25 December 2026. They replace the older entries that say so below. Writing an answer here builds nothing; what each one still needs is in [Open work](OPEN-WORK.md#playing-together).
+
+### Leading and going back
+
+- **With nobody free to lead, the app referees.** It reveals by the rules, everybody plays and nobody sees secrets. Fixing a mistake then needs every player's yes. A spare person leads as game master and sees everything.
+- **Going back without a game master.** With that yes the battle goes back to the start of any phase. The old moves stay in the history, marked as taken back. With hidden information a warning says that nobody can forget what they saw.
+- **An absent opponent's unit.** Without a game master it goes to the computer only if that player's teammates decide so. With no teammates, all other players must agree. Everybody sees it.
+- **A game master who only leads is away:** the battle waits.
+- **A finished battle.** Everybody together may take back the last phase until a campaign has taken over the result; in a hidden battle a warning says that everything was shown.
+- **Going back waits for an absent player's yes.** The request stays open until they answer or the battle moves on.
+
+### Hidden and revealed
+
+- **Marked places** are the first secret on the map besides units: a place with a note. Hidden objectives and triggered enemies come later on the same marker.
+- **When a marker shows itself** is chosen for each marker: by hand only, when a unit sees the hex, or when a unit comes within a number of hexes. The default is when a unit sees it.
+- **A reveal goes to the whole side.** For a reveal by hand the game master may choose the side.
+- **Secrets with the app as referee** are stored on the playing host's computer. That is good enough among friends, with one clear note in the lobby. That computer's screens, history, logs and downloads hide them until the end.
+- **Only phones besides the host:** a hidden battle may start, with one sentence of warning that it exists only on the host's computer.
+- **By hand needs a game master.** Without one a marked place shows itself only by sight or distance.
+
+### Joining and returning
+
+- **A device is visible on a home network only after one switch,** remembered for each network.
+- **A newcomer is let in by pressing Allow once;** the device is then remembered. The code stays for phone browsers and for devices that cannot be found.
+- **A player falls asleep or steps away:** the battle waits and nobody loses. The game master or host may let the computer or a teammate play the unit meanwhile; the player takes it back at the next phase after returning.
+- **A friend on a new device, or without their sign-in:** the host presses Allow, the new device takes over the seat and the old one loses it. Everybody sees a note, and it goes into the history.
+- **Somebody new during a battle:** the host presses Allow. They watch, seeing only what both sides know, or take over a unit that the computer or an absent player holds. No new units in the middle of a battle.
+- **Units in a hosted battle.** The host sets how many each player may bring, one by default. Sides may be uneven, such as 1 against 2; the Battle Value warning stays. Each player commands only their own units.
+- **Every battle is saved all the time.** "Resume Battle" on the host brings it back, tonight or next week. Everybody who played gets their seat without a new code, phones included. Newcomers still need Allow or the code.
+- **Friends at home bring their own designs and pilots** from their own MekStation. The rules check each design; before the start the host sees name, Battle Value and rule problems.
+
+### Shared history and repair
+
+- **Records differ:** proof comes first (provable, signed actions are kept), then the leader, game master or host, chooses. Everybody sees what was chosen and what was set aside.
+- **The leading device breaks during a hidden battle.** The other devices hold sealed (encrypted) copies that they cannot read. When all remaining players agree, one device opens its copy and leads from there.
+- **A damaged campaign opens read-only and offers a repair:** the last good save, or the matching copy from a friend's device. The damaged one is kept until the player deletes the campaign.
+- **Database changes for the shared history are approved** if they only add columns and tables; nothing stored is rewritten or removed. Back up before the update, test on copies of old saves, merge, then tell the owner.
+- **Two people and a broken host computer:** a rescue code, shown to the host at the start to photograph or write down, opens the sealed copy together with the friend's device. With three or more people the others' devices open it together.
+
+### Order of work
+
+- **The order:** first a smooth evening (join without a password or a second code, come back after a dropout, resume), then hidden battles with the app as referee and clear reveals, then history comparison and repair, then marked places and finding devices automatically.
+
 ## Campaign and shared play
 
 - **Destroyed units stay in the roster.** A unit destroyed in a co-op battle is recorded with the status Destroyed, not removed, so it can still be salvaged or repaired. 25 September 2026, "Keep as Destroyed (Recommended)". _Source:_ `roadmap.json`, `OD-u35g-coop-outcome-rewrites-record`.
@@ -36,18 +81,17 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **How fog of war should work in shared battles.** 18 October 2026: "Fog reveals should be incremental allowances of information revealed from GM state to player state(s) as effects that just happen upon movements or things being revealed". _Source:_ `docs/audits/2026-10-18-council3-decision.md`.
 - **Before anyone else is hosted, add identity and ownership.** Campaign records without a sign-in are acceptable only while the server answers on this machine for one person. _Chosen by an agent under a general instruction, 22 September 2026._ _Source:_ `roadmap.json`, `OB-2`.
 
-- **Shared games run between equal devices, led by a game master.** 23 December 2026: "we would have a way to spin up a game on any device and have people able to join that game", "we have each of the independent devices keep track of their own stuff. Everybody synchronizes and agrees and has a consensus about what happened", "You should probably get your information source from the original where the game is happening, but it shouldn't be only dependent on that". And: "we do need somebody to lead the game in general, and it can't be one of the players because they won't have the ability to see all of the information". Players' devices may hold hidden information, but "it should be unavailable to them until it's shown". Encryption was named as one possible way. The proposal is in [Shared games between devices](SHARED-GAMES-DESIGN.md).
+- **Shared games run between equal devices, led by a game master.** 23 December 2026: "we would have a way to spin up a game on any device and have people able to join that game", "we have each of the independent devices keep track of their own stuff. Everybody synchronizes and agrees and has a consensus about what happened", "You should probably get your information source from the original where the game is happening, but it shouldn't be only dependent on that". And: "we do need somebody to lead the game in general, and it can't be one of the players because they won't have the ability to see all of the information". Players' devices may hold hidden information, but "it should be unavailable to them until it's shown". Encryption was named as one possible way. The need for a game master who is not a player was replaced on 25 December 2026: see [Leading and going back](#leading-and-going-back). The proposal is in [Shared games between devices](SHARED-GAMES-DESIGN.md).
 - **An employer that pays for a lost unit takes the wreck** (24 December 2026). The player chooses between the money and the wreck, so a unit is never paid for twice.
 - **A new campaign starts on a date the player chooses, 1 January 3025 by default** (24 December 2026). Common start years are one click away; campaigns that exist keep their date.
 - **JumpShips recharge as in MekHQ** (24 December 2026): by the star's class and recharge stations, and only for the stops between start and end.
 - **More campaign answers of 24 December 2026.** Ordered parts cost their catalog price; a part without one stays at 10,000 C-bills. A 'Mech with a broken cockpit or a lost head stays home until it is repaired. In a co-op mission only the host may give up for everyone, and the host may take over a missing player's 'Mechs at once. The co-op unit count shows destroyed units separately.
 - **Hidden information in shared battles** (24 December 2026). Players on one side share what their units see. A first contact is revealed step by step. The last place a unit was seen stays, marked as old, until it is proven wrong. When a unit nobody has seen is destroyed, the other side learns nothing. Watchers see only what both sides know; the game master sees everything and may reveal something by hand, which is recorded.
-- **Secrets and the game master's device** (24 December 2026). After a battle everything is shown. If the game master's device disappears, the battle waits until they are back, hand over the lead or open the game on another device.
+- **Secrets after a battle** (24 December 2026). Everything is shown. The rest of that answer, what happens when the game master's device disappears, was replaced on 25 December 2026: see [a game master who is away](#leading-and-going-back) and [a leading device that breaks](#shared-history-and-repair).
 - **Old matches** (24 December 2026). Finished battles and their replays stay until the player deletes them. Lobbies that never started are removed after a week.
 - **The warning about uneven sides stays at 20% Battle Value** (24 December 2026).
-- **A friend at home may join a battle** (24 December 2026), with the known limits: the host turns it on, a code is needed, the connection is not encrypted.
+- **A friend at home may join a battle** (24 December 2026), with the known limits: the host turns it on and the connection is not encrypted. The code that was needed is replaced for computers by [Allow](#joining-and-returning).
 - **A match server says when it refuses a sign-in** (25 December 2026), so the page stops trying and asks to sign in again. Nobody gets more or fewer rights. Built.
-- **The home door during a battle** (25 December 2026). On the host's own computer the present or the first host may open it with a new code. The first host may take the role back after 60 seconds, only while the present host is away. While a battle runs only its players get in; a friend whose browser lost its sign-in stays out. Built.
 - **An imported export file takes control of its solo campaigns** (24 December 2026), in the desktop app only. The old computer keeps its own copy.
 - **Lost troopers are replaced by unnamed replacements** (24 December 2026), bought between battles. A trooper has no name or record.
 - **Units per hex follow MegaMek** (24 December 2026): two per side and four in all, with its exceptions. Two 'Mechs never share a hex unless grappled. When a hex gets too full, the unit that came last leaves, where MegaMek rolls a die (chosen by an agent).
@@ -67,7 +111,7 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **A new campaign saves a recovery file** (24 December 2026). Opening the file signs the owner in again on another device or after the browser's data is lost. Built for solo campaigns, the only ones with an owner's sign-in. On another computer the file works only if that computer has the same campaign data.
 - **A new Solo company's first unit offers are there on its start date** (24 December 2026). Kept as built.
 - **A battle does not start before its pilots are loaded** (24 December 2026). The screen says why and offers to try again.
-- **A finished battle is copied in full to a friend's device** (25 December 2026), also when it hid something, such as mines that never went off. Nothing hidden leaves the leading device before the end. Built; both devices need this version.
+- **A finished battle is copied in full to a friend's device** (25 December 2026), also when it hid something, such as mines that never went off. The rule that nothing hidden leaves the leading device before the end was replaced on 25 December 2026 by [sealed copies](#shared-history-and-repair). The copy in full is built; both devices need this version.
 - **Only a player with a seat may file a co-op proposal** (25 December 2026). Knowing the match is not enough. Built.
 - **The enemy brings vehicles** (25 December 2026). In a new campaign, for every three lances of 'Mechs only there are two mixed ones and one of vehicles only, before the enemy's faction shifts it. Against a strong company there are fewer vehicles, because they could not match it. MekHQ starts at one, two and three. The three numbers are campaign options. A campaign that already runs keeps meeting 'Mechs only until the player switches vehicles on. Built.
 - **One repair job per spot** (25 December 2026), done as far as the parts in stock allow, as in MekHQ.
@@ -76,10 +120,10 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **An old campaign without a shared log gets one when it is next opened** (25 December 2026), after a backup of the save. Built.
 - **While nobody hosts a shared campaign, another profile on the host's own computer may still change it** (25 December 2026). To be looked at again before play with strangers.
 - **The match server may answer "sign-in refused"** (25 December 2026), so the page stops trying and asks the player to sign in again.
-- **A home battle can be opened again while it runs** (25 December 2026). On the host's own computer the present or the first host may open it to the home network again, with a new code. The first host may take the lead back after 60 seconds, only while the present host is away. While the battle runs, only its players get in. A friend whose browser lost its sign-in stays out; letting the host confirm them would be a new way to sign in and needs its own answer.
+- **A home battle can be opened again while it runs** (25 December 2026). On the host's own computer the present or the first host may open it to the home network again. The first host may take the lead back after 60 seconds, only while the present host is away. Built, with a new code and only for its players. The later answers on [joining and returning](#joining-and-returning) replace the parts that kept out a friend whose browser lost its sign-in and every newcomer, and that made players type a new code.
 - **Six more aircraft loads are sold to campaigns** (25 December 2026), with MegaMek's values: the small and the large fuel-air bomb, the rocket launcher pod, the TAG pod, the air-to-air Arrow and the Light Air-to-Air Missile.
 - **"(AI)" marks the player's side's units that the computer plays on the battle map's name plates** (25 December 2026).
-- **A game master who only watches may go back in every battle** (25 December 2026). Everybody is told. With hidden information they are warned first, and each side sees only what it had seen at that moment. The host of a co-op mission who plays in it does not get this: the button stays switched off there.
+- **A game master who only watches may go back in every battle** (25 December 2026). Everybody is told. With hidden information they are warned first, and each side sees only what it had seen at that moment. The host of a co-op mission who plays in it does not get this: the button stays switched off there. That is about going back alone; with no game master, [everybody's yes](#leading-and-going-back) takes the battle back.
 - **The enemy in campaign battles comes closer to its set strength** (25 December 2026). Its force is drawn until it has 95% of that strength, not 85%, and it may bring up to twice as many units as the player, not one and a half times. A single unit therefore meets at most two (chosen by an agent).
 - **Enemy fighters come in about one of ten contract battles** (25 December 2026) in a new campaign. A campaign that already runs stays at none until the player raises the option.
 - **Real Journey Costs becomes a campaign option** (25 December 2026), off by default.
@@ -113,7 +157,7 @@ Later the same day the owner also approved the 106 buildings and 32 handheld wea
 - **How weapons sit on a body.** The owner's orientation rules are in the [connection plan](miniature-weapon-mounts.md#orientation-rules-the-owner-set), with their exact words in the [19 December record](audits/2026-12-19-miniatures-ship.md#the-owners-decisions).
 - **No simple fallback pieces.** 19 December 2026: "Kill all the old fallbacks, they will never be used." _Source:_ `openspec/changes/artist-model-hotswap-no-procedural-fallback`.
 - **Model files leave this repository.** 19 December 2026: "Yeah we need to package the models elsewhere and then get a manifest and pull all the resources down to keep the install light enough to go fast". _Source:_ `docs/audits/2026-12-19-miniatures-ship.md`.
-- **In a hosted match each player commands only their own 'Mech.** 24 December 2026, about two people on one side: "each player controls only their own, host can take over". The server refuses an order for a teammate's unit. When a player drops out, a teammate stands in until they return; the host may do so at once. The rule is in [`unitCommand.ts`](../packages/play/src/lib/multiplayer/unitCommand.ts). _Chosen by an agent:_ the host cannot take over a unit of the other side, because they would then see both hands; the owner commands again from the next phase; and one player cannot concede while a teammate still fights.
+- **In a hosted match each player commands only their own 'Mech.** 24 December 2026, about two people on one side: "each player controls only their own, host can take over". The server refuses an order for a teammate's unit. Who plays the units of a player who drops out was answered again on 25 December 2026: see [a player who steps away](#joining-and-returning) and [an absent opponent's unit](#leading-and-going-back). The rule is in [`unitCommand.ts`](../packages/play/src/lib/multiplayer/unitCommand.ts). _Chosen by an agent:_ the host cannot take over a unit of the other side, because they would then see both hands; the owner commands again from the next phase; and one player cannot concede while a teammate still fights.
 
 - **Which artist prints to use.** Four choices of 20 December and those of 21 December are in the [classic miniatures record](audits/2026-12-20-classic-miniatures.md).
 
@@ -142,7 +186,7 @@ Answers of 22 December 2026. The result is described in [Packages](../packages/R
 - **Beast-mounted infantry has no Mount or Dismount.** 24 December 2026.
 - **Piloting checks are rolled after every phase, as in MegaMek.** 25 December 2026. Finished replays stay as they were.
 - **Laying charges and detonating stay hidden from the other side until they happen.** 24 December 2026.
-- **A dropped player's units go to the host.** In co-op the host takes over the units of a player who leaves; the side does not concede. 22 December 2026, answered "also yes".
+- **A dropped player's units go to the host.** In co-op the host takes over the units of a player who leaves; the side does not concede. 22 December 2026, answered "also yes". The later answer on [a player who steps away](#joining-and-returning) also applies.
 - **Replays and online matches draw mechs at their real size.** 22 December 2026, "yes".
 
 ## Rule sets, catalog values and quirks
@@ -161,7 +205,7 @@ Answers of 23 December 2026.
   - A leg breached under water (line 105), 25 December 2026: Total Warfare stays the standard; Core's rule, that the leg counts as destroyed, is offered as a house rule that is off by default.
 - **Wrong equipment catalog values are corrected to match MegaMek as they are found.** First a named list, then: "Yeah fix the catalog errors as you find them". Every old and new value is reported.
 - **Quirks always apply, and can be turned off.** "Usually quirks are just a thing that will always happen all the time. [...] go ahead and build in the ability for them to be disabled if somebody really wants to".
-- **A shared game needs a game master.** "game master should probably be required, handing off combat to some kind of AI is not the best option right now but probably explore the possibilities". An automatic referee stays an idea to look into. The design is in [Shared games](SHARED-GAMES-DESIGN.md).
+- **A shared game needs a game master.** "game master should probably be required, handing off combat to some kind of AI is not the best option right now but probably explore the possibilities". Replaced on 25 December 2026: with [nobody free to lead](#leading-and-going-back), the app referees. The design is in [Shared games](SHARED-GAMES-DESIGN.md).
 - **Node 26.** "switch to 26", for the project and, next to Node 24, on the development machine.
 
 ## Building MekStation

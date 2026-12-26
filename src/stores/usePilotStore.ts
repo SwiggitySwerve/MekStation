@@ -63,8 +63,8 @@ export const usePilotStore = create<PilotStore>((set, get) => ({
   // -------------------------------------------------------------------------
   loadPilots: () => loadPilotsLogic(set, get),
   refreshPilot: (id) => refreshPilotLogic(id, set, get),
-  payFromPilot: (id, route, request, cost) =>
-    payFromPilotLogic(id, route, request, cost, set, get),
+  payFromPilot: (id, route, request) =>
+    payFromPilotLogic(id, route, request, set, get),
   createPilot: (options) => createPilotLogic(options, set, get),
   createPilots: (options) => createPilotsLogic(options, set, get),
   createFromTemplate: (level, identity) =>

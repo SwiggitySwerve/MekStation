@@ -714,7 +714,7 @@ describe('useGameplayStore — combat-phase planning actions', () => {
         unitId: 'unit-a',
         kind: 'movement',
         mode: MovementType.Walk,
-        eventSequence: 0,
+        eventId: expect.any(String),
         initialFacing: Facing.North,
         finalFacing: Facing.South,
       });

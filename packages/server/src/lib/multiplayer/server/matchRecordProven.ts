@@ -14,6 +14,8 @@ export interface IProvenRecord {
   readonly digest: string | null;
   /** How many entries may leave this device; absent until that was worked out. */
   open?: number;
+  /** The chain digest of the last of them; null without any. */
+  openDigest?: string | null;
   /** One of the entries ends the game; absent until that was worked out. */
   ended?: boolean;
 }

@@ -108,6 +108,7 @@ export class MatchRecordExchange {
       entries: entries.slice(from, end),
       more: end < entries.length,
       lastSequence: entries.length - 1,
+      lastDigest: proven.openDigest,
       finished,
     };
   };
@@ -135,6 +136,7 @@ export class MatchRecordExchange {
       entries: [],
       more: false,
       lastSequence: proven.open - 1,
+      lastDigest: proven.openDigest,
       finished: this.finished(matchId, proven),
     };
   }
@@ -160,6 +162,7 @@ export class MatchRecordExchange {
       );
       if (hidden) return hidden;
       proven.open = open.length;
+      proven.openDigest = last?.digest ?? null;
     }
     return { ...own, entries: entries.slice(0, proven.open) };
   }
@@ -313,8 +316,9 @@ export class MatchRecordExchange {
   };
 
   /**
-   * Deletes a copy of another device's record, to take it anew. A match led
-   * here has no `kept_from` and stays. The rows go with the match row.
+   * Deletes a copy of another device's record, for the one that takes its
+   * place in the same transaction. A match led here has no `kept_from` and
+   * stays. The rows go with the match row.
    */
   forget = (matchId: string): void => {
     if (this.book.keptFrom(matchId) === null) return;

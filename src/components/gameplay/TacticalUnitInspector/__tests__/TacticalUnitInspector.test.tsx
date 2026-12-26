@@ -43,6 +43,7 @@ import {
   type SideRecord,
 } from '@/types/gameplay';
 
+import { FoggedContactPanel } from '../../FoggedContactPanel';
 import { TacticalUnitInspector } from '../TacticalUnitInspector';
 
 // =============================================================================
@@ -486,6 +487,31 @@ describe('TacticalUnitInspector', () => {
       expect(container.innerHTML).not.toContain('>7<'); // live heat
     },
   );
+
+  it('says how an aircraft in sight flies, and when it is on the ground', () => {
+    const card = (altitude: number) => (
+      <FoggedContactPanel
+        name={null}
+        designation={null}
+        contact={{
+          ...FOG_CONTACT,
+          inSight: {
+            identified: false,
+            armorPercent: null,
+            flight: { altitude, velocity: 3 },
+          },
+        }}
+      />
+    );
+    const { rerender } = render(card(5));
+    expect(screen.getByTestId('fogged-contact-altitude').textContent).toBe('5');
+    expect(screen.getByTestId('fogged-contact-velocity').textContent).toBe('3');
+    rerender(card(0));
+    expect(screen.getByTestId('fogged-contact-altitude').textContent).toBe(
+      'On the Ground',
+    );
+    expect(screen.queryByTestId('fogged-contact-velocity')).toBeNull();
+  });
 
   it('withholds identity for a fogged opponent at silhouette tier', () => {
     renderFogged('silhouette');

@@ -20,6 +20,8 @@ export interface TacticalAnimation {
   readonly initialFacing?: Facing;
   readonly finalFacing?: Facing;
   readonly eventSequence?: number;
+  /** Of a move: the event it plays. The battle log waits for it. */
+  readonly eventId?: string;
   /**
    * False for purely visual playback of moves the local player did not
    * command (AI turns): phase advance does not wait for it.
@@ -242,6 +244,7 @@ function cloneAnimation(animation: TacticalAnimation): TacticalAnimation {
     ...(animation.eventSequence !== undefined
       ? { eventSequence: animation.eventSequence }
       : {}),
+    ...(animation.eventId !== undefined ? { eventId: animation.eventId } : {}),
     ...(animation.holdsPhaseAdvance !== undefined
       ? { holdsPhaseAdvance: animation.holdsPhaseAdvance }
       : {}),

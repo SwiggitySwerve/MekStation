@@ -1,7 +1,7 @@
 /**
  * WebGL scene for the opt-in 3D battle view. This module and its `.terrain`,
- * `.units`, `.rings`, `.routes`, `.pins` and `.camera` siblings are the only ones that import
- * three / @react-three/fiber, and the scene is loaded exclusively through
+ * `.units`, `.rings`, `.routes`, `.pins`, `.told` and `.camera` siblings are the
+ * only ones that import three / @react-three/fiber, and the scene is loaded exclusively through
  * `next/dynamic({ ssr: false })` from `BattleView3D.tsx`, so neither library
  * reaches any first-load bundle.
  *
@@ -53,6 +53,7 @@ import { MapPinLayer3D } from './BattleView3D.pins';
 import { MovementBandLayer, MovementRouteLayer } from './BattleView3D.routes';
 import { renderedMiniatureId } from './BattleView3D.sculpts';
 import { GROUND_MESH_NAME, Terrain } from './BattleView3D.terrain';
+import { ToldContactLayer3D } from './BattleView3D.told';
 import { Units } from './BattleView3D.units';
 
 const BACKGROUND = '#0f172a';
@@ -204,6 +205,7 @@ export default function BattleView3DScene({
   tokens,
   traces,
   movementBands,
+  fogView,
   validTargetUnitIds,
   headingStep,
   reducedMotion,
@@ -265,6 +267,7 @@ export default function BattleView3DScene({
       <directionalLight position={[18, 30, 12]} intensity={SUN_INTENSITY} />
       <Terrain board={board} hover={hover} onHexClick={onHexClick} />
       <MapPinLayer3D board={board} />
+      <ToldContactLayer3D board={board} fogView={fogView} />
       {!!movementBands?.length && (
         <MovementBandLayer board={board} cells={movementBands} />
       )}

@@ -275,11 +275,14 @@ describe('door client answers', () => {
     expect(seen[0]).toMatchObject({ method: 'GET', url: '/api/door/game' });
   });
 
-  it('keeps every signed field of a record page', async () => {
-    answer = json(COPY);
+  it.each([
+    ['of today', { ...COPY, lastDigest: 'd' }],
+    ['of an older host, without the last digest', COPY],
+  ])('keeps every signed field of a record page %s', async (_, value) => {
+    answer = json(value);
     await expect(client().record('match-1', 3)).resolves.toEqual({
       kind: 'answer',
-      value: COPY,
+      value,
     });
     expect(seen[0].url).toBe('/api/door/record/match-1/3');
   });

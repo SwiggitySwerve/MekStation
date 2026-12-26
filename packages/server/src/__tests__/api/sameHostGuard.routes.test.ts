@@ -121,6 +121,7 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/multiplayer/auth/token',
   // Refuses another host itself; the home door does not list it.
   '/api/multiplayer/away-games',
+  '/api/multiplayer/closed-records',
   '/api/multiplayer/history',
   '/api/multiplayer/history/[id]',
   '/api/multiplayer/home-door',

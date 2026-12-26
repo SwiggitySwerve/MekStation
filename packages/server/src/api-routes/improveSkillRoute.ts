@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { skillTrainingPrice } from '@/lib/campaign/progression/skillTrainingCost';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotService } from '@/services/pilots';
+import { buyOnce, purchaseIdSchema } from '@/services/pilots/pilotPurchase';
 
 import {
   pilotHeldBySoloWorkspace,
@@ -21,6 +22,7 @@ import {
 import { initializeApiDatabase, rejectUnexpectedMethod } from './routeHelpers';
 
 const requestSchema = z.object({
+  purchaseId: purchaseIdSchema,
   campaign: z
     .object({
       xpCostMultiplier: z.number().nonnegative().finite().optional(),
@@ -59,28 +61,35 @@ export function improveSkillRoute(
     // A request without a JSON body asks for the general price.
     const body = requestSchema.safeParse(req.body || {});
     if (!body.success) return refuse(400, 'Invalid campaign terms');
-    const terms = body.data.campaign;
+    const { purchaseId, campaign: terms } = body.data;
 
     const service = getPilotService();
-    const pilot = service.getPilot(id);
-    if (!pilot) return refuse(404, `Pilot ${id} not found`);
-    if (skillTrainingPrice(skill, pilot.skills[skill], terms ?? {}) > 0)
-      return refuse(400, 'This training costs C-bills. Pay for it first.');
-    const { cost } =
-      skill === 'gunnery'
-        ? service.canImproveGunnery(pilot, terms)
-        : service.canImprovePiloting(pilot, terms);
-    const result =
-      skill === 'gunnery'
-        ? service.improveGunnery(id, terms)
-        : service.improvePiloting(id, terms);
-    if (!result.success)
-      return refuse(400, result.error || `Failed to improve ${skill}`);
+    const refused = (status: number, error: string) =>
+      ({ success: false, status, error }) as const;
+    const asked = { what: skill, ...(terms && { campaign: terms }) };
+    const bought = buyOnce(id, purchaseId, asked, () => {
+      const pilot = service.getPilot(id);
+      if (!pilot) return refused(404, `Pilot ${id} not found`);
+      if (skillTrainingPrice(skill, pilot.skills[skill], terms ?? {}) > 0)
+        return refused(400, 'This training costs C-bills. Pay for it first.');
+      const { cost } =
+        skill === 'gunnery'
+          ? service.canImproveGunnery(pilot, terms)
+          : service.canImprovePiloting(pilot, terms);
+      const result =
+        skill === 'gunnery'
+          ? service.improveGunnery(id, terms)
+          : service.improvePiloting(id, terms);
+      return result.success
+        ? { success: true, xpSpent: cost ?? 0 }
+        : refused(400, result.error || `Failed to improve ${skill}`);
+    });
+    if (!bought.success) return refuse(bought.status, bought.error);
     const updated = service.getPilot(id);
     res.status(200).json({
       success: true,
       [`new${name}`]: updated?.skills[skill],
-      xpSpent: cost ?? 0,
+      xpSpent: bought.xpSpent,
       xpRemaining: updated?.career?.xp ?? 0,
       pilot: updated ?? undefined,
     });
