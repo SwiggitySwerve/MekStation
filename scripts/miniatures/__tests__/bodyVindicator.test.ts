@@ -6,11 +6,11 @@ import {
 
 import { attachedGroups } from '../bodies/attach';
 import { bounds, type IBounds } from '../bodies/measure';
-import { add, dot, mul, toIndexed, unit, type Vec3 } from '../bodies/mesh';
+import { add, dot, mul, unit, type Vec3 } from '../bodies/mesh';
 import { vindicator } from '../bodies/vindicator';
 import list from '../bodies/vindicator/parts.json';
-import { rayHits } from '../gallery/rayHits';
 import { describeBody, describeSoundBody } from './bodyFiles.test-support';
+import { partHits } from './bodySurface.test-support';
 
 const names = vindicator.parts.map(([name]) => name);
 const painted = (material: M) =>
@@ -126,18 +126,7 @@ describeBody('vindicator', ({ parts }) => {
     (lo[2] + hi[2]) / 2,
   ];
   /** The parts that a ray meets, nearest first, and how far away. */
-  const hits = (from: Vec3, ray: Vec3) =>
-    parts
-      .flatMap(({ name, mesh }) => {
-        const surface = {
-          group: G.Upper,
-          material: M.Armor,
-          normals: new Float32Array(),
-          ...toIndexed(mesh),
-        };
-        return rayHits([surface], from, ray).map((far) => ({ name, far }));
-      })
-      .sort((a, b) => a.far - b.far);
+  const hits = partHits(parts);
 
   it('stands on both flat feet with the right one in front', () => {
     for (const leg of ['ll', 'rl'])

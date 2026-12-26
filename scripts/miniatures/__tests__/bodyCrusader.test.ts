@@ -6,16 +6,10 @@ import {
 
 import { crusader } from '../bodies/crusader';
 import list from '../bodies/crusader/parts.json';
-import {
-  areaOf,
-  areaVector,
-  bounds,
-  type IBounds,
-  windingAt,
-} from '../bodies/measure';
-import { add, mul, sub, toIndexed, unit, type Vec3 } from '../bodies/mesh';
-import { rayHits } from '../gallery/rayHits';
+import { bounds, type IBounds } from '../bodies/measure';
+import { add, mul, unit, type Vec3 } from '../bodies/mesh';
 import { describeBody, describeSoundBody } from './bodyFiles.test-support';
+import { partHits, sharedPlanes } from './bodySurface.test-support';
 
 const names = crusader.parts.map(([name]) => name);
 const painted = (material: M) =>
@@ -129,19 +123,9 @@ describeBody('crusader', ({ body, parts }) => {
     if (!found.length) throw Error('Missing part ' + pattern);
     return bounds(found.flatMap((p) => p.mesh));
   };
+  const hits = partHits(parts);
   /** The first part that a ray meets, and how far away it is. */
-  const firstHit = (from: Vec3, ray: Vec3) =>
-    parts
-      .flatMap(({ name, mesh }) => {
-        const surface = {
-          group: G.Upper,
-          material: M.Armor,
-          normals: new Float32Array(),
-          ...toIndexed(mesh),
-        };
-        return rayHits([surface], from, ray).map((far) => ({ name, far }));
-      })
-      .sort((a, b) => a.far - b.far)[0];
+  const firstHit = (from: Vec3, ray: Vec3) => hits(from, ray)[0];
 
   it('strides on two flat feet, the left one far in front', () => {
     for (const leg of ['ll', 'rl'])
@@ -170,6 +154,12 @@ describeBody('crusader', ({ body, parts }) => {
     }
   });
 
+  it('keeps the rim of the left knee clear of the thigh', () => {
+    expect(firstHit([-100, 5.6, 40.5], [1, 0, 0]).name).toBe(
+      'll-knee-bearing-out',
+    );
+  });
+
   it('carries the raised rail of the skirt on its own left', () => {
     const at = (x: number) => firstHit([x, 100, 47.3], [0, -1, 0]);
     const left = at(-2.9),
@@ -194,47 +184,9 @@ describeBody('crusader', ({ body, parts }) => {
     ]);
   });
 
-  // Two paints in one plane flicker. Just outside such a face is open air, just
-  // behind it is a part of another paint. A line where two parts cross also
-  // counts a little, so each part may have a small area of it. The undersides
-  // of the feet stand on the ground and are left out.
+  // Its dark soles and armor toes both stand on the ground.
   it('has no face in the same plane as a face of another paint', () => {
-    const HAIR = 0.002;
-    const paint = (name: string) => body.finish(name).material;
-    const solid = windingAt(parts.flatMap((p) => p.mesh));
-    const others = new Map(
-      [...new Set(parts.map((p) => paint(p.name)))].map((own) => [
-        own,
-        windingAt(
-          parts.filter((p) => paint(p.name) !== own).flatMap((p) => p.mesh),
-        ),
-      ]),
-    );
-    const shared = parts.map(({ name, mesh }) => {
-      let area = 0;
-      for (const t of mesh) {
-        const size = areaOf([t]);
-        if (size < 0.01 || t.every((v) => v[2] < 0.01)) continue;
-        const out = mul(unit(areaVector(t)), HAIR);
-        const n = Math.ceil(Math.sqrt(size / 0.1));
-        for (let i = 0; i < n; i++)
-          for (let j = 0; j < n - i; j++) {
-            const u = (i + 0.33) / n,
-              v = (j + 0.33) / n;
-            const spot = add(
-              add(mul(t[0], 1 - u - v), mul(t[1], u)),
-              mul(t[2], v),
-            );
-            if (
-              solid(add(spot, out)) === 0 &&
-              others.get(paint(name))!(sub(spot, out)) > 0
-            )
-              area += (2 * size) / (n * (n + 1));
-          }
-      }
-      return { name, area };
-    });
-    expect(shared.filter((s) => s.area > 1)).toEqual([]);
+    expect(sharedPlanes({ body, parts }, { ignoreGround: true })).toEqual([]);
   });
 
   // Each opening: its dark floor, the part around it, the way out, a point
