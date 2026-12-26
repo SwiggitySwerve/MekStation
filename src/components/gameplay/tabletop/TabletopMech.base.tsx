@@ -36,7 +36,7 @@ export interface ITabletopMechBaseProps {
 }
 
 const PLINTH = 3.2;
-const SELECTION_COLOR = '#fbbf24';
+export const SELECTION_COLOR = '#fbbf24';
 const CLIP_HALF_WIDTH = 120;
 const CLIP_TOP = -240;
 

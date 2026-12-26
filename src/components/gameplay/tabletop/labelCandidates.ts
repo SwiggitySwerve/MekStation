@@ -29,12 +29,21 @@ export interface ICandidate {
   readonly slots: readonly LabelSlot[];
 }
 
+// A narrow plate on a shared movement map still needs a full-height tap area.
+const TOUCH_PLATE = {
+  ...LABEL_PLATE_COMPACT,
+  height: LABEL_PLATE_NORMAL.height,
+  wellInset: (LABEL_PLATE_NORMAL.height - LABEL_PLATE_COMPACT.wellPx) / 2,
+};
+
 export function candidatesFor(
   item: ILabelLayoutItem,
   chip: number,
   measureText: LabelTextMeasure | null,
 ): ICandidate[] {
   const candidates: ICandidate[] = [];
+  const compact =
+    item.interactive && item.protectCosts ? TOUCH_PLATE : LABEL_PLATE_COMPACT;
   const named = (
     detail: LabelDetail,
     text: string,
@@ -49,13 +58,9 @@ export function candidatesFor(
   });
   if (item.namesAllowed && item.fullText.length > 0) {
     candidates.push(named(LabelDetail.Full, item.fullText, LABEL_PLATE_NORMAL));
-    candidates.push(
-      named(LabelDetail.Full, item.fullText, LABEL_PLATE_COMPACT),
-    );
+    candidates.push(named(LabelDetail.Full, item.fullText, compact));
     if (item.shortText.length > 0 && item.shortText !== item.fullText) {
-      candidates.push(
-        named(LabelDetail.Short, item.shortText, LABEL_PLATE_COMPACT),
-      );
+      candidates.push(named(LabelDetail.Short, item.shortText, compact));
     }
   }
   candidates.push({
@@ -103,7 +108,7 @@ export function preferredNamedPlacement(
     // Search outward from the shoulders, head and feet. Keep the name
     // on the nearest clear side without sacrificing a movement target.
     for (const candidate of candidates) {
-      if (candidate.plate !== LABEL_PLATE_COMPACT) continue;
+      if (!candidate.plate || candidate.plate === LABEL_PLATE_NORMAL) continue;
       let best: ILabelPlacement | null = null;
       let distance = Infinity;
       for (const slot of [

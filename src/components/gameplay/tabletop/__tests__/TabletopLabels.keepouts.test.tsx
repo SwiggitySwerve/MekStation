@@ -211,6 +211,80 @@ describe('tabletop tags keep off compact movement cost chips', () => {
     ).toBe(false);
   });
 
+  it.each(['atlas', 'locust'])(
+    'keeps both hosted names and tap centres clear when %s moves',
+    (actor) => {
+      const units = [
+        mech({
+          unitId: 'atlas',
+          name: 'Atlas AS7-D',
+          position: { q: -2, r: 5 },
+          isSelected: actor === 'atlas',
+        }),
+        mech({
+          unitId: 'locust',
+          name: 'Locust LCT-1V',
+          position: { q: -1, r: 5 },
+          isSelected: actor === 'locust',
+        }),
+      ];
+      const scale = 390 / 688;
+      const options = hexesInRange({ q: 0, r: 0 }, 5)
+        .filter(
+          (hex) =>
+            !units.some(
+              (unit) => coordToKey(unit.position) === coordToKey(hex),
+            ),
+        )
+        .map((hex) => walk(hex));
+      const lookup = lookupOf(options);
+      const surface = {
+        serverMode: 'hosted',
+        movementActor: actor,
+        focusedId: null,
+        canFocus: () => true,
+      } as unknown as IBattleSurface;
+      const { container, getByTestId } = render(
+        <BattleSurface.Provider value={surface}>
+          <svg>
+            <TabletopLabels
+              tokens={units}
+              projection={projection}
+              scale={scale}
+              visibleRect={{ x: -344, y: -700, width: 688, height: 1400 }}
+              overlayKeepouts={[{ x: -187, y: -350, width: 44, height: 182 }]}
+              movementLookup={lookup}
+            />
+          </svg>
+        </BattleSurface.Provider>,
+      );
+      const areas = movementChipKeepouts(
+        units.map((unit) => unit.position),
+        lookup,
+        projection.screen,
+        scale,
+        { rotationStep: 0, occupied: new Set(), protectTaps: true },
+      );
+      for (const unit of units) {
+        expect(
+          getByTestId('unit-focus-label-' + unit.unitId),
+        ).toBeInTheDocument();
+        const plate = tagRect(container, unit, scale);
+        expect(areas.filter((area) => rectsOverlap(area, plate))).toEqual([]);
+        const anchor = projection.screen(unit.position);
+        expect(Math.abs(plate.y - anchor.y * scale)).toBeLessThan(60);
+        const tag = getByTestId(
+          'unit-focus-label-' + unit.unitId,
+        ).parentElement!;
+        const outline = tag.querySelector(':scope > rect')!;
+        expect(outline.getAttribute('stroke') === '#fbbf24').toBe(
+          unit.isSelected,
+        );
+        expect(plate.height).toBeGreaterThanOrEqual(24);
+      }
+    },
+  );
+
   it('ignores the lookup when none is given (detail view)', () => {
     const scale = 1;
     const cell = coveredCell(scale);
