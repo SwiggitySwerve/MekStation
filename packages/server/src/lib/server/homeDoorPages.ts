@@ -5,10 +5,7 @@
 
 import type { ServerResponse } from 'node:http';
 
-import {
-  DEVICE_RETRY_HELP,
-  INVITATION_CODE_HELP,
-} from '@/lib/multiplayer/homeDoorDevices';
+import { INVITATION_CODE_HELP } from '@/lib/multiplayer/homeDoorDevices';
 import {
   ASK_TO_JOIN,
   BATTLE_STARTED,
@@ -32,12 +29,13 @@ export const PAGE_HEADERS = {
 // button in src/components/ui, including the fine-pointer rule in controlSize.
 // Emphasize Ask to Join for a name alone and the invitation for both fields.
 // A seat request yields only to a completed, expanded lobby form.
+// Opening a different battle stays outlined: the guest checks with the host first.
 const OUTLINED = `:is(
   form:invalid button:not([formaction]),
   form:valid button[formaction],
   form #name:invalid ~ button[formaction],
   button[formaction]:has(+ details[open] form:valid),
-  .alternative a
+  :is(.alternative,.choice) a
 )`;
 const STYLE = `
 body{font:16px/1.5 system-ui,sans-serif;background:#0c0f11;color:#f6f4ed;max-width:24rem;margin:3rem auto;padding:0 1rem;overflow-wrap:anywhere}
@@ -53,7 +51,7 @@ input::placeholder{color:#a2acb3;opacity:1}
 input + .problem{margin-top:.5rem}
 strong{color:#f6f4ed}
 main:has(> .choice){margin-top:22svh}
-details,a + .returning,.alternative{margin-top:1.5rem;padding-top:1rem;border-top:1px solid #394249}
+details,.alternative{margin-top:1.5rem;padding-top:1rem;border-top:1px solid #394249}
 .returning,.alternative{font-size:.875rem}
 button + .returning{margin-top:.5rem}
 .word{margin:1.5rem 0;text-align:center}
@@ -70,6 +68,13 @@ input{font:inherit;line-height:1.25;border-color:#87929a;background:#14181a;colo
 button,a{display:flex;align-items:center;justify-content:center;margin-top:1.25rem;font:500 .875rem/1.25rem system-ui,sans-serif;text-align:center;text-decoration:none;background:#fbbf24;color:#07121c;cursor:pointer}
 button:hover,a:hover{background:#f59e0b}
 form button + button,.alternative a{margin-top:.5rem}
+/* Not Now only folds the choice away on this page. Nothing is sent. */
+.choice details{margin:0;padding:0;border:0}
+.choice summary{list-style:none;background:transparent;text-align:center;font-size:.875rem;text-decoration:underline}
+.choice summary:hover{background:#14181a}
+.choice a + p{margin:1.5rem 0 0;text-align:center;font-size:.875rem}
+.choice details p{text-align:center}
+.choice:has(details[open]) > :not(details),.choice [open] .leave,.choice details:not([open]) .back{display:none}
 ${OUTLINED}{background:transparent;border-color:#87929a;color:inherit}
 ${OUTLINED}:hover{background:#14181a}
 /* Outline the intended route until both required fields are complete. */
@@ -198,11 +203,12 @@ export function writeBookmarkChoice(
     res,
     status,
     `<h1>Check the Battle</h1>
-<p><strong>Confirm the battle with the host.</strong></p>
-<p>Different battle or unsure? Close this tab and ask for a new link.</p>
-<div class="alternative choice">
-<p>Continue only if it matches.</p>
+<div class="choice">
+<p><strong>Confirm the battle with the host.</strong> Continue only if it matches.</p>
 <a href="${confirmedPage}">Open the Current Game</a>
+<p>Different battle or unsure?</p>
+<details><summary><span class="leave">Not Now</span><span class="back">Show the Choice</span></summary>
+<p>Ask the host for a new link. You can close this tab.</p></details>
 </div>`,
   );
 }
@@ -226,6 +232,7 @@ export function writeNoGame(res: ServerResponse): void {
   );
 }
 
+/** Many refusals end here, so the page names no cause and promises no game. */
 export function writeRefusal(
   res: ServerResponse,
   returnMatchId?: string,
@@ -234,9 +241,9 @@ export function writeRefusal(
     res,
     403,
     `<h1>Request Unavailable</h1>
-<p>We couldn’t confirm approval. You can stop waiting.</p>
-<p>${DEVICE_RETRY_HELP}</p>
-<a href="${homeEntry(returnMatchId)}">Back to Join Options</a>
-${RETURN_HELP}`,
+<p>This page can’t continue. If you were waiting for approval, you can stop.</p>
+<p>Go back and choose Ask to Join. ${INVITATION_CODE_HELP}</p>
+${RETURN_HELP}
+<a href="${homeEntry(returnMatchId)}">Back to Join Options</a>`,
   );
 }

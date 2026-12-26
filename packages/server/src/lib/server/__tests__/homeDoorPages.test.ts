@@ -190,20 +190,22 @@ it('emphasizes the check word and keeps code entry an optional lobby alternative
   expect(getComputedStyle(link).backgroundColor).toBe('rgba(0, 0, 0, 0)');
 });
 
-it('explains a stopped wait without attributing a decline or losing the game', () => {
+it('explains a page that cannot continue without attributing a cause or losing the game', () => {
   expect(show((res) => writeRefusal(res, 'battle-A'))).toBe(403);
   expect(document.querySelector('h1')).toHaveTextContent('Request Unavailable');
   expect(document.body).toHaveTextContent(
-    /couldn’t confirm approval.*stop waiting.*Ask to Join again.*open lobby or a campaign.*Returning\?/i,
+    /can’t continue.*if you were waiting for approval, you can stop.*Ask to Join.*open lobby or a campaign.*Returning\?/i,
   );
   expect(document.querySelector('h1 + p')).toHaveTextContent(
-    /^We couldn’t confirm approval/,
+    /^This page can’t continue\./,
   );
   expect(document.body).not.toHaveTextContent(
-    /declined|expired|switched devices|browser you joined with/i,
+    /declined|expired|couldn’t confirm|again|switched devices|browser you joined with/i,
   );
   expect(document.querySelector('meta[http-equiv="refresh"]')).toBeNull();
-  const link = document.querySelector('a');
+  const link = document.querySelector('a')!;
+  expect(link.previousElementSibling).toHaveTextContent(/^Returning\?/);
+  expect(link.nextElementSibling).toBeNull();
   expect(link).toHaveAccessibleName('Back to Join Options');
   expect(link).toHaveAttribute('href', '/?game=battle-A');
 });
@@ -222,16 +224,11 @@ it.each([
       document.querySelector('meta[http-equiv="refresh"], form, [autofocus]'),
     ).toBeNull();
     expect(document.querySelectorAll('a')).toHaveLength(1);
-    expect(document.querySelector('h1 + p')).toHaveTextContent(
-      /^Confirm the battle with the host\.$/,
-    );
     expect(document.body.textContent?.match(/confirm/gi)).toHaveLength(1);
-    expect(document.body).toHaveTextContent(
-      /different battle.*unsure.*close this tab.*new link/i,
-    );
     const link = document.querySelector('a')!;
-    expect(link.previousElementSibling).toHaveTextContent(
-      /only if it matches/i,
+    const check = link.previousElementSibling!;
+    expect(check).toHaveTextContent(
+      /^Confirm the battle with the host\. Continue only if it matches\.$/,
     );
     expect(link).toHaveAccessibleName('Open the Current Game');
     expect(link).toHaveAttribute('href', target);
@@ -239,6 +236,40 @@ it.each([
     expect(getComputedStyle(link).backgroundColor).toBe('rgba(0, 0, 0, 0)');
   },
 );
+
+it('lets an unsure guest put the choice away and bring it back on the same page', () => {
+  show((res) => writeBookmarkChoice(res, confirmed));
+  const link = document.querySelector('a')!;
+  const check = link.previousElementSibling!;
+  const details = document.querySelector('details')!;
+  const exit = details.querySelector('summary')!;
+  const leave = exit.querySelector('.leave')!;
+  const back = exit.querySelector('.back')!;
+  const advice = details.querySelector('p')!;
+  expect(link.compareDocumentPosition(exit)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  expect(details.previousElementSibling).toHaveTextContent(
+    /^Different battle or unsure\?$/,
+  );
+  expect(leave).toHaveTextContent(/^Not Now$/);
+  expect(back).toHaveTextContent(/^Show the Choice$/);
+  expect(getComputedStyle(exit).lineHeight).toBe('44px');
+  expect(getComputedStyle(exit).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+  expect(advice).toHaveTextContent(
+    /^Ask the host for a new link\. You can close this tab\.$/,
+  );
+  expect(details.querySelector('a, button, form, input')).toBeNull();
+
+  for (const away of [false, true, false]) {
+    details.open = away;
+    for (const shown of [link, check, leave]) {
+      expect(getComputedStyle(shown).display === 'none').toBe(away);
+    }
+    expect(getComputedStyle(back).display === 'none').toBe(!away);
+    expect(link).toHaveAttribute('href', confirmed);
+  }
+});
 
 it.each([
   ['refusal', writeRefusal, '/'],
