@@ -46,7 +46,10 @@ import sharedHandler from '@/pages/api/campaigns/[id]/shared-log';
 import pilotHandler from '@/pages/api/pilots/[id]';
 import trainHandler from '@/pages/api/pilots/[id]/improve-gunnery';
 import rosterHandler from '@/pages/api/pilots/campaign-roster';
-import { campaignSaveNow } from '@/services/campaignPersistence/CampaignBattleSaves';
+import {
+  campaignSaveNow,
+  readSaveBeforeBattle,
+} from '@/services/campaignPersistence/CampaignBattleSaves';
 import {
   readCampaign,
   listCampaignSummaries,
@@ -2049,12 +2052,12 @@ describe('recounting a repaired battle after correction', () => {
     }
   }
 
-  async function correct(id: string) {
+  async function correct(id: string, target = matchId) {
     const result = await call(
       correctionHandler,
       'POST',
       {
-        matchId,
+        matchId: target,
         baseVersion: record(id).version,
         reason: 'Another pilot hit',
         correction: { pilotHits: { 'unit-a': 2 } },
@@ -2095,6 +2098,115 @@ describe('recounting a repaired battle after correction', () => {
       }
       await count(wounded('fresh'), id);
       expect(career().xp).toBe(expected.xp + 1);
+    },
+  );
+
+  it('keeps an outside roster credit received after the repaired battle counted', async () => {
+    await put({ ...first().body, battleUnitManifests: launch() });
+    await settle(ID, won());
+    cutOff();
+    const source = original();
+    const copy = await repair();
+    const id = copy.campaignId;
+    await settle(id, copy.body.pendingBattleOutcomes![0]!);
+    const earlier = career();
+    applyCampaignPilotRecords(db(), {
+      campaignId: 'other',
+      pilots: [{ pilotId, earned: 7, unspent: 7 }],
+    });
+    const expected = career();
+    expect(expected.xp).toBe(earlier.xp + 7);
+    await settle(id, await correct(id));
+    expect(original()).toEqual(source);
+    expect(career()).toEqual(expected);
+  });
+
+  it.each([
+    { elsewhere: 0, waiting: 1 },
+    { elsewhere: 1, waiting: 1 },
+    { elsewhere: 7, waiting: 1 },
+    { elsewhere: 1, waiting: 2 },
+  ])(
+    'keeps paid training and $elsewhere outside XP when correcting an older fallback with $waiting waiting',
+    async ({ elsewhere, waiting }) => {
+      const { cost } = getPilotService().canImproveGunnery(vaultPilot());
+      if (cost === null) throw new Error('No training');
+      getPilotRepository().addXp(pilotId, cost - waiting - 1);
+      const battle = (id: string) => {
+        const result = won();
+        return {
+          ...result,
+          matchId: id,
+          report: { ...result.report, matchId: id },
+        };
+      };
+      const pending = [won(), battle('second')].slice(0, waiting);
+      await put({
+        ...first().body,
+        coopSession: { mode: 'host', matchId: 'session' },
+        pendingBattleOutcomes: pending,
+      });
+      for (const outcome of pending) await settle(ID, outcome);
+      await settle(ID, battle('lost'));
+      expect(career().xp).toBe(cost);
+      expect(
+        (await call(trainHandler, 'POST', { purchaseId: 'gunnery' }, pilotId))
+          .status,
+      ).toBe(200);
+      if (elsewhere)
+        expect(
+          (
+            await call(rosterHandler, 'POST', {
+              campaignId: 'other',
+              corrections: 0,
+              pilots: [{ pilotId, earned: elsewhere, unspent: elsewhere }],
+            })
+          ).status,
+        ).toBe(200);
+      const expected = { xp: elsewhere, total: cost + elsewhere, gunnery: 3 };
+      expect(career()).toEqual(expected);
+      cutOff();
+      db()
+        .prepare(
+          "UPDATE campaign_battle_saves SET save=X'00' WHERE campaign_id=? AND version > 1",
+        )
+        .run(ID);
+      const source = original();
+      const copy = await repair();
+      expect(copy.body.battleCorrections?.at(-1)?.lost.battleIds).toEqual([
+        'lost',
+      ]);
+      const id = copy.campaignId;
+      const recount = async () => {
+        const outcomes = record(id).body.pendingBattleOutcomes!;
+        expect(outcomes).toHaveLength(waiting);
+        for (const outcome of outcomes) await settle(id, outcome);
+      };
+      await recount();
+      const last = readSaveBeforeBattle(db(), id, pending.at(-1)!.matchId);
+      expect(
+        last?.pilots.find(({ pilot }) => pilot.id === pilotId)?.credited,
+      ).toBe(waiting);
+      expect(career()).toEqual(expected);
+      const salvage = pool(id);
+      expect(salvage).toBeGreaterThan(0);
+      for (let i = 0; i < 2; i++) {
+        await correct(id);
+        await recount();
+        expect(original()).toEqual(source);
+        expect(pool(id)).toBe(salvage);
+        expect(career()).toEqual(expected);
+      }
+      await settle(id, battle('fresh'));
+      expect(career().xp).toBe(elsewhere + 1);
+      const fresh = await correct(id, 'fresh');
+      expect(career()).toEqual(expected);
+      await settle(id, fresh);
+      expect(career()).toEqual({
+        ...expected,
+        xp: elsewhere + 1,
+        total: expected.total + 1,
+      });
     },
   );
 

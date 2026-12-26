@@ -275,6 +275,10 @@ function openSince(
   ].filter((id, index, all) => !before.has(id) && all.indexOf(id) === index);
 }
 
+/** The results that waited in `saved`: they wait again after going back. */
+const waitingIds = (saved: SerializedCampaignBody): readonly string[] =>
+  (saved.pendingBattleOutcomes ?? []).map(({ matchId }) => matchId);
+
 /**
  * The battles that stop counting, when `current` goes back to `saved` and the
  * battles `counted` count again. One an earlier correction lost is among them:
@@ -285,10 +289,11 @@ export function battlesGone(
   current: SerializedCampaignBody,
   counted: readonly string[],
 ): readonly string[] {
+  const reopened = new Set([...counted, ...waitingIds(saved)]);
   return [
     ...newlyCountedBattles(saved, current),
     ...openSince(saved, current),
-  ].filter((id) => !counted.includes(id));
+  ].filter((id) => !reopened.has(id));
 }
 
 /**
@@ -302,6 +307,13 @@ export function battleCorrectionLoss(
   matchId: string,
 ): IBattleCorrectionLoss {
   const lostBefore = new Set(lostBattleIds(current));
+  // A saved queue can hold other results applied after this battle.
+  // Only a result known to have counted is a recount.
+  const again = new Set(counted);
+  for (const id of waitingIds(saved)) {
+    if (current.processedBattleIds?.includes(id)) again.add(id);
+  }
+  again.delete(matchId);
   const names = <T>(
     now: readonly T[] | undefined,
     then: readonly T[] | undefined,
@@ -318,7 +330,7 @@ export function battleCorrectionLoss(
     battleIds: battlesGone(saved, current, counted).filter(
       (id) => !lostBefore.has(id),
     ),
-    recountedBattleIds: counted.filter((id) => id !== matchId),
+    recountedBattleIds: [...again],
     balanceChange: saved.finances.balance - current.finances.balance,
     transactions: current.finances.transactions.filter(
       ({ id }) => !paid.has(id),
@@ -452,16 +464,12 @@ export function campaignBeforeBattle(input: {
   };
 }
 
-/** The results that waited in `saved`: they wait again after going back. */
-const waitingIds = (saved: SerializedCampaignBody): readonly string[] =>
-  (saved.pendingBattleOutcomes ?? []).map(({ matchId }) => matchId);
-
 /** What going from `current` back to the backup `saved` takes away. */
 export function lossOfBackup(
   saved: SerializedCampaignBody,
   current: SerializedCampaignBody,
 ): IBattleCorrectionLoss {
-  const lost = battleCorrectionLoss(saved, current, waitingIds(saved), '');
+  const lost = battleCorrectionLoss(saved, current, [], '');
   return { ...lost, recountedBattleIds: [] };
 }
 
@@ -480,7 +488,7 @@ export function campaignFromBackup({
   readonly nowIso: string;
 }): SerializedCampaignBody {
   const { coopSession: _session, ...body } = saved;
-  const gone = battlesGone(saved, current, waitingIds(saved));
+  const gone = battlesGone(saved, current, []);
   return {
     ...body,
     battleUnitManifests:
@@ -563,15 +571,10 @@ export function lossOfRepair(
   current: SerializedCampaignBody,
   outcomes: readonly IAppliedCombatOutcome[],
 ): IBattleCorrectionLoss {
-  const again = new Set(outcomes.map(({ matchId }) => matchId));
-  const waiting = waitingIds(saved);
-  // A backup can already hold the result that counted on the next save.
-  // Only those known to have counted are described as a recount.
-  for (const id of waiting) {
-    if (current.processedBattleIds?.includes(id)) again.add(id);
-  }
-  return {
-    ...battleCorrectionLoss(saved, current, [...again, ...waiting], ''),
-    recountedBattleIds: [...again],
-  };
+  return battleCorrectionLoss(
+    saved,
+    current,
+    outcomes.map(({ matchId }) => matchId),
+    '',
+  );
 }

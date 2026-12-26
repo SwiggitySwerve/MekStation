@@ -161,8 +161,10 @@ export function keepSaveBeforeBattle(
       ) ?? [],
   );
   if (outcomes.length === 0 || findSoloWorkspace(db, campaignId)) return;
-  const save = saveOf(db, row.payload, outcomes);
+  // The saved receipt must match the live one after a fallback recount.
+  // Otherwise a correction charges the pilot again for a lost battle.
   recordRepairRecount(db, next, battles);
+  const save = saveOf(db, row.payload, outcomes);
   db.prepare(
     `INSERT OR REPLACE INTO campaign_battle_saves
        (campaign_id, version, battle_ids, save) VALUES (?, ?, ?, ?)`,
@@ -331,6 +333,9 @@ export function restorePilots(
   const { campaignId } = record;
   const marker = readCampaignMigrationMarker(campaignId, db);
   const origin = marker.kind === 'ok' ? marker.marker.repairOf : undefined;
+  const recountPending = record.body.pendingBattleOutcomes?.some(
+    ({ matchId }) => origin?.waiting?.includes(matchId),
+  );
   const cleaned = (row: Row) => {
     const records = JSON.parse(
       String(row.battle_records),
@@ -367,19 +372,28 @@ export function restorePilots(
       )?.campaignXpEarned ?? 0;
     // A repaired roster can lag a paid receipt until the first recount.
     // Correcting that result must not return the price of a pilot's training.
-    const prepaid = Math.min(
-      origin?.prepaid?.[pilotId] ?? 0,
-      origin?.earned?.[pilotId] ?? Infinity,
-    );
+    const inherited = origin?.prepaid?.[pilotId] ?? 0;
+    const prepaid = Math.min(inherited, origin?.earned?.[pilotId] ?? Infinity);
     const earnedThen = Math.min(
       saved?.credited ?? onRoster,
       Math.max(onRoster, prepaid),
     );
-    // The copy to put back; without one the pilot's record of now is cleaned.
+    // Another campaign's roster credit may arrive before its battle record.
+    // Keep today's pilot if this campaign cannot explain all lifetime gains.
     const back =
-      saved && elsewhere(now.pilot) === elsewhere(saved.pilot) ? saved : null;
+      saved &&
+      elsewhere(now.pilot) === elsewhere(saved.pilot) &&
+      Number(now.pilot.total_xp_earned) - Number(saved.pilot.total_xp_earned) <=
+        Math.max(0, (now.credited ?? 0) - (saved.credited ?? 0))
+        ? saved
+        : null;
     const { pilot, credited: counted } = back ?? now;
-    const gained = Math.max(0, (counted ?? earnedThen) - earnedThen);
+    // A save taken before the final inherited result still has the full
+    // paid receipt. Its excess was never a new award. Only the capped
+    // amount is restored, so later battles can earn their own credit.
+    const paid =
+      back && recountPending ? Math.max(earnedThen, inherited) : earnedThen;
+    const gained = Math.max(0, (counted ?? 0) - paid);
     const next: Row = {
       ...pilot,
       ...cleaned(pilot),
