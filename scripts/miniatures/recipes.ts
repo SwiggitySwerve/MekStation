@@ -59,7 +59,8 @@ const recipe = z.strictObject({
       input.extend({
         id: slug,
         name: text,
-        /** Built without any weapons. */
+        /** Built without any guns. A held tool such as a hatchet may be
+         * modelled: it is still cut free and put back. */
         bare: z.literal(true).optional(),
         designId: text.optional(),
         yUp: z.boolean().optional(),

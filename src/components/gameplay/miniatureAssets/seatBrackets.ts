@@ -45,16 +45,32 @@ export function saddle(f: Sculpt, { center, size, rake }: ISeatSaddle): void {
 const BRACKET_BITE = 0.3;
 
 /** Where a gun stands which lies on the armor with one side, from its point:
- * that side on the point, the middle level with it, the muzzle at `front`. */
+ * that side on the point or `lift` above it, the middle level with it, the
+ * muzzle at `front`. */
 export function sideRest(
   { lo, hi }: IBox,
   side: GunSide,
   front: number,
+  lift = 0,
 ): FrameVec3 {
   const [x, z] = [-(lo[0] + hi[0]) / 2, -(lo[2] + hi[2]) / 2];
   const y = front - hi[1];
-  if (side === GunSide.Bottom) return [x, y, -lo[2]];
+  if (side === GunSide.Bottom) return [x, y, lift - lo[2]];
   return [side === GunSide.Left ? -lo[0] : -hi[0], y, z];
+}
+
+/** The middle and length of a bracket along the gun. That of a short gun ends
+ * ahead of the post, so it runs back over it. */
+export function overPost(
+  middle: number,
+  reach: number,
+  post?: ISeatSaddle,
+): readonly [number, number] {
+  if (!post || middle - reach / 2 <= post.center[1] + post.size[1] / 2)
+    return [middle, reach];
+  const back = post.center[1] - post.size[1] / 2;
+  const long = middle + reach / 2 - back;
+  return [back + long / 2, long];
 }
 
 /** A block from the middle of such a gun into the armor. It is shorter and
@@ -68,15 +84,7 @@ export function sideBracket(
 ): void {
   const [width, length, height] = [0, 1, 2].map((d) => hi[d] - lo[d]);
   // From behind the casing to the middle, clear of the back of the gun.
-  const middle = front - length * 0.675;
-  const half = length * 0.175;
-  let [y, reach] = [middle, length * 0.35];
-  if (post && middle - half > post.center[1] + post.size[1] / 2) {
-    // A short gun's bracket ends ahead of the post, so it runs back over it.
-    const back = post.center[1] - post.size[1] / 2;
-    reach = middle + half - back;
-    y = back + reach / 2;
-  }
+  const [y, reach] = overPost(front - length * 0.675, length * 0.35, post);
   const deep = (side === GunSide.Bottom ? height : width) / 2 + BRACKET_BITE;
   const out = deep / 2 - BRACKET_BITE;
   const [center, size]: [FrameVec3, FrameVec3] =

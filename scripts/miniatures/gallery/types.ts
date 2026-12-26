@@ -21,8 +21,9 @@ export interface IGalleryGeometry {
   readonly configuration: MechConfiguration;
   readonly sections: readonly SectionId[];
   readonly rigid: boolean;
-  /** Modelled without any gun: nothing is stripped, and its guns stand on
-   * measured points instead of sockets. */
+  /** Modelled without any gun: no gun is stripped, and its guns stand on
+   * measured points instead of sockets. A held tool such as a hatchet is
+   * still cut free and put back. */
   readonly bare?: true;
   /** Rear-facing weapons sometimes occupy locations without rear armor. */
   readonly rearLocations?: readonly MechLocation[];
