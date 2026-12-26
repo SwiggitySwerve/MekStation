@@ -222,6 +222,7 @@
     "[chromium] › gm-campaign-ledger-control-plane.spec.ts › GM campaign ledger control plane @gm-ledger › previews, approves, and redacts a merchant reversal": 4024,
     "[chromium] › gm-campaign-ledger-control-plane.spec.ts › GM campaign ledger control plane @gm-ledger › saves and reloads a player-safe merchant reversal from the server campaign list": 5275,
     "[chromium] › seam-fresh-construction-no-instant-defeat.spec.ts › Fresh Construction No-Instant-Defeat Trust Anchor › a refused manual launch shows a visible error and enables retry": 8440,
+    "[chromium] › seam-fresh-construction-no-instant-defeat.spec.ts › Fresh Construction No-Instant-Defeat Trust Anchor › an enemy riding in a vehicle has a place in the roster and none on the map": 10000,
     "[chromium] › seam-fresh-construction-no-instant-defeat.spec.ts › Fresh Construction No-Instant-Defeat Trust Anchor › seeded construction yields distinct identities, no instant defeat, and same-seed marker equality": 25532,
     "[chromium] › seam-roster-materialization-handoff.spec.ts › Roster Materialization Handoff Trust Anchor › full roster selection reaches pre-battle intact, verified at both the DOM and data layer": 8213,
     "[chromium] › tactical-map-visual-smoke.spec.ts › Tactical map visual smoke @smoke @game › Tabletop keeps alternate routes on hover and restores full rules with Details": 3913,

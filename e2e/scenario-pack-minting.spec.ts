@@ -65,7 +65,7 @@ import {
 } from '../packages/play/src/lib/scenarioPacks/packSchemas';
 import { canonicalizePackPayload } from '../packages/play/src/lib/scenarioPacks/packStamping';
 import { makeAdvanceFixturePhase } from './helpers/advanceFixturePhase';
-import { closeBattleRoster, openBattleRoster } from './helpers/battleRail';
+import { expectEveryUnitPlaced } from './helpers/battleRail';
 import {
   acceptFirstContractAction,
   createCampaignViaWizard,
@@ -390,24 +390,6 @@ async function advanceMintedInteractiveSessionPhaseOnce(
   await page.evaluate(makeAdvanceFixturePhase(), undefined);
 }
 
-/** Distinct per-instance unit identities under a `data-testid` prefix, counted by DISTINCT id suffix (mirrors the anchor's own `countDistinctTestIdSuffixes`). */
-async function countMintedDistinctTestIdSuffixes(
-  page: Page,
-  prefix: string,
-): Promise<number> {
-  const testIds = await page
-    .locator(`[data-testid^="${prefix}"]`)
-    .evaluateAll((elements) =>
-      elements.map((element) => element.getAttribute('data-testid') ?? ''),
-    );
-  const suffixes = new Set(
-    testIds
-      .filter((testId) => testId.startsWith(prefix))
-      .map((testId) => testId.slice(prefix.length)),
-  );
-  return suffixes.size;
-}
-
 function matchIdFromGameUrl(page: Page): string {
   const match = page.url().match(/\/gameplay\/games\/([^/?#]+)/);
   if (!match) {
@@ -686,15 +668,7 @@ async function mintCombatMidbattle(page: Page): Promise<void> {
   await expect(page.getByTestId('game-session')).toBeVisible({
     timeout: 20_000,
   });
-  await openBattleRoster(page);
-
-  await expect
-    .poll(() => countMintedDistinctTestIdSuffixes(page, 'unit-token-'), {
-      timeout: 20_000,
-      message: 'waiting for every unit token to mount on the battle map',
-    })
-    .toBe(units);
-  await closeBattleRoster(page);
+  await expectEveryUnitPlaced(page, units);
 
   for (let advance = 0; advance < ADVANCES_TO_MID_BATTLE; advance += 1) {
     await advanceMintedInteractiveSessionPhaseOnce(page);

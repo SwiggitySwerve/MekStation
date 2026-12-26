@@ -2,7 +2,7 @@
  * Phase 2 F3 live UI visibility parity regression suite (items 3 & 4):
  * - `GameplayLayout.tokens.ts` (`buildGameplayVisibilityState`,
  *   `buildGameplayTokenProjection`)
- * - `GameplayLayout.fogEvents.ts` (`useFogRedactedEvents`)
+ * - `GameplayLayout.fogEvents.ts` (`eventsForViewer`)
  * - `GameplayLayout.tsx` immediate UI wiring
  *
  * Verifies omitted `optionalRules` (legacy diagram LOS) vs explicit `[]`
