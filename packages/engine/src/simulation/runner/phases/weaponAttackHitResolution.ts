@@ -92,10 +92,7 @@ import {
   persistDamageManifest,
   resolveWeaponHitDamage,
 } from './weaponAttackHitResolutionState';
-import {
-  applyCriticalPSRTriggers,
-  applyLegDamagePSR,
-} from './weaponAttackPsrTriggers';
+import { applyCriticalPSRTriggers } from './weaponAttackPsrTriggers';
 
 /**
  * Resolve a single confirmed weapon hit against a target unit: roll the
@@ -697,13 +694,6 @@ export function resolveWeaponHit(options: {
     currentState,
     damageResultForCriticals.criticalEvents,
   );
-  currentState = applyLegDamagePSR({
-    currentState,
-    events,
-    gameId,
-    targetId,
-    damageResult: damageResultForCriticals,
-  });
 
   // Emit `PilotHit` for raw head-hit wounds (suppressed when a
   // cockpit-crit already emitted one).

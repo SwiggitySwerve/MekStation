@@ -185,13 +185,13 @@ describe('Piloting Quirks', () => {
     );
     expect(skilledPilotMod).toBe(0);
 
-    const legDamageMod = calculatePilotingQuirkPSRModifier(
+    const kickedMod = calculatePilotingQuirkPSRModifier(
       [UNIT_QUIRK_IDS.EASY_TO_PILOT],
       false,
-      PSRTrigger.LegDamage,
+      PSRTrigger.Kicked,
       5,
     );
-    expect(legDamageMod).toBe(0);
+    expect(kickedMod).toBe(0);
 
     const missingSkillMod = calculatePilotingQuirkPSRModifier(
       [UNIT_QUIRK_IDS.EASY_TO_PILOT],

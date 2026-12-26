@@ -50,7 +50,7 @@ import {
   scriptedRoller,
 } from './criticalHitEvents.test-helpers';
 
-it('runner queues a pending LegDamage PSR when leg structure takes damage', () => {
+it('runner queues no piloting roll when leg structure takes damage', () => {
   const scenario = buildPrimedRunnerScenario();
   const events: IGameEvent[] = [];
 
@@ -71,24 +71,13 @@ it('runner queues a pending LegDamage PSR when leg structure takes damage', () =
     getOrSeedManifest: () => buildDefaultCriticalSlotManifest(),
   });
 
-  const psrEvent = events.find(
-    (event) =>
-      event.type === GameEventType.PSRTriggered &&
-      (event.payload as IPSRTriggeredPayload).reasonCode ===
-        PSRTrigger.LegDamage,
+  expect(next.units['opponent-1'].structure.left_leg).toBeLessThan(
+    scenario.state.units['opponent-1'].structure.left_leg,
   );
-  expect(psrEvent?.payload).toMatchObject({
-    unitId: 'opponent-1',
-    reason: 'Leg damage (internal structure exposed)',
-    triggerSource: PSRTrigger.LegDamage,
-    reasonCode: PSRTrigger.LegDamage,
-  });
-  expect(next.units['opponent-1'].pendingPSRs).toEqual([
-    expect.objectContaining({
-      reasonCode: PSRTrigger.LegDamage,
-      triggerSource: PSRTrigger.LegDamage,
-    }),
-  ]);
+  expect(
+    events.filter((event) => event.type === GameEventType.PSRTriggered),
+  ).toEqual([]);
+  expect(next.units['opponent-1'].pendingPSRs ?? []).toEqual([]);
 });
 
 it('runner queues no piloting roll when an engine crit resolves', () => {

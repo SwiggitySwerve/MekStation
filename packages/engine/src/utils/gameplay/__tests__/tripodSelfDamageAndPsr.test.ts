@@ -44,6 +44,7 @@ import { resolveFall } from '@/utils/gameplay/fallMechanics';
 import {
   createDamageAppliedEvent,
   createPSRTriggeredEvent,
+  createUnitStoodEvent,
 } from '@/utils/gameplay/gameEvents';
 import {
   appendEvent,
@@ -381,7 +382,7 @@ describe('Center-leg coverage: MASC failure, mines, replay shape', () => {
     }
   });
 
-  it('a minefield damages all three tripod legs and queues the leg-damage PSR from the center leg', () => {
+  it('a minefield damages all three tripod legs, and a hurt structure asks for no roll', () => {
     const tripod = runnerTripod();
     const armorOnlyLegs = {
       ...tripod,
@@ -406,11 +407,7 @@ describe('Center-leg coverage: MASC failure, mines, replay shape', () => {
     expect(next.units.tripod.structure.center_leg).toBe(
       tripod.structure.center_leg - 4,
     );
-    expect(
-      next.units.tripod.pendingPSRs?.some(
-        (p) => p.reasonCode === PSRTrigger.LegDamage,
-      ),
-    ).toBe(true);
+    expect(next.units.tripod.pendingPSRs ?? []).toEqual([]);
   });
 
   it('GameCreated carries isTripod through the replay schema and rebuilds it on replay; non-tripods stay flagless', () => {
@@ -645,20 +642,33 @@ describe('Round 2: the tripod PSR bonus reaches both PSR batches', () => {
     expect(resolvedTargetNumber(intact)).toEqual([3]);
 
     const base = tripodSession();
+    const oneLegShort = appendEvent(
+      base,
+      createDamageAppliedEvent({
+        gameId: base.id,
+        sequence: base.events.length,
+        turn: 1,
+        unitId: 'attacker',
+        location: 'center_leg',
+        damage: 84,
+        armorRemaining: 0,
+        structureRemaining: 0,
+        locationDestroyed: true,
+      }),
+    );
+    // It fell for the leg and is up again.
     const legless = withDamagePsr(
       appendEvent(
-        base,
-        createDamageAppliedEvent({
-          gameId: base.id,
-          sequence: base.events.length,
-          turn: 1,
-          unitId: 'attacker',
-          location: 'center_leg',
-          damage: 84,
-          armorRemaining: 0,
-          structureRemaining: 0,
-          locationDestroyed: true,
-        }),
+        oneLegShort,
+        createUnitStoodEvent(
+          base.id,
+          oneLegShort.events.length,
+          1,
+          base.currentState.phase,
+          'attacker',
+          12,
+          9,
+        ),
       ),
     );
     expect(legless.currentState.units.attacker.destroyedLocations).toContain(

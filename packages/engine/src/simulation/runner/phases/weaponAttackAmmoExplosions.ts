@@ -27,7 +27,10 @@ import {
   recordedBattlefield,
   resolveEjection,
 } from '@/utils/gameplay/ejection';
-import { findExplodingAmmoBin } from '@/utils/gameplay/gameSessionAttackResolution.ammoExplosions';
+import {
+  findExplodingAmmoBin,
+  wentWithLimb,
+} from '@/utils/gameplay/gameSessionAttackResolution.ammoExplosions';
 import { dumpingBinsHit } from '@/utils/gameplay/gameState/ammoDump';
 import { applyPilotHit } from '@/utils/gameplay/gameState/damageResolution';
 import { applyUnitEjected } from '@/utils/gameplay/gameState/unitExitState';
@@ -97,6 +100,7 @@ export function applyCritAmmoExplosions(
   for (const evt of damageResult.criticalEvents ?? []) {
     const target = entryAt(currentState.units, targetId);
     if (target.destroyed) break;
+    if (wentWithLimb(evt)) continue;
     // Null for an empty bin, or equipment without represented explosion damage.
     const explosion = resolveCriticalExplosion(
       evt,

@@ -15,7 +15,7 @@ import {
   podAttachLocation,
 } from '@/utils/gameplay/designatorMarkers';
 import { applyDesignatorMarkerApplied } from '@/utils/gameplay/gameState/statusReplay';
-import { isLegLocation } from '@/utils/gameplay/hitLocation';
+import { isLegLocation } from '@/utils/gameplay/legLocations';
 import { resolveLowProfileGlancingHit } from '@/utils/gameplay/quirkModifiers';
 import { entryAt } from '@/utils/indexed';
 
@@ -148,7 +148,8 @@ export function resolveWeaponHitEarlyReturn(
 function resolveCoveredHit(
   options: IResolveWeaponHitEarlyOptions,
 ): IGameState | undefined {
-  const legs = isLegLocation(options.location);
+  const target = entryAt(options.currentState.units, options.targetId);
+  const legs = isLegLocation(options.location, target);
   const covered = options.onlyLegs ? !legs : options.partialCover && legs;
   if (!covered) return undefined;
 

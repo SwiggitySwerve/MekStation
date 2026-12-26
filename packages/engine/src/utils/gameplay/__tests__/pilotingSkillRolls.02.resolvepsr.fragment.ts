@@ -9,7 +9,6 @@ import {
   createPlainPSR,
   createRunningDamagedGyroPSR,
   createKickedPSR,
-  createLegDamagePSR,
   createPushedPSR,
   createRubblePSR,
   makeDiceSequence,
@@ -74,9 +73,9 @@ describe('Piloting Skill Rolls', () => {
         diceRoller: roller,
         unitQuirks: [UNIT_QUIRK_IDS.EASY_TO_PILOT],
       });
-      const legDamage = resolvePSR({
+      const kicked = resolvePSR({
         pilotingSkill: 5,
-        psr: createLegDamagePSR('unit-1'),
+        psr: createKickedPSR('unit-1'),
         componentDamage: DEFAULT_COMP_DAMAGE,
         pilotWounds: 0,
         diceRoller: roller,
@@ -86,7 +85,7 @@ describe('Piloting Skill Rolls', () => {
       expect(terrain).toMatchObject({ targetNumber: 4, passed: true });
       expect(damage).toMatchObject({ targetNumber: 4, passed: true });
       expect(skilledPilot).toMatchObject({ targetNumber: 3, passed: true });
-      expect(legDamage).toMatchObject({ targetNumber: 5, passed: false });
+      expect(kicked).toMatchObject({ targetNumber: 5, passed: false });
       expect(terrain.modifiers).toEqual([
         { name: 'Piloting quirks', source: 'quirk', value: -1 },
       ]);
@@ -94,7 +93,7 @@ describe('Piloting Skill Rolls', () => {
         { name: 'Piloting quirks', source: 'quirk', value: -1 },
       ]);
       expect(skilledPilot.modifiers).toEqual([]);
-      expect(legDamage.modifiers).toEqual([]);
+      expect(kicked.modifiers).toEqual([]);
     });
 
     it('suppresses Cramped Cockpit PSR penalties when pilot has Small Pilot', () => {
@@ -142,7 +141,7 @@ describe('Piloting Skill Rolls', () => {
     it('should resolve all PSRs when all pass', () => {
       const psrs: IPendingPSR[] = [
         createPlainPSR('unit-1'),
-        createLegDamagePSR('unit-1'),
+        createKickedPSR('unit-1'),
       ];
       const roller = makeDiceSequence([4, 4, 5, 5]); // 8, 10 — both pass with skill 5
       const result = resolveAllPSRs({
@@ -162,7 +161,7 @@ describe('Piloting Skill Rolls', () => {
     it('should stop on first failure and clear remaining', () => {
       const psrs: IPendingPSR[] = [
         createPlainPSR('unit-1'),
-        createLegDamagePSR('unit-1'),
+        createKickedPSR('unit-1'),
         createRunningDamagedGyroPSR('unit-1'),
       ];
       // First roll: 1+1=2 (fail), remaining cleared
@@ -179,7 +178,7 @@ describe('Piloting Skill Rolls', () => {
       expect(result.results[0].passed).toBe(false);
       expect(result.unitFell).toBe(true);
       expect(result.clearedPSRs).toHaveLength(2);
-      expect(result.clearedPSRs[0].triggerSource).toBe(PSRTrigger.LegDamage);
+      expect(result.clearedPSRs[0].triggerSource).toBe(PSRTrigger.Kicked);
       expect(result.clearedPSRs[1].triggerSource).toBe(
         PSRTrigger.RunningDamagedGyro,
       );
@@ -188,7 +187,7 @@ describe('Piloting Skill Rolls', () => {
     it('should stop on second failure, keeping first success', () => {
       const psrs: IPendingPSR[] = [
         createPlainPSR('unit-1'),
-        createLegDamagePSR('unit-1'),
+        createKickedPSR('unit-1'),
         createRunningDamagedGyroPSR('unit-1'),
       ];
       // First roll: 6+6=12 (pass), Second roll: 1+1=2 (fail), third cleared

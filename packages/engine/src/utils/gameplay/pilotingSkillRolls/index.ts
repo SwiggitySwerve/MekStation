@@ -15,7 +15,7 @@ export {
 } from './modifierResolution';
 
 // Factory functions
-export { createDamagePSR, createLegDamagePSR } from './damageFactories';
+export { createDamagePSR } from './damageFactories';
 
 export {
   createKickedPSR,

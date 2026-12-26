@@ -18,12 +18,10 @@ import { entryAt } from '@/utils/indexed';
 
 import type { D6Roller } from '../diceTypes';
 
-import { skillsInBattle } from '../crewSeats';
 import {
   createEmpMinefieldEffectAppliedEvent,
   createMinefieldChangedEvent,
 } from '../gameEvents/status';
-import { createPSRTriggeredEvent } from '../gameEvents/statusChecks';
 import { appendEvent } from '../gameSessionEvents';
 import {
   appendPhysicalLocationDamage,
@@ -114,7 +112,6 @@ export function appendMineEffects<Log extends ICombatLog>(
         damageResult,
         phase,
       });
-      return damageResult.result.locationDamages;
     },
     settleMech: () => {
       current = checkAndQueueDamagePSRs(current);
@@ -146,21 +143,6 @@ export function appendMineEffects<Log extends ICombatLog>(
         current,
       );
     },
-    queuePsr: (unitId, psr) =>
-      append((gameId, sequence, turn) =>
-        createPSRTriggeredEvent({
-          gameId,
-          sequence,
-          turn,
-          phase,
-          unitId,
-          reason: psr.reason,
-          additionalModifier: psr.additionalModifier,
-          triggerSource: psr.triggerSource,
-          basePilotingSkill: skillsInBattle(current, unitId).piloting,
-          reasonCode: psr.reasonCode,
-        }),
-      ),
     ...(rollNow
       ? {
           rollNow: (unitId: string) => {

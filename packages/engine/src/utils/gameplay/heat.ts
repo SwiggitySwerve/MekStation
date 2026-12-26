@@ -28,7 +28,7 @@ import {
   ppcCapacitorHeat,
   vibrobladeHeat,
 } from './gameState/switchedEquipmentState';
-import { isLegLocation } from './hitLocation';
+import { isLegLocation } from './legLocations';
 import { radicalHeatSinkDamageHeat } from './radicalHeatSinks';
 import { shockInterferenceHeat } from './tasers';
 import { terrainFeaturesFromString } from './terrainEncoding';
@@ -140,11 +140,7 @@ export function legHeatSinkCapacity(
   let known = false;
   let capacity = 0;
   for (const [location, entries] of Object.entries(manifest)) {
-    if (
-      !isLegLocation(location) &&
-      !(unit.isQuad && (location === 'left_arm' || location === 'right_arm'))
-    )
-      continue;
+    if (!isLegLocation(location, unit)) continue;
     if (entries.some((entry) => entry.componentType !== 'actuator'))
       known = true;
     if (unit.destroyedLocations.includes(location)) continue;

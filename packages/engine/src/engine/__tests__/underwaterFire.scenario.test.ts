@@ -22,6 +22,7 @@ const TANK = 'vehicles/Manticore Heavy Tank';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** A medium laser in the left leg and one in the right arm. */
 const WASP = 'battlemechs/3-succession-wars/standard/Wasp WSP-1Y';
+const SCORPION = 'battlemechs/1-age-of-war/standard/Scorpion SCP-1N';
 const HATAMOTO = 'battlemechs/5-civil-war/standard/Hatamoto-Kaeru HTM-35X';
 const SUBMARINE = 'vehicles/Neptune Submarine (LRT)';
 
@@ -169,8 +170,13 @@ describe("a 'Mech standing in depth 1", () => {
 describe("a shot under water at a standing 'Mech", () => {
   /** Where it did damage; the dice of the front table: 5 is the right leg, 7
    * the center torso. */
-  function struck(attacker: string, dice: readonly number[], depth = 1) {
-    const battle = lake(attacker, 3, ATLAS, { depth });
+  function struck(
+    attacker: string,
+    dice: readonly number[],
+    depth = 1,
+    target = ATLAS,
+  ) {
+    const battle = lake(attacker, 3, target, { depth });
     const gun = gunOf(battle, /laser|srt/i, /leg/i);
     const { events } = battle.fire([gun.id], dice);
     return new Set(
@@ -181,6 +187,8 @@ describe("a shot under water at a standing 'Mech", () => {
   }
   const LEG = [2, 3];
   const BODY = [3, 4];
+  /** The right arm, which is a leg of a quad. */
+  const ARM = [1, 3];
 
   it.each([
     ['strikes the leg', LEG, 1, ['right_leg']],
@@ -188,6 +196,13 @@ describe("a shot under water at a standing 'Mech", () => {
     ['strikes the body once that is under water', BODY, 2, ['center_torso']],
   ])('%s with a laser', (_what, place, depth, locations) => {
     expect(struck(WASP, [6, 6, ...place], depth)).toEqual(new Set(locations));
+  });
+
+  it('strikes a front leg of a quad, but no arm', () => {
+    expect(struck(WASP, [6, 6, ...ARM], 1, SCORPION)).toEqual(
+      new Set(['right_arm']),
+    );
+    expect(struck(WASP, [6, 6, ...ARM])).toEqual(new Set());
   });
 
   it('strikes only the leg with torpedoes', () => {

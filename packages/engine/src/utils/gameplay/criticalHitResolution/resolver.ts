@@ -200,10 +200,13 @@ function resolveBlownOffLocation(
       input.unitId,
       input.location,
       state.currentDamage,
-      // The rules about a gun's first critical do not save one that is gone.
-      slot.componentType === 'actuator'
-        ? { optionalRules: input.edgeOptions.optionalRules }
-        : {},
+      {
+        goneWithLimb: true,
+        // The rules about a gun's first critical do not save one that is gone.
+        ...(slot.componentType === 'actuator' && {
+          optionalRules: input.edgeOptions.optionalRules,
+        }),
+      },
     );
     applyCriticalResultToState(state, result);
   }

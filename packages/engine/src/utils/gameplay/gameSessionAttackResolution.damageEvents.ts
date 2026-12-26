@@ -53,7 +53,6 @@ import {
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { physicalCriticalLocationEvents } from './gameSessionPhysicalCriticals';
-import { isLegLocation } from './hitLocation';
 import { isSmallUnit } from './infantry/identity';
 import { checkPhaseDamagePSR } from './pilotingSkillRolls';
 import { criticalSlotsNow } from './weaponExplosion';
@@ -406,31 +405,6 @@ export function emitDamagePsrEvents(input: {
   // Platoons and squads have nothing to fall over (Entity.java:17088-17100).
   if (isSmallUnit(currentSession.currentState.units[input.targetId]))
     return currentSession;
-
-  for (const locationDamage of input.damageResult.result.locationDamages) {
-    if (
-      isLegLocation(locationDamage.location) &&
-      locationDamage.structureDamage > 0
-    ) {
-      currentSession = appendEvent(
-        currentSession,
-        createPSRTriggeredEvent({
-          gameId: currentSession.id,
-          sequence: currentSession.events.length,
-          turn: input.turn,
-          phase: GamePhase.WeaponAttack,
-          unitId: input.targetId,
-          reason: 'Leg damage (internal structure exposed)',
-          additionalModifier: 0,
-          triggerSource: 'leg_damage',
-          basePilotingSkill: skillsInBattle(currentSession, input.targetId)
-            .piloting,
-          reasonCode: PSRTrigger.LegDamage,
-        }),
-      );
-      break;
-    }
-  }
 
   const target = currentSession.currentState.units[input.targetId];
   if (
