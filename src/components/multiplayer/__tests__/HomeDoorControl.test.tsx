@@ -322,6 +322,26 @@ it.each([true, false])(
   },
 );
 
+it('keeps the lobby guests beside Turn Off with the invitation open', async () => {
+  current = openState;
+  render(control({ full: true }));
+  const invitation = await screen.findByRole('group', {
+    name: 'Lobby Invitation',
+  });
+  const controls = within(invitation).getByRole('group', {
+    name: 'Network Controls',
+  });
+  const stop = within(controls).getByRole('button', { name: 'Turn Off' });
+  const guests = within(controls).getByText('Robin (connected)');
+  expect(stop).toAppearBefore(guests);
+  // A long list wraps to its own row instead of being cut off.
+  expect(controls).toHaveClass('flex-wrap');
+  expect(guests).not.toHaveClass('truncate');
+  expect(guests).toBeVisible();
+  expect(within(invitation).getByRole('img')).toBeVisible();
+  expect(screen.getByText('ABCD EFGH')).toBeVisible();
+});
+
 it('does not tell the host to invite friends after the battle ends', async () => {
   current = openState;
   render(control({ status: 'completed' }));

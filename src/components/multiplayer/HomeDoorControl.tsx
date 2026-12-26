@@ -243,7 +243,7 @@ export function HomeDoorPanel({
     </span>
   );
   const guests = isOpen && status.guests.length > 0 && (
-    <span className="block min-w-0 basis-full [overflow-wrap:anywhere]">
+    <span className="block min-w-0 [overflow-wrap:anywhere]">
       {guestList(status.guests, playerIds, marked)}
     </span>
   );
@@ -319,7 +319,7 @@ export function HomeDoorPanel({
                     ? 'A code opens a lobby. Only the host can move a seat.'
                     : 'Share the address and code only if asked.'}
                 </p>
-                <div className="mt-1 grid">{invitation}</div>
+                <div className="grid">{invitation}</div>
               </Disclosure>
               <span id={reasonId} className="pr-2 leading-tight">
                 Disconnects home network guests.
@@ -340,6 +340,7 @@ export function HomeDoorPanel({
                   className="flex basis-full flex-wrap items-center gap-x-3 gap-y-1 pt-1"
                 >
                   {stop}
+                  {guests}
                   {!seatsFull && status.guests.length === 0 && (
                     <Disclosure
                       title="Network Help"
@@ -361,7 +362,6 @@ export function HomeDoorPanel({
               </figure>
             </div>
           )}
-          {!inBattle && guests}
           {designWarning}
         </div>
       ) : (

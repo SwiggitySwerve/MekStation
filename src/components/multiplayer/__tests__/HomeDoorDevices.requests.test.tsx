@@ -341,3 +341,72 @@ it('leads with sharing between requests and keeps the open device list through a
     global.fetch = original;
   }
 });
+
+it.each([true, false])(
+  'separates approval from the current connection and says where to check it (in battle: %s)',
+  async (inBattle) => {
+    const original = global.fetch;
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        addresses: [],
+        status: {
+          ...status,
+          requests: [],
+          // The same name does not prove that this is the same device.
+          guests: [
+            { displayName: 'Pat', playerId: 'private', connected: true },
+          ],
+          devices: [{ displayName: 'Pat', deviceId: 'phone', kind: 'browser' }],
+        },
+      }),
+    })) as unknown as typeof fetch;
+    try {
+      render(
+        <HomeDoorPanel
+          matchId="battle"
+          auth={{ wireToken: 'wire' }}
+          inBattle={inBattle}
+          playerIds={inBattle ? ['private'] : undefined}
+        />,
+      );
+      fireEvent.click(await screen.findByText('Remembered Devices'));
+      expect(
+        screen.getByText(
+          'This list shows approvals. Home Network shows who is connected.',
+        ),
+      ).toBeVisible();
+      const connection = screen.getByText('Pat (connected)');
+      expect(connection).toBeVisible();
+      const device = screen.getByTestId('home-door-device');
+      expect(device).not.toContainElement(connection);
+      expect(device).not.toHaveTextContent(/connected|away|private/i);
+      expect(device).toHaveTextContent('Approved for future lobbies.');
+      const forget = within(device).getByRole('button', { name: 'Forget' });
+      expect(forget).toHaveAccessibleDescription(
+        /Pat · Browser.*Forget disconnects this device if in use/,
+      );
+      expect(forget).not.toHaveAccessibleDescription(/who is connected/);
+    } finally {
+      global.fetch = original;
+    }
+  },
+);
+
+it('leaves room for the seats below the open device list on a phone', () => {
+  render(
+    <HomeDoorDevices
+      status={{
+        ...status,
+        requests: [],
+        devices: [{ displayName: 'Pat', deviceId: 'phone', kind: 'browser' }],
+      }}
+      inBattle={false}
+      onDecide={decide}
+    />,
+  );
+  // The sticky Ready bar and the navigation cover the bottom of the page.
+  const device = screen.getByTestId('home-door-device');
+  expect(device).toHaveClass('max-md:scroll-mb-44');
+  expect(device.closest('fieldset')).toHaveClass('last:mb-0');
+});

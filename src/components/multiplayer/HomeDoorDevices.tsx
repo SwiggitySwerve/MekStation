@@ -85,7 +85,7 @@ function DeviceRequest({
       data-testid="home-door-request"
       role="group"
       aria-label={`Request from ${request.displayName}`}
-      className={`min-w-0 [overflow-wrap:anywhere] ${inBattle ? 'flex flex-wrap items-center gap-2 py-2' : 'grid grid-cols-1 gap-x-3 gap-y-1 pb-2 @lg:grid-cols-[19rem_auto] @lg:justify-start'}`}
+      className={`min-w-0 [overflow-wrap:anywhere] ${inBattle ? 'flex flex-wrap items-center gap-2 py-2 first:pt-0' : 'grid grid-cols-1 gap-x-3 gap-y-1 pb-2 @lg:grid-cols-[19rem_auto] @lg:justify-start'}`}
     >
       <div
         className={
@@ -206,7 +206,7 @@ export function HomeDoorDevices({
   return (
     <fieldset
       disabled={busy}
-      className="my-2 min-w-0 space-y-2 max-md:[&_button]:scroll-mb-36"
+      className={`${inBattle ? 'mb-1' : 'my-2 last:mb-0'} min-w-0 space-y-2 max-md:[&_button]:scroll-mb-36`}
     >
       {requests.length > 0 && (
         <div className="border-border-theme divide-border-theme @container divide-y border-b">
@@ -227,11 +227,18 @@ export function HomeDoorDevices({
           title="Remembered Devices"
           className="border-border-theme-subtle rounded border max-md:[&>summary]:min-h-11"
         >
-          <p id={forgetEffect}>
-            Forget disconnects this device if in use.{' '}
-            {inBattle
-              ? 'It needs your approval to rejoin this battle.'
-              : 'It needs approval or a code to join again.'}
+          <p>
+            {/* The status has no link from a device to a player, and a name is
+                not proof of one. */}
+            <span>
+              This list shows approvals. Home Network shows who is connected.
+            </span>{' '}
+            <span id={forgetEffect}>
+              Forget disconnects this device if in use.{' '}
+              {inBattle
+                ? 'It needs your approval to rejoin this battle.'
+                : 'It needs approval or a code to join again.'}
+            </span>
           </p>
           {numbers.some(Boolean) && (
             <p>Matching devices are numbered in the order you allowed them.</p>
@@ -246,7 +253,7 @@ export function HomeDoorDevices({
                   data-testid="home-door-device"
                   key={device.deviceId}
                   aria-label={label}
-                  className="flex items-center gap-3 pt-2"
+                  className="flex items-center gap-3 pt-2 max-md:scroll-mb-44"
                 >
                   <div id={identity} className="min-w-0">
                     <DeviceName {...device} number={number} />
