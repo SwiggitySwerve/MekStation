@@ -1,4 +1,4 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
+/** @spec docs/miniature-weapon-mounts.md */
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 
 import { shellCuts } from './shellCuts';
