@@ -47,6 +47,7 @@ import {
   labelMarkerFootprint,
   rectsOverlap,
 } from './labelReserve';
+import { labelRoutes, type ILabelRoutes } from './labelRoute';
 import {
   verticalLeader,
   leaderFor,
@@ -271,6 +272,25 @@ export function layoutTabletopScene(
         item.anchor,
       );
     const candidates = candidatesFor(item, chip, measureText);
+    const routed = (view: ILabelRect) => {
+      const box = modelRects.get(item.id)!;
+      let routes: ILabelRoutes | null = null;
+      return (candidate: ICandidate): ILabelPlacement | null => {
+        routes ??= labelRoutes(box, leaderObstacles, view);
+        const plan = routes.plan(
+          candidate.width,
+          candidate.height,
+          (rect) => fits(rect, candidate.detail) && !meetsKeepout(rect),
+        );
+        if (!plan) return null;
+        const slot =
+          plan.rect.y > item.anchor.y ? LabelSlot.Below : LabelSlot.AboveHigh;
+        return {
+          ...place(candidate, slot, plan.rect),
+          leader: plan.leader,
+        };
+      };
+    };
 
     let placement: ILabelPlacement | null = null;
     if (keepouts.length > 0) {
@@ -283,6 +303,7 @@ export function layoutTabletopScene(
         (!!item.protectCosts || (!!item.focused && !!item.interactive)) &&
           viewport !== null,
         metrics.nearbyNames,
+        item.interactive && viewport ? routed(viewport) : undefined,
       );
     }
     // The live search already tried clear direction chips. If even a chip

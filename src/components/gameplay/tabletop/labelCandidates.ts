@@ -111,9 +111,18 @@ export function preferredNamedPlacement(
   ) => ILabelPlacement,
   searchFurther = false,
   nearbyNames = false,
+  routed?: (candidate: ICandidate) => ILabelPlacement | null,
 ): ILabelPlacement | null {
   for (const candidate of candidates) {
-    if (candidate.detail === LabelDetail.Arrow && !nearbyNames) continue;
+    if (candidate.detail === LabelDetail.Arrow) {
+      if (!nearbyNames) continue;
+      // A bare arrow has no focus button, so a tappable name first takes
+      // any clear plate its connector can still reach.
+      for (const named of candidates) {
+        const tag = named.plate === TOUCH_PLATE ? routed?.(named) : null;
+        if (tag) return tag;
+      }
+    }
     for (const slot of candidate.slots) {
       const rect = rectFor(candidate, slot);
       if (!clear(rect, candidate.detail)) continue;

@@ -121,7 +121,8 @@ export interface ILabelPlacement {
   /** Thin line from tag to model when the tag sits away from the head. */
   readonly leader: {
     readonly from: ILabelPoint;
-    readonly bend?: ILabelPoint;
+    /** Turns of an outlined connector, plate end first. */
+    readonly bends?: readonly ILabelPoint[];
     readonly to: ILabelPoint;
   } | null;
   /** True only when no free slot existed and the chip was forced. */

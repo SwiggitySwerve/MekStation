@@ -63,6 +63,8 @@ const widths: Record<string, number[]> = {
   Atlas: [27, 32],
   Locust: [37, 43],
   Marauder: [50, 59],
+  'Atlas 1': [36, 43],
+  'Atlas 2': [36, 43],
 };
 
 const projection = createTabletopProjection(
@@ -853,16 +855,28 @@ describe('hosted planner geometry', () => {
     jest.restoreAllMocks();
   });
   it.each([
-    [0, 1, -2, -195, -383],
-    [0, 1, -1, -195, -738],
-    [0, 3, -2, -195, -738],
-    [1, 3, -2, -207, -389],
-    [3, 3, -2, -207, -389],
-    [4, 3, -2, -207, -389],
-    [4, 3, -2, -178, -374],
+    [0, 1, -2, -195, -383, 'controls'],
+    [0, 1, -1, -195, -738, 'controls'],
+    [0, 3, -2, -195, -738, 'controls'],
+    [1, 3, -2, -207, -389, 'controls'],
+    [3, 3, -2, -207, -389, 'controls'],
+    [4, 3, -2, -207, -389, 'controls'],
+    [4, 3, -2, -178, -374, 'controls'],
+    // An ally near the screen edge has no ordinary slot left. The first pan
+    // leaves room 2px closer to the model, the others beside or beyond it.
+    [0, 3, -2, -120, -460, 'controls'],
+    [0, 3, -2, -120, -470, 'controls'],
+    [0, 3, -2, -85, -470, 'controls'],
+    [0, 3, -2, -60, -460, 'controls'],
+    [0, 3, -2, -60, -600, 'controls'],
+    [0, 3, -2, -48, -474, 'controls'],
+    [0, 3, -2, -120, -470, 'controls, two of the same name'],
+    [0, 3, -2, -120, -620, 'an open map'],
+    [0, 3, -2, -120, -620, 'an open map, two of the same name'],
   ] as const)(
-    'keeps names connected and prices clear at turn %i hex %i,%i origin %i,%i',
-    (step, q, r, x, y) => {
+    'keeps names connected and prices clear at turn %i hex %i,%i origin %i,%i with %s',
+    (step, q, r, x, y, scene) => {
+      const twins = scene.endsWith('name');
       const scale = 390 / 688;
       const width = 390,
         height = 766;
@@ -884,8 +898,8 @@ describe('hosted planner geometry', () => {
         }),
         mech({
           unitId: 'red1',
-          name: 'Marauder',
-          weightClass: WeightClass.HEAVY,
+          name: twins ? 'Atlas' : 'Marauder',
+          weightClass: twins ? WeightClass.ASSAULT : WeightClass.HEAVY,
           side: GameSide.Opponent,
           position: { q: 2, r: -5 },
           facing: Facing.South,
@@ -952,7 +966,7 @@ describe('hosted planner geometry', () => {
         },
         viewportSize: { width, height },
       } as unknown as MapInteractionState;
-      const controls = [
+      const rails = [
         [8, 8, 44, 182],
         [338, 8, 44, 182],
         [76, 8, 236, 44],
@@ -961,7 +975,10 @@ describe('hosted planner geometry', () => {
         [256, height - 52, 126, 44],
         [8, height - 146, 88, 44],
         [338, height - 98, 44, 44],
-      ].map(([x, y, width, height]) => ({ x, y, width, height }));
+      ];
+      const controls = (scene.startsWith('an open map') ? [] : rails).map(
+        ([x, y, width, height]) => ({ x, y, width, height }),
+      );
       const canvas = {
         font: '',
         measureText(text: string) {
@@ -1034,6 +1051,11 @@ describe('hosted planner geometry', () => {
           `[data-unit-id="${token.unitId}"]`,
         )!;
         expect(group.querySelector('text')).toHaveTextContent(token.name);
+        expect(
+          !!container.querySelector(
+            `[data-testid="unit-focus-label-${token.unitId}"]`,
+          ),
+        ).toBe(token.side === GameSide.Player);
         const rect = tagRect(container, token, scale, map);
         const plate = { ...rect, x: rect.x + shift * scale };
         expect(obstacles.filter((o) => rectsIntersect(plate, o))).toEqual([]);
@@ -1056,7 +1078,11 @@ describe('hosted planner geometry', () => {
             y: ay + Number(line.getAttribute('y' + n)),
           });
           const leader = points
-            ? { from: points[0], bend: points[1], to: points[2] }
+            ? {
+                from: points[0],
+                bends: points.slice(1, -1),
+                to: points.at(-1)!,
+              }
             : { from: end(1), to: end(2) };
           for (const leg of leaderSpans(leader))
             expect(obstacles.filter((o) => rectsIntersect(leg, o))).toEqual([]);
