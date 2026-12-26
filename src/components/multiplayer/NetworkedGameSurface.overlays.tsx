@@ -26,7 +26,7 @@ import {
   Notice,
   type NoticeTone,
 } from '@/components/ui';
-import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
+import { IntentNoticeKind } from '@/hooks/multiplayerNotices';
 import { SIGN_IN_EXPIRED, SIGN_IN_REFUSED } from '@/lib/multiplayer/client';
 import { MATCH_PAUSE_MESSAGES } from '@/lib/multiplayer/matchPauseCopy';
 import { playerLabel } from '@/lib/multiplayer/playerLabel';

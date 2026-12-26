@@ -472,6 +472,7 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     await expect(notice).toContainText('Warhammer', { timeout: 30_000 });
     await pictures(info, guest.page, 'told-after-reload');
     await notice.getByRole('button', { name: 'Close' }).click();
+    const guestLine = await breakableLine(guest.page);
     await guest.page.reload();
     await expect(unit(guest.page, MINE)).toBeVisible({ timeout: 30_000 });
     await expect(notice).toHaveCount(0);
@@ -498,6 +499,25 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     await master.page.reload();
     await expect(unit(master.page, MINE)).toBeVisible({ timeout: 30_000 });
     await expect(lastOrder).toHaveCount(0);
+
+    // A player who lost their line has both to read, one below the other.
+    guestLine.losesOrders = true;
+    await guest.page.getByRole('button', { name: 'Roll Initiative' }).click();
+    await guest.page.waitForTimeout(1_000);
+    guestLine.losesOrders = false;
+    await guest.page.reload();
+    const guestOrder = guest.page.getByTestId('intent-notice-toast');
+    await expect(guestOrder).toContainText('Your last order was accepted', {
+      timeout: 30_000,
+    });
+    await expect(notice).toContainText('Warhammer');
+    for (const width of [390, 1440]) {
+      await guest.page.setViewportSize({ width, height: 844 });
+      const above = (await guestOrder.boundingBox())!;
+      const below = (await notice.boundingBox())!;
+      expect(below.y).toBeGreaterThanOrEqual(above.y + above.height);
+    }
+    await pictures(info, guest.page, 'both-notices');
   } finally {
     await Promise.all(
       [master, guest].map(({ page }) => page.context().close()),
