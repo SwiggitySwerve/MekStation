@@ -420,10 +420,11 @@
     0 2px 6px #0004,
     0 1px 0 #fff1 inset;
 }
+/* Match actions use the shared Button height for touch and mouse. */
 .row button,
 .header button,
 .choice button,
-.panel button {
+.panel button:not([data-match-action]) {
   min-height: 44px;
   min-width: 44px;
 }

@@ -4,7 +4,7 @@
  * who was marked as away. The rule itself is `awayDeciders`, which the server
  * asks as well.
  */
-import React, { useEffect } from 'react';
+import React, { useEffect, useId } from 'react';
 
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IAwayState, IIntent } from '@/types/multiplayer/Protocol';
@@ -131,13 +131,20 @@ function mayAskAbout(props: IAwayProps, seat: IMatchSeat): boolean {
 /** Marks a connected player as away, if this player may answer that. */
 function MarkAwayButton({
   seat,
+  describedBy,
   ...props
-}: IAwayProps & { readonly seat: IMatchSeat }): React.ReactElement | null {
+}: IAwayProps & {
+  readonly seat: IMatchSeat;
+  readonly describedBy?: string;
+}): React.ReactElement | null {
   if (!mayAskAbout(props, seat)) return null;
   return (
     <Button
       type="button"
       variant="secondary"
+      data-match-action
+      aria-describedby={describedBy}
+      className="max-w-full [overflow-wrap:anywhere]"
       onClick={() => props.onAway?.({ kind: 'MarkAway', slotId: seat.slotId })}
     >
       Mark {playerLabel(seat.occupant)} as Away
@@ -177,7 +184,7 @@ function AwaitedPlayer({
   return (
     <section
       aria-label={name}
-      className="mt-3 flex max-w-sm flex-col items-center gap-2"
+      className="mt-3 flex w-full max-w-sm flex-col items-center gap-2"
     >
       <p className="text-text-theme-secondary text-sm">
         {reconnecting && `${name} lost the connection. `}
@@ -208,9 +215,12 @@ function AwaitedPlayer({
           .map((standIn, index) => (
             <Button
               key={standIn}
+              className="max-w-full"
               type="button"
               variant={
-                leading && index === 0 && standIn === playerId
+                leading &&
+                index === 0 &&
+                (standIn === playerId || choices.length === 1)
                   ? 'primary'
                   : 'secondary'
               }
@@ -272,7 +282,7 @@ export function AwaitedPlayers({
           key={seat.slotId}
           {...props}
           seat={seat}
-          leading={index === 0}
+          leading={index === 0 && !isAsked(props)}
         />
       ))}
       {asked.length > 0 && (
@@ -403,6 +413,7 @@ export function AwayNotices(props: IAwayProps): React.ReactElement | null {
 
 /** In Match Details: a connected player for whom the battle waits. */
 export function MarkAwayList(props: IAwayProps): React.ReactElement | null {
+  const description = useId();
   const asked = seatsAskedAbout(props.seats).filter((seat) =>
     mayAskAbout(props, seat),
   );
@@ -412,12 +423,17 @@ export function MarkAwayList(props: IAwayProps): React.ReactElement | null {
       <h3 className="text-text-theme-primary text-sm font-semibold">
         Player Not Answering
       </h3>
-      <p className="text-text-theme-secondary text-xs">
-        They are asked first. The battle waits for a player who does not answer,
-        until somebody else plays for them or they are back.
+      <p id={description} className="text-text-theme-secondary text-sm">
+        The player has {AWAY_QUESTION_MS / 1000} seconds to answer before the
+        battle pauses.
       </p>
       {asked.map((seat) => (
-        <MarkAwayButton key={seat.slotId} {...props} seat={seat} />
+        <MarkAwayButton
+          key={seat.slotId}
+          {...props}
+          seat={seat}
+          describedBy={description}
+        />
       ))}
     </section>
   );

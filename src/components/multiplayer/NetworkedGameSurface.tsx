@@ -39,6 +39,7 @@ import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 
 import { BattleEventAnnouncer } from '@/components/gameplay/BattleEventAnnouncer';
 import { BattleSidesProvider } from '@/components/gameplay/battleSidesContext';
+import { useBattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
 import { KeptLogContext } from '@/components/gameplay/effects/pastEvents';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { PhaseBanner } from '@/components/gameplay/PhaseBanner';
@@ -307,6 +308,17 @@ export function NetworkedGameSurface(
       {rewind.dialog}
     </KeptLogContext.Provider>
   );
+}
+
+/** Match Details displays the live status while open. Keep it available
+ * to screen readers on the board when the panel is closed. */
+function BoardStatus({
+  quiet,
+  children,
+}: React.PropsWithChildren<{ readonly quiet: boolean }>): React.ReactNode {
+  const surface = useBattleSurface();
+  if (quiet && surface?.panel === 'details') return null;
+  return <div className={quiet ? 'sr-only' : undefined}>{children}</div>;
 }
 
 function NetworkedBattle({
@@ -860,8 +872,12 @@ function NetworkedBattle({
     (runsBattle && !completed && rewind.ask !== undefined) ||
     (playsAsHost && receivedSession?.config.fogOfWar !== true);
   const correctionLabel = canRewind ? 'Correct or Rewind' : 'Correct a Value';
+  const presenceCheck = !completed && !paused && (
+    <MarkAwayList {...awayProps} awaited={awaited} />
+  );
   const details = (
     <>
+      {!playerSession && presenceCheck}
       {!roomHeader && (
         <ModeAvailabilityNotice mode="hosted" compact={compactAvailability} />
       )}
@@ -889,10 +905,6 @@ function NetworkedBattle({
         />
       )}
 
-      {!completed && !paused && (
-        <MarkAwayList {...awayProps} awaited={awaited} />
-      )}
-
       <NetworkedCommandResultFeed results={commandResults} />
     </>
   );
@@ -912,6 +924,12 @@ function NetworkedBattle({
     const boardSide = localSide ?? GameSide.Player;
     const peer = mirrorSession.sideOwners?.[boardSide] ?? boardSide;
     const quiet = quietBattleStatus(tacticalLifecycle);
+    const lifecycle = (
+      <TacticalLifecycleStateBanner
+        posture={tacticalLifecycle}
+        onReconnect={onReconnect}
+      />
+    );
     return (
       <section
         data-testid="networked-game-surface"
@@ -963,12 +981,9 @@ function NetworkedBattle({
                 className="flex flex-col gap-3"
               >
                 {!paused && roomHeader}
+                {presenceCheck}
                 {guidance && <p>{guidance}</p>}
-                {quiet && (
-                  <p className="text-text-theme-secondary text-xs">
-                    {tacticalLifecycle.message}
-                  </p>
-                )}
+                {quiet && lifecycle}
                 {!completed && !spectator && orders(undefined, true)}
                 {revealPanel}
                 {details}
@@ -988,12 +1003,7 @@ function NetworkedBattle({
                 {shared?.turnOf && !completed && (
                   <SharedTurn side={shared.turnOf} />
                 )}
-                <div className={quiet ? 'sr-only' : undefined}>
-                  <TacticalLifecycleStateBanner
-                    posture={tacticalLifecycle}
-                    onReconnect={onReconnect}
-                  />
-                </div>
+                <BoardStatus quiet={quiet}>{lifecycle}</BoardStatus>
                 {crewNotice}
                 {results.notice}
                 {/* The board and Match Details share a single description.

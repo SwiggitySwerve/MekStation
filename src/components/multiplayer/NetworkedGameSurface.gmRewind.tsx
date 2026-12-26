@@ -12,6 +12,8 @@ import React, { useCallback, useId, useRef, useState } from 'react';
 import type { IGmRewindPoint } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { GameSide, IGameEvent } from '@/types/gameplay';
 
+import { Button } from '@/components/ui';
+
 import type { GmRewindPreviewOutcome } from './gmRewindPreviewPhrasing';
 
 import {
@@ -144,7 +146,8 @@ export function NetworkedGmRewindControls({
       tabIndex={-1}
       className="flex flex-wrap gap-2 rounded-lg border border-violet-700/60 bg-violet-950/30 p-2"
     >
-      <button
+      <Button
+        data-match-action
         type="button"
         data-testid="networked-gm-rewind-preview-btn"
         disabled={!previewArm.enabled}
@@ -154,10 +157,9 @@ export function NetworkedGmRewindControls({
         onClick={() => {
           dispatchWhenArmed(previewArm, () => ask?.());
         }}
-        className="min-h-[44px] rounded border border-sky-500/50 bg-sky-600/20 px-3 py-1.5 text-sm font-medium text-sky-200 hover:bg-sky-600/30 focus:ring-2 focus:ring-sky-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
       >
         Rewind Battle…
-      </button>
+      </Button>
 
       {previewArm.disabledReason !== null && (
         <p

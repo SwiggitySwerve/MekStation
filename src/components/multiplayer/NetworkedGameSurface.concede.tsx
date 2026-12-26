@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { Button, Notice } from '@/components/ui';
+import { Button, buttonClasses, Notice } from '@/components/ui';
 
 import { ConfirmedOrder } from './NetworkedConfirmedOrder';
 
@@ -41,14 +41,9 @@ const STEP_LABELS = {
 } as const;
 
 /**
- * The concede control is mounted in every phase regardless of turn
- * ownership, except for a mission player who is not the host. It is gated
- * by `paused` (D6) so a concede cannot race a reconnect, and by the
- * lifecycle gate (19.2): a forfeit is an engine-mutating command like
- * any other, and the server refuses it while history is rebuilding.
- * Leaving it live would offer the player the one irreversible action on
- * a board the client already knows is not the server's. The tap only
- * opens a confirmation; the forfeit is sent once, from its confirm button.
+ * The board and the pause offer the same confirmation. The caller checks
+ * authority and connection state. Only a proposal is guaranteed not to
+ * concede immediately, since another vote can arrive before our answer.
  */
 export function ConcedeControl({
   enabled,
@@ -79,17 +74,19 @@ export function ConcedeControl({
       }
       body={
         step === 'propose'
-          ? 'Your teammates have to agree. Once they do, the battle ends as a loss for every unit on your side. The other side does not see the proposal.'
-          : sideName
-            ? `${sideName} loses and its units leave the battle. Your other sides are not affected. This cannot be undone.`
-            : 'Your forces withdraw and the battle ends as a loss for every unit on your side. This cannot be undone.'
+          ? 'Your teammates have to agree. Only your side sees the proposal. If everyone agrees, your side loses.'
+          : step === 'agree'
+            ? 'If yours is the last vote needed, your side loses immediately. Otherwise, the proposal stays open.'
+            : sideName
+              ? `${sideName} loses and its units leave the battle. Your other sides are not affected. This cannot be undone.`
+              : 'Your side loses and all its units withdraw. This cannot be undone.'
       }
       harmless={step === 'propose'}
       confirmLabel={step || sideName ? label : 'Concede Match'}
       triggerClassName={
-        enabled
-          ? 'min-h-11 rounded border border-rose-700 px-3 py-1.5 text-sm font-medium text-rose-300 hover:bg-rose-900/30'
-          : 'border-border-theme text-text-theme-muted min-h-11 cursor-not-allowed rounded border px-3 py-1.5 text-sm font-medium'
+        step === 'propose'
+          ? buttonClasses('secondary')
+          : `${buttonClasses('danger')} enabled:not-hover:bg-tactical-surface`
       }
       onConfirm={onConcede}
     />
@@ -118,15 +115,7 @@ export function ConcessionNotice({
         tone="warning"
         action={
           answers && (
-            <div className="flex flex-wrap gap-2">
-              {(!agreed || open.length === 0) && (
-                <ConcedeControl
-                  step={agreed ? undefined : 'agree'}
-                  enabled={enabled}
-                  authorityKey={authorityKey}
-                  onConcede={onConcede}
-                />
-              )}
+            <div className="flex min-w-0 flex-wrap justify-end gap-2">
               <Button
                 type="button"
                 variant="secondary"
@@ -135,13 +124,21 @@ export function ConcessionNotice({
               >
                 {agreed ? 'Take Back' : 'Decline'}
               </Button>
+              {(!agreed || open.length === 0) && (
+                <ConcedeControl
+                  step={agreed ? undefined : 'agree'}
+                  enabled={enabled}
+                  authorityKey={authorityKey}
+                  onConcede={onConcede}
+                />
+              )}
             </div>
           )
         }
       >
         {names} {agreed || by.length > 1 ? 'want' : 'wants'} to concede.
         {open.length > 0 && ` Waiting for ${list.format(open)}.`}
-        {agreed && open.length === 0 && ' Confirm to end the battle.'}
+        {agreed && open.length === 0 && ' If you concede now, your side loses.'}
       </Notice>
     </div>
   );

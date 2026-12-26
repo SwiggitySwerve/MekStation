@@ -23,7 +23,7 @@ export interface IConfirmedOrderProps {
   /** Asks for a number too, which `onConfirm` gets. */
   readonly amount?: ICommandAmount;
   readonly onConfirm: (amount?: number) => void;
-  /** Bar-specific trigger styling; it must keep a 44px minimum height. */
+  /** Bar-specific trigger styling, with a 44px minimum touch target. */
   readonly triggerClassName?: string;
 }
 
@@ -82,7 +82,7 @@ export function ConfirmedOrder({
   return (
     <>
       {triggerClassName ? (
-        <button {...trigger} className={triggerClassName}>
+        <button {...trigger} data-match-action className={triggerClassName}>
           {label}
         </button>
       ) : (
@@ -123,9 +123,10 @@ export function ConfirmedOrder({
             {body}
           </p>
           {picker}
-          <div className="mt-6 flex justify-end gap-2">
+          <div className="mt-6 flex flex-wrap justify-end gap-2">
             <Button
               type="button"
+              variant="ghost"
               data-testid={testId + '-cancel'}
               onClick={() => setOpen(false)}
             >
@@ -133,7 +134,7 @@ export function ConfirmedOrder({
             </Button>
             <Button
               type="button"
-              variant="danger-confirm"
+              variant={harmless ? 'primary' : 'danger-confirm'}
               data-testid={testId + '-confirm'}
               onClick={confirm}
             >
