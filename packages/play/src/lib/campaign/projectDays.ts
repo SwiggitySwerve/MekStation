@@ -16,8 +16,14 @@ export function projectDays(
   days: number,
   processors: readonly IDayProcessor[],
   generatedAt: string,
-): { readonly campaign: ICampaign; readonly events: readonly IDayEvent[] } {
+): {
+  readonly campaign: ICampaign;
+  readonly events: readonly IDayEvent[];
+  /** The least cash at the start or the end of any of the days. */
+  readonly lowestFunds: Money;
+} {
   let current = campaign;
+  let lowestFunds = campaign.finances.balance;
   const events: IDayEvent[] = [];
 
   for (let dayIndex = 0; dayIndex < days; dayIndex += 1) {
@@ -33,9 +39,11 @@ export function projectDays(
       currentDate: nextCampaignDay(processedDate),
       updatedAt: generatedAt,
     };
+    const { balance } = current.finances;
+    if (balance.amount < lowestFunds.amount) lowestFunds = balance;
   }
 
-  return { campaign: current, events };
+  return { campaign: current, events, lowestFunds };
 }
 
 /** Flat daily costs, and the bills financialProcessor posts one by one. */

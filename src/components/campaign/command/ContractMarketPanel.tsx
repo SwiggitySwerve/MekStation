@@ -37,6 +37,7 @@ import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore
 import { contractInertReason } from '@/types/campaign/ContractLifecycleRules';
 import { plural } from '@/utils/formatting/plural';
 
+import { OfferJourney } from './OfferJourney';
 import { PlanetAirWarning } from './OfferPlanet';
 
 /** The id the page gives the line that says why the market is held. */
@@ -203,7 +204,10 @@ export function OfferCard({
         </p>
       )}
       {campaign && inertReason === null && (
-        <OfferStart campaign={campaign} contract={offer} />
+        <>
+          <OfferStart campaign={campaign} contract={offer} />
+          <OfferJourney campaign={campaign} offer={offer} />
+        </>
       )}
       <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4 xl:grid-cols-[1.5fr_repeat(7,minmax(0,1fr))]">
         <Term label="Base Pay" testId={`offer-pay-${offer.id}`} strong>

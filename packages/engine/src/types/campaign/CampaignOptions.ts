@@ -198,6 +198,8 @@ export interface ICampaignOptions
   readonly trainingCostsMoney?: boolean;
   readonly trainingCostMultiplier?: number;
   readonly payForTransport?: boolean;
+  /** MekHQ's price for a journey, and the employer's money for it. Absent means off. */
+  readonly realJourneyCosts?: boolean;
   readonly contractBasePayMultiplier?: number;
   readonly contractSupportMultiplier?: number;
   readonly contractBattleLossMultiplier?: number;

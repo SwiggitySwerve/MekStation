@@ -197,6 +197,8 @@ const ALLOWED: Record<string, string> = {
     'one contract of the day step; contractProcessor asks the predicate first',
   'lib/campaign/contracts/contractArrival.ts':
     'asks the rules owner, which knows no rule of a newer contract',
+  'lib/campaign/contracts/journeyPay.ts':
+    'plans the way to an offer as if it were signed; writes only the money of one just accepted',
   'lib/starmap/starmapTravelPreview.ts':
     'warns about leaving a contract; asks the rules owner; never writes',
   'lib/campaign/authority/signedContractBody.ts':

@@ -144,6 +144,10 @@ export const hiredByTraining = inOrder(
     'hirePriceRule',
   ),
 );
+export const paidJourneys = turnedOn(
+  (o) => o.payForTransport !== false,
+  'payForTransport',
+);
 export const paidTraining = turnedOn(
   (o) => o.trainingCostsMoney === true,
   'trainingCostsMoney',
