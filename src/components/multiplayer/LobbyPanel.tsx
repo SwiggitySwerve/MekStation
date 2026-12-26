@@ -14,6 +14,7 @@ import { Disclosure } from '@/components/ui/Disclosure';
 import { playerLabel } from '@/lib/multiplayer/playerLabel';
 import {
   canLaunch,
+  occupySeat,
   reassignSeat,
 } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
@@ -68,38 +69,46 @@ function groupSeatsBySide(
   return map;
 }
 
+/** Whether the lobby state machine takes this change. */
+function isAllowed(change: () => unknown): boolean {
+  try {
+    change();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The other seats the lobby state machine would move this seat's player
  * into; none when the seat holds no player.
  */
-function moveTargetsFor(
+const moveTargetsFor = (
   seats: readonly IMatchSeat[],
   from: IMatchSeat,
-): IMatchSeat[] {
-  return seats.filter((to) => {
-    if (to.slotId === from.slotId) return false;
-    try {
-      reassignSeat(seats, from.slotId, to.side, to.seatNumber);
-      return true;
-    } catch {
-      return false;
-    }
-  });
-}
+  unitsPerPlayer: number | undefined,
+): IMatchSeat[] =>
+  seats.filter(
+    (to) =>
+      to.slotId !== from.slotId &&
+      isAllowed(() =>
+        reassignSeat(
+          seats,
+          from.slotId,
+          to.side,
+          to.seatNumber,
+          unitsPerPlayer,
+        ),
+      ),
+  );
 
-/** The players choose their own units, and this seat has none yet. */
-const lacksUnit = (
+/** The caller's seats for which they have to choose a unit first. */
+const seatsWithoutUnit = (
   match: ILobbyUpdated['match'],
-  { slotId }: IMatchSeat,
-): boolean => match?.pickedSlots?.includes(slotId) === false;
-
-/** What everybody may read about the unit of a seat; never which it is. */
-function pickNews(match: ILobbyUpdated['match'], seat: IMatchSeat): string[] {
-  if (!match?.pickedSlots) return [];
-  if (!lacksUnit(match, seat)) return ['Unit Chosen'];
-  if (seat.kind === 'ai') return ['Unit Drawn at Launch'];
-  return seat.occupant ? ['Choosing a Unit'] : [];
-}
+  own: readonly IMatchSeat[],
+  picks: IOwnPicks | null | undefined,
+): readonly IMatchSeat[] =>
+  match?.choosesUnits ? own.filter(({ slotId }) => !picks?.units[slotId]) : [];
 
 const NAMES = new Intl.ListFormat('en', { type: 'conjunction' });
 const EITHER = new Intl.ListFormat('en', { type: 'disjunction' });
@@ -124,6 +133,7 @@ function nextStep(
   { seats, hostPlayerId, match, disconnectedSlots = [] }: ILobbyUpdated,
   sides: ReadonlyMap<string, readonly IMatchSeat[]>,
   myPlayerId: string,
+  picks: IOwnPicks | null | undefined,
 ): string {
   const isHost = hostPlayerId === myPlayerId;
   const people = seats.filter((seat) => seat.kind === 'human');
@@ -136,7 +146,15 @@ function nextStep(
       : 'Every seat is taken.';
 
   const todo: string[] = [];
-  if (mine && lacksUnit(match, mine)) todo.push('choose your unit');
+  const missing = seatsWithoutUnit(match, own, picks).length;
+  if (missing > 0)
+    todo.push(
+      own.length === 1
+        ? 'choose your unit'
+        : missing === own.length
+          ? `choose your ${missing} units`
+          : `choose ${missing} more ${missing === 1 ? 'unit' : 'units'}`,
+    );
   else if (mine && !mine.ready) todo.push('press Ready');
   if (isHost && open.length > 0)
     todo.push(`fill ${openSeatsText(open, sides)}`);
@@ -150,17 +168,21 @@ function nextStep(
     const sentence = todo.join(' and ');
     text.push(`${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}.`);
   }
-  const others = people.flatMap(({ occupant, ready, slotId }) =>
-    occupant && occupant.playerId !== myPlayerId
-      ? [
+  // One entry for each player, however many seats they hold.
+  const others = Array.from(
+    new Set(people.flatMap(({ occupant }) => occupant?.playerId ?? [])),
+  ).flatMap((playerId) => {
+    const held = people.filter((seat) => seat.occupant?.playerId === playerId);
+    return playerId === myPlayerId
+      ? []
+      : [
           {
-            name: playerLabel(occupant),
-            ready,
-            lost: disconnectedSlots.includes(slotId),
+            name: playerLabel(held[0]?.occupant),
+            ready: held.every(({ ready }) => ready),
+            lost: held.some(({ slotId }) => disconnectedSlots.includes(slotId)),
           },
-        ]
-      : [],
-  );
+        ];
+  });
   const names = (list: typeof others) => list.map(({ name }) => name);
   const lost = names(others.filter((other) => other.lost));
   const unready = names(others.filter((other) => !other.lost && !other.ready));
@@ -188,13 +210,15 @@ function nextStep(
 function ActionBar({
   lobbyState,
   myPlayerId,
+  ownPicks,
   onIntent,
   onLeave,
   message,
 }: ILobbyPanelProps & { readonly message: string }): React.ReactElement {
   const { seats, hostPlayerId, match, disconnectedSlots = [] } = lobbyState;
   const isHost = hostPlayerId === myPlayerId;
-  // Several for a host whose friends play at the same computer.
+  // Several for a player with several units, and for a host whose friends
+  // play at the same computer.
   const own = seats.filter((seat) => seat.occupant?.playerId === myPlayerId);
   const mine = own.find((seat) => !seat.ready) ?? own[0];
   const wide = 'flex-1 sm:flex-none';
@@ -232,7 +256,7 @@ function ActionBar({
             <Button
               variant={mine.ready ? 'secondary' : 'primary'}
               className={wide}
-              disabled={lacksUnit(match, mine)}
+              disabled={seatsWithoutUnit(match, own, ownPicks).length > 0}
               aria-describedby="lobby-next-step"
               onClick={() => {
                 for (const { slotId } of own)
@@ -263,9 +287,13 @@ function ActionBar({
 function MatchSummary({ seats, match }: ILobbyUpdated): React.ReactElement {
   const playing = seats.filter(isPlayingSeat);
   const filled = playing.filter((seat) => seat.kind === 'ai' || seat.occupant);
+  const severalUnits = (match?.unitsPerPlayer ?? 1) > 1;
   const facts = [
-    teamSize(seats),
+    severalUnits ? `${teamSize(seats)} Units` : teamSize(seats),
     `${filled.length} of ${playing.length} Seats Filled`,
+    ...(severalUnits
+      ? [`Up to ${match?.unitsPerPlayer} Units per Player`]
+      : []),
     ...(match
       ? [`Map Radius ${match.mapRadius} Hexes`, match.goal, ...match.rules]
       : []),
@@ -279,19 +307,24 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
   // Spectators watch; they hold no seat of the battle.
   const seats = lobbyState.seats.filter(isPlayingSeat);
   const isHost = hostPlayerId === myPlayerId;
-  const ownSeat = seats.find((seat) => seat.occupant?.playerId === myPlayerId);
+  const ownSeats = seats.filter(
+    (seat) => seat.occupant?.playerId === myPlayerId,
+  );
   const hasSeat = lobbyState.seats.some(
     (seat) => seat.occupant?.playerId === myPlayerId,
   );
   const grouped = groupSeatsBySide(seats);
   const battleSides = battleSidesOfSeats(seats);
   // A host who plays may not choose for the computer: that is the enemy.
-  const chosenByMe = seats.filter((seat) =>
-    ownSeat ? seat === ownSeat : isHost && seat.kind === 'ai',
+  const chosenByMe =
+    ownSeats.length > 0
+      ? ownSeats
+      : seats.filter((seat) => isHost && seat.kind === 'ai');
+  const hostPlays = seats.some(
+    (seat) => seat.occupant?.playerId === hostPlayerId,
   );
   const unitPicks = useUnitPicks({
-    seats: match?.pickedSlots ? chosenByMe : [],
-    ownSlot: ownSeat?.slotId,
+    seats: match?.choosesUnits ? chosenByMe : [],
     battleSideOf: ({ side }) => battleSides.get(side),
     picks: ownPicks,
     onIntent,
@@ -326,7 +359,9 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
                 seat={seat}
                 units={
                   match?.units[seat.slotId] ??
-                  (chosenByMe.includes(seat) ? [] : pickNews(match, seat))
+                  (match?.choosesUnits && seat.kind === 'ai' && hostPlays
+                    ? ['Unit Drawn at Launch']
+                    : [])
                 }
                 controls={unitPicks.controls(seat)}
                 numbered={sideSeats.length > 1}
@@ -335,9 +370,25 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
                   seat.slotId,
                 )}
                 isHostSeat={seat.occupant?.playerId === hostPlayerId}
-                canOccupy={!hasSeat}
+                canOccupy={isAllowed(() =>
+                  occupySeat(
+                    lobbyState.seats,
+                    seat.slotId,
+                    { playerId: myPlayerId, displayName: '' },
+                    match?.unitsPerPlayer,
+                  ),
+                )}
                 canHostManage={isHost}
-                moveTargets={isHost ? moveTargetsFor(seats, seat) : []}
+                moveTargets={
+                  isHost
+                    ? moveTargetsFor(seats, seat, match?.unitsPerPlayer)
+                    : []
+                }
+                onLeave={
+                  ownSeats.length > 1 && ownSeats.includes(seat)
+                    ? () => onIntent({ kind: 'LeaveSeat', slotId: seat.slotId })
+                    : undefined
+                }
                 onMove={(target) =>
                   onIntent({
                     kind: 'ReassignSeat',
@@ -370,7 +421,11 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
       {unitPicks.dialog}
       <ActionBar
         {...props}
-        message={props.offline ? '' : nextStep(lobbyState, grouped, myPlayerId)}
+        message={
+          props.offline
+            ? ''
+            : nextStep(lobbyState, grouped, myPlayerId, ownPicks)
+        }
       />
     </div>
   );

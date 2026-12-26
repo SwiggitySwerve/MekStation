@@ -16,18 +16,22 @@ import { type ISeatUnit } from './useMechCatalog';
 export const seatName = (row: IMatchRosterSeatRow): string =>
   `${row.sideLabel} ${row.seatNumber}`;
 
+/** What the values add up to; nothing while one of them is not known. */
+export const sumOfKnown = (
+  values: readonly (number | undefined)[],
+): number | undefined =>
+  values.reduce<number | undefined>(
+    (total, value) =>
+      total === undefined || value === undefined ? undefined : total + value,
+    0,
+  );
+
 /** "400 Tons · 7,588 BV", without a value that is not known for every seat. */
 function sideTotals(
   units: readonly (ISeatUnit | undefined)[],
 ): string | undefined {
-  const sum = (values: readonly (number | undefined)[]): number | undefined =>
-    values.reduce<number | undefined>(
-      (total, value) =>
-        total === undefined || value === undefined ? undefined : total + value,
-      0,
-    );
-  const tons = sum(units.map((unit) => unit?.tonnage));
-  const value = sum(units.map((unit) => unit?.bv));
+  const tons = sumOfKnown(units.map((unit) => unit?.tonnage));
+  const value = sumOfKnown(units.map((unit) => unit?.bv));
   if (tons === undefined) return undefined;
   return `${tons} Tons${value === undefined ? '' : ` · ${value.toLocaleString()} BV`}`;
 }

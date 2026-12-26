@@ -33,3 +33,20 @@ export function seatPlayerLabel(
   );
   return elsewhere ? `${name} (${seat.side})` : name;
 }
+
+/**
+ * The seats without the further ones of the same player on the same side, for
+ * naming who plays: a player with several units holds a seat for each.
+ */
+export function oneSeatPerPlayer<
+  Seat extends Pick<IMatchSeat, 'occupant' | 'side'>,
+>(seats: readonly Seat[]): Seat[] {
+  return seats.filter(
+    ({ occupant, side }, index) =>
+      !occupant ||
+      seats.findIndex(
+        (other) =>
+          other.side === side && other.occupant?.playerId === occupant.playerId,
+      ) === index,
+  );
+}

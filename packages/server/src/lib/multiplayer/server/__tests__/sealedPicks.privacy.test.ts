@@ -346,16 +346,13 @@ describe('before contact', () => {
     expect(await pick(host, HOST, 'alpha-1', WARHAMMER)).toBeUndefined();
     expect(await pick(guest, GUEST, 'bravo-1', GRIFFIN)).toBeUndefined();
     // Each device of a player is told their own choice, and that alone.
-    expect(lastOwnPicks(host)).toMatchObject({ own: WARHAMMER, computers: {} });
-    expect(lastOwnPicks(guest)).toMatchObject({ own: GRIFFIN, computers: {} });
-    // That the other one chose is no secret.
-    expect(host.messages('LobbyUpdated').at(-1)?.match?.pickedSlots).toEqual([
-      'alpha-1',
-      'bravo-1',
-    ]);
+    expect(lastOwnPicks(host)?.units).toEqual({ 'alpha-1': WARHAMMER });
+    expect(lastOwnPicks(guest)?.units).toEqual({ 'bravo-1': GRIFFIN });
 
     const secondDevice = await connect(HOST);
-    expect(lastOwnPicks(secondDevice)).toMatchObject({ own: WARHAMMER });
+    expect(lastOwnPicks(secondDevice)?.units).toEqual({
+      'alpha-1': WARHAMMER,
+    });
 
     for (const playerId of [HOST, GUEST, STRANGER]) {
       const read = await everythingReadBy(playerId);
@@ -544,9 +541,8 @@ describe('who chooses', () => {
       toSeat: 1,
     });
     await send(host, HOST, { kind: 'OccupySeat', slotId: 'bravo-1' });
-    expect(host.messages('LobbyUpdated').at(-1)?.match?.pickedSlots).toEqual([
-      'alpha-1',
-    ]);
+    expect(lastOwnPicks(guest)?.units).toEqual({ 'alpha-1': GRIFFIN });
+    expect(lastOwnPicks(host)?.units).toEqual({});
     expect(host.sent.join('\n')).not.toMatch(GUESTS_CHOICE);
   });
 
@@ -577,7 +573,7 @@ describe('who chooses', () => {
     await send(host, HOST, { kind: 'LeaveSeat', slotId: 'alpha-1' });
     await send(host, HOST, { kind: 'SetAiSlot', slotId: 'bravo-1' });
     expect(await pick(host, HOST, 'bravo-1', GRIFFIN)).toBeUndefined();
-    expect(lastOwnPicks(host)?.computers).toEqual({ 'bravo-1': GRIFFIN });
+    expect(lastOwnPicks(host)?.units).toEqual({ 'bravo-1': GRIFFIN });
     await send(host, HOST, { kind: 'OccupySeat', slotId: 'alpha-1' });
     expect(await pick(host, HOST, 'bravo-1', GRIFFIN)).toBe(
       'You cannot choose the unit of this seat.',
@@ -627,7 +623,7 @@ describe('a restarted server', () => {
 
     const back = await connect(HOST);
     const guest = await connect(GUEST);
-    expect(lastOwnPicks(back)).toMatchObject({ own: WARHAMMER });
+    expect(lastOwnPicks(back)?.units).toEqual({ 'alpha-1': WARHAMMER });
     await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
     await pick(guest, GUEST, 'bravo-1', GRIFFIN);
     await ready(back, HOST, 'alpha-1');
@@ -663,5 +659,161 @@ describe('a restarted server', () => {
     expect(
       (await getDefaultMatchStore().getEvents(matchId, 0)).length,
     ).toBeGreaterThan(1);
+  });
+});
+
+describe('two units for each player, one player against two', () => {
+  const LOCUST: IUnitPick = { unitRef: 'locust-lct-1v', pilotRef: 'Cy Moss' };
+  const seatsOf = async () =>
+    ((await getDefaultMatchStore().getMatchMeta(matchId)).seats ?? []).map(
+      ({ slotId, occupant }) => [slotId, occupant?.playerId ?? null],
+    );
+  const open = (layout = '2v4') =>
+    createLobby({
+      config: {
+        mapRadius: 8,
+        turnLimit: 20,
+        fogOfWar: true,
+        unitsPerPlayer: 2,
+      },
+      layout,
+    });
+
+  it('seats every player with their units, and nobody with more', async () => {
+    await open();
+    const host = await connect(HOST);
+    const guest = await connect(GUEST);
+    expect(await seatsOf()).toEqual([
+      ['alpha-1', HOST],
+      ['alpha-2', HOST],
+      ['bravo-1', null],
+      ['bravo-2', null],
+      ['bravo-3', null],
+      ['bravo-4', null],
+    ]);
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    expect((await seatsOf()).slice(2)).toEqual([
+      ['bravo-1', GUEST],
+      ['bravo-2', GUEST],
+      ['bravo-3', null],
+      ['bravo-4', null],
+    ]);
+    expect(
+      await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-3' }),
+    ).toBeDefined();
+    // One unit fewer, and the other side is still not theirs.
+    await send(guest, GUEST, { kind: 'LeaveSeat', slotId: 'bravo-1' });
+    await send(host, HOST, { kind: 'LeaveSeat', slotId: 'alpha-2' });
+    expect(
+      await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'alpha-2' }),
+    ).toBeDefined();
+    expect(
+      await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-4' }),
+    ).toBeUndefined();
+    expect((await seatsOf()).slice(1)).toEqual([
+      ['alpha-2', null],
+      ['bravo-1', null],
+      ['bravo-2', GUEST],
+      ['bravo-3', null],
+      ['bravo-4', GUEST],
+    ]);
+  });
+
+  it('starts with what each seat chose, and tells no other side how many', async () => {
+    await open('2v2');
+    const host = await connect(HOST);
+    const guest = await connect(GUEST);
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    const before = host.sent.length;
+    await pick(guest, GUEST, 'bravo-1', GRIFFIN);
+    expect(await ready(guest, GUEST, 'bravo-2')).toBe(
+      'Choose your unit first.',
+    );
+    // Not even that something was chosen.
+    expect(host.sent.slice(before)).toEqual([]);
+    await pick(guest, GUEST, 'bravo-2', LOCUST);
+    expect(host.sent.slice(before)).toEqual([]);
+    expect(lastOwnPicks(guest)?.units).toEqual({
+      'bravo-1': GRIFFIN,
+      'bravo-2': LOCUST,
+    });
+
+    // Without the first unit the second one stays what it was, and the first
+    // is there again with its seat, also after a restart.
+    await send(guest, GUEST, { kind: 'LeaveSeat', slotId: 'bravo-1' });
+    expect(lastOwnPicks(guest)?.units).toEqual({ 'bravo-2': LOCUST });
+    await restart();
+    const back = await connect(GUEST);
+    const hostBack = await connect(HOST);
+    await send(back, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    expect(lastOwnPicks(back)?.units).toEqual({
+      'bravo-1': GRIFFIN,
+      'bravo-2': LOCUST,
+    });
+
+    await pick(hostBack, HOST, 'alpha-1', WARHAMMER);
+    await pick(hostBack, HOST, 'alpha-2', WARHAMMER);
+    for (const slotId of ['alpha-1', 'alpha-2'])
+      await ready(hostBack, HOST, slotId);
+    for (const slotId of ['bravo-1', 'bravo-2'])
+      await ready(back, GUEST, slotId);
+    expect(await send(hostBack, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
+    const { unitBootstrap } =
+      await getDefaultMatchStore().getMatchMeta(matchId);
+    expect(unitBootstrap?.map(({ side, unitRef }) => [side, unitRef])).toEqual([
+      ['player', WARHAMMER.unitRef],
+      ['player', WARHAMMER.unitRef],
+      ['opponent', GRIFFIN.unitRef],
+      ['opponent', LOCUST.unitRef],
+    ]);
+  });
+
+  it('moves a player to the other side with every unit, or not at all', async () => {
+    await open('4v2');
+    const host = await connect(HOST);
+    const guest = await connect(GUEST);
+    const move = (toSide: string, toSeat: number, slotId: string) =>
+      send(host, HOST, { kind: 'ReassignSeat', slotId, toSide, toSeat });
+    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'alpha-3' });
+    await pick(guest, GUEST, 'alpha-4', GRIFFIN);
+    expect(await move('Bravo', 1, 'alpha-3')).toBeUndefined();
+    expect((await seatsOf()).slice(2)).toEqual([
+      ['alpha-3', null],
+      ['alpha-4', null],
+      ['bravo-1', GUEST],
+      ['bravo-2', GUEST],
+    ]);
+    expect(Object.values(lastOwnPicks(guest)?.units ?? {})).toEqual([GRIFFIN]);
+    await send(host, HOST, { kind: 'SetAiSlot', slotId: 'alpha-3' });
+    expect(await move('Alpha', 4, 'bravo-1')).toBeDefined();
+  });
+
+  it('keeps the choice of a lobby stored before this', async () => {
+    await createLobby();
+    await getDefaultMatchStore().updateMatchMeta(matchId, {
+      sealedPicks: [{ playerId: HOST, unit: WARHAMMER }],
+    });
+    await restart();
+    const host = await connect(HOST);
+    expect(lastOwnPicks(host)?.units).toEqual({ 'alpha-1': WARHAMMER });
+    await pick(host, HOST, 'alpha-1', LOCUST);
+    expect(
+      (await getDefaultMatchStore().getMatchMeta(matchId)).sealedPicks,
+    ).toHaveLength(1);
+    expect(
+      await send(host, HOST, { kind: 'OccupySeat', slotId: 'bravo-1' }),
+    ).toBeDefined();
+  });
+
+  it.each([
+    ['more units than a side holds', '2v5', 1],
+    ['more units for each player', '4v4', 5],
+    ['several units in a free-for-all', 'ffa-3', 2],
+  ])('refuses %s', async (_case, layout, unitsPerPlayer) => {
+    const { status } = await create({
+      config: { mapRadius: 8, turnLimit: 20, fogOfWar: true, unitsPerPlayer },
+      layout,
+    });
+    expect(status).toBe(400);
   });
 });

@@ -140,7 +140,11 @@ async function open(
   pilots: readonly IPilot[] = [],
   error: string | null = null,
 ) {
-  updateMatchDraft({ ...NEW_MATCH_DRAFT, ...draft });
+  updateMatchDraft({
+    ...NEW_MATCH_DRAFT,
+    unitsPerPlayer: undefined,
+    ...draft,
+  });
   usePilotStore.setState({
     pilots: [...pilots],
     loadPilots: jest.fn().mockResolvedValue(undefined),
@@ -282,6 +286,36 @@ describe('Choose Units', () => {
     });
     // The match has begun, so its page finds it by the stored id.
     expect(readMultiplayerMatchId('ROOM01')).toBe('m');
+  });
+
+  it('gives the host two seats and sends how many units each may bring', async () => {
+    await open({ layout: '1v2', unitsPerPlayer: 2 });
+    expect(screen.getByTestId('match-setup')).toHaveTextContent(
+      '2 vs 4 Units · Up to 2 Units per Player',
+    );
+    expect(select('Alpha 2 Player')).toHaveValue('here');
+    expect(select('Bravo 1 Player')).toHaveValue('invite');
+    const body = await create();
+    expect(body).toMatchObject({
+      layout: '2v4',
+      config: { unitsPerPlayer: 2 },
+    });
+    expect(body.unitBootstrap).toHaveLength(6);
+    // The server seats the host itself.
+    expect(body.hostSlots).toBeUndefined();
+  });
+
+  it('warns when whole sides differ by more than 20% Battle Value', async () => {
+    await open({ layout: '1v2' });
+    expect(
+      screen.getByText(
+        'Bravo is stronger: the Battle Values of the sides differ by more than 20%.',
+      ),
+    ).toBeVisible();
+    act(() => updateMatchDraft({ layout: '1v1' }));
+    expect(screen.getByText(/^Alpha is stronger/)).toBeVisible();
+    pickMech('Alpha 1', 'griffin');
+    expect(screen.queryByText(/is stronger/)).toBeNull();
   });
 
   it('needs a person in at least one seat', async () => {

@@ -89,7 +89,8 @@
     "tactical-action-menu.spec.ts": 11069,
     "tactical-command-journey.spec.ts": 6163,
     "unit-detail-lazy-loader.spec.ts": 6353,
-    "unit-library-import.spec.ts": 3642
+    "unit-library-import.spec.ts": 3642,
+    "units-per-player.spec.ts": 6000
   },
   "sourceRunIds": [
     "51653748528",

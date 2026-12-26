@@ -21,7 +21,7 @@ export interface ISeatRowProps {
   readonly disconnected?: boolean;
   /** The match host sits here. */
   readonly isHostSeat: boolean;
-  /** The caller has no seat yet, so an open one can be taken. */
+  /** The caller may bring one more unit here, so an open seat can be taken. */
   readonly canOccupy: boolean;
   /** The caller hosts the match. */
   readonly canHostManage: boolean;
@@ -31,18 +31,24 @@ export interface ISeatRowProps {
   /** Host only: the seats this player can be moved to. */
   readonly moveTargets: readonly IMatchSeat[];
   readonly onMove: (target: IMatchSeat) => void;
+  /** The caller holds other seats too and may give up this one. */
+  readonly onLeave?: () => void;
 }
 
-/** The host's changes to a taken seat; an open one shows its action. */
+/** What the caller may change of a taken seat; an open one shows its action. */
 function seatChanges(
   props: ISeatRowProps,
   onReplace: () => void,
 ): ActionMenuItem[] {
-  if (!props.canHostManage) return [];
+  const leave = props.onLeave
+    ? [{ label: 'Leave This Seat', onSelect: props.onLeave }]
+    : [];
+  if (!props.canHostManage) return leave;
   if (props.seat.kind === 'ai')
     return [{ label: 'Remove AI', onSelect: props.onSetHuman }];
   if (!props.seat.occupant) return [];
   return [
+    ...leave,
     ...props.moveTargets.map((target) => ({
       label: props.numbered
         ? `Move To ${target.side} Seat ${target.seatNumber}`

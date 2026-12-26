@@ -12,7 +12,11 @@ import type {
 } from '@/lib/multiplayer/matchHistoryTypes';
 import type { IGameEndedPayload, IGameEvent } from '@/types/gameplay';
 
-import { playerLabel, seatPlayerLabel } from '@/lib/multiplayer/playerLabel';
+import {
+  oneSeatPerPlayer,
+  playerLabel,
+  seatPlayerLabel,
+} from '@/lib/multiplayer/playerLabel';
 import {
   isMatchNotFound,
   type IMatchMeta,
@@ -94,7 +98,7 @@ async function sidesOf(meta: IMatchMeta): Promise<readonly ISide[]> {
   const battleSides = battleSidesOfSeats(seats, meta.unitBootstrap);
   return Array.from(battleSides.keys(), (side) => ({
     battleSide: battleSides.get(side),
-    players: seats.flatMap((seat) => {
+    players: oneSeatPerPlayer(seats).flatMap((seat) => {
       if (seat.side !== side) return [];
       if (seat.kind === 'ai') return [COMPUTER];
       return seat.occupant ? [seatPlayerLabel(seat, seats)] : [];
