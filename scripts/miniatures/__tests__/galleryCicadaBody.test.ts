@@ -12,6 +12,7 @@ const shin =
 describeBodyLosses('cicada', {
   chassisId: 'cicada-original',
   waist: 67,
+  solidFittings: true,
   panes: [
     'hd-glass-center',
     'hd-glass-left',

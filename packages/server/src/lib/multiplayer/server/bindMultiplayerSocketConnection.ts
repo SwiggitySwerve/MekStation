@@ -89,7 +89,9 @@ interface IBoundSocketContext {
 let connectionCounter = 0;
 
 // This binder's Error frames carry the public refusal text, not the reason.
-const closeWithTypedError = typedCloser(intentRefusalMessage);
+const closeWithTypedError = typedCloser((id, code) =>
+  intentRefusalMessage(id, code, undefined),
+);
 
 /**
  * Bind one authenticated WebSocket to the authoritative match host.
@@ -241,27 +243,18 @@ async function handleInbound({
 
   const parsedJson = parseJsonPayload(data);
   if (!parsedJson.ok) {
-    logger.warn(
-      `[mp-socket] bad envelope matchId=${matchId} reason=${parsedJson.reason}`,
-    );
-    send(
-      socket,
-      intentRefusalMessage(matchId, 'BAD_ENVELOPE', parsedJson.reason),
-    );
+    send(socket, intentRefusalMessage(matchId, 'BAD_ENVELOPE', undefined));
     return;
   }
 
   const clientRollsRefusal = rawClientRollsRefusal(parsedJson.value);
   if (clientRollsRefusal !== null) {
-    logger.warn(
-      `[mp-socket] refused intent matchId=${matchId} reason=client-rolls-forbidden`,
-    );
     send(
       socket,
       intentRefusalMessage(
         matchId,
         'INVALID_INTENT',
-        'client-rolls-forbidden',
+        undefined,
         clientRollsRefusal.intentId,
       ),
     );
@@ -270,18 +263,11 @@ async function handleInbound({
 
   const parsedEnvelope = ClientMessageSchema.safeParse(parsedJson.value);
   if (!parsedEnvelope.success) {
-    logger.warn(`[mp-socket] malformed envelope matchId=${matchId}`);
-    send(
-      socket,
-      intentRefusalMessage(matchId, 'BAD_ENVELOPE', 'malformed-envelope'),
-    );
+    send(socket, intentRefusalMessage(matchId, 'BAD_ENVELOPE', undefined));
     return;
   }
 
   const envelope = parsedEnvelope.data;
-  // Counting recovery checks can reveal how many private orders a player gave.
-  if (envelope.kind !== 'OrderInquiry')
-    logger.log(`[mp-socket] inbound ${envelope.kind} matchId=${matchId}`);
   if (envelope.matchId !== matchId) {
     closeWithTypedError({
       socket,
@@ -293,20 +279,32 @@ async function handleInbound({
     return;
   }
 
+  if (
+    (envelope.kind === 'SessionJoin' || envelope.kind === 'Intent') &&
+    envelope.playerId !== verifiedPlayerId
+  ) {
+    closeWithTypedError({
+      socket,
+      matchId,
+      cleanup,
+      code: 'AUTH_REJECTED',
+      reason: 'player-mismatch',
+    });
+    return;
+  }
+
   try {
     await dispatchEnvelope({
       envelope,
       socket,
       host,
-      matchId,
       verifiedPlayerId,
       connectionKey,
-      cleanup,
       finishJoin,
-      logger,
     });
   } catch (error) {
-    logger.error('[mp-socket] dispatch failed', error);
+    if (envelope.kind === 'SessionJoin')
+      logger.error('[mp-socket] join failed', error);
     closeWithTypedError({
       socket,
       matchId,
@@ -314,10 +312,27 @@ async function handleInbound({
       code: 'INTERNAL_ERROR',
       reason: 'dispatch-failed',
     });
+    return;
   }
+
+  // Only these public diagnostics belong on the hosting computer. A new
+  // message, even one with no payload in the log, might count private orders.
+  if (envelope.kind === 'SessionJoin')
+    logger.log(`[mp-socket] session joined matchId=${matchId}`);
+  else if (
+    envelope.kind === 'Intent' &&
+    envelope.intent.kind === 'AdvancePhase' &&
+    !(await host.recordIsClosed())
+  )
+    logger.log(
+      `[mp-socket] intent dispatched matchId=${matchId} playerId=${verifiedPlayerId} intent=${envelope.intent.kind}`,
+    );
 }
 
-type IDispatchEnvelopeDeps = Omit<IHandleInboundDeps, 'data'> & {
+type IDispatchEnvelopeDeps = Omit<
+  IHandleInboundDeps,
+  'data' | 'logger' | 'matchId' | 'cleanup'
+> & {
   envelope: IClientMessage;
 };
 
@@ -325,12 +340,9 @@ async function dispatchEnvelope({
   envelope,
   socket,
   host,
-  matchId,
   verifiedPlayerId,
   connectionKey,
-  cleanup,
   finishJoin,
-  logger,
 }: IDispatchEnvelopeDeps): Promise<void> {
   switch (envelope.kind) {
     case 'Heartbeat':
@@ -353,16 +365,6 @@ async function dispatchEnvelope({
       );
       return;
     case 'SessionJoin':
-      if (envelope.playerId !== verifiedPlayerId) {
-        closeWithTypedError({
-          socket,
-          matchId,
-          cleanup,
-          code: 'AUTH_REJECTED',
-          reason: 'player-mismatch',
-        });
-        return;
-      }
       await host.handleSessionJoin(
         socket,
         verifiedPlayerId,
@@ -375,21 +377,8 @@ async function dispatchEnvelope({
         envelope.rulesFingerprint ?? '',
       );
       finishJoin();
-      logger.log(
-        `[mp-socket] session joined matchId=${matchId} playerId=${verifiedPlayerId}`,
-      );
       return;
     case 'Intent':
-      if (envelope.playerId !== verifiedPlayerId) {
-        closeWithTypedError({
-          socket,
-          matchId,
-          cleanup,
-          code: 'AUTH_REJECTED',
-          reason: 'player-mismatch',
-        });
-        return;
-      }
       // Bind the command path to this connection's admitted principal,
       // never the envelope's client-supplied playerId.
       await host.handleIntent(
@@ -397,13 +386,6 @@ async function dispatchEnvelope({
         connectionKey,
         verifiedPlayerId,
         'socket',
-      );
-      // The hosting player can read this log, so in a battle with hidden
-      // information it does not say what the other side does.
-      logger.log(
-        `[mp-socket] intent dispatched matchId=${matchId} playerId=${verifiedPlayerId}${
-          (await host.recordIsClosed()) ? '' : ` intent=${envelope.intent.kind}`
-        }`,
       );
       return;
   }

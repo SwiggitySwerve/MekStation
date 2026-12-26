@@ -8,6 +8,7 @@ import {
   VictoryConditionType,
   type IEncounter,
   type IImportedBoard,
+  type IVictoryCondition,
 } from '@/types/encounter';
 import { DEFAULT_CRIPPLE_THRESHOLD } from '@/utils/gameplay/objectives/crippleCondition';
 
@@ -35,6 +36,12 @@ export interface ICoopMissionMatchConfig {
   readonly minefields?: IMinefieldSetting;
 }
 
+export function customMissionObjective(
+  conditions: IEncounter['victoryConditions'],
+): IVictoryCondition | undefined {
+  return conditions.find(({ type }) => type === VictoryConditionType.Custom);
+}
+
 /**
  * The encounter settings a co-op mission match is created from. The browser
  * sends them when it creates the match, and the hosted-link route compares
@@ -49,9 +56,7 @@ export function coopMissionMatchConfig(
   const cripple = encounter.victoryConditions.find(
     ({ type }) => type === VictoryConditionType.Cripple,
   );
-  const custom = encounter.victoryConditions.find(
-    ({ type }) => type === VictoryConditionType.Custom,
-  );
+  const custom = customMissionObjective(encounter.victoryConditions);
   const mission = encounter.victoryConditions.find(
     ({ type }) => type === VictoryConditionType.Mission,
   )?.mission;
@@ -126,6 +131,17 @@ export function coopMissionEncounterSettings(
             },
           ]),
       ...(config.forceRetreat ? [{ type: VictoryConditionType.Retreat }] : []),
+      ...(config.mission
+        ? [{ type: VictoryConditionType.Mission, mission: config.mission }]
+        : []),
+      ...(config.customObjective === undefined
+        ? []
+        : [
+            {
+              type: VictoryConditionType.Custom,
+              description: config.customObjective,
+            },
+          ]),
       // No condition reads back as the default turn limit.
       ...(defaultLimit
         ? []

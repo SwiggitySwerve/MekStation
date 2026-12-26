@@ -129,6 +129,7 @@ export function TacticalTurnRail({
   isHiddenFromViewer,
   selectedUnitId,
   onUnitSelect,
+  onInspectDestroyed,
   drawer,
   phaseAdvanceControl,
   battleMorale,
@@ -183,7 +184,9 @@ export function TacticalTurnRail({
         unit={unit}
         tone={tone}
         isSelected={unit.id === selectedUnitId}
-        onClick={onUnitSelect}
+        onClick={
+          unit.status === 'destroyed' ? onInspectDestroyed : onUnitSelect
+        }
         shellMode={shellMode}
         phase={projection.phase}
       />

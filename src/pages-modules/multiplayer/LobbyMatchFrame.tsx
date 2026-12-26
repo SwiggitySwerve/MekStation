@@ -186,27 +186,32 @@ export function LobbyMatchHeader({
   return (
     <header
       data-testid="lobby-match-header"
-      className="mb-1 flex h-11 shrink-0 flex-nowrap items-center gap-2 text-xs"
+      className="relative flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm"
     >
       <Link
         href="/multiplayer"
-        className="text-text-theme-secondary hover:text-text-theme-primary inline-flex h-11 min-w-0 items-center truncate"
+        className="text-text-theme-secondary hover:text-text-theme-primary inline-flex min-h-11 items-center gap-1"
       >
-        Back to Multiplayer
+        <AppIcon name="arrow-left" size="inline" aria-hidden="true" />
+        Back<span className="sr-only"> to Multiplayer</span>
       </Link>
       {notice && (
-        <details className="relative shrink-0">
+        <details className="group">
           <summary
             aria-describedby={warningId}
-            className="text-text-theme-primary inline-flex h-11 cursor-pointer list-none items-center px-1 font-semibold [&::-webkit-details-marker]:hidden"
+            className="text-text-theme-secondary hover:text-text-theme-primary flex min-h-11 cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden"
           >
-            <span className="border-border-theme rounded border px-1.5 py-0.5">
-              {notice.label}
-            </span>
+            <span>{notice.label}</span>
+            <AppIcon
+              name="chevron-down"
+              size="inline"
+              className="group-open:rotate-180"
+              aria-hidden="true"
+            />
           </summary>
           <p
             id={warningId}
-            className="border-border-theme bg-surface-deep text-text-theme-secondary absolute top-full left-0 z-20 w-56 rounded border p-2 shadow-lg"
+            className="border-border-theme bg-surface-deep text-text-theme-secondary absolute top-full left-0 z-20 w-full max-w-sm rounded border p-2 shadow-lg"
           >
             {notice.sentence}
           </p>
@@ -214,10 +219,13 @@ export function LobbyMatchHeader({
       )}
       {roomCode && (
         <span
-          aria-label={`Room code ${roomCode}`}
-          className="border-border-theme bg-surface-deep text-text-theme-secondary ml-auto shrink-0 rounded border px-2 py-1 font-mono"
+          aria-label={`Local room code ${roomCode}`}
+          className="text-text-theme-secondary ml-auto"
         >
-          {roomCode}
+          Local Room Code{' '}
+          <span className="text-text-theme-primary font-mono font-semibold">
+            {roomCode}
+          </span>
         </span>
       )}
     </header>

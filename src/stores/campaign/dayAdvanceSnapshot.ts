@@ -59,6 +59,22 @@ import {
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
+/**
+ * A guest can move the clock to the same date without changing updatedAt.
+ * A catch-up save may itself leave later days owed, so match the remainder.
+ */
+export function matchesSavedDay(live: ICampaign, sent: ICampaign): boolean {
+  const owed = live.owedDayWork ?? [];
+  const expected = sent.owedDayWork ?? [];
+  return (
+    live.id === sent.id &&
+    live.currentDate.getTime() === sent.currentDate.getTime() &&
+    live.updatedAt === sent.updatedAt &&
+    owed.length === expected.length &&
+    owed.every((day, index) => day === expected[index])
+  );
+}
+
 export interface IDayAdvanceSnapshot {
   readonly campaign: ICampaign;
   readonly pendingBattleOutcomes: ICombatOutcome[];

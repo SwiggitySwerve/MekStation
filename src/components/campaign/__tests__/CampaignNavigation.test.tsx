@@ -306,6 +306,34 @@ describe('co-op navigation availability', () => {
   );
 });
 
+it('labels the launch room code only for the host and shows the full preview warning on phones', () => {
+  const { rerender } = render(
+    <CampaignNavigation
+      campaignId="campaign-1"
+      currentPage="missions"
+      missionLaunch
+      coopSession={createHostCoopSession('ABC234', 'match-host')}
+    />,
+  );
+  const badge = screen.getByTestId('coop-session-badge');
+  expect(badge).toHaveTextContent(/Host.*Room Code.*ABC234/);
+  expect(
+    screen.getByText(modeAvailability.coop.sentence).closest('.hidden'),
+  ).toBeNull();
+  expect(screen.getAllByText('Preview')).toHaveLength(1);
+  rerender(
+    <CampaignNavigation
+      campaignId="campaign-1"
+      currentPage="missions"
+      missionLaunch
+      coopSession={createGuestCoopSession('match-host', 'ABC234')}
+    />,
+  );
+  expect(badge).toHaveTextContent('Guest');
+  expect(badge).not.toHaveTextContent(/Room Code|ABC234/);
+  expect(screen.getByText(modeAvailability.coop.sentence)).toBeVisible();
+});
+
 it('keeps co-op navigation notices accessible', async () => {
   const { container } = render(
     <CampaignNavigation
@@ -341,6 +369,7 @@ it('associates the in-row mobile preview badge with the sentence below primary c
     '[aria-describedby="campaign-root-campaign-availability"]',
   );
   expect(badge).toHaveTextContent('Preview');
+  expect(screen.getByTestId('coop-session-badge')).toHaveClass('text-xs');
   expect(
     screen
       .getByRole('button', { name: 'Primary action' })

@@ -25,7 +25,7 @@ Only the owner can answer these. Nothing waits for them except the work they nam
 
 ## Playing together
 
-The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-work); the rules behind them are in [Playing together](OWNER-DECISIONS.md#playing-together-25-december-2026). "Missing" and "partly" say how far each one is. Faults that lose or leak data (R17, and the leaks in R12) come first.
+The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-work); the rules behind them are in [Playing together](OWNER-DECISIONS.md#playing-together-25-december-2026). "Missing" and "partly" say how far each one is. Faults that lose or leak data (R17) come first.
 
 ### A smooth evening
 
@@ -34,14 +34,12 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
 - **R4, partly.** "Resume Battle" brings a hosted battle back after a restart or a week, and everybody who played gets the same seat without a new code, phones included.
 - **R5, missing.** When the host presses Allow, a new device takes over a seat, the old device's connection, token and waiting orders end, and everybody sees a note that is also in the history.
 - **R6, missing.** A latecomer whom the host allows watches what both sides know or takes a unit that the computer or an absent player holds; no units are added during a battle.
-- **R8, missing.** Before the start everybody sees who leads and who may reveal, go back and command.
 - **R9, the rest.** After a reload, reconnect or server restart, the tab checks each unanswered battle order against the player's active history. A missing order needs a fresh click. A vote without a receipt or a status check that gets no answer is shown as unconfirmed. A delayed answer updates the notice in place. Simultaneous End Phase presses advance once and keep their acknowledgements on reload. Closing the tab or changing devices loses the tab's order list. _Where:_ `packages/play/src/lib/multiplayer/lastOrder.ts`, `packages/server/src/lib/multiplayer/server/orderStatus.ts`.
 - **R10, partly.** A friend who missed the end can fetch the finished battle later; today the home connection closes ten minutes after the end.
 - **R11, partly.** A phone can play, and comes back after its screen was locked.
 
 ### Hidden battles and reveals
 
-- **R12, partly.** With the app as referee, nothing on the host's computer (screens, history, logs, downloads) shows the other side before the end, and the lobby says once where the secrets are stored, with the extra warning when only phones join.
 - **R14, missing.** With everybody's yes, also the yes of an absent player, the battle goes back to the start of a phase; old moves are marked as taken back, undone enemy moves stay hidden until the end, a warning says that nobody can forget what they saw, and dice are rolled again. After a battle the last phase can be taken back until a campaign has the result.
 - **R15, partly** (only who created the match can lead). A spare person can lead as game master, whoever's computer runs the battle.
 - **R16, partly.** No hash, gap, count or refusal tells a player that something hidden happened. Tested with pairs of battles that differ only in a hidden action (`hiddenActions.test.ts`). Still missing: in a battle without hidden information the host who created it and plays a side can read the number of all recorded events, a hash over them and the points to go back to, because they may go back. No screen shows the number, but it grows with each sealed order of the other side. _Where:_ `packages/server/src/api-routes/matchHeadRoute.ts`, `matchHistoryViewerChain.ts` beside it.
@@ -50,7 +48,7 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
 
 - **R17, partly** (a friend's copy now notices a different history, also of the same length, and stays until the new one is checked). Still missing: the copy that loses is kept, everybody sees who went back and how far, and when records differ proof comes first, then the leader chooses, and everybody sees what was set aside.
 - **R18, missing.** When the leading computer is lost, the others open a sealed copy together (with two people: the rescue code and the friend's device), and the old computer cannot go on as leader.
-- **R19, missing.** A damaged campaign opens read-only and offers the last good save or a friend's matching copy, and the damaged one stays until the campaign is deleted. A friend's copy of a campaign is unsigned and incomplete today, so the last good save comes first.
+- **R19, partly.** A damaged campaign takes no changes. Repair tries each waiting battle before choosing the newest usable save. It creates a new campaign, preserves the original and its pilots’ battle records, and warns about missing history and designs. Newer campaigns stay read-only. Repair also stays unavailable when older records cannot separate a pilot’s spent experience from later earnings or identify which battles paid it. A friend's matching copy is still unsigned and incomplete. Solo campaigns have only their recovery file.
 - **R20, partly** (a friend's MekStation refuses another key for a game). A device that answers with another signing key under a known name is refused until the change is proven.
 - **R21, missing.** A database update for the shared history only adds columns and tables, after a backup of both database files taken at one moment, and is tested on copies of old saves.
 

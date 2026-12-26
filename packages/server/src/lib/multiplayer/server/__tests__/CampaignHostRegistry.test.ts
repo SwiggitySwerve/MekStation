@@ -57,6 +57,10 @@ function snapshot() {
  */
 function seedMarketRow(): void {
   const body = {
+    id: 'campaign-registry',
+    factionStandings: {},
+    forces: [],
+    options: {},
     name: 'Registry Campaign',
     factionId: 'mercenary',
     currentDate: '3025-01-03T00:00:00.000Z',

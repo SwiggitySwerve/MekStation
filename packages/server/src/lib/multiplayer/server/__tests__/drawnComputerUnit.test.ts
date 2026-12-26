@@ -28,18 +28,22 @@ const PER_TON = 25;
 
 let folder: string;
 let design: string;
+let onlyCandidate: string | undefined;
 
 beforeEach(() => {
   folder = makeTempFolder('drawn-computer-unit-');
   resetSQLiteService();
   resetUnitRepository();
   getSQLiteService({ path: path.join(folder, 'library.db') }).initialize();
+  onlyCandidate = undefined;
   const catalog = getNodeCanonicalUnitService();
   jest.spyOn(catalog, 'getIndexWithBV').mockImplementation(async (options) =>
-    (await catalog.getIndex(options)).map((entry) => ({
-      ...entry,
-      bv: entry.tonnage * PER_TON,
-    })),
+    (await catalog.getIndex(options))
+      .filter((entry) => !onlyCandidate || entry.id === onlyCandidate)
+      .map((entry) => ({
+        ...entry,
+        bv: entry.tonnage * PER_TON,
+      })),
   );
   const saved = getUnitRepository().create({
     chassis: 'Atlas',
@@ -105,13 +109,18 @@ it.each(['bare', 'with its family'])(
   },
 );
 
-it('still draws when the design has no Battle Value', async () => {
-  const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
-  getSQLiteService()
-    .getDatabase()
-    .prepare('UPDATE custom_units SET tonnage = -1 WHERE id = ?')
-    .run(design);
+it.each(['griffin-grf-1n', 'crosscut-ed-x4-loggermech'])(
+  'draws %s silently when the saved design has no Battle Value',
+  async (unitRef) => {
+    // Make the fallback deterministic. The Crosscut has an unlisted weapon.
+    onlyCandidate = unitRef;
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    getSQLiteService()
+      .getDatabase()
+      .prepare('UPDATE custom_units SET tonnage = -1 WHERE id = ?')
+      .run(design);
 
-  await expect(drawnAgainst(design)).resolves.toBeGreaterThan(0);
-  expect(warn).toHaveBeenCalled();
-});
+    await expect(drawnAgainst(design)).resolves.toBeGreaterThan(0);
+    expect(warn).not.toHaveBeenCalled();
+  },
+);

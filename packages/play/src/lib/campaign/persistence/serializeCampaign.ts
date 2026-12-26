@@ -7,6 +7,7 @@
  * `Date`s, `Money` restored as `Money`.
  */
 
+import type { CampaignGoneBack } from '@/types/campaign/BattleCorrection';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { CampaignType } from '@/types/campaign/CampaignType';
@@ -16,12 +17,14 @@ import type { IFinances } from '@/types/campaign/IFinances';
 import type { ILoan } from '@/types/campaign/Loan';
 import type {
   SerializedAmortizedLoan,
+  SerializedCampaign,
   SerializedCampaignBody,
   SerializedFinances,
   SerializedTransaction,
 } from '@/types/campaign/SerializedCampaign';
 import type { Transaction } from '@/types/campaign/Transaction';
 
+import { campaignPilotRecordsSchema } from '@/lib/campaign/personnel/campaignPilotRecords';
 import { Money } from '@/types/campaign/Money';
 
 import { normalizeShoppingList } from '../acquisition/shoppingList';
@@ -31,6 +34,7 @@ import {
   rehydrateContractMarket,
   rehydrateMissionMap,
 } from './missionSerialization';
+import { deserializeRosterEntry } from './rosterEntry';
 import { unpackWaitingLogs } from './waitingLogs';
 
 // Finances (nested Money + Date)
@@ -302,4 +306,149 @@ export function deserializeCampaignBody(
     unitMarket: body.unitMarket,
     unitDeliveries: body.unitDeliveries,
   } as ICampaign);
+}
+
+const isObject = (value: unknown): boolean =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
+const isIdList = (ids: unknown): boolean =>
+  Array.isArray(ids) && ids.every((id) => typeof id === 'string');
+
+/** Both restores and corrections feed the history view and close lost battles. */
+function canLoadCorrection(entry: CampaignGoneBack): boolean {
+  if (
+    typeof entry?.correctedAt !== 'string' ||
+    typeof entry.lost?.backTo !== 'string' ||
+    typeof entry.lost.from !== 'string' ||
+    !isIdList(entry.lost.battleIds) ||
+    !isIdList(entry.lost.recountedBattleIds)
+  )
+    return false;
+  if ('matchId' in entry)
+    return (
+      typeof entry.matchId === 'string' &&
+      isObject(entry.before) &&
+      isObject(entry.after)
+    );
+  return (
+    entry.repairOf === undefined ||
+    (typeof entry.repairOf?.campaignId === 'string' &&
+      typeof entry.repairOf.name === 'string')
+  );
+}
+
+/** The dashboard can receive a cached campaign before the server answers. */
+export function canLoadCampaignDashboard(
+  input: Pick<SerializedCampaignBody, 'options' | 'battleCorrections'>,
+): boolean {
+  return (
+    isObject(input.options) &&
+    (input.battleCorrections === undefined ||
+      (Array.isArray(input.battleCorrections) &&
+        input.battleCorrections.every(canLoadCorrection)))
+  );
+}
+
+/** Money defaults a missing amount to zero and rounds to cents. A page must
+ * be able to save again without changing a single stored ledger amount. */
+function keepsLedgerAmounts(
+  saved: SerializedFinances,
+  next: SerializedFinances,
+): boolean {
+  const unchanged = (amount: number, after: number | undefined): boolean =>
+    Number.isFinite(amount) && amount === after;
+  return (
+    unchanged(saved.balance, next.balance) &&
+    saved.transactions.every((entry, i) =>
+      unchanged(entry.amount, next.transactions[i]?.amount),
+    ) &&
+    (saved.loans ?? []).every((loan, i) => {
+      const after = next.loans?.[i];
+      return (
+        !!after &&
+        unchanged(loan.principal, after.principal) &&
+        unchanged(loan.monthlyPayment, after.monthlyPayment) &&
+        unchanged(loan.remainingPrincipal, after.remainingPrincipal)
+      );
+    })
+  );
+}
+
+/**
+ * Exercise the page loader and its next save without replacing the original body.
+ * @spec docs/OWNER-DECISIONS.md#shared-history-and-repair
+ */
+export function canLoadCampaignBody(body: SerializedCampaignBody): boolean {
+  try {
+    if (
+      typeof body.id !== 'string' ||
+      !body.id ||
+      typeof body.name !== 'string' ||
+      typeof body.factionId !== 'string' ||
+      typeof body.currentDate !== 'string' ||
+      !Number.isFinite(body.finances?.balance) ||
+      !isObject(body.factionStandings) ||
+      !Array.isArray(body.forces) ||
+      !canLoadCampaignDashboard(body)
+    )
+      return false;
+    // Invalid dates can be constructed but fail on the next save.
+    const campaign = deserializeCampaignBody(body);
+    const next = serializeCampaign(campaign);
+    if (!keepsLedgerAmounts(body.finances, next.finances)) return false;
+    for (const force of campaign.forces.values()) {
+      if (typeof force?.id !== 'string' || !isIdList(force.unitIds))
+        return false;
+    }
+    for (const standing of Object.values(campaign.factionStandings)) {
+      if (!Number.isFinite(standing?.regard)) return false;
+    }
+    // The page restores its roster separately from the campaign itself.
+    const roster = body.rosterProjection;
+    if (roster === undefined) return true;
+    if (
+      roster.campaignId !== body.id ||
+      !Array.isArray(roster.units) ||
+      !Array.isArray(roster.pilots) ||
+      !Array.isArray(roster.missions) ||
+      roster.units.some((unit) => typeof unit?.unitId !== 'string') ||
+      roster.missions.some(
+        (mission) => !Array.isArray(mission?.deployedUnitIds),
+      )
+    )
+      return false;
+    // Old rosters can predate the lifetime counter. A present counter
+    // must be usable by the same credit writer that receives the roster.
+    const fields = campaignPilotRecordsSchema.shape.pilots.element.shape;
+    for (const pilot of roster.pilots) {
+      if (
+        !fields.pilotId.safeParse(pilot?.pilotId).success ||
+        (pilot.xp !== undefined &&
+          !fields.unspent.safeParse(pilot.xp).success) ||
+        (pilot.campaignXpEarned !== undefined &&
+          !fields.earned.safeParse(pilot.campaignXpEarned).success)
+      )
+        return false;
+      deserializeRosterEntry(pilot);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The requested key, envelope and playable body must name the same campaign.
+ * The device and save time are required by the durable row writer. */
+export function canLoadCampaignRecord(
+  record: SerializedCampaign,
+  campaignId: string,
+): boolean {
+  return (
+    record.campaignId === campaignId &&
+    record.body?.id === campaignId &&
+    typeof record.originDeviceId === 'string' &&
+    typeof record.savedAt === 'string' &&
+    Number.isSafeInteger(record.schemaVersion) &&
+    canLoadCampaignBody(record.body)
+  );
 }

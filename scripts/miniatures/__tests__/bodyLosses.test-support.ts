@@ -12,6 +12,7 @@ import { MechPartMaterial as M } from '@/components/gameplay/tabletop/mechKitPar
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import { attachedGroups } from '../bodies/attach';
+import { check } from '../bodies/measure';
 import { fromIndexed, weldKey } from '../bodies/mesh';
 import { partFinishes } from '../bodies/sculpted';
 import { prepareSculpture, TRIANGLE_TARGETS } from '../convert';
@@ -23,6 +24,8 @@ export interface IBodyLosses {
   readonly chassisId: string;
   readonly waist: number;
   readonly panes: readonly string[];
+  /** Each simplified fitting must still enclose space with its faces out. */
+  readonly solidFittings?: boolean;
   /** Sections that the mech does not have. */
   readonly missing?: readonly SectionId[];
   /** The parts that leave with each section. */
@@ -93,7 +96,7 @@ async function converted(
  * parts: nothing of it stays, nothing else goes, and what stays is one piece. */
 export function describeBodyLosses(
   name: string,
-  { chassisId, waist, panes, missing = [], losses }: IBodyLosses,
+  { chassisId, waist, panes, solidFittings, missing = [], losses }: IBodyLosses,
 ): void {
   describeBody(name, (loaded) => {
     const { parts } = loaded;
@@ -126,6 +129,13 @@ export function describeBodyLosses(
         // Simplification can open a gap where the source solids intersect.
         const groups = attachedGroups(surfaces.flatMap(fromIndexed));
         expect(groups.map((g) => g.length)).toHaveLength(1);
+        if (solidFittings) {
+          const flatOrInverted = groups[0].filter(({ mesh }) => {
+            const { volume, open } = check(mesh);
+            return open !== 0 || volume <= 1e-9;
+          });
+          expect(flatOrInverted).toHaveLength(0);
+        }
         const eyes = surfaces.filter((s) => s.material === M.Eye);
         expect(new Set(shellsOf(eyes).shells.flat()).size).toBe(panes.length);
         const before = counts(surfaces, owners);

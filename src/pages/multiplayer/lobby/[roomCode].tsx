@@ -332,19 +332,26 @@ function hasLaunched(lobby: ILobbyUpdated | null): boolean {
   return lobby !== null && lobby.status !== 'lobby';
 }
 
-/** Whether a running battle waits for a player, or somebody stands in for one. */
-function isPlayerAway({
+/** Keep the host's one network control with the player who needs it. */
+function homeNetworkPlacement({
   lobbyState,
   pausedInfo,
   mirrorSession,
-}: ReturnType<typeof useMultiplayerSession>): boolean {
-  if (lobbyState?.status !== 'active') return false;
-  if (pausedInfo && pausedInfo.pendingSlots.length > 0) return true;
-  if (!mirrorSession) return false;
-  return fieldCommands(
-    matchUnitOwners(lobbyState, mirrorSession.units),
-    mirrorSession.currentState.units,
-  ).some(({ owner, commander }) => commander !== owner);
+  status,
+}: ReturnType<typeof useMultiplayerSession>): 'pause' | 'board' | 'menu' {
+  if (lobbyState?.status !== 'active') return 'menu';
+  if (pausedInfo && pausedInfo.pendingSlots.length > 0)
+    return status === 'paused' && mirrorSession ? 'pause' : 'board';
+  // The battle can continue with a substitute while a friend is away.
+  if (
+    mirrorSession &&
+    fieldCommands(
+      matchUnitOwners(lobbyState, mirrorSession.units),
+      mirrorSession.currentState.units,
+    ).some(({ owner, commander }) => commander !== owner)
+  )
+    return 'board';
+  return 'menu';
 }
 
 /**
@@ -551,27 +558,27 @@ export default function LobbyPage(): React.ReactElement {
   // Room navigation lives in the menu while the map fills the viewport. Pregame
   // keeps the narrow lobby column and the application navigation.
   if (hasLaunched(session.lobbyState)) {
-    const friendAway = isPlayerAway(session);
+    const placement = homeNetworkPlacement(session);
     const homeDoor = (
       <HomeDoorControl
         matchId={resolution.matchId}
         auth={tokenState}
         session={session}
-        friendAway={friendAway}
+        friendAway={placement !== 'menu'}
+        waiting={placement === 'pause'}
       />
     );
-    // Its address and code are of use only to somebody who is away. Until then
-    // it is in the menu, and the board has the whole height.
     return (
       <LobbyMatchFrame notice={sessionNotice}>
-        {friendAway && homeDoor}
+        {placement === 'board' && homeDoor}
         <NetworkedGameSurface
+          rejoin={placement === 'pause' && homeDoor}
           roomHeader={
             <>
               <LobbyMatchHeader
                 roomCode={isMatchId(roomCode) ? undefined : roomCode}
               />
-              {!friendAway && homeDoor}
+              {placement === 'menu' && homeDoor}
             </>
           }
           compactAvailability
@@ -635,7 +642,7 @@ export default function LobbyPage(): React.ReactElement {
           menu={
             session.lobbyState.hostPlayerId === playerId && (
               <LobbyMenu
-                roomCode={roomCode}
+                roomCode={isMatchId(roomCode) ? undefined : roomCode}
                 onEndLobby={async () => {
                   await endLobby(resolution.matchId, tokenState.wireToken);
                   await router.push('/multiplayer');
@@ -643,11 +650,6 @@ export default function LobbyPage(): React.ReactElement {
               />
             )
           }
-        />
-        <HomeDoorControl
-          matchId={resolution.matchId}
-          auth={tokenState}
-          session={session}
         />
         {session.intentError?.reason && (
           <Notice
@@ -658,6 +660,13 @@ export default function LobbyPage(): React.ReactElement {
           </Notice>
         )}
         <LobbyPanel
+          sharing={
+            <HomeDoorControl
+              matchId={resolution.matchId}
+              auth={tokenState}
+              session={session}
+            />
+          }
           lobbyState={session.lobbyState}
           ownPicks={session.ownPicks}
           myPlayerId={playerId}
