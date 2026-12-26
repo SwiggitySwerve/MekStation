@@ -30,6 +30,8 @@ import {
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSession';
 import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
 
+import { isHere } from './NetworkedGameSurface.away';
+
 interface ICrewCommandInput {
   readonly session: IGameSession | null;
   /** Recorded owners of a hosted co-op mission; absent, the seats say it. */
@@ -39,6 +41,9 @@ interface ICrewCommandInput {
   readonly playerId: string;
   readonly hostPlayerId: string | null | undefined;
   readonly gate: CommandAvailability;
+  readonly away?: IAwayState | undefined;
+  /** Seats whose player has no connection. */
+  readonly disconnectedSlots?: readonly string[] | undefined;
 }
 
 export interface ICrewCommand {
@@ -75,6 +80,8 @@ export function useCrewCommand({
   playerId,
   hostPlayerId,
   gate,
+  away,
+  disconnectedSlots,
 }: ICrewCommandInput): ICrewCommand {
   return useMemo(() => {
     const owners = missionOwners ?? seatUnitOwners(seats, session?.units ?? []);
@@ -118,11 +125,27 @@ export function useCrewCommand({
       concedeRefusal:
         !missionOwners &&
         localSide !== null &&
-        teammateStillFights(owners, units, localSide, playerId)
+        teammateStillFights(
+          owners,
+          units,
+          localSide,
+          playerId,
+          isHere({ seats, away, disconnectedSlots }),
+        )
           ? 'A teammate still fights. One player cannot concede for the whole side.'
           : undefined,
     };
-  }, [session, missionOwners, seats, localSide, playerId, hostPlayerId, gate]);
+  }, [
+    session,
+    missionOwners,
+    seats,
+    localSide,
+    playerId,
+    hostPlayerId,
+    gate,
+    away,
+    disconnectedSlots,
+  ]);
 }
 
 export function UnitControlNotice({

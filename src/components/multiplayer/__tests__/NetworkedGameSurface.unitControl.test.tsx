@@ -522,14 +522,30 @@ describe('two players on one side of a hosted match', () => {
       expect(overlay().queryByRole('button', { name: /For Bea/ })).toBeNull();
     });
 
-    it('lets a player without a teammate concede, after a question', () => {
+    it('lets a player without a teammate here concede, after a question', () => {
       show('pid_cal', battle, pausedFor('alpha-2'));
       press('Concede');
       fireEvent.click(screen.getByTestId('concede-button-confirm'));
       expect(onSendGameIntent).toHaveBeenCalledTimes(1);
       cleanup();
       show('pid_dana', battle, pausedFor('alpha-2'));
+      expect(overlay().getByRole('button', { name: 'Concede' })).toBeVisible();
+      cleanup();
+      // Bea is here and still fights.
+      show('pid_dana', battle, pausedFor('bravo-1'));
       expect(overlay().queryByRole('button', { name: 'Concede' })).toBeNull();
+    });
+
+    it('offers a choice again that everybody made and nobody carried out', () => {
+      show('pid_dana', battle, pausedFor('alpha-2'), {
+        marked: [],
+        votes: [{ slotId: 'alpha-2', by: 'pid_dana', standIn: 'computer' }],
+      });
+      press('Let The Computer Play For Bea');
+      expect(onAway).toHaveBeenLastCalledWith({
+        kind: 'MarkSeatAi',
+        slotId: 'alpha-2',
+      });
     });
 
     describe('with a game master who only leads', () => {
@@ -608,6 +624,30 @@ describe('two players on one side of a hosted match', () => {
       expect(screen.getByText('You are marked as away.')).toBeVisible();
       fireEvent.click(screen.getByRole('button', { name: 'I Am Back' }));
       expect(onAway).toHaveBeenCalledWith({ kind: 'EndAway' });
+    });
+
+    it.each([
+      ['while the battle runs', null],
+      ['while it waits for somebody else', pausedFor('bravo-1')],
+    ])('is asked first, and everybody sees it, %s', (_when, paused) => {
+      const asked = { marked: [], votes: [], asked: ['pid_bea'] };
+      show('pid_bea', battle, paused, asked);
+      expect(
+        screen.getByText(
+          'Are you there? Without an answer you are marked as away in 30 seconds.',
+        ),
+      ).toBeVisible();
+      expect(screen.getByRole('button', { name: 'I Am Here' })).toBeVisible();
+      fireEvent.keyDown(document.body, { key: 'a' });
+      expect(onAway).toHaveBeenCalledWith({ kind: 'EndAway' });
+      cleanup();
+      show('pid_dana', battle, paused, asked);
+      expect(
+        screen.getByText(/^Bea is asked whether they are there\./),
+      ).toBeVisible();
+      expect(
+        screen.queryByRole('button', { name: 'Mark Bea as Away' }),
+      ).toBeNull();
     });
 
     it('is asked about in the open, by all who have to agree', () => {

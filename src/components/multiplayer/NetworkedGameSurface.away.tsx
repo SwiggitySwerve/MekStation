@@ -14,6 +14,7 @@ import { playerLabel, seatPlayerLabel } from '@/lib/multiplayer/playerLabel';
 import { awayDeciders, standInsFor } from '@/lib/multiplayer/unitCommand';
 import { seatedName } from '@/lib/multiplayer/unitControlNotice';
 import { COMPUTER_CONTROLLER } from '@/types/gameplay/GameSessionInterfaces';
+import { AWAY_QUESTION_MS } from '@/types/multiplayer/Protocol';
 
 export interface IAwayProps {
   readonly seats: readonly IMatchSeat[];
@@ -31,14 +32,22 @@ const list = new Intl.ListFormat('en', { type: 'conjunction' });
 const isMarked = ({ away, playerId }: IAwayProps, id = playerId): boolean =>
   away?.marked.includes(id) === true;
 
+/** Whether the player is being asked if they are there. */
+const isAsked = ({ away, playerId }: IAwayProps, id = playerId): boolean =>
+  away?.asked?.includes(id) === true;
+
 /** Whether the player is connected and not marked as away. */
-const isHere =
-  (props: IAwayProps) =>
+export const isHere =
+  ({
+    seats,
+    away,
+    disconnectedSlots,
+  }: Pick<IAwayProps, 'seats' | 'away' | 'disconnectedSlots'>) =>
   (id: string): boolean =>
-    !isMarked(props, id) &&
-    !props.seats.some(
+    !away?.marked.includes(id) &&
+    !seats.some(
       ({ occupant, slotId }) =>
-        occupant?.playerId === id && props.disconnectedSlots?.includes(slotId),
+        occupant?.playerId === id && disconnectedSlots?.includes(slotId),
     );
 
 const nameOf = ({ seats, playerId }: IAwayProps, id: string): string =>
@@ -85,7 +94,13 @@ function MarkAwayButton({
   ...props
 }: IAwayProps & { readonly seat: IMatchSeat }): React.ReactElement | null {
   const { decides, own } = questionAbout(props, seat);
-  if (!decides || !props.onAway || (own && own.standIn === null)) return null;
+  if (
+    !decides ||
+    !props.onAway ||
+    own?.standIn === null ||
+    isAsked(props, seat.occupant?.playerId)
+  )
+    return null;
   return (
     <Button
       type="button"
@@ -147,7 +162,10 @@ function AwaitedPlayer({
       {decides &&
         onAway &&
         choices
-          .filter((standIn) => standIn !== own?.standIn)
+          // With nobody left to answer, it was not carried out: offer it again.
+          .filter(
+            (standIn) => standIn !== own?.standIn || unanswered.length === 0,
+          )
           .map((standIn, index) => (
             <Button
               key={standIn}
@@ -195,7 +213,10 @@ export function AwaitedPlayers({
 }: IAwayProps & {
   readonly pendingSlots: readonly string[];
 }): React.ReactElement {
-  if (isMarked(props)) return <BackButton onAway={props.onAway} />;
+  if (isMarked(props))
+    return (
+      <BackButton onAway={props.onAway} className="my-3" label="I Am Back" />
+    );
   const asked = seatsAskedAbout(props.seats).filter((seat) =>
     props.seats.some(
       ({ occupant, side, slotId }) =>
@@ -206,6 +227,7 @@ export function AwaitedPlayers({
   );
   return (
     <>
+      <AwayNotices {...props} />
       {asked.map((seat, index) => (
         <AwaitedPlayer
           key={seat.slotId}
@@ -226,25 +248,30 @@ export function AwaitedPlayers({
 
 function BackButton({
   onAway,
-}: Pick<IAwayProps, 'onAway'>): React.ReactElement | null {
+  label,
+  className,
+}: Pick<IAwayProps, 'onAway'> & {
+  readonly label: 'I Am Back' | 'I Am Here';
+  readonly className?: string;
+}): React.ReactElement | null {
   return onAway ? (
     <Button
       type="button"
       variant="primary"
-      className="my-3"
+      className={className}
       onClick={() => onAway({ kind: 'EndAway' })}
     >
-      I Am Back
+      {label}
     </Button>
   ) : null;
 }
 
-/** Anything a player who is marked as away does on the page brings them back. */
+/** Anything a player does on the page says that they are there. */
 export function useBackByAnyAction(props: IAwayProps): void {
   const { onAway } = props;
-  const marked = isMarked(props);
+  const inDoubt = isMarked(props) || isAsked(props);
   useEffect(() => {
-    if (!marked || !onAway) return;
+    if (!inDoubt || !onAway) return;
     const back = () => onAway({ kind: 'EndAway' });
     const once = { once: true, capture: true };
     window.addEventListener('pointerdown', back, once);
@@ -253,18 +280,35 @@ export function useBackByAnyAction(props: IAwayProps): void {
       window.removeEventListener('pointerdown', back, once);
       window.removeEventListener('keydown', back, once);
     };
-  }, [marked, onAway]);
+  }, [inDoubt, onAway]);
 }
 
-/** While the battle runs: who is marked as away, or about to be. */
+/** A warning that stays readable with the board under it. */
+function BoardNotice({
+  action,
+  children,
+}: {
+  readonly action: React.ReactNode;
+  readonly children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <div className="bg-tactical-surface rounded-lg text-left">
+      <Notice tone="warning" action={action}>
+        {children}
+      </Notice>
+    </div>
+  );
+}
+
+/** Who is marked as away, is asked whether they are there, or may be next. */
 export function AwayNotices(props: IAwayProps): React.ReactElement | null {
   const { seats, playerId, away, onAway } = props;
   if (!away) return null;
   if (isMarked(props))
     return (
-      <Notice tone="warning" action={<BackButton onAway={onAway} />}>
+      <BoardNotice action={<BackButton onAway={onAway} label="I Am Back" />}>
         You are marked as away.
-      </Notice>
+      </BoardNotice>
     );
   return (
     <>
@@ -273,25 +317,32 @@ export function AwayNotices(props: IAwayProps): React.ReactElement | null {
         const by = votes.flatMap((vote) =>
           vote.standIn === null ? [nameOf(props, vote.by)] : [],
         );
-        if (by.length === 0) return [];
+        const asked = isAsked(props, seat.occupant?.playerId);
+        if (by.length === 0 && !asked) return [];
+        // The question is one for the player, whatever sides they hold.
+        const first = seats.find(
+          ({ occupant }) => occupant?.playerId === seat.occupant?.playerId,
+        );
+        if (asked && first?.slotId !== seat.slotId) return [];
         const self = seat.occupant?.playerId === playerId;
+        const name = seatPlayerLabel(seat, seats);
         return [
-          <Notice
+          <BoardNotice
             key={seat.slotId}
-            tone="warning"
             action={
               self ? (
-                <BackButton onAway={onAway} />
+                <BackButton onAway={onAway} label="I Am Here" />
               ) : (
                 <MarkAwayButton {...props} seat={seat} />
               )
             }
           >
-            {sentenceStart(list.format(by))}{' '}
-            {self
-              ? 'asked to mark you as away.'
-              : `asked to mark ${seatPlayerLabel(seat, seats)} as away.`}
-          </Notice>,
+            {asked
+              ? self
+                ? `Are you there? Without an answer you are marked as away in ${AWAY_QUESTION_MS / 1000} seconds.`
+                : `${name} is asked whether they are there. Without an answer they are marked as away.`
+              : `${sentenceStart(list.format(by))} asked to mark ${self ? 'you' : name} as away.`}
+          </BoardNotice>,
         ];
       })}
     </>
@@ -314,8 +365,8 @@ export function MarkAwayList(props: IAwayProps): React.ReactElement | null {
         Player Not Answering
       </h3>
       <p className="text-text-theme-secondary text-xs">
-        The battle waits for a player who is marked as away, until somebody else
-        plays for them or they are back.
+        They are asked first. The battle waits for a player who does not answer,
+        until somebody else plays for them or they are back.
       </p>
       {asked.map((seat) => (
         <MarkAwayButton key={seat.slotId} {...props} seat={seat} />

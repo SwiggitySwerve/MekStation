@@ -443,6 +443,8 @@ function NetworkedBattle({
     playerId,
     hostPlayerId: resolvedHostPlayerId,
     gate: commandGate,
+    away,
+    disconnectedSlots,
   });
   // `status === 'paused'` is kept as its own arm rather than folded into
   // the gate. It is a MATCH fact (a peer dropped, the server paused the
