@@ -279,7 +279,7 @@ function pilotNameFor({
 
 function totalArmorRemaining({
   unitState,
-}: InspectorProjectionContext): number {
+}: Pick<InspectorProjectionContext, 'unitState'>): number {
   return sumValues(unitState.armor);
 }
 
@@ -289,7 +289,12 @@ function totalStructureRemaining({
   return sumValues(unitState.structure);
 }
 
-function damageBandForUnit(context: InspectorProjectionContext): DamageBand {
+export function damageBandForUnit(
+  context: Pick<
+    InspectorProjectionContext,
+    'unitState' | 'unitId' | 'supplemental'
+  >,
+): DamageBand {
   // Platoons and squads are banded by troopers left: a platoon has no armor.
   const combat = context.unitState.combatState;
   if (combat?.kind === 'platoon' || combat?.kind === 'squad') {

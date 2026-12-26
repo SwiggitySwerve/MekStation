@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import type { IMatchEvent } from './play-box-record';
 
-import { recordedSheetCells } from '../scripts/e2e/play-box-sheets';
+import { recordedRoster } from '../scripts/e2e/play-box-sheets';
 import { openBattleRoster } from './helpers/battleRail';
 import { plotGroundRoute } from './helpers/interactiveQuickSkirmish';
 import {
@@ -95,7 +95,11 @@ async function readRoster(page: Page, ids: string[], pointer: boolean) {
       await expect(panel).toHaveAttribute('data-battle-panel', 'unit');
       const band = panel.getByTestId('inspector-damage-band');
       if (await band.isVisible()) {
-        await expect(panel.getByTestId('location-armor-head')).toHaveCount(0);
+        await expect(
+          panel.locator(
+            '[data-testid^="location-armor-"], [data-testid^="location-structure-"], [data-testid="heat-value"], [data-testid="inspector-armor"], [data-testid="inspector-structure"], [data-testid="inspector-heat"]',
+          ),
+        ).toHaveCount(0);
         if (destroyed)
           await expect(
             panel.getByTestId('inspector-status-flags'),
@@ -135,39 +139,14 @@ export async function verifySheets(
   pointer: boolean,
   combat: boolean,
 ) {
-  const expected = recordedSheetCells(rows);
-  const ids = Object.keys(expected);
+  const ids = (rows[0].payload.units as { id: string }[]).map(
+    (unit) => unit.id,
+  );
   expect(ids).toHaveLength(6);
   const views = await Promise.all(
     players.map((p) => readRoster(p, ids, pointer)),
   );
-  expect(views).toHaveLength(3);
-  for (const view of views) expect(Object.keys(view)).toEqual(ids);
-  expect(views[1]).toEqual(views[0]);
-  for (const id of ids) {
-    const history = rows.filter((e) => e.payload?.unitId === id);
-    const destroyed = history.some((e) => e.type === 'unit_destroyed');
-    for (const view of views)
-      expect(view[id][0] === 'destroyed').toBe(destroyed);
-    if (destroyed && !pointer) continue;
-    // Compare the displayed current values to recorded post-event totals.
-    // No rerolls or client-side combat resolution.
-    const sheets = views
-      .map((view) => view[id])
-      .filter((lines) => lines.some((line) => line.startsWith('heat-value=')));
-    expect(sheets.length, id).toBeGreaterThan(0);
-    const heat =
-      history.findLast(
-        (e) => e.type === 'heat_generated' || e.type === 'heat_dissipated',
-      )?.payload.newTotal ?? 0;
-    for (const sheet of sheets) {
-      expect(sheet).toContain('heat-value=' + heat);
-      const cells = sheet
-        .filter((line) => line.startsWith('location-'))
-        .map((line) => line.split('/')[0]);
-      expect(cells, id).toEqual(expected[id]);
-    }
-  }
+  verifyRosterViews(rows, views, pointer);
   console.log('PROOF roster, damage and heat', views);
   if (combat) {
     const counts = Object.fromEntries(
@@ -184,5 +163,42 @@ export async function verifySheets(
     console.log('PROOF combat', counts);
     for (const [type, count] of Object.entries(counts))
       if (type !== 'unit_destroyed') expect(count, type).toBeGreaterThan(0);
+  }
+}
+
+export function verifyRosterViews(
+  rows: IMatchEvent[],
+  views: Record<string, string[]>[],
+  pointer: boolean,
+): void {
+  const expected = recordedRoster(rows);
+  const ids = Object.keys(expected);
+  expect(views).toHaveLength(3);
+  for (const view of views) expect(Object.keys(view)).toEqual(ids);
+  expect(views[1]).toEqual(views[0]);
+  for (const id of ids) {
+    const history = rows.filter((e) => e.payload?.unitId === id);
+    const destroyed = history.some((e) => e.type === 'unit_destroyed');
+    for (const view of views)
+      expect(view[id][0] === 'destroyed').toBe(destroyed);
+    if (destroyed && !pointer) continue;
+    // Host and first guest are Alpha. The phone controls Bravo.
+    const seats = ['player', 'player', 'opponent'];
+    const heat =
+      history.findLast(
+        (e) => e.type === 'heat_generated' || e.type === 'heat_dissipated',
+      )?.payload.newTotal ?? 0;
+    const flags = destroyed ? ['destroyed'] : [];
+    for (const [index, seat] of seats.entries()) {
+      const value = expected[id];
+      const wanted =
+        seat === value.side
+          ? ['heat-value=' + heat, ...value.cells]
+          : [value.band];
+      expect(views[index][id], id + ' on ' + seat).toEqual([
+        ...flags,
+        ...wanted,
+      ]);
+    }
   }
 }

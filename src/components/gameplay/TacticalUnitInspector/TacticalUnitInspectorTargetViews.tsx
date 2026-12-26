@@ -8,13 +8,14 @@ import {
   heatStatusColor,
 } from './TacticalUnitInspectorViewPrimitives';
 
-const TARGET_BAND_LABEL: Record<string, string> = {
-  pristine: 'Pristine',
-  'lightly-damaged': 'Lightly Damaged',
-  'moderately-damaged': 'Moderately Damaged',
-  'heavily-damaged': 'Heavily Damaged',
-  crippled: 'Crippled',
-};
+export const TARGET_BAND_LABEL: Record<TargetProjection['damageBand'], string> =
+  {
+    pristine: 'Pristine',
+    'lightly-damaged': 'Lightly Damaged',
+    'moderately-damaged': 'Moderately Damaged',
+    'heavily-damaged': 'Heavily Damaged',
+    crippled: 'Crippled',
+  };
 
 const TARGET_BAND_COLOR: Record<string, string> = {
   pristine: 'text-tactical-success',

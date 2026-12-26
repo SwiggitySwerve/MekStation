@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { recordedSheetCells } from '../scripts/e2e/play-box-sheets';
+import { recordedRoster } from '../scripts/e2e/play-box-sheets';
 import { checkResult, waitForActivationChange } from './play-box-checks';
+import { verifyRosterViews } from './play-box-combat';
 
 const draw = {
   type: 'game_ended',
@@ -40,7 +41,7 @@ test('a delayed mirror cannot release a second order on the same activation', as
   await waitForActivationChange(1, async () => 0);
 });
 
-test('the sheet follows direct hits and the arm and rear armor lost with a torso', () => {
+function recordedHits() {
   const unit = {
     id: 'locust',
     side: 'opponent',
@@ -53,6 +54,7 @@ test('the sheet follows direct hits and the arm and rear armor lost with a torso
     payload: Record<string, unknown>,
   ) => ({
     id: String(sequence),
+    actorId: 'locust',
     gameId: 'roster',
     timestamp: '2026-12-26T00:00:00Z',
     sequence,
@@ -76,28 +78,77 @@ test('the sheet follows direct hits and the arm and rear armor lost with a torso
       locationDestroyed: false,
     }),
   ];
-  assert.deepEqual(recordedSheetCells(hits).locust, [
-    'location-armor-left_arm=2',
+  return hits;
+}
+
+test('the sheet follows direct hits and the arm and rear armor lost with a torso', () => {
+  const hits = recordedHits();
+  assert.deepEqual(recordedRoster(hits).locust.cells, [
+    'location-armor-left_arm=2/4',
     'location-armor-left_torso=8',
     'location-armor-left_torso_rear=2',
     'location-structure-left_arm=3',
     'location-structure-left_torso=5',
   ]);
-  hits.push(
-    event(2, 'damage_applied', {
-      unitId: unit.id,
+  hits.push({
+    ...hits[1],
+    id: '2',
+    sequence: 2,
+    payload: {
+      unitId: 'locust',
       location: 'left_torso',
       damage: 13,
       armorRemaining: 0,
       structureRemaining: 0,
       locationDestroyed: true,
-    }),
-  );
-  assert.deepEqual(recordedSheetCells(hits).locust, [
-    'location-armor-left_arm=0',
-    'location-armor-left_torso=0',
-    'location-armor-left_torso_rear=0',
-    'location-structure-left_arm=0',
-    'location-structure-left_torso=0',
+    },
+  });
+  assert.deepEqual(recordedRoster(hits).locust.cells, [
+    'location-armor-left_arm=0/4',
+    'location-armor-left_torso=0/8',
+    'location-armor-left_torso_rear=0/2',
+    'location-structure-left_arm=0/3',
+    'location-structure-left_torso=0/5',
   ]);
+});
+
+const summary = ['destroyed', 'Lightly Damaged'];
+const sheet = [
+  'destroyed',
+  'heat-value=0',
+  'location-armor-left_arm=2/4',
+  'location-armor-left_torso=8',
+  'location-armor-left_torso_rear=2',
+  'location-structure-left_arm=3',
+  'location-structure-left_torso=5',
+];
+function verifyLoss(alpha: string[], bravo: string[]) {
+  const rows = recordedHits();
+  rows.push({
+    ...rows[1],
+    id: '2',
+    sequence: 2,
+    type: 'unit_destroyed',
+    payload: { unitId: 'locust', cause: 'pilot_death' },
+  });
+  verifyRosterViews(
+    rows,
+    [{ locust: alpha }, { locust: alpha }, { locust: bravo }],
+    true,
+  );
+}
+test('the two Alpha viewers get only the band for a Bravo loss', () => {
+  verifyLoss(summary, sheet);
+  assert.throws(() => verifyLoss(sheet, summary));
+});
+test('an incorrect opposing band fails even when both viewers agree', () => {
+  assert.throws(() => verifyLoss(['destroyed', 'Pristine'], sheet));
+});
+test('a wrong armor maximum fails even when the remaining points agree', () => {
+  assert.throws(() =>
+    verifyLoss(
+      summary,
+      sheet.map((line) => line.replace('2/4', '2/8')),
+    ),
+  );
 });
