@@ -66,10 +66,10 @@ export function DeviceName({
         });
       }}
     >
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="min-w-0 flex-1 basis-48">
+      <div className="flex flex-wrap items-end justify-end gap-2">
+        <div className="min-w-0 flex-1 basis-full sm:basis-48">
           <Input
-            label="Your Name"
+            label="Name on This Device"
             variant="compact"
             value={draft}
             maxLength={DISPLAY_NAME_MAX_LENGTH}

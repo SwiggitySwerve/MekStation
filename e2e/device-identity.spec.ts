@@ -48,7 +48,9 @@ test('plays without a password, and asks for one only by choice', async ({
     await test.step('host a battle under a chosen name', async () => {
       await page.goto(`${url}/multiplayer`);
       await page.getByRole('button', { name: 'Change Name' }).click();
-      await page.getByLabel('Your Name').first().fill('Rook');
+      await page
+        .getByLabel('Name on This Device', { exact: true })
+        .fill('Rook');
       await page.getByRole('button', { name: 'Save Name' }).click();
       await expect(page.getByTestId('device-name')).toHaveText(
         /You play as Rook\./,
