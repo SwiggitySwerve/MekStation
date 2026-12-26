@@ -80,12 +80,39 @@ describe('home door guests', () => {
     });
   });
 
-  it('lets nobody in on a kept session until the code admits them', async () => {
+  it('restores the same guest once, without rotating the session or asking for a code', async () => {
     const first = await join(openDoor(), 'Sam');
     const door = openDoor();
 
-    expect(door.guestOf(first.session)).toBeUndefined();
-    expect(door.all()).toEqual([]);
+    const restored = door.guestOf(first.session);
+    expect(restored?.playerId).toBe(first.guest.playerId);
+    expect(restored?.publicKey).toBe(first.guest.publicKey);
+    expect(door.guestOf(first.session)).toBe(restored);
+    expect(door.all()).toHaveLength(1);
+    expect(openDoor(OTHER_GAME).guestOf(first.session)).toBeUndefined();
+  });
+
+  it('counts restored sessions towards the limit and frees expired places', async () => {
+    const earlier = openDoor();
+    const guests = await Promise.all(
+      Array.from({ length: 8 }, (_, i) => join(earlier, String(i))),
+    );
+    const ninth = await join(openDoor(), 'Ninth');
+    const door = openDoor();
+    for (const { session } of guests)
+      expect(door.guestOf(session)).toBeDefined();
+    expect(door.guestOf(ninth.session)).toBeUndefined();
+    await expect(door.admit('Extra')).resolves.toBeNull();
+    const clock = jest
+      .spyOn(Date, 'now')
+      .mockReturnValue(Date.now() + 60 * 86400000);
+    try {
+      expect(door.guestOf(guests[0].session)).toBeUndefined();
+      expect(door.returning(guests[0].session)).toBeUndefined();
+      await expect(door.admit('Later')).resolves.not.toBeNull();
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it('is somebody new without the old session, or with one of another game', async () => {

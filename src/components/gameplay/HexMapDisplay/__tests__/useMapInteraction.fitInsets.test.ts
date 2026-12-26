@@ -1,5 +1,12 @@
+import { createTabletopProjection } from '../tabletopProjection';
+import {
+  buildMapViewBox,
+  fitBoardCamera,
+  cameraHexCenter,
+} from '../useMapInteraction.camera';
 import {
   insetFitViewport,
+  measureFitFrame,
   measureFitInsets,
   measureLabelInsets,
 } from '../useMapInteraction.fitInsets';
@@ -113,5 +120,186 @@ it('clears the finished roster and each notice, leaving the transparent gap for 
   expect(measureLabelInsets(map, viewport, [])).toEqual(boxes.slice(0, 2));
   battle.dataset.finished = 'true';
   expect(measureLabelInsets(map, viewport, [])).toEqual(boxes);
+  expect(measureFitInsets(map, viewport)).toEqual([]);
+});
+
+it('fits the upper unit below the measured result on a phone shortened by Close Now', () => {
+  const battle = document.createElement('div');
+  battle.dataset.battleRoot = '';
+  battle.dataset.finished = 'true';
+  battle.innerHTML = `
+    <div id="map">
+      <div data-map-fit-inset></div>
+      <div data-map-fit-inset></div>
+      <div data-map-label-inset="group">
+        <aside data-battle-result></aside>
+        <aside id="news"></aside>
+      </div>
+    </div>`;
+  const root = battle.querySelector('#map')!;
+  const viewport = { left: 0, top: 69, width: 390, height: 775 };
+  const boxes = [
+    { left: 115, top: 77, width: 160, height: 44 },
+    { left: 8, top: 748, width: 140, height: 44 },
+    { left: 106, top: 127, width: 178, height: 120 },
+    { left: 95, top: 260, width: 200, height: 35 },
+  ];
+  root.querySelectorAll('[data-map-fit-inset],aside').forEach((el, i) => {
+    el.getBoundingClientRect = () => boxes[i] as DOMRect;
+  });
+  const controls = measureFitInsets(root, viewport);
+  const layers = {
+    projectionMode: 'tabletop',
+    isometricRotationStep: 0,
+    tabletop: createTabletopProjection([], new Map(), 0),
+  } as const;
+  const viewBox = buildMapViewBox(5);
+  const units = [
+    { q: 0, r: -4 },
+    { q: 0, r: 4 },
+  ];
+  const { target, rotation } = fitBoardCamera(
+    { hexes: units, viewBox, layers, viewport, insets: controls },
+    'adaptive',
+  )!;
+  const scale = Math.min(
+    viewport.width / viewBox.width,
+    viewport.height / viewBox.height,
+  );
+  const upper = cameraHexCenter(units[0], {
+    ...layers,
+    isometricRotationStep: rotation,
+  });
+  const y =
+    viewport.top +
+    viewport.height / 2 +
+    (upper.y * target.zoom + target.pan.y) * scale;
+  // Clear the top of the miniature, not only its centre.
+  expect(y - 30).toBeGreaterThan(boxes[2].top + boxes[2].height);
+  expect(controls).toHaveLength(3);
+  expect(controls[2]).toEqual({ x: 106, y: 58, width: 178, height: 120 });
+  boxes[2].height = 68;
+  expect(measureFitInsets(root, viewport)[2].height).toBe(68);
+  const landscape = { ...viewport, width: 400, height: 320 };
+  expect(measureFitInsets(root, landscape)).toEqual(controls.slice(0, 2));
+  battle.dataset.panel = 'details';
+  expect(measureFitInsets(root, { ...viewport, height: 555 })[2]).toEqual({
+    x: 106,
+    y: 58,
+    width: 178,
+    height: 68,
+  });
+  battle.dataset.panel = 'roster';
+  expect(measureFitInsets(root, viewport)).toEqual(controls.slice(0, 2));
+});
+
+it('reserves a finished phone Details sheet only where it covers the field', () => {
+  const battle = document.createElement('div');
+  battle.dataset.battleRoot = '';
+  battle.dataset.panel = 'details';
+  battle.innerHTML =
+    '<div id="map"><aside data-battle-result></aside></div><section data-battle-panel="details"><div data-viewer-role="guest-player"></div></section>';
+  const map = battle.querySelector('#map')!;
+  const result = map.querySelector('aside')!;
+  const panel = battle.querySelector('section')!;
+  result.getBoundingClientRect = () => new DOMRect(115, 78, 180, 92);
+  panel.getBoundingClientRect = () => new DOMRect(18, 643, 336, 159);
+  const portrait = { left: 10, top: 20, width: 390, height: 844 };
+  expect(measureFitInsets(map, portrait)).toEqual([]);
+  battle.dataset.finished = 'true';
+  const card = { x: 105, y: 58, width: 180, height: 92 };
+  expect(measureFitInsets(map, portrait)).toEqual([
+    card,
+    { x: 8, y: 623, width: 336, height: 159 },
+  ]);
+  expect(measureFitInsets(map, { ...portrait, height: 615 })).toEqual([card]);
+  battle.dataset.battleRoot = 'compact';
+  expect(measureFitInsets(map, { ...portrait, width: 900 })).toEqual([
+    card,
+    { x: 8, y: 623, width: 336, height: 159 },
+  ]);
+  const strip = panel.querySelector('div')!;
+  strip.dataset.viewerRole = 'spectator';
+  expect(measureFitFrame(map, portrait)).toEqual({
+    insets: [card],
+    refitDetails: false,
+  });
+  // A dock shortens the map and moves the rotation buttons up. Refresh
+  // the controls in that smaller viewport without subtracting the dock twice.
+  strip.dataset.viewerRole = 'host-gm';
+  expect(measureFitFrame(map, { ...portrait, height: 615 })).toEqual({
+    insets: [card],
+    refitDetails: true,
+  });
+  strip.dataset.viewerRole = 'guest-player';
+  battle.dataset.panel = 'menu';
+  expect(measureFitInsets(map, portrait)).toEqual([]);
+});
+
+it.each([
+  [390, 598],
+  [390, 599],
+  [480, 775],
+  [540, 775],
+])('fits a floating host sheet inside a %i × %i field', (width, height) => {
+  const battle = document.createElement('div');
+  battle.dataset.battleRoot = 'compact';
+  battle.dataset.finished = 'true';
+  battle.dataset.panel = 'details';
+  battle.innerHTML =
+    '<div id="map"></div><section data-battle-panel="details"><div data-viewer-role="host-gm"></div></section>';
+  const map = battle.querySelector('#map')!;
+  const panel = battle.querySelector('section')!;
+  const viewport = { left: 0, top: 69, width, height };
+  const y = height - 104 - 235.6875;
+  panel.getBoundingClientRect = () =>
+    new DOMRect(8, viewport.top + y, 336, 235.6875);
+  expect(measureFitFrame(map, viewport)).toEqual({
+    insets: [{ x: 8, y, width: 336, height: 235.6875 }],
+    refitDetails: true,
+  });
+});
+
+it('remeasures a finished phone rotated with Details still open', () => {
+  const battle = document.createElement('div');
+  battle.dataset.battleRoot = 'compact';
+  battle.dataset.finished = 'true';
+  battle.dataset.panel = 'details';
+  battle.innerHTML =
+    '<div id="map"><aside data-battle-result></aside></div><section data-battle-panel="details"><div data-viewer-role="guest-player"></div></section>';
+  const map = battle.querySelector('#map')!;
+  map.querySelector('aside')!.getBoundingClientRect = () =>
+    new DOMRect(338, 58, 169, 120);
+  battle.querySelector('section')!.getBoundingClientRect = () =>
+    new DOMRect(60, 95, 262, 233);
+  const viewport = { left: 0, top: 0, width: 844, height: 390 };
+  expect(measureFitFrame(map, viewport)).toEqual({
+    insets: [
+      { x: 338, y: 58, width: 169, height: 120 },
+      { x: 60, y: 95, width: 262, height: 233 },
+    ],
+    refitDetails: true,
+  });
+});
+
+it('fits floating desktop Match Details for both players, leaving spectator framing alone', () => {
+  const battle = document.createElement('div');
+  battle.dataset.battleRoot = 'desktop';
+  battle.dataset.finished = 'true';
+  battle.dataset.panel = 'details';
+  battle.innerHTML =
+    '<div id="map"><aside data-battle-result></aside></div><section data-battle-panel="details"><div data-viewer-role="guest-player"></div></section>';
+  const map = battle.querySelector('#map')!;
+  const panel = battle.querySelector('section')!;
+  const role = panel.querySelector('div')!;
+  const viewport = { left: 0, top: 0, width: 1440, height: 900 };
+  panel.getBoundingClientRect = () => new DOMRect(8, 670, 336, 168);
+  for (const viewer of ['guest-player', 'host-gm']) {
+    role.dataset.viewerRole = viewer;
+    expect(measureFitInsets(map, viewport)).toEqual([
+      { x: 8, y: 670, width: 336, height: 168 },
+    ]);
+  }
+  role.dataset.viewerRole = 'spectator';
   expect(measureFitInsets(map, viewport)).toEqual([]);
 });

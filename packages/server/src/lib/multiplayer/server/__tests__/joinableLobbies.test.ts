@@ -192,6 +192,27 @@ describe('getSpectatableMatches', () => {
     ]);
   });
 
+  it('offers the saved home connection to its host alone', async () => {
+    const store = new InMemoryMatchStore({ quiet: true });
+    const seats = occupySeat(defaultSeats('1v1'), 'bravo-1', GUEST);
+    for (const matchId of ['remembered', 'local'])
+      await store.createMatch(
+        makeMeta({ matchId, status: 'active', layout: '1v1', seats }),
+      );
+    const offered = async (playerId: string) =>
+      (
+        await getSpectatableMatches(store, {
+          playerId,
+          isAttended: () => false,
+          homeMatchId: 'remembered',
+        })
+      )
+        .filter((m) => m.resumeHome)
+        .map((m) => m.matchId);
+    expect(await offered(HOST.playerId)).toEqual(['remembered']);
+    expect(await offered(GUEST.playerId)).toEqual([]);
+  });
+
   it('returns only active matches', async () => {
     const store = new InMemoryMatchStore({ quiet: true });
     const seats = occupySeat(defaultSeats('1v1'), 'alpha-1', HOST);

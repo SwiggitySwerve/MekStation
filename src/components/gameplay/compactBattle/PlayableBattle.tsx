@@ -249,7 +249,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
     >
       <div
         className={styles.battle}
-        data-battle-root
+        data-battle-root={compact ? 'compact' : 'desktop'}
         data-finished={finished || undefined}
         data-testid={compact ? 'compact-battle' : 'desktop-battle'}
         data-focus-unit={focusedId ?? undefined}
