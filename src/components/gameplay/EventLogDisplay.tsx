@@ -131,7 +131,9 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
     const history = (
       wentBackTo ? withRewindRow(played, events, wentBackTo) : played
     ).toReversed();
-    return floating ? history.map(drawerRow) : history;
+    return floating
+      ? history.map((row) => drawerRow(row, events[row.index]))
+      : history;
   }, [events, actorLookup, isCollapsed, wentBackTo, floating]);
 
   const ids = useMemo(() => rows.map((row) => row.id), [rows]);

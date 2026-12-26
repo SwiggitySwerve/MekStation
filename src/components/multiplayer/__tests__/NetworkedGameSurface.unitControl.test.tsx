@@ -486,7 +486,7 @@ describe('two players on one side of a hosted match', () => {
         within(roster).getByText(name, { selector: 'strong' }),
       ).toBeVisible();
       expect(within(roster).getByText('Enemy')).toBeVisible();
-      expect(roster).toHaveAccessibleName(`Enemy ${name}, team roster`);
+      expect(roster).toHaveAccessibleName(`Viewing Enemy ${name}, team roster`);
       expect(roster).toHaveAccessibleDescription('You · ' + own);
       expect(within(roster).getByText('You · ' + own)).toBeVisible();
     },
@@ -495,9 +495,9 @@ describe('two players on one side of a hosted match', () => {
   it('drops the enemy label when the camera returns to an ally on the enemy turn', () => {
     show('pid_dana', lockMovement(battle, 'player-1'));
     const roster = screen.getByTestId('compact-focus');
-    expect(roster).toHaveAccessibleName('Enemy Marauder, team roster');
+    expect(roster).toHaveAccessibleName('Viewing Enemy Marauder, team roster');
     fireEvent.click(screen.getByRole('button', { name: 'Next ally' }));
-    expect(roster).toHaveAccessibleName('Atlas, team roster');
+    expect(roster).toHaveAccessibleName('Viewing Atlas, team roster');
     expect(roster).not.toHaveTextContent('Enemy');
     expect(roster).toHaveAccessibleDescription('You · Alpha');
     expect(onSendGameIntent).not.toHaveBeenCalled();
@@ -599,7 +599,7 @@ describe('two players on one side of a hosted match', () => {
   it('marks Eject as a loss and asks before sending the order', () => {
     show('pid_dana');
     openDetails();
-    const eject = screen.getByRole('button', { name: 'Eject' });
+    const eject = screen.getByRole('button', { name: 'Eject Atlas' });
     expect(eject).toHaveClass(buttonClasses('danger'));
     fireEvent.click(eject);
     expect(screen.getByTestId('eject-button-cancel')).toHaveFocus();
@@ -1214,6 +1214,9 @@ describe('two players on one side of a hosted match', () => {
           'Are you there? Respond within 30 seconds or you’ll be marked as away.',
         ),
       ).toBeVisible();
+      expect(
+        screen.getByText(/Are you there\? Respond within/).textContent,
+      ).toContain('30\u00a0seconds');
       const here = screen.getByRole('button', { name: 'I Am Here' });
       expect(here).toBeVisible();
       if (paused) {

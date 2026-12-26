@@ -16,6 +16,11 @@ import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 import { compactMovementChip } from '../HexMapDisplay/HexCell.compactMovementChip';
 import { projectMapPoint } from '../HexMapDisplay/projection';
 import { hexToPixel } from '../HexMapDisplay/renderHelpers';
+import {
+  ARROW_OUTLINE_WIDTH,
+  movementArrowScale,
+  type IMovementTrace,
+} from './movementTraceModel';
 
 type Point = { readonly x: number; readonly y: number };
 interface IBox {
@@ -34,6 +39,7 @@ export interface IMovementBandMark {
 }
 
 export interface IMarkView {
+  readonly traces?: readonly Pick<IMovementTrace, 'path'>[];
   readonly center: (hex: IHexCoordinate) => Point;
   /** Absent on the flat board, where world and screen axes agree. */
   readonly rotationStep?: MapIsometricRotationStep;
@@ -191,22 +197,53 @@ export function placeThresholdMarks(
     }
   }
 
+  // Reserve each visible leg, including its outline, before choosing which
+  // side of a threshold to label. These traces are already viewer-filtered.
+  const radius = (ARROW_OUTLINE_WIDTH * movementArrowScale(view.scale)) / 2;
+  const routes: IBox[] = [];
+  for (const { path } of view.traces ?? []) {
+    for (let i = 1; i < path.length; i++) {
+      const a = upright(view.center(path[i - 1]));
+      const b = upright(view.center(path[i]));
+      routes.push({
+        x0: Math.min(a.x, b.x) - radius,
+        y0: Math.min(a.y, b.y) - radius,
+        x1: Math.max(a.x, b.x) + radius,
+        y1: Math.max(a.y, b.y) + radius,
+      });
+    }
+  }
+  const gap = 2 / view.scale;
   const placed: IBox[] = [];
   const marks: IMovementBandMark[] = [];
   for (const evasion of [...candidates.keys()].sort((a, b) => a - b)) {
     let best: IMovementBandMark | null = null;
     let bestBox: IBox | null = null;
     let bestCover = Number.POSITIVE_INFINITY;
+    let bestCrowding = Number.POSITIVE_INFINITY;
     for (const candidate of candidates.get(evasion)!) {
       const box = boxAt(candidate.at, evasion);
+      const padded = {
+        x0: box.x0 - gap,
+        x1: box.x1 + gap,
+        y0: box.y0 - gap,
+        y1: box.y1 + gap,
+      };
       let cover = 0;
       for (const other of chips) cover += overlap(box, other);
       for (const other of placed) cover += overlap(box, other);
-      if (cover < bestCover) {
+      if (cover > bestCover) continue;
+      // Prefer breathing room, but never trade a clear cost for a wider gap.
+      let crowding = 0;
+      for (const other of chips) crowding += overlap(padded, other);
+      for (const other of placed) crowding += overlap(padded, other);
+      for (const other of routes) crowding += overlap(padded, other);
+      if (cover < bestCover || crowding < bestCrowding) {
         best = candidate;
         bestBox = box;
         bestCover = cover;
-        if (cover === 0) break;
+        bestCrowding = crowding;
+        if (cover === 0 && crowding === 0) break;
       }
     }
     marks.push(best!);

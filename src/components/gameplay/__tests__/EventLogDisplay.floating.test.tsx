@@ -9,7 +9,10 @@ import React, { useState } from 'react';
 
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
 import { GameSide } from '@/types/gameplay';
-import { createGameStartedEvent } from '@/utils/gameplay/gameEvents';
+import {
+  createGameStartedEvent,
+  createInitiativeOrderSetEvent,
+} from '@/utils/gameplay/gameEvents';
 
 import { ACTORS, makeLog } from './EventLogDisplay.windowing.test-helpers';
 
@@ -73,6 +76,12 @@ describe('showing a row on the map', () => {
   });
 });
 
+function visibleText(row: HTMLElement) {
+  const copy = row.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll('.sr-only').forEach((node) => node.remove());
+  return copy.textContent?.replace(/\s+/g, ' ').trim();
+}
+
 describe('EventLogDisplay floating drawer', () => {
   it('shows an icon-only trigger whose count lives only in its title', () => {
     renderFloating(12);
@@ -134,15 +143,40 @@ describe('EventLogDisplay floating drawer', () => {
       expect.stringContaining('Opponent wins'),
     );
     expect(entries[1]).not.toHaveTextContent(/wins|first/);
-    const rows = entries.map((row) => {
-      const copy = row.cloneNode(true) as HTMLElement;
-      copy.querySelectorAll('.sr-only').forEach((node) => node.remove());
-      return copy.textContent?.replace(/\s+/g, ' ').trim();
-    });
-    expect(rows).toEqual([
-      'ATL-7K Movement 2 MP',
+    expect(entries.map(visibleText)).toEqual([
+      'ATL-7K spent 2 movement points',
       'Initiative Player 9 + 1 = 10 vs Opponent 4',
     ]);
+  });
+
+  it('names the recorded winner and first mover beside their icons, even when visible dice suggest otherwise', () => {
+    const [roll] = makeLog(1);
+    const order = createInitiativeOrderSetEvent(
+      roll.gameId,
+      2,
+      1,
+      GameSide.Opponent,
+      GameSide.Player,
+    );
+    renderFloating(0, {
+      events: [
+        { ...roll, payload: { ...roll.payload, winner: GameSide.Opponent } },
+        order,
+      ],
+    });
+    fireEvent.click(trigger());
+    const row = screen.getByTestId('event-row');
+    expect(visibleText(row)).toBe(
+      'Initiative Player 9 vs Opponent 4 Opponent wins · Player goes first',
+    );
+    expect(row).toHaveAttribute('data-initiative-order');
+    expect(row.querySelector('[data-icon-name="first"]')).toBeInTheDocument();
+    expect(row.querySelector('[data-icon-name="trophy"]')).toBeInTheDocument();
+    fireEvent.change(search(), { target: { value: 'goes first' } });
+    expect(screen.getByTestId('event-log-search-count')).toHaveTextContent(
+      '1 of 1',
+    );
+    expect(visibleText(row)).toContain('Player goes first');
   });
 
   it('distinguishes grouped entries from the source event count', () => {

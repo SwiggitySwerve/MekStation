@@ -595,16 +595,25 @@
   font-weight: 720;
   flex: none;
 }
-.row .watching {
-  flex: none;
-  min-height: 44px;
-  border: 1px solid var(--hud-edge);
-  border-radius: 22px;
-  background: var(--tactical-surface);
+.heading:has(.watching) {
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
 }
-.row .watching > * {
+.controls .heading .watching {
+  min-height: 0;
   border: 0;
-  background: none;
+  box-shadow: none;
+  border-radius: 4px;
+  background: var(--tactical-surface);
+  padding: 2px 8px;
+  pointer-events: none;
+}
+.controls .unitFocus .viewing {
+  display: block;
+  font-size: 12px;
+  line-height: 1.15;
+  color: var(--tactical-allied);
 }
 .row .orders[aria-expanded='true'] {
   color: var(--tactical-text-strong);
@@ -775,6 +784,11 @@ section.panel[data-battle-panel='orders'] {
     right: var(--panel-right);
     margin-inline: auto;
   }
+}
+.battle
+  > .panel[data-battle-panel='details']:has(
+    [data-testid='networked-surface-side']
+  ) {
   @container battle (width < 480px) and (height >= 600px) {
     position: relative;
     flex: none;
@@ -838,26 +852,29 @@ section.panel[data-battle-panel='orders'] {
   scrollbar-width: thin;
   scroll-padding: 6px;
 }
-/* A long invitation can leave only the edge of the GM actions visible.
-   Point down until the last row is in view, without taking map space. */
+/* The scrolling body reports overflow. Its positioned panel anchors the
+   cue in the fixed header, clear of the last row of controls. */
 @container battle (width < 480px) {
   .panel[data-battle-panel='details']
     > .body:has([data-testid='home-door-control'] details[open]) {
     container: invitation / scroll-state;
+    padding-bottom: 4px;
+  }
+}
+@container invitation scroll-state(scrollable: top) or scroll-state(scrollable: bottom) {
+  .body::after {
+    content: 'More above ↑';
+    position: absolute;
+    top: 0;
+    right: 52px;
+    line-height: 44px;
+    color: var(--tactical-text-secondary);
+    pointer-events: none;
   }
 }
 @container invitation scroll-state(scrollable: bottom) {
   .body::after {
-    content: '';
-    display: block;
-    position: sticky;
-    bottom: 10px;
-    margin: -10px auto 0;
-    width: 18px;
-    height: 10px;
-    background: var(--tactical-text-strong);
-    clip-path: polygon(0 20%, 10% 0, 50% 70%, 90% 0, 100% 20%, 50% 100%);
-    pointer-events: none;
+    content: 'More below ↓';
   }
 }
 .orderBody [data-testid='tactical-action-dock'] {

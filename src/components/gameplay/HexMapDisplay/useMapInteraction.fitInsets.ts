@@ -126,10 +126,10 @@ export function measureFitInsets(
   if (!root) return [];
   // A finished portrait board can lose height above the map to the home
   // network notice. Reserve the painted result, including Watch Replay.
-  // Open sheets and short landscape boards place the result separately.
+  // Phone Match Details docks below the field. Other sheets place the result separately.
   const selector =
     (viewport.height ?? 0) > (viewport.width ?? 0)
-      ? `${FIT_INSET_SELECTOR}, [data-battle-root][data-finished]:not([data-panel]) [data-battle-result]`
+      ? `${FIT_INSET_SELECTOR}, [data-battle-root][data-finished]:is(:not([data-panel]), [data-panel="details"]) [data-battle-result]`
       : FIT_INSET_SELECTOR;
   return Array.from(root.querySelectorAll(selector))
     .flatMap((el) => insetElements(el, 'fit'))

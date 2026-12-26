@@ -12,11 +12,13 @@ import { movementCostBreakdownParts } from './HexCell.movementOptionSummaries';
 import {
   formatMovementModeTitle,
   formatMovementReachBadgeLabel,
+  useCompactMovementChip,
 } from './HexCell.movementReachBadge';
 import {
   movementProjectionSourceMetadata,
   tacticalProjectionDataAttributes,
 } from './HexMapDisplay.tacticalProjectionAttributes';
+import { useCompactTabletop } from './TabletopContext';
 
 function formatPathPreviewTitle(
   movementInfo: IMovementRangeHex | undefined,
@@ -46,20 +48,28 @@ export function MovementHoverCostBadge({
 }: MovementProjectionBadgeProps & {
   readonly hoverMpCost?: number;
 }): React.ReactElement | null {
-  if (hoverMpCost === undefined) return null;
-
-  const activeMovementInfo = movementInfo
-    ? {
-        ...movementInfo,
-        movementModeOptions: undefined,
-        mpCost: hoverMpCost,
-      }
-    : undefined;
-  const label = activeMovementInfo
-    ? formatMovementReachBadgeLabel(activeMovementInfo)
-    : `${hoverMpCost}MP`;
+  const compact = useCompactTabletop();
+  const activeMovementInfo =
+    movementInfo && hoverMpCost !== undefined
+      ? {
+          ...movementInfo,
+          movementModeOptions: undefined,
+          mpCost: hoverMpCost,
+        }
+      : undefined;
+  const chip = useCompactMovementChip(
+    compact ? activeMovementInfo : undefined,
+    x,
+    y,
+  );
+  if (hoverMpCost === undefined || (compact && !chip)) return null;
+  const label = chip
+    ? chip.label
+    : activeMovementInfo
+      ? formatMovementReachBadgeLabel(activeMovementInfo)
+      : `${hoverMpCost}MP`;
   const title = formatPathPreviewTitle(movementInfo, hoverMpCost);
-  const width = Math.max(34, label.length * 5.6 + 10);
+  const width = chip?.rect.width ?? Math.max(34, label.length * 5.6 + 10);
   const source = movementProjectionSourceMetadata(sourceReferences);
 
   return (
@@ -83,17 +93,18 @@ export function MovementHoverCostBadge({
       }}
       rect={{
         x: x - width / 2,
-        y: y + 6,
+        y: chip?.rect.y ?? y + 6,
         width,
-        height: 12,
+        height: chip?.rect.height ?? 12,
         rx: 3,
-        fill: '#1e293b',
+        fill: chip ? '#102034' : '#1e293b',
+        stroke: chip ? '#a5f3fc' : undefined,
         opacity: 0.9,
       }}
       text={{
         x,
-        y: y + 15,
-        fontSize: 8,
+        y: chip?.textY ?? y + 15,
+        fontSize: chip?.fontSize ?? 8,
         fontWeight: 'bold',
         fill: '#f8fafc',
       }}

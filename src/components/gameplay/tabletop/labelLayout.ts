@@ -34,6 +34,8 @@
  * drawn over a neighbour's plate.
  */
 
+import type { IUnitToken } from '@/types/gameplay';
+
 import {
   candidatesFor,
   preferredNamedPlacement,
@@ -93,6 +95,25 @@ export {
   type ILabelRect,
   type LabelTextMeasure,
 } from './labelTypes';
+
+/** True when this token's tag carries the chosen-target marker. */
+export function isChosenTarget(token: IUnitToken, id: string | null): boolean {
+  return id !== null && token.unitId === id && !token.isDestroyed;
+}
+
+/** Lower places first: selected, active, primary then secondary target. */
+export function tabletopLabelPriority(
+  token: IUnitToken,
+  focus?: string | null,
+): number {
+  if (focus === token.unitId) return -1;
+  if (token.isSelected) return 0;
+  if (token.isDestroyed) return 5;
+  if (token.isActiveUnit) return 1;
+  if (token.isActiveTarget) return 2;
+  if (token.isSecondaryTarget) return 3;
+  return 4;
+}
 
 /**
  * Place every item's tag. Returned in paint order: lowest priority first so
@@ -235,6 +256,7 @@ export function layoutTabletopScene(
         place,
         (!!item.protectCosts || (!!item.focused && !!item.interactive)) &&
           viewport !== null,
+        metrics.nearbyNames,
       );
     }
     for (const candidate of placement ? [] : candidates) {

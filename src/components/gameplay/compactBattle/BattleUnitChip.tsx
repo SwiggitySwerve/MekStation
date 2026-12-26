@@ -58,6 +58,8 @@ export function BattleUnitChip({
       ? `${visibleName}, ${name}`
       : (name ?? visibleName);
   const sideId = React.useId();
+  const viewing =
+    known && surface?.serverMode === 'hosted' && known !== view.selectedUnitId;
   // Camera focus only. Cycling never selects another actor in the command store.
   const cycle = useUnitCycle(allies, known, surface?.focusUnit);
   return (
@@ -87,9 +89,10 @@ export function BattleUnitChip({
         data-camera-focused={!!known && surface?.focusedId === known}
         title={panel === 'team' ? 'Close team roster' : 'Open team roster'}
         aria-describedby={ownSide ? sideId : undefined}
-        aria-label={`${enemy ? 'Enemy ' : ''}${rosterName}, team roster`}
+        aria-label={`${viewing ? 'Viewing ' : ''}${enemy ? 'Enemy ' : ''}${rosterName}, team roster`}
       >
         <span>
+          {viewing && <small className={styles.viewing}>Viewing</small>}
           <span className={enemy ? 'flex items-baseline gap-1' : undefined}>
             {enemy && (
               <span className="shrink-0 text-xs leading-none">Enemy</span>
