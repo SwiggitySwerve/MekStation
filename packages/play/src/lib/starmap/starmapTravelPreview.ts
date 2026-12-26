@@ -6,7 +6,10 @@ import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
-import { transportShareTo } from '@/lib/campaign/contracts/employerSupport';
+import {
+  isRealJourneyTo,
+  transportShareTo,
+} from '@/lib/campaign/contracts/employerSupport';
 import {
   contractProcessor,
   createDailyCostsProcessor,
@@ -29,6 +32,7 @@ import type {
   IStarmapTravelPreview,
 } from './starmapTravelTypes';
 
+import { realJourneyPrice } from './journeyPrice';
 import { starMap } from './starMap';
 import {
   buildStarmapRouteLegs,
@@ -147,14 +151,20 @@ export function buildStarmapTravelPreview(
   // employer share applies (MekHQ e7adc2c CampaignOption.java:805). Unset
   // means it pays.
   const pays = campaign.options.payForTransport !== false;
-  const employerShare = pays
-    ? transportShareTo(campaign, destinationSystem.id)
-    : 0;
-  const travelFees = pays
-    ? calculateTravelFee(distanceLy, jumpCount, rules)
-        .multiply(1 - employerShare)
-        .rounded()
-    : Money.ZERO;
+  // A real journey is paid in full: its employer pays at signing instead.
+  const real = isRealJourneyTo(campaign, destinationSystem.id);
+  const employerShare =
+    pays && !real ? transportShareTo(campaign, destinationSystem.id) : 0;
+  const travelFees = !pays
+    ? Money.ZERO
+    : real
+      ? realJourneyPrice(campaign, stores.roster.getState(), {
+          jumps: jumpCount,
+          days: elapsedDays,
+        })
+      : calculateTravelFee(distanceLy, jumpCount, rules)
+          .multiply(1 - employerShare)
+          .rounded();
   const projectionBlockedReasons: string[] = [];
   // Priced like any journey: one already made is finished from this preview.
   if (closedReason) {
@@ -235,6 +245,7 @@ export function buildStarmapTravelPreview(
     commandCircuit,
     dailyCosts,
     projectedFunds: projection.campaign.finances.balance,
+    lowestFunds: projection.lowestFunds,
     deadlineWarnings,
     contractsLeft: contractsLeft(campaign, currentSystemId),
     progressSummary,

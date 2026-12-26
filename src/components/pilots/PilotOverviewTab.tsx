@@ -7,6 +7,8 @@ import { SPAList, type ISPAListEntry } from '@/components/spa';
 import { Card, CardSection, Notice, StatRow, StatList } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { derivePilotStats } from '@/lib/campaign/awards/derivePilotStats';
+import { PILOT_STATUS_WORDS } from '@/lib/campaign/personnel/statusRules';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { IPilot, PilotStatus, PilotType } from '@/types/pilot';
 
 import { CombatSkills } from './CombatSkills';
@@ -108,9 +110,9 @@ function SpecialAbilitiesCard({
 }
 
 const UNAVAILABLE_STATUS: Partial<Record<PilotStatus, string>> = {
-  [PilotStatus.MIA]: 'missing in action',
-  [PilotStatus.KIA]: 'killed in action',
-  [PilotStatus.Retired]: 'retired',
+  [PilotStatus.MIA]: PILOT_STATUS_WORDS[CampaignPilotStatus.MIA],
+  [PilotStatus.KIA]: PILOT_STATUS_WORDS[CampaignPilotStatus.KIA],
+  [PilotStatus.Retired]: PILOT_STATUS_WORDS[CampaignPilotStatus.Retired],
 };
 
 export function PilotOverviewTab({

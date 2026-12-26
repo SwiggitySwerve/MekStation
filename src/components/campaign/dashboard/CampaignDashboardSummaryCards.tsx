@@ -33,11 +33,11 @@ export function ForceCounts({
     count: number;
   }[] = [
     {
-      id: 'mech-count',
+      id: 'unit-count',
       page: 'forces',
       icon: 'mech',
-      word: snapshot.mechCount === 1 ? 'mech' : 'mechs',
-      count: snapshot.mechCount,
+      word: snapshot.unitCount === 1 ? 'unit' : 'units',
+      count: snapshot.unitCount,
     },
     {
       id: 'pilot-count',

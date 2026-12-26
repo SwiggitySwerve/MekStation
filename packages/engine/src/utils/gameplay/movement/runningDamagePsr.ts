@@ -20,6 +20,7 @@ import {
 } from '@/utils/unit/mekUnitTypeTokens';
 
 import { isHeavyDutyGyro } from '../gyroRules';
+import { isLegLost } from '../legDamage';
 import { legLocations } from '../legLocations';
 import {
   isExplicitQuadVeeVehicleMode,
@@ -37,6 +38,7 @@ export interface IRunningDamageMover extends ITerrainPsrMover {
   readonly componentDamage?: IComponentDamageState;
   readonly gyroType?: string;
   readonly destroyedLocations?: readonly string[];
+  readonly coreBreachedLeg?: true;
   readonly isQuad?: boolean;
 }
 
@@ -134,8 +136,7 @@ export function hasHipCrit(
       damage?.actuatorsByLocation?.[location]?.[ActuatorType.HIP] === true,
   );
   if (hipLegs.length > 0) {
-    const destroyed = new Set(unit.destroyedLocations ?? []);
-    return hipLegs.some((location) => !destroyed.has(location));
+    return hipLegs.some((location) => !isLegLost(unit, location));
   }
   return damage?.actuators?.[ActuatorType.HIP] === true;
 }

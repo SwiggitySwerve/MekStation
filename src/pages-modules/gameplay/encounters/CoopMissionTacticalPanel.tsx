@@ -250,6 +250,7 @@ function CoopMissionTacticalSession({
       {rules && rules.kind !== 'unreadable' && (
         <BattleRulesSummary
           title="Rules Used in This Battle"
+          chosen={rules.kind === 'recorded' ? rules.chosen : undefined}
           rules={rules.kind === 'recorded' ? rules.rules : undefined}
         />
       )}
@@ -277,7 +278,7 @@ function CoopMissionTacticalSession({
                   toSide,
                 })
         }
-        // The surface offers it to a host who watches a hidden battle.
+        // The surface offers it to a host who only watches.
         rewindPoints={rewindPoints}
         onPreviewRewind={localSide ? undefined : onPreviewRewind}
         onConfirmRewind={localSide ? undefined : onConfirmRewind}

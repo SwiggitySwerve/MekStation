@@ -46,6 +46,9 @@ export function getCampaignTypeDefaults(
   }
 }
 
+/** In how many contract battles of a hundred a new campaign meets fighters. */
+export const NEW_CAMPAIGN_AIR_SUPPORT = 10;
+
 /** The options a new campaign starts with. */
 export function applyPreset(
   preset: CampaignPreset,
@@ -63,6 +66,8 @@ export function applyPreset(
     useAtBScenarios: true,
     // The same for units that arrive later.
     reinforcementsArriveLater: true,
+    // The same for enemy fighters, which no older save had.
+    enemyAirSupport: NEW_CAMPAIGN_AIR_SUPPORT,
     // The same for maintenance and the unit market, which older saves never had.
     checkMaintenance: true,
     unitMarketMethod: 'atb_monthly',

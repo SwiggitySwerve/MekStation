@@ -66,7 +66,11 @@ export function EncounterBattleRules({
   review,
   error,
   refresh,
-}: IBattleRulesStatus): React.JSX.Element {
+  chosen,
+}: IBattleRulesStatus & {
+  /** The encounter's own rules, as they are set now. */
+  readonly chosen: readonly string[];
+}): React.JSX.Element {
   if (error)
     return (
       <Notice
@@ -85,6 +89,7 @@ export function EncounterBattleRules({
     <div className="mb-6">
       <BattleRulesSummary
         heading="h2"
+        chosen={chosen}
         rules={
           review
             ? reviewHouseRules(review.selection).recorded

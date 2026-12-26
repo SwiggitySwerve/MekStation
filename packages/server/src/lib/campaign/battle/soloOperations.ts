@@ -18,6 +18,7 @@ import { betweenSoloMissions } from '@/lib/campaign/authority/soloRoster';
 import { describeSoloOffer } from '@/lib/campaign/battle/soloOffers';
 import { selectSoloUnitReadiness } from '@/lib/campaign/battle/soloUnitReadiness';
 import { contractPlanet } from '@/lib/campaign/contracts/contractPlanet';
+import { bringsAirSupport } from '@/lib/campaign/encounter/enemyAirSupport';
 import { soloPersonnelMarket } from '@/lib/campaign/markets/soloPersonnelMarket';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
@@ -37,6 +38,7 @@ import {
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { isContract } from '@/types/campaign/Mission';
 import { GameStatus } from '@/types/gameplay';
+import { ENEMY_AIR_SUPPORT } from '@/utils/gameplay/aerospace/airSupportId';
 
 import { soloDatabase } from '../authority/soloAuthority';
 import { soloCrewRoster, soloSeats } from '../authority/soloCrewTrade';
@@ -91,7 +93,10 @@ function operationStatus(
       kind: 'review',
       request: { ...request, launchId },
       settings: stage.settings,
-      offer: describeSoloOffer(contract),
+      offer: {
+        ...describeSoloOffer(contract),
+        airSupport: plan.encounter.optionalRules.includes(ENEMY_AIR_SUPPORT),
+      },
       opponents: plan.staging.opponents,
       ...(edited && { edited }),
     };
@@ -229,6 +234,7 @@ export function soloOperationDesk(
             ? []
             : vaultSoloContracts(body).map((contract) => ({
                 ...describeSoloOffer(contract),
+                airSupport: bringsAirSupport(contract, body.options),
                 planet: contractPlanet(contract, new Date(body.currentDate))
                   .conditions,
               })),

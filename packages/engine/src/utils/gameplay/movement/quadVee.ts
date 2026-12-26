@@ -6,6 +6,7 @@
 import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
 
 import { isHeavyDutyGyro } from '../gyroRules';
+import { isLegLost } from '../legDamage';
 import { legLocations } from '../legLocations';
 import { withWalkMP } from './movementCapability';
 import {
@@ -24,7 +25,10 @@ type ChassisState = Pick<
 >;
 type DriveState = Pick<
   IUnitGameState,
-  'criticalSlotManifest' | 'destroyedLocations'
+  | 'componentDamage'
+  | 'coreBreachedLeg'
+  | 'criticalSlotManifest'
+  | 'destroyedLocations'
 >;
 
 /** Of the four-legged units only a QuadVee has a conversion mode. */
@@ -60,7 +64,7 @@ export function hasQuadVeeWheels(
 export function lostQuadVeeDrives(unit: DriveState): number {
   return legSlots(unit).filter(
     ({ leg, slots }) =>
-      unit.destroyedLocations?.includes(leg) ||
+      isLegLost(unit, leg) ||
       slots?.some(
         ({ slotIndex, destroyed }) => slotIndex === DRIVE_SLOT && destroyed,
       ),

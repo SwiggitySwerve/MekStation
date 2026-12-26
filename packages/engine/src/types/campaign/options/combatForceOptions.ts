@@ -15,6 +15,7 @@ import {
   HOTTER_FLAMERS,
   IMMOBILE_CHARGES,
   LARGE_IN_MELEE,
+  BREACHED_LEG,
   LEGLESS_IMMOBILE,
   LIGHTER_LEG_DAMAGE,
   NARC_HELPS_TO_HIT,
@@ -176,6 +177,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     description: LEGLESS_IMMOBILE.description,
     type: 'boolean',
     defaultValue: defaults.coreLeglessImmobile ?? false,
+  },
+  coreBreachedLeg: {
+    key: 'coreBreachedLeg',
+    group: OptionGroupId.Combat,
+    label: BREACHED_LEG.label,
+    description: BREACHED_LEG.description,
+    type: 'boolean',
+    defaultValue: defaults.coreBreachedLeg ?? false,
   },
   coreStrikeProne: {
     key: 'coreStrikeProne',

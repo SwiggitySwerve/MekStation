@@ -18,6 +18,7 @@ import {
 } from '@/types/gameplay';
 import { chainWhipInputFields } from '@/utils/gameplay/chainWhipHold';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
+import { lostLocations } from '@/utils/gameplay/legDamage';
 import { limbsOfOrder } from '@/utils/gameplay/physicalAttacks/bothArms';
 import { carriedWeaponLimb } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
@@ -312,7 +313,7 @@ export function buildPhysicalAttackForecastInput({
       buildOptionalTerrainContext(envArgs)?.attackerTerrainFeatures,
     ),
     optionalRules: session?.config.optionalRules,
-    attackerDestroyedLocations: selected.state.destroyedLocations,
+    attackerDestroyedLocations: lostLocations(selected.state),
     targetUnitType: targetUnit?.unitType,
     targetIsINarcPod: selectedTargetIsINarcPod,
     ...physicalAttackCircumstances(selected.state, targetState),

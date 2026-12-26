@@ -519,6 +519,21 @@ function NetworkedBattle({
     destination: selectedHex,
   });
 
+  const ownsUnit = useCallback(
+    (unitId: string) => {
+      const side = mirrorSession?.currentState.units[unitId]?.side;
+      if (!mirrorSession || side === undefined) return false;
+      return localSide !== null
+        ? side === localSide
+        : canLocalPeerControlSide(mirrorSession, playerId, side);
+    },
+    [localSide, mirrorSession, playerId],
+  );
+  const commandsUnit = useCallback(
+    (unitId: string) => !spectator && ownsUnit(unitId) && crew.commands(unitId),
+    [crew, ownsUnit, spectator],
+  );
+
   // Token-click selection: a token the local side owns becomes the
   // selected unit; an enemy token becomes the attack target. The gate
   // is the same `canLocalPeerControlSide` the single-player combat UI
@@ -526,13 +541,8 @@ function NetworkedBattle({
   const handleTokenClick = useCallback(
     (unitId: string) => {
       if (!mirrorSession) return;
-      const unitState = mirrorSession.currentState.units[unitId];
-      if (!unitState) return;
-      const ownsUnit =
-        localSide !== null
-          ? unitState.side === localSide
-          : canLocalPeerControlSide(mirrorSession, playerId, unitState.side);
-      if (ownsUnit) {
+      if (!mirrorSession.currentState.units[unitId]) return;
+      if (ownsUnit(unitId)) {
         // A teammate's unit is neither yours to order nor a target.
         if (!crew.commands(unitId)) return;
         setSelectedUnitId(unitId);
@@ -541,7 +551,7 @@ function NetworkedBattle({
         setTargetUnitId(unitId);
       }
     },
-    [crew, localSide, mirrorSession, playerId, setSelectedHex, setTargetUnitId],
+    [crew, mirrorSession, ownsUnit, setSelectedHex, setTargetUnitId],
   );
 
   const handleHexClick = useCallback(
@@ -761,13 +771,13 @@ function NetworkedBattle({
   );
   const playsAsHost =
     authorityProjection.viewerRole === 'host-gm' && !spectator;
-  // With hidden information a host who plays would read the other side's
-  // orders in the list of points, so only one who watches may go back. The
-  // server refuses the other one.
+  // A host who only watches may go back in every battle. With hidden
+  // information a host who plays would read the other side's orders in the
+  // list of points, so they may not. The server refuses them too.
   const canRewind =
-    receivedSession?.config.fogOfWar === true
-      ? runsBattle && !completed && rewind.ask !== undefined
-      : playsAsHost;
+    (runsBattle && !completed && rewind.ask !== undefined) ||
+    (playsAsHost && receivedSession?.config.fogOfWar !== true);
+  const correctionLabel = canRewind ? 'Correct or Rewind' : 'Correct a Value';
   const details = (
     <>
       {!roomHeader && (
@@ -779,8 +789,7 @@ function NetworkedBattle({
 
       {/* GM authority controls are gated by the PROJECTION's role, not by
             the raw player id - a spectator holding the host's id is still a
-            spectator, who may correct a value and, where sides hide things
-            from each other, take the battle back. */}
+            spectator, who may correct a value and take the battle back. */}
       {canRewind && (
         <NetworkedGmRewindControls rewind={rewind} paused={paused} />
       )}
@@ -842,7 +851,7 @@ function NetworkedBattle({
               !completed &&
               runsBattle && (
                 <>
-                  {revealPanel ? 'Reveal or Correct' : 'Correct a Value'}
+                  {revealPanel ? 'Reveal or Correct' : correctionLabel}
                   <small>Game Master</small>
                 </>
               )
@@ -932,6 +941,7 @@ function NetworkedBattle({
         <NetworkedBattleHistory
           session={mirrorSession}
           events={mirrorEvents}
+          commands={commandsUnit}
           wentBackTo={wentBackTo}
         />
       }

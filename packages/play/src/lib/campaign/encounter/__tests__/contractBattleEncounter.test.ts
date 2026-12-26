@@ -64,9 +64,9 @@ it.each([
     seed: 'c',
   };
   const units = selectBattleOpponents(request);
-  expect(bvOf(units) / (playerBV * 1.1)).toBeGreaterThan(0.85);
-  expect(bvOf(units) / (playerBV * 1.1)).toBeLessThan(1.15);
-  expect(units.length).toBeLessThanOrEqual(playerUnits * 1.5 + 2);
+  expect(bvOf(units) / (playerBV * 1.1)).toBeGreaterThan(0.95);
+  expect(bvOf(units) / (playerBV * 1.1)).toBeLessThan(1.05);
+  expect(units.length).toBeLessThanOrEqual(2 * playerUnits);
   expect(selectBattleOpponents(request)).toEqual(units);
 });
 
@@ -128,6 +128,22 @@ it.each([
   ['', 'Pirates'],
 ])('names the force of the enemy "%s"', (enemy, name) => {
   expect(enemyForceName(enemy)).toBe(name);
+});
+
+it('sends at most two units against one, however strong it is', () => {
+  const sizes = Array.from(
+    { length: 40 },
+    (_, game) =>
+      selectBattleOpponents({
+        battle: BATTLE,
+        equipment: undefined,
+        lances: undefined,
+        playerBV: 3000,
+        playerUnits: 1,
+        seed: `game-${game}`,
+      }).length,
+  );
+  expect(Math.max(...sizes)).toBe(2);
 });
 
 it('still fields the enemy of a campaign on a date before any unit was built', () => {
@@ -278,7 +294,13 @@ it('sends a whole company, against more than twelve, on a larger map', async () 
   ).toEqual(['company', 'battalion']);
   expect(
     calls.find(({ url }) => url === '/api/encounters/enc-battle')?.body,
-  ).toMatchObject({ mapConfig: { radius: 9 } });
+  ).toMatchObject({ mapConfig: { radius: 10 } });
+});
+
+it('sends a very large force no more enemies than one formation holds', async () => {
+  const trucks = { scenarioType: 'convoy_interdiction', isAttacker: true };
+  const { calls } = await launched(30, undefined, { ...BATTLE, ...trucks });
+  expect(enemiesOf(calls)).toHaveLength(36);
 });
 
 it.each([0, 1])(
@@ -288,8 +310,8 @@ it.each([0, 1])(
       unitRef: 'griffin-grf-1n',
       name: 'Griffin GRF-1N',
     }));
-    const { calls } = await launched(9, undefined, { ...BATTLE, allies });
-    const alone = await launched(9);
+    const { calls } = await launched(8, undefined, { ...BATTLE, allies });
+    const alone = await launched(8);
     expect(
       calls.find(({ url }) => url === '/api/encounters/enc-battle')?.body,
     ).toMatchObject({ mapConfig: { radius: 8 + count } });

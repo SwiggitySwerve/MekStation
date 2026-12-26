@@ -84,9 +84,9 @@ describe('missionLaunchPage.helpers', () => {
     // The weather stays; only the ground is the board's.
     expect(missionMap(battle, { board })).toEqual({ ...own, radius: 5, board });
     // A large force fights on a larger map, but a chosen board keeps its size.
-    expect(missionMap(battle, null, 9).radius).toBe(8);
-    expect(missionMap(battle, null, 16)).toEqual({ ...own, radius: 11 });
-    expect(missionMap(undefined, null, 24).radius).toBe(13);
+    expect(missionMap(battle, null, 8).radius).toBe(8);
+    expect(missionMap(battle, null, 16)).toEqual({ ...own, radius: 12 });
+    expect(missionMap(undefined, null, 24).radius).toBe(15);
     expect(missionMap(battle, { board }, 24).radius).toBe(5);
   });
 
@@ -121,8 +121,8 @@ describe('missionLaunchPage.helpers', () => {
       return buildLaunchEncounter(campaign, 'c', 'b', null, sent).mapConfig
         .radius;
     };
-    expect(radius(9, 0)).toBe(8);
-    expect(radius(9, 2)).toBe(radius(11, 0));
-    expect(radius(9, 2)).toBeGreaterThan(8);
+    expect(radius(8, 0)).toBe(8);
+    expect(radius(8, 2)).toBe(radius(10, 0));
+    expect(radius(8, 2)).toBeGreaterThan(8);
   });
 });

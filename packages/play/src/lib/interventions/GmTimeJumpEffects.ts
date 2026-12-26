@@ -8,6 +8,8 @@ import type {
   IGmTimeCascadeProjectedEffect,
 } from '@/types/interventions';
 
+import { PILOT_STATUS_WORDS } from '@/lib/campaign/personnel/statusRules';
+
 /** The roster numbers a day can change, as the preview names them. */
 const PERSON_NUMBERS = [
   ['recoveryTime', 'recovery days'],
@@ -32,7 +34,9 @@ export function rosterChanges(
     const changes = [
       ...(old.status === entry.status
         ? []
-        : [`${old.status} -> ${entry.status}`]),
+        : [
+            `${PILOT_STATUS_WORDS[old.status]} -> ${PILOT_STATUS_WORDS[entry.status]}`,
+          ]),
       ...PERSON_NUMBERS.filter(
         ([field]) => (old[field] ?? 0) !== (entry[field] ?? 0),
       ).map(

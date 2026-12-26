@@ -37,8 +37,8 @@ const both = {
   medicalSystem: MedicalSystem.ADVANCED,
   useFatigue: true,
 } as const;
-/** A new campaign's enemies bring vehicles, and the page may not ask. */
-const saved = { ...both, enemyVehicles: true };
+/** A new campaign's enemies bring vehicles and fighters; the page may not ask. */
+const saved = { ...both, enemyVehicles: true, enemyAircraft: true };
 
 function enroll(mode: SoloMode, access: Access = freshAccess()) {
   enrollSoloWorkspace(access, twoUnitCompany(), mode);
@@ -84,6 +84,7 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
       medicalSystem: MedicalSystem.STANDARD,
       useFatigue: false,
       enemyVehicles: true,
+      enemyAircraft: true,
     });
     const command = {
       kind: 'SetOptions',
@@ -137,6 +138,26 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     expect(lances().slice(1)).toEqual([0, 0]);
     set(true);
     expect(lances()).toEqual(before);
+  });
+
+  it('turns enemy aircraft off and on again', () => {
+    const { access, desk } = enroll(mode);
+    const saves = (enemyAircraft: boolean) => {
+      setSoloOptions(access, {
+        kind: 'SetOptions',
+        expected: soloOperationDesk(access).head,
+        ...desk.options,
+        enemyAircraft,
+      });
+      expect(soloOperationDesk(access).options).toEqual({
+        ...desk.options,
+        enemyAircraft,
+      });
+      return readSoloSource(soloDatabase(), access).record.body.options
+        .enemyAirSupport;
+    };
+    expect(saves(false)).toBe(0);
+    expect(saves(true)).toBe(10);
   });
 
   it('refuses another owner, a stale head, a failed write and an open deployment', () => {

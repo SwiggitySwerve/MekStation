@@ -71,6 +71,22 @@ export function displayMovementRejections(
 }
 
 /**
+ * The events without the refused moves of units the viewer does not command.
+ * A refused move changed nothing, so it concerns only the player who tried it.
+ */
+export function withoutOthersRefusedMoves(
+  events: readonly IGameEvent[],
+  commands: (unitId: string) => boolean,
+): readonly IGameEvent[] {
+  const others = (event: IGameEvent) =>
+    event.type === GameEventType.MovementInvalid &&
+    !commands((event.payload as IMovementInvalidPayload).unitId);
+  return events.some(others)
+    ? events.filter((event) => !others(event))
+    : events;
+}
+
+/**
  * The events without the other side's secret orders. In a battle without fog
  * the player reads the whole log, which would name the hex before a shell
  * lands or demolition charges go off. Of a ghost target it says only that the

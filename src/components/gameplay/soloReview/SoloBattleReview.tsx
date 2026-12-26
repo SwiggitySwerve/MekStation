@@ -99,6 +99,7 @@ function RecordedBattleRules({
       <BattleRulesSummary
         heading="h2"
         title={BATTLE_RULES_TITLE}
+        chosen={rules?.kind === 'recorded' ? rules.chosen : undefined}
         rules={rules?.kind === 'recorded' ? rules.rules : undefined}
       />
     </div>

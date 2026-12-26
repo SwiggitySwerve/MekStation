@@ -11,6 +11,7 @@ import type {
 import { AXIAL_DIRECTION_DELTAS, MovementType } from '@/types/gameplay';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 
+import { isLegLost } from '../legDamage';
 import { legLocations } from '../legLocations';
 import { getHexMovementCost } from './calculations';
 import {
@@ -103,6 +104,8 @@ type LateralShiftUnitInput = Pick<
   | 'combatState'
   | 'isQuad'
   | 'isTripod'
+  | 'componentDamage'
+  | 'coreBreachedLeg'
   | 'destroyedLocations'
   | 'conversionMode'
   | 'pendingConversionStepCount'
@@ -203,7 +206,7 @@ export function lateralShiftUnitContextForUnit(
   const converting = isQuadVeeConverting(unit, capability, declaredConversion);
   const hasBadTripodLeg =
     unit.isTripod === true
-      ? legLocations(unit).some((leg) => unit.destroyedLocations.includes(leg))
+      ? legLocations(unit).some((leg) => isLegLost(unit, leg))
       : undefined;
 
   if (

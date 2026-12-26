@@ -1465,6 +1465,34 @@ test('widening the window under the game master tools loses neither the selectio
   expect(await draft(page)).toEqual(staged);
 });
 
+test('a phone on its side shows the movement tools whole beside Hold Position @game', async ({
+  page,
+}) => {
+  await startMobile(page);
+  await page.setViewportSize(viewport(844, 390));
+  await orders(page).tap();
+  const area = panel(page);
+  await area.getByRole('button', { name: 'More movement options' }).tap();
+  const tool = (name: string) =>
+    area.getByRole('button', { name, exact: true }).tap();
+  await tool('Movement Cost');
+  const ledger = page.getByTestId('movement-cost-ledger');
+  const total = ledger.getByText('Total', { exact: true });
+  await expect(total).toBeInViewport({ ratio: 1 });
+  const hold = (await page.getByTestId('movement-lock-in-btn').boundingBox())!;
+  const cost = (await area
+    .getByRole('button', { name: 'Movement Cost' })
+    .boundingBox())!;
+  expect(hold.x + hold.width).toBeLessThanOrEqual(cost.x);
+  await tool('Unit Actions');
+  await expect(
+    area.getByRole('button', { name: 'Cancel', exact: true }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(
+    area.getByRole('button', { name: /^Dump Ammunition/ }).first(),
+  ).toBeInViewport({ ratio: 1 });
+});
+
 test('short viewports retain camera controls, guarded exit and navigation @game', async ({
   page,
 }, info) => {
@@ -1901,7 +1929,7 @@ async function finishTurns(page: Page, order: 'stand' | 'hold') {
 /** The enemy closes in: an Awesome ends its move behind the low building, a
  * Thunderbolt inside it and a Warhammer beside it. No battle modifiers, so the
  * drawn weather and light do not change the odds. */
-async function readyToFire(page: Page) {
+async function readyToFire(page: Page, beforeShooting?: () => Promise<void>) {
   await startInteractiveQuickSkirmish(
     page,
     [
@@ -1920,6 +1948,7 @@ async function readyToFire(page: Page) {
   if (await choice.isVisible()) await choice.tap();
   await expect(orders(page)).toBeEnabled();
   await finishTurns(page, 'stand');
+  await beforeShooting?.();
   await advance(page).tap();
   await expect(page.getByTestId('attack-intent-composer')).toBeVisible();
   await expect(orders(page)).toBeHidden();
@@ -2024,6 +2053,39 @@ async function checkFiringRails(page: Page) {
     )
     .toEqual([]);
 }
+
+test('the camera buttons stay where they are when shooting starts @game', async ({
+  page,
+}, info) => {
+  const phone = viewport(390, 844);
+  await page.setViewportSize(phone);
+  const places = async (phase: string) => {
+    const found: Record<string, unknown> = {};
+    for (const [width, height] of [
+      [1440, 900],
+      [1280, 720],
+      [1024, 570],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize(viewport(width, height));
+      await expect(page.getByTestId('zoom-in-btn')).toBeVisible();
+      const buttons = await measure(
+        page.getByTestId('compact-lens').getByRole('button'),
+      );
+      expectSquares(buttons, `${phase} at ${width} × ${height}`);
+      found[`${width} × ${height}`] = buttons.map(({ x, y }) => [x, y]);
+      await page.screenshot({ path: info.outputPath(`${phase}-${width}.png`) });
+    }
+    await page.setViewportSize(phone);
+    return found;
+  };
+  // A phone on its side needs both edges for targets and weapons instead.
+  let moving: unknown;
+  await readyToFire(page, async () => {
+    moving = await places('movement');
+  });
+  expect(await places('shooting')).toEqual(moving);
+});
 
 test('assigns a real volley with touch, rotates and submits it once @game', async ({
   page,

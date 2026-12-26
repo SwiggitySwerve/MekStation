@@ -2,7 +2,7 @@
  * The campaign's forces, each with its units first and its settings folded
  * below. The host moves a unit to another force in the unit's own line.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
@@ -144,11 +144,25 @@ export function ForceTree({
   const options = forces
     .filter((force) => !isCompany(force) || force.unitIds.length > 0)
     .map((force) => ({ value: force.id, label: force.name }));
-  const move = async (unitId: string, forceId: string): Promise<void> => {
+  // The moved unit's line is built anew elsewhere, and a field that is off
+  // loses the focus. The keyboard goes on with the next unit of the list.
+  const focusNext = useRef<string | null>(null);
+  const move = async (
+    unitId: string,
+    forceId: string,
+    neighbour: string,
+  ): Promise<void> => {
     setBusy(true);
     const reason = await moveUnitToForce(unitId, forceId);
+    focusNext.current = reason === null ? neighbour : unitId;
     setRefused(reason === null ? null : { unitId, reason });
     setBusy(false);
+  };
+  const takeFocus = (unitId: string, field: HTMLSelectElement | null): void => {
+    if (!field || field.disabled || focusNext.current !== unitId) return;
+    focusNext.current = null;
+    // Not from somebody who has gone on to something else.
+    if (document.activeElement === document.body) field.focus();
   };
 
   const unitLines: UnitLines = (listed, label, force) =>
@@ -157,7 +171,7 @@ export function ForceTree({
         aria-label={label}
         className="divide-border-theme-subtle border-border-theme-subtle divide-y border-y"
       >
-        {listed.map(({ unitId, unitName, pilotId }) => {
+        {listed.map(({ unitId, unitName, pilotId }, index) => {
           const pilot = roster.pilots.find(
             (one) => one.pilotId === pilotId,
           )?.pilotName;
@@ -175,6 +189,7 @@ export function ForceTree({
               {!guest && (
                 <div className="w-40 shrink-0 sm:w-60">
                   <Select
+                    ref={(field) => takeFocus(unitId, field)}
                     variant="compact"
                     // Two units can have the same name.
                     aria-label={`Move ${unitName}${pilot ? ` (${pilot})` : ''} To Force`}
@@ -184,7 +199,9 @@ export function ForceTree({
                     options={options}
                     disabled={busy}
                     onChange={({ target: { value } }) => {
-                      if (value) void move(unitId, value);
+                      if (!value) return;
+                      const next = listed[index + 1] ?? listed[index - 1];
+                      void move(unitId, value, next?.unitId ?? unitId);
                     }}
                   />
                 </div>

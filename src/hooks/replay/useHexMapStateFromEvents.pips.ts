@@ -18,7 +18,11 @@
  * - `megamek/src/megamek/common/units/Entity.java:4658-4674` (shared torso internal structure)
  */
 
-import type { IDamageAppliedPayload } from '@/types/gameplay';
+import type {
+  IDamageAppliedPayload,
+  IGameCreatedPayload,
+  IGameUnit,
+} from '@/types/gameplay';
 import type {
   ArmorPipState,
   BipedPipLocation,
@@ -29,6 +33,8 @@ import type {
 
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { quadLegAtLocation } from '@/components/gameplay/quadLegLocation';
+import { createInitialUnitState } from '@/utils/gameplay/gameState';
+import { applyCarriedDamage } from '@/utils/gameplay/gameState/carriedDamage';
 import { normalizeWeaponMountLocation } from '@/utils/gameplay/hullDownRestrictions';
 
 export type CanonicalMechLocationCode =
@@ -167,15 +173,19 @@ export function normalizeStructureBaseline(
   return normalized.size > 0 ? normalized : undefined;
 }
 
-function emptyArmorPipState(archetype: ChassisArchetype): ArmorPipState {
+/** Every location in one state: `full` for a whole unit, `missing` for an unknown one. */
+export function uniformArmorPipState(
+  archetype: ChassisArchetype,
+  state: 'full' | 'missing',
+): ArmorPipState {
   if (archetype === 'quad') {
     const quadLocations: Record<QuadPipLocation, PipLocationState> = {
-      head: 'full',
-      centerTorso: 'full',
-      frontLeftLeg: 'full',
-      frontRightLeg: 'full',
-      rearLeftLeg: 'full',
-      rearRightLeg: 'full',
+      head: state,
+      centerTorso: state,
+      frontLeftLeg: state,
+      frontRightLeg: state,
+      rearLeftLeg: state,
+      rearRightLeg: state,
     };
     return {
       archetype: 'quad',
@@ -184,14 +194,14 @@ function emptyArmorPipState(archetype: ChassisArchetype): ArmorPipState {
   }
 
   const bipedLocations: Record<BipedPipLocation, PipLocationState> = {
-    head: 'full',
-    centerTorso: 'full',
-    leftTorso: 'full',
-    rightTorso: 'full',
-    leftArm: 'full',
-    rightArm: 'full',
-    leftLeg: 'full',
-    rightLeg: 'full',
+    head: state,
+    centerTorso: state,
+    leftTorso: state,
+    rightTorso: state,
+    leftArm: state,
+    rightArm: state,
+    leftLeg: state,
+    rightLeg: state,
   };
   return {
     archetype,
@@ -203,7 +213,6 @@ function mergeMonotonicPipState(
   current: PipLocationState,
   target: Exclude<PipLocationState, 'missing'>,
 ): PipLocationState {
-  if (current === 'missing') return current;
   return PIP_SEVERITY[target] > PIP_SEVERITY[current] ? target : current;
 }
 
@@ -216,7 +225,7 @@ function applyPipTargetState(
   const code = canonicalMechLocationCode(locationRaw);
   if (code === null) return prev;
 
-  const base = prev ?? emptyArmorPipState(archetype);
+  const base = prev ?? uniformArmorPipState(archetype, 'full');
   if (base.archetype === 'quad') {
     const key = quadPipLocation(code);
     if (key === null) return prev;
@@ -292,4 +301,58 @@ export function applyComponentDestroyedToPips(
       ? 'structure'
       : 'partial';
   return applyPipTargetState(prev, archetype, locationCode, target);
+}
+
+/**
+ * The dots of a unit that enters the battle damaged, or undefined for one that
+ * enters whole, as every unit without a recorded condition does. The engine's
+ * own opening state says what is left.
+ */
+export function carriedDamagePips(
+  unit: IGameUnit,
+  archetype: ChassisArchetype,
+  wholeTorsoLoss: IGameCreatedPayload['wholeTorsoLoss'],
+): ArmorPipState | undefined {
+  const condition = unit.campaignCondition;
+  if (!condition) return undefined;
+  const { armor, structure, destroyedLocations } = applyCarriedDamage(
+    createInitialUnitState(
+      unit,
+      { q: 0, r: 0 },
+      undefined,
+      undefined,
+      condition,
+    ),
+    condition,
+    wholeTorsoLoss,
+  );
+  const fullStructure = normalizeStructureBaseline(unit.structureByLocation);
+
+  let pips: ArmorPipState | undefined;
+  for (const [location, full] of Object.entries(unit.armorByLocation ?? {})) {
+    const armorRemaining = armor[location] ?? full;
+    pips = applyDamageAppliedToPips(
+      pips,
+      archetype,
+      {
+        unitId: unit.id,
+        location,
+        damage: full - armorRemaining,
+        armorRemaining,
+        // A torso's rear has no structure of its own; its front reports it.
+        structureRemaining: structure[location] ?? Infinity,
+        locationDestroyed: destroyedLocations.includes(location),
+      },
+      fullStructure,
+    );
+  }
+  for (const { location, componentType } of condition.criticalHits ?? [])
+    pips = applyComponentDestroyedToPips(
+      pips,
+      location,
+      componentType,
+      false,
+      archetype,
+    );
+  return pips;
 }

@@ -35,6 +35,7 @@ import {
   deployedAirRefusal,
   opponentCanFight,
 } from '@/lib/campaign/battle/opponentCanFight';
+import { sideRoom } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import { unstartedContractRefusal } from '@/lib/campaign/contracts/contractArrival';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
@@ -555,6 +556,7 @@ export function admitCoopMission(
   const { rngSeed } = campaign.record.body;
   if (body.config?.fogOfWar && rngSeed === undefined)
     throw new CoopMissionRefusal(409, 'COOP_MISSION_FOG_WITHOUT_SEED');
+  const trucks = convoyTrucksIn(battle);
   const enemies = selectBattleOpponents({
     // A contract battle names itself; any other mission is drawn like one.
     battle:
@@ -571,6 +573,11 @@ export function admitCoopMission(
     ),
     airSupport: bringsAirSupport(battle, campaign.record.body.options),
     ...(ownLance.playerBV > starting.playerBV ? ownLance : starting),
+    // The trucks take their places first.
+    unitLimit: Math.max(
+      1,
+      sideRoom(body.config.mapRadius, COOP_MISSION_UNIT_LIMIT) - trucks.length,
+    ),
     canFight: opponentCanFight(body.config?.environmentalConditions),
     // Whoever has the campaign can repeat an open mission's draw. A hidden one
     // also takes the seed of the campaign's dice, which no guest is sent.
@@ -578,7 +585,7 @@ export function admitCoopMission(
       ? `${drawnFrom}:${resolveCampaignSeed({ id: mission.campaignId, rngSeed })}`
       : drawnFrom,
   });
-  const opponents = [...enemies, ...convoyTrucksIn(battle)].map(
+  const opponents = [...enemies, ...trucks].map(
     (unit, index): IMatchUnitBootstrapEntry => ({
       unitId: `coop-opponent:${createHash('sha256')
         .update(JSON.stringify([mission.campaignId, mission.missionId, index]))

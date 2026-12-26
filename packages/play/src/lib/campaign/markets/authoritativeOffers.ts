@@ -19,6 +19,7 @@ import type { IContract } from '@/types/campaign/Mission';
 import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import { closedSystemReason } from '@/lib/starmap/systemAccess';
 
+import { journeyPayAtSigning } from '../contracts/journeyPay';
 import { hiringPrice } from './offerLifecycle';
 
 /**
@@ -58,15 +59,17 @@ export function authoritativePersonnelOfferOf(
 
 /** A contract offer as an authoritative acceptance fact. */
 export function authoritativeContractOfferOf(
-  offer: Pick<IContract, 'id' | 'name' | 'employerId' | 'endDate'>,
+  offer: Pick<IContract, 'id' | 'name' | 'employerId' | 'endDate' | 'terms'>,
   declinedOfferIds: readonly string[],
   campaignDate: string | undefined,
 ): IAuthoritativeContractOffer {
+  const journeyPay = journeyPayAtSigning(offer.terms);
   return {
     contractId: offer.id,
     name: offer.name,
     employerFactionId: offer.employerId,
     declined: declinedOfferIds.includes(offer.id),
+    ...(journeyPay > 0 && { journeyPay }),
     ...(offer.endDate === undefined ? {} : { endDate: offer.endDate }),
     ...(campaignDate === undefined ? {} : { campaignDate }),
   };

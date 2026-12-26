@@ -299,6 +299,7 @@ export function TacticalActionDock({
     charges,
     detonation,
     attacksWhileClearing,
+    cannotEject,
     previewInputs?.movementInfo,
     previewInputs?.combatInfo,
     previewInputs?.combatInfoByTargetId,

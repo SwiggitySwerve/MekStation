@@ -93,7 +93,7 @@ const SIDES = [
 let audiences: readonly (readonly [string, FogAudience])[];
 
 /** A running battle led by a host who only watches. */
-async function battle(sides: 2 | 3): Promise<IMatchMeta> {
+async function battle(sides: 2 | 3, hidden = true): Promise<IMatchMeta> {
   const matchId = MATCH;
   const recorded = hostedFogBattle(
     matchId,
@@ -118,6 +118,7 @@ async function battle(sides: 2 | 3): Promise<IMatchMeta> {
   const base = fogMeta(seating);
   const meta: IMatchMeta = {
     ...base,
+    config: { ...base.config!, fogOfWar: hidden },
     matchId,
     hostPlayerId: master.playerId,
     seats: [master, eyes].reduce(
@@ -310,6 +311,28 @@ describe.each([2, 3] as const)('a hidden battle of %s sides', (sides) => {
       );
   }, 60_000);
 });
+
+it('goes back in an open battle for a host who watches, and tells everybody', async () => {
+  const { matchId } = await battle(2, false);
+  const host = await hostOf(store);
+  jest.spyOn(getMatchHostRegistry(), 'get').mockReturnValue(host);
+  const live: IRecordedSocket[] = [];
+  for (const [id] of audiences) live.push(await join(host, id));
+
+  const points = (await ask(headHandler, matchId, master)).json.rewindPoints;
+  const { revision, turn, phase } = points[Math.floor(points.length / 3)];
+  const body = await requestFor(matchId, revision);
+  const preview = await ask(previewHandler, matchId, master, body);
+  expect(preview).toMatchObject({ status: 200, json: { kind: 'preview' } });
+  for (const other of [eyes, players[0]!])
+    expect((await ask(commitHandler, matchId, other, body)).status).toBe(403);
+  expect(await ask(commitHandler, matchId, master, body)).toMatchObject({
+    status: 200,
+    json: { kind: 'committed' },
+  });
+  for (const socket of live)
+    expect(replayStart(socket)).toMatchObject({ wentBackTo: { turn, phase } });
+}, 60_000);
 
 describe('who may take back a hidden battle', () => {
   const REFUSED = { kind: 'refused', reason: 'fog-preview-unsupported' };

@@ -72,10 +72,11 @@ CampaignNewDayManager.java:2230-2258).
   nothing. The enemy (`selectBattleOpponents`) comes from its faction's table
   where there is one, at the contract's equipment rating. The percentage is the
   difficulty option times 85 to 120%, plus 5 points
-  for each level of enemy morale (our own rule). The enemy may have half as many
-  units again as the player, and at least two more (`largestEnemy`, our own
-  rule; MekHQ adds lances until the strength is met). A co-op mission with more
-  than nine player units gets a larger map (`missionMapRadius`).
+  for each level of enemy morale (our own rule). The enemy stops adding
+  units at 95% of that strength and may have twice as many units as the
+  player (`largestEnemy`, our own rule; MekHQ adds lances until the
+  strength is met). A mission with more than eight player units gets a larger map
+  (`missionMapRadius`).
 - **Reinforcements** (`../encounter/missionArrivals.ts`): a force from outside
   the battle's company rolls once, when the player launches. Until then the page
   shows only the chances. The result is saved on the battle
@@ -204,8 +205,20 @@ Solo operations close after one battle and keep the old rules.
     it would have sold for before the battle.
   - Repair support is taken off the price of parts an open repair lacks, never
     of spares, and transport off a journey to the contract's system
-    (`employerSupport.ts`). MekHQ pays its support on repair costs; repairs here
+    (`employerSupport.ts`), unless the offer was made under Real Journey Costs. MekHQ pays its support on repair costs; repairs here
     cost parts instead.
+  - **Real Journey Costs** (option `realJourneyCosts`, off by default and in a
+    save without it). A journey then costs what MekHQ asks for the ships that
+    carry every unit and person (`starmap/journeyPrice.ts`), without cargo. An
+    offer made under it saves `terms.journeyPay`: 500,000 C-bills a jump times
+    the company's scale (`companyScale.ts`), doubled from a hiring hall. The
+    share the transport term gives of it is paid once, at signing, whatever the
+    journey costs (`journeyPay.ts`; MekHQ AbstractContractDeterminationPay.java
+    :190-216). It stands in the ledger, not in `paymentTerms`, which the
+    settlement pays. An offer without the field keeps the old price and share,
+    also after the option is switched on, and one with it keeps the real price
+    after the option is off (`isRealJourneyTo`). A journey to a system without a
+    contract costs what the option says that day.
   - From step 9, support also offers part of a lost unit's purchase price (10,
     20, 30, 40, 50, 75 and then 100%) from the contract of that battle, once per
     match and unit (`battleLossCompensation.ts`). Only a unit beyond repair
