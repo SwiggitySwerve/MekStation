@@ -1,6 +1,8 @@
 /** @spec src/components/ui/UI-SCORE.md — guest actions work without the app shell. */
 import type { ServerResponse } from 'node:http';
 
+import { BATTLE_STARTED } from '@/lib/multiplayer/homeDoorGame';
+
 import {
   writeBookmarkChoice,
   writeEntryPage,
@@ -99,3 +101,26 @@ it.each([undefined, confirmed])(
     expect(document.querySelector('a')?.getAttribute('href')).toBe(target);
   },
 );
+
+it('puts the refusal before any instructions and describes the retry with it', () => {
+  show((res) => writeEntryPage(res, 401, 'That code is not right.', '', 'a'));
+  const alert = document.querySelector('[role="alert"]')!;
+  expect(document.querySelector('h1')?.nextElementSibling).toBe(alert);
+  expect(document.querySelector('form')).toHaveAccessibleDescription(
+    'That code is not right.',
+  );
+  expect(document.querySelector('input[name="returnMatchId"]')).toHaveValue(
+    'a',
+  );
+});
+
+it('only tells a visitor without a seat to use the original browser once', () => {
+  show((res) => writeEntryPage(res, 409, BATTLE_STARTED));
+  expect(document.querySelector('[role="alert"]')).toHaveTextContent(
+    BATTLE_STARTED,
+  );
+  expect(
+    document.body.textContent?.match(/browser you joined with/g),
+  ).toHaveLength(1);
+  expect(document.body.textContent).not.toContain('Ask the host for the code');
+});

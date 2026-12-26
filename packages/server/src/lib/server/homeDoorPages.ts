@@ -5,7 +5,7 @@
 
 import type { ServerResponse } from 'node:http';
 
-import { RETURN_TO_GAME } from '@/lib/multiplayer/homeDoorGame';
+import { BATTLE_STARTED, RETURN_TO_GAME } from '@/lib/multiplayer/homeDoorGame';
 
 export const PAGE_HEADERS = {
   'Content-Type': 'text/html; charset=utf-8',
@@ -25,7 +25,7 @@ const STYLE = `
 body{font:16px/1.5 system-ui,sans-serif;background:#0c0f11;color:#f6f4ed;max-width:24rem;margin:3rem auto;padding:0 1rem;overflow-wrap:anywhere}
 h1{font-size:1.875rem;line-height:1.2;margin:0 0 .5rem}
 p{margin:.5rem 0 1rem;color:#b6bfc6}
-p.problem{color:#fca5a5}
+p.problem{color:#fca5a5;background:#291619;border-left:3px solid currentColor;border-radius:4px;padding:.75rem}
 label{display:block;margin:1rem 0 .25rem;font-size:.875rem;font-weight:500}
 input,button,a{box-sizing:border-box;width:100%;min-height:44px;padding:4px 12px;border:1px solid transparent;border-radius:6px}
 @media (min-width:768px) and (pointer:fine){input,button,a{min-height:32px}}
@@ -58,14 +58,18 @@ export function writeEntryPage(
   code = '',
   returnMatchId?: string,
 ): void {
+  const started = problem === BATTLE_STARTED;
+  const instructions = started
+    ? ''
+    : `<p>Returning? Use the browser you joined with to find your seat.</p>
+<p>${code ? 'The code is filled in. Type your name to join.' : 'Ask the host for the code under Home Network. Enter it and your name below.'}</p>`;
   writePage(
     res,
     status,
-    `<h1>Join a Game</h1>
-<p>Returning? Use the browser you joined with to find your seat.</p>
-<p>${code ? 'The code is filled in. Type your name to join.' : 'Ask the host for the code under Home Network. Enter it and your name below.'}</p>
-${problem ? `<p class="problem" role="alert">${problem}</p>` : ''}
-<form method="post" action="${returnMatchId ? RETURN_TO_GAME : '/door'}">
+    `<h1>${started ? 'Battle in Progress' : 'Join a Game'}</h1>
+${problem ? `<p id="problem" class="problem" role="alert">${problem}</p>` : ''}
+${instructions}
+<form method="post" action="${returnMatchId ? RETURN_TO_GAME : '/door'}"${problem ? ' aria-describedby="problem"' : ''}>
 ${returnMatchId ? `<input type="hidden" name="returnMatchId" value="${encodeURIComponent(returnMatchId)}">` : ''}
 <label for="code">Code</label><input id="code" name="code" autocomplete="off" autocapitalize="characters" required maxlength="16"${code && ` value="${code}"`}>
 <label for="name">Your Name</label><input id="name" name="name" autocomplete="nickname" required maxlength="64">
