@@ -5,6 +5,7 @@
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 
+import type { IMultiplayerError } from '@/hooks/useMultiplayerSession';
 import type {
   IGameEvent,
   IGameIntent,
@@ -12,7 +13,9 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
+import { IntentNoticeKind } from '@/hooks/multiplayerNotices';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
+import { seatUnitOwners } from '@/lib/multiplayer/unitCommand';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { createAttackDeclaredEvent } from '@/utils/gameplay/gameEvents/combat';
@@ -46,6 +49,15 @@ const SEATS: readonly IMatchSeat[] = defaultSeats('1v1').map((seat) => ({
   ...seat,
   occupant: { playerId: HOST, displayName: 'Hana' },
   ready: true,
+}));
+
+const TEAM_SEATS = defaultSeats('2v2').map((seat, i) => ({
+  ...seat,
+  ready: true,
+  occupant: {
+    playerId: [HOST, 'pid_bea', HOST, 'pid_cal'][i],
+    displayName: ['Hana', 'Bea', 'Hana', 'Cal'][i],
+  },
 }));
 
 /** A battle at the first order of the phase, Alpha to go first. */
@@ -299,6 +311,51 @@ it('shows a player with one side none of this', () => {
   expect(screen.queryByTestId('shared-turn')).toBeNull();
 });
 
+function teamVote(side: GameSide, notice: IMultiplayerError | null = null) {
+  const alpha = side === GameSide.Player;
+  const answer = jest.fn();
+  const send = jest.fn(() => true);
+  const page = (session: IGameSession | null, missing?: string) => (
+    <NetworkedGameSurface
+      mirrorSession={session && buildMirrorSession(session.events)}
+      mirrorEvents={session?.events ?? []}
+      seats={TEAM_SEATS}
+      playerId={HOST}
+      hostPlayerId={HOST}
+      fitViewport
+      status={missing ? 'paused' : 'ready'}
+      pausedInfo={
+        missing
+          ? {
+              reason: 'peer-pending',
+              pendingSlots: [missing],
+              graceRemainingMs: 0,
+              pendingExpiresAtMs: null,
+            }
+          : null
+      }
+      disconnectedSlots={missing ? [missing] : []}
+      closedInfo={null}
+      intentError={notice}
+      onClearIntentError={jest.fn()}
+      onSendGameIntent={send}
+      onAway={answer}
+      away={{
+        marked: [],
+        votes: [
+          {
+            slotId: alpha ? 'alpha-2' : 'bravo-2',
+            by: alpha ? 'pid_bea' : 'pid_cal',
+            standIn: 'gives-up',
+            proposalNumber: 2,
+          },
+        ],
+      }}
+    />
+  );
+  return { page, answer, send };
+}
+
 it.each([
   { side: 'Alpha', lobbyFirst: false },
   { side: 'Bravo', lobbyFirst: false },
@@ -310,53 +367,12 @@ it.each([
     const alpha = side === 'Alpha';
     const start = battleAt(GamePhase.WeaponAttack, true);
     const session = alpha ? start : passPhaseActivation(start, ALPHA);
-    const seats = defaultSeats('2v2').map((seat, i) => ({
-      ...seat,
-      ready: true,
-      occupant: {
-        playerId: [HOST, 'pid_bea', HOST, 'pid_cal'][i],
-        displayName: ['Hana', 'Bea', 'Hana', 'Cal'][i],
-      },
-    }));
     const pending = alpha ? 'bravo-2' : 'alpha-2';
-    const send = jest.fn(() => true);
-    const answer = jest.fn();
-    const page = (mirror: IGameSession | null) => (
-      <NetworkedGameSurface
-        mirrorSession={mirror}
-        mirrorEvents={mirror?.events ?? []}
-        seats={seats}
-        playerId={HOST}
-        hostPlayerId={HOST}
-        status="paused"
-        fitViewport
-        pausedInfo={{
-          reason: 'peer-pending',
-          pendingSlots: [pending],
-          graceRemainingMs: 0,
-          pendingExpiresAtMs: null,
-        }}
-        closedInfo={null}
-        intentError={null}
-        onClearIntentError={jest.fn()}
-        onSendGameIntent={send}
-        onAway={answer}
-        disconnectedSlots={[pending]}
-        away={{
-          marked: [],
-          votes: [
-            {
-              slotId: alpha ? 'alpha-2' : 'bravo-2',
-              by: alpha ? 'pid_bea' : 'pid_cal',
-              standIn: 'gives-up',
-              proposalNumber: 2,
-            },
-          ],
-        }}
-      />
+    const { page, send, answer } = teamVote(
+      alpha ? GameSide.Player : GameSide.Opponent,
     );
-    const { rerender } = render(page(lobbyFirst ? null : session));
-    if (lobbyFirst) rerender(page(session));
+    const { rerender } = render(page(lobbyFirst ? null : session, pending));
+    if (lobbyFirst) rerender(page(session, pending));
     const pause = () => screen.getByTestId('match-pause-overlay');
     expect(pause()).toHaveTextContent(
       alpha ? 'Waiting for Cal' : 'Waiting for Bea',
@@ -389,6 +405,93 @@ it.each([
     expect(answer).toHaveBeenCalledWith({
       kind: 'DeclineConcede',
       side: alpha ? 'player' : 'opponent',
+      proposalNumber: 2,
+    });
+  },
+);
+
+it('does not start a handoff between turns after everyone passed', () => {
+  const alpha = battleAt(GamePhase.WeaponAttack);
+  const end = passPhaseActivation(passPhaseActivation(alpha, ALPHA), BRAVO);
+  openBattle(end);
+  expect(cover()).toBeNull();
+  expect(board()).not.toHaveAttribute('inert');
+});
+
+it('keeps an unanswered handoff after a pass even without private orders', () => {
+  const alpha = battleAt(GamePhase.WeaponAttack);
+  const bravo = passPhaseActivation(alpha, ALPHA);
+  const end = passPhaseActivation(bravo, BRAVO);
+  const { show } = openBattle(bravo);
+  expect(cover()).toHaveTextContent('Pass to Bravo');
+  show(end);
+  expect(cover()).toHaveTextContent('Pass to Bravo');
+  takeOver('Bravo');
+  expect(cover()).toBeNull();
+  expect(board()).not.toHaveAttribute('inert');
+});
+
+it.each([false, true])(
+  'keeps the last remote pass separate from Bravo taking over (already accepted: %s)',
+  (accepted) => {
+    const first = battleAt(GamePhase.WeaponAttack, true);
+    const bea = passPhaseActivation(passPhaseActivation(first, ALPHA), BRAVO);
+    const cal = passPhaseActivation(bea, 'ally');
+    const end = passPhaseActivation(cal, 'rival');
+    const owners = seatUnitOwners(TEAM_SEATS, first.units);
+    expect(owners.get(getActivePhaseUnitId(bea)!)).toBe('pid_bea');
+    expect(owners.get(getActivePhaseUnitId(cal)!)).toBe('pid_cal');
+    expect(getActivePhaseUnitId(end)).toBeNull();
+
+    const { page, answer, send } = teamVote(GameSide.Opponent, {
+      side: GameSide.Opponent,
+      kind: IntentNoticeKind.LastOrderUnconfirmed,
+      order: 'Concede',
+    });
+    const { rerender } = render(page(bea, 'bravo-2'));
+    takeOver('Alpha');
+    rerender(page(bea));
+    expect(screen.queryByTestId('concession-notice')).toBeNull();
+    rerender(page(cal));
+    expect(cover()).toHaveTextContent('Pass to Bravo');
+    if (accepted) takeOver('Bravo');
+
+    rerender(page(end));
+    if (accepted) {
+      expect(cover()).toBeNull();
+      expect(screen.getByTestId('intent-notice-toast')).toHaveTextContent(
+        /Concede/,
+      );
+      expect(screen.getByTestId('concession-notice')).toHaveTextContent(
+        'Cal wants to concede',
+      );
+    } else {
+      expect(screen.queryByTestId('intent-notice-toast')).toBeNull();
+      expect(screen.queryByTestId('concession-notice')).toBeNull();
+      expect(cover()).toHaveTextContent('Pass to Bravo');
+      expect(board()).toHaveAttribute('inert');
+    }
+    rerender(page(end, 'alpha-2'));
+    if (!accepted) {
+      expect(screen.getByTestId('match-pause-overlay')).toContainElement(
+        cover(),
+      );
+      expect(screen.queryByTestId('concession-notice')).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: /Decline|Concede/ }),
+      ).toBeNull();
+      takeOver('Bravo');
+    }
+    expect(cover()).toBeNull();
+    expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
+      'Cal wants to concede',
+    );
+    expect(answer).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
+    expect(answer).toHaveBeenCalledWith({
+      kind: 'DeclineConcede',
+      side: GameSide.Opponent,
       proposalNumber: 2,
     });
   },
