@@ -2,6 +2,7 @@
 import type { ISculptedBody } from './sculpted';
 
 import { awesome } from './awesome';
+import { banshee } from './banshee';
 import { centurion } from './centurion';
 import { cicada } from './cicada';
 import { crusader } from './crusader';
@@ -14,6 +15,7 @@ import { vindicator } from './vindicator';
 
 export const SCULPTED: Readonly<Record<string, ISculptedBody>> = {
   awesome,
+  banshee,
   centurion,
   cicada,
   crusader,
