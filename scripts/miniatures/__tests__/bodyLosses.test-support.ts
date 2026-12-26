@@ -63,6 +63,7 @@ async function converted(
       waist,
       paint: [],
       keepFaces: body.keepFaces,
+      boardParts: body.boardParts,
       vertexFinishes: (source, remap) => {
         const points = Array.from(remap, (dest, i) =>
           dest < remap.length
