@@ -53,6 +53,21 @@
   }
 }
 
+/* Keep Close within reach on tall phones. Short screens need the full list. */
+@media (max-width: 599.98px) and (min-height: 600px) {
+  .drawer {
+    top: auto;
+    height: 68dvh;
+    padding-top: 0;
+    border-width: 1px 0 0;
+    border-radius: 1rem 1rem 0 0;
+  }
+
+  .drawer::backdrop {
+    background: color-mix(in srgb, var(--surface-deep) 55%, transparent);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .drawer[open] {
     animation: none;
@@ -83,6 +98,24 @@
 }
 .drawer input[type='search'] {
   font-size: 16px;
+}
+.drawer input[type='search']::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+.drawer h3,
+.drawer [data-testid='event-row'] {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.drawer [data-testid='event-row'] {
+  min-height: 2rem;
+  overflow-wrap: anywhere;
+}
+@media (pointer: coarse) {
+  .drawer [data-testid='event-row'] {
+    min-height: 2.75rem;
+  }
 }
 .drawer [data-testid='event-log-search-bar'] button {
   display: grid;
@@ -123,9 +156,11 @@
   .heading > svg {
     display: none;
   }
-  .heading h2 {
+  .counts {
     grid-area: 1 / 1;
     padding-left: 0.75rem;
+  }
+  .counts h2 {
     font-size: 0.875rem;
   }
   .drawer [data-testid='event-log-search-bar'] {

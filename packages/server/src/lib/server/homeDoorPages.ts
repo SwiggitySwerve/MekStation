@@ -33,7 +33,10 @@ p{margin:.5rem 0 1rem;color:#b6bfc6}
 .hint,.problem{font-size:.875rem;margin:.25rem 0}
 .problem{color:#fca5a5}
 input[aria-invalid]{border-color:#fca5a5}
-summary{cursor:pointer;line-height:44px;font-size:.875rem;font-weight:500}
+summary{cursor:pointer;line-height:44px;font-weight:600;padding:0 .75rem;border-radius:6px;background:#14181a}
+summary:hover{background:#20272b}
+input::placeholder{color:#a2acb3;opacity:1}
+input + .problem{margin-top:.5rem}
 strong{color:#f6f4ed}
 main:has(> a,> details){margin-top:22svh}
 label{display:block;margin:1rem 0 .25rem;font-size:.875rem;font-weight:500}
@@ -42,6 +45,8 @@ input,button,a{box-sizing:border-box;width:100%;min-height:44px;padding:4px 12px
 input{font:inherit;line-height:1.25;border-color:#87929a;background:#14181a;color:inherit}
 button,a{display:flex;align-items:center;justify-content:center;margin-top:1.25rem;font:500 .875rem/1.25rem system-ui,sans-serif;text-align:center;text-decoration:none;background:#fbbf24;color:#07121c;cursor:pointer}
 button:hover,a:hover{background:#f59e0b}
+form:invalid button:not([formaction]){background:transparent;border-color:#87929a;color:inherit}
+form:invalid button:not([formaction]):hover{background:#14181a}
 form:valid .required{visibility:hidden}
 .secondary{margin-top:.5rem;background:transparent;border-color:#87929a;color:inherit}
 .secondary:hover{background:#14181a}
@@ -87,11 +92,11 @@ export function writeEntryPage(
   const form = `<form method="post" action="${returnMatchId ? RETURN_TO_GAME : '/door'}" id="entry"${problem && !started ? ' aria-describedby="problem"' : ''}>
 ${returnMatchId ? `<input type="hidden" name="returnMatchId" value="${encodeURIComponent(returnMatchId)}">` : ''}
 <label for="code">Code</label>
-${codeError ? alert : ''}
 <input id="code" name="code" autocomplete="off" autocapitalize="characters" required maxlength="16" ${codeAttributes}${codeError ? ' aria-invalid="true"' : ''}${focusCode ? ' autofocus' : ''}>
+${codeError ? alert : ''}
 ${code ? '' : '<p id="code-hint" class="hint">Ask the host for the current Home Network code.</p>'}
 ${started ? '' : nameField}
-<button type="submit"${started ? ' class="secondary"' : ''}>Join Game</button>
+<button type="submit"${started ? ' class="secondary"' : ''}>${started ? 'Join Open Lobby' : 'Join Game'}</button>
 ${started ? '' : ask}
 </form>`;
   if (started) {
@@ -103,8 +108,8 @@ ${alert}
 <p>If you can’t use that browser, contact the host to move your seat.</p>
 ${nameField}
 ${ask}
-<details><summary>Enter a Lobby Code</summary>
-<p>Use a code only for an open lobby. For a different game, open the host’s new link.</p>
+<details><summary>Enter Code for an Open Lobby</summary>
+<p>A code cannot restore your seat in this battle. For a different game, use the host’s new link.</p>
 ${form}</details>`,
     );
   }

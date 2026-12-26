@@ -28,9 +28,9 @@ export function HomeDoorReturn({
         action={
           <a
             href={homeEntry(matchId)}
-            className={`${buttonClasses(waiting ? 'secondary' : 'primary')} w-full`}
+            className={`${buttonClasses(reason === 'refused' ? 'primary' : 'secondary')} w-full`}
           >
-            {reason === 'ended' ? 'Try Again' : 'Enter Code'}
+            {reason === 'ended' ? 'Retry Joining' : 'Enter Code'}
           </a>
         }
       >

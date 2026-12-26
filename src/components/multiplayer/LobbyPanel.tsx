@@ -235,6 +235,7 @@ function ActionBar({
   const missing = seatsWithoutUnit(match, own, ownPicks).length > 0;
   const launchable = canLaunch(seats) && !disconnectedSlots.length && !blocked;
   const authority = message && resultAuthority(match, isHost);
+  const guestSeat = !isHost && mine;
   return (
     <MatchActionBar data-testid="lobby-actions">
       {/* The host only frees the seat; the lobby menu ends the lobby. */}
@@ -259,16 +260,19 @@ function ActionBar({
       <p
         id="lobby-next-step"
         role="status"
-        className={`text-text-theme-primary min-w-0 text-sm [overflow-wrap:anywhere] ${blocked ? 'basis-full sm:flex-1' : 'flex-1 basis-0 sm:text-right'}`}
+        className={`text-text-theme-primary min-w-0 text-sm [overflow-wrap:anywhere] ${guestSeat ? 'order-first basis-full font-semibold sm:order-none sm:flex-1 sm:text-right' : blocked ? 'basis-full sm:flex-1' : 'flex-1 basis-0 sm:text-right'}`}
       >
-        {authority && (
+        {!guestSeat && authority && (
           <strong className="block font-semibold">{authority}</strong>
         )}
         {message}
+        {guestSeat && authority && (
+          <span className="block font-normal">{authority}</span>
+        )}
       </p>
       {(mine || isHost) && (
         <div
-          className={`flex gap-2 sm:w-auto sm:shrink-0 ${blocked ? 'order-3 flex-1 sm:flex-none' : launchOnly ? 'shrink-0' : 'w-full'}`}
+          className={`flex gap-2 sm:w-auto sm:shrink-0 ${blocked ? 'order-3 flex-1 sm:flex-none' : launchOnly ? 'shrink-0' : guestSeat ? wide : 'w-full'}`}
         >
           {mine && !blocked && (
             <Button

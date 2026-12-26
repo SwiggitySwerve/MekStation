@@ -137,6 +137,35 @@ function openSeatDetails(label: 'Campaign' | 'Match Details') {
   return within(details);
 }
 
+it.each([390, 1440])(
+  'labels hosted movement and keeps one route to Pass at %i px',
+  (width) => {
+    size(width, 844);
+    const peer = hosted(reach(GamePhase.Movement));
+    render(<NetworkedGameSurface {...peer} />);
+    const orders = screen.getByTestId('compact-orders');
+    expect(orders).toHaveAccessibleName(/Plot or stay/);
+    expect(within(orders).getByText('Move')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Shut Down' })).toBeEnabled();
+    if (width === 390) {
+      expect(within(orders).getByText('or Pass')).toBeVisible();
+      fireEvent.click(orders);
+    } else {
+      expect(within(orders).queryByText('or Pass')).toBeNull();
+    }
+    expect(peer.onSendGameIntent).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
+    expect(peer.onSendGameIntent).toHaveBeenCalledTimes(1);
+    expect(
+      toServerIntent(
+        (
+          peer.onSendGameIntent.mock.calls[0] as unknown[]
+        )[0] as import('@/types/gameplay').IGameIntent,
+      ),
+    ).toEqual({ kind: 'Pass', unitId: playerId });
+  },
+);
+
 it('announces whose turn it is and keeps the phase action unavailable while waiting', () => {
   const peer = hosted(reach(GamePhase.WeaponAttack, opponentId));
   render(<NetworkedGameSurface {...peer} />);
@@ -144,7 +173,7 @@ it('announces whose turn it is and keeps the phase action unavailable while wait
   expect(waiting).toBeDisabled();
   expect(waiting).toHaveAccessibleName('Waiting for opponent');
   expect(waiting.closest('[role="status"]')).toHaveTextContent(
-    'Waiting for opponent to act.',
+    'Opponent’s turn',
   );
   fireEvent.click(waiting);
   expect(peer.onSendGameIntent).not.toHaveBeenCalled();

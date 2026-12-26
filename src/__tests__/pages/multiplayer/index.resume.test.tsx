@@ -7,6 +7,7 @@ import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtim
 
 import { readMultiplayerToken } from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
 import MultiplayerHubPage from '@/pages/multiplayer/index';
+import { useIdentityStore } from '@/stores/useIdentityStore';
 
 const router = { push: jest.fn(async (_path: string) => true), events: mitt() };
 jest.mock('next/router', () => ({ useRouter: () => router }));
@@ -94,6 +95,24 @@ async function renderHub({ friend = false, changedNetwork = false } = {}) {
   const home = await screen.findByRole('button', { name: /^Resume Battle/ });
   return { home, resume, invite, unmount, list };
 }
+
+it('distinguishes the local profile from the saved guest seat', async () => {
+  const original = useIdentityStore.getState();
+  useIdentityStore.setState({ asksPassword: false, suggestedName: 'Dana' });
+  const { unmount } = await renderHub({ friend: true });
+  try {
+    expect(
+      await screen.findByRole('heading', { name: 'Return as Robin' }),
+    ).toBeVisible();
+    expect(screen.getByTestId('device-name')).toHaveTextContent(
+      'Local Profile · Dana',
+    );
+    expect(screen.getByRole('button', { name: 'Change Name' })).toBeEnabled();
+  } finally {
+    unmount();
+    useIdentityStore.setState(original, true);
+  }
+});
 
 it('leads with the saved host battle, then a returning friend, without clearing either join form', async () => {
   const { home, list } = await renderHub({ friend: true });

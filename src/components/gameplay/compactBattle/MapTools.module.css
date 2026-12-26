@@ -210,6 +210,14 @@ section.flyout[data-battle-panel] {
   );
   box-shadow: inset 0 0 0 1.5px currentColor;
 }
+/* Returning focus to the menu must not mark it as the next order. */
+.parents button[data-testid='compact-menu']:focus-visible {
+  color: var(--tactical-text-strong);
+  background-color: var(--tactical-surface);
+  box-shadow: var(--button-rim);
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
 @media (hover: hover) {
   .lens button:enabled:hover,
   .spin button:enabled:hover,

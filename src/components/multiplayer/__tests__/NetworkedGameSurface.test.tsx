@@ -465,6 +465,44 @@ describe('NetworkedGameSurface — lifecycle', () => {
     expect(screen.queryByTestId('match-pause-overlay')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['pid_host', 'Host GM', 'GM-private'],
+    ['pid_guest', 'Guest player', 'Public results'],
+  ])(
+    'shows %s their final access without live order instructions',
+    (playerId, role, access) => {
+      const game = buildServerPhaseSession(true);
+      const events = [
+        ...game.events,
+        createGameEndedEvent(
+          game.id,
+          game.events.at(-1)!.sequence + 1,
+          1,
+          GamePhase.Initiative,
+          GameSide.Player,
+          'concede',
+        ),
+      ];
+      renderSurface({
+        fitViewport: true,
+        playerId,
+        session: buildMirrorSession(events),
+        events,
+      });
+      fireEvent.click(screen.getByTestId('compact-menu'));
+      fireEvent.click(screen.getByRole('button', { name: 'Match Details' }));
+      const details = within(screen.getByTestId('networked-surface-side'));
+      const authority = details.getByRole('group', {
+        name: 'Command authority',
+      });
+      expect(authority).toHaveTextContent(role);
+      expect(authority).toHaveTextContent(access);
+      expect(authority).toHaveTextContent('Battle complete');
+      expect(authority).not.toHaveTextContent(/orders|validated intent/i);
+      expect(details.queryByText('Tactical match is up to date.')).toBeNull();
+    },
+  );
+
   it.each(['ready', 'closed'] as const)(
     'keeps the last delivered volley readable on a completed %s match',
     (status) => {

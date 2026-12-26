@@ -177,26 +177,32 @@ export function sessionErrorNotice(
  */
 export function LobbyMatchHeader({
   roomCode,
+  finishedGuest = false,
 }: {
-  /** Absent for a watcher, who has no room to share. */
+  /** The home address returns guests to this board, even after the game. */
+  readonly finishedGuest?: boolean;
+  /** Only a local room has a code to share on this computer. */
   readonly roomCode?: string;
 }): React.ReactElement {
   const warningId = useId();
+  const localOnlyId = useId();
   const notice = getModeNotice('hosted');
   return (
     <header
       data-testid="lobby-match-header"
       className="relative flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm"
     >
-      <Link
-        href="/multiplayer"
-        className="text-text-theme-primary hover:text-accent inline-flex min-h-11 items-center gap-1 font-medium"
-      >
-        <AppIcon name="arrow-left" size="inline" aria-hidden="true" />
-        <span>
-          Back<span className="sr-only sm:not-sr-only"> to Multiplayer</span>
-        </span>
-      </Link>
+      {finishedGuest ? (
+        <span>You can close this tab.</span>
+      ) : (
+        <Link
+          href="/multiplayer"
+          className="text-text-theme-primary hover:text-accent inline-flex min-h-11 items-center gap-1 font-medium"
+        >
+          <AppIcon name="arrow-left" size="inline" aria-hidden="true" />
+          Back to Multiplayer
+        </Link>
+      )}
       {notice && (
         <details className="group">
           <summary
@@ -221,13 +227,16 @@ export function LobbyMatchHeader({
       )}
       {roomCode && (
         <span
+          role="group"
           aria-label={`Local room code ${roomCode}`}
-          className="text-text-theme-secondary ml-auto"
+          aria-describedby={localOnlyId}
+          className="text-text-theme-secondary flex basis-full flex-wrap items-baseline gap-x-2 px-2"
         >
-          Local Room Code{' '}
-          <span className="text-text-theme-primary font-mono font-semibold select-all">
-            {roomCode}
+          <span>
+            Local Room Code{' '}
+            <span className="font-mono select-all">{roomCode}</span>
           </span>
+          <span id={localOnlyId}>This computer only</span>
         </span>
       )}
     </header>

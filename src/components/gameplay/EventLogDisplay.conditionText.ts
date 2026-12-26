@@ -276,13 +276,15 @@ const FOUND: Record<IUnitRevealedPayload['detail'], string> = {
   exact: 'Fully known',
 };
 
+export const COMMAND_RETURNED_TEXT = 'Command changed: player is back';
+
 const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
   {
     'owner-disconnected':
       'Command changed: player is away, a teammate stands in',
     'controller-disconnected':
       'Command changed: stand-in is away, another teammate stands in',
-    'owner-returned': 'Command changed: player is back',
+    'owner-returned': COMMAND_RETURNED_TEXT,
     'given-to-computer':
       'Command changed: player is away, the computer stands in',
   };

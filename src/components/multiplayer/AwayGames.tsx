@@ -47,6 +47,7 @@ const PRIORITY: Record<AwayGameState, number> = {
   finished: 3,
 };
 
+const invitation = 'Ask the host for a new Home Network code.';
 const status: Record<AwayGameState, React.ReactElement> = {
   following: (
     <p className="text-emerald-400">
@@ -56,7 +57,7 @@ const status: Record<AwayGameState, React.ReactElement> = {
   ),
   'needs-code': (
     <Notice tone="warning" title="Invitation Needed">
-      Ask the host for a new Home Network code for this game.
+      {invitation}
     </Notice>
   ),
   away: (
@@ -311,9 +312,11 @@ export function AwayGames({
   const checkName = fresh && 'Check your name.';
   const ready = form.address.trim() && form.name.trim() && form.code.trim();
   const required = form.address.trim()
-    ? 'Code is required for Join Game.'
-    : 'Address and code are required for Join Game.';
-  const joinPrimary = hasReturn && !secondary && !mismatch && Boolean(ready);
+    ? 'Code is required to join without asking.'
+    : 'Address and code are required to join without asking.';
+  const homePrimary = hasReturn && !secondary;
+  const askPrimary = homePrimary && Boolean(title) && !form.code.trim();
+  const joinPrimary = homePrimary && !mismatch && Boolean(ready);
 
   useEffect(() => {
     if (!entry || entry === 'draft') return;
@@ -342,17 +345,16 @@ export function AwayGames({
   const listId = useId();
   const primary = savedFirst && !multiple && !secondary && !joinPrimary;
   function savedGame(game: IAwayGame, index?: number): React.ReactElement {
-    const description = `${listId}-${index ?? 'selected'}`;
+    const id = `${listId}-${index ?? 'selected'}`;
     const inForm = game === editing;
     const sameGame = returning === game.matchId;
-    const { state, savedBattles } = game;
+    const { state, savedBattles, displayName: name } = game;
     const joined = new Date(game.joinedAt);
     const Row = inForm ? 'div' : 'li';
     const open = state === 'following';
     const action = open ? 'Open the Game' : 'Enter Code';
     const seat = open ? 'as' : 'for';
-    const label =
-      multiple || title ? `${action} ${seat} ${game.displayName}` : action;
+    const label = multiple || title ? `${action} ${seat} ${name}` : action;
     const actionButton = !inForm && (open || state === 'needs-code') && (
       <Button
         className="scroll-mb-24"
@@ -360,37 +362,42 @@ export function AwayGames({
         variant={primary ? 'primary' : 'secondary'}
         fullWidth
         disabled={busy}
-        aria-describedby={description}
+        aria-describedby={title ? `${id}-status ${id}` : id}
         onClick={() => returnTo(game)}
       >
         {busy && sameGame ? 'Opening…' : label}
       </Button>
     );
+    const compact = Boolean(title && actionButton);
     return (
       <Row
         key={game.matchId}
         data-testid={`away-game-${game.matchId}`}
-        className={inForm ? 'space-y-1' : 'space-y-2 py-3 first:pt-0 last:pb-0'}
+        className={inForm ? 'space-y-1' : 'space-y-2 py-2 first:pt-0 last:pb-0'}
       >
         <Notice tone="warning">{sameGame && error}</Notice>
-        {title && actionButton}
-        <div id={description} className="space-y-1">
-          {!inForm && !(title && actionButton) && (
+        {compact && (
+          <div id={`${id}-status`} className="text-amber-400">
+            {open ? status.following : invitation}
+          </div>
+        )}
+        {compact && actionButton}
+        <div id={id} className="space-y-1">
+          {!inForm && !compact && (
             <h3 className="text-text-theme-primary text-base font-semibold">
               {state === 'finished' ? 'Played' : title ? 'Saved' : 'Return'} as{' '}
-              {game.displayName}
+              {name}
             </h3>
           )}
           <p>
             <KindSign kind={game.kind} /> Host at {game.address}
           </p>
           {(multiple || inForm) && Number.isFinite(joined.getTime()) && (
-            <p>
-              Joined{' '}
-              <time dateTime={game.joinedAt}>{joinTime.format(joined)}</time>
-            </p>
+            <time className="block" dateTime={game.joinedAt}>
+              Joined {joinTime.format(joined)}
+            </time>
           )}
-          {!inForm && status[state]}
+          {!inForm && !compact && status[state]}
         </div>
         {state !== 'finished' && savedBattles > 0 && (
           <p>
@@ -404,7 +411,7 @@ export function AwayGames({
             prefetch={false}
             href={`/multiplayer/joined/${encodeURIComponent(game.matchId)}`}
             className={buttonClasses('secondary') + ' w-full'}
-            aria-describedby={description}
+            aria-describedby={id}
           >
             Read the Campaign
           </Link>
@@ -428,9 +435,7 @@ export function AwayGames({
         {others.map(savedGame)}
       </ul>
       {games[0]?.state === 'following' && (
-        <p className="mb-3">
-          A copy of each battle is kept here once it is over.
-        </p>
+        <p>A copy of each battle is kept here once it is over.</p>
       )}
     </>
   );
@@ -515,6 +520,7 @@ export function AwayGames({
               </div>
               <p id="home-result" className="text-text-theme-secondary text-sm">
                 {title &&
+                  !retryAsk &&
                   !ready &&
                   (form.name.trim()
                     ? required
@@ -538,7 +544,7 @@ export function AwayGames({
                 <Button
                   type="button"
                   fullWidth
-                  variant="secondary"
+                  variant={askPrimary ? 'primary' : 'secondary'}
                   disabled={busy}
                   aria-describedby={
                     formError ? 'home-error home-source' : 'home-source'

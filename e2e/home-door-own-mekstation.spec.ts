@@ -307,18 +307,22 @@ async function restartBattle(
     });
     await openBattleDetails(resumed, 'Match Details');
     const control = resumed.getByTestId('home-door-control');
-    await expect(control).toContainText(door.url);
     await expect(control).toContainText('Robin (connected)');
+    const address = control.getByText(door.url, { exact: true });
+    await expect(address).toBeHidden();
     await picture(resumed, info, 'resumed-home-network');
+    await control.getByText('Invitation for Other Devices').click();
+    await expect(address).toBeVisible();
+    await picture(resumed, info, 'resumed-invitation');
     await closeBattlePanel(resumed);
 
     // The friend's own MekStation also finds the host again and keeps the end.
     await finishAndKeepCopy(game, join, match.matchId);
     await expect(control).toContainText(
-      'Guest access closes automatically about 10 minutes after the battle ends. Turn Off closes it now.',
+      'Guest access closes automatically about 10 minutes after the battle ends.',
     );
     await expect(
-      control.getByRole('button', { name: 'Turn Off' }),
+      control.getByRole('button', { name: 'Close Now' }),
     ).toBeVisible();
     await picture(resumed, info, 'finished-home-network', control);
   } finally {

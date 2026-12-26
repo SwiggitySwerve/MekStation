@@ -624,7 +624,8 @@ export default function LobbyPage(): React.ReactElement {
           roomHeader={
             <>
               <LobbyMatchHeader
-                roomCode={isMatchId(roomCode) ? undefined : roomCode}
+                finishedGuest={atDoor && completed}
+                roomCode={atDoor || isMatchId(roomCode) ? undefined : roomCode}
               />
               {placement === 'menu' && homeDoor}
             </>

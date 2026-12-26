@@ -349,6 +349,11 @@ it('explains the filled code after a mismatch and reports a failed retry without
     /change the code only if the host gives you another/i,
   );
   expect(screen.queryByText(/enter the new Home Network code/i)).toBeNull();
+  const alternative = screen.getByRole('button', {
+    name: 'Open the Game as Blair',
+  });
+  expect(screen.getByText('No code needed.')).toAppearBefore(alternative);
+  expect(alternative).toHaveAccessibleDescription(/No code needed.*Host at/);
   expect(retry).toHaveAccessibleDescription(/retry when the host confirms/i);
   fireEvent.click(retry);
   expect(await screen.findByText('Still a Different Game')).toBeVisible();
@@ -434,7 +439,16 @@ it('labels another invitation and keeps both saved choices available under the n
   expect(saved).toAppearBefore(
     screen.getByRole('button', { name: 'Open the Game as Blair' }),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Enter Code for Robin' }));
+  const robin = screen.getByRole('button', { name: 'Enter Code for Robin' });
+  const invitation = screen.getByText(
+    /Ask the host for a new Home Network code/,
+  );
+  expect(invitation).toAppearBefore(robin);
+  expect(robin).toHaveAccessibleDescription(/Home Network code.*Host at/);
+  expect(robin).toAppearBefore(
+    within(screen.getByTestId('away-game-match-1')).getByText(/Host at/),
+  );
+  fireEvent.click(robin);
   expect(screen.getByLabelText('Your Name')).toHaveValue('Robin');
   expect(screen.getByLabelText('Code')).toHaveFocus();
   expect(posted).toEqual([]);
@@ -495,6 +509,62 @@ it('asks the host for the selected return only, even for an immediately recogniz
   );
   expect(await screen.findByText(/different game/)).toBeVisible();
   expect(window.open).not.toHaveBeenCalled();
+});
+
+it('offers a code-free retry without pointing to a missing action', async () => {
+  games = [{ ...game, state: 'needs-code' }];
+  refusal = DIFFERENT_GAME;
+  const { container, rerender } = render(<AwayGames />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Enter Code' }));
+  const ask = screen.getByRole('button', { name: 'Ask to Join' });
+  fireEvent.click(ask);
+  const retry = await screen.findByRole('button', { name: 'Retry as Robin' });
+  const byCode = screen.getByRole('button', { name: 'Join With a Code' });
+  expect(screen.queryByText(/code is required/i)).toBeNull();
+  expect(retry).toHaveAccessibleDescription(/without a code/i);
+  expect(byCode).not.toHaveAccessibleDescription(/for Join Game/i);
+  const primary = () => [...container.querySelectorAll('button.bg-accent')];
+  expect(primary()).toEqual([retry]);
+  rerender(<AwayGames secondary />);
+  expect(primary()).toEqual([]);
+  rerender(<AwayGames />);
+  fireEvent.click(retry);
+  await screen.findByText('Still a Different Game');
+  expect(primary()).toEqual([
+    screen.getByRole('button', { name: 'Retry as Robin' }),
+  ]);
+  expect(posted).toEqual([
+    expect.objectContaining({ action: 'ask', returnMatchId: game.matchId }),
+    posted[0],
+  ]);
+  fireEvent.change(screen.getByLabelText('Code'), {
+    target: { value: 'ABCD EFGH' },
+  });
+  expect(screen.queryByRole('button', { name: 'Join With a Code' })).toBeNull();
+  expect(
+    screen.getByRole('button', { name: 'Retry as Robin' }),
+  ).toHaveAttribute('type', 'submit');
+  expect(primary()).toEqual([]);
+});
+
+it('highlights the available saved-seat action only when the hub yields priority', async () => {
+  games = [{ ...game, state: 'needs-code' }];
+  const { container, rerender } = render(<AwayGames />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Enter Code' }));
+  const primary = () => [...container.querySelectorAll('button.bg-accent')];
+  expect(primary()).toEqual([
+    screen.getByRole('button', { name: 'Ask to Join' }),
+  ]);
+  rerender(<AwayGames secondary />);
+  expect(primary()).toEqual([]);
+  rerender(<AwayGames />);
+  fireEvent.change(screen.getByLabelText('Code'), {
+    target: { value: 'ABCD EFGH' },
+  });
+  expect(primary()).toEqual([
+    screen.getByRole('button', { name: 'Join Game as Robin' }),
+  ]);
+  expect(posted).toEqual([]);
 });
 
 it('retries a mismatched approval for the chosen seat without requiring a code', async () => {

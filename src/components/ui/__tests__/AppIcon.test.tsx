@@ -39,6 +39,13 @@ describe('application icon contract', () => {
     expect(svg).toHaveAttribute('viewBox', '0 0 20 20');
   });
 
+  it('frames a map hex for Reset View, apart from the two rotation arrows', () => {
+    const { container } = render(<AppIcon name="reset-view" />);
+    const hex = container.querySelector('polygon');
+    expect(hex?.getAttribute('points')?.trim().split(/\s+/)).toHaveLength(6);
+    expect(container.querySelector('path')).toBeInTheDocument();
+  });
+
   it('has one drawing per name, and every name is in the guide', () => {
     const guide = readFileSync(
       path.join(process.cwd(), 'src/components/ui/AppIcon.RULES.md'),

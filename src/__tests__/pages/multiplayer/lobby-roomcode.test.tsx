@@ -698,7 +698,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     }
   });
 
-  it('puts Turn Off above the board when the result arrives before the seats update', async () => {
+  it('puts Close Now above the board when the result arrives before the seats update', async () => {
     const other = global.fetch;
     global.fetch = jest.fn((input: RequestInfo | URL, init?: RequestInit) =>
       input === '/api/multiplayer/home-door'
@@ -733,7 +733,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     };
     rerender(<LobbyPage />);
     expect(
-      await screen.findByRole('button', { name: 'Turn Off' }),
+      await screen.findByRole('button', { name: 'Close Now' }),
     ).toBeVisible();
     expect(screen.getAllByTestId('home-door-control')).toHaveLength(1);
   });
@@ -1280,6 +1280,35 @@ describe('a friend returning at the home door', () => {
     },
   );
 
+  it('lets a guest close the finished game without a link back to the same board', async () => {
+    const active = baseSession('active');
+    const mirror = active.mirrorSession!;
+    mockSession = {
+      ...active,
+      mirrorSession: {
+        ...mirror,
+        currentState: { ...mirror.currentState, status: GameStatus.Completed },
+      },
+    };
+    const { rerender } = render(<LobbyPage />);
+    const menu = await openBattleMenu();
+    expect(within(menu).getByText('You can close this tab.')).toBeVisible();
+    expect(
+      within(menu).queryByRole('link', { name: 'Back to Multiplayer' }),
+    ).toBeNull();
+    mockSession = {
+      ...mockSession,
+      status: 'closed',
+      closedInfo: { reason: 'Match closed' },
+    };
+    rerender(<LobbyPage />);
+    expect(screen.getByTestId('match-closed-panel')).toBeVisible();
+    expect(
+      screen.queryByRole('link', { name: 'Back to Multiplayer' }),
+    ).toBeNull();
+    expect(screen.getByText('You can close this tab.')).toBeVisible();
+  });
+
   it('gives a guest of an ended lobby a way back through the door', async () => {
     mockSession = {
       ...baseSession('lobby'),
@@ -1293,10 +1322,9 @@ describe('a friend returning at the home door', () => {
     expect(
       screen.getByText(/Wait for the host to open a new lobby/),
     ).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Try Again' })).toHaveAttribute(
-      'href',
-      '/?game=match-1',
-    );
+    const retry = screen.getByRole('link', { name: 'Retry Joining' });
+    expect(retry).toHaveAttribute('href', '/?game=match-1');
+    expect(retry).toHaveClass('bg-transparent');
     expect(screen.queryByText(/Create a match or join another one/)).toBeNull();
     expect(screen.queryByText('Back to Multiplayer')).toBeNull();
   });
@@ -1682,7 +1710,7 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
   });
 
   it.each(['teammate', 'opponent'])(
-    'puts one rejoin control with the %s wait, ahead of the substitute choice',
+    'puts one rejoin control with the %s wait, after the substitute choice',
     async (role) => {
       const server = global.fetch;
       global.fetch = jest.fn(async (input: RequestInfo | URL) =>
@@ -1716,7 +1744,7 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
       expect(overlay).toContainElement(door);
       expect(screen.getAllByTestId('home-door-control')).toHaveLength(1);
       expect(overlay).toHaveTextContent(
-        /Waiting for Guest to come back.*Help Friends Rejoin.*Let The Computer Play For Guest/,
+        /Waiting for Guest to come back.*Let The Computer Play For Guest.*Help Friends Rejoin/,
       );
       if (role === 'teammate')
         expect(
@@ -1725,12 +1753,14 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
       expect(overlay).toHaveTextContent(
         'Guest regains control next phase after returning.',
       );
-      expect(overlay).toHaveTextContent('Battle controls are paused');
+      expect(overlay).toHaveAccessibleName('Match Paused');
       expect(overlay).not.toHaveTextContent('Controls are disabled');
       expect(overlay).toHaveTextContent(/no time limit.*nobody loses/);
-      expect([...overlay.querySelectorAll('button.bg-accent')]).toEqual([
-        within(door).getByRole('button', { name: 'Let Friends Back In' }),
-      ]);
+      const reopen = within(door).getByRole('button', {
+        name: 'Let Friends Back In',
+      });
+      expect(reopen).toBeVisible();
+      expect(reopen).not.toHaveClass('bg-accent');
     },
   );
 
@@ -1759,7 +1789,9 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
     const { rerender } = render(<LobbyPage />);
     await unlockVault();
     const overlay = await screen.findByTestId('match-pause-overlay');
-    expect(await within(overlay).findByText('ABCD EFGH')).toBeVisible();
+    const invitation = 'Invitation for Other Devices';
+    fireEvent.click(await within(overlay).findByText(invitation));
+    expect(within(overlay).getByText('ABCD EFGH')).toBeVisible();
     expect(screen.getAllByTestId('home-door-control')).toHaveLength(1);
 
     mockSession = baseSession('active');
@@ -1768,9 +1800,11 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
       expect(screen.getByText('ABCD EFGH')).not.toBeVisible(),
     );
     const side = await openBattleMenu();
+    expect(within(side).getByText('ABCD EFGH')).not.toBeVisible();
+    fireEvent.click(within(side).getByText(invitation));
     expect(within(side).getByText('ABCD EFGH')).toBeVisible();
     expect(
-      within(side).getByRole('button', { name: 'Turn Off' }),
+      within(side).getByRole('button', { name: 'Turn Off Network' }),
     ).toBeVisible();
   });
 

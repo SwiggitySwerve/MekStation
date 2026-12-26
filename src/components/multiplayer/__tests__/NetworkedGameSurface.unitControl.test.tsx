@@ -267,6 +267,36 @@ describe('co-op unit control on the battle screen', () => {
     expect(notice()).toHaveTextContent(sentence);
   });
 
+  it('leads with my next-phase return when a teammate already has control back', () => {
+    const bothAway = control(taken, 'pid_host', 'owner-disconnected', [
+      'player-3',
+    ]);
+    renderFor('pid_ally', control(bothAway, 'pid_guest', 'owner-returned'));
+    expect(notice().firstElementChild).toHaveTextContent(
+      'The host commands Awesome for now.',
+    );
+    expect(notice().lastElementChild).toHaveTextContent(
+      'A player is back and commands Atlas and Locust again.',
+    );
+  });
+
+  it('announces my own handback before another player’s return', () => {
+    const bothAway = control(taken, 'pid_host', 'owner-disconnected', [
+      'player-3',
+    ]);
+    const guestBack = control(bothAway, 'pid_guest', 'owner-returned');
+    renderFor(
+      'pid_ally',
+      control(guestBack, 'pid_ally', 'owner-returned', ['player-3']),
+    );
+    expect(notice().firstElementChild).toHaveTextContent(
+      'Welcome back. You command Awesome again.',
+    );
+    expect(notice().lastElementChild).toHaveTextContent(
+      'A player is back and commands Atlas and Locust again.',
+    );
+  });
+
   it('tells the owner once that their unit is not theirs yet', () => {
     renderFor('pid_guest', taken);
     expect(notice()).toHaveTextContent('The host commands Atlas and Locust');
@@ -682,7 +712,7 @@ describe('two players on one side of a hosted match', () => {
       expect(button('Take Back')).toBeVisible();
       expect(button('Concede')).toBeVisible();
       expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
-        'Only teammates still here and fighting need to agree. No more votes are needed.',
+        'No more votes are needed. Everyone still here and fighting has agreed.',
       );
       expect(screen.getByTestId('match-pause-overlay')).toHaveTextContent(
         /your side loses/i,
@@ -695,6 +725,19 @@ describe('two players on one side of a hosted match', () => {
           payload: { side: 'player', proposalNumber: 1 },
         }),
       );
+    });
+
+    it('names the pending teammate whose vote will stop counting after grace', () => {
+      show('pid_dana', battle, pausedFor('alpha-2'), {
+        ...votes('pid_dana'),
+        reconnecting: ['pid_bea'],
+      });
+      const notice = screen.getByTestId('concession-notice');
+      expect(notice).toHaveTextContent('Waiting for Bea’s vote.');
+      expect(notice).toHaveTextContent(
+        'If Bea stays offline for 20 seconds, their vote is no longer needed.',
+      );
+      expect(button('Concede')).toBeNull();
     });
 
     it('keeps a proposal distinct from an irreversible concession during grace', () => {
@@ -737,7 +780,9 @@ describe('two players on one side of a hosted match', () => {
         }),
       ).toHaveClass('sr-only');
       const waiting = screen.getByTestId('sp-advance-phase-button');
-      expect(waiting).toHaveTextContent('Waiting for Dana to act.');
+      expect(waiting).toHaveAccessibleName('Waiting for Dana');
+      expect(waiting).toHaveTextContent('Dana’s turn');
+      expect(within(waiting).getByText('Atlas')).toBeVisible();
       expect(waiting).toHaveAccessibleDescription(teammateActiveReason('Dana'));
       expect(button('Decline')).toBeNull();
       expect(screen.getByTestId('concede-button-cancel')).toHaveFocus();
@@ -839,7 +884,7 @@ describe('two players on one side of a hosted match', () => {
       show('pid_dana', battle, null, votes('pid_dana'));
       expect(screen.getByText('Team Only')).toBeVisible();
       expect(
-        screen.getByText('You want to concede. Waiting for Bea.'),
+        screen.getByText('You want to concede. Waiting for Bea’s vote.'),
       ).toBeVisible();
       expect(button('Agree to Concede')).toBeNull();
       fireEvent.click(button('Take Back')!);
@@ -889,15 +934,13 @@ describe('two players on one side of a hosted match', () => {
         'You and Bea must agree on who plays for Cal.',
       );
       expect(text()).toHaveTextContent('Bea chose the computer.');
-      expect(text()).toHaveTextContent(
-        'Do you agree to let the computer play for Cal?',
-      );
+      expect(text()).toHaveTextContent('You can agree or keep waiting.');
       expect(
         overlay().getByRole('button', {
-          name: 'Let The Computer Play For Cal',
+          name: 'Agree to Computer Control for Cal',
         }),
       ).toHaveClass(buttonClasses('primary'));
-      press('Let The Computer Play For Cal');
+      press('Agree to Computer Control for Cal');
       expect(onAway).toHaveBeenCalledTimes(1);
     });
 

@@ -13,6 +13,7 @@ import { LockInSummary } from '../MovementIntentComposer/LockInSummary';
 import { MOVEMENT_TYPE_LABEL } from '../movementTypeLabels';
 import { PassActivation } from '../TacticalTurnRail/PassActivation';
 import { PhaseAdvanceControl } from '../TacticalTurnRail/TacticalTurnRail.advance';
+import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
 import { turnStage } from '../turnSequence/turnPresentation';
 import { VolleyReview } from '../turnSequence/TurnReadout';
 import { useBattleSurface } from './BattleSurface';
@@ -113,6 +114,26 @@ export function passStandsInRow({
   );
 }
 
+// The roster can be looking at a different unit. Only name an active
+// teammate's visible unit here, never an opposing order or hidden contact.
+function HostedTurn({ view }: { readonly view: IGameplayLayoutViewProps }) {
+  const { activeUnitId: id, activeSide } = view.phaseQueueProjection;
+  const commander =
+    id && activeSide === view.playerSide && view.commandedBy(id);
+  if (!commander) return <>Opponent’s turn</>;
+  const allies = view.session.units.filter(
+    (unit) =>
+      unit.side === view.playerSide && !view.isHiddenFromViewer(unit.id),
+  );
+  const name = shortUnitLabels(allies, 'pill').get(id);
+  return (
+    <>
+      {commander}’s turn
+      {name && <span className="block font-normal">{name}</span>}
+    </>
+  );
+}
+
 /** The commit and the Orders opener stay separate touch targets. */
 export function BattleControls({
   view,
@@ -158,6 +179,8 @@ export function BattleControls({
   const firingPhase = state.phase === GamePhase.WeaponAttack;
   const gmTools = view.shellMode === 'gm';
   const moving = !!decision && !passOnly;
+  const hosted = view.serverBattle?.mode === 'hosted';
+  const startMove = hosted && moving && decision.nextStep === 'plot-or-stay';
   const checks = moving ? decision.rollCount : 0;
   const warningLabel = `Review ${checks} piloting roll${checks === 1 ? '' : 's'}`;
   const showPass = passStandsInRow({
@@ -269,6 +292,14 @@ export function BattleControls({
               data-testid="compact-orders"
               data-map-fit-inset
               className={moving ? styles.moveButton : styles.orders}
+              style={
+                startMove && panel !== 'orders' && !surface?.turning
+                  ? {
+                      backgroundColor: 'var(--tactical-primary)',
+                      color: 'var(--tactical-surface)',
+                    }
+                  : undefined
+              }
               data-move-step={decision?.nextStep}
               {...trigger('orders')}
               aria-expanded={
@@ -308,7 +339,21 @@ export function BattleControls({
                 </span>
               )}
               {moving ? (
-                <AppIcon name="route" size="toolbar" data-route-icon="" />
+                <>
+                  <AppIcon name="route" size="toolbar" data-route-icon="" />
+                  {hosted && (
+                    <span data-button-word aria-hidden="true">
+                      {startMove
+                        ? 'Move'
+                        : decision.nextStep === 'choose-mode'
+                          ? 'Mode'
+                          : 'Edit'}
+                      {startMove && passControl && !showPass && (
+                        <span className="block">or Pass</span>
+                      )}
+                    </span>
+                  )}
+                </>
               ) : (
                 <AppIcon
                   name={
@@ -328,6 +373,11 @@ export function BattleControls({
             <div data-map-fit-inset className={styles.advance}>
               <PhaseAdvanceControl
                 key={`${state.turn}-${turnStage(state)}`}
+                waitingText={
+                  hosted && advance.waiting ? (
+                    <HostedTurn view={view} />
+                  ) : undefined
+                }
                 control={panel ? { ...advance, hotkey: undefined } : advance}
               />
             </div>
