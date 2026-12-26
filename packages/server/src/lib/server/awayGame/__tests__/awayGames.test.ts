@@ -10,7 +10,10 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
-import { deviceChallenge } from '@/lib/multiplayer/homeDoorDevices';
+import {
+  deviceChallenge,
+  DEVICE_WAIT_MS,
+} from '@/lib/multiplayer/homeDoorDevices';
 import { BATTLE_STARTED } from '@/lib/multiplayer/homeDoorGame';
 import { createHostedTurnDriver } from '@/lib/multiplayer/server/__tests__/hostedRecoveryTurn.test-helpers';
 import { storedRecord } from '@/lib/multiplayer/server/__tests__/storedMatchRecord.test-helpers';
@@ -807,11 +810,14 @@ describe('a friend asks to join from their own installation', () => {
     ).resolves.toBe(true);
     await expect(games.check(requestId)).resolves.toEqual(asked);
     expect(check).toHaveBeenCalledWith(pending.ticket);
+    // The host can approve just before the two-minute decision deadline.
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 120_500);
     check.mockImplementationOnce(grant);
     await expect(games.check(requestId)).resolves.toMatchObject({
       ok: true,
       value: { game: { matchId: MATCH, displayName: 'Robin' } },
     });
+    clock.mockRestore();
     await expect(games.check(requestId)).resolves.toMatchObject({ ok: false });
     await expect(games.wayIn(MATCH)).resolves.toMatchObject({ ok: true });
     setBattle('active', String(guestIds()[0]));
@@ -870,7 +876,7 @@ describe('a friend asks to join from their own installation', () => {
     const asked = await games.request(form, device);
     if (!asked.ok || !('word' in asked.value))
       throw new Error('Expected a check word');
-    jest.useFakeTimers({ now: Date.now() + 120_000 });
+    jest.useFakeTimers({ now: Date.now() + DEVICE_WAIT_MS });
     await expect(games.check(asked.value.requestId)).resolves.toMatchObject({
       ok: false,
     });

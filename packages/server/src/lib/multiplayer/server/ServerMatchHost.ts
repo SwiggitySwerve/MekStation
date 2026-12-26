@@ -193,7 +193,10 @@ import {
   decideCommandBatch,
   digestCommandPostState,
 } from './ServerMatchHostDecision';
-import { recordDeviceChange } from './ServerMatchHostDeviceChange';
+import {
+  recordDeviceChange,
+  type IDeviceChange,
+} from './ServerMatchHostDeviceChange';
 import {
   broadcastEvent as broadcastEventWithContext,
   broadcastUndeliveredEvent as broadcastUndeliveredEventWithContext,
@@ -1845,7 +1848,10 @@ export class ServerMatchHost {
   }
 
   /** The home door has retired the previous session before queuing this note. */
-  recordDeviceChange = (playerId: string): Promise<void> =>
+  recordDeviceChange = (
+    playerId: string,
+    move?: IDeviceChange,
+  ): Promise<void> =>
     this.queueCommand(async () => {
       await this.retryPendingRewindRebuild();
       if (this.pendingRewindRebuild)
@@ -1854,6 +1860,7 @@ export class ServerMatchHost {
       await recordDeviceChange(
         buildIntentContext(this.internals(true)),
         playerId,
+        move,
       );
     });
 

@@ -627,6 +627,8 @@ export interface IHomeGuestBook {
   /** A browser secret's digest or a verified MekStation identity key. */
   device(kind: HomeDeviceKind, proof: string): IHomeDevice | undefined;
   allow(kind: HomeDeviceKind, proof: string, displayName: string): IHomeDevice;
+  /** The binding still names the current session of this player in this match. */
+  ownsSession(matchId: string, playerId: string, deviceId: string): boolean;
   /** Revoke the device and return only the sessions that were still its own. */
   forget(deviceId: string): readonly { matchId: string; playerId: string }[];
   findPlayer(
@@ -771,6 +773,8 @@ export interface IMatchStore
   appendCommandBatch?(
     matchId: string,
     batch: IMatchCommandBatch,
+    /** Local, synchronous sibling write. Only for a fresh batch, inside its transaction. */
+    beforeCommit?: () => undefined,
   ): Promise<MatchBatchAppendResult>;
 
   /**

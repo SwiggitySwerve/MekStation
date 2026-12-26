@@ -10,7 +10,7 @@ import type { IVaultIdentity } from '@/types/vault';
 
 import {
   deviceChallenge,
-  DEVICE_REQUEST_MS,
+  DEVICE_WAIT_MS,
 } from '@/lib/multiplayer/homeDoorDevices';
 import { signMessage } from '@/services/vault/IdentityService';
 
@@ -95,7 +95,7 @@ export function createDeviceRequests(
         matchId,
         ticket,
         word,
-        expiresAt: now + DEVICE_REQUEST_MS,
+        expiresAt: now + DEVICE_WAIT_MS,
       });
       return { ok: true, value: { requestId, word } };
     },

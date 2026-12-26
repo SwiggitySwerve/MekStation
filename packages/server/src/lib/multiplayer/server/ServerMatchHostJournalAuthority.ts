@@ -4,7 +4,10 @@
  * Failures fold into one host-side recovery result.
  */
 
-import type { IMatchCommandReceipt } from '@/lib/multiplayer/server/matchCommandBatchTypes';
+import type {
+  IMatchCommandBatch,
+  IMatchCommandReceipt,
+} from '@/lib/multiplayer/server/matchCommandBatchTypes';
 import type { IJournalAuthorityPathResult } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type { IDecideCommandBatchDeps } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
@@ -214,6 +217,7 @@ export async function commitJournalAuthorityCommand(
   envelope: Pick<IIntent, 'playerId' | 'intentId'>,
   decide: (deps: IDecideCommandBatchDeps) => ICommandDecision,
   intentFingerprint?: string,
+  beforeCommit?: () => undefined,
 ): Promise<IJournalAuthorityPathResult> {
   const journal = ctx.journalAuthority;
   if (journal == null) {
@@ -311,7 +315,7 @@ export async function commitJournalAuthorityCommand(
 
   let result;
   try {
-    result = await appendCommandBatch(ctx.matchId, {
+    const batch: IMatchCommandBatch = {
       commandId,
       actorId: envelope.playerId,
       ...(intentFingerprint === undefined ? {} : { intentFingerprint }),
@@ -331,7 +335,10 @@ export async function commitJournalAuthorityCommand(
             },
           }
         : {}),
-    });
+    };
+    result = beforeCommit
+      ? await appendCommandBatch(ctx.matchId, batch, beforeCommit)
+      : await appendCommandBatch(ctx.matchId, batch);
   } catch (e) {
     const reason = e instanceof Error ? e.message : 'Store append failed';
     // Only the store can distinguish a failed transaction from a failed

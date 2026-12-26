@@ -11,6 +11,11 @@ import { decideCommandBatch } from './ServerMatchHostDecision';
 import { commitJournalAuthorityCommand } from './ServerMatchHostJournalAuthority';
 import { UNIT_CONTROL_INTENT_PREFIX } from './ServerMatchHostUnitControl';
 
+export interface IDeviceChange {
+  readonly alreadyBound: boolean;
+  readonly commit: () => undefined;
+}
+
 /**
  * Inside the match queue, after the door has retired the old connection.
  * The seat stays put. Only its public name belongs in the history.
@@ -18,6 +23,7 @@ import { UNIT_CONTROL_INTENT_PREFIX } from './ServerMatchHostUnitControl';
 export async function recordDeviceChange(
   ctx: IServerMatchHostIntentContext,
   playerId: string,
+  move?: IDeviceChange,
 ): Promise<void> {
   const meta = await ctx.store.getMatchMeta(ctx.matchId);
   const occupant = meta.seats?.find(
@@ -32,6 +38,12 @@ export async function recordDeviceChange(
     ctx.session.getSession().currentState.status !== GameStatus.Active
   ) {
     throw new Error('This seat is not available for a device change.');
+  }
+  // An already bound browser may have lost its pickup ticket. Rotate its
+  // session without a second note, resuming any interrupted mirror first.
+  if (move?.alreadyBound && !ctx.journalAuthority?.pendingCommandId) {
+    move.commit();
+    return;
   }
   // Same server-only namespace as unit control. A retry at the same head
   // can resume a committed receipt instead of appending the note twice.
@@ -57,6 +69,8 @@ export async function recordDeviceChange(
         },
         deps,
       ),
+    undefined,
+    move?.commit,
   );
   if (
     result.recovery ||
@@ -64,4 +78,6 @@ export async function recordDeviceChange(
   ) {
     throw new Error('The device change could not be recorded.');
   }
+  // Resuming a receipt bypasses the fresh append transaction.
+  if (move?.alreadyBound) move.commit();
 }

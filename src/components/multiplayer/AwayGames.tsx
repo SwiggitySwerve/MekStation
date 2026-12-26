@@ -19,7 +19,7 @@ import { type AppIconName } from '@/components/ui/AppIcon';
 import { LogSign } from '@/components/ui/Log';
 import { KindSign } from '@/components/ui/LogKind';
 import { parseDoorAddress } from '@/lib/multiplayer/doorAddress';
-import { DEVICE_REQUEST_MS } from '@/lib/multiplayer/homeDoorDevices';
+import { DEVICE_WAIT_MS } from '@/lib/multiplayer/homeDoorDevices';
 import {
   DISPLAY_NAME_MAX_LENGTH,
   playName,
@@ -164,7 +164,7 @@ export function AwayGames(): React.ReactElement {
       controller.abort();
       setWaiting(null);
       setError('The request timed out. Ask again or use the code.');
-    }, DEVICE_REQUEST_MS);
+    }, DEVICE_WAIT_MS);
 
     async function check(): Promise<void> {
       try {

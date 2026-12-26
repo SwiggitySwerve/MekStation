@@ -8,6 +8,7 @@ import {
 
 import type { IAwayGame } from '@/lib/multiplayer/awayGame';
 
+import { DEVICE_WAIT_MS } from '@/lib/multiplayer/homeDoorDevices';
 import { useIdentityStore } from '@/stores/useIdentityStore';
 
 import { AwayGames } from '../AwayGames';
@@ -172,7 +173,7 @@ it('opens a remembered device immediately and keeps the code option when refused
   await waitFor(() => expect(window.open).toHaveBeenCalledTimes(1));
 });
 
-it('stops asking after two minutes and leaves the code form available', async () => {
+it('collects a late approval on the first poll after two minutes', async () => {
   jest.useFakeTimers();
   try {
     waiting = true;
@@ -180,7 +181,25 @@ it('stops asking after two minutes and leaves the code form available', async ()
     askToJoin();
     await screen.findByTestId('away-check-word');
     await act(async () => {
-      await jest.advanceTimersByTimeAsync(120_001);
+      await jest.advanceTimersByTimeAsync(119_500);
+      waiting = false;
+      await jest.advanceTimersByTimeAsync(3000);
+    });
+    expect(window.open).toHaveBeenCalledWith(URL_OF_GAME, '_blank', 'noopener');
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it('stops asking after the pickup window and leaves the code form available', async () => {
+  jest.useFakeTimers();
+  try {
+    waiting = true;
+    render(<AwayGames />);
+    askToJoin();
+    await screen.findByTestId('away-check-word');
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(DEVICE_WAIT_MS + 1);
     });
     expect(screen.queryByTestId('away-check-word')).toBeNull();
     const count = posted.length;

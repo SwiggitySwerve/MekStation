@@ -1,5 +1,8 @@
 /** @spec docs/OPEN-WORK.md R2 and R5 — one short-lived request on this home connection. */
 export const DEVICE_REQUEST_MS = 2 * 60_000;
+/** An approval has its own pickup window, even on the last decision poll. */
+export const DEVICE_PICKUP_MS = 2 * 60_000;
+export const DEVICE_WAIT_MS = DEVICE_REQUEST_MS + DEVICE_PICKUP_MS;
 
 export function deviceChallenge(
   nonce: string,

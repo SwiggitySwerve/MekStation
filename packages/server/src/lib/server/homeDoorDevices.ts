@@ -13,7 +13,10 @@ import type {
   IMatchMeta,
 } from '@/lib/multiplayer/server/IMatchStore';
 
-import { DEVICE_REQUEST_MS } from '@/lib/multiplayer/homeDoorDevices';
+import {
+  DEVICE_REQUEST_MS,
+  DEVICE_PICKUP_MS,
+} from '@/lib/multiplayer/homeDoorDevices';
 import { duplicateNumbers } from '@/lib/multiplayer/homeDoorStatus';
 import { playerLabel } from '@/lib/multiplayer/playerLabel';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
@@ -64,7 +67,11 @@ interface IRequest extends IVisit {
   readonly shown: IHomeDoorRequest;
   readonly until: number;
   readonly ticket: string;
-  grant?: { readonly session: string; readonly playerId: string };
+  grant?: {
+    readonly session: string;
+    readonly playerId: string;
+    readonly until: number;
+  };
 }
 
 export type DoorAdmission =
@@ -135,11 +142,17 @@ export function createDeviceRequests(
   const requests = new Map<string, IRequest>();
   const challenges = new Map<string, { name: string; until: number }>();
   const arrivals: { address: string; until: number }[] = [];
-  let deciding = false;
+  let deciding: IRequest | undefined;
   function expire() {
     const now = Date.now();
-    for (const [ticket, entry] of requests)
-      if (now >= entry.until) requests.delete(ticket);
+    for (const [ticket, entry] of requests) {
+      // The host pressed Allow in time. A poll while the write is in flight
+      // must not cancel it. The original deadline still governs a failed retry.
+      const until =
+        entry.grant?.until ??
+        (entry === deciding ? entry.until + DEVICE_PICKUP_MS : entry.until);
+      if (now >= until) requests.delete(ticket);
+    }
     for (const [nonce, entry] of challenges)
       if (now >= entry.until) challenges.delete(nonce);
     while (arrivals.length && arrivals[0]!.until <= now) arrivals.shift();
@@ -156,45 +169,62 @@ export function createDeviceRequests(
     return allowed;
   }
 
+  function grant(entry: IRequest, session: string, playerId: string) {
+    if (!current() || requests.get(entry.ticket) !== entry)
+      return unavailable();
+    entry.grant = { session, playerId, until: Date.now() + DEVICE_PICKUP_MS };
+    return allowed;
+  }
+
   async function approve(entry: IRequest, playerId?: string) {
     await book.prepareDevices();
     const meta = await getDefaultMatchStore().getMatchMeta(matchId);
     expire();
     if (!current() || requests.get(entry.ticket) !== entry)
       return unavailable();
-    const host = getMatchHostRegistry().get(matchId);
+    const { kind, proof, displayName } = entry;
+    const known = book.device(kind, proof);
     if (playerId) {
+      const host = getMatchHostRegistry().get(matchId);
+      const prior = [...requests.values()].find(
+        (request) => request.grant?.playerId === playerId,
+      );
+      const alreadyBound =
+        !!known && book.ownsSession(matchId, playerId, known.deviceId);
       if (
+        !host ||
         !eligible(meta, book).some((seat) => seat.playerId === playerId) ||
-        [...requests.values()].some(
-          (request) => request.grant?.playerId === playerId,
-        )
+        (prior &&
+          (!alreadyBound || prior.kind !== kind || prior.proof !== proof))
       )
         return unavailable(
           'That player is no longer away. Choose an away guest.',
         );
-    } else if (meta.status !== 'lobby' && !game.campaignId) {
-      return unavailable('Choose the away guest who is changing devices.');
+      const session = await guests.move(
+        playerId,
+        () => {
+          expire();
+          if (!current() || requests.get(entry.ticket) !== entry)
+            throw new Error(EXPIRED);
+          return (known ?? book.allow(kind, proof, displayName)).deviceId;
+        },
+        (commit) => host.recordDeviceChange(playerId, { alreadyBound, commit }),
+      );
+      if (!session) return unavailable('No more players can join.');
+      if (prior) requests.delete(prior.ticket);
+      return grant(entry, session, playerId);
     }
+    if (meta.status !== 'lobby' && !game.campaignId)
+      return unavailable('Choose the away guest who is changing devices.');
     if (meta.status === 'completed') return unavailable();
-    const { kind, proof, displayName } = entry;
-    const known = book.device(kind, proof);
     const device = known ?? book.allow(kind, proof, displayName);
     let granted = false;
     try {
-      // grant rotates the digest, drops passes and closes old transports
-      // synchronously. No ticket can collect the new session until the note commits.
-      const result = await guests.grant(displayName, device.deviceId, playerId);
+      const result = await guests.grant(displayName, device.deviceId);
       if (!result) return unavailable('No more players can join.');
-      if (playerId && host) await host.recordDeviceChange(playerId);
-      if (!current() || requests.get(entry.ticket) !== entry)
-        return unavailable();
-      entry.grant = {
-        session: result.session,
-        playerId: result.guest.playerId,
-      };
-      granted = true;
-      return allowed;
+      const decision = grant(entry, result.session, result.guest.playerId);
+      granted = decision.ok;
+      return decision;
     } finally {
       if (!granted && !known) forget(device.deviceId);
     }
@@ -291,7 +321,6 @@ export function createDeviceRequests(
         return unavailable(
           'Another device request is being handled. Try again.',
         );
-      deciding = true;
       try {
         expire();
         if (action.action === 'forget') return forget(action.deviceId);
@@ -303,12 +332,13 @@ export function createDeviceRequests(
           requests.delete(entry.ticket);
           return allowed;
         }
+        deciding = entry;
         return await approve(entry, action.playerId);
       } catch (error) {
         logger.error('[home-door] device decision failed', error);
         return unavailable('The device change could not be saved. Try again.');
       } finally {
-        deciding = false;
+        deciding = undefined;
       }
     },
   };

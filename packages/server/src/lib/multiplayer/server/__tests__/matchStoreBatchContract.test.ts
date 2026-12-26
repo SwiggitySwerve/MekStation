@@ -172,6 +172,21 @@ describe.each(stores)('%s appendCommandBatch contract', (_name, build) => {
     expect(await store.getEvents(MATCH_ID)).toHaveLength(0);
   });
 
+  it('runs a sibling write only in a fresh commit and aborts the batch on refusal', async () => {
+    const write = jest
+      .fn(() => undefined)
+      .mockImplementationOnce(() => {
+        throw new Error('Seat no longer available');
+      });
+    const attempt = () => store.appendCommandBatch(MATCH_ID, batch(), write);
+    await expect(attempt()).rejects.toThrow('Seat no longer available');
+    expect(await store.getEvents(MATCH_ID)).toEqual([]);
+    expect(await store.getCommandReceipt(MATCH_ID, 'cmd-1')).toBeNull();
+    expect((await attempt()).kind).toBe('committed');
+    expect((await attempt()).kind).toBe('duplicate-command');
+    expect(write).toHaveBeenCalledTimes(2);
+  });
+
   it('refuses a batch with a gap and writes none of it', async () => {
     // A reader cannot tell a skipped revision from one it failed to
     // receive, so a gap has to be refused rather than tolerated.

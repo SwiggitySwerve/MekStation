@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
 
 import {
-  DEVICE_REQUEST_MS,
+  DEVICE_WAIT_MS,
   deviceChallenge,
 } from '@/lib/multiplayer/homeDoorDevices';
 import { verifySignature } from '@/services/vault/IdentityService';
@@ -88,7 +88,7 @@ function answer(
   if (!browserSecret) return writeJson(res, 202, { ticket, word });
   redirect(res, WAIT, [
     cookie(DEVICE, browserSecret, SESSION_AGE_MS),
-    cookie(TICKET, ticket, DEVICE_REQUEST_MS),
+    cookie(TICKET, ticket, DEVICE_WAIT_MS),
   ]);
 }
 

@@ -139,6 +139,26 @@ export abstract class HomeDeviceBook {
     return row && forHost(row);
   }
 
+  private isCurrent({ matchId, playerId, sessionDigest }: IBinding): boolean {
+    return (
+      !!sessionDigest &&
+      this.findPlayer(matchId, playerId)?.sessionDigest === sessionDigest
+    );
+  }
+
+  ownsSession(matchId: string, playerId: string, deviceId: string): boolean {
+    const row = this.active().find((device) => device.deviceId === deviceId);
+    return (
+      !!row &&
+      (JSON.parse(row.sessions) as IBinding[]).some(
+        (link) =>
+          link.matchId === matchId &&
+          link.playerId === playerId &&
+          this.isCurrent(link),
+      )
+    );
+  }
+
   allow(kind: HomeDeviceKind, proof: string, displayName: string): IHomeDevice {
     return this.atomic(() => {
       const known = this.active().find(
@@ -201,11 +221,9 @@ export abstract class HomeDeviceBook {
       const row = this.active().find((d) => d.deviceId === deviceId);
       if (!row) return [];
       const ended: { matchId: string; playerId: string }[] = [];
-      for (const { matchId, playerId, sessionDigest } of JSON.parse(
-        row.sessions,
-      ) as IBinding[]) {
-        if (this.findPlayer(matchId, playerId)?.sessionDigest !== sessionDigest)
-          continue;
+      for (const link of JSON.parse(row.sessions) as IBinding[]) {
+        if (!this.isCurrent(link)) continue;
+        const { matchId, playerId } = link;
         this.clearSession(matchId, playerId);
         ended.push({ matchId, playerId });
       }

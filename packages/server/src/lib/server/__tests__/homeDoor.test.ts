@@ -19,6 +19,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import {
   deviceChallenge,
   DEVICE_REQUEST_MS,
+  DEVICE_WAIT_MS,
   HOME_RECORD_FEATURE_HEADER,
   HOME_RECORD_FEATURE,
 } from '@/lib/multiplayer/homeDoorDevices';
@@ -777,7 +778,9 @@ describe('when the game is over', () => {
 describe('Allow on the home network', () => {
   const host = {
     isPlayerConnected: jest.fn(() => false),
-    recordDeviceChange: jest.fn(async (_id: string) => undefined),
+    recordDeviceChange: jest.fn(
+      async (_id: string, move: { commit: () => void }) => move.commit(),
+    ),
   };
   const matchId = BATTLE.matchId;
   let port: number;
@@ -822,6 +825,15 @@ describe('Allow on the home network', () => {
     jest.spyOn(getMatchHostRegistry(), 'get').mockReturnValue(host as never);
   });
   afterEach(() => jest.restoreAllMocks());
+
+  it('keeps the browser ticket through the last possible approval and pickup', async () => {
+    const reply = await post('ask', { name: 'Bea' });
+    const ticket = reply.headers['set-cookie']?.find((line) =>
+      line.startsWith('mekstation_home_request='),
+    );
+    expect(ticket?.includes(`Max-Age=${DEVICE_WAIT_MS / 1000};`)).toBe(true);
+    expect(DEVICE_WAIT_MS).toBeGreaterThan(DEVICE_REQUEST_MS);
+  });
 
   it('shows the same check word, grants once, and Forget ends both the connection and the kept session', async () => {
     expect((await send(port, 'GET', '/')).body).toContain('Ask to Join');
@@ -990,7 +1002,8 @@ describe('Allow on the home network', () => {
     );
     await once(ws, 'open');
     const closed = once(ws, 'close');
-    host.recordDeviceChange.mockImplementationOnce(async () => {
+    host.recordDeviceChange.mockImplementationOnce(async (_id, move) => {
+      move.commit();
       await closed;
       expect(
         (await send(port, 'POST', '/api/door/identity', { Cookie: held }))
@@ -1004,7 +1017,10 @@ describe('Allow on the home network', () => {
       );
     });
     expect(await move(playerId)).toEqual({ ok: true });
-    expect(host.recordDeviceChange).toHaveBeenCalledWith(playerId);
+    expect(host.recordDeviceChange).toHaveBeenCalledWith(
+      playerId,
+      expect.objectContaining({ alreadyBound: false }),
+    );
     const granted = await send(port, 'GET', '/door/wait', { Cookie });
     const replacement = cookies(granted);
     const current = await identity(port, replacement);
