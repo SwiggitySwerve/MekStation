@@ -61,16 +61,28 @@ export function launcherOpenings(style: ModuleStyle): number {
   return rating;
 }
 
-/** Tubes per row, top to bottom, of the styles that can lie in a round
- * housing (drumRack.ts) where a point asks for one. */
-export const DRUM_ROWS: Readonly<
-  Partial<Record<ModuleStyle, readonly number[]>>
-> = {
-  'missile.lrm.s2.r10': [3, 4, 3],
+/** Tubes per row, top to bottom, that fill the front of a round housing
+ * (drumRack.ts), by the number of tubes. */
+const DRUM_ROWS: Readonly<Record<number, readonly number[]>> = {
+  1: [1],
+  2: [2],
+  3: [1, 2],
+  4: [2, 2],
+  5: [2, 1, 2],
+  6: [2, 2, 2],
+  7: [2, 3, 2],
+  9: [3, 3, 3],
+  10: [3, 4, 3],
+  12: [2, 4, 4, 2],
+  15: [1, 4, 5, 4, 1],
+  20: [2, 5, 6, 5, 2],
 };
 
-export function hasDrum(style: string): boolean {
-  return Object.hasOwn(DRUM_ROWS, style);
+/** The rows of a launcher in a round housing. Every other weapon has none. */
+export function drumRows(style: ModuleStyle): readonly number[] | undefined {
+  return isLauncherStyle(style)
+    ? DRUM_ROWS[launcherOpenings(style)]
+    : undefined;
 }
 
 /** Which way columns are counted, which way rows run, and the bore. */

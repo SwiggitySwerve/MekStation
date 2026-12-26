@@ -17,9 +17,11 @@ import {
   toIndexed,
   unit,
   type Mesh,
+  type Vec3,
 } from '../bodies/mesh';
 import { rayHits } from '../gallery/rayHits';
 import { describeBody, describeSoundBody } from './bodyFiles.test-support';
+import { GRIFFIN_JET_AXIS, GRIFFIN_JETS } from './griffinJets.test-support';
 
 const names = griffin.parts.map(([name]) => name);
 const painted = (material: M) =>
@@ -208,6 +210,17 @@ describeBody('griffin', ({ parts }) => {
         open: true,
         blocked: [],
       });
+      // The gun test looks for the outlet here.
+      const jet = GRIFFIN_JETS.find(({ part }) => part === name)!;
+      expect(dot(axis, unit(GRIFFIN_JET_AXIS))).toBeGreaterThan(0.99999);
+      const from = outlet.flat().map((p) => sub(p, jet.middle));
+      const across = cross(axis, [1, 0, 0]);
+      for (const [i, way] of [[1, 0, 0] as Vec3, across].entries()) {
+        const reach = from.map((p) => dot(p, way));
+        expect(Math.max(...reach)).toBeCloseTo(jet.half[i], 2);
+        expect(Math.min(...reach)).toBeCloseTo(-jet.half[i], 2);
+      }
+      expect(Math.max(...from.map((p) => dot(p, axis)))).toBeCloseTo(0, 2);
     }
   });
 });

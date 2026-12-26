@@ -11,7 +11,6 @@ import {
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
-import type { ModuleStyle } from '../miniatureAssets/weapons/styles';
 import type { FrameVec3, IFrame, ISectionJoint } from './frames';
 import type { IPodProfile } from './podProfile';
 import type { IWeaponLayout } from './weaponLayouts';
@@ -195,6 +194,8 @@ export interface IHardpoint {
   /** Reviewed child poses for known weapon combinations on this attachment. */
   readonly weaponLayouts?: readonly IWeaponLayout[];
   readonly saddle?: ISeatSaddle;
+  /** Paint of the saddle and brackets under a gun, dark metal by default. */
+  readonly supportMaterial?: MechPartMaterial;
   /** Marks an extra connection point: the largest gun measured clear there,
    * in body units. Used only once every ordinary seat of its location and
    * facing has a gun, and never by a larger gun. */
@@ -207,9 +208,10 @@ export interface IHardpoint {
      * gun's size, and every muzzle ends `length` in front of it. Without a
      * side the back of the gun stands on the point. */
     readonly side?: GunSide;
-    /** On a point under the gun: this launcher lies there in a round housing
-     * on a saddle, as wide and long as its box. Any other keeps its box. */
-    readonly drum?: ModuleStyle;
+    /** On a point under the gun: a launcher lies there in a round housing as
+     * wide and long as the room, with its own number of tubes at their usual
+     * size. Any other gun keeps its box. */
+    readonly drum?: true;
   };
   /** Local Y of the armor or collar in front of a recessed plug. */
   readonly collarFront?: number;

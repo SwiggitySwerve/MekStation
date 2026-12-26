@@ -7240,21 +7240,21 @@
           "id": "griffin-original",
           "name": "Original",
           "source": "griffin-original",
-          "original": "Griffin-GRF-1N.stl",
-          "sourceHash": "6ba6bab7396d3a58afad5271730ab555996cc8b53d950915c5c549f0bf538345",
+          "original": "griffin.stl",
+          "sourceHash": "8ba479cd6751dc48a29157db40e2f15b6189b7ff36329cce7f020491d95b9d82",
           "board": {
-            "sha256": "51be460ba9f5c3a90cf57447975325d6126ed4213a9defced3179dfbc9db210b",
-            "bytes": 422508,
-            "triangles": 8800
+            "sha256": "88d7c14eefd8c63e7e554fe4179c4c612522b175a634724b1004cb256d87430f",
+            "bytes": 431048,
+            "triangles": 8798
           },
           "studio": {
-            "sha256": "76655ab03526879d96b125b61678fe2f7c5ed5112b04e6fe7948e9ade754c8aa",
-            "bytes": 1372484,
-            "triangles": 41998
+            "sha256": "5deaf969313263ab7f32a2237a4d347fd93aec972ec7b5ae2902373fd7e6b7e1",
+            "bytes": 1122272,
+            "triangles": 32606
           },
           "thumbnail": {
-            "sha256": "8206a770d9c4b36e5f536f625b0d0dce917a646736ab32f57ecbad67c77f9b62",
-            "bytes": 15036
+            "sha256": "858262da36188aab0c86eb4338e9598f5a103246a9f3b3c245ec36a8b8ecf076",
+            "bytes": 14212
           }
         }
       ]

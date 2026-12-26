@@ -134,13 +134,14 @@ export function sideBracket(
 ): void {
   const [width, length, height] = [0, 1, 2].map((d) => hi[d] - lo[d]);
   // From behind the casing to the middle, clear of the back of the gun.
-  const middle = front - length * 0.675;
-  const near = middle - length * 0.175;
-  // A short gun's bracket ends ahead of the post, so it runs back over it.
-  const missed = post && near > post.center[1] + post.size[1] / 2;
-  const back = missed ? post.center[1] - post.size[1] / 2 : near;
-  const reach = middle + length * 0.175 - back;
-  const y = back + reach / 2;
+  let y = front - length * 0.675,
+    reach = length * 0.35;
+  if (post && y - reach / 2 > post.center[1] + post.size[1] / 2) {
+    // The bracket of a short gun ends ahead of the post: run it back over it.
+    const [ahead, back] = [y + reach / 2, post.center[1] - post.size[1] / 2];
+    reach = ahead - back;
+    y = back + reach / 2;
+  }
   const deep = (side === GunSide.Bottom ? height : width) / 2 + BRACKET_BITE;
   const out = deep / 2 - BRACKET_BITE;
   const [center, size]: [FrameVec3, FrameVec3] =

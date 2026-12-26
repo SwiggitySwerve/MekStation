@@ -18,7 +18,7 @@ import { G } from '../miniatureWorkshop/sculpture/sculpt';
 import { groupBounds } from './surfaces';
 import { LEVELS, sculpt, surfaces, type MountLevel } from './weaponGeometry';
 import { sculptModule } from './weapons';
-import { isLauncherStyle } from './weapons/layout';
+import { drumRows, isLauncherStyle } from './weapons/layout';
 import data from './weaponSizes.json';
 
 export type WeaponKind = 'gun' | 'array' | 'tube-lrm' | 'tube-srm';
@@ -160,15 +160,18 @@ export function gunExtents(
   };
 }
 
-/** The size of a gun on this seat. A round housing is as high as it is wide. */
+/** The size of a gun on this seat. A round housing fills the room of its
+ * point, whatever launcher lies in it; the tubes keep their usual size. */
 export function seatedExtents(
   seat: Pick<ISeatHardpoint, 'extraPoint'>,
   style: ModuleStyle,
   level: MountLevel,
   sizing: IGunSizing,
 ): IGunBox {
-  const box = gunExtents(style, level, sizing);
-  return seat.extraPoint?.drum === style ? { ...box, height: box.width } : box;
+  const room = seat.extraPoint;
+  if (!room?.drum || !drumRows(style)) return gunExtents(style, level, sizing);
+  const { width, height, length } = room;
+  return { width, height, length };
 }
 
 /** The larger of the two detail levels, so a point fits or fails alike at

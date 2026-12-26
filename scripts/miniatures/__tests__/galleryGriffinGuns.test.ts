@@ -14,6 +14,10 @@ import {
   MountLevel,
   transformByFrame,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import {
+  drumRows,
+  launcherOpenings,
+} from '@/components/gameplay/miniatureAssets/weapons/layout';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { invertFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
@@ -46,6 +50,7 @@ import {
   exactGalleryPrint,
   galleryPrintFixture,
 } from './galleryPrint.test-support';
+import { GRIFFIN_JET_AXIS, GRIFFIN_JETS } from './griffinJets.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -155,9 +160,14 @@ const lies = (side?: GunSide): readonly [0 | 1 | 2, number] => {
   return [0, side === GunSide.Left ? 1 : -1];
 };
 
+/** From the soles to the tips of the aerials. */
+const heightOf = ({ surfaces }: Level) =>
+  groupBounds(surfaces, G.Upper).hi[2] - groupBounds(surfaces, G.Lower).lo[2];
+
 // Sample the actual rear face of the bracket. Armor which ends before that
-// face leaves a gap behind it.
-function backing(plate: Tree, armor: Tree, side?: GunSide) {
+// face leaves a gap behind it. A bracket on a post rests on the foot of the
+// post alone, which is its lowest part.
+function backing(plate: Tree, armor: Tree, side?: GunSide, post = false) {
   const { min, max } = plate.box;
   const [axis, sign] = lies(side);
   const [u, v] = [0, 1, 2].filter((i) => i !== axis);
@@ -178,7 +188,7 @@ function backing(plate: Tree, armor: Tree, side?: GunSide) {
       );
       ray.direction.set(0, 0, 0).setComponent(axis, sign);
       const back = depth(plate, ray, hit);
-      if (!Number.isFinite(back)) continue;
+      if (!Number.isFinite(back) || (post && back > 1)) continue;
       samples++;
       const travel = max.getComponent(axis) - min.getComponent(axis) + 0.2;
       ray.origin.addScaledVector(ray.direction, travel);
@@ -188,26 +198,16 @@ function backing(plate: Tree, armor: Tree, side?: GunSide) {
   return samples ? supported / samples : 0;
 }
 
-/** Centre, width and height of the five rear outlets in hundredths of
- * standing height. They all blow back and down at 45 degrees. */
-const OUTLETS = [
-  [8.05, -12.82, 69.35, 8.94, 5.28],
-  [-8.05, -12.82, 69.35, 8.94, 5.28],
-  [8.1, -11.3, 56.23, 7.72, 4.66],
-  [-8.1, -11.3, 56.23, 7.72, 4.66],
-  [0, -12.67, 63.1, 6.68, 4.63],
-] as const;
-
 // A box of free travel behind each outlet. Check the faces too, as a long
 // barrel can cross between vertices.
 function exhausts(scale: number) {
-  const axis = new Vector3(0, -1, -1).normalize();
+  const axis = new Vector3(...GRIFFIN_JET_AXIS).normalize();
   const right = new Vector3(1, 0, 0);
   const up = new Vector3().crossVectors(axis, right);
-  return OUTLETS.map(([x, y, z, width, height]) => {
-    const origin = new Vector3(x, y, z).multiplyScalar(scale);
-    const [w, h] = [(width * scale) / 2, (height * scale) / 2];
-    const plume = new Box3(new Vector3(-w, -h, 0.05), new Vector3(w, h, 4 * h));
+  return GRIFFIN_JETS.map(({ part, middle, half }) => {
+    const origin = new Vector3(...middle).multiplyScalar(scale);
+    const [w, h] = half.map((v) => v * scale);
+    const plume = new Box3(new Vector3(-w, -h, 0.05), new Vector3(w, h, 8 * h));
     const triangle = new Triangle();
     return ({ positions, indices }: IMiniatureSurface) => {
       const project = (p: Vector3, i: number) => {
@@ -218,7 +218,7 @@ function exhausts(scale: number) {
         project(triangle.a, i);
         project(triangle.b, i + 1);
         project(triangle.c, i + 2);
-        if (plume.intersectsTriangle(triangle)) return [x, z];
+        if (plume.intersectsTriangle(triangle)) return [part];
       }
       return [];
     };
@@ -260,14 +260,77 @@ withPrint(
 
 for (const level of LEVELS) {
   withPrint(
-    'lays the stock launcher beside the head in a round housing on ' + level,
+    'lays every right launcher beside the head in the same round housing on ' +
+      level,
     async () => {
       const { stock, tonnage, [level]: found } = await measured();
       const { table } = found.record;
       const own = sectionTrees(found);
+      const scale = heightOf(found) / 100;
+      const drums: string[] = [];
+      for (const { id, roster } of stock)
+        assembleCustomMount(
+          {
+            assetId,
+            level,
+            tonnage,
+            table,
+            loadout: roster.loadout,
+            bodySurfaces: [],
+          },
+          (seat, styles, at, size) => {
+            const hardware = seatHardware(seat, styles, at, size);
+            const [style] = styles;
+            if (seat.location !== L.RIGHT_TORSO || !style || !drumRows(style))
+              return hardware;
+            drums.push([id, seat.id, launcherOpenings(style)].join(' '));
+            const [drum] = hardware.weapons;
+            const { lo, hi } = groupBounds(drum, seat.group);
+            const [x, z] = [0, 2].map((i) => (lo[i] + hi[i]) / 2);
+            const R = (hi[0] - lo[0]) / 2;
+            // Beside the helmet, as wide as the gap to the shoulder allows.
+            expect(x / scale).toBeCloseTo(13.1, 1);
+            expect(z / scale).toBeCloseTo(91, 1);
+            expect(R / scale).toBeGreaterThan(7.7);
+            const far = drum.flatMap(({ positions }) =>
+              Array.from({ length: positions.length / 3 }, (_, i) =>
+                Math.hypot(positions[3 * i] - x, positions[3 * i + 2] - z),
+              ),
+            );
+            expect(Math.max(...far) / R).toBeLessThan(1.06);
+            expect(hi[1] - lo[1]).toBeGreaterThan(3 * R);
+            const gun = meshTree([...drum, ...hardware.supports]);
+            expect(crosses(gun, own(S.HEAD).tree)).toBe(false);
+            expect(crosses(gun, own(S.RIGHT_UPPER_ARM).tree)).toBe(false);
+            return hardware;
+          },
+        );
+      expect(drums.sort()).toEqual([
+        'griffin-c rt-04-drum 10',
+        'griffin-grf-1ds rt-04-drum 20',
+        'griffin-grf-1m rt-04-drum 20',
+        'griffin-grf-1n rt-04-drum 10',
+        'griffin-grf-2n rt-04-drum 6',
+        'griffin-grf-2n2 rt-04-drum 6',
+        'griffin-grf-3m rt-04-drum 20',
+        'griffin-grf-3n rt-04-drum 10',
+        'griffin-grf-5k rt-04-drum 10',
+        'griffin-grf-5m rt-04-drum 10',
+        'griffin-grf-6cs rt-04-drum 15',
+        'griffin-grf-6r rt-04-drum 1',
+        'griffin-grf-6s rt-04-drum 15',
+        'griffin-grf-6s2 rt-04-drum 15',
+      ]);
+    },
+  );
+  withPrint(
+    'carries the hand gun of the GRF-1N level above the right fist on ' + level,
+    async () => {
+      const { stock, tonnage, [level]: found } = await measured();
+      const { table } = found.record;
+      const fist = sectionTrees(found)(S.RIGHT_HAND).tree.box;
       const { roster } = stock.find(({ id }) => id === reference)!;
-      const fitted: string[] = [];
-      assembleCustomMount(
+      const { placements } = assembleCustomMount(
         {
           assetId,
           level,
@@ -278,39 +341,20 @@ for (const level of LEVELS) {
         },
         (seat, styles, at, size) => {
           const hardware = seatHardware(seat, styles, at, size);
-          if (!styles.length) return hardware;
-          fitted.push(seat.id + ' ' + styles[0]);
-          if (seat.location !== L.RIGHT_TORSO) return hardware;
-          const [drum] = hardware.weapons;
-          const { lo, hi } = groupBounds(drum, seat.group);
-          const [x, z] = [0, 2].map((i) => (lo[i] + hi[i]) / 2);
-          const R = (hi[0] - lo[0]) / 2;
-          let far = 0;
-          for (const { positions } of drum)
-            for (let i = 0; i < positions.length; i += 3)
-              far = Math.max(
-                far,
-                Math.hypot(positions[i] - x, positions[i + 2] - z),
-              );
-          expect(far / R).toBeLessThan(1.06);
-          expect(hi[1] - lo[1]).toBeGreaterThan(2.9 * R);
-          expect(
-            groupBounds(
-              drum.filter((s) => s.material === M.Armor),
-              seat.group,
-            ).hi,
-          ).toEqual(hi);
-          // Clear of the helmet on one side and the shoulder on the other.
-          const gun = meshTree(drum);
-          expect(crosses(gun, own(S.HEAD).tree)).toBe(false);
-          expect(crosses(gun, own(S.RIGHT_UPPER_ARM).tree)).toBe(false);
+          if (seat.location !== L.RIGHT_ARM || !styles.length) return hardware;
+          const { lo, hi } = groupBounds(hardware.weapons[0], seat.group);
+          const x = (lo[0] + hi[0]) / 2;
+          expect(x).toBeGreaterThan(fist.min.x);
+          expect(x).toBeLessThan(fist.max.x);
+          expect(lo[2]).toBeGreaterThan(fist.max.z);
+          expect(lo[2] - fist.max.z).toBeLessThan(1.5);
+          expect(hi[1]).toBeGreaterThan(fist.max.y + 3);
           return hardware;
         },
       );
-      expect(fitted.sort()).toEqual([
-        'ra-front ppc.s2',
-        'rt-04-deck missile.lrm.s2.r10',
-      ]);
+      expect(
+        placements.map((p) => p.hardpointId + ' ' + p.style).sort(),
+      ).toEqual(['ra-front ppc.s2', 'rt-04-drum missile.lrm.s2.r10']);
     },
   );
   withPrint(
@@ -331,11 +375,8 @@ for (const level of LEVELS) {
         ...record.customIssues,
         ...record.probeIssues,
       ]).toEqual([]);
-      // The body is built bare, so the print has no gun to take off.
-      expect(record.warnings).toEqual([
-        'strip-unresolved:Right Arm:front:0/1',
-        'strip-launcher:Right Torso:front:0/1',
-      ]);
+      // The body is built bare, so nobody looks for a gun to take off.
+      expect(record.warnings).toEqual([]);
       const verifier = createGalleryVerifier(
         surfaces,
         record.table,
@@ -350,13 +391,13 @@ for (const level of LEVELS) {
         );
         expect(seats).toHaveLength(n);
         for (const seat of seats) {
-          const { forward } = seat.anchor.rest;
-          expect(Math.hypot(...forward)).toBeCloseTo(1, 12);
-          expect(Math.abs(forward[0])).toBeLessThan(Math.sin(Math.PI / 36));
-          // Two guns lie along the raised forearm, which dips a little.
-          if (seat.id === 'ra-front' || seat.id === 'ra-01-cuff')
-            expect(Math.abs(forward[2] + 0.284)).toBeLessThan(0.001);
-          else expect(forward).toEqual([0, 1, 0]);
+          const { forward, up } = seat.anchor.rest;
+          expect([seat.id, forward, up]).toEqual([
+            seat.id,
+            [0, 1, 0],
+            [0, 0, 1],
+          ]);
+          expect(seat.supportMaterial).toBe(M.Armor);
         }
       }
     },
@@ -375,11 +416,7 @@ for (const level of LEVELS) {
         surfaces.filter((s) => s.material === M.Eye),
         G.Upper,
       );
-      const jets = exhausts(
-        (groupBounds(surfaces, G.Upper).hi[2] -
-          groupBounds(surfaces, G.Lower).lo[2]) /
-          100,
-      );
+      const jets = exhausts(heightOf(found) / 100);
       const checked = new Set<string>();
       for (const { id, loadout, count } of [
         ...stock.map(({ id, roster, status }) => ({
@@ -409,15 +446,19 @@ for (const level of LEVELS) {
               true,
             ]);
             if (id !== 'battery' && id !== 'rear') {
-              // The heavy arm gun stands in a saddle on top of the forearm.
+              // The housing of the heavy arm gun lies on top of the forearm.
               const side =
                 seat.id === 'ra-front' ? GunSide.Bottom : seat.extraPoint?.side;
               if (side) expect(hardware.supports).toHaveLength(1);
-              // Along the gun's own axes, as some guns lean with their limb.
               const local = invertFrame(seat.anchor.rest);
               const behind = meshTree(transformByFrame(armor.mesh, local));
               for (const plate of transformByFrame(hardware.supports, local)) {
-                const share = backing(meshTree([plate]), behind, side);
+                const share = backing(
+                  meshTree([plate]),
+                  behind,
+                  side,
+                  !!(seat.extraPoint?.side && seat.saddle),
+                );
                 expect([key, share >= 0.8]).toEqual([key, true]);
               }
               if (seat.section !== S.HEAD)

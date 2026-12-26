@@ -15,6 +15,7 @@ import type { IPairedPrint } from './pairedPrint';
 import type { IGalleryRoster } from './rosters';
 import type { IGalleryGeometry } from './types';
 
+import { sculptedFrom } from '../bodies/sculptedBodies';
 import {
   checkedGalleryUnit,
   physicalSectionsForBody,
@@ -128,6 +129,7 @@ export function* galleryPrints(
       waist,
       cockpit,
       rigid: !!rigid,
+      ...(sculptedFrom(entry) ? { bare: true } : {}),
       sections: physicalSectionsForBody(stockId, configuration),
       rearLocations: [...rearLocations],
     };
