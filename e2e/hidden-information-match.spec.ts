@@ -134,6 +134,12 @@ async function pictures(
 ): Promise<void> {
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    if (name === 'declare-result') {
+      await expect(page.getByTestId('networked-gm-correction')).toBeInViewport({
+        ratio: 1,
+      });
+      await page.getByTestId('reset-view-btn').click({ trial: true });
+    }
     if (name === 'both-notices' || name === 'told-after-reload') {
       await info.attach(`${name}-${width}-measurements`, {
         body: JSON.stringify(await page.evaluate(measurePage)),
@@ -1042,6 +1048,8 @@ test('a playing host proposes a result and the other side can decline or agree',
     await expect(unit(host.page, MINE)).toBeVisible({ timeout: 30000 });
     await openBattleDetails(host.page, 'Match Details');
     await expect(host.page.getByTestId('ruling')).toHaveCount(0);
+    await host.page.getByTestId('declare-result').locator('summary').click();
+    await pictures(info, host.page, 'declare-result');
     const propose = async () => {
       const control = host.page.getByTestId('declare-result');
       if ((await control.getAttribute('open')) === null)

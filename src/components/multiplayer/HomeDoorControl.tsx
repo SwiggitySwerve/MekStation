@@ -173,6 +173,7 @@ export function HomeDoorPanel({
             </span>
           )}
           <Button
+            variant={inBattle ? 'danger' : 'secondary'}
             aria-describedby={inBattle ? reasonId : undefined}
             onClick={turnOff}
           >

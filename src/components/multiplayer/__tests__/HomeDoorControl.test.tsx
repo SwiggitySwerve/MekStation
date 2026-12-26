@@ -248,6 +248,7 @@ it.each([true, false])(
     );
     expect(guests).toHaveClass('basis-full');
     const stop = screen.getByRole('button', { name: 'Turn Off' });
+    expect(stop).toHaveClass('text-danger', 'bg-transparent');
     expect(stop).toHaveAccessibleDescription(
       /disconnects guests using this address/i,
     );
