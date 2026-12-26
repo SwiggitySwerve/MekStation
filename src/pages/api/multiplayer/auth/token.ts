@@ -5,8 +5,8 @@
  * the active vault identity. The client never holds the private key
  * directly; the server unlocks the identity (using the supplied
  * password, if the identity has one) and signs the token in-process. An
- * identity without a password signs in whoever can ask on this computer:
- * the same-host rule and the home door's allow list keep everybody else out.
+ * identity without a password signs in whoever connects from this computer
+ * and nobody else (`passwordNeeded.ts`).
  * The wire-encoded token is
  * returned and the caller can stamp it onto the WebSocket query string
  * via the multiplayer client.
@@ -28,6 +28,7 @@ import type { IVaultIdentity } from '@/types/vault';
 
 import { consumeE2ETokenTtlOverride } from '@/api-routes/e2eTokenTtlRoute';
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
+import { rejectMissingPassword } from '@/lib/api/passwordNeeded';
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import {
   API_KDF_RATE_LIMIT,
@@ -116,6 +117,7 @@ export default async function handler(
   // function scope and is GC'd after the token is signed.
   const repository = getIdentityRepository();
   const stored = await repository.getActive();
+  if (rejectMissingPassword(req, res, stored)) return;
   if (!stored) {
     res.status(404).json({ error: 'No vault identity configured' });
     return;

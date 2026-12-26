@@ -1,3 +1,5 @@
+import { PASSWORD_NEEDED } from '@/services/vault/passwordNeeded';
+
 import { ensureNoPassword, useIdentityStore } from '../useIdentityStore';
 
 const PUBLIC = { displayName: 'Den', publicKey: 'cHVi', friendCode: 'AAAA' };
@@ -111,7 +113,7 @@ describe('the identity of this device', () => {
     ).resolves.toBe(true);
     expect(store()).toMatchObject({ asksPassword: true, isUnlocked: true });
 
-    answers([401, { error: 'Wrong password.' }]);
+    answers([401, { error: 'Wrong password.' }], [200, LOCKED]);
     await expect(
       store().changePassword({ currentPassword: 'nope' }),
     ).resolves.toBe(false);
@@ -123,5 +125,41 @@ describe('the identity of this device', () => {
     answers([200, { success: true, hasPassword: false }]);
     await store().changePassword({ currentPassword: 'long enough' });
     expect(store()).toMatchObject({ asksPassword: false, isUnlocked: true });
+  });
+
+  it('is locked here as well when another window gave it a password first', async () => {
+    useIdentityStore.setState({
+      hasIdentity: true,
+      asksPassword: false,
+      isUnlocked: true,
+    });
+    answers([409, { error: 'Another window was first.' }], [200, LOCKED]);
+    await expect(
+      store().changePassword({ newPassword: 'long enough' }),
+    ).resolves.toBe(false);
+    expect(store()).toMatchObject({
+      asksPassword: true,
+      isUnlocked: false,
+      error: 'Another window was first.',
+    });
+  });
+
+  it('is made with a password where other computers reach MekStation', async () => {
+    answers([200, { ...NONE, needsPassword: true }]);
+    await expect(ensureNoPassword('Type it.')).rejects.toThrow(PASSWORD_NEEDED);
+    expect(store()).toMatchObject({ asksPassword: true, lacksPassword: true });
+
+    answers([201, { success: true, publicIdentity: PUBLIC }]);
+    await store().changePassword({ newPassword: 'long enough' });
+    expect(sent().at(-1)).toEqual([
+      'POST',
+      '/api/vault/identity',
+      { password: 'long enough' },
+    ]);
+    expect(store()).toMatchObject({
+      asksPassword: true,
+      lacksPassword: false,
+      isUnlocked: true,
+    });
   });
 });

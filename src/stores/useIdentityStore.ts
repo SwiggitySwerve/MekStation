@@ -9,6 +9,7 @@ import { create } from 'zustand';
 
 import type { IPublicIdentity } from '@/types/vault';
 
+import { PASSWORD_NEEDED } from '@/services/vault/passwordNeeded';
 import { isAtHomeDoor } from '@/utils/browserPage';
 import { loadJson, readJson, requestOk, sendRequest } from '@/utils/loadJson';
 
@@ -29,6 +30,9 @@ interface IdentityState {
 
   /** Whether the identity has a password; null until the server said so. */
   asksPassword: boolean | null;
+
+  /** One is asked for, but nobody set it yet: see `passwordNeeded.ts`. */
+  lacksPassword: boolean;
 
   /** Its password was typed here, or it has none. */
   isUnlocked: boolean;
@@ -95,26 +99,38 @@ export const useIdentityStore = create<IdentityStore>((set, get) => {
       hasIdentity: boolean;
       publicIdentity: IPublicIdentity | null;
       hasPassword: boolean;
+      needsPassword?: boolean;
       suggestedName?: string;
     }>('Your identity could not be read', IDENTITY_URL);
+    const lacksPassword = found.needsPassword === true && !found.hasPassword;
+    const asksPassword = found.hasPassword || lacksPassword;
+    // Typed here, unless another window set it since.
+    const typed = get().asksPassword !== false && get().isUnlocked;
     set({
       hasIdentity: found.hasIdentity,
       publicIdentity: found.publicIdentity,
       suggestedName: found.suggestedName ?? null,
-      asksPassword: found.hasPassword,
-      isUnlocked: found.hasPassword ? get().isUnlocked : found.hasIdentity,
+      asksPassword,
+      lacksPassword,
+      isUnlocked: asksPassword ? typed : found.hasIdentity,
     });
   }
 
-  /** Makes the identity, unless another window did so meanwhile. */
-  async function make(displayName?: string): Promise<void> {
+  /** Makes the identity; false when another window did so meanwhile. */
+  async function make(wanted: {
+    readonly displayName?: string;
+    readonly password?: string;
+  }): Promise<boolean> {
     const failed = 'Your identity could not be made';
     const response = await sendRequest(
       failed,
       IDENTITY_URL,
-      sendJson('POST', { displayName }),
+      sendJson('POST', wanted),
     );
-    if (response.status === 409) return check();
+    if (response.status === 409) {
+      await check();
+      return false;
+    }
     const { publicIdentity } = await readJson<{
       publicIdentity: IPublicIdentity;
     }>(failed, response);
@@ -122,9 +138,11 @@ export const useIdentityStore = create<IdentityStore>((set, get) => {
       hasIdentity: true,
       publicIdentity,
       suggestedName: null,
-      asksPassword: false,
+      asksPassword: wanted.password !== undefined,
+      lacksPassword: false,
       isUnlocked: true,
     });
+    return true;
   }
 
   return {
@@ -133,6 +151,7 @@ export const useIdentityStore = create<IdentityStore>((set, get) => {
     publicIdentity: null,
     suggestedName: null,
     asksPassword: null,
+    lacksPassword: false,
     isUnlocked: false,
     loading: false,
     error: null,
@@ -142,12 +161,15 @@ export const useIdentityStore = create<IdentityStore>((set, get) => {
     ensureIdentity: () =>
       attempt(async () => {
         await check();
-        if (!get().hasIdentity) await make();
+        if (!get().hasIdentity && !get().lacksPassword) await make({});
       }),
 
     rename: (displayName) =>
       attempt(async () => {
-        if (!get().hasIdentity) return make(displayName);
+        if (!get().hasIdentity) {
+          await make({ displayName });
+          return;
+        }
         await requestOk(
           'The name could not be changed',
           IDENTITY_URL,
@@ -160,13 +182,21 @@ export const useIdentityStore = create<IdentityStore>((set, get) => {
 
     changePassword: (passwords) =>
       attempt(async () => {
-        if (!get().hasIdentity) await make();
-        const { hasPassword } = await loadJson<{ hasPassword: boolean }>(
-          'The password could not be changed',
-          `${IDENTITY_URL}/password`,
-          sendJson('POST', passwords),
-        );
-        set({ asksPassword: hasPassword, isUnlocked: true });
+        const { newPassword } = passwords;
+        if (!get().hasIdentity && (await make({ password: newPassword })))
+          return;
+        try {
+          const { hasPassword } = await loadJson<{ hasPassword: boolean }>(
+            'The password could not be changed',
+            `${IDENTITY_URL}/password`,
+            sendJson('POST', passwords),
+          );
+          set({ asksPassword: hasPassword, isUnlocked: true });
+        } catch (error) {
+          // Another window may have changed it, which decides what to ask next.
+          await check().catch(() => undefined);
+          throw error;
+        }
       }),
 
     unlockIdentity: (password) =>
@@ -224,5 +254,6 @@ export async function ensureNoPassword(missing: string): Promise<undefined> {
   const state = useIdentityStore.getState;
   if (!state().asksPassword && !(await state().ensureIdentity()))
     throw new Error(state().error ?? missing);
+  if (state().lacksPassword) throw new Error(PASSWORD_NEEDED);
   if (state().asksPassword) throw new Error(missing);
 }

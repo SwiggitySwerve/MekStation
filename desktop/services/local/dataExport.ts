@@ -212,8 +212,9 @@ async function writeExport(
 
 /**
  * Gives an imported database back the sign-in material that exports leave out,
- * from the database it replaces, wherever both hold the same row. Nothing else
- * changes, and nothing is taken from a row that belongs to something else.
+ * from the database it replaces, wherever both hold the same row, and keeps
+ * this computer's own identity. Nothing else changes, and nothing is taken
+ * from a row that belongs to something else. Safe to run again after a crash.
  */
 export function carryOverSecrets(replaced: string, imported: string): void {
   const database = new DatabaseSync(imported, {
@@ -226,6 +227,15 @@ export function carryOverSecrets(replaced: string, imported: string): void {
         .prepare('SELECT name FROM pragma_table_info(?, ?)')
         .all(table, schema)
         .map((row) => String(row.name));
+    // The server creates this table at the first use of an identity.
+    const identities = database
+      .prepare(
+        `SELECT sql FROM before.sqlite_master
+         WHERE name = 'vault_identities'
+           AND name NOT IN (SELECT name FROM main.sqlite_master)`,
+      )
+      .get();
+    if (identities) database.exec(String(identities.sql));
     for (const [table, restore] of Object.entries(RESTORES)) {
       const shared = columns('before', table).filter((name) =>
         columns('main', table).includes(name),
@@ -237,12 +247,16 @@ export function carryOverSecrets(replaced: string, imported: string): void {
   }
 }
 
-/** The reverse of `SECRETS`, one statement per table. */
+/** The reverse of `SECRETS`, by table. */
 const RESTORES: Readonly<Record<string, (columns: string) => string>> = {
-  vault_identities: () =>
-    `UPDATE main.vault_identities AS n SET encrypted_private_key = o.encrypted_private_key
-     FROM before.vault_identities AS o
-     WHERE o.id = n.id AND o.public_key = n.public_key AND n.encrypted_private_key = '{}'`,
+  // This computer stays the player it was. Imported identities are only names.
+  vault_identities: (columns) =>
+    `BEGIN;
+     UPDATE main.vault_identities SET encrypted_private_key = '{}', is_active = 0;
+     INSERT OR REPLACE INTO main.vault_identities (${columns})
+     SELECT ${columns} FROM before.vault_identities
+     WHERE encrypted_private_key <> '{}' ORDER BY rowid;
+     COMMIT`,
   vault_share_links: () =>
     `UPDATE main.vault_share_links AS n SET token = o.token
      FROM before.vault_share_links AS o

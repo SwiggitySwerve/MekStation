@@ -9,6 +9,10 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
+import {
+  ONLY_ITS_OWN_COMPUTER,
+  rejectMissingPassword,
+} from '@/lib/api/passwordNeeded';
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import {
   API_KDF_RATE_LIMIT,
@@ -49,6 +53,10 @@ export default async function handler(
 
   const repository = getIdentityRepository();
   const stored = await repository.getActive();
+  // From elsewhere nobody gives an open identity a password of their own, and
+  // nobody takes off the one that is needed there.
+  const missing = body.newPassword === undefined ? null : stored;
+  if (rejectMissingPassword(req, res, missing, ONLY_ITS_OWN_COMPUTER)) return;
   if (!stored) return res.status(404).json({ error: 'No identity found' });
 
   let key: Uint8Array<ArrayBuffer>;
@@ -61,10 +69,15 @@ export default async function handler(
       .status(401)
       .json({ error: 'Wrong password. Check it and try again.' });
   }
-  await repository.replaceStoredKey(
-    stored.id,
+  const replaced = await repository.replaceStoredKey(
+    stored,
     await storePrivateKey(key, body.newPassword),
   );
+  if (!replaced)
+    return res.status(409).json({
+      error:
+        'The password was changed in another window meanwhile. That change counts, not this one.',
+    });
   res.status(200).json({
     success: true,
     publicIdentity: getPublicIdentity(stored),

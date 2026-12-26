@@ -1,13 +1,16 @@
 /**
  * Vault Identity API
  *
- * GET - Check if identity exists, get public info
+ * GET - Check if identity exists, get public info, and whether whoever asks
+ *       needs a password on it
  * POST - Create this device's identity; name and password are both optional
  * PATCH - Update identity (display name, avatar)
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { rejectMissingPassword } from '@/lib/api/passwordNeeded';
+import { isLoopbackConnection } from '@/lib/api/security';
 import { defaultDeviceName } from '@/services/vault/deviceName';
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
 import {
@@ -39,7 +42,7 @@ export default async function handler(
 
   switch (req.method) {
     case 'GET':
-      return handleGet(res, repository);
+      return handleGet(req, res, repository);
     case 'POST':
       return handlePost(req, res, repository);
     case 'PATCH':
@@ -54,27 +57,21 @@ export default async function handler(
  * GET - Check if identity exists
  */
 async function handleGet(
+  req: NextApiRequest,
   res: NextApiResponse,
   repository: ReturnType<typeof getIdentityRepository>,
 ) {
   try {
-    const hasIdentity = await repository.hasIdentity();
+    const stored = await repository.getActive();
+    const needsPassword = !isLoopbackConnection(req);
 
-    if (!hasIdentity) {
+    if (!stored) {
       return res.status(200).json({
         hasIdentity: false,
         publicIdentity: null,
         hasPassword: false,
+        needsPassword,
         suggestedName: defaultDeviceName(),
-      });
-    }
-
-    const stored = await repository.getActive();
-    if (!stored) {
-      return res.status(200).json({
-        hasIdentity: true,
-        publicIdentity: null,
-        hasPassword: true,
       });
     }
 
@@ -82,6 +79,7 @@ async function handleGet(
       hasIdentity: true,
       publicIdentity: getPublicIdentity(stored),
       hasPassword: !isOpenKey(stored.encryptedPrivateKey),
+      needsPassword,
     });
   } catch (error) {
     logger.error('Failed to check identity:', error);
@@ -135,6 +133,7 @@ async function handlePost(
         error: 'Identity already exists. Use unlock endpoint.',
       });
     if (await repository.hasIdentity()) return refuse();
+    if (password === undefined && rejectMissingPassword(req, res, null)) return;
 
     // Create new identity. Another window may have been quicker meanwhile.
     const stored = await createIdentity(trimmedName, password);

@@ -18,6 +18,7 @@ import localSeatsRoute from '@/pages/api/multiplayer/auth/local-seats';
 import tokenRoute from '@/pages/api/multiplayer/auth/token';
 import identityRoute from '@/pages/api/vault/identity';
 import passwordRoute from '@/pages/api/vault/identity/password';
+import unlockRoute from '@/pages/api/vault/identity/unlock';
 import signRoute from '@/pages/api/vault/sign';
 import {
   getSQLiteService,
@@ -55,11 +56,16 @@ async function send(
   route: NextApiHandler,
   method: 'GET' | 'POST' | 'PATCH',
   body: Record<string, unknown> = {},
-  host = '127.0.0.1:3600',
+  {
+    host = '127.0.0.1:3600',
+    peer = '127.0.0.1',
+  }: { readonly host?: string; readonly peer?: string } = {},
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
     method,
-    headers: { host },
+    // What a client says of itself; only the peer address is the server's own.
+    headers: { host, 'x-forwarded-for': '127.0.0.1', 'x-real-ip': '127.0.0.1' },
+    socket: { remoteAddress: peer } as never,
     body: body as never,
   });
   await route(req, res);
@@ -75,6 +81,14 @@ const signIn = (body?: Record<string, unknown>) =>
   send(tokenRoute, 'POST', body);
 const changePassword = (body: Record<string, unknown>) =>
   send(passwordRoute, 'POST', body);
+const SEAT = {
+  action: 'provision',
+  seatId: 'local-seat-1',
+  label: 'Robin',
+  password: 'seat-password',
+  expectedGeneration: 0,
+  operationId: 'op-1',
+};
 const activeKey = async () =>
   (await getIdentityRepository().getActive())?.publicKey;
 
@@ -84,6 +98,7 @@ describe('a device without an identity', () => {
       hasIdentity: false,
       publicIdentity: null,
       hasPassword: false,
+      needsPassword: false,
       suggestedName: defaultDeviceName(),
     });
     expect(await getIdentityRepository().getAll()).toEqual([]);
@@ -116,6 +131,40 @@ describe('a device without an identity', () => {
   it('is refused a sign-in, so the page makes the identity first', async () => {
     expect((await signIn()).status).toBe(404);
   });
+});
+
+it('saves only one first identity, also when both were made before either was saved', async () => {
+  const [one, other] = await Promise.all([
+    createIdentity('One'),
+    createIdentity('Other'),
+  ]);
+  const repository = getIdentityRepository();
+  expect(
+    await Promise.all([repository.saveFirst(one), repository.saveFirst(other)]),
+  ).toEqual([true, false]);
+  expect(await activeKey()).toBe(one.publicKey);
+});
+
+it('plays as the identity that has its key, whichever row is marked active', async () => {
+  const repository = getIdentityRepository();
+  const own = await createIdentity('Desk');
+  await repository.save(own);
+  const imported = await createIdentity('Laptop');
+  await repository.save(imported);
+  await repository.setActive(imported.id);
+  getSQLiteService()
+    .getDatabase()
+    .prepare(
+      "UPDATE vault_identities SET encrypted_private_key = '{}' WHERE id = ?",
+    )
+    .run(imported.id);
+
+  expect((await identity()).body).toMatchObject({
+    hasIdentity: true,
+    hasPassword: false,
+    publicIdentity: { displayName: 'Desk' },
+  });
+  expect((await signIn()).body.publicKey).toBe(own.publicKey);
 });
 
 it('gives a device an identity when imported data left one without its key', async () => {
@@ -172,6 +221,36 @@ describe('an identity with a password', () => {
     expect((await signIn({ password: PASSWORD })).status).toBe(429);
   });
 
+  it('limits how often the password is guessed to take it off', async () => {
+    for (let guess = 0; guess < 5; guess += 1)
+      expect((await changePassword({ currentPassword: 'wrong' })).status).toBe(
+        401,
+      );
+    expect((await changePassword({ currentPassword: PASSWORD })).status).toBe(
+      429,
+    );
+  });
+
+  it('lets nobody set up a seat without it', async () => {
+    const provision = (more: Record<string, unknown>) =>
+      send(localSeatsRoute, 'POST', { ...SEAT, ...more });
+    expect(await provision({})).toMatchObject({
+      status: 401,
+      body: { code: 'OPERATOR_DENIED' },
+    });
+    expect((await provision({ operatorPassword: 'wrong-one' })).status).toBe(
+      401,
+    );
+    const { seats } = (await send(localSeatsRoute, 'GET')).body;
+    expect(seats).toContainEqual(
+      expect.objectContaining({
+        seatId: 'local-seat-1',
+        status: 'unprovisioned',
+      }),
+    );
+    expect((await provision({ operatorPassword: PASSWORD })).status).toBe(200);
+  });
+
   it('takes no change from another site or computer', async () => {
     expect(
       (
@@ -179,7 +258,7 @@ describe('an identity with a password', () => {
           passwordRoute,
           'POST',
           { currentPassword: PASSWORD },
-          '192.168.1.20:3816',
+          { host: '192.168.1.20:3816' },
         )
       ).status,
     ).toBe(403);
@@ -194,6 +273,29 @@ describe('an identity without a password', () => {
   it('opens as many windows in a minute as a player may need', async () => {
     for (let window = 0; window < 10; window += 1)
       expect((await signIn()).status).toBe(200);
+  });
+
+  it('stops a program that signs in without end', async () => {
+    for (let window = 0; window < 60; window += 1) await signIn();
+    expect((await signIn()).status).toBe(429);
+  });
+
+  it('keeps the password of the first when two windows set one at once', async () => {
+    const passwords = ['first-password', 'other-password'];
+    const answers = await Promise.all(
+      passwords.map((newPassword) => changePassword({ newPassword })),
+    );
+    const statuses = answers.map(({ status }) => status);
+    expect([...statuses].sort()).toEqual([200, 409]);
+    expect(answers[statuses.indexOf(409)]?.body.error).toMatch(
+      /another window/i,
+    );
+    const signIns = await Promise.all(
+      passwords.map((password) => signIn({ password })),
+    );
+    expect(signIns.map(({ status }) => status)).toEqual(
+      statuses.map((status) => (status === 200 ? 200 : 401)),
+    );
   });
 
   it('gets one on request, and is then closed without it', async () => {
@@ -234,21 +336,15 @@ describe('an identity without a password', () => {
   });
 
   it('sets up a second player here, whose seat keeps its own password', async () => {
-    const seat = (action: string, more: Record<string, unknown>) =>
+    const mint = (password: string) =>
       send(localSeatsRoute, 'POST', {
-        action,
-        seatId: 'local-seat-1',
-        ...more,
+        action: 'mint',
+        seatId: SEAT.seatId,
+        password,
       });
-    const made = await seat('provision', {
-      label: 'Robin',
-      password: 'seat-password',
-      expectedGeneration: 0,
-      operationId: 'op-1',
-    });
-    expect(made.status).toBe(200);
-    expect((await seat('mint', { password: 'wrong-one' })).status).toBe(401);
-    const { body } = await seat('mint', { password: 'seat-password' });
+    expect((await send(localSeatsRoute, 'POST', SEAT)).status).toBe(200);
+    expect((await mint('wrong-one')).status).toBe(401);
+    const { body } = await mint(SEAT.password);
     expect(body.playerId).not.toBe((await signIn()).body.playerId);
   });
 
@@ -265,6 +361,76 @@ describe('an identity without a password', () => {
     expect(JSON.stringify(answers)).not.toContain(
       encryptedPrivateKey.privateKey,
     );
+  });
+});
+
+/**
+ * A container listens on every address of its network, where a neighbour can
+ * name itself localhost in every header.
+ */
+describe('a request that does not come from this computer', () => {
+  const peer = '172.18.0.3';
+  const from = (
+    route: NextApiHandler,
+    body: Record<string, unknown> = {},
+    method: 'GET' | 'POST' = 'POST',
+  ) => send(route, method, body, { peer });
+  const sharing = { contentType: 'unit', items: [{ id: 'a', name: 'Atlas' }] };
+
+  it('makes, uses and changes no identity without a password', async () => {
+    expect((await from(identityRoute)).status).toBe(403);
+    expect(await getIdentityRepository().getAll()).toEqual([]);
+
+    await make({ displayName: 'Den' });
+    for (const [route, body] of [
+      [tokenRoute, {}],
+      [tokenRoute, { password: 'anything' }],
+      [signRoute, sharing],
+      [signRoute, { ...sharing, password: 'anything' }],
+      [unlockRoute, { password: 'anything' }],
+      [passwordRoute, { newPassword: PASSWORD }],
+      [localSeatsRoute, SEAT],
+    ] as const) {
+      const { status, body: answer } = await from(route, body);
+      expect([status, answer.error]).toEqual([
+        403,
+        expect.stringMatching(/password/),
+      ]);
+    }
+    expect((await signIn()).status).toBe(200);
+    for (const loopback of ['::1', '::ffff:127.0.0.1'])
+      expect(
+        (await send(tokenRoute, 'POST', {}, { peer: loopback })).status,
+      ).toBe(200);
+  });
+
+  it('is told that a password is needed, and plays with one', async () => {
+    expect((await from(identityRoute, {}, 'GET')).body).toMatchObject({
+      hasIdentity: false,
+      needsPassword: true,
+    });
+    expect((await from(tokenRoute, { password: PASSWORD })).body.error).toMatch(
+      /needs a password/,
+    );
+    expect((await from(identityRoute, { password: PASSWORD })).status).toBe(
+      201,
+    );
+    expect((await from(tokenRoute)).status).toBe(400);
+    expect((await from(tokenRoute, { password: 'wrong-one' })).status).toBe(
+      401,
+    );
+    expect((await from(tokenRoute, { password: PASSWORD })).status).toBe(200);
+    expect(
+      (await from(signRoute, { ...sharing, password: PASSWORD })).status,
+    ).toBe(200);
+    // Without it nobody could play from there any more.
+    expect(
+      (await from(passwordRoute, { currentPassword: PASSWORD })).status,
+    ).toBe(403);
+    expect((await identity()).body).toMatchObject({
+      hasPassword: true,
+      needsPassword: false,
+    });
   });
 });
 

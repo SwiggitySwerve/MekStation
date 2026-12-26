@@ -97,10 +97,11 @@ describe('/api/vault/identity', () => {
 
   describe('GET - Check Identity', () => {
     it('should return hasIdentity: false when no identity exists', async () => {
-      mockHasIdentity.mockResolvedValue(false);
+      mockGetActive.mockResolvedValue(null);
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'GET',
+        socket: { remoteAddress: '127.0.0.1' } as never,
       });
 
       await handler(req, res);
@@ -110,12 +111,12 @@ describe('/api/vault/identity', () => {
         hasIdentity: false,
         publicIdentity: null,
         hasPassword: false,
+        needsPassword: false,
         suggestedName: expect.any(String),
       });
     });
 
     it('should return public identity when identity exists', async () => {
-      mockHasIdentity.mockResolvedValue(true);
       mockGetActive.mockResolvedValue(mockStoredIdentity);
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
@@ -138,7 +139,6 @@ describe('/api/vault/identity', () => {
     });
 
     it('should not expose encrypted private key in response', async () => {
-      mockHasIdentity.mockResolvedValue(true);
       mockGetActive.mockResolvedValue(mockStoredIdentity);
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
@@ -153,7 +153,7 @@ describe('/api/vault/identity', () => {
     });
 
     it('should handle repository errors', async () => {
-      mockHasIdentity.mockRejectedValue(new Error('Database error'));
+      mockGetActive.mockRejectedValue(new Error('Database error'));
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'GET',
@@ -242,6 +242,7 @@ describe('/api/vault/identity', () => {
         mockSaveFirst.mockResolvedValue(true);
         const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
           method: 'POST',
+          socket: { remoteAddress: '127.0.0.1' } as never,
           body: { displayName: 'TestUser', password },
         });
 

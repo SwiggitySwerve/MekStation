@@ -97,6 +97,16 @@ const LOOPBACK_PEER =
   /^(127\.\d{1,3}\.\d{1,3}\.\d{1,3}|::1|::ffff:127\.\d{1,3}\.\d{1,3}\.\d{1,3})$/;
 
 /**
+ * Whether the connection itself comes from this computer. No header counts:
+ * where the server listens on more than loopback, as in a container, any
+ * neighbour can write `Host: localhost`. An unknown peer is not this computer.
+ */
+export function isLoopbackConnection(req: NextApiRequest): boolean {
+  const peer = req.socket?.remoteAddress;
+  return peer !== undefined && LOOPBACK_PEER.test(peer);
+}
+
+/**
  * Rate-limit key for one client. `X-Forwarded-For` is client-supplied, so it is
  * honoured only when the direct peer is a loopback hop (the desktop app and
  * local tooling, or an in-process request with no socket address). A network

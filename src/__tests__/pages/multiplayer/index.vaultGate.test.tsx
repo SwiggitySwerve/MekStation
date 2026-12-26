@@ -130,6 +130,23 @@ describe('MultiplayerHubPage without a password', () => {
     expect(screen.getByRole('button', { name: 'Change Name' })).toHaveFocus();
   });
 
+  it('leads to Settings where other computers reach MekStation and no password is set', async () => {
+    answers['GET /api/vault/identity'] = [
+      200,
+      { hasIdentity: false, publicIdentity: null, needsPassword: true },
+    ];
+    render(<MultiplayerHubPage />);
+    expect(
+      await screen.findByText(/Other computers can reach this MekStation/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Settings' })).toHaveAttribute(
+      'href',
+      '/settings#vault',
+    );
+    expect(screen.queryByLabelText('Vault Password')).toBeNull();
+    expect(asked).toEqual(['GET /api/vault/identity']);
+  });
+
   it('says why it could not sign in; the next step tries again', async () => {
     const good = answers['POST /api/multiplayer/auth/token'];
     answers['POST /api/multiplayer/auth/token'] = [500, {}];

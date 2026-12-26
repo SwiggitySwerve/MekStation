@@ -12,8 +12,12 @@ import {
 } from '@/services/core/createSingleton';
 import { getSQLiteService } from '@/services/persistence';
 
-/** Not a row from Export Data, which leaves the keys out (`dataExport.ts`). */
-const HAS_KEY = "encrypted_private_key <> '{}'";
+/**
+ * This device's own identity: the row that has its key. Rows from Export Data
+ * come without one (`dataExport.ts`), whichever of them is marked active.
+ */
+const OWN_IDENTITY = `SELECT * FROM vault_identities
+  WHERE encrypted_private_key <> '{}' ORDER BY is_active DESC, rowid LIMIT 1`;
 
 /**
  * Repository for vault identity persistence
@@ -79,14 +83,13 @@ export class IdentityRepository {
   /**
    * Save this device's first identity and make it the active one. False, with
    * nothing changed, when there is one already, also one saved since the caller
-   * looked. Rows that came with imported data and without their key stay, but
-   * nobody can sign in with them, so they do not count.
+   * looked. Rows that came with imported data and without their key stay.
    */
   readonly saveFirst = async (identity: IStoredIdentity): Promise<boolean> => {
-    if (await this.hasIdentity()) return false;
+    await this.initialize();
     const database = getSQLiteService().getDatabase();
     const saveOnlyOne = database.transaction((): boolean => {
-      if (this.countWithKey() > 0) return false;
+      if (this.ownRow()) return false;
       database.exec('UPDATE vault_identities SET is_active = 0');
       this.insert(identity);
       return true;
@@ -96,16 +99,15 @@ export class IdentityRepository {
 
   readonly getActive = async (): Promise<IStoredIdentity | null> => {
     await this.initialize();
-    const database = getSQLiteService().getDatabase();
-
-    const row = database
-      .prepare(
-        `SELECT * FROM vault_identities WHERE is_active = 1 AND ${HAS_KEY} LIMIT 1`,
-      )
-      .get() as StoredIdentityRow | undefined;
-
+    const row = this.ownRow();
     return row ? this.rowToIdentity(row) : null;
   };
+
+  private ownRow(): StoredIdentityRow | undefined {
+    return getSQLiteService().getDatabase().prepare(OWN_IDENTITY).get() as
+      | StoredIdentityRow
+      | undefined;
+  }
 
   readonly getById = async (id: string): Promise<IStoredIdentity | null> => {
     await this.initialize();
@@ -189,21 +191,30 @@ export class IdentityRepository {
       .run(...values);
   };
 
-  /** Keep the same private key in another form: locked, or without a password. */
+  /**
+   * Keep the same private key in another form: locked, or without a password.
+   * False, with nothing changed, when it is no longer stored as in `read`.
+   */
   readonly replaceStoredKey = async (
-    id: string,
+    read: IStoredIdentity,
     key: IStoredIdentity['encryptedPrivateKey'],
-  ): Promise<void> => {
+  ): Promise<boolean> => {
     await this.initialize();
     const database = getSQLiteService().getDatabase();
     // An open key must not stay readable in the space its row leaves free.
     database.pragma('secure_delete = ON');
-    database
+    const { changes } = database
       .prepare(
-        'UPDATE vault_identities SET encrypted_private_key = ? WHERE id = ?',
+        `UPDATE vault_identities SET encrypted_private_key = ?
+         WHERE id = ? AND encrypted_private_key = ?`,
       )
-      .run(JSON.stringify(key), id);
+      .run(
+        JSON.stringify(key),
+        read.id,
+        JSON.stringify(read.encryptedPrivateKey),
+      );
     database.pragma('wal_checkpoint(TRUNCATE)');
+    return changes === 1;
   };
 
   /**
@@ -219,20 +230,8 @@ export class IdentityRepository {
   /**
    * Check if any identity exists that somebody can sign in with
    */
-  readonly hasIdentity = async (): Promise<boolean> => {
-    await this.initialize();
-    return this.countWithKey() > 0;
-  };
-
-  private countWithKey(): number {
-    const result = getSQLiteService()
-      .getDatabase()
-      .prepare(
-        `SELECT COUNT(*) as count FROM vault_identities WHERE ${HAS_KEY}`,
-      )
-      .get() as { count: number };
-    return result.count;
-  }
+  readonly hasIdentity = async (): Promise<boolean> =>
+    (await this.getActive()) !== null;
 
   /**
    * Convert database row to IStoredIdentity

@@ -8,6 +8,10 @@ import React, { useEffect, useState, useCallback, useId } from 'react';
 
 import { Button, Input, LoadingState, Notice } from '@/components/ui';
 import {
+  ONLY_ITS_OWN_COMPUTER,
+  PASSWORD_NEEDED,
+} from '@/services/vault/passwordNeeded';
+import {
   useIdentitySelector,
   selectFriendCode,
 } from '@/stores/useIdentityStore';
@@ -22,7 +26,8 @@ import { DeviceName } from './DeviceName';
 function SetPasswordForm({
   onClose,
 }: {
-  readonly onClose: () => void;
+  /** Absent where a password has to be set. */
+  readonly onClose?: () => void;
 }): React.ReactElement {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -42,7 +47,7 @@ function SetPasswordForm({
       return;
     }
     setLocalError(null);
-    if (await changePassword({ newPassword: password })) onClose();
+    if (await changePassword({ newPassword: password })) onClose?.();
   };
 
   return (
@@ -76,7 +81,7 @@ function SetPasswordForm({
         autoComplete="new-password"
       />
       <div className="flex justify-end gap-2">
-        <Button onClick={onClose}>Cancel</Button>
+        {onClose && <Button onClick={onClose}>Cancel</Button>}
         <Button type="submit" variant="primary" isLoading={loading}>
           Save Password
         </Button>
@@ -151,7 +156,7 @@ function PasswordChoice(): React.ReactElement {
       <p className="text-text-theme-secondary text-sm">
         {asksPassword
           ? 'MekStation asks for your password when you play or share with others.'
-          : 'You need no password. Anybody who uses MekStation on this computer can play as you.'}
+          : 'You need no password. Anybody who uses MekStation on this computer can play as you, or replace a co-op seat set up here.'}
       </p>
       <Button onClick={() => setOpen(true)}>
         {asksPassword ? 'Take Password Off' : 'Set a Password'}
@@ -262,6 +267,7 @@ export function VaultIdentitySection(): React.ReactElement {
   const hasIdentity = useIdentitySelector((state) => state.hasIdentity);
   const publicIdentity = useIdentitySelector((state) => state.publicIdentity);
   const asksPassword = useIdentitySelector((state) => state.asksPassword);
+  const lacksPassword = useIdentitySelector((state) => state.lacksPassword);
   const isUnlocked = useIdentitySelector((state) => state.isUnlocked);
   const error = useIdentitySelector((state) => state.error);
   const checkIdentity = useIdentitySelector((state) => state.checkIdentity);
@@ -286,6 +292,17 @@ export function VaultIdentitySection(): React.ReactElement {
       >
         {error ?? 'Your identity could not be read.'}
       </Notice>
+    );
+  }
+
+  if (lacksPassword) {
+    return (
+      <div className="max-w-md space-y-4">
+        <Notice tone="warning">
+          {hasIdentity ? ONLY_ITS_OWN_COMPUTER : PASSWORD_NEEDED}
+        </Notice>
+        {!hasIdentity && <SetPasswordForm />}
+      </div>
     );
   }
 

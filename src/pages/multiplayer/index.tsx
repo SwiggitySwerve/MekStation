@@ -36,7 +36,11 @@ import {
 } from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
 import { useDeviceSignIn } from '@/pages-modules/multiplayer/useDeviceSignIn';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
-import { ensureNoPassword } from '@/stores/useIdentityStore';
+import { PASSWORD_NEEDED } from '@/services/vault/passwordNeeded';
+import {
+  ensureNoPassword,
+  useIdentitySelector,
+} from '@/stores/useIdentityStore';
 import { hidesInformation } from '@/utils/gameplay/hiddenInformation';
 import { readJson, sendRequest } from '@/utils/loadJson';
 
@@ -57,6 +61,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
     tokenState === null,
     setTokenState,
   );
+  const lacksPassword = useIdentitySelector((state) => state.lacksPassword);
   const draft = useMatchDraft();
   const [password, setPassword] = useState<string>('');
   const passwordField = useRef<HTMLInputElement>(null);
@@ -192,7 +197,23 @@ export default function MultiplayerHubPage(): React.ReactElement {
         <Notice className="mb-6">{errorOf('auth') ?? problem}</Notice>
       )}
 
-      {asksPassword && !tokenState && (
+      {lacksPassword && (
+        <Notice
+          tone="warning"
+          className="mb-6"
+          action={
+            <Link
+              href="/settings#vault"
+              className="hover:text-accent underline"
+            >
+              Open Settings
+            </Link>
+          }
+        >
+          {PASSWORD_NEEDED}
+        </Notice>
+      )}
+      {asksPassword && !lacksPassword && !tokenState && (
         <Card as="section" className="mb-6">
           <h2 className="text-text-theme-primary mb-3 text-lg font-semibold">
             Sign In

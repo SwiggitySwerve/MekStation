@@ -316,6 +316,7 @@ describe('guarded direct handlers', () => {
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',
         headers: { host: '127.0.0.1:3600', origin: 'http://127.0.0.1:3600' },
+        socket: { remoteAddress: '127.0.0.1' } as never,
         body: body as never,
       });
       await handler(req, res);

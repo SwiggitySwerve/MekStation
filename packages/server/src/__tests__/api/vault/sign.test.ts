@@ -322,6 +322,7 @@ describe('/api/vault/sign', () => {
       mockGetActive.mockResolvedValue(null);
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+        socket: { remoteAddress: '127.0.0.1' } as never,
         method: 'POST',
         headers: { host: 'localhost:3000', origin: 'http://localhost:3000' },
         body: {

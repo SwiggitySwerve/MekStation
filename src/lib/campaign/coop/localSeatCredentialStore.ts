@@ -4,6 +4,7 @@ import {
   storeCoopCampaignToken,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { isPlayerIdShape } from '@/lib/multiplayer/server/playerIdFromPublicKey';
+import { PASSWORD_NEEDED } from '@/services/vault/passwordNeeded';
 import {
   decodeTokenFromWire,
   type IPlayerToken,
@@ -54,6 +55,7 @@ const messages: Record<string, string> = {
   OPERATOR_DENIED: 'Primary vault password was refused.',
   OPERATOR_IDENTITY_REQUIRED:
     'Create a primary vault identity in Settings first.',
+  OPERATOR_PASSWORD_NEEDED: PASSWORD_NEEDED,
   LOCAL_SEAT_DENIED: 'Local seat credentials were refused.',
   LOCAL_SEAT_THROTTLED: 'Local seat requests are throttled.',
   GENERATION_CONFLICT:

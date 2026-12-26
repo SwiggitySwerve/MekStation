@@ -16,6 +16,7 @@ import type {
 } from '@/types/vault';
 
 import { BUILD_VERSION } from '@/constants/appVersion';
+import { rejectMissingPassword } from '@/lib/api/passwordNeeded';
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import {
   API_KDF_RATE_LIMIT,
@@ -103,6 +104,7 @@ export default async function handler(
     // Get active identity
     const repository = getIdentityRepository();
     const stored = await repository.getActive();
+    if (rejectMissingPassword(req, res, stored)) return;
 
     if (!stored) {
       return res.status(404).json({ error: 'No identity found' });

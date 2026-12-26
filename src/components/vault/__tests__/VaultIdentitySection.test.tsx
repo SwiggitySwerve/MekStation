@@ -64,6 +64,11 @@ it('sets a password only typed twice alike, after the warning', async () => {
 
   // A refusal keeps what was typed.
   answer(400, { error: 'Not now' });
+  answer(200, {
+    hasIdentity: true,
+    publicIdentity: PUBLIC,
+    hasPassword: false,
+  });
   type('Confirm Password', 'password123');
   press('Save Password');
   expect(await screen.findByText('Not now')).toBeVisible();
@@ -72,7 +77,7 @@ it('sets a password only typed twice alike, after the warning', async () => {
   answer(200, { hasPassword: true });
   press('Save Password');
   expect(await screen.findByText('Vault Unlocked')).toBeVisible();
-  expect(JSON.parse(request.mock.calls[1]?.[1]?.body as string)).toEqual({
+  expect(JSON.parse(request.mock.calls[2]?.[1]?.body as string)).toEqual({
     newPassword: 'password123',
   });
 });
@@ -82,6 +87,7 @@ it('takes the password off only with the current one', async () => {
   render(<VaultIdentitySection />);
   press('Take Password Off');
   answer(401, { error: 'Wrong password.' });
+  answer(200, { hasIdentity: true, publicIdentity: PUBLIC, hasPassword: true });
   type('Current Password', 'nope');
   press('Take Password Off');
   expect(await screen.findByText('Wrong password.')).toBeVisible();
@@ -91,9 +97,41 @@ it('takes the password off only with the current one', async () => {
   press('Take Password Off');
   await waitFor(() => expect(screen.queryByText('Vault Unlocked')).toBeNull());
   expect(screen.getByRole('button', { name: 'Set a Password' })).toBeVisible();
-  expect(JSON.parse(request.mock.calls[1]?.[1]?.body as string)).toEqual({
+  expect(JSON.parse(request.mock.calls[2]?.[1]?.body as string)).toEqual({
     currentPassword: 'password123',
   });
+});
+
+it('says why it needs a password over a network, and makes the identity with one', async () => {
+  useIdentityStore.setState(useIdentityStore.getInitialState(), true);
+  const state = { hasIdentity: false, hasPassword: false, needsPassword: true };
+  answer(200, { ...state, publicIdentity: null, suggestedName: 'Player' });
+  render(<VaultIdentitySection />);
+  expect(
+    await screen.findByText(/Other computers can reach this MekStation/),
+  ).toBeVisible();
+  type('New Password', 'password123');
+  type('Confirm Password', 'password123');
+  answer(201, { publicIdentity: PUBLIC });
+  press('Save Password');
+  expect(await screen.findByText('Vault Unlocked')).toBeVisible();
+  expect(screen.queryByText(/Other computers can reach/)).toBeNull();
+});
+
+it('says that only its own computer can give an open identity a password', async () => {
+  useIdentityStore.setState({ asksPassword: true, lacksPassword: true });
+  render(<VaultIdentitySection />);
+  expect(
+    screen.getByText(/only be set or taken off on the computer/),
+  ).toBeVisible();
+  expect(screen.queryByLabelText('New Password')).toBeNull();
+});
+
+it('says what a missing password means for the seats at this computer', () => {
+  render(<VaultIdentitySection />);
+  expect(screen.getByText(/play as you/)).toHaveTextContent(
+    'or replace a co-op seat set up here',
+  );
 });
 
 it('stays locked until the password was typed', async () => {
