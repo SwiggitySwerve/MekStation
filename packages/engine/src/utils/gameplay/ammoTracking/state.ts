@@ -3,6 +3,7 @@
  * Initialization, consumption, availability checks, bin selection, totals, and queries.
  */
 
+import type { IAmmoConstructionData } from '@/types/gameplay/AmmoTypes';
 import type {
   IAmmoSlotState,
   IAmmoConsumedPayload,
@@ -13,10 +14,46 @@ import {
   getMechDiagnosticAmmoBVGroup,
   getNativeAmmoBVGroup,
 } from '@/utils/construction/battleValueAmmo';
+import { currentEquipmentId } from '@/utils/construction/equipmentBV/sourceLookupAliases';
 import { torpedoMount } from '@/utils/gameplay/underwaterAttacks';
-import { itemAt } from '@/utils/indexed';
+import { RecentCache } from '@/utils/recentCache';
 
-import type { IAmmoConstructionData, IAmmoConsumeResult } from './types';
+import type { IAmmoConsumeResult } from './types';
+
+const WEAPON_TYPE_SPELLINGS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^(?:auto-cannon|autocannon|ac)-?(\d+)$/, 'ac-$1'],
+  [/^semi-guided-lrm-?(\d+)$/, 'lrm-$1'],
+  [/^lrm-?(\d+)-semi-guided$/, 'lrm-$1'],
+  [/^sg-lrm-?(\d+)$/, 'lrm-$1'],
+  [/^lrm-?(\d+)$/, 'lrm-$1'],
+  [/^srm-?(\d+)$/, 'srm-$1'],
+  [/^mrm-?(\d+)$/, 'mrm-$1'],
+  [/^atm-?(\d+)$/, 'atm-$1'],
+  [/^mml-?(\d+)$/, 'mml-$1'],
+  [/^(?:ultra-ac|uac)-?(\d+)$/, 'uac-$1'],
+  [/^(?:rotary-ac|rac)-?(\d+)$/, 'rac-$1'],
+  [/^lb-?(\d+)-?x-?ac$/, 'lb-$1-x-ac'],
+  [/^lb-x-ac-?(\d+)$/, 'lb-$1-x-ac'],
+  [/^streak-srm-?(\d+)$/, 'streak-srm-$1'],
+  [/^streak-lrm-?(\d+)$/, 'streak-lrm-$1'],
+  [/^improved-atm-?(\d+)$/, 'iatm-$1'],
+  [/^primitive-prototype-autocannon-?(\d+)$/, 'ac-$1-primitive'],
+  [/^prototype-ultra-autocannon-?(\d+)$/, 'uac-$1'],
+  // A linked array's name ends in its number of guns.
+  [/^((?:light-|heavy-)?machine-gun)-array(?:-\d)?$/, '$1'],
+  [/^machine-gun$/, 'machine-gun'],
+  [/^mg$/, 'machine-gun'],
+  [/^gauss-rifle$/, 'gauss-rifle'],
+  [/^clams(?:-ammo)?$/, 'ams'],
+  [/^(?:ams|isams)(?:-ammo)?$/, 'ams'],
+  [/^anti-missile-system(?:-ammo)?$/, 'ams'],
+  [/^narc(?:-missile)?-beacon$/, 'narc'],
+  [/^i-narc(?:-launcher)?$/, 'inarc'],
+  [/^inarc(?:-launcher)?$/, 'inarc'],
+];
+
+/** Imported designs bring their own names, so only the names in use are kept. */
+const normalizedWeaponTypes = new RecentCache<string>(2_000);
 
 /**
  * Normalize weapon/ammo keys that arrive as catalog ids (`ac-20`),
@@ -25,7 +62,15 @@ import type { IAmmoConstructionData, IAmmoConsumeResult } from './types';
  * bins feed a weapon.
  */
 export function normalizeAmmoWeaponType(weaponType: string): string {
-  const raw = weaponType.toLowerCase().trim();
+  const known = normalizedWeaponTypes.get(weaponType);
+  if (known !== undefined) return known;
+  const normalized = readAmmoWeaponType(weaponType);
+  normalizedWeaponTypes.set(weaponType, normalized);
+  return normalized;
+}
+
+function readAmmoWeaponType(weaponType: string): string {
+  const raw = currentEquipmentId(weaponType).toLowerCase().trim();
   const compact = raw.replace(/[^a-z0-9]+/g, '');
   if (
     /^(?:cl|clan)?plasmacannon(?:ammo)?$/.test(compact) ||
@@ -51,39 +96,7 @@ export function normalizeAmmoWeaponType(weaponType: string): string {
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
 
-  const patterns: ReadonlyArray<readonly [RegExp, string]> = [
-    [/^(?:auto-cannon|autocannon|ac)-?(\d+)$/, 'ac-$1'],
-    [/^semi-guided-lrm-?(\d+)$/, 'lrm-$1'],
-    [/^lrm-?(\d+)-semi-guided$/, 'lrm-$1'],
-    [/^sg-lrm-?(\d+)$/, 'lrm-$1'],
-    [/^lrm-?(\d+)$/, 'lrm-$1'],
-    [/^srm-?(\d+)$/, 'srm-$1'],
-    [/^mrm-?(\d+)$/, 'mrm-$1'],
-    [/^atm-?(\d+)$/, 'atm-$1'],
-    [/^mml-?(\d+)$/, 'mml-$1'],
-    [/^(?:ultra-ac|uac)-?(\d+)$/, 'uac-$1'],
-    [/^(?:rotary-ac|rac)-?(\d+)$/, 'rac-$1'],
-    [/^lb-?(\d+)-?x-?ac$/, 'lb-$1-x-ac'],
-    [/^lb-x-ac-?(\d+)$/, 'lb-$1-x-ac'],
-    [/^streak-srm-?(\d+)$/, 'streak-srm-$1'],
-    [/^streak-lrm-?(\d+)$/, 'streak-lrm-$1'],
-    [/^improved-atm-?(\d+)$/, 'iatm-$1'],
-    [/^primitive-prototype-autocannon-?(\d+)$/, 'ac-$1-primitive'],
-    [/^prototype-ultra-autocannon-?(\d+)$/, 'uac-$1'],
-    // A linked array's name ends in its number of guns.
-    [/^((?:light-|heavy-)?machine-gun)-array(?:-\d)?$/, '$1'],
-    [/^machine-gun$/, 'machine-gun'],
-    [/^mg$/, 'machine-gun'],
-    [/^gauss-rifle$/, 'gauss-rifle'],
-    [/^clams(?:-ammo)?$/, 'ams'],
-    [/^(?:ams|isams)(?:-ammo)?$/, 'ams'],
-    [/^anti-missile-system(?:-ammo)?$/, 'ams'],
-    [/^narc(?:-missile)?-beacon$/, 'narc'],
-    [/^i-narc(?:-launcher)?$/, 'inarc'],
-    [/^inarc(?:-launcher)?$/, 'inarc'],
-  ];
-
-  for (const [pattern, replacement] of patterns) {
+  for (const [pattern, replacement] of WEAPON_TYPE_SPELLINGS) {
     if (pattern.test(normalized)) {
       normalized = normalized.replace(pattern, replacement);
       break;
@@ -150,11 +163,12 @@ function ammunitionTypeOf(key: string): IAmmunitionType {
 }
 
 /**
- * The bins a weapon draws from. A one-shot launcher has its own round and
- * takes no other (Entity.java:5117-5175 and 5455-5460, 48fcb2f64); every other
- * weapon takes any bin of its type, the exact spelling first.
+ * The bins a weapon draws from, in the order it draws. A one-shot launcher has
+ * its own round and takes no other (Entity.java:5117-5175 and 5455-5460,
+ * 48fcb2f64); every other weapon takes any bin of its type, a bin chosen for it
+ * (`ammoFeedChoice.ts`) first, then the exact spelling.
  */
-function binsFor(
+export function binsFor(
   ammoState: Readonly<Record<string, IAmmoSlotState>>,
   weaponType: string,
   weaponId?: string,
@@ -174,7 +188,10 @@ function binsFor(
     if (normalizeAmmoWeaponType(bin.weaponType) === normalized) exact.push(bin);
     else if (isSameAmmunition(type, bin.weaponType)) sameType.push(bin);
   }
-  return [...exact, ...sameType];
+  const all = [...exact, ...sameType];
+  const chosen = (bin: IAmmoSlotState) =>
+    weaponId !== undefined && bin.feeds?.includes(weaponId) === true;
+  return [...all.filter(chosen), ...all.filter((bin) => !chosen(bin))];
 }
 
 const PRIMITIVE_AC_MOUNT = /(?:^|-)ac-(\d+)p(?:-\d+)?$/i;
@@ -205,15 +222,64 @@ export function hasBinFor(
   );
 }
 
+/**
+ * Missiles that come loose, counted one by one, for any standard rack of their
+ * family: `srm-inferno`, `lrm-fragmentation`.
+ */
+const LOOSE_MISSILES = /^(lrm|srm)-(?:fragmentation|inferno|tandem-charge)$/;
+
+/** The family of rack that fires the bin's loose missiles, `LRM` or `SRM`. */
+export function looseMissiles(
+  bin: Pick<IAmmoSlotState, 'weaponType'>,
+): string | undefined {
+  return LOOSE_MISSILES.exec(
+    normalizeAmmoWeaponType(bin.weaponType),
+  )?.[1]?.toUpperCase();
+}
+
 /** Loose inferno missiles, counted one by one, for any standard SRM rack. */
-export function isInfernoBin(bin: Pick<IAmmoSlotState, 'weaponType'>): boolean {
+export function isLooseInfernoBin(
+  bin: Pick<IAmmoSlotState, 'weaponType'>,
+): boolean {
   return normalizeAmmoWeaponType(bin.weaponType) === 'srm-inferno';
 }
 
-/** Tubes of a standard SRM launcher; a Streak launcher fires no infernos. */
-function srmTubes(weaponType: string): number | undefined {
-  const tubes = /^SRM:(\d+)$/.exec(ammunitionTypeOf(weaponType).group)?.[1];
-  return tubes === undefined ? undefined : Number(tubes);
+/** A coolant pod, which no weapon draws from (`coolantPods.ts`). */
+export function isCoolantPodBin(
+  bin: Pick<IAmmoSlotState, 'weaponType'>,
+): boolean {
+  return bin.weaponType.includes('coolant-pod');
+}
+
+/** Whether the bin holds infernos, loose or for one size of rack. */
+export function isInfernoBin(
+  bin: Pick<IAmmoSlotState, 'weaponType' | 'munition'>,
+): boolean {
+  return bin.munition === 'inferno' || isLooseInfernoBin(bin);
+}
+
+export type AtmRound = 'he' | 'er' | 'iiw' | 'imp';
+
+/**
+ * The round of an ATM bin that does not hold standard ones: High-Explosive or
+ * Extended-Range, and for an improved ATM also Improved Inferno or Improved
+ * Magnetic Pulse (AmmoType.java:7722,7847, MegaMek 48fcb2f64). The bin's own
+ * type names it, `clan-ammo-iatm-3-iiw`.
+ */
+export function atmRound(
+  bin: Pick<IAmmoSlotState, 'weaponType'>,
+): AtmRound | undefined {
+  const round = /atm-?\d+-(he|er|iiw|imp)(?![a-z])/i.exec(bin.weaponType)?.[1];
+  return round?.toLowerCase() as AtmRound | undefined;
+}
+
+/**
+ * Tubes of a standard launcher of this family; a Streak launcher fires none of
+ * the loose missiles.
+ */
+function tubesOf(family: string, weaponType: string): number | undefined {
+  const [type, tubes] = ammunitionTypeOf(weaponType).group.split(':');
+  return type === family && tubes ? Number(tubes) : undefined;
 }
 
 /** What one round of a weapon takes from this bin: a missile for each tube. */
@@ -221,7 +287,8 @@ function takenPerRound(
   bin: Pick<IAmmoSlotState, 'weaponType'>,
   weaponType: string,
 ): number {
-  return isInfernoBin(bin) ? (srmTubes(weaponType) ?? 1) : 1;
+  const family = looseMissiles(bin);
+  return family ? (tubesOf(family, weaponType) ?? 1) : 1;
 }
 
 /** Rounds a weapon can still fire from a bin; a part of a salvo is none. */
@@ -234,19 +301,29 @@ export function roundsInBin(
   return Math.floor(bin.remainingRounds / takenPerRound(bin, weaponType));
 }
 
+/**
+ * The round the bin holds as modes tell rounds apart: `slug` or `cluster`, the
+ * missile of an MML, an iNarc pod; none for any other bin.
+ */
+export function heldRound(binType: string): string | undefined {
+  const type = ammunitionTypeOf(binType);
+  return (
+    type.round ??
+    (LBX_GROUP.test(type.group)
+      ? 'slug'
+      : INARC_GROUP.test(type.group)
+        ? 'homing'
+        : undefined)
+  );
+}
+
 /** Whether the bin's ammunition fits the weapon. */
 function isSameAmmunition(weaponType: string, binType: string): boolean {
-  if (isInfernoBin({ weaponType: binType }))
-    return srmTubes(weaponType) !== undefined;
+  const family = looseMissiles({ weaponType: binType });
+  if (family) return tubesOf(family, weaponType) !== undefined;
   const a = ammunitionTypeOf(weaponType);
   const b = ammunitionTypeOf(binType);
-  const held =
-    b.round ??
-    (LBX_GROUP.test(b.group)
-      ? 'slug'
-      : INARC_GROUP.test(b.group)
-        ? 'homing'
-        : undefined);
+  const held = heldRound(binType);
   return a.group === b.group && (!a.round || !held || a.round === held);
 }
 
@@ -408,33 +485,6 @@ export function getTotalAmmo(
 }
 
 /**
- * Get all ammo bins at a specific location.
- */
-export function getAmmoBinsAtLocation(
-  ammoState: Record<string, IAmmoSlotState>,
-  location: string,
-): readonly IAmmoSlotState[] {
-  return Object.values(ammoState).filter((bin) => bin.location === location);
-}
-
-/**
- * Select a random non-empty ammo bin for heat-induced explosion.
- */
-export function selectRandomAmmoBin(
-  ammoState: Record<string, IAmmoSlotState>,
-  diceRoller: () => number,
-): string | null {
-  const nonEmptyBins = Object.values(ammoState).filter(
-    (bin) => bin.remainingRounds > 0,
-  );
-  if (nonEmptyBins.length === 0) return null;
-
-  const roll = diceRoller();
-  const index = (roll - 1) % nonEmptyBins.length;
-  return itemAt(nonEmptyBins, index).binId;
-}
-
-/**
  * Bins feeding a weapon, matched by the canonical normalization. The
  * weapon's catalog id is tried first (exact family ids like `ac-20`),
  * then its display name (`AC/20`) — engine ids can carry mount suffixes
@@ -446,4 +496,22 @@ export function binsFeedingWeapon(
 ): readonly IAmmoSlotState[] {
   const byId = binsFor(ammoState, weapon.id, weapon.id);
   return byId.length > 0 ? byId : binsFor(ammoState, weapon.name);
+}
+
+/** Whether the bin this weapon would draw from now holds such rounds. */
+export function drawsMunition(
+  ammoState: Readonly<Record<string, IAmmoSlotState>> | undefined,
+  weapon: { readonly id: string; readonly name?: string },
+  munition: NonNullable<IAmmoSlotState['munition']>,
+): boolean {
+  // The bin it draws from is one of these, so most units need no search.
+  if (
+    !ammoState ||
+    !Object.values(ammoState).some((bin) => bin.munition === munition)
+  )
+    return false;
+  return (
+    findAvailableAmmoBin(ammoState, weapon.name ?? weapon.id, weapon.id)
+      ?.munition === munition
+  );
 }

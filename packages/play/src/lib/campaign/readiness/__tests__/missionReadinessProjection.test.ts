@@ -2,6 +2,7 @@ import type { IRepairBayItem } from '@/types/campaign/CampaignInventory';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
+import { stagedContract } from '@/lib/campaign/contracts/__tests__/contractCompletion.fixtures';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
@@ -67,6 +68,56 @@ const mission = createMission({
 const readyCatalog = readyCanonicalCatalog(['atlas-as7-d']);
 
 describe('buildMissionReadinessProjection', () => {
+  it('launches nothing for a contract before its first day', () => {
+    const contract = {
+      ...stagedContract(),
+      systemId: 'Dieron',
+      lifecycleRulesVersion: 3,
+      startDate: '3025-01-19T00:00:00.000Z',
+    };
+    const on = (day: string) =>
+      buildMissionReadinessProjection({
+        campaignId: 'campaign-1',
+        mission: contract,
+        today: new Date(`${day}T00:00:00.000Z`),
+        units: [makeUnit()],
+        pilots: [makePilot()],
+        catalog: readyCatalog,
+      });
+    expect(on('3025-01-18')).toMatchObject({
+      canLaunch: false,
+      unresolvedBlockers: [
+        {
+          code: 'contract_not_started',
+          message:
+            'This contract has not started. Its battles come once the company is at Dieron.',
+        },
+      ],
+    });
+    expect(on('3025-01-19').canLaunch).toBe(true);
+  });
+
+  it('leaves out who would die in the air, and waits until that is known', () => {
+    const units = [makeUnit(), makeUnit({ unitId: 'tank' })];
+    const project = (airRefusals: ReadonlyMap<string, string> | null) =>
+      buildMissionReadinessProjection({
+        campaignId: 'campaign-1',
+        mission,
+        units,
+        pilots: [makePilot()],
+        catalog: readyCatalog,
+        airRefusals,
+      });
+    const known = project(new Map([['tank', 'Cannot fight in toxic air.']]));
+    expect(known.selectedRosterUnitIds).toEqual(['unit-ready']);
+    expect(known.canLaunch).toBe(true);
+    expect(known.units[1]).toMatchObject({
+      status: 'blocked',
+      reasons: [{ message: 'Cannot fight in toxic air.' }],
+    });
+    expect(project(null)).toMatchObject({ loading: true, canLaunch: false });
+  });
+
   it.each([false, true])(
     'admits never-deployed mirrored wizard units with maxima=%s',
     (hasMaxima) => {
@@ -136,6 +187,47 @@ describe('buildMissionReadinessProjection', () => {
     },
   );
 
+  it('ticks only units of the battle’s own force, if one of them can go', () => {
+    const ticked = (present?: ReadonlySet<string>) =>
+      buildMissionReadinessProjection({
+        campaignId: 'campaign-1',
+        mission,
+        units: [
+          makeUnit({ unitId: 'elsewhere' }),
+          makeUnit(),
+          makeUnit({ unitId: 'wreck', readiness: 'Destroyed' }),
+        ],
+        pilots: [makePilot()],
+        catalog: readyCatalog,
+        present,
+      }).selectedRosterUnitIds;
+    expect(ticked()).toEqual(['elsewhere', 'unit-ready']);
+    expect(ticked(new Set(['unit-ready', 'wreck']))).toEqual(['unit-ready']);
+    // With the whole force in repair, whoever can go goes.
+    expect(ticked(new Set(['wreck']))).toEqual(['elsewhere', 'unit-ready']);
+  });
+
+  it('keeps the units sent to a battle, and drops those turned back', () => {
+    const projection = buildMissionReadinessProjection({
+      campaignId: 'campaign-1',
+      mission,
+      units: ['own', 'sent', 'back'].map((unitId) => makeUnit({ unitId })),
+      pilots: [makePilot()],
+      catalog: readyCatalog,
+      selectedRosterUnitIds: ['own', 'back'],
+      committed: new Set(['sent']),
+      unreachable: new Map([['back', 'It was turned back.']]),
+    });
+    expect(projection.selectedRosterUnitIds).toEqual(['own', 'sent']);
+    expect(projection.blockedUnitIds).toEqual(['back']);
+    expect(projection.canLaunch).toBe(true);
+    expect(projection.units.map(({ committed }) => committed)).toEqual([
+      undefined,
+      true,
+      undefined,
+    ]);
+  });
+
   it('excludes done tickets from readiness counts and queued warnings', () => {
     const projection = buildMissionReadinessProjection({
       campaignId: 'campaign-1',
@@ -150,7 +242,7 @@ describe('buildMissionReadinessProjection', () => {
     expect(projection.canLaunch).toBe(true);
   });
 
-  it('selects a default deployable roster and explains launch consequences', () => {
+  it('selects a default deployable roster', () => {
     const projection = buildMissionReadinessProjection({
       campaignId: 'campaign-1',
       mission,
@@ -183,8 +275,6 @@ describe('buildMissionReadinessProjection', () => {
     expect(projection.warnings.map((reason) => reason.code)).toEqual([
       'unit_damaged',
     ]);
-    expect(projection.launchConsequences).toContain('Deploy 2 selected units');
-    expect(projection.launchConsequences).toContain('Ready to launch');
   });
 
   it('blocks launch when the selected unit is destroyed or under blocking repair', () => {

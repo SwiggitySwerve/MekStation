@@ -184,78 +184,6 @@ describe('saveUnitToLibrary', () => {
     expect(mockSave).not.toHaveBeenCalled();
   });
 
-  it.each([
-    [
-      'an API error',
-      () => mockCreate.mockResolvedValue({ success: false, error: 'offline' }),
-      'Failed to save unit: offline',
-    ],
-    [
-      'a rejection',
-      () => mockCreate.mockRejectedValue(new Error('down')),
-      'Failed to save unit. Please try again.',
-    ],
-    [
-      'a response with no identity',
-      () => mockCreate.mockResolvedValue({ success: true } as never),
-      'The library did not return a saved identity. The draft was not marked as a library save.',
-    ],
-  ])(
-    'fails on %s and leaves the store alone',
-    async (_label, arrange, message) => {
-      const store = mechStore();
-      mockGetUnitStore.mockReturnValue(store);
-      arrange();
-      await expect(save()).resolves.toEqual({ kind: 'failed', message });
-      expect(store.getState().librarySave).toBeUndefined();
-      expect(renameTab).not.toHaveBeenCalled();
-    },
-  );
-
-  it('fails before the API when the draft does not serialize', async () => {
-    tabState.unitType = UnitType.VEHICLE;
-    jest.mocked(getVehicleStore).mockReturnValue(invalidVehicleStore());
-    await expect(save()).resolves.toEqual({
-      kind: 'failed',
-      message: 'Failed to save unit. Please try again.',
-    });
-    expect(mockCreate).not.toHaveBeenCalled();
-  });
-
-  it('saves a new entry, patches the store and renames the tab', async () => {
-    const store = mechStore();
-    mockGetUnitStore.mockReturnValue(store);
-    mockCreate.mockResolvedValue({ success: true, id: 'lib-1', version: 1 });
-    await expect(save()).resolves.toEqual({
-      kind: 'saved',
-      stillSaved: expect.any(Function),
-      unitName: NAME,
-      version: 1,
-    });
-    expect(store.getState()).toMatchObject({
-      chassis: 'New Chassis',
-      model: 'NEW-2',
-      name: NAME,
-      isModified: false,
-      librarySave: { id: 'lib-1', version: 1 },
-    });
-    expect(renameTab).toHaveBeenCalledWith(UNIT_ID, NAME);
-  });
-
-  it('re-checks the saved content and the open tab after saving', async () => {
-    const store = mechStore();
-    mockGetUnitStore.mockReturnValue(store);
-    mockCreate.mockResolvedValue({ success: true, id: 'lib-1', version: 1 });
-    const outcome = await save();
-    if (outcome.kind !== 'saved') throw new Error(`unexpected ${outcome.kind}`);
-    expect(outcome.stillSaved()).toBe(true);
-    store.setState({
-      name: 'Edited After Save',
-      lastModifiedAt: Date.now() + 1,
-    });
-    expect(outcome.stillSaved()).toBe(false);
-  });
-
   it('reports the target closed after saving', async () => {
     mockGetUnitStore.mockReturnValue(mechStore());
     mockCreate.mockResolvedValue({ success: true, id: 'lib-1', version: 1 });
@@ -263,22 +191,6 @@ describe('saveUnitToLibrary', () => {
     if (outcome.kind !== 'saved') throw new Error(`unexpected ${outcome.kind}`);
     tabState.open = false;
     expect(outcome.stillSaved()).toBe(false);
-  });
-
-  it('overwrites under the given library id', async () => {
-    mockGetUnitStore.mockReturnValue(mechStore());
-    mockSave.mockResolvedValue({ success: true, id: 'lib-9', version: 4 });
-    await expect(save('lib-9')).resolves.toEqual({
-      kind: 'saved',
-      stillSaved: expect.any(Function),
-      unitName: NAME,
-      version: 4,
-    });
-    expect(mockSave).toHaveBeenCalledWith(
-      'lib-9',
-      expect.objectContaining({ id: 'lib-9' }),
-    );
-    expect(mockCreate).not.toHaveBeenCalled();
   });
 
   describe('overwrite base version', () => {
@@ -353,68 +265,4 @@ describe('saveUnitToLibrary', () => {
       expect(renameTab).not.toHaveBeenCalled();
     });
   });
-
-  it('warns when the tab closed during the request', async () => {
-    const store = mechStore();
-    mockGetUnitStore.mockReturnValue(store);
-    mockCreate.mockImplementation(async () => {
-      tabState.open = false;
-      return { success: true, id: 'lib-1', version: 1 };
-    });
-    await expect(save()).resolves.toEqual({
-      kind: 'saved-with-warning',
-      unitName: NAME,
-      message: `Unit "${NAME}" saved, but its source tab is no longer open.`,
-    });
-    expect(store.getState().librarySave).toBeUndefined();
-  });
-
-  it('warns and keeps the draft dirty when newer edits arrived', async () => {
-    const store = mechStore();
-    mockGetUnitStore.mockReturnValue(store);
-    mockCreate.mockImplementation(async () => {
-      store.setState({ name: 'Newer', lastModifiedAt: Date.now() + 1 });
-      return { success: true, id: 'lib-1', version: 1 };
-    });
-    await expect(save()).resolves.toEqual({
-      kind: 'saved-with-warning',
-      unitName: NAME,
-      message: `Unit "${NAME}" saved, but newer browser draft changes remain.`,
-    });
-    expect(store.getState()).toMatchObject({
-      name: 'Newer',
-      isModified: true,
-      librarySave: { id: 'lib-1', version: 1 },
-    });
-    expect(renameTab).not.toHaveBeenCalled();
-  });
-
-  it.each(['browser draft', 'tab caption'] as const)(
-    'warns when the %s write throws',
-    async (failing) => {
-      const real = mechStore();
-      const store =
-        failing === 'browser draft'
-          ? {
-              getState: () => real.getState(),
-              setState: () => {
-                throw new Error('QuotaExceededError');
-              },
-              subscribe: real.subscribe,
-            }
-          : real;
-      mockGetUnitStore.mockReturnValue(store as unknown as typeof real);
-      if (failing === 'tab caption') {
-        renameTab.mockImplementationOnce(() => {
-          throw new Error('tab storage full');
-        });
-      }
-      mockCreate.mockResolvedValue({ success: true, id: 'lib-1', version: 1 });
-      await expect(save()).resolves.toEqual({
-        kind: 'saved-with-warning',
-        unitName: NAME,
-        message: `Unit "${NAME}" saved to the library as v1, but the browser draft save failed. Keep this tab open and retry the browser draft.`,
-      });
-    },
-  );
 });

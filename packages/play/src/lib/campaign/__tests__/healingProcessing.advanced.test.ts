@@ -10,6 +10,7 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 
 import { processHealing } from '../healingProcessing';
+import { healingDays } from '../medical/advancedMedical';
 import {
   battleInjuries,
   healInjuries,
@@ -95,6 +96,21 @@ function day(
 }
 
 describe('a day of Advanced Medical', () => {
+  it('treats somebody on leave, who stays on leave when healed', () => {
+    const away = {
+      ...patient(injury('a', 2)),
+      status: CampaignPilotStatus.OnLeave,
+    };
+    const first = day([away, doctor], [50]).patches.get('ann')!;
+    expect(first.injuries).toMatchObject([{ daysToHeal: 1, treated: true }]);
+    const last = day([{ ...away, ...first }, doctor], []).patches.get('ann');
+    expect(last).toMatchObject({
+      status: CampaignPilotStatus.OnLeave,
+      wounds: 0,
+      recoveryTime: 0,
+    });
+  });
+
   it('treats every injury once, and heals them side by side', () => {
     const first = day(
       [patient(injury('a', 3), injury('b', 5)), doctor],
@@ -182,49 +198,33 @@ describe('a day of Advanced Medical', () => {
   });
 });
 
-describe('battle injuries', () => {
-  const make = (
-    medicalSystem: MedicalSystem,
-    draws: number[],
-    abilities?: string[],
-  ) => {
-    let drawn = 0;
-    const injuries = battleInjuries({
-      matchId: 'm',
-      pilotId: 'ann',
-      wounds: 1,
-      date: START,
-      medicalSystem,
-      abilities,
-      random: () => draws[drawn++] ?? NaN,
-    });
-    expect(drawn).toBe(draws.length);
-    return injuries;
-  };
-
-  it('keeps a week and one roll a wound under Standard', () => {
-    expect(make(MedicalSystem.STANDARD, [0])).toMatchObject([
-      { type: 'Concussion', daysToHeal: 7 },
-    ]);
+it('keeps a week and one roll a wound under Standard', () => {
+  let drawn = 0;
+  const injuries = battleInjuries({
+    matchId: 'm',
+    pilotId: 'ann',
+    wounds: 1,
+    date: START,
+    random: () => {
+      drawn += 1;
+      return 0;
+    },
   });
-
-  it.each([
-    [0, 11],
-    [0.999, 17],
-  ])('a concussion takes 14 days, 80 to 120 percent (%f)', (spread, days) => {
-    expect(make(MedicalSystem.ADVANCED, [0, spread])).toMatchObject([
-      { type: 'Concussion', daysToHeal: days },
-    ]);
-  });
-
-  it('shortens it for Pain Resistance and Iron Man', () => {
-    const days = (ability: string) =>
-      make(MedicalSystem.ADVANCED, [0.999, 20.5 / 41], [ability])[0].daysToHeal;
-    // A broken leg takes 30 days.
-    expect(days('pain_resistance')).toBe(26);
-    expect(days('iron_man')).toBe(27);
-  });
+  expect(drawn).toBe(1);
+  expect(injuries).toMatchObject([{ type: 'Concussion', daysToHeal: 7 }]);
 });
+
+it.each([
+  [[], 0, 24],
+  [[], 0.999, 36],
+  [['pain_resistance'], 20.5 / 41, 26],
+  [['iron_man'], 20.5 / 41, 27],
+])(
+  'an injury of 30 days takes 80 to 120 percent of it (%j, %f)',
+  (abilities, spread, days) => {
+    expect(healingDays(30, abilities, () => spread)).toBe(days);
+  },
+);
 
 it('keeps the rest left for wounds from before injuries were recorded', () => {
   const old = {

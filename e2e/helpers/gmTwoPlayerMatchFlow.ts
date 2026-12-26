@@ -1,13 +1,6 @@
 /**
  * The front-door 1v1 match flow the GM/two-player packs drive.
  *
- * Promoted verbatim from `gm-two-player-fault.pack.spec.ts`, which had
- * carried these helpers inline since it shipped. The restart, resilience
- * and fault packs each grew their own copy of this flow, and each of
- * their headers says the consolidation is "deferred to the next e2e
- * seam" - the failure pack (umbrella 22.2) is that seam, and a fourth
- * copy would have been the wrong way to open it.
- *
  * Everything here goes through production surfaces: vault unlock, match
  * creation, room-code join, ready-up, launch, phase advance. No store
  * injection, no hand-seeded rows. The only test-only routes touched are
@@ -241,13 +234,13 @@ export function tapErrorFrames(page: Page): {
   /** Terminal match Close observed, after any preceding Error on this socket. */
   readonly matchClosed: boolean;
   /** Check a fatal refusal after both sockets received their terminal Close. */
-  readonly expectPrivateErrorBeforeClose: (
+  /** This player alone was told of the failure, and the battle is still open. */
+  readonly expectPrivateError: (
     code: string,
     other: {
       readonly frames: readonly unknown[];
       readonly matchClosed: boolean;
     },
-    timeout?: number,
   ) => Promise<void>;
   readonly install: () => Promise<void>;
   /** Drop the socket and hold the client's next handshake until work finishes. */
@@ -295,16 +288,13 @@ export function tapErrorFrames(page: Page): {
     get matchClosed() {
       return matchClosed;
     },
-    expectPrivateErrorBeforeClose: async (code, other, timeout = 25_000) => {
-      // Close follows refusal delivery on each socket. Waiting for both
-      // bounds the peer's empty Error list without a guessed settle delay.
-      await expect
-        .poll(() => matchClosed && other.matchClosed, { timeout })
-        .toBe(true);
+    expectPrivateError: async (code, other) => {
+      await expect.poll(() => frames.length, { timeout: 25_000 }).toBe(1);
       expect(frames).toEqual([
         expect.objectContaining({ code, intentId: expect.any(String) }),
       ]);
       expect(other.frames).toEqual([]);
+      expect([matchClosed, other.matchClosed]).toEqual([false, false]);
     },
     inject: (frame: unknown) => {
       if (!serverHandle) {
@@ -383,6 +373,23 @@ export async function hostOwnedUnitId(page: Page): Promise<string> {
     return testId.slice('unit-token-'.length);
   }
   throw new Error('No host-owned unit token on the board');
+}
+
+/** Make the server let go of a running match everybody has left. */
+export async function releaseUnattendedMatch(
+  request: APIRequestContext,
+  matchId: string,
+): Promise<void> {
+  await expect
+    .poll(async () => {
+      const response = await request.post(
+        `/api/e2e/release-match?matchId=${matchId}`,
+        { headers: { [RUN_ID_HEADER]: e2eRunId() } },
+      );
+      expect(response.status(), await response.text()).toBe(200);
+      return ((await response.json()) as { inMemory: boolean }).inMemory;
+    })
+    .toBe(false);
 }
 
 /** Arm one scoped, one-shot fault through the guarded route. */

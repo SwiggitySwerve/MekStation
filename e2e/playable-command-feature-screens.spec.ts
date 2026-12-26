@@ -13,7 +13,7 @@ import {
   expectCanonicalAtlasStoredConfiguration,
 } from './fixtures/campaignUnits';
 import { seedCampaignWithRoster } from './helpers/campaignSeeders';
-import { seedLedgerCharge } from './helpers/gmLedger';
+import { seedLedgerCharge, stampGuestCoopSession } from './helpers/gmLedger';
 import {
   beginPlayerMovement,
   plotGroundRoute,
@@ -295,19 +295,7 @@ async function captureStarmapScreens(
     await expect(page.getByTestId('starmap-detail-status')).toContainText(
       'Zoom',
     );
-    await expect(page.getByTestId('starmap-detail-status')).not.toContainText(
-      'Detail',
-    );
-    await expect(page.getByTestId('starmap-detail-status')).not.toContainText(
-      'LOD',
-    );
     await expect(page.getByTestId('starmap-annotation-legend')).toBeVisible();
-    await expect(page.getByTestId('starmap-travel-preview')).not.toContainText(
-      'roster-owned',
-    );
-    await expect(page.getByTestId('starmap-travel-preview')).not.toContainText(
-      'GM time cascade',
-    );
     await captureEvidence(page, manifestScreens, {
       file: '01-starmap-logistics-preview.png',
       readyLocator: page.getByTestId('starmap-route-status'),
@@ -320,7 +308,7 @@ async function captureStarmapScreens(
       'Luthien',
     );
     await expect(page.getByTestId('starmap-arrival-date')).toContainText(
-      '3025-04-09',
+      '4/26/3025',
     );
     await expect(page.getByTestId('starmap-travel-btn')).toBeDisabled();
     await expect(page.getByTestId('starmap-travel-btn')).toContainText(
@@ -376,7 +364,7 @@ async function captureMissionReadinessScreens(
       page.getByTestId(
         `mission-readiness-action-${ATLAS_AS7_D_E2E_UNIT_ID}-pilot_unassigned`,
       ),
-    ).toContainText('Assign pilot');
+    ).toContainText('Assign Pilot');
     await expect(
       page.getByTestId('mission-readiness-panel').getByRole('alert'),
     ).toContainText('No pilot assigned. Assign one before launch.');
@@ -402,7 +390,7 @@ async function captureMissionReadinessScreens(
       'No refit order will be created',
     );
     await expect(page.getByTestId('campaign-refit-context')).toContainText(
-      '3025-01-03',
+      '1/3/3025',
     );
     await expect(page.getByTestId('campaign-refit-context')).toContainText(
       'Campaign refit limits',
@@ -451,38 +439,7 @@ async function captureMissionReadinessScreens(
   }
 }
 
-async function stampGuestCoopSession(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    type CampaignStoreApi = {
-      getState: () => {
-        updateCampaign: (updates: Record<string, unknown>) => void;
-      };
-    };
-    type ExposedCampaignStore = CampaignStoreApi | (() => CampaignStoreApi);
-
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          campaign?: ExposedCampaignStore;
-        };
-      }
-    ).__ZUSTAND_STORES__;
-
-    if (!stores?.campaign) {
-      throw new Error('Campaign store not exposed');
-    }
-
-    const exposed = stores.campaign;
-    const store = 'getState' in exposed ? exposed : exposed();
-    store.getState().updateCampaign({
-      coopSession: {
-        mode: 'guest',
-        roomCode: 'GUESTGM',
-        hostMatchId: 'match-gm-ledger-host',
-      },
-    });
-  });
-}
+const GUEST_VISIBLE_CORRECTION = 'Funds corrected by +2,500 C-bills.';
 
 async function captureGmLedgerScreens(
   page: Page,
@@ -525,6 +482,17 @@ async function captureGmLedgerScreens(
       routeKind: 'product',
     });
 
+    // The guest reads the saved record, so the correction must be in it.
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            async (id) => (await fetch(`/api/campaigns/${id}`)).text(),
+            campaignId,
+          ),
+        { timeout: 20_000 },
+      )
+      .toContain(GUEST_VISIBLE_CORRECTION);
     await stampGuestCoopSession(page);
     await page.goto(`/gameplay/campaigns/${campaignId}/gm-ledger`, {
       waitUntil: 'domcontentloaded',
@@ -533,6 +501,9 @@ async function captureGmLedgerScreens(
     await expect(
       page.getByTestId('gm-ledger-player-only-notice'),
     ).toBeVisible();
+    await expect(page.getByTestId('gm-ledger-player-log')).toContainText(
+      GUEST_VISIBLE_CORRECTION,
+    );
     await captureEvidence(page, manifestScreens, {
       file: '08-gm-ledger-guest-redacted.png',
       readyLocator: page.getByTestId('gm-ledger-player-only-notice'),
@@ -591,7 +562,7 @@ async function captureTacticalCommandScreen(
   );
   await expect(budgets).toBeHidden();
   const hold = page.getByTestId('movement-lock-in-btn');
-  await expect(hold).toHaveAccessibleName(/^Hold position/);
+  await expect(hold).toHaveAccessibleName(/^Hold Position/);
   await expect(hold).toBeEnabled();
   const more = panel.getByRole('button', { name: 'More movement options' });
   const posture = panel.getByTestId('movement-posture-palette');
@@ -611,7 +582,7 @@ async function captureTacticalCommandScreen(
   await openOrders(page);
   if (await more.isVisible()) await more.click();
   await panel
-    .getByRole('button', { name: 'Movement cost', exact: true })
+    .getByRole('button', { name: 'Movement Cost', exact: true })
     .click();
   await expect(posture).toBeHidden();
   await expect(cost).toBeVisible();
@@ -621,7 +592,7 @@ async function captureTacticalCommandScreen(
   await cost.getByRole('button', { name: 'Remove Evade' }).click();
   await expect(drafts).toHaveCount(0);
   await panel.getByRole('button', { name: 'Back to movement' }).click();
-  await expect(hold).toHaveAccessibleName(/^Hold position/);
+  await expect(hold).toHaveAccessibleName(/^Hold Position/);
   await closeBattlePanel(page);
 
   const menu = battleMenu(page);
@@ -673,11 +644,12 @@ async function captureNetworkedCommandScreens(
   await expectBattleRoot(page);
   await openBattleDetails(page, 'Match Details');
   await expect(page.getByTestId('networked-game-surface')).toBeVisible();
-  await page.getByTestId('networked-gm-preview-btn').click();
+  await page.getByTestId('networked-gm-rewind-preview-btn').click();
   await expect(page.getByTestId('network-proof-preview-status')).toContainText(
     'Preview ready',
   );
-  await page.getByTestId('networked-gm-approve-btn').click();
+  await page.getByTestId('gm-rewind-confirm').click();
+  await page.getByTestId('gm-rewind-cancel').click();
   await expect(page.getByTestId('network-command-result-feed')).toContainText(
     'Atlas armor corrected by the host GM.',
   );

@@ -185,6 +185,19 @@ describe('advanceObjectiveControl — hold progress', () => {
     expect(change.lost).toBe(true);
   });
 
+  it('reports the loss once while the hex stays contested', () => {
+    const s = state([
+      unit('player-1', GameSide.Player, 0, 0),
+      unit('opponent-1', GameSide.Opponent, 0, 0),
+    ]);
+    const held = marker({ controlSide: 'player', holdProgress: 2 });
+    const first = advanceObjectiveControl(held, s);
+    const second = advanceObjectiveControl(first.marker, s);
+    expect(first.lost).toBe(true);
+    expect(second.lost).toBe(false);
+    expect(second.marker.controlSide).toBe('player');
+  });
+
   it('resets hold progress when control is lost to the other side', () => {
     const s = state([unit('opponent-1', GameSide.Opponent, 0, 0)]);
     const held = marker({ controlSide: 'player', holdProgress: 2 });
@@ -244,19 +257,6 @@ describe('evaluateObjectiveOutcome — Capture', () => {
         id: 'objective-2',
         hexKey: '1,0',
         controlSide: 'neutral',
-        holdProgress: 0,
-      }),
-    });
-    expect(evaluateObjectiveOutcome(s)).toBeNull();
-  });
-
-  it('returns null after control is lost mid-hold (progress reset)', () => {
-    // Attacker held 1 turn, then lost control → holdProgress 0.
-    const s = state([], {
-      '0,0': marker({
-        objectiveType: 'capture',
-        holdTurnsRequired: 2,
-        controlSide: 'player',
         holdProgress: 0,
       }),
     });

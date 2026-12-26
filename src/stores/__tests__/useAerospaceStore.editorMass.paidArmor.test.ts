@@ -6,7 +6,7 @@
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
-import { loadCatalogAerospaceState } from '@/utils/construction/aerospace/__tests__/editorMass.paidArmor.test-helpers';
+import { loadCatalogState } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
 import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
 import { projectAerospaceEditorMassDocument } from '@/utils/construction/aerospace/editorMassDocument';
 import { resolveAerospaceSourceArmor } from '@/utils/construction/aerospace/sourceArmor';
@@ -17,7 +17,7 @@ afterEach(() => {
 
 describe('computeAerospaceEditorMass — live paid armor vs installed-source, patchwork, and FWS', () => {
   it('charges paid armorTonnage on uniform ASF across clearAllArmor, setArmorTonnage, setArcArmor, and setArmorType', () => {
-    const ahabState = loadCatalogAerospaceState('Ahab AHB-443.json');
+    const ahabState = loadCatalogState('Ahab AHB-443.json');
     const store = createAerospaceStore(ahabState);
 
     // 1. clearAllArmor keeps paid 15.5 t in live mass while allocatedWeight drops to 0 t
@@ -92,9 +92,7 @@ describe('computeAerospaceEditorMass — live paid armor vs installed-source, pa
   });
 
   it('charges paid armorTonnage on uniform Small Craft across clearAllArmor, setArmorTonnage, and setStructuralIntegrity', () => {
-    const astrolux = loadCatalogAerospaceState(
-      "'Astrolux' Staryacht LC-100.json",
-    );
+    const astrolux = loadCatalogState("'Astrolux' Staryacht LC-100.json");
     const store = createAerospaceStore(astrolux);
 
     store.getState().clearAllArmor();
@@ -119,9 +117,7 @@ describe('computeAerospaceEditorMass — live paid armor vs installed-source, pa
   });
 
   it('preserves patchwork fighter getWeightAllocatedArmor and FixedWingSupport installed weight behavior', () => {
-    const nanook = loadCatalogAerospaceState(
-      "Sangihe Shrike-Thrush 'Nanook'.json",
-    );
+    const nanook = loadCatalogState("Sangihe Shrike-Thrush 'Nanook'.json");
     const nanookProjected = projectAerospaceEditorMassDocument({
       ...nanook,
       armorTonnage: 99,
@@ -138,7 +134,7 @@ describe('computeAerospaceEditorMass — live paid armor vs installed-source, pa
     }
 
     // Fixed-Wing Support (TestSupportVehicle.java:1563-1565) always charges installed allocated armor
-    const kc6 = loadCatalogAerospaceState('King Karnov Transport KC-6.json');
+    const kc6 = loadCatalogState('King Karnov Transport KC-6.json');
     const kc6Store = createAerospaceStore(kc6);
     kc6Store.getState().clearAllArmor();
     expect(kc6Store.getState().armorTonnage).toBe(6);
@@ -153,7 +149,7 @@ describe('computeAerospaceEditorMass — live paid armor vs installed-source, pa
       expect(kc6Mass.used).toBe(194);
     }
 
-    const boomerang = loadCatalogAerospaceState('Boomerang Spotter Plane.json');
+    const boomerang = loadCatalogState('Boomerang Spotter Plane.json');
     const boomStore = createAerospaceStore({
       ...boomerang,
       structuralTechRating: 3,

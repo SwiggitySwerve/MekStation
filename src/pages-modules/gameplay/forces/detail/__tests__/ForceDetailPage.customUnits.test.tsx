@@ -4,9 +4,6 @@ import React from 'react';
 import type { IForce } from '@/types/force';
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
-const mockInitialize = jest.fn();
-const mockGetAllUnits = jest.fn();
-const mockGetCanonicalUnitIndex = jest.fn();
 const mockShowToast = jest.fn();
 
 const force = {
@@ -104,15 +101,8 @@ jest.mock(
 
 jest.mock('@/services/units/UnitSearchService', () => ({
   unitSearchService: {
-    initialize: () => mockInitialize(),
-    getAllUnits: (family?: string) => mockGetAllUnits(family),
+    getLabels: async () => new Map([['custom-1', customUnit]]),
   },
-}));
-
-jest.mock('@/services/units/CanonicalUnitService', () => ({
-  getCanonicalUnitService: () => ({
-    getIndex: mockGetCanonicalUnitIndex,
-  }),
 }));
 
 jest.mock('@/stores/useForceStore', () => ({
@@ -136,50 +126,9 @@ const customUnit = {
   bv: 1_200,
 } as IUnitIndexEntry;
 
-const canonicalUnit = {
-  id: 'atlas-as7-d',
-  name: 'Atlas AS7-D',
-  chassis: 'Atlas',
-  variant: 'AS7-D',
-  tonnage: 100,
-  bv: 1_900,
-} as IUnitIndexEntry;
-
 describe('ForceDetailPage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockInitialize.mockResolvedValue(undefined);
-    mockGetAllUnits.mockReturnValue([customUnit]);
-    mockGetCanonicalUnitIndex.mockResolvedValue([canonicalUnit]);
-  });
-
-  it('uses merged units for assigned names and the available-unit picker', async () => {
-    render(<ForceDetailPage />);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('assigned-unit-names')).toHaveTextContent(
-        'Custom Catapult C-1',
-      );
-    });
-    expect(screen.getByTestId('available-unit-names')).toHaveTextContent(
-      'Custom Catapult C-1',
-    );
-    expect(mockGetAllUnits).toHaveBeenCalledWith('all');
-  });
-
-  it('falls back to the canonical index when merged initialization rejects', async () => {
-    mockInitialize.mockRejectedValue(new Error('custom-unit API unavailable'));
-
-    render(<ForceDetailPage />);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('force-detail-page')).toBeInTheDocument();
-    });
-    expect(screen.getByTestId('assigned-unit-names')).toHaveTextContent(
-      'Atlas AS7-D',
-    );
-    expect(mockGetCanonicalUnitIndex).toHaveBeenCalledWith({ family: 'all' });
-    expect(screen.queryByTestId('force-loading-state')).not.toBeInTheDocument();
   });
 
   it.each([
@@ -207,7 +156,8 @@ describe('ForceDetailPage', () => {
         'assignment-1',
         'assignment-2',
       );
-      expect(forceState.loadForces).toHaveBeenCalledTimes(2);
+      // A saved swap is in the store already; a failed one loads the list.
+      expect(forceState.loadForces).toHaveBeenCalledTimes(success ? 1 : 2);
     },
   );
 });

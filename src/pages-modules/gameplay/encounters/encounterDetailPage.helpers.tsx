@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { useId } from 'react';
 
 import type { IBatchResult } from '@/simulation/batchOutcome';
@@ -8,7 +9,13 @@ import { GenerateScenarioModal } from '@/components/gameplay/GenerateScenarioMod
 import { QuickResolveLauncher } from '@/components/gameplay/quickResolve/QuickResolveLauncher';
 import { QuickSimResultSummary } from '@/components/gameplay/QuickSimResultSummary';
 import { useToast } from '@/components/shared/Toast';
-import { Badge, Button, ConfirmDialog, Notice } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  buttonClasses,
+  ConfirmDialog,
+  Notice,
+} from '@/components/ui';
 import {
   EncounterActionsFooter,
   EncounterScenarioGeneratorSection,
@@ -26,16 +33,7 @@ import { EncounterStatus, SCENARIO_TEMPLATES } from '@/types/encounter';
 import { getStatusColor, getStatusLabel } from '@/utils/encounterStatus';
 import { logger } from '@/utils/logger';
 
-import {
-  useQuickResolveEncounterPrep,
-  type QuickResolvePrepResult,
-} from './useQuickResolveEncounterPrep';
-
-export { useQuickResolveEncounterPrep };
-export {
-  buildEncounterBreadcrumbs,
-  buildEncounterQuickSimHref,
-} from '../../../lib/encounters/encounterRouteIdentity';
+import type { QuickResolvePrepResult } from './useQuickResolveEncounterPrep';
 
 type RawForceIds = {
   readonly playerForceId: string | null;
@@ -43,7 +41,6 @@ type RawForceIds = {
 } | null;
 
 type EncounterTemplate = (typeof SCENARIO_TEMPLATES)[number] | null;
-type QuickResolvePrep = QuickResolvePrepResult;
 
 export function getEncounterTemplate(
   templateType: string | undefined,
@@ -62,6 +59,7 @@ export function findForceById(
 export function EncounterDetailHeaderActions({
   encounterStatus,
   gameSessionId,
+  battleHref,
   canLaunch,
   isPreparingBattle,
   isBattleLocked,
@@ -71,6 +69,8 @@ export function EncounterDetailHeaderActions({
 }: {
   readonly encounterStatus: EncounterStatus;
   readonly gameSessionId: string | undefined;
+  /** The running battle, when this browser holds one. */
+  readonly battleHref?: string;
   readonly canLaunch: boolean;
   readonly isPreparingBattle: boolean;
   readonly isBattleLocked: boolean;
@@ -80,6 +80,8 @@ export function EncounterDetailHeaderActions({
 }): React.ReactElement {
   const reasonId = useId();
   const notReady = !isBattleLocked && !canLaunch;
+  // The log of a battle is stored when it ends.
+  const hasReplay = encounterStatus === EncounterStatus.Completed;
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Badge
@@ -89,18 +91,31 @@ export function EncounterDetailHeaderActions({
         {getStatusLabel(encounterStatus, true)}
       </Badge>
 
-      <EncounterWatchReplayButton gameSessionId={gameSessionId} />
+      <EncounterWatchReplayButton
+        gameSessionId={hasReplay ? gameSessionId : undefined}
+      />
 
-      <Button
-        variant="secondary"
-        onClick={onCopy}
-        data-testid="copy-encounter-btn"
-      >
-        Copy Encounter
-      </Button>
+      {battleHref && (
+        <Link
+          prefetch={false}
+          href={battleHref}
+          className={buttonClasses('primary')}
+        >
+          Continue Battle
+        </Link>
+      )}
 
       {!isBattleLocked && (
         <>
+          <Button
+            variant="primary"
+            disabled={!canLaunch}
+            onClick={onLaunch}
+            aria-describedby={notReady ? reasonId : undefined}
+            data-testid="launch-encounter-btn"
+          >
+            Launch Battle
+          </Button>
           <Button
             variant="secondary"
             disabled={!canLaunch || isPreparingBattle}
@@ -111,21 +126,21 @@ export function EncounterDetailHeaderActions({
           >
             {isPreparingBattle ? 'Preparing...' : 'Quick Resolve'}
           </Button>
-          <Button
-            variant="primary"
-            disabled={!canLaunch}
-            onClick={onLaunch}
-            aria-describedby={notReady ? reasonId : undefined}
-            data-testid="launch-encounter-btn"
-          >
-            Launch Battle
-          </Button>
-          {notReady && (
-            <p id={reasonId} className="text-text-theme-secondary text-sm">
-              Finish the setup below first.
-            </p>
-          )}
         </>
+      )}
+
+      <Button
+        variant="secondary"
+        onClick={onCopy}
+        data-testid="copy-encounter-btn"
+      >
+        Copy Encounter
+      </Button>
+
+      {notReady && (
+        <p id={reasonId} className="text-text-theme-secondary text-sm">
+          Finish the setup below first.
+        </p>
       )}
     </div>
   );
@@ -142,6 +157,7 @@ export function EncounterDetailBody({
   error,
   canLaunch,
   isBattleLocked,
+  isContractBattle,
   rawForceIds,
   quickResolve,
   quickResolveResult,
@@ -166,8 +182,10 @@ export function EncounterDetailBody({
   readonly error: string | null;
   readonly canLaunch: boolean;
   readonly isBattleLocked: boolean;
+  /** The contract sets the battle up: nothing here changes or deletes it. */
+  readonly isContractBattle: boolean;
   readonly rawForceIds: RawForceIds;
-  readonly quickResolve: QuickResolvePrep;
+  readonly quickResolve: QuickResolvePrepResult;
   readonly quickResolveResult: IBatchResult | null;
   readonly showDeleteConfirm: boolean;
   readonly showGenerateModal: boolean;
@@ -188,6 +206,7 @@ export function EncounterDetailBody({
     encounter,
     rawForceIds ?? { playerForceId: null, opponentForceId: null },
   );
+  const canChange = !isBattleLocked && !isContractBattle;
 
   return (
     <>
@@ -229,17 +248,17 @@ export function EncounterDetailBody({
         />
       </div>
 
-      {!isBattleLocked && (
+      {canChange && (
         <EncounterRulesSection encounter={encounter} onSave={onSaveRules} />
       )}
 
-      {!isBattleLocked && encounter.playerForce && (
+      {canChange && encounter.playerForce && (
         <EncounterScenarioGeneratorSection
           onOpenGenerateModal={onOpenGenerateModal}
         />
       )}
 
-      {!isBattleLocked && <EncounterActionsFooter onDelete={onDeleteRequest} />}
+      {canChange && <EncounterActionsFooter onDelete={onDeleteRequest} />}
 
       <ConfirmDialog
         isOpen={showDeleteConfirm}
@@ -286,7 +305,7 @@ function QuickResolveSummary({
   readonly canLaunch: boolean;
   readonly encounterId: string;
   readonly isBattleLocked: boolean;
-  readonly quickResolve: QuickResolvePrep;
+  readonly quickResolve: QuickResolvePrepResult;
   readonly quickResolveResult: IBatchResult | null;
   readonly quickSimHref?: string;
 }): React.ReactElement | null {

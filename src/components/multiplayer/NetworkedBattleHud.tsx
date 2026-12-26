@@ -21,6 +21,7 @@ interface INetworkedBattleHudProps {
   readonly guidance?: string;
   readonly history: React.ReactNode;
   readonly lifecycle: ITacticalLifecyclePosture;
+  readonly onReconnect?: (() => void) | null;
   readonly error: React.ReactNode;
   readonly details: React.ReactNode;
   readonly header: React.ReactNode;
@@ -35,6 +36,7 @@ export function NetworkedBattleHud({
   guidance,
   history,
   lifecycle,
+  onReconnect,
   error,
   details,
   header,
@@ -108,7 +110,10 @@ export function NetworkedBattleHud({
       </div>
       <div className={styles.notices}>
         <div className={quiet ? 'sr-only' : styles.notice}>
-          <TacticalLifecycleStateBanner posture={lifecycle} />
+          <TacticalLifecycleStateBanner
+            posture={lifecycle}
+            onReconnect={onReconnect}
+          />
         </div>
         {error && <div className={styles.notice}>{error}</div>}
       </div>

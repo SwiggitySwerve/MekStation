@@ -38,18 +38,23 @@ export {
   type IWeaponIdentityCandidate,
 };
 
-export type LegacyNameOnlyMatchPolicy =
-  | 'counted-budget'
-  | 'unambiguous-only'
-  | 'exact-id-only'
-  | 'legacy-broadcast';
-
 export interface ILegacyWeaponEntriesAnalysis {
   readonly exactWeaponIds: ReadonlySet<string>;
   readonly nameOnlyCounts: ReadonlyMap<string, number>;
   readonly manifestAccountedCounts: ReadonlyMap<string, number>;
   readonly remainingNameOnlyCounts: ReadonlyMap<string, number>;
   readonly ambiguousNames: ReadonlySet<string>;
+  readonly candidatesByName: ReadonlyMap<string, INameOnlyCandidates>;
+}
+
+/** The mounts a name's remaining legacy entries may mean, by where they sit. */
+interface INameOnlyCandidates {
+  readonly budget: number;
+  /** All of them in roster order; the three lists below divide them. */
+  readonly eligible: readonly IWeaponIdentityCandidate[];
+  readonly manifestHit: readonly IWeaponIdentityCandidate[];
+  readonly inDestroyedLocation: readonly IWeaponIdentityCandidate[];
+  readonly intact: readonly IWeaponIdentityCandidate[];
 }
 
 export interface ILegacyWeaponLegalityMatchSets {
@@ -74,6 +79,7 @@ export function analyzeLegacyNameOnlyWeaponEntries(input: {
   const manifestAccountedCounts = new Map<string, number>();
   const remainingNameOnlyCounts = new Map<string, number>();
   const ambiguousNames = new Set<string>();
+  const candidatesByName = new Map<string, INameOnlyCandidates>();
 
   if (!input.entries || input.entries.length === 0) {
     return {
@@ -82,6 +88,7 @@ export function analyzeLegacyNameOnlyWeaponEntries(input: {
       manifestAccountedCounts,
       remainingNameOnlyCounts,
       ambiguousNames,
+      candidatesByName,
     };
   }
 
@@ -160,20 +167,36 @@ export function analyzeLegacyNameOnlyWeaponEntries(input: {
           (!exactWeaponIds.has(id) && !manifestDestroyedById.has(id)))
       );
     });
-    if (eligible.length <= remaining) continue;
-
     const hintLocations = nameOnlyManifestLocs.get(name);
-    const hinted = eligible.filter((weapon) =>
-      weaponCandidateLocations(
+    const manifestHit: IWeaponIdentityCandidate[] = [];
+    const inDestroyedLocation: IWeaponIdentityCandidate[] = [];
+    const intact: IWeaponIdentityCandidate[] = [];
+    for (const weapon of eligible) {
+      const locs = weaponCandidateLocations(
         weapon,
         input.weaponLocationById,
         input.manifest,
         canonicalize,
-      ).some(
-        (loc) => (hintLocations?.get(loc) ?? 0) > 0 || destroyedLocSet.has(loc),
-      ),
-    );
-    if (hinted.length === 0 || hinted.length !== remaining) {
+      );
+      if (locs.some((loc) => (hintLocations?.get(loc) ?? 0) > 0)) {
+        manifestHit.push(weapon);
+      } else if (locs.some((loc) => destroyedLocSet.has(loc))) {
+        inDestroyedLocation.push(weapon);
+      } else {
+        intact.push(weapon);
+      }
+    }
+    candidatesByName.set(name, {
+      budget: remaining,
+      eligible,
+      manifestHit,
+      inDestroyedLocation,
+      intact,
+    });
+    if (
+      eligible.length > remaining &&
+      manifestHit.length + inDestroyedLocation.length !== remaining
+    ) {
       ambiguousNames.add(name);
     }
   }
@@ -184,112 +207,32 @@ export function analyzeLegacyNameOnlyWeaponEntries(input: {
     manifestAccountedCounts,
     remainingNameOnlyCounts,
     ambiguousNames,
+    candidatesByName,
   };
 }
 
 function resolveLegacyNameOnlyDestroyedWeaponIds(input: {
   readonly entries: readonly string[] | undefined;
   readonly roster: readonly IWeaponIdentityCandidate[];
-  readonly rosterKnownComplete: boolean;
-  readonly policy: LegacyNameOnlyMatchPolicy;
   readonly manifest?: CriticalSlotManifest;
   readonly destroyedLocations?: readonly string[];
   readonly weaponLocationById?: Readonly<Record<string, string>>;
   readonly canonicalizeLocation: CanonicalLocationFn;
 }): ReadonlySet<string> {
   const matchedIds = new Set<string>();
-  if (
-    input.policy === 'exact-id-only' ||
-    !input.entries?.length ||
-    input.roster.length === 0
-  ) {
+  if (!input.entries?.length || input.roster.length === 0) {
     return matchedIds;
   }
 
   const analysis = analyzeLegacyNameOnlyWeaponEntries(input);
-  if (input.policy === 'legacy-broadcast') {
-    for (const weapon of input.roster) {
-      const name = candidateWeaponName(weapon);
-      if (name !== undefined && analysis.nameOnlyCounts.has(name)) {
-        matchedIds.add(candidateWeaponId(weapon));
-      }
-    }
-    return matchedIds;
-  }
-
-  const manifestDestroyedById = collectDestroyedManifestWeaponNames(
-    input.manifest,
-  );
-  const destroyedLocSet = new Set(
-    (input.destroyedLocations ?? [])
-      .map(input.canonicalizeLocation)
-      .filter((loc): loc is string => loc !== undefined),
-  );
-  const nameOnlyManifestLocs = collectDestroyedNameOnlyManifestLocations(
-    input.manifest,
-    input.canonicalizeLocation,
-  );
-
-  for (const [
-    name,
-    remainingBudget,
-  ] of analysis.remainingNameOnlyCounts.entries()) {
-    const eligible = input.roster.filter((weapon) => {
-      const id = candidateWeaponId(weapon);
-      return (
-        candidateWeaponName(weapon) === name &&
-        (id.length === 0 ||
-          (!analysis.exactWeaponIds.has(id) && !manifestDestroyedById.has(id)))
-      );
-    });
-    if (eligible.length === 0) continue;
-
-    const manifestHintCounts = nameOnlyManifestLocs.get(name);
-    const priorityManifestHit: IWeaponIdentityCandidate[] = [];
-    const priorityDestroyedLocation: IWeaponIdentityCandidate[] = [];
-    const priorityIntact: IWeaponIdentityCandidate[] = [];
-
-    for (const weapon of eligible) {
-      const locs = weaponCandidateLocations(
-        weapon,
-        input.weaponLocationById,
-        input.manifest,
-        input.canonicalizeLocation,
-      );
-      if (locs.some((loc) => (manifestHintCounts?.get(loc) ?? 0) > 0)) {
-        priorityManifestHit.push(weapon);
-      } else if (locs.some((loc) => destroyedLocSet.has(loc))) {
-        priorityDestroyedLocation.push(weapon);
-      } else {
-        priorityIntact.push(weapon);
-      }
-    }
-
-    if (input.policy === 'unambiguous-only') {
-      if (!input.rosterKnownComplete) continue;
-      if (eligible.length <= remainingBudget) {
-        for (const weapon of eligible)
-          matchedIds.add(candidateWeaponId(weapon));
-        continue;
-      }
-      const disambiguated = [
-        ...priorityManifestHit,
-        ...priorityDestroyedLocation,
-      ];
-      if (disambiguated.length > 0 && disambiguated.length <= remainingBudget) {
-        for (const weapon of disambiguated) {
-          matchedIds.add(candidateWeaponId(weapon));
-        }
-      }
-      continue;
-    }
-
-    const prioritized = [
-      ...priorityManifestHit,
-      ...priorityDestroyedLocation,
-      ...priorityIntact,
-    ];
-    const takeCount = Math.min(remainingBudget, prioritized.length);
+  for (const {
+    budget,
+    manifestHit,
+    inDestroyedLocation,
+    intact,
+  } of analysis.candidatesByName.values()) {
+    const prioritized = [...manifestHit, ...inDestroyedLocation, ...intact];
+    const takeCount = Math.min(budget, prioritized.length);
     for (let i = 0; i < takeCount; i++) {
       matchedIds.add(candidateWeaponId(itemAt(prioritized, i)));
     }
@@ -305,16 +248,12 @@ export function buildLegacyWeaponLegalityMatchSets(input: {
   readonly destroyedLocations: readonly string[] | undefined;
   readonly weaponLocationById: Readonly<Record<string, string>> | undefined;
   readonly roster: readonly IWeaponIdentityCandidate[];
-  readonly rosterKnownComplete: boolean;
-  readonly policy: LegacyNameOnlyMatchPolicy;
   readonly canonicalizeLocation: CanonicalLocationFn;
 }): ILegacyWeaponLegalityMatchSets {
   return {
     criticalLegacyIds: resolveLegacyNameOnlyDestroyedWeaponIds({
       entries: input.weaponsDestroyed,
       roster: input.roster,
-      rosterKnownComplete: input.rosterKnownComplete,
-      policy: input.policy,
       manifest: input.manifest,
       destroyedLocations: input.destroyedLocations,
       weaponLocationById: input.weaponLocationById,
@@ -323,8 +262,6 @@ export function buildLegacyWeaponLegalityMatchSets(input: {
     equipmentLegacyIds: resolveLegacyNameOnlyDestroyedWeaponIds({
       entries: input.destroyedEquipment,
       roster: input.roster,
-      rosterKnownComplete: input.rosterKnownComplete,
-      policy: input.policy,
       manifest: input.manifest,
       destroyedLocations: input.destroyedLocations,
       weaponLocationById: input.weaponLocationById,

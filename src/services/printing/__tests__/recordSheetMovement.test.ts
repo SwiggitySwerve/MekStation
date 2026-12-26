@@ -214,12 +214,14 @@ it.each([
       groundMP,
       jumpMP,
       umuMP,
+      // Typed in by hand; else the sheet prints what the design gives.
+      manualMPOverride: true,
       ...(motionType === SquadMotionType.BEAST
         ? { beastMount: declaration }
         : { motiveDeclaration: declaration }),
     };
     const sheet = InfantryRecordSheetDataSchema.parse(
-      service.extractData(buildInfantryUnitObject({ ...source, source })),
+      service.extractData(buildInfantryUnitObject(source)),
     );
     const { texts } = bindInfantry(sheet);
     expect(texts.mp_1).toBe(primary);
@@ -232,11 +234,13 @@ it.each([
   },
 );
 
-it('shows a missing MP as unavailable on a legacy infantry sheet', () => {
-  const legacy = createDefaultInfantryState({
-    infantryMotive: InfantryMotive.JUMP,
-  });
-  const sheet = service.extractData(buildInfantryUnitObject(legacy));
+it('shows MP as unavailable when a beast platoon names no mount', () => {
+  const source = {
+    ...createDefaultInfantryState({ infantryMotive: InfantryMotive.JUMP }),
+    motionType: SquadMotionType.BEAST,
+    beastMount: undefined,
+  };
+  const sheet = service.extractData(buildInfantryUnitObject(source));
   if (sheet.unitType !== 'infantry') throw new Error('Wrong sheet');
   expect(bindInfantry(sheet).texts).toMatchObject({
     mp_1: '-',
@@ -246,9 +250,7 @@ it('shows a missing MP as unavailable on a legacy infantry sheet', () => {
 
 it('preserves the infantry damage row through the same schema as movement', () => {
   const source = createDefaultInfantryState();
-  const sheet = service.extractData(
-    buildInfantryUnitObject({ ...source, source }),
-  );
+  const sheet = service.extractData(buildInfantryUnitObject(source));
   if (sheet.unitType !== 'infantry') throw new Error('Wrong sheet');
   expect(sheet.primaryWeapon.infantryDamage).toBeGreaterThan(0);
   expect(

@@ -1113,7 +1113,7 @@
       "category": "Missile",
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "1/missile",
       "heat": 0,
       "ranges": {
@@ -1128,7 +1128,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
       "costCBills": 1500,
       "battleValue": 2,
-      "introductionYear": 3064,
+      "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     },
@@ -1138,7 +1138,7 @@
       "category": "Missile",
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "1/missile",
       "heat": 0,
       "ranges": {
@@ -1153,7 +1153,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
       "costCBills": 3000,
       "battleValue": 3,
-      "introductionYear": 3064,
+      "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     },
@@ -1163,7 +1163,7 @@
       "category": "Missile",
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "1/missile",
       "heat": 0,
       "ranges": {
@@ -1178,7 +1178,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 3 },
       "costCBills": 4500,
       "battleValue": 4,
-      "introductionYear": 3064,
+      "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     },
@@ -1188,7 +1188,7 @@
       "category": "Missile",
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "1/missile",
       "heat": 0,
       "ranges": {
@@ -1203,7 +1203,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 3 },
       "costCBills": 6000,
       "battleValue": 5,
-      "introductionYear": 3064,
+      "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     },
@@ -1213,7 +1213,7 @@
       "category": "Missile",
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "1/missile",
       "heat": 0,
       "ranges": {
@@ -1228,7 +1228,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 4 },
       "costCBills": 6000,
       "battleValue": 6,
-      "introductionYear": 3064,
+      "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     },
@@ -1650,6 +1650,7 @@
       "costCBills": 15000,
       "battleValue": 18,
       "introductionYear": 3064,
+      "clanIntroductionYear": null,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1689,6 +1690,7 @@
       "costCBills": 30000,
       "battleValue": 23,
       "introductionYear": 3064,
+      "clanIntroductionYear": null,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1728,6 +1730,7 @@
       "costCBills": 45000,
       "battleValue": 24,
       "introductionYear": 3064,
+      "clanIntroductionYear": null,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1791,7 +1794,7 @@
       "category": "Missile",
       "subType": "NARC",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": 0,
       "heat": 0,
       "ranges": {
@@ -1803,9 +1806,10 @@
       },
       "weight": 1.5,
       "criticalSlots": 1,
+      "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 100000,
       "battleValue": 6,
-      "introductionYear": 3081,
+      "introductionYear": 3058,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1829,7 +1833,7 @@
       "category": "Missile",
       "subType": "NARC",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": 0,
       "heat": 0,
       "ranges": {
@@ -1841,9 +1845,10 @@
       },
       "weight": 2.5,
       "criticalSlots": 1,
+      "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 100000,
       "battleValue": 6,
-      "introductionYear": 2828,
+      "introductionYear": 2815,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1946,7 +1951,7 @@
       "category": "Missile",
       "subType": "NARC",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "EXPERIMENTAL",
       "damage": 0,
       "heat": 0,
       "ranges": {
@@ -1963,7 +1968,7 @@
       "battleValue": 15,
       "introductionYear": 2580,
       "special": [],
-      "extinctionYear": 2587,
+      "extinctionYear": 2592,
       "allowedUnitTypes": [
         "BattleMech",
         "OmniMech",

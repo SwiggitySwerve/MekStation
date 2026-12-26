@@ -1,10 +1,4 @@
-import {
-  SKILL_CATALOG,
-  getSkillType,
-  getSkillsByCategory,
-  getAllSkillTypes,
-  SKILL_CATEGORIES,
-} from '@/constants/campaign/skillCatalog';
+import { SKILL_CATALOG } from '@/constants/campaign/skillCatalog';
 
 const EXPECTED_SKILLS_BY_CATEGORY = {
   combat: [
@@ -55,10 +49,7 @@ const EXPECTED_SKILLS_BY_CATEGORY = {
     'training',
     'scrounge',
   ],
-} as const satisfies Record<
-  (typeof SKILL_CATEGORIES)[number],
-  readonly string[]
->;
+} as const;
 
 const EXPECTED_CATEGORIES = Object.keys(EXPECTED_SKILLS_BY_CATEGORY) as Array<
   keyof typeof EXPECTED_SKILLS_BY_CATEGORY
@@ -147,149 +138,6 @@ describe('Skill Type Validation', () => {
     for (const [skillId, skillType] of Object.entries(SKILL_CATALOG)) {
       expect(skillType.id).toBe(skillId);
     }
-  });
-});
-
-describe('getSkillType() Function', () => {
-  it('should return correct skill type for gunnery', () => {
-    const skillType = getSkillType('gunnery');
-    expect(skillType).toBeDefined();
-    expect(skillType?.id).toBe('gunnery');
-    expect(skillType?.name).toBe('Gunnery');
-    expect(skillType?.linkedAttribute).toBe('REF');
-  });
-
-  it('should return correct skill type for piloting', () => {
-    const skillType = getSkillType('piloting');
-    expect(skillType).toBeDefined();
-    expect(skillType?.id).toBe('piloting');
-    expect(skillType?.name).toBe('Piloting');
-    expect(skillType?.linkedAttribute).toBe('DEX');
-  });
-
-  it('should return correct skill type for medicine', () => {
-    const skillType = getSkillType('medicine');
-    expect(skillType).toBeDefined();
-    expect(skillType?.id).toBe('medicine');
-    expect(skillType?.name).toBe('Medicine');
-    expect(skillType?.linkedAttribute).toBe('INT');
-  });
-
-  it('should return undefined for non-existent skill', () => {
-    const skillType = getSkillType('non-existent-skill');
-    expect(skillType).toBeUndefined();
-  });
-
-  it('should return undefined for empty string', () => {
-    const skillType = getSkillType('');
-    expect(skillType).toBeUndefined();
-  });
-});
-
-describe('getSkillsByCategory() Function', () => {
-  it.each(EXPECTED_CATEGORY_COUNTS)(
-    'should return expected %s skills',
-    (category, count) => {
-      const skills = getSkillsByCategory(category);
-      expect(skills).toHaveLength(count);
-    },
-  );
-
-  it('should return empty array for non-existent category', () => {
-    const skills = getSkillsByCategory('non-existent');
-    expect(skills).toEqual([]);
-  });
-
-  it('should return empty array for empty string', () => {
-    const skills = getSkillsByCategory('');
-    expect(skills).toEqual([]);
-  });
-
-  it('should return all combat skills with correct properties', () => {
-    const combatSkills = getSkillsByCategory('combat');
-    for (const skill of combatSkills) {
-      expect(skill.id).toBeDefined();
-      expect(skill.name).toBeDefined();
-      expect(skill.description).toBeDefined();
-      expect(skill.targetNumber).toBe(7);
-      expect(skill.costs).toHaveLength(11);
-    }
-  });
-});
-
-describe('getAllSkillTypes() Function', () => {
-  it('should return all 40 skill types', () => {
-    const allSkills = getAllSkillTypes();
-    expect(allSkills).toHaveLength(40);
-  });
-
-  it('should return array of ISkillType objects', () => {
-    const allSkills = getAllSkillTypes();
-    for (const skill of allSkills) {
-      expect(skill.id).toBeDefined();
-      expect(skill.name).toBeDefined();
-      expect(skill.description).toBeDefined();
-      expect(skill.targetNumber).toBeDefined();
-      expect(skill.costs).toBeDefined();
-      expect(skill.linkedAttribute).toBeDefined();
-    }
-  });
-
-  it('should include all categories', () => {
-    const allSkills = getAllSkillTypes();
-    const categories = new Set(
-      allSkills.map((skill) => EXPECTED_SKILL_CATEGORY_BY_ID.get(skill.id)),
-    );
-
-    expect(categories).not.toContain(undefined);
-    expect(categories).toEqual(new Set(SKILL_CATEGORIES));
-  });
-});
-
-describe('SKILL_CATEGORIES Constant', () => {
-  it('should export SKILL_CATEGORIES array', () => {
-    expect(SKILL_CATEGORIES).toBeDefined();
-    expect(Array.isArray(SKILL_CATEGORIES)).toBe(true);
-  });
-
-  it('should have 6 categories', () => {
-    expect(SKILL_CATEGORIES).toHaveLength(6);
-  });
-
-  it('should include all expected categories', () => {
-    expect(new Set(SKILL_CATEGORIES)).toEqual(new Set(EXPECTED_CATEGORIES));
-  });
-});
-
-describe('Specific Skill Definitions', () => {
-  it('should have correct gunnery definition', () => {
-    const gunnery = SKILL_CATALOG['gunnery'];
-    expect(gunnery.id).toBe('gunnery');
-    expect(gunnery.name).toBe('Gunnery');
-    expect(gunnery.description).toBe('Ranged weapon accuracy');
-    expect(gunnery.targetNumber).toBe(7);
-    expect(gunnery.costs).toEqual([0, 8, 8, 12, 16, 24, 32, 48, 64, 80, 120]);
-    expect(gunnery.linkedAttribute).toBe('REF');
-  });
-
-  it('should have correct small-arms definition', () => {
-    const smallArms = SKILL_CATALOG['small-arms'];
-    expect(smallArms.id).toBe('small-arms');
-    expect(smallArms.name).toBe('Small Arms');
-    expect(smallArms.description).toBe('Personal firearms');
-    expect(smallArms.targetNumber).toBe(7);
-    expect(smallArms.costs).toEqual([0, 4, 4, 8, 12, 16, 20, 28, 36, 44, 60]);
-    expect(smallArms.linkedAttribute).toBe('REF');
-  });
-
-  it('should have correct interest definition', () => {
-    const interest = SKILL_CATALOG['interest'];
-    expect(interest.id).toBe('interest');
-    expect(interest.name).toBe('Interest');
-    expect(interest.description).toBe('Hobby or academic knowledge');
-    expect(interest.targetNumber).toBe(7);
-    expect(interest.costs).toEqual([0, 2, 4, 6, 8, 10, 14, 18, 24, 32, 40]);
-    expect(interest.linkedAttribute).toBe('INT');
   });
 });
 

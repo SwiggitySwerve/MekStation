@@ -1,6 +1,5 @@
 /**
- * The one campaign event -> wire frame mapping (finding #12 delivery
- * unification).
+ * The one campaign event -> wire frame mapping.
  *
  * Every join arm used to build this frame for itself, which is how the
  * arms could drift apart. Shared so the host arm, the member arm, and

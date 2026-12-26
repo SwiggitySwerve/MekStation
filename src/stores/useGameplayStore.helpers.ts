@@ -10,12 +10,12 @@ import {
   IGameplayUIState,
   IUnitToken,
   IWeaponStatus,
-  GAME_PHASE_ORDER,
   GamePhase,
   GameSide,
   type IAttackIntentState,
 } from '@/types/gameplay';
 import { deriveValidWeaponTargetIds } from '@/utils/gameplay/combatTargetIds';
+import { isComputerPlayed } from '@/utils/gameplay/computerPlayed';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
@@ -30,6 +30,7 @@ import {
   shouldWaitForAnimations,
   waitForAnimationQueueDrain,
 } from './useGameplayStore.phaseAnimation';
+import { withWeaponsAboard } from './weaponStatus';
 export {
   handleActionLogic,
   type IGameplayActionPayload,
@@ -88,14 +89,22 @@ export function runAITurnLogic(
     if (interactiveSession.getState().sequencedTurns) {
       const current = interactiveSession.getSession();
       const winner = pendingInitiativeWinner(current);
+      const side = unitId && current.currentState.units[unitId]?.side;
       if (winner === GameSide.Opponent && !unitId)
         interactiveSession.advancePhase(opposingSide(winner));
       else if (
         unitId &&
         unitId === getActivePhaseUnitId(current) &&
-        current.currentState.units[unitId]?.side === GameSide.Opponent
+        side &&
+        (side === GameSide.Opponent || isComputerPlayed(current, unitId))
       )
-        interactiveSession.runAITurn(GameSide.Opponent, unitId);
+        interactiveSession.runAITurn(side, unitId);
+      else if (
+        !unitId &&
+        current.currentState.fogView?.activeSide === GameSide.Opponent
+      )
+        // The player cannot see which unit acts; the battle knows.
+        interactiveSession.runAITurn(GameSide.Opponent);
       else if (
         !unitId &&
         current.currentState.phase === GamePhase.End &&
@@ -164,26 +173,12 @@ export function advanceInteractivePhaseLogic(
     return;
   }
 
-  advanceKnownInteractivePhase(interactiveSession);
+  // Every phase advances through the interactive session, PhysicalAttack
+  // included: leaving it resolves the declared physical attacks, and without it
+  // the UI's Physical advance was a silent no-op.
+  interactiveSession.advancePhase();
   resetInteractiveSelection(interactiveSession, state, set);
 }
-
-function advanceKnownInteractivePhase(
-  interactiveSession: InteractiveSession,
-): void {
-  const advanceablePhases: ReadonlySet<GamePhase> =
-    ADVANCEABLE_INTERACTIVE_PHASES;
-  if (advanceablePhases.has(interactiveSession.getState().phase)) {
-    interactiveSession.advancePhase();
-  }
-}
-
-// Every phase advances through the interactive session, PhysicalAttack
-// included: leaving it resolves the declared physical attacks, and without it
-// the UI's Physical advance was a silent no-op.
-const ADVANCEABLE_INTERACTIVE_PHASES: ReadonlySet<GamePhase> = new Set(
-  GAME_PHASE_ORDER,
-);
 
 function resetInteractiveSelection(
   interactiveSession: InteractiveSession,
@@ -273,7 +268,11 @@ function deriveSelectableWeaponTargetIds(
     optionalRules: config?.optionalRules,
     environmentalConditions: config?.environmentalConditions,
     grid,
-    unitWeapons: storeState.unitWeapons,
+    unitWeapons: withWeaponsAboard(
+      storeState.unitWeapons,
+      currentState.units,
+      grid,
+    ),
   });
 }
 
@@ -298,7 +297,8 @@ export function handleInteractiveTokenClickLogic(
   if (
     state.sequencedTurns &&
     unit.side === GameSide.Player &&
-    unitId !== getActivePhaseUnitId(interactiveSession.getSession())
+    (unitId !== getActivePhaseUnitId(interactiveSession.getSession()) ||
+      isComputerPlayed(interactiveSession.getSession(), unitId))
   )
     return;
 

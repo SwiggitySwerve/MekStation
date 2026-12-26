@@ -14,9 +14,6 @@ export type GmSequencedAdvancePhasePlan =
   | { readonly kind: 'roll-initiative' }
   | { readonly kind: 'blocked'; readonly reason: string };
 
-export const GM_ROLL_INITIATIVE_PUBLIC_SUMMARY =
-  'GM preview requested to roll initiative. The phase stays at Initiative until the winning side chooses who acts first.';
-
 /** Returns undefined for legacy battles, whose previews keep the phase table. */
 export function planGmSequencedAdvancePhase(
   session: IGameSession | undefined,
@@ -27,7 +24,7 @@ export function planGmSequencedAdvancePhase(
   if (status !== GameStatus.Active) {
     return {
       kind: 'blocked',
-      reason: 'The game is not active, so the phase cannot advance.',
+      reason: 'This battle is not in play, so the phase cannot advance.',
     };
   }
   if (phase === GamePhase.Initiative && !initiativeWinner) {
@@ -37,15 +34,17 @@ export function planGmSequencedAdvancePhase(
   if (winner) {
     return {
       kind: 'blocked',
-      reason: `Initiative is waiting for the ${winner} side to choose who acts first. Advance Phase cannot make that choice.`,
+      reason: `The ${winner} side must first choose who acts first.`,
     };
   }
   if (!canAdvancePhase(session)) {
-    const unitId = getActivePhaseUnitId(session) ?? 'an eligible unit';
+    const unitId = getActivePhaseUnitId(session);
+    const name =
+      session.units.find(({ id }) => id === unitId)?.name ?? 'A unit';
     const action = phase === GamePhase.Movement ? 'move' : 'declare';
     return {
       kind: 'blocked',
-      reason: `Unit activations are pending: ${unitId} must ${action} or pass before the phase can advance.`,
+      reason: `${name} must ${action} or pass before the phase can advance.`,
     };
   }
   return { kind: 'advance', phase: nextPhase(phase, session) };

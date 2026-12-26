@@ -4,6 +4,8 @@ import type {
 } from '@/components/contacts/ContactFormModal';
 import type { IContact } from '@/types/vault';
 
+import { loadJson } from '@/utils/loadJson';
+
 interface ContactsResponse {
   contacts: IContact[];
 }
@@ -25,9 +27,10 @@ export function toEditingContact(contact: IContact): EditingContact {
 }
 
 export async function fetchContactsList(): Promise<IContact[]> {
-  const response = await fetch('/api/vault/contacts');
-  if (!response.ok) throw new Error('Failed to fetch contacts');
-  const data = (await response.json()) as ContactsResponse;
+  const data = await loadJson<ContactsResponse>(
+    'Your contacts could not be loaded',
+    '/api/vault/contacts',
+  );
   return data.contacts;
 }
 

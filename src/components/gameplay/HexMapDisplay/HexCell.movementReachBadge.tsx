@@ -20,12 +20,14 @@ import {
   movementOptionBlockedReasonsAttribute,
   movementOptionConversionMpCostsAttribute,
   movementOptionConversionStepCountsAttribute,
+  movementOptionCostsAttribute,
   movementOptionElevationCostsAttribute,
   movementOptionElevationDeltasAttribute,
   movementOptionHeatGeneratedAttribute,
   movementOptionInvalidDetailsAttribute,
   movementOptionInvalidReasonsAttribute,
   movementOptionTerrainCostsAttribute,
+  movementOptionTypesAttribute,
   movementOptionsForBadge,
 } from './HexCell.movementOptionSummaries';
 import {
@@ -103,17 +105,16 @@ function formatMovementReachBadgeTitle(
 }
 
 function movementOptionAttributes(
-  movementOptions: NonNullable<IMovementRangeHex['movementModeOptions']>,
+  movementInfo: IMovementRangeHex,
 ): Record<string, string | number | undefined> {
+  const movementOptions = movementInfo.movementModeOptions ?? [];
   if (movementOptions.length <= 1) return {};
   return {
     'data-movement-badge-option-count': movementOptions.length,
-    'data-movement-badge-option-types': movementOptions
-      .map((option) => option.movementType)
-      .join(','),
-    'data-movement-badge-option-costs': movementOptions
-      .map((option) => `${option.movementType}:${option.mpCost}`)
-      .join('|'),
+    'data-movement-badge-option-types':
+      movementOptionTypesAttribute(movementInfo),
+    'data-movement-badge-option-costs':
+      movementOptionCostsAttribute(movementInfo),
     'data-movement-badge-option-blocked-reasons':
       movementOptionBlockedReasonsAttribute(movementOptions),
     'data-movement-badge-option-invalid-reasons':
@@ -211,7 +212,7 @@ export function MovementReachBadge({
         'data-movement-badge-source-refs': source.sourceRefs,
         'data-movement-badge-rule-refs': source.ruleRefs,
         'data-movement-badge-projection-explanation': projectionExplanation,
-        ...movementOptionAttributes(movementOptions),
+        ...movementOptionAttributes(movementInfo),
       }}
       rect={{
         x: chip ? chip.rect.x : x - width / 2,

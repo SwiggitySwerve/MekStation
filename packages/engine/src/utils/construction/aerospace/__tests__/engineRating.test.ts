@@ -35,20 +35,12 @@ import {
 } from '@/types/unit/AerospaceInterfaces';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  aerospaceEngineRatingForDesign as storeRatingForDesign,
-  aerospaceEngineTypeForEngine as storeEngineTypeForEngine,
-  aerospaceSafeThrustForRating as storeSafeThrustForRating,
-  engineTypeForAerospaceEngine as storeEngineForAero,
-} from '@/unit-editor/aerospaceState';
 
 import {
   aerospaceEngineRatingForDesign,
-  aerospaceEngineTypeForEngine,
   aerospaceSafeThrustForRating,
   computeAerospaceEngineRating,
   computeAerospaceSafeThrustFromRating,
-  engineTypeForAerospaceEngine,
   normalizeAerospaceEngineRating,
 } from '../engineRating';
 import { aerospaceEngineTons } from '../engineTons';
@@ -164,13 +156,6 @@ function makeSmallCraftUnit(overrides: Partial<ISmallCraft> = {}): ISmallCraft {
 }
 
 describe('aerospace engine rating & thrust single owner (MegaMek 48fcb2f64)', () => {
-  it('re-exports the exact owner functions through aerospaceState facades', () => {
-    expect(storeRatingForDesign).toBe(aerospaceEngineRatingForDesign);
-    expect(storeSafeThrustForRating).toBe(aerospaceSafeThrustForRating);
-    expect(storeEngineTypeForEngine).toBe(aerospaceEngineTypeForEngine);
-    expect(storeEngineForAero).toBe(engineTypeForAerospaceEngine);
-  });
-
   it('agrees across owner, store, BLK import, and aerospaceEngineTons on standard & large ASF examples', () => {
     // Ahab AHB-443: 90t, safeThrust 5, Standard Fusion -> rating 270, 14.5t
     const ahabDesign = {

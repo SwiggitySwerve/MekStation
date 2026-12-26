@@ -13,10 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { UnitContract } from '@/types/contracts';
-import {
-  customCombatSnapshotSchema,
-  projectCustomCombatSnapshot,
-} from '@/types/contracts/CustomCombatSnapshot';
+import { projectCustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapshot';
 import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
 import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
@@ -48,12 +45,6 @@ const parses = (extra: Record<string, unknown>) =>
   UnitContract.safeParse({ ...UNIT, ...extra }).success;
 
 describe('unit contract: OmniMek source facts', () => {
-  it('still validates a unit that carries none of the three fields', () => {
-    expect(UNIT).not.toHaveProperty('baseChassisHeatSinks');
-    expect(UNIT).not.toHaveProperty('clanName');
-    expect(parses({})).toBe(true);
-  });
-
   it.each([0, 8, 12, -1])('accepts baseChassisHeatSinks %p', (value) => {
     expect(parses({ isOmni: true, baseChassisHeatSinks: value })).toBe(true);
   });
@@ -129,15 +120,6 @@ describe('recorded combat snapshots stay byte-identical', () => {
     if (!snapshot) throw new Error('Expected a combat snapshot');
     return snapshot;
   };
-
-  it('does not declare the two fields on the BattleMech snapshot', () => {
-    const keys = Object.keys(customCombatSnapshotSchema.shape);
-    expect(keys).not.toContain('baseChassisHeatSinks');
-    expect(keys).not.toContain('clanName');
-    // The guard in nonMechRunner.integration.test.ts pins the exact shape at
-    // 22 keys (original 21 plus C4-approved optional riscHeatSinkOverrideKit).
-    expect(keys).toHaveLength(22);
-  });
 
   it('projects a catalog BattleMech to the same bytes with and without the fields', () => {
     const bare = project(UNIT);

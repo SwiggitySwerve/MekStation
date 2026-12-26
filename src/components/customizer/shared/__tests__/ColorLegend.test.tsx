@@ -3,17 +3,22 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 import { ColorLegend } from '@/components/customizer/shared/ColorLegend';
+import { EquipmentCategory } from '@/types/equipment';
 
 describe('ColorLegend', () => {
   it('shows only the unit equipment categories plus fixed-system families and empty inline', () => {
     const view = render(
       <ColorLegend
-        equipmentNames={[
-          'Medium Laser',
-          'Medium Laser',
-          'Single Heat Sink',
-          'AC/20',
-          'AC/20 Ammo',
+        equipment={[
+          // A name alone does not tell what it is.
+          { category: EquipmentCategory.ENERGY_WEAPON, name: 'Plasma Rifle' },
+          { category: EquipmentCategory.ENERGY_WEAPON, name: 'Medium Laser' },
+          {
+            category: EquipmentCategory.MISC_EQUIPMENT,
+            name: 'Single Heat Sink',
+          },
+          { category: EquipmentCategory.BALLISTIC_WEAPON, name: 'AC/20' },
+          { category: EquipmentCategory.AMMUNITION, name: 'AC/20 Ammo' },
         ]}
       />,
     );
@@ -88,7 +93,13 @@ describe('ColorLegend', () => {
       'Cockpit / Life Support / Sensors',
       'Empty',
     ]);
-    view.rerender(<ColorLegend equipmentNames={['LRM 20']} />);
+    view.rerender(
+      <ColorLegend
+        equipment={[
+          { category: EquipmentCategory.MISSILE_WEAPON, name: 'LRM 20' },
+        ]}
+      />,
+    );
     expect(within(key).getByText('Missile')).toBeInTheDocument();
     expect(within(key).queryByText('Energy')).not.toBeInTheDocument();
   });
@@ -97,14 +108,6 @@ describe('ColorLegend', () => {
 
     expect(screen.getByText('Colour Key')).toBeInTheDocument();
     expect(screen.queryByText('System Components')).not.toBeInTheDocument();
-  });
-
-  it('should render expanded when defaultExpanded is true', () => {
-    render(<ColorLegend defaultExpanded={true} />);
-
-    expect(screen.getByText('System Components')).toBeInTheDocument();
-    expect(screen.getByText('Equipment Types')).toBeInTheDocument();
-    expect(screen.getByText('Tech Base')).toBeInTheDocument();
   });
 
   it('should expand when clicked', async () => {
@@ -117,19 +120,6 @@ describe('ColorLegend', () => {
     await user.click(button!);
 
     expect(screen.getByText('System Components')).toBeInTheDocument();
-  });
-
-  it('boxes the Colour Key disclosure like the toolbar buttons beside it', () => {
-    render(<ColorLegend equipmentNames={['LRM 20']} />);
-    const button = screen.getByRole('button', { name: 'Colour Key' });
-    expect(button).toHaveClass(
-      'rounded-lg',
-      'border',
-      'border-border-theme',
-      'bg-surface-raised',
-      'min-h-11',
-      'text-text-theme-primary',
-    );
   });
 
   it('should collapse when clicked again', async () => {

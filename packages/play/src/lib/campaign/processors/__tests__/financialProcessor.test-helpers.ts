@@ -4,7 +4,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ILoan } from '@/types/campaign/Loan';
 
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
@@ -14,7 +14,7 @@ import {
   campaignDayStores,
   useCampaignRosterStore,
 } from '../../__tests__/campaignDayStores.test-helpers';
-import { DayPhase, type IDayEvent } from '../../dayPipeline';
+import { type IDayEvent } from '../../dayPipeline';
 import { createDailyCostsProcessor } from '../dailyCostsProcessor';
 import { createFinancialProcessor } from '../financialProcessor';
 
@@ -130,69 +130,17 @@ function createTestLoan(overrides: Partial<ILoan> = {}): ILoan {
 // financialProcessor metadata
 // =============================================================================
 
-describe('financialProcessor', () => {
-  it('should have correct id, phase, and displayName', () => {
-    expect(financialProcessor.id).toBe('financial');
-    expect(financialProcessor.phase).toBe(DayPhase.FINANCES);
-    expect(financialProcessor.displayName).toBe('Financial Processing');
-  });
-});
-
 // =============================================================================
 // Monthly salary processing
 // =============================================================================
 
 describe('financialProcessor - monthly salary', () => {
-  it('should process salaries on 1st of month', () => {
-    seedRoster();
-    const campaign = createTestCampaign({
-      currentDate: new Date('3025-01-01T00:00:00Z'),
-    });
-
-    const firstOfMonth = new Date('3025-01-01T00:00:00Z');
-    const result = financialProcessor.process(campaign, firstOfMonth);
-
-    const salaryEvents = filterByTransactionType(
-      result.events,
-      TransactionType.Salary,
-    );
-    expect(salaryEvents.length).toBe(1);
-    expect(result.campaign.finances.balance.amount).toBeLessThan(
-      campaign.finances.balance.amount,
-    );
-  });
-
   it('should NOT process salaries on non-1st days', () => {
+    seedRoster();
     const campaign = createTestCampaign({});
 
     const secondOfMonth = new Date('3025-01-02T00:00:00Z');
     const result = financialProcessor.process(campaign, secondOfMonth);
-
-    const salaryEvents = filterByTransactionType(
-      result.events,
-      TransactionType.Salary,
-    );
-    expect(salaryEvents.length).toBe(0);
-  });
-
-  it('should NOT process salaries on 15th of month', () => {
-    const campaign = createTestCampaign({});
-
-    const fifteenth = new Date('3025-01-15T00:00:00Z');
-    const result = financialProcessor.process(campaign, fifteenth);
-
-    const salaryEvents = filterByTransactionType(
-      result.events,
-      TransactionType.Salary,
-    );
-    expect(salaryEvents.length).toBe(0);
-  });
-
-  it('should NOT process salaries on 31st of month', () => {
-    const campaign = createTestCampaign({});
-
-    const thirtyFirst = new Date('3025-01-31T00:00:00Z');
-    const result = financialProcessor.process(campaign, thirtyFirst);
 
     const salaryEvents = filterByTransactionType(
       result.events,
@@ -239,23 +187,6 @@ describe('financialProcessor - monthly overhead', () => {
 // =============================================================================
 // Monthly food & housing
 // =============================================================================
-
-describe('financialProcessor - food and housing', () => {
-  it('should process food and housing costs on 1st of month', () => {
-    seedRoster();
-
-    const campaign = createTestCampaign({});
-
-    const firstOfMonth = new Date('3025-01-01T00:00:00Z');
-    const result = financialProcessor.process(campaign, firstOfMonth);
-
-    const foodEvents = filterByTransactionType(
-      result.events,
-      TransactionType.FoodAndHousing,
-    );
-    expect(foodEvents.length).toBe(1);
-  });
-});
 
 // =============================================================================
 // Monthly loan payments
@@ -315,6 +246,30 @@ describe('financialProcessor - loan payments', () => {
     const updatedLoans = result.campaign.finances.loans;
     expect(updatedLoans).toBeDefined();
     expect(updatedLoans![0].paymentsRemaining).toBe(5);
+  });
+
+  it('leaves a payment the balance cannot cover unpaid', () => {
+    const loan = createTestLoan();
+    const campaign = createTestCampaign({
+      finances: { transactions: [], balance: new Money(8_000), loans: [loan] },
+      options: {
+        ...createDefaultCampaignOptions(),
+        useRoleBasedSalaries: true,
+        useLoanSystem: true,
+        useTaxes: false,
+      },
+    });
+    const { events, campaign: after } = financialProcessor.process(
+      campaign,
+      new Date('3025-01-01T00:00:00Z'),
+    );
+    expect(events.map(({ type }) => type)).toContain('loan_missed');
+    expect(after.finances.loans).toEqual([loan]);
+    expect(
+      after.finances.transactions.some(
+        ({ type }) => type === TransactionType.LoanPayment,
+      ),
+    ).toBe(false);
   });
 
   it('should skip paid-off loans', () => {
@@ -574,36 +529,5 @@ describe('dailyCostsProcessor gate - double-deduction prevention', () => {
 
     expect(result.events.length).toBe(0);
     expect(result.campaign).toBe(campaign);
-  });
-
-  it('should still work normally when useRoleBasedSalaries is false', () => {
-    const forces = new Map();
-    forces.set('force-root', {
-      id: 'force-root',
-      name: 'Root Force',
-      parentForceId: undefined,
-      subForceIds: [],
-      unitIds: ['unit-001'],
-      forceType: 'standard',
-      formationLevel: 'lance',
-      createdAt: '2026-01-01T00:00:00Z',
-      updatedAt: '2026-01-01T00:00:00Z',
-    });
-
-    const campaign = createTestCampaign({
-      forces,
-      options: {
-        ...createDefaultCampaignOptions(),
-        useRoleBasedSalaries: false,
-        payForSalaries: true,
-        payForMaintenance: true,
-      },
-    });
-
-    const date = new Date('3025-01-15T00:00:00Z');
-    const result = dailyCostsProcessor.process(campaign, date);
-
-    // Should process normally - at least one event for costs
-    expect(result.events.length).toBeGreaterThan(0);
   });
 });

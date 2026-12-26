@@ -11,6 +11,7 @@ import {
   PageLayout,
   LoadingCards,
   Button,
+  buttonClasses,
   EmptyState,
   Notice,
   SearchField,
@@ -18,6 +19,8 @@ import {
 import { AppIcon } from '@/components/ui/AppIcon';
 import { pressedTint } from '@/components/units/pressedTint';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
+import { draftFreeForAll } from '@/lib/multiplayer/client/matchDraft';
+import { useRunningBattles } from '@/pages-modules/gameplay/games/useUnfinishedBattles';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { EncounterStatus } from '@/types/encounter';
 import { getStatusLabel } from '@/utils/encounterStatus';
@@ -31,6 +34,9 @@ const GRID_COLUMNS = 'md:grid-cols-2 lg:grid-cols-3';
 export default function EncountersListPage(): React.ReactElement {
   const router = useRouter();
   const isLoading = useEncounterSelector((state) => state.isLoading);
+  const encounterCount = useEncounterSelector(
+    (state) => state.encounters.length,
+  );
   const error = useEncounterSelector((state) => state.error);
   const loadEncounters = useEncounterSelector((state) => state.loadEncounters);
   const seedSampleEncounters = useEncounterSelector(
@@ -53,6 +59,7 @@ export default function EncountersListPage(): React.ReactElement {
   );
 
   const filteredEncounters = getFilteredEncounters();
+  const battles = useRunningBattles(filteredEncounters);
   const [isInitialized, setIsInitialized] = useState(false);
   // Local "seeding in progress" so we can disable the button while the
   // POST round-trip resolves. Tracked here rather than the store because
@@ -87,6 +94,8 @@ export default function EncountersListPage(): React.ReactElement {
   }, [seedSampleEncounters]);
 
   const isReady = isInitialized && !isLoading;
+  // Nothing is known about the encounters then, so do not say "none yet".
+  const loadFailed = isReady && !!error && encounterCount === 0;
   // Truly-empty (no filter, no search) is the only state where seeding
   // makes sense. A filtered empty state still has encounters in the DB
   // and the user is just narrowing — adding 4 starter encounters there
@@ -99,14 +108,25 @@ export default function EncountersListPage(): React.ReactElement {
       subtitle="Configure and launch battle scenarios"
       maxWidth="wide"
       headerContent={
-        <Button
-          variant="primary"
-          onClick={handleCreateEncounter}
-          data-testid="create-encounter-btn"
-          leftIcon={<AppIcon name="add" size="inline" />}
-        >
-          New Encounter
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {/* An encounter has two sides; more of them are a match. */}
+          <Link
+            href="/multiplayer"
+            prefetch={false}
+            onClick={draftFreeForAll}
+            className={buttonClasses()}
+          >
+            New Free-for-All
+          </Link>
+          <Button
+            variant={loadFailed ? 'secondary' : 'primary'}
+            onClick={handleCreateEncounter}
+            data-testid="create-encounter-btn"
+            leftIcon={<AppIcon name="add" size="inline" />}
+          >
+            New Encounter
+          </Button>
+        </div>
       }
     >
       <div className="mb-2 flex flex-col gap-2 md:flex-row">
@@ -134,7 +154,7 @@ export default function EncountersListPage(): React.ReactElement {
             <Button
               key={status}
               aria-pressed={statusFilter === status}
-              className={pressedTint}
+              className={`${pressedTint} pointer-coarse:min-w-11`}
               onClick={() => setStatusFilter(status)}
               data-testid={`status-option-${status}`}
             >
@@ -144,19 +164,34 @@ export default function EncountersListPage(): React.ReactElement {
         </div>
       </div>
 
-      <Notice className="mb-4">{error}</Notice>
+      <Notice
+        className="mb-4"
+        action={
+          loadFailed && (
+            <Button variant="primary" onClick={() => void loadEncounters()}>
+              Try Again
+            </Button>
+          )
+        }
+      >
+        {error}
+      </Notice>
 
       {!isReady ? (
         <LoadingCards count={6} className={GRID_COLUMNS} />
       ) : (
         <>
-          <p className="text-text-theme-secondary mb-4 text-sm">
-            Showing {filteredEncounters.length} encounter
-            {filteredEncounters.length !== 1 ? 's' : ''}
-            {isFiltered && <span className="text-accent ml-1">(filtered)</span>}
-          </p>
+          {!loadFailed && (
+            <p className="text-text-theme-secondary mb-4 text-sm">
+              Showing {filteredEncounters.length} encounter
+              {filteredEncounters.length !== 1 ? 's' : ''}
+              {isFiltered && (
+                <span className="text-accent ml-1">(filtered)</span>
+              )}
+            </p>
+          )}
 
-          {filteredEncounters.length === 0 ? (
+          {loadFailed ? null : filteredEncounters.length === 0 ? (
             <EmptyState
               data-testid="encounters-empty-state"
               icon={<AppIcon name="encounter" size="feature" />}
@@ -190,17 +225,14 @@ export default function EncountersListPage(): React.ReactElement {
           ) : (
             <div className={`grid grid-cols-1 gap-4 pb-20 ${GRID_COLUMNS}`}>
               {filteredEncounters.map((encounter) => (
-                <Link
-                  prefetch={false}
+                <EncounterCard
                   key={encounter.id}
+                  encounter={encounter}
                   href={buildEncounterDetailHref(encounter.id, {})}
-                  onClick={() => selectEncounter(encounter.id)}
-                >
-                  <EncounterCard
-                    encounter={encounter}
-                    rawForceIds={getEncounterRawForceIds(encounter.id)}
-                  />
-                </Link>
+                  onOpen={() => selectEncounter(encounter.id)}
+                  battleHref={battles.get(encounter.id)?.href}
+                  rawForceIds={getEncounterRawForceIds(encounter.id)}
+                />
               ))}
             </div>
           )}

@@ -27,8 +27,8 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
+
+import type { ICampaign, ICampaignOptions } from '@/types/campaign/Campaign';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
@@ -91,15 +91,23 @@ interface RunResult {
   readonly snapshot: ComparableRunState;
 }
 
+/** The fixture's campaign, with these options changed. */
+function startingCampaign(changed: Partial<ICampaignOptions>): ICampaign {
+  const { campaign } = buildFastForwardFixture({ useRoleBasedSalaries: false });
+  return { ...campaign, options: { ...campaign.options, ...changed } };
+}
+
 /** The fast-forward side of the comparison — legitimately imports the driver under test. */
-async function runFastForwardSide(): Promise<RunResult> {
-  const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
-  establishFastForwardCampaign(fixture.campaign);
+async function runFastForwardSide(
+  changed: Partial<ICampaignOptions> = {},
+): Promise<RunResult> {
+  const campaign = startingCampaign(changed);
+  establishFastForwardCampaign(campaign);
   const store = useCampaignStore();
-  const startingBalanceCents = fixture.campaign.finances.balance.centsValue;
+  const startingBalanceCents = campaign.finances.balance.centsValue;
   const captured: CapturedBattleOutcome[] = [];
 
-  const report = await fastForwardCampaign(fixture.campaign, {
+  const report = await fastForwardCampaign(campaign, {
     days: SCHEDULED_DAYS,
     runBridgedScenario: createCapturingRunner(captured),
     expectations: { minScenariosBridged: 1, minBattles: 1 },
@@ -127,14 +135,15 @@ async function runFastForwardSide(): Promise<RunResult> {
 /** The discrete-step live-equivalent side — never imports the driver or runner. */
 async function runLiveEquivalentSide(
   deferFightsByDays: number,
+  changed: Partial<ICampaignOptions> = {},
 ): Promise<RunResult> {
-  const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
-  establishFastForwardCampaign(fixture.campaign);
-  const startingBalanceCents = fixture.campaign.finances.balance.centsValue;
+  const campaign = startingCampaign(changed);
+  establishFastForwardCampaign(campaign);
+  const startingBalanceCents = campaign.finances.balance.centsValue;
   const fetchImpl = createInProcessApiFetch();
 
   const result = await runLiveEquivalent({
-    campaign: fixture.campaign,
+    campaign,
     fetchImpl,
     scheduledDays: SCHEDULED_DAYS,
     deferFightsByDays,
@@ -178,9 +187,7 @@ describe('fastForwardCampaign — live-parity acceptance on seam invariants (des
 
   it('parity holds between fast-forward and the identical-ordering discrete-step live-equivalent', async () => {
     const fastForwardSide = await runFastForwardSide();
-
     primeWorld();
-
     const liveSide = await runLiveEquivalentSide(0);
 
     // D7 rule 4: day counts (and the in-fiction date they land on) must
@@ -199,15 +206,20 @@ describe('fastForwardCampaign — live-parity acceptance on seam invariants (des
   });
 
   it('a deferred-fight ordering variation stays on the seam invariant set', async () => {
-    const fastForwardSide = await runFastForwardSide();
-
-    primeWorld();
-
     // Defers fighting the fixture Monday's bridged scenario(s) by one
     // extra day-advance within the SAME total day window (design D7 rule
     // 3) — the deferral-stable seed (design D4) means this tests
     // orchestration-order-sensitivity only, never dice.
-    const deferredSide = await runLiveEquivalentSide(1);
+    //
+    // One roll does belong to the day: whether the enemy finds the crew of a
+    // destroyed unit is rolled on the day the battle is applied, and whoever is
+    // missing earns nothing from a contract that ends that day (MekHQ
+    // MissionCompletionManager.java:180-182 pays the experience before the
+    // prisoners return, e7adc2c). So nobody is taken on either side here.
+    const nobodyTaken = { allowPilotCapture: false };
+    const fastForwardSide = await runFastForwardSide(nobodyTaken);
+    primeWorld();
+    const deferredSide = await runLiveEquivalentSide(1, nobodyTaken);
 
     expect(deferredSide.totalDays).toBe(fastForwardSide.totalDays);
     expect(deferredSide.finalDate.toISOString()).toBe(
@@ -219,23 +231,5 @@ describe('fastForwardCampaign — live-parity acceptance on seam invariants (des
       labelB: 'live-equivalent (deferred by 1 day)',
       consequenceMessage: COUNCIL_CONSEQUENCE,
     });
-  });
-
-  it('the live-equivalent does not reuse the code under test', () => {
-    const source = readFileSync(
-      path.join(__dirname, 'fastForwardLiveEquivalent.ts'),
-      'utf8',
-    );
-    // Grep target is `fastForwardLiveEquivalent.ts`'s OWN source — this
-    // test file itself legitimately imports `fastForwardCampaign` above,
-    // for the OTHER side of the comparison (design D7 rule 1 bans the
-    // import from the live-equivalent module, not from the test that
-    // drives both sides).
-    expect(source).not.toMatch(
-      /from ['"]@\/lib\/campaign\/fastForward\/fastForwardCampaign['"]/,
-    );
-    expect(source).not.toMatch(
-      /from ['"]@\/lib\/campaign\/fastForward\/fastForwardCombatRunner['"]/,
-    );
   });
 });

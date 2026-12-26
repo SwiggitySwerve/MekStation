@@ -33,7 +33,6 @@ import { USABLE_UNIT_FAMILIES, type UnitFamily } from '@/types/unit/UnitIndex';
 export interface ISavedDesignOption {
   readonly id: string;
   readonly label: string;
-  readonly currentVersion: number;
 }
 
 export type Listing<T> =

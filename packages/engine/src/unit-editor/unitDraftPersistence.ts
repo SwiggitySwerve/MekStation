@@ -1,6 +1,6 @@
 import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { carriedQuirkFacts } from '@/utils/serialization/designQuirks';
+import { storedQuirkMounts } from '@/utils/serialization/carriedWeaponQuirks';
 
 /** Existing persisted projections, shared with save-state fingerprints. No field defaults are added here. */
 import type { AerospaceState } from './aerospaceState';
@@ -73,8 +73,7 @@ export function pickPersistedVehicleState(
     fuelType: state.fuelType,
     barRating: state.barRating,
     powerAmpWeight: state.powerAmpWeight,
-    equipment: state.equipment,
-    ...carriedQuirkFacts(state),
+    ...storedQuirkMounts(state),
     isModified: state.isModified,
     createdAt: state.createdAt,
     lastModifiedAt: state.lastModifiedAt,
@@ -85,6 +84,8 @@ export function pickPersistedInfantryState(
   state: InfantryState,
 ): Partial<InfantryState> {
   return {
+    quirks: state.quirks,
+    weaponQuirks: state.weaponQuirks,
     ...pickPersistedUnitIdentity(state),
     ...pickUnitTechBaseIdentity(state),
     techBase: state.techBase,
@@ -136,6 +137,8 @@ export function pickPersistedBattleArmorState(
   state: BattleArmorState,
 ): Partial<BattleArmorState> {
   return {
+    quirks: state.quirks,
+    weaponQuirks: state.weaponQuirks,
     ...pickPersistedUnitIdentity(state),
     ...pickUnitTechBaseIdentity(state),
     librarySource: state.librarySource,
@@ -178,6 +181,8 @@ export function pickPersistedProtoMechState(
   state: ProtoMechState,
 ): Partial<ProtoMechState> {
   return {
+    quirks: state.quirks,
+    weaponQuirks: state.weaponQuirks,
     ...pickPersistedUnitIdentity(state),
     ...pickUnitTechBaseIdentity(state),
     librarySource: state.librarySource,
@@ -212,10 +217,55 @@ export function pickPersistedProtoMechState(
   };
 }
 
-const AEROSPACE_PERSIST_KEYS =
-  'tonnage sourcePublication techBase unitType aerospaceSubType isFixedWingSupport structuralTechRating engineTechRating armorTechRating baseChassisFireConWeight omniPodHeatSinks vstol originalBuildYear designType motionType isOmni engineType aerospaceEngineType engineRating safeThrust fuelTons structuralIntegrity cockpitType heatSinks doubleHeatSinks armorType smallCraftArmorType smallCraftArmorTechBase armorTypeByArc usesBarArmor barMaterialRating barRating armorTonnage armorAllocation hasBombBay bombCapacity hasReinforcedCockpit hasEjectionSeat crew bays transporters lifeBoats escapePods equipment isModified createdAt lastModifiedAt'.split(
-    ' ',
-  ) as ReadonlyArray<keyof AerospaceState>;
+const AEROSPACE_PERSIST_KEYS = [
+  'tonnage',
+  'sourcePublication',
+  'techBase',
+  'unitType',
+  'aerospaceSubType',
+  'isFixedWingSupport',
+  'structuralTechRating',
+  'engineTechRating',
+  'armorTechRating',
+  'baseChassisFireConWeight',
+  'omniPodHeatSinks',
+  'vstol',
+  'originalBuildYear',
+  'designType',
+  'motionType',
+  'isOmni',
+  'engineType',
+  'aerospaceEngineType',
+  'engineRating',
+  'safeThrust',
+  'fuelTons',
+  'structuralIntegrity',
+  'cockpitType',
+  'heatSinks',
+  'doubleHeatSinks',
+  'armorType',
+  'smallCraftArmorType',
+  'smallCraftArmorTechBase',
+  'armorTypeByArc',
+  'usesBarArmor',
+  'barMaterialRating',
+  'barRating',
+  'armorTonnage',
+  'armorAllocation',
+  'hasBombBay',
+  'bombCapacity',
+  'hasReinforcedCockpit',
+  'hasEjectionSeat',
+  'crew',
+  'bays',
+  'transporters',
+  'lifeBoats',
+  'escapePods',
+  'equipment',
+  'isModified',
+  'createdAt',
+  'lastModifiedAt',
+] as const satisfies ReadonlyArray<keyof AerospaceState>;
 
 export function pickPersistedAerospaceState(
   state: AerospaceState,
@@ -224,7 +274,7 @@ export function pickPersistedAerospaceState(
     ...pickPersistedUnitIdentity(state),
     ...pickUnitTechBaseIdentity(state),
     ...pickStoreFields(state, AEROSPACE_PERSIST_KEYS),
-    ...carriedQuirkFacts(state),
+    ...storedQuirkMounts(state),
     ...(state.isFixedWingSupport === true && state.fuelPoints !== undefined
       ? { fuelPoints: state.fuelPoints }
       : {}),

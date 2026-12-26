@@ -7,7 +7,10 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 
-import type { CameraTarget } from './useMapInteraction.actions';
+import type {
+  CameraTarget,
+  MapCameraActions,
+} from './useMapInteraction.actions';
 import type { CameraPoint } from './useMapInteraction.camera';
 import type {
   ITouchEventLike,
@@ -23,14 +26,9 @@ import {
   touchAngleDegrees,
   touchDistance,
 } from './mapTouchGestures';
-import { clamp } from './useMapInteraction.camera';
-import { ZOOM_MAX, ZOOM_MIN } from './useMapInteraction.constants';
 import { usePointerHandlers } from './useMapInteraction.pointer';
 
-type ZoomedCamera = (
-  nextZoom: number,
-  cursorPoint?: { x: number; y: number },
-) => { readonly pan: CameraPoint; readonly zoom: number };
+type ZoomedCamera = MapCameraActions['zoomedCamera'];
 
 export interface MapInteractionHandlers {
   readonly handleWheel: (e: IWheelEventLike) => void;
@@ -57,17 +55,17 @@ export function useMapInteractionHandlers({
   layerInteractionRef,
   dragRefs,
   clampPan,
+  pointerInPanUnits,
   zoomedCamera,
   moveLiveCamera,
-  zoomLimit = ZOOM_MAX,
 }: {
-  readonly zoomLimit?: number;
   readonly preview: MapGesturePreview;
   readonly panRef: MutableRefObject<CameraPoint>;
   readonly zoomRef: MutableRefObject<number>;
   readonly layerInteractionRef: MutableRefObject<IMapLayerInteractionState>;
   readonly dragRefs: MapDragRefs;
   readonly clampPan: (next: CameraPoint, currentZoom: number) => CameraPoint;
+  readonly pointerInPanUnits: MapCameraActions['pointerInPanUnits'];
   readonly zoomedCamera: ZoomedCamera;
   readonly moveLiveCamera: (next: CameraTarget) => void;
 }): MapInteractionHandlers {
@@ -92,11 +90,11 @@ export function useMapInteractionHandlers({
     isPanningRef: dragRefs.isPanningRef,
     panStartRef: dragRefs.panStartRef,
     clampPan,
+    pointerInPanUnits,
   });
   const handleKeyDown = useKeyboardHandler(layerInteractionRef);
   const { handleTouchStart, handleTouchMove, handleTouchEnd } =
     useTouchHandlers({
-      zoomLimit,
       preview,
       panRef,
       zoomRef,
@@ -105,6 +103,9 @@ export function useMapInteractionHandlers({
       panStartRef: dragRefs.panStartRef,
       touchStartRef: dragRefs.touchStartRef,
       clampPan,
+      pointerInPanUnits,
+      zoomedCamera,
+      moveLiveCamera,
     });
 
   // The parent publishes these controls to the layout. Preserve object
@@ -178,6 +179,8 @@ function useKeyboardHandler(
     (e: ReactKeyboardEvent) => {
       const layers = layerInteractionRef.current;
       if (!supportsCameraRotation(layers.projectionMode)) return;
+      // Ctrl, Meta and Alt chords belong to the browser.
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       if (e.key === 'q' || e.key === 'Q') {
         e.preventDefault();
@@ -194,7 +197,6 @@ function useKeyboardHandler(
 }
 
 function useTouchHandlers({
-  zoomLimit,
   preview,
   panRef,
   zoomRef,
@@ -203,8 +205,10 @@ function useTouchHandlers({
   panStartRef,
   touchStartRef,
   clampPan,
+  pointerInPanUnits,
+  zoomedCamera,
+  moveLiveCamera,
 }: {
-  readonly zoomLimit: number;
   readonly preview: MapGesturePreview;
   readonly panRef: MutableRefObject<CameraPoint>;
   readonly zoomRef: MutableRefObject<number>;
@@ -213,6 +217,9 @@ function useTouchHandlers({
   readonly panStartRef: MutableRefObject<CameraPoint>;
   readonly touchStartRef: MapDragRefs['touchStartRef'];
   readonly clampPan: (next: CameraPoint, currentZoom: number) => CameraPoint;
+  readonly pointerInPanUnits: MapCameraActions['pointerInPanUnits'];
+  readonly zoomedCamera: ZoomedCamera;
+  readonly moveLiveCamera: (next: CameraTarget) => void;
 }): Pick<
   MapInteractionHandlers,
   'handleTouchStart' | 'handleTouchMove' | 'handleTouchEnd'
@@ -231,9 +238,10 @@ function useTouchHandlers({
         isPanningRef.current = false;
       } else if (e.touches.length === 1) {
         isPanningRef.current = true;
+        const at = pointerInPanUnits(e.touches[0]);
         panStartRef.current = {
-          x: e.touches[0].clientX - panRef.current.x,
-          y: e.touches[0].clientY - panRef.current.y,
+          x: at.x - panRef.current.x,
+          y: at.y - panRef.current.y,
         };
         touchStartRef.current = null;
       }
@@ -243,6 +251,7 @@ function useTouchHandlers({
       layerInteractionRef,
       panRef,
       panStartRef,
+      pointerInPanUnits,
       touchStartRef,
       zoomRef,
     ],
@@ -256,7 +265,15 @@ function useTouchHandlers({
       if (e.touches.length === 2 && touchStart) {
         const dist = touchDistance(e.touches[0], e.touches[1]);
         const scale = dist / touchStart.dist;
-        zoomRef.current = clamp(touchStart.zoom * scale, ZOOM_MIN, zoomLimit);
+        const rect = preview.viewportRect();
+        // Zoom about the middle of the fingers, as the wheel does its cursor.
+        const middle = rect
+          ? {
+              x: (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left,
+              y: (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top,
+            }
+          : undefined;
+        moveLiveCamera(zoomedCamera(touchStart.zoom * scale, middle));
         preview.show();
 
         const layers = layerInteractionRef.current;
@@ -270,9 +287,10 @@ function useTouchHandlers({
           );
         }
       } else if (e.touches.length === 1 && isPanningRef.current) {
+        const at = pointerInPanUnits(e.touches[0]);
         const next = {
-          x: e.touches[0].clientX - panStartRef.current.x,
-          y: e.touches[0].clientY - panStartRef.current.y,
+          x: at.x - panStartRef.current.x,
+          y: at.y - panStartRef.current.y,
         };
         panRef.current = clampPan(next, zoomRef.current);
         preview.show();
@@ -282,12 +300,14 @@ function useTouchHandlers({
       clampPan,
       isPanningRef,
       layerInteractionRef,
+      moveLiveCamera,
       panRef,
       panStartRef,
+      pointerInPanUnits,
       preview,
-      zoomLimit,
       touchStartRef,
       zoomRef,
+      zoomedCamera,
     ],
   );
 

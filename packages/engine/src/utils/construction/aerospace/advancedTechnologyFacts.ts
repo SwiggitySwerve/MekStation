@@ -45,7 +45,6 @@ export interface ISystemTechComponentFact {
   readonly minRulesLevelIS: SimpleRulesOrdinal;
   readonly minRulesLevelClan: SimpleRulesOrdinal;
   readonly minRulesLevelAny: SimpleRulesOrdinal;
-  readonly staticTechLevel: SimpleRulesOrdinal;
 }
 
 interface ISystemProgressionSpec {
@@ -80,36 +79,6 @@ function minRulesLevelForSide(
   return 4;
 }
 
-/**
- * Derive `ITechnology.findMinimumRulesLevel()` (`ITechnology.java:204-216`)
- * across both sides (universe-wide, used on mixed-tech units).
- */
-function minRulesLevelAnySide(
-  isSide: JavaSideProgression | undefined,
-  clanSide: JavaSideProgression | undefined,
-  staticTechLevel: SimpleRulesOrdinal,
-): SimpleRulesOrdinal {
-  const hasCommon =
-    (isSide?.common !== undefined && isSide.common.year > 0) ||
-    (clanSide?.common !== undefined && clanSide.common.year > 0);
-  if (hasCommon) {
-    return staticTechLevel === 0 ? 0 : 1;
-  }
-  const hasProd =
-    (isSide?.production !== undefined && isSide.production.year > 0) ||
-    (clanSide?.production !== undefined && clanSide.production.year > 0);
-  if (hasProd) {
-    return 2;
-  }
-  const hasProto =
-    (isSide?.prototype !== undefined && isSide.prototype.year > 0) ||
-    (clanSide?.prototype !== undefined && clanSide.prototype.year > 0);
-  if (hasProto) {
-    return 3;
-  }
-  return 4;
-}
-
 function buildSystemFact(
   spec: ISystemProgressionSpec,
 ): ISystemTechComponentFact {
@@ -118,19 +87,22 @@ function buildSystemFact(
   const introClan =
     resolveTechProgressionIntroDate({ clan: spec.clan }, true, false) ??
     DATE_NONE;
+  const minRulesLevelIS = minRulesLevelForSide(spec.is, spec.staticTechLevel);
+  const minRulesLevelClan = minRulesLevelForSide(
+    spec.clan,
+    spec.staticTechLevel,
+  );
   return {
     name: spec.name,
     techBase: spec.techBase,
     introIS,
     introClan,
-    minRulesLevelIS: minRulesLevelForSide(spec.is, spec.staticTechLevel),
-    minRulesLevelClan: minRulesLevelForSide(spec.clan, spec.staticTechLevel),
-    minRulesLevelAny: minRulesLevelAnySide(
-      spec.is,
-      spec.clan,
-      spec.staticTechLevel,
-    ),
-    staticTechLevel: spec.staticTechLevel,
+    minRulesLevelIS,
+    minRulesLevelClan,
+    // ITechnology.findMinimumRulesLevel() (ITechnology.java:204-216), used on
+    // mixed-tech units: the lower level of the two sides.
+    minRulesLevelAny:
+      minRulesLevelIS < minRulesLevelClan ? minRulesLevelIS : minRulesLevelClan,
   };
 }
 
@@ -253,9 +225,7 @@ export function resolveLargeAerospaceChassisFact(params: {
   }
 }
 
-// ---------------------------------------------------------------------------
 // Pinned System TechAdvancement specs (MegaMek 48fcb2f64)
-// ---------------------------------------------------------------------------
 
 /** `Engine.STANDARD_FUSION_TA` (`Engine.java:808-813`) for placeholder `new Engine(400, 0, 0)`. */
 export const TA_PLACEHOLDER_ENGINE = buildSystemFact({
@@ -342,8 +312,6 @@ const TA_INDUSTRIAL_STRUCTURE_COLLISION = buildSystemFact({
 
 export interface IResolvedLargeAerospaceArmorFact {
   readonly armorCode: number;
-  readonly rawArmorClan: boolean;
-  readonly normalizedArmorClan: boolean;
   readonly compositeFact: ISystemTechComponentFact;
   /**
    * Result of `EquipmentType.get(EquipmentType.getArmorTypeName(code, clan))`
@@ -435,8 +403,6 @@ export function resolveLargeAerospaceArmorFact(params: {
     ok: true,
     armor: {
       armorCode,
-      rawArmorClan: params.rawArmorClan,
-      normalizedArmorClan,
       compositeFact,
       ...(stage2Fact ? { stage2Fact } : {}),
       stage2ArmorTypeName,

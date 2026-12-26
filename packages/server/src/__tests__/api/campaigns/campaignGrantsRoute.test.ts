@@ -25,6 +25,7 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IPlayerTokenScope } from '@/types/multiplayer/Player';
 import type { IVaultIdentity } from '@/types/vault';
 
+import { SQLiteCampaignGrantStore } from '@/lib/campaign/grants/SQLiteCampaignGrantStore';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
@@ -39,7 +40,8 @@ import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
 const CAMPAIGN_ID = 'campaign-grants-route';
 const PUBLIC_KEY = 'dGVzdC1wdWJsaWMta2V5LWJhc2U2NA==';
-const EXPIRES_AT = '2026-12-31T00:00:00.000Z';
+// Read against the real clock, so a fixed date would one day be in the past.
+const EXPIRES_AT = new Date(Date.now() + 86_400_000).toISOString();
 const SCOPED_CAMPAIGN_ID = 'campaign-grants-scoped';
 const SCOPED_MATCH_ID = 'match-grants-scoped';
 /** Earlier than the default seat time, so ordering cannot do the refusing. */
@@ -220,13 +222,13 @@ describe('campaign grants route', () => {
     expect(replica.status).toBe(403);
     expect(absent.status).toBe(404);
     expect(malformed.status).toBe(400);
-    expect(
-      new Set([replica.status, absent.status, malformed.status]).size,
-    ).toBe(3);
 
     // The refused issue wrote nothing.
-    const listed = await call('GET', { id: CAMPAIGN_ID }, undefined, gm.wire);
-    expect(listed.status).toBe(403);
+    expect(
+      new SQLiteCampaignGrantStore(getSQLiteService().getDatabase()).listGrants(
+        CAMPAIGN_ID,
+      ),
+    ).toEqual([]);
   });
 
   it('refuses a revoke that names another campaign, without withdrawing it', async () => {

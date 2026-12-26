@@ -17,19 +17,10 @@
  * `scn-<contractId>-<dateKey>-<forceId>`), so folding it into the seed
  * makes the seed a property of the scenario FIXED AT GENERATION — never
  * of the day the battle is elected to be fought. This is load-bearing
- * for the live-parity acceptance's deferred-fight ordering variation
- * (design D7 rule 3): a scenario fought one day later than the
+ * for the live-parity acceptance's deferred-fight ordering variation:
+ * a scenario fought one day later than the
  * fast-forward run resolves with the IDENTICAL seed, so any divergence
  * is orchestration-order-sensitivity, not dice.
- *
- * Task 3.1 preflight (verified during authoring): `SeededRandom`
- * (`packages/engine/src/simulation/core/SeededRandom.ts`) is a pure Mulberry32
- * implementation — its `next()`/`nextInt()`/`nextRange()` methods derive
- * exclusively from `this.state`, seeded once in the constructor from the
- * caller-supplied `seed` (coerced via `>>> 0`). There is no internal
- * `Math.random` fallback anywhere in the file, so a seed threaded through
- * this helper into `new GameEngine({ seed })` fully determines every
- * engine-side roll.
  *
  * @module lib/campaign/fastForward/deriveBattleSeed
  */

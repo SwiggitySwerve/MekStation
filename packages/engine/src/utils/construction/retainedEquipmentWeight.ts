@@ -1,8 +1,10 @@
 import type { ISourceOnlyCriticalSlot } from '@/services/units/unitLoaderService/criticalSlotRecognitionTypes';
 import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/types';
+import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import type { EngineType } from '@/types/construction/EngineType';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
 import { parseCriticalSlotToken } from '@/services/units/unitLoaderService/equipmentResolution';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
@@ -10,6 +12,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import { calculateEnhancementWeight } from '@/utils/equipment/enhancementEquipmentUtils';
 import { JUMP_JET_EQUIPMENT_IDS } from '@/utils/equipment/equipmentConstants';
 
+import { placedJetWeight } from './frankenMek';
 import { getPartialWingJumpWeightClassBonus } from './mechMovement';
 import { calculateJumpJetWeight, JumpJetType } from './movementCalculations';
 import {
@@ -29,6 +32,7 @@ export interface RetainedEquipmentWeightInput {
   readonly equipment: readonly IMountedEquipmentInstance[];
   readonly originalEquipment?: readonly IMountedEquipmentInstance[];
   readonly criticalSlots: IRawSerializedUnit['criticalSlots'];
+  readonly frankenStructure?: ISerializedStructure;
   readonly sourceMovement?: IRawSerializedUnit['movement'];
 }
 
@@ -37,8 +41,9 @@ export interface RetainedEquipmentWeightInput {
 // separate single-slot installation (MiscType.java:496-503,867-890, 48fcb2f64).
 function movementSystems(slots: readonly ISourceOnlyCriticalSlot[]) {
   const names = new Set<string>();
-  let umu = 0,
-    improved = 0,
+  const umu: MechLocation[] = [];
+  let improved = 0,
+    prototype = 0,
     standard = 0,
     booster = 0;
   for (const cell of slots) {
@@ -46,8 +51,9 @@ function movementSystems(slots: readonly ISourceOnlyCriticalSlot[]) {
     const { lookupToken, parameters } = parseCriticalSlotToken(cell.text);
     const name = lookupToken.toLowerCase();
     names.add(name);
-    if (name === 'umu') umu++;
+    if (name === 'umu') umu.push(cell.location);
     if (name === 'improved jump jet') improved++;
+    if (name === 'isprototypeimprovedjumpjet') prototype++;
     if (name === 'jump jet') standard++;
     if (
       name.startsWith('mechanicaljumpbooster:size:') &&
@@ -56,7 +62,7 @@ function movementSystems(slots: readonly ISourceOnlyCriticalSlot[]) {
     )
       booster = parameters.size.value;
   }
-  return { names, umu, improved, standard, booster };
+  return { names, umu, improved, prototype, standard, booster };
 }
 
 type MovementSystems = ReturnType<typeof movementSystems>;
@@ -70,7 +76,12 @@ function retainedMovementWeight(
   const { tonnage, engineWeight, equipment } = input;
   const { names, umu, booster } = systems;
   const placed = new Set(equipment.map((item) => item.equipmentId));
-  let weight = calculateJumpJetWeight(tonnage, umu, JumpJetType.STANDARD);
+  let weight = placedJetWeight(
+    tonnage,
+    input.frankenStructure,
+    umu,
+    JumpJetType.STANDARD,
+  );
   if (booster)
     weight += calculateJumpJetWeight(tonnage, booster, JumpJetType.MECHANICAL);
   if (
@@ -123,18 +134,6 @@ export function getRetainedEquipmentWeightBreakdown(
   readonly terms: RetainedEquipmentWeightBreakdown;
   readonly jets: { readonly count: number; readonly type: JumpJetType };
 } {
-  if (!input.sourceOnlySlots.length) {
-    const terms = getRetainedSystemWeightBreakdown(input);
-    return {
-      retainedEquipmentWeight:
-        terms.miscEquipment +
-        terms.ammo +
-        terms.powerAmplifiers +
-        terms.armoredComponents,
-      terms,
-      jets: { count: jumpMP, type: jumpJetType },
-    };
-  }
   const occupied = representedCriticalSlots(input.equipment);
   const retained = {
     ...input,
@@ -162,20 +161,30 @@ export function getRetainedEquipmentWeightBreakdown(
   };
 }
 
-export function getRetainedEquipmentWeight(
-  input: RetainedEquipmentWeightInput,
-  jumpMP: number,
-  jumpJetType: JumpJetType,
-): {
-  readonly retainedEquipmentWeight: number;
-  readonly jets: { readonly count: number; readonly type: JumpJetType };
-} {
-  const { retainedEquipmentWeight, jets } = getRetainedEquipmentWeightBreakdown(
-    input,
-    jumpMP,
-    jumpJetType,
+/** The location of each placed jump jet: mounted jets, then source-only cells
+ * (an improved jet fills two cells). */
+export function installedJumpJetLocations(
+  equipment: readonly IMountedEquipmentInstance[],
+  sourceOnlySlots: readonly ISourceOnlyCriticalSlot[] = [],
+): MechLocation[] {
+  const mounted = equipment.flatMap((item) =>
+    item.location && JUMP_JET_EQUIPMENT_IDS.includes(item.equipmentId)
+      ? [item.location]
+      : [],
   );
-  return { retainedEquipmentWeight, jets };
+  const occupied = representedCriticalSlots(equipment);
+  const improvedCells = new Map<MechLocation, number>();
+  const source = sourceOnlySlots.flatMap((cell) => {
+    if (occupied.get(cell.location)?.has(cell.slot)) return [];
+    const name = parseCriticalSlotToken(cell.text).lookupToken.toLowerCase();
+    if (name === 'jump jet' || name === 'isprototypeimprovedjumpjet')
+      return [cell.location];
+    if (name !== 'improved jump jet') return [];
+    const cells = (improvedCells.get(cell.location) ?? 0) + 1;
+    improvedCells.set(cell.location, cells);
+    return cells % 2 === 0 ? [cell.location] : [];
+  });
+  return [...mounted, ...source];
 }
 
 /** Only intact, unchanged source layouts can refine a movement summary.
@@ -197,11 +206,12 @@ function installedJumpJets(
     )
   )
     return selected;
-  const { names, standard, improved, umu } = systems;
-  if (!standard && !improved && umu === jumpMP)
+  const { names, standard, improved, prototype, umu } = systems;
+  const kinds = [standard, improved, prototype].filter(Boolean).length;
+  if (kinds === 0 && umu.length === jumpMP)
     return { count: 0, type: jumpJetType };
-  if (improved % 2 !== 0 || (improved && standard)) return selected;
-  const count = improved / 2 + standard;
+  if (improved % 2 !== 0 || kinds > 1) return selected;
+  const count = improved / 2 + prototype + standard;
   const wing = names.has('clpartialwing') || names.has('ispartialwing');
   if (
     count > 0 &&
@@ -211,7 +221,11 @@ function installedJumpJets(
   ) {
     return {
       count,
-      type: improved ? JumpJetType.IMPROVED : JumpJetType.STANDARD,
+      type: improved
+        ? JumpJetType.IMPROVED
+        : prototype
+          ? JumpJetType.PROTOTYPE_IMPROVED
+          : JumpJetType.STANDARD,
     };
   }
   return selected;

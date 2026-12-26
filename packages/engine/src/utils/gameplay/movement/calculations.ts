@@ -2,12 +2,14 @@
  * Movement Point Calculations
  */
 
-import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type {
+  IHexCoordinate,
+  IHexGrid,
+  MovementTravelMode,
+} from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
-
-import type { UnitMovementType } from './types';
 
 import { getHex } from '../hexGrid';
 import { hexLine } from '../hexMath';
@@ -29,6 +31,7 @@ import {
   isPavementRoadBonusEligibleMode,
   waterMovementCostModifier,
 } from './terrainRules';
+import { groundEntryBlockedReason } from './vehicleTerrain';
 
 const PAVEMENT_ROAD_BONUS_MP = 1;
 
@@ -49,7 +52,7 @@ const movementElevationStepCostResult: IMutableMovementElevationStepCost = {
 };
 
 const movementTerrainEntryInput = {
-  movementType: 'walk' as UnitMovementType,
+  movementType: 'walk' as MovementTravelMode,
   terrain: movementTerrainSummary,
   elevation: 0,
   context: {} as IMovementCostContext,
@@ -57,12 +60,12 @@ const movementTerrainEntryInput = {
 
 const terrainFeatureMovementCostInput = {
   terrainFeatures: movementTerrainSummary.terrainFeatures,
-  movementType: 'walk' as UnitMovementType,
+  movementType: 'walk' as MovementTravelMode,
   context: {} as IMovementCostContext,
 };
 
 const waterTerrainBlockedInput = {
-  movementType: 'walk' as UnitMovementType,
+  movementType: 'walk' as MovementTravelMode,
   terrain: movementTerrainSummary,
   context: {} as IMovementCostContext,
 };
@@ -96,13 +99,14 @@ interface IMovementStepCostBreakdown {
 }
 
 export function getPavementRoadBonusMP(
-  movementMode: UnitMovementType,
+  movementMode: MovementTravelMode,
   context: Pick<
     IMovementCostContext,
-    'optionalRules' | 'pavementRoadBonusProfile'
+    'optionalRules' | 'pavementRoadBonusProfile' | 'vehicleTerrain'
   > = {},
 ): number {
-  return isPavementRoadBonusEligibleMode(movementMode, context)
+  return !context.vehicleTerrain?.roadBonusLost &&
+    isPavementRoadBonusEligibleMode(movementMode, context)
     ? PAVEMENT_ROAD_BONUS_MP
     : 0;
 }
@@ -114,7 +118,7 @@ export function getPavementRoadBonusMP(
 export function getHexMovementCost(
   grid: IHexGrid,
   coord: IHexCoordinate,
-  movementType: UnitMovementType = 'walk',
+  movementType: MovementTravelMode = 'walk',
   fromCoord?: IHexCoordinate,
   context: IMovementCostContext = {},
 ): number {
@@ -130,7 +134,7 @@ export function getHexMovementCost(
 export function getMovementStepCostBreakdown(
   grid: IHexGrid,
   coord: IHexCoordinate,
-  movementType: UnitMovementType = 'walk',
+  movementType: MovementTravelMode = 'walk',
   fromCoord?: IHexCoordinate,
   context: IMovementCostContext = {},
 ): IMovementStepCostBreakdown {
@@ -186,17 +190,19 @@ export function getMovementStepCostBreakdown(
 
   waterTerrainBlockedInput.movementType = movementType;
   waterTerrainBlockedInput.context = context;
-  const waterBlockedReason = waterTerrainBlockedReason(
-    waterTerrainBlockedInput,
-  );
-  if (waterBlockedReason) {
+  // Refused here, with the terrain priced: a slide counts that price in hexes
+  // no vehicle may drive into (processSkid :4778).
+  const terrainBlockedReason =
+    waterTerrainBlockedReason(waterTerrainBlockedInput) ??
+    groundEntryBlockedReason(waterTerrainBlockedInput);
+  if (terrainBlockedReason) {
     return {
       mpCost: Infinity,
       baseCost,
       terrainCost,
       elevationCost: 0,
       elevationDelta: 0,
-      blockedReason: waterBlockedReason,
+      blockedReason: terrainBlockedReason,
     };
   }
 
@@ -337,7 +343,7 @@ interface IPathMovementCostOptions {
 export function calculatePathMovementCost(
   grid: IHexGrid,
   path: readonly IHexCoordinate[],
-  movementType: UnitMovementType = 'walk',
+  movementType: MovementTravelMode = 'walk',
   context: IMovementCostContext = {},
   { startsMove = true }: IPathMovementCostOptions = {},
 ): number {

@@ -4,6 +4,7 @@ import type { IReplayEventLine } from '@/components/gameplay/battleLog/replayEve
 import type { ReplayHexMapState } from '@/hooks/replay';
 import type { IGameEvent } from '@/types/gameplay';
 
+import { BattleSidesProvider } from '@/components/gameplay/battleSidesContext';
 import { DamagePlayheadContext } from '@/components/gameplay/DamageFloater';
 import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
@@ -16,6 +17,8 @@ import type { ReplayProjection } from './GameReplayPage.types';
 import { ReplayEventText } from './ReplayEventList';
 
 interface ReplayVisualizationProps {
+  /** The animation queue of this map; two maps on one page need two. */
+  readonly mapId?: string;
   readonly overlay?: React.ReactNode;
   readonly hexMapState: ReplayHexMapState;
   readonly replay: ReplayProjection;
@@ -24,12 +27,15 @@ interface ReplayVisualizationProps {
 }
 
 export function ReplayVisualization({
+  mapId = 'replay',
   overlay,
   hexMapState,
   replay,
   currentLine,
   events,
 }: ReplayVisualizationProps): React.ReactElement {
+  // Effects share the tokens' cursor: the whole log would mount every later
+  // attack at once.
   const visibleEvents = useMemo(
     () => selectReplayEventsUpToSequence(events, replay.currentSequence),
     [events, replay.currentSequence],
@@ -42,7 +48,7 @@ export function ReplayVisualization({
           <AppIcon name="play" size="feature" className="text-accent" />
         </div>
         <h2 className="text-text-theme-primary mb-3 text-xl font-bold">
-          No replay loaded
+          No Replay Loaded
         </h2>
         <p className="text-text-theme-secondary text-sm">
           Open a <code>.jsonl</code> event log in replay details to inspect the
@@ -58,25 +64,29 @@ export function ReplayVisualization({
     const positions = viewerKnownTokenHexes(hexMapState.tokens);
     const frameKey = JSON.stringify([hexMapState.mapRadius, positions]);
     return (
-      <DamagePlayheadContext.Provider value={visibleEvents.at(-1)?.id ?? ''}>
-        <HexMapDisplay
-          mapId="replay"
-          projectionMode="tabletop"
-          defaultFrameKey={frameKey}
-          overlayChildren={overlay}
-          edgeControls="camera"
-          className={
-            overlay
-              ? 'h-full w-full [--map-controls-top:3rem]'
-              : 'h-full w-full'
-          }
-          radius={hexMapState.mapRadius > 0 ? hexMapState.mapRadius : 9}
-          tokens={hexMapState.tokens}
-          hexTerrain={hexMapState.hexTerrain}
-          selectedHex={null}
-          events={visibleEvents}
-        />
-      </DamagePlayheadContext.Provider>
+      <BattleSidesProvider units={hexMapState.tokens}>
+        <DamagePlayheadContext.Provider value={visibleEvents.at(-1)?.id ?? ''}>
+          <HexMapDisplay
+            mapId={mapId}
+            projectionMode="tabletop"
+            defaultFrameKey={frameKey}
+            overlayChildren={overlay}
+            edgeControls="camera"
+            className={
+              overlay
+                ? 'h-full w-full [--map-controls-top:3rem]'
+                : 'h-full w-full'
+            }
+            radius={hexMapState.mapRadius > 0 ? hexMapState.mapRadius : 9}
+            tokens={hexMapState.tokens}
+            hexTerrain={hexMapState.hexTerrain}
+            objectives={hexMapState.objectives}
+            mission={hexMapState.mission}
+            selectedHex={null}
+            events={visibleEvents}
+          />
+        </DamagePlayheadContext.Provider>
+      </BattleSidesProvider>
     );
   }
 

@@ -3,7 +3,7 @@
  * ChargeAttackAction.java:296-310, DfaAttackAction.java:336-358).
  */
 import { MovementType } from '@/types/gameplay';
-import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import {
   calculateChargeToHit,
   calculateDFAToHit,

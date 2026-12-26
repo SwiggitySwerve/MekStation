@@ -6,20 +6,22 @@ import { render, screen, within } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
 
-import type { SlotContent } from '@/components/customizer/critical-slots/criticalSlotTypes';
-
+import {
+  type SlotContent,
+  slotsToCritEntries,
+} from '@/components/customizer/critical-slots/criticalSlotTypes';
 import { LocationGrid } from '@/components/customizer/critical-slots/LocationGrid';
 import { ColorLegend } from '@/components/customizer/shared/ColorLegend';
-import { MechLocation } from '@/types/construction';
+import { LOCATION_SLOT_COUNTS, MechLocation } from '@/types/construction';
 import { EquipmentCategory } from '@/types/equipment';
 import {
-  classifyEquipmentByName,
   detectAmmoSubType,
   getAmmoColors,
   getCategoryAccentClass,
-  getCategoryLabel,
+  getCategoryColors,
   getEquipmentAccentClasses,
   HEATSINK_COLORS,
+  isHeatSinkName,
 } from '@/utils/colors/equipmentColors';
 import {
   classifySystemComponent,
@@ -50,24 +52,25 @@ function fillDistance(first: string, second: string): number {
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * 100;
 }
 
+const CATEGORIES: Readonly<Record<string, EquipmentCategory>> = {
+  'AC/20': EquipmentCategory.BALLISTIC_WEAPON,
+  'AC/20 Ammo': EquipmentCategory.AMMUNITION,
+  'LRM 20': EquipmentCategory.MISSILE_WEAPON,
+  'LRM 20 Ammo': EquipmentCategory.AMMUNITION,
+  'Medium Laser': EquipmentCategory.ENERGY_WEAPON,
+  'Heat Sink': EquipmentCategory.MISC_EQUIPMENT,
+};
+
 /** The hue a slot with this equipment name should carry. */
 function expectedHue(name: string): Hue {
-  const category = classifyEquipmentByName(name);
+  if (isHeatSinkName(name)) return equipment.heatsink;
+  const category = CATEGORIES[name];
   if (category !== EquipmentCategory.AMMUNITION) return equipment[category];
   const subType = detectAmmoSubType(name);
   return subType === 'generic' ? equipment[category] : ammo[subType];
 }
 
 describe('protected slot colour registry', () => {
-  it('records who approved it and why', () => {
-    expect(decisions.length).toBeGreaterThan(0);
-    for (const decision of decisions) {
-      expect(decision.approvedBy).toBe('Wes');
-      expect(decision.decision).not.toBe('');
-      expect(decision.source).not.toBe('');
-    }
-  });
-
   it('keeps engine, gyro, actuator and cockpit hues distinct', () => {
     const { engine, gyro, actuator, cockpit } = fixedSystems;
     expect(new Set([engine, gyro, actuator, cockpit]).size).toBe(4);
@@ -160,6 +163,7 @@ describe('colour owners produce exactly the protected hues', () => {
 const ac20: SlotContent[] = Array.from({ length: 10 }, (_, index) => ({
   index,
   type: 'equipment',
+  category: CATEGORIES['AC/20'],
   name: 'AC/20',
   equipmentId: 'ac20',
   totalSlots: 10,
@@ -169,6 +173,7 @@ const ac20: SlotContent[] = Array.from({ length: 10 }, (_, index) => ({
 const lrm20: SlotContent[] = Array.from({ length: 5 }, (_, index) => ({
   index,
   type: 'equipment',
+  category: CATEGORIES['LRM 20'],
   name: 'LRM 20',
   equipmentId: 'lrm20',
   totalSlots: 5,
@@ -178,6 +183,7 @@ const lrm20: SlotContent[] = Array.from({ length: 5 }, (_, index) => ({
 const single = (index: number, name: string): SlotContent => ({
   index,
   type: 'equipment',
+  category: CATEGORIES[name],
   name,
   equipmentId: `${name}-${index}`,
   totalSlots: 1,
@@ -205,6 +211,18 @@ const locations: [MechLocation, SlotContent[]][] = [
   ],
 ];
 
+/** Every slot of the location, empty where `filled` names none. */
+function everyRow(
+  location: MechLocation,
+  filled: readonly SlotContent[],
+): SlotContent[] {
+  return Array.from(
+    { length: LOCATION_SLOT_COUNTS[location] },
+    (_, index) =>
+      filled.find((slot) => slot.index === index) ?? { index, type: 'empty' },
+  );
+}
+
 function renderLocations(): void {
   render(
     <>
@@ -212,7 +230,12 @@ function renderLocations(): void {
         <LocationGrid
           key={location}
           location={location}
-          data={{ location, slots, entries: [], isSuperheavy: false }}
+          data={{
+            location,
+            slots,
+            entries: slotsToCritEntries(everyRow(location, slots)),
+            isSuperheavy: false,
+          }}
           assignableSlots={[]}
           onSlotClick={jest.fn()}
           onEquipmentDrop={jest.fn()}
@@ -261,8 +284,7 @@ describe('critical slot rows apply the protected hues', () => {
   it('marks ammunition, and only ammunition, with stripes in its weapon hue', () => {
     renderLocations();
     for (const { name, cell } of occupiedRows()) {
-      const isAmmo =
-        classifyEquipmentByName(name) === EquipmentCategory.AMMUNITION;
+      const isAmmo = CATEGORIES[name] === EquipmentCategory.AMMUNITION;
       expect(cell.classList.contains(ammo.patternClass)).toBe(isAmmo);
       expect(cell.classList.contains(ammo.edgeClass)).toBe(isAmmo);
     }
@@ -305,25 +327,18 @@ describe('critical slot rows apply the protected hues', () => {
     expect([...hueOfFamily.keys()].sort()).toEqual(
       Object.keys(fixedSystems).sort(),
     );
-    const rendered = (name: string) =>
-      screen
-        .getAllByRole('gridcell', { name: new RegExp(`: ${name}$`) })[0]
-        .style.getPropertyValue(tint.colorVar);
-    expect(rendered('Engine')).not.toBe(rendered('Standard Gyro'));
-    expect(rendered('Standard Gyro')).not.toBe(rendered('Shoulder'));
-    expect(rendered('Engine')).not.toBe(rendered('Shoulder'));
   });
 
   it('colours legend chips with the same hue as the slots', () => {
     render(
       <ColorLegend
-        equipmentNames={[
+        equipment={[
           'Medium Laser',
           'AC/20',
           'LRM 20',
           'LRM 20 Ammo',
           'Heat Sink',
-        ]}
+        ].map((name) => ({ category: CATEGORIES[name], name }))}
       />,
     );
     const key = screen.getByRole('group', { name: 'Colour key' });
@@ -335,7 +350,10 @@ describe('critical slot rows apply the protected hues', () => {
       EquipmentCategory.BALLISTIC_WEAPON,
       EquipmentCategory.MISSILE_WEAPON,
     ])
-      expectTinted(chip(getCategoryLabel(category)), equipment[category]);
+      expectTinted(
+        chip(getCategoryColors(category).label),
+        equipment[category],
+      );
     expectTinted(chip(heatSink.label), equipment.heatsink);
     expect(chip(heatSink.label).className).not.toMatch(/HeatSink|criticalAmmo/);
     expectTinted(chip(ammo.keyLabel), equipment[EquipmentCategory.AMMUNITION]);

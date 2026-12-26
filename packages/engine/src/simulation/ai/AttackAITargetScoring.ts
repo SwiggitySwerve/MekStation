@@ -1,10 +1,18 @@
 import type { IAIStructureState, IAIUnitState } from './types';
 
 import {
+  clamp01,
   estimateAIAttackToHit,
   type IAITargetEstimateOptions,
 } from './AITargetToHitEstimate';
 import { type IAITierResourceParameters } from './AITierRegistry';
+
+/**
+ * What a convoy's truck counts as threatening: about four times an Atlas. A
+ * truck does no damage, but the battle is lost when it gets away; a fair shot at
+ * a 'Mech still beats a hopeless one at a truck.
+ */
+const QUARRY_THREAT = 100;
 
 /**
  * Per `improve-bot-basic-combat-competence` task 2: score a target
@@ -20,11 +28,10 @@ import { type IAITierResourceParameters } from './AITierRegistry';
  * A live ranged decision limits estimates to mounts in the firing plan.
  * Movement and physical target ranking leave this restriction disabled.
  *
- * `remainingHpFraction` defaults to 1.0 when the AI surface does not
- * yet supply per-unit HP totals — that preserves the legacy scoring
- * for test fixtures while letting real wiring opt in.
+ * `remainingHpFraction` defaults to 1.0 when the battle did not record the
+ * armor its units opened with.
  *
- * Per `add-ai-resource-planning` (A2) design D3: when `resource` carries a
+ * When `resource` carries a
  * non-zero `critSeekingWeight`, an ADDITIVE crit-seeking term is added —
  * proportional to the target's structural exposure (stripped armour, prior
  * internal damage). When `resource` is omitted or its `critSeekingWeight`
@@ -54,7 +61,9 @@ export function scoreTarget(
   );
   const gunneryMod = Math.max(1, target.gunnery);
   const remainingHpFraction = clamp01(target.remainingHpFraction ?? 1);
-  const threat = (totalWeaponDamagePerTurn * remainingHpFraction) / gunneryMod;
+  const threat = target.quarry
+    ? QUARRY_THREAT
+    : (totalWeaponDamagePerTurn * remainingHpFraction) / gunneryMod;
 
   // Kill probability delegated to the single-owner AI to-hit estimator.
   const estimate = estimateAIAttackToHit(attacker, target, options);
@@ -73,7 +82,7 @@ export function scoreTarget(
 }
 
 /**
- * Per `add-ai-resource-planning` (A2) design D3: a target's structural
+ * A target's structural
  * exposure in `[0, 1]` — a measure of how reachable a crippling critical
  * hit is.
  *
@@ -88,8 +97,7 @@ export function scoreTarget(
  *
  * The two are averaged and clamped to `[0, 1]`. A fresh, fully-armoured
  * target scores `0`; a target with an opened side torso scores high. A
- * target with no `structureState` scores `0` — the crit-seeking term then
- * contributes nothing, preserving legacy behavior.
+ * target with no `structureState` scores `0`.
  *
  * Pure function.
  */
@@ -128,9 +136,4 @@ export function structuralExposure(
   // Average the two signals — a target that is both stripped and internally
   // damaged is maximally exposed.
   return clamp01((strippedFraction + internalDamageFraction) / 2);
-}
-
-function clamp01(n: number): number {
-  if (Number.isNaN(n)) return 0;
-  return Math.max(0, Math.min(1, n));
 }

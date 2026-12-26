@@ -11,11 +11,12 @@ import {
 } from '@/services/persistence/cutover/browser';
 
 import { type IDesignIdentity, type ISqliteRecordRef } from '../links';
+import { indexBy } from '../links/sqliteLinkCollector';
 import { text } from '../links/sqliteLinkReader';
+import { compareText } from '../sqlite/sqliteCanonical';
 import {
   block,
   browserRef,
-  compareText,
   type IJoinContext,
   readItemValue,
   rowFor,
@@ -119,19 +120,12 @@ function joinOne(
 }
 
 export function joinDesigns(ctx: IJoinContext): IDesignJoin[] {
-  const sqliteById = new Map<string, IDesignIdentity[]>();
-  for (const identity of ctx.sqlite.designs) {
-    sqliteById.set(identity.designId, [
-      ...(sqliteById.get(identity.designId) ?? []),
-      identity,
-    ]);
-  }
-  const browserById = new Map<string, IBrowserInventoryItem[]>();
-  for (const item of ctx.inventory.items) {
-    if (item.kind !== BrowserInventoryKind.CustomUnitDesign || !item.id)
-      continue;
-    browserById.set(item.id, [...(browserById.get(item.id) ?? []), item]);
-  }
+  const sqliteById = indexBy(ctx.sqlite.designs, (one) => one.designId);
+  const browserById = indexBy(ctx.inventory.items, (item) =>
+    item.kind === BrowserInventoryKind.CustomUnitDesign && item.id
+      ? item.id
+      : null,
+  );
   const joins: IDesignJoin[] = [];
   for (const [designId, items] of [...browserById].sort(([a], [b]) =>
     compareText(a, b),

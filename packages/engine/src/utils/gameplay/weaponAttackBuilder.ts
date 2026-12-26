@@ -24,6 +24,7 @@ import {
   WEAPON_FIRE_MODES,
   type WeaponFireMode,
 } from '@/types/gameplay/IndirectFireInterfaces';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
 import { logger } from '@/utils/logger';
 
@@ -39,7 +40,11 @@ import {
 export { resolveLiveWeaponLegalityRoster } from './criticalWeaponIdentity';
 import { itemAt } from '@/utils/indexed';
 
-import { isFlamer } from './damage/targetHeat';
+import {
+  popUpMineFireModes,
+  popUpMineModeLabel,
+} from './battlearmor/popUpMines';
+import { heatsAndDamages, isFlamer } from './damage/targetHeat';
 import { iNarcFireModes, isINarcBeaconWeapon } from './designatorMarkers';
 import { applyDestroyedArtemisFcsToWeapons } from './fireControlLoss';
 import { workingMachineGunArray } from './machineGunArrays';
@@ -69,15 +74,24 @@ export function weaponFireModes(
   weaponName?: string,
   unit?: LiveWeaponLegalityUnitState,
 ): readonly WeaponFireMode[] {
-  if (isFlamer(weaponId, weaponName)) return ['Direct', 'Heat'];
+  if (isFlamer(weaponId, weaponName))
+    return heatsAndDamages(unit, weaponId, weaponName)
+      ? []
+      : ['Direct', 'Heat'];
   if (workingRiscPulseModule(unit, weaponId)) return ['Direct', 'Pulse'];
-  const autocannon = autocannonFireModes(weaponId, weaponName, unit?.ammoState);
+  const mines = popUpMineFireModes(weaponId, weaponName, usableAmmo(unit));
+  if (mines) return mines;
+  const autocannon = autocannonFireModes(
+    weaponId,
+    weaponName,
+    usableAmmo(unit),
+  );
   if (autocannon) return autocannon;
-  const mml = mmlFireModes(weaponId, weaponName, unit?.ammoState);
+  const mml = mmlFireModes(weaponId, weaponName, usableAmmo(unit));
   if (mml) return mml;
   const pods = iNarcFireModes(
     { id: weaponId, name: weaponName },
-    unit?.ammoState,
+    usableAmmo(unit),
   );
   if (pods) return pods;
   return isIndirectFireCapable(weaponId, weaponName)
@@ -102,7 +116,11 @@ export function fireModeLabel(
     isINarcBeaconWeapon({ id: weaponId, name: weaponName })
   )
     return 'Homing';
-  return autocannonModeLabel(mode, weaponId, weaponName) ?? mode;
+  return (
+    popUpMineModeLabel(mode, weaponId, weaponName) ??
+    autocannonModeLabel(mode, weaponId, weaponName) ??
+    mode
+  );
 }
 
 /**
@@ -191,7 +209,7 @@ export function buildWeaponAttack(
       loadedWeapon(
         workingMachineGunArray(mount, unitWeapons, options?.attackerUnit),
         mode,
-        options?.attackerUnit?.ammoState,
+        usableAmmo(options?.attackerUnit),
       ),
     ]),
     0,
@@ -221,6 +239,10 @@ export function buildWeaponAttack(
     mediumRange: wData.mediumRange,
     longRange: wData.longRange,
     extremeRange: wData.extremeRange,
+    ...(wData.inFlight
+      ? { inFlight: true, attackValues: wData.attackValues }
+      : {}),
+    ...(wData.underWater ? { underWater: wData.underWater } : {}),
     isCluster: false,
     isTorpedo: wData.isTorpedo,
     ...calledShotOf(options?.calledShots?.[weaponId]),

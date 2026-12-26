@@ -11,7 +11,7 @@ import { hydrateGameSessionFromEvents } from '../gameSessionCore';
 import { resolvePendingPSRs } from '../gameSessionPSR';
 import {
   createDamagePSR,
-  createLegDamagePSR,
+  createKickedPSR,
   createRubblePSR,
   createStandingUpPSR,
   resolvePSR,
@@ -50,11 +50,11 @@ function resolve(
 describe('native unit piloting quirk ids', () => {
   it.each([
     ['easy_pilot', 'easy_to_pilot', createRubblePSR('unit'), 5, 4],
-    ['easy_pilot', 'easy_to_pilot', createDamagePSR('unit'), 5, 4],
+    ['easy_pilot', 'easy_to_pilot', createDamagePSR('unit'), 5, 5],
     ['easy_pilot', 'easy_to_pilot', createRubblePSR('unit'), 4, 3],
     ['easy_pilot', 'easy_to_pilot', createRubblePSR('unit'), 3, 3],
-    ['easy_pilot', 'easy_to_pilot', createDamagePSR('unit'), 3, 3],
-    ['easy_pilot', 'easy_to_pilot', createLegDamagePSR('unit'), 5, 5],
+    ['easy_pilot', 'easy_to_pilot', createDamagePSR('unit'), 3, 4],
+    ['easy_pilot', 'easy_to_pilot', createKickedPSR('unit'), 5, 5],
     ['easy_pilot', 'easy_to_pilot', createStandingUpPSR('unit'), 5, 5],
   ] as const)(
     '%s/%s resolves %j with piloting %s to TN %s',
@@ -80,11 +80,11 @@ describe('native unit piloting quirk ids', () => {
     expect(
       resolve(['easy_pilot', 'hard_to_pilot'], createDamagePSR('unit'))
         .targetNumber,
-    ).toBe(5);
+    ).toBe(6);
     expect(
       resolve(['easy_pilot', 'hard_to_pilot'], createDamagePSR('unit'), 3)
         .targetNumber,
-    ).toBe(4);
+    ).toBe(5);
   });
 
   it('preserves unknown ids without matching near spellings', () => {
@@ -94,7 +94,7 @@ describe('native unit piloting quirk ids', () => {
     expect(
       resolve(['easy_pilot_extra', 'hard_pilot_extra'], createDamagePSR('unit'))
         .targetNumber,
-    ).toBe(5);
+    ).toBe(6);
   });
 
   it('keeps missing native mode inactive independently of represented VDNI arithmetic', () => {
@@ -111,37 +111,39 @@ describe('native unit piloting quirk ids', () => {
       unitType: 'BattleMech',
       neuralInterfaceActive: true,
     });
-    // Entity.java:8939-8946: +1 explicit Hard, with the existing -1 SPA bonus.
-    expect(result.targetNumber).toBe(5);
+    // Entity.java:8939-8946: +1 explicit Hard, with the existing -1 SPA bonus,
+    // and +1 for the damage.
+    expect(result.targetNumber).toBe(6);
   });
 
   // Actual merged Hard implementation: Entity.java:8939-8946,13365-13379;
   // NeuralInterfaceMode.java:102-119,151-156 at the same pinned revision.
+  // The roll after 20 damage adds 1 to each.
   it.each([
-    [['easy_pilot'], undefined, undefined, [], 4, -1],
-    [['easy_pilot', 'hard_pilot'], undefined, true, ['vdni'], 5, 0],
-    [['easy_pilot', 'hard_pilot'], 'Off', true, ['bvdni'], 5, 0],
+    [['easy_pilot'], undefined, undefined, [], 5, 0],
+    [['easy_pilot', 'hard_pilot'], undefined, true, ['vdni'], 6, 1],
+    [['easy_pilot', 'hard_pilot'], 'Off', true, ['bvdni'], 6, 1],
     [
       ['easy_pilot', 'hard_pilot'],
       'Pilot Abilities Only',
       undefined,
       ['bvdni'],
-      4,
-      -1,
+      5,
+      0,
     ],
-    [['easy_pilot', 'hard_pilot'], 'Full Tracking', true, ['bvdni'], 4, -1],
-    [['easy_pilot', 'hard_pilot'], 'Full Tracking', false, ['bvdni'], 5, 0],
-    [['easy_pilot', 'hard_pilot'], 'Full Tracking', undefined, ['bvdni'], 5, 0],
-    [['easy_pilot', 'hard_pilot'], 'Full Tracking', true, ['ei_implant'], 5, 0],
+    [['easy_pilot', 'hard_pilot'], 'Full Tracking', true, ['bvdni'], 5, 0],
+    [['easy_pilot', 'hard_pilot'], 'Full Tracking', false, ['bvdni'], 6, 1],
+    [['easy_pilot', 'hard_pilot'], 'Full Tracking', undefined, ['bvdni'], 6, 1],
+    [['easy_pilot', 'hard_pilot'], 'Full Tracking', true, ['ei_implant'], 6, 1],
     [
       ['easy_pilot', 'easy_to_pilot', 'hard_pilot', 'hard_to_pilot'],
       'Pilot Abilities Only',
       false,
       ['proto_dni'],
-      4,
-      -1,
+      5,
+      0,
     ],
-    [['easy_pilot', 'hard_pilot'], 'unknown', true, ['bvdni'], 5, 0],
+    [['easy_pilot', 'hard_pilot'], 'unknown', true, ['bvdni'], 6, 1],
   ] as const)(
     '%j with native mode %s and hardware %s reaches the replayed PSR event',
     (

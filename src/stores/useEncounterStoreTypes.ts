@@ -1,12 +1,11 @@
+import type { IRawForceIds } from '@/services/encounter/encounterBrokenRefs';
 import type {
   ICreateEncounterInput,
   IEncounter,
   IEncounterValidationResult,
   IUpdateEncounterInput,
   EncounterStatus,
-  ScenarioTemplateType,
 } from '@/types/encounter';
-import type { IGameSession } from '@/types/gameplay';
 
 // =============================================================================
 // API Response Types
@@ -17,13 +16,7 @@ import type { IGameSession } from '@/types/gameplay';
  * hydrated encounter array so the list page can detect broken-pill state
  * without an extra round-trip.
  */
-export type RawForceIdsByEncounterId = Record<
-  string,
-  {
-    readonly playerForceId: string | null;
-    readonly opponentForceId: string | null;
-  }
->;
+type RawForceIdsByEncounterId = Record<string, IRawForceIds>;
 
 export interface ListEncountersResponse {
   encounters: IEncounter[];
@@ -38,22 +31,10 @@ export interface EncounterResponse {
   error?: string;
 }
 
-export interface LaunchResponse {
-  success: boolean;
-  gameSessionId?: string;
-  error?: string;
-}
-
 export interface SeedSamplesResponse {
   success: boolean;
   ids?: readonly string[];
   error?: string;
-}
-
-export interface LaunchEncounterOptions {
-  readonly campaignId?: string | null;
-  readonly contractId?: string | null;
-  readonly scenarioId?: string | null;
 }
 
 export interface ValidationResponse {
@@ -113,8 +94,6 @@ export interface EncounterStoreActions {
   deleteEncounter: (id: string) => Promise<boolean>;
   /** Select an encounter */
   selectEncounter: (id: string | null) => void;
-  /** Get selected encounter */
-  getSelectedEncounter: () => IEncounter | null;
   /** Set player force */
   setPlayerForce: (encounterId: string, forceId: string) => Promise<boolean>;
   /**
@@ -137,20 +116,8 @@ export interface EncounterStoreActions {
    * (with `error` populated on the store).
    */
   seedSampleEncounters: () => Promise<readonly string[] | null>;
-  /** Apply a template */
-  applyTemplate: (
-    encounterId: string,
-    template: ScenarioTemplateType,
-  ) => Promise<boolean>;
   /** Validate an encounter */
   validateEncounter: (id: string) => Promise<IEncounterValidationResult | null>;
-  /** Launch an encounter — returns gameSessionId on success, null on failure */
-  launchEncounter: (
-    id: string,
-    options?: LaunchEncounterOptions,
-  ) => Promise<string | null>;
-  linkSession: (session: IGameSession) => Promise<boolean>;
-  completeSession: (session: IGameSession) => Promise<boolean>;
   /** Clone an encounter */
   cloneEncounter: (id: string, newName: string) => Promise<string | null>;
   /** Set status filter */

@@ -2,7 +2,8 @@
  * UnitPicker
  *
  * Per-side unit picker for the pre-battle skirmish setup screen. Lists
- * canonical units from `CanonicalUnitService.getIndex()`, supports
+ * canonical units from `CanonicalUnitService.getIndex()` and the player's
+ * saved designs, supports
  * filter-by-name and tonnage range, and emits add/remove events as the
  * user fills (or empties) two slots per side.
  */
@@ -14,13 +15,10 @@ import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBu
 
 import { Badge, Card } from '@/components/ui';
 
-import {
-  CatalogPicker,
-  filterCatalog,
-  type TonnageFilter,
-  useCanonicalUnitCatalog,
-} from './UnitPicker.parts';
+import { filterCatalog, type TonnageFilter } from './UnitPicker.catalog';
+import { CatalogPicker, useCanonicalUnitCatalog } from './UnitPicker.parts';
 import { SelectedUnitsList } from './UnitPicker.roster';
+import { SkirmishSavedDesigns } from './UnitPicker.saved';
 
 // =============================================================================
 // Public Props
@@ -138,6 +136,9 @@ export function UnitPicker({
           }}
           onAdd={onAdd}
         />
+        {!isFull && (
+          <SkirmishSavedDesigns selectedUnits={selectedUnits} onAdd={onAdd} />
+        )}
       </div>
     </Card>
   );

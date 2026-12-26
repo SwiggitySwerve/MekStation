@@ -6,7 +6,6 @@
 
 import {
   expect,
-  test,
   type APIRequestContext,
   type APIResponse,
   type Browser,
@@ -53,7 +52,10 @@ export interface IRewindCas {
 }
 
 export interface ILineage {
-  readonly effectiveHead: Pick<IRewindHead, 'branchId' | 'revision'> | null;
+  /** Only the host's answer carries the revision. */
+  readonly effectiveHead:
+    | (Pick<IRewindHead, 'branchId'> & Partial<Pick<IRewindHead, 'revision'>>)
+    | null;
   readonly transitions: readonly {
     readonly fromBranchId: string;
     readonly toBranchId: string;
@@ -103,21 +105,12 @@ export function storeCensus(matchId: string): {
   }
 }
 
-/** Only the known missing journal is an expected failure. A failed setup,
- * authorization error or unexpected response must still fail the test. */
+/** Require the match's journal head: a 200 response naming branch, revision,
+ * state digest and generation. Anything else fails the test. */
 export async function requireRewindHead(
   response: Pick<APIResponse, 'status' | 'json'>,
 ): Promise<IRewindHead> {
   const body = await response.json();
-  const mode = process.env.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE;
-  if (mode !== 'enabled' && mode !== 'shadow') {
-    expect(response.status()).toBe(404);
-    expect(body).toEqual({ error: 'no head' });
-    test.fail(
-      true,
-      'Default matches have no combat journal @until-journal-cutover',
-    );
-  }
   expect(response.status(), 'Rewind needs a journal head').toBe(200);
   expect(body).toMatchObject({
     branchId: expect.any(String),

@@ -1,18 +1,15 @@
-import { isRiscPulseModuleName } from '@/utils/gameplay/riscPulseModule';
+import {
+  normalizeEquipmentSignalKey,
+  normalizedWithoutTechPrefix,
+} from '@/utils/equipment/equipmentNameKeys';
 
 import type { IWeapon } from '../ai/types';
 import type { IUnitEquipmentEntry } from './UnitHydrationTypes';
 
-import {
-  resolveWeaponForCriticalSlot,
-  weaponCriticalSlotAliases,
-  type IWeaponCriticalSlotBindingOptions,
-} from './criticalSlotWeaponIdentity';
+import { weaponCriticalSlotAliases } from './criticalSlotWeaponIdentity';
 import {
   normalizeCriticalSlotText,
-  normalizeEquipmentSignalKey,
   normalizeEquipmentLocation,
-  normalizedWithoutTechPrefix,
   stripCriticalSlotRearMarker,
 } from './UnitHydrationText';
 
@@ -55,26 +52,6 @@ export function isBlueShieldParticleFieldDamperCriticalSlot(
 ): boolean {
   return (
     normalizedWithoutTechPrefix(normalized) === 'blueshieldparticlefielddamper'
-  );
-}
-
-export function isRiscLaserPulseModuleCriticalSlot(
-  normalized: string,
-): boolean {
-  return isRiscPulseModuleName(normalized);
-}
-
-export function weaponForCriticalSlot(
-  slotText: string,
-  sourceLocation: string,
-  aiWeapons: readonly IWeapon[],
-  options?: IWeaponCriticalSlotBindingOptions,
-): IWeapon | undefined {
-  return resolveWeaponForCriticalSlot(
-    slotText,
-    sourceLocation,
-    aiWeapons,
-    options,
   );
 }
 

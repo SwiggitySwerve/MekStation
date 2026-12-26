@@ -1,34 +1,32 @@
 import type {
+  IAmmoExplosionPayload,
+  IAmmoSlotState,
   IGameSession,
   IGameState,
-  IGameUnit,
   IGmCorrectionAppliedPayload,
   IHexGrid,
   IUnitGameState,
 } from '@/types/gameplay';
 
 import { Facing, GameEventType, GamePhase, GameStatus } from '@/types/gameplay';
-import { torsoStructureMirror } from '@/types/gameplay/CombatLocationHelpers';
 
+import { isSlotIntact } from './criticalHitResolution/resolverState';
 import { phaseLockedActors } from './gameSessionActivation';
+import { applyObjectiveProgress } from './gameState/objectiveReducer';
+import { gmAttackRefusal } from './gmAttackCorrection';
+import { damageRefusal, UNCHANGED, type Correction } from './gmDamageRules';
+import { gmEquipmentRefusal } from './gmEquipmentCorrection';
 import { coordToKey } from './hexMath';
 import { gridForForcedMovement } from './movement/occupancy';
 import { isGroundedDropShipOccupant } from './movement/stacking';
+import { evaluateObjectiveOutcome } from './objectives/objectiveEngine';
 import { getUnitOperability } from './unitOperability';
-
-const UNCHANGED = 'Enter a value that differs from the current one.';
-
-type Correction<F extends IGmCorrectionAppliedPayload['family']> = Extract<
-  IGmCorrectionAppliedPayload,
-  { readonly family: F }
->;
 
 /** Units held to another unit, which moving alone would leave half linked. */
 function isLinked(state: IGameState, unit: IUnitGameState): boolean {
   return (
     unit.grappledUnitId !== undefined ||
     unit.isSwarming === true ||
-    unit.isPassenger === true ||
     unit.isMakingDFA === true ||
     unit.isMakingDisplacementAttack === true ||
     unit.targetedByDisplacementAttackerId !== undefined ||
@@ -80,13 +78,14 @@ function initiativeRefusal(
 }
 
 function objectiveRefusal(
-  state: IGameState,
-  { objectiveId, controlSide, holdProgress }: Correction<'objective'>,
+  { config, currentState: state }: IGameSession,
+  correction: Correction<'objective'>,
 ): string | undefined {
+  const { objectiveId, controlSide, holdProgress } = correction;
   const marker = Object.values(state.objectives ?? {}).find(
     (held) => held.id === objectiveId,
   );
-  if (!marker) return `There is no objective "${objectiveId}" in this battle.`;
+  if (!marker) return 'This battle has no such objective.';
   const most = Math.max(0, marker.holdTurnsRequired - 1);
   if (
     !Number.isSafeInteger(holdProgress) ||
@@ -94,85 +93,108 @@ function objectiveRefusal(
     holdProgress > most
   )
     return `Turns held must be a whole number, 0 to ${most}: a correction never itself wins the battle.`;
-  return controlSide === marker.controlSide &&
+  if (
+    controlSide === marker.controlSide &&
     holdProgress === marker.holdProgress
-    ? UNCHANGED
+  )
+    return UNCHANGED;
+  const decided = (held: IGameState): boolean =>
+    evaluateObjectiveOutcome(held, config.turnLimit) !== null;
+  return decided(applyObjectiveProgress(state, correction)) && !decided(state)
+    ? 'This would decide the battle, and a correction never itself wins it.'
     : undefined;
 }
 
-/**
- * Armor and structure at one location, now and as built. Only BattleMechs
- * and vehicles keep both by location; other kinds give the refusal instead.
- * A location the unit does not have has no built values.
- */
-function locationValues(
-  unit: IUnitGameState,
-  built: IGameUnit | undefined,
-  location: string,
-) {
-  const combat = unit.combatState;
-  if (combat && combat.kind !== 'vehicle') return undefined;
-  const now: {
-    readonly armor: Readonly<Record<string, number>>;
-    readonly structure: Readonly<Record<string, number>>;
-  } = combat ? combat.state : unit;
-  const full = combat
-    ? built?.vehicleInit
-    : built && {
-        armor: built.armorByLocation,
-        structure: built.structureByLocation,
-      };
-  // A rear torso location shares the front's structure.
-  const front =
-    !combat && location.endsWith('_rear')
-      ? (torsoStructureMirror(location) ?? location)
-      : location;
-  const fullArmor: Readonly<Record<string, number>> = full?.armor ?? {};
-  const fullStructure: Readonly<Record<string, number>> = full?.structure ?? {};
-  return {
-    armor: now.armor[location],
-    structure: now.structure[front],
-    maxArmor: fullArmor[location],
-    maxStructure: fullStructure[front],
-    destroyed:
-      unit.destroyedLocations.includes(location) ||
-      unit.destroyedLocations.includes(front),
-  };
+/** Whether the unit keeps a heat level: BattleMechs and aerospace do. */
+export function tracksHeat(unit: IUnitGameState): boolean {
+  return !unit.combatState || unit.combatState.kind === 'aero';
 }
 
-function damageRefusal(
+/**
+ * Why a bin is lost for good, or undefined while it can still hold rounds: it
+ * exploded, a critical hit took its slot, or its location is gone. An emptied
+ * bin is not lost.
+ */
+function lostBinRefusal(
   session: IGameSession,
   unit: IUnitGameState,
-  { location, armor, structure }: Correction<'damage'>,
+  { binId, location }: IAmmoSlotState,
 ): string | undefined {
-  const values = locationValues(
-    unit,
-    session.units.find((built) => built.id === unit.id),
-    location,
-  );
-  if (!values)
-    return 'Damage can be corrected only on BattleMechs and vehicles.';
-  const { maxArmor, maxStructure } = values;
-  if (maxArmor === undefined || maxStructure === undefined)
-    return `This unit has no "${location}" location with recorded armor and structure.`;
-  if (values.destroyed || !values.structure)
-    return 'A correction neither destroys nor restores a location, and this one is destroyed.';
-  if (!Number.isSafeInteger(armor) || armor < 0 || armor > maxArmor)
-    return `Armor must be a whole number, 0 to ${maxArmor}.`;
-  if (
-    !Number.isSafeInteger(structure) ||
-    structure < 1 ||
-    structure > maxStructure
+  const lost = (how: string) =>
+    `This ammunition bin ${how}; a correction does not restore a bin.`;
+  const exploded = session.events.some((event) => {
+    if (event.type !== GameEventType.AmmoExplosion) return false;
+    const payload = event.payload as IAmmoExplosionPayload;
+    return payload.unitId === unit.id && payload.binId === binId;
+  });
+  if (exploded) return lost('has exploded');
+  const destroyed = Object.values(unit.criticalSlotManifest ?? {})
+    .flat()
+    .some(
+      (slot) =>
+        (slot.ammoBinId === binId || slot.pairedAmmoBinId === binId) &&
+        !isSlotIntact(slot),
+    );
+  if (destroyed) return lost('is destroyed');
+  // A vehicle names its bin's location in lower case.
+  return unit.destroyedLocations.some(
+    (gone) => gone.toLowerCase() === location.toLowerCase(),
   )
-    return `Structure must be a whole number, 1 to ${maxStructure}: a correction neither destroys nor restores a location.`;
-  return armor === values.armor && structure === values.structure
-    ? UNCHANGED
+    ? lost('is in a destroyed location')
+    : undefined;
+}
+
+/** The unit's bins whose rounds a GM can set. */
+export function correctableAmmoBins(
+  session: IGameSession,
+  unitId: string,
+): readonly IAmmoSlotState[] {
+  const unit = session.currentState.units[unitId];
+  return unit
+    ? Object.values(unit.ammoState ?? {}).filter(
+        (bin) => !lostBinRefusal(session, unit, bin),
+      )
+    : [];
+}
+
+function ammoRefusal(
+  session: IGameSession,
+  unit: IUnitGameState,
+  { binId, remainingRounds }: Correction<'ammo'>,
+): string | undefined {
+  const bins = unit.ammoState ?? {};
+  if (Object.keys(bins).length === 0)
+    return 'This unit has no tracked ammunition.';
+  const bin = bins[binId];
+  if (!bin) return 'This unit has no such ammunition bin.';
+  const lost = lostBinRefusal(session, unit, bin);
+  if (lost) return lost;
+  if (
+    !Number.isSafeInteger(remainingRounds) ||
+    remainingRounds < 0 ||
+    remainingRounds > bin.maxRounds
+  )
+    return `Rounds must be a whole number, 0 to ${bin.maxRounds}.`;
+  return remainingRounds === bin.remainingRounds ? UNCHANGED : undefined;
+}
+
+/**
+ * Why this battle takes no GM correction from somebody who plays in it, or
+ * undefined. The answer names no unit, as the one who asks may not know which
+ * are there. A host who only watches knows them all and may correct it.
+ */
+export function closedToGmCorrections({
+  config,
+}: IGameSession): string | undefined {
+  return config.fogOfWar
+    ? 'A battle with hidden information takes no corrections.'
     : undefined;
 }
 
 /**
  * Why a GM correction cannot be applied to this battle, or undefined when it
- * can. The preview and the engine both ask here.
+ * can. The preview and the engine both ask here. The answer can name what is
+ * hidden: whoever takes the order asks `closedToGmCorrections` first.
  */
 export function getGmCorrectionRefusal(
   session: IGameSession,
@@ -180,18 +202,27 @@ export function getGmCorrectionRefusal(
   correction: IGmCorrectionAppliedPayload,
 ): string | undefined {
   const state = session.currentState;
-  if (state.status !== GameStatus.Active) return 'Game is not active';
+  if (state.status !== GameStatus.Active) return 'This battle is not in play.';
   if (correction.family === 'initiative')
     return initiativeRefusal(session, correction);
   if (correction.family === 'objective')
-    return objectiveRefusal(state, correction);
+    return objectiveRefusal(session, correction);
+  // It says itself what became of a lost unit.
+  if (correction.family === 'equipment')
+    return gmEquipmentRefusal(session, correction);
   const unit = state.units[correction.unitId];
-  if (!unit) return `Unit "${correction.unitId}" is not in this battle.`;
+  if (!unit) return 'This unit is not in this battle.';
   if (!getUnitOperability(unit).onField)
     return 'This unit has left the battle.';
 
   if (correction.family === 'damage')
     return damageRefusal(session, unit, correction);
+
+  if (correction.family === 'attack')
+    return gmAttackRefusal(session, correction);
+
+  if (correction.family === 'ammo')
+    return ammoRefusal(session, unit, correction);
 
   if (correction.family === 'rescue')
     return isLinked(state, unit)
@@ -199,8 +230,7 @@ export function getGmCorrectionRefusal(
       : undefined;
 
   if (correction.family === 'heat') {
-    if (unit.combatState && unit.combatState.kind !== 'aero')
-      return 'This kind of unit does not track heat.';
+    if (!tracksHeat(unit)) return 'This kind of unit does not track heat.';
     if (!Number.isSafeInteger(correction.heat) || correction.heat < 0)
       return 'Heat must be a whole number, 0 or more.';
     return correction.heat === unit.heat ? UNCHANGED : undefined;
@@ -226,10 +256,8 @@ export function getGmCorrectionRefusal(
   if (unit.isStuck) return 'This unit is stuck and cannot be moved.';
   if (isGroundedDropShipOccupant(unit))
     return 'A grounded DropShip cannot be moved.';
-  const others = Object.values(state.units).filter(
-    (other) => other.id !== unit.id,
-  );
-  return gridForForcedMovement(grid, others).hexes.get(key)?.occupantId
+  const { stackingViolator } = gridForForcedMovement(grid, state.units);
+  return stackingViolator(unit.id, correction.position, new Set())
     ? `Another unit already holds hex ${q},${r}.`
     : undefined;
 }

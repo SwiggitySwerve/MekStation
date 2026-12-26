@@ -23,7 +23,7 @@ const membershipRevision = (column: string): string =>
   `typeof(${column}) = 'integer' AND ${column} BETWEEN ${-MAX_SAFE_INTEGER} AND ${MAX_SAFE_INTEGER}`;
 
 /**
- * Durable viewer delivery epochs (authority-audit PR 7, design D2).
+ * Durable viewer delivery epochs.
  *
  * ADDITIVE ONLY: three new tables, no foreign keys into journal, audit,
  * or private-record tables, and no column or trigger changes on them.
@@ -38,9 +38,6 @@ const membershipRevision = (column: string): string =>
  * Generation bootstrap: INSERT is legal only at 1. A bump is an UPDATE
  * that advances by exactly 1. Absent rows mean implicit generation 1;
  * the first bump materializes 1 then advances to 2 in one transaction.
- *
- * This seam is the tables plus store plus proofs. Live socket and
- * route adoption is owned by PR 8.
  */
 export const DELIVERY_EPOCHS_MIGRATION = {
   version: 13,

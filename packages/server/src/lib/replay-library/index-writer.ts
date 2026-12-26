@@ -19,8 +19,6 @@
  *     module-level `Map` keyed by absolute path. Cross-process safety is
  *     out of scope — the swarm runner and quick-game persistence both run
  *     in the same Node process.
- *
- * PR 2 is Node-only; PR 5 will introduce env-aware abstraction for browser builds.
  */
 
 import { randomBytes } from 'node:crypto';
@@ -39,6 +37,7 @@ import {
 } from '@/lib/replay-library/forceSummary';
 import { ReplaySource } from '@/types/gameplay';
 
+import { replayLibraryRoot } from './libraryRoot';
 import {
   readRecordedBv,
   readRecordedOpening,
@@ -56,11 +55,11 @@ export interface IAppendManifestEntryOptions {
 
 /**
  * Resolves the absolute path to `simulation-reports/replay-index.json` rooted
- * at the supplied `cwd` (or `process.cwd()` when omitted).
+ * at the supplied `cwd` (or `replayLibraryRoot()` when omitted).
  */
 function resolveIndexPath(cwd?: string): string {
   return path.resolve(
-    cwd ?? process.cwd(),
+    replayLibraryRoot(cwd),
     'simulation-reports',
     'replay-index.json',
   );
@@ -98,18 +97,14 @@ async function runSerialized<T>(
     return await task();
   } finally {
     release?.();
-    // If we are the current tail, clear the slot so the map does not grow
-    // unbounded on long-running processes.
-    if (writeQueues.get(key) === previous.then(() => next)) {
-      writeQueues.delete(key);
-    }
   }
 }
 
 /**
- * Reads the existing manifest array from `indexPath`. Returns an empty array
- * when the file does not exist (writer-creates-when-absent path). Other read
- * or parse errors propagate.
+ * Reads the existing manifest array from `indexPath`. When the file does not
+ * exist, returns what a scan of the logs beside it finds, so the write that
+ * creates the file lists the games already on disk. Other read or parse errors
+ * propagate.
  */
 async function readExistingManifest(
   indexPath: string,
@@ -119,7 +114,10 @@ async function readExistingManifest(
     raw = await fs.readFile(indexPath, 'utf8');
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
-      return [];
+      // Loaded on demand, as the reader does.
+      const { scanReplayDirectory } = await import('./backfill-scan');
+      const cwd = path.dirname(path.dirname(indexPath));
+      return [...(await scanReplayDirectory({ cwd }))];
     }
     throw err;
   }
@@ -313,5 +311,27 @@ export async function repairStoredManifest(
     }
     if (changed) await writeManifest(indexPath, repaired);
     return repaired;
+  });
+}
+
+/**
+ * Runs `removeRecordings`, then drops the index entries `matches` picks, as one
+ * step in the same queue as the appends. A missing index is left missing, so
+ * the backfill scan still lists the other recordings. True when a recording or
+ * an entry was removed.
+ */
+export async function removeManifestEntry(
+  matches: (entry: IReplayManifestEntry) => boolean,
+  removeRecordings: () => Promise<boolean>,
+  options: IAppendManifestEntryOptions = {},
+): Promise<boolean> {
+  const indexPath = resolveIndexPath(options.cwd);
+  return runSerialized(indexPath, async () => {
+    const removedRecording = await removeRecordings();
+    const entries = await readExistingManifest(indexPath);
+    const kept = entries.filter((entry) => !matches(entry));
+    if (kept.length === entries.length) return removedRecording;
+    await writeManifest(indexPath, kept);
+    return true;
   });
 }

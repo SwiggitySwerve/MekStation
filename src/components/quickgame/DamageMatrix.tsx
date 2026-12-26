@@ -10,6 +10,7 @@ import type { IGameEvent } from '@/types/gameplay';
 import type { IQuickGameUnit } from '@/types/quickgame/QuickGameInterfaces';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { DataTable, type DataColumn } from '@/components/ui/DataTable';
 import {
   projectDamageMatrix,
   UNATTRIBUTED_DAMAGE_SOURCE,
@@ -20,6 +21,11 @@ export interface DamageMatrixProps {
   readonly units: readonly IQuickGameUnit[];
 }
 
+/** An attacker, or null for what each target received in all. */
+type MatrixRow = string | null;
+
+const EDGE = 'border-border-theme @min-[34rem]:border';
+const VALUE = `${EDGE} @min-[34rem]:text-center`;
 const UNATTRIBUTED_LABEL = 'Unattributed';
 const UNATTRIBUTED_TITLE = 'Damage with no recorded source';
 
@@ -30,6 +36,10 @@ function getUnitName(
   if (unitId === UNATTRIBUTED_DAMAGE_SOURCE) return UNATTRIBUTED_LABEL;
   const unit = unitMap.get(unitId);
   return unit?.name ?? unitId;
+}
+
+function Figure({ value }: { readonly value: number }): React.ReactElement {
+  return <span className="font-mono">{value || '—'}</span>;
 }
 
 export function DamageMatrix({
@@ -76,7 +86,7 @@ export function DamageMatrix({
           size="hero"
           className="mx-auto mb-3 opacity-50"
         />
-        <p className="text-lg font-medium">No damage dealt</p>
+        <p className="text-lg font-medium">No Damage Dealt</p>
         <p className="text-text-theme-secondary mt-1 text-sm">
           No combat damage was recorded in this battle.
         </p>
@@ -84,96 +94,75 @@ export function DamageMatrix({
     );
   }
 
+  const damageTo = (row: MatrixRow, targetId: string): number =>
+    (row === null ? totalReceived : matrix.get(row))?.get(targetId) ?? 0;
+  const columns: readonly DataColumn<MatrixRow>[] = [
+    {
+      key: 'attacker',
+      header: 'Attacker ↓ / Target →',
+      rowHeader: true,
+      cell: (row) =>
+        row === null ? 'Total Received' : getUnitName(row, unitMap),
+      cellProps: (row) => ({
+        className:
+          row === null
+            ? `${EDGE} bg-surface-deep font-bold text-cyan-400`
+            : `${EDGE} bg-surface-base text-text-theme-secondary font-semibold`,
+        title:
+          row === UNATTRIBUTED_DAMAGE_SOURCE ? UNATTRIBUTED_TITLE : undefined,
+      }),
+      className: '@min-[34rem]:sticky left-0 z-10',
+    },
+    ...targetIds.map((targetId): DataColumn<MatrixRow> => {
+      const name = getUnitName(targetId, unitMap);
+      return {
+        key: targetId,
+        header: name,
+        blockLabel: `Damage to ${name}`,
+        cell: (row) => <Figure value={damageTo(row, targetId)} />,
+        cellProps: (row) => {
+          const damage = damageTo(row, targetId);
+          const own = row === targetId;
+          const tone =
+            row === null
+              ? 'bg-surface-deep font-bold text-cyan-400'
+              : own
+                ? 'bg-surface-raised text-text-theme-muted'
+                : damage > 0
+                  ? 'bg-surface-base/50 text-text-theme-primary'
+                  : 'bg-surface-base/30 text-text-theme-secondary';
+          return {
+            // A block names only the units that were hit.
+            className: `${VALUE} ${tone} ${damage > 0 ? '' : '@max-[34rem]:hidden'}`,
+            'data-testid': own ? 'self-damage-cell' : undefined,
+          };
+        },
+      };
+    }),
+    {
+      key: 'dealt',
+      header: 'Total Dealt',
+      cell: (row) => (
+        <Figure
+          value={row === null ? grandTotal : (totalDealt.get(row) ?? 0)}
+        />
+      ),
+      cellProps: (row) => ({
+        className: `${VALUE} bg-surface-deep font-bold ${row === null ? 'text-text-theme-primary' : 'text-amber-400'}`,
+      }),
+    },
+  ];
+
   return (
-    <div className="overflow-x-auto" data-testid="damage-matrix">
-      <table className="w-full border-collapse text-sm">
-        <thead>
-          <tr>
-            <th className="border-border-theme bg-surface-base text-text-theme-secondary sticky left-0 z-10 border p-2 text-left font-semibold">
-              Attacker ↓ / Target →
-            </th>
-            {targetIds.map((targetId) => (
-              <th
-                key={targetId}
-                className="border-border-theme bg-surface-base text-text-theme-secondary min-w-[80px] border p-2 text-center font-semibold"
-                title={getUnitName(targetId, unitMap)}
-              >
-                {getUnitName(targetId, unitMap)}
-              </th>
-            ))}
-            <th className="border-border-theme bg-surface-deep min-w-[80px] border p-2 text-center font-bold text-amber-400">
-              Total Dealt
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {attackerIds.map((attackerId) => {
-            const attackerTargets = matrix.get(attackerId);
-            const attackerDealt = totalDealt.get(attackerId) ?? 0;
-
-            return (
-              <tr key={attackerId}>
-                <th
-                  className="border-border-theme bg-surface-base text-text-theme-secondary sticky left-0 z-10 border p-2 text-left font-semibold"
-                  title={
-                    attackerId === UNATTRIBUTED_DAMAGE_SOURCE
-                      ? UNATTRIBUTED_TITLE
-                      : getUnitName(attackerId, unitMap)
-                  }
-                >
-                  {getUnitName(attackerId, unitMap)}
-                </th>
-                {targetIds.map((targetId) => {
-                  const damage = attackerTargets?.get(targetId) ?? 0;
-                  const isSelfDamage = attackerId === targetId;
-
-                  return (
-                    <td
-                      key={targetId}
-                      className={`border-border-theme border p-2 text-center font-mono ${
-                        isSelfDamage
-                          ? 'bg-surface-raised text-text-theme-muted'
-                          : damage > 0
-                            ? 'bg-surface-base/50 text-text-theme-primary'
-                            : 'bg-surface-base/30 text-text-theme-secondary'
-                      }`}
-                      data-testid={
-                        isSelfDamage ? 'self-damage-cell' : undefined
-                      }
-                    >
-                      {damage > 0 ? damage : '—'}
-                    </td>
-                  );
-                })}
-                <td className="border-border-theme bg-surface-deep border p-2 text-center font-mono font-bold text-amber-400">
-                  {attackerDealt}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th className="border-border-theme bg-surface-deep sticky left-0 z-10 border p-2 text-left font-bold text-cyan-400">
-              Total Received
-            </th>
-            {targetIds.map((targetId) => {
-              const received = totalReceived.get(targetId) ?? 0;
-              return (
-                <td
-                  key={targetId}
-                  className="border-border-theme bg-surface-deep border p-2 text-center font-mono font-bold text-cyan-400"
-                >
-                  {received}
-                </td>
-              );
-            })}
-            <td className="border-border-theme bg-surface-deep text-text-theme-primary border p-2 text-center font-mono font-bold">
-              {grandTotal}
-            </td>
-          </tr>
-        </tfoot>
-      </table>
+    <div data-testid="damage-matrix">
+      <DataTable
+        label="Damage Matrix"
+        blocks
+        columns={columns}
+        rows={[...attackerIds, null]}
+        rowKey={(attackerId) => attackerId ?? 'total'}
+        className="border-collapse"
+      />
       {inferredTotal > 0 && (
         <p
           className="text-text-theme-muted mt-2 text-xs"

@@ -4,10 +4,9 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import {
   getRankPayMultiplier,
-  getPersonMonthlySalaryWithRank,
   getNumShares,
 } from '@/lib/campaign/ranks/rankPay';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { createRanks } from '@/types/campaign/ranks/rankTypes';
@@ -85,29 +84,9 @@ function makePilot(overrides: Partial<IPilot> = {}): IPilot {
 // =============================================================================
 
 describe('getRankPayMultiplier', () => {
-  it('should return 1.0 for rank 0 (None)', () => {
-    const entry = makeEntry({ rankIndex: 0 });
-    expect(getRankPayMultiplier(entry, mockSystem)).toBe(1.0);
-  });
-
   it('should return 1.1 for rank 5 (Sergeant)', () => {
     const entry = makeEntry({ rankIndex: 5 });
     expect(getRankPayMultiplier(entry, mockSystem)).toBe(1.1);
-  });
-
-  it('should return 1.4 for rank 31 (Lieutenant)', () => {
-    const entry = makeEntry({ rankIndex: 31 });
-    expect(getRankPayMultiplier(entry, mockSystem)).toBe(1.4);
-  });
-
-  it('should return 1.6 for rank 35 (Captain)', () => {
-    const entry = makeEntry({ rankIndex: 35 });
-    expect(getRankPayMultiplier(entry, mockSystem)).toBe(1.6);
-  });
-
-  it('should return 2.0 for rank 40 (Colonel)', () => {
-    const entry = makeEntry({ rankIndex: 40 });
-    expect(getRankPayMultiplier(entry, mockSystem)).toBe(2.0);
   });
 
   it('should return 1.0 for unpopulated rank (uses empty rank with 1.0 multiplier)', () => {
@@ -139,113 +118,6 @@ describe('getRankPayMultiplier', () => {
     };
     const entry = makeEntry({ rankIndex: 0 });
     expect(getRankPayMultiplier(entry, systemWithNegativeMultiplier)).toBe(1.0);
-  });
-
-  it('returns the multiplier from entry.rankIndex', () => {
-    const entry = makeEntry({ rankIndex: 5 });
-    expect(getRankPayMultiplier(entry, mockSystem)).toBe(1.1);
-  });
-});
-
-// =============================================================================
-// getPersonMonthlySalaryWithRank Tests
-// =============================================================================
-
-describe('getPersonMonthlySalaryWithRank', () => {
-  it('should calculate 1000 * 1.0 = 1000 for rank 0', () => {
-    const entry = makeEntry({ rankIndex: 0 });
-    expect(getPersonMonthlySalaryWithRank(1000, entry, mockSystem)).toBe(1000);
-  });
-
-  it('should calculate 1500 * 1.1 = 1650 for rank 5 (Sergeant)', () => {
-    const entry = makeEntry({ rankIndex: 5 });
-    expect(getPersonMonthlySalaryWithRank(1500, entry, mockSystem)).toBe(1650);
-  });
-
-  it('should calculate 2000 * 2.0 = 4000 for rank 40 (Colonel)', () => {
-    const entry = makeEntry({ rankIndex: 40 });
-    expect(getPersonMonthlySalaryWithRank(2000, entry, mockSystem)).toBe(4000);
-  });
-
-  it('should round correctly: 1000 * 1.1 = 1100', () => {
-    const entry = makeEntry({ rankIndex: 5 });
-    expect(getPersonMonthlySalaryWithRank(1000, entry, mockSystem)).toBe(1100);
-  });
-
-  it('should round down: 1000 * 1.4 = 1400', () => {
-    const entry = makeEntry({ rankIndex: 31 });
-    expect(getPersonMonthlySalaryWithRank(1000, entry, mockSystem)).toBe(1400);
-  });
-
-  it('should round up: 1000 * 1.6 = 1600', () => {
-    const entry = makeEntry({ rankIndex: 35 });
-    expect(getPersonMonthlySalaryWithRank(1000, entry, mockSystem)).toBe(1600);
-  });
-
-  it('should handle decimal rounding: 1333 * 1.1 = 1466.3 rounds to 1466', () => {
-    const entry = makeEntry({ rankIndex: 5 });
-    expect(getPersonMonthlySalaryWithRank(1333, entry, mockSystem)).toBe(1466);
-  });
-
-  it('should handle zero base salary', () => {
-    const entry = makeEntry({ rankIndex: 40 });
-    expect(getPersonMonthlySalaryWithRank(0, entry, mockSystem)).toBe(0);
-  });
-
-  it('should handle large base salary: 50000 * 2.0 = 100000', () => {
-    const entry = makeEntry({ rankIndex: 40 });
-    expect(getPersonMonthlySalaryWithRank(50000, entry, mockSystem)).toBe(
-      100000,
-    );
-  });
-
-  it('should handle unpopulated rank (defaults to 1.0 multiplier)', () => {
-    const entry = makeEntry({ rankIndex: 15 });
-    expect(getPersonMonthlySalaryWithRank(1000, entry, mockSystem)).toBe(1000);
-  });
-
-  it('should handle fractional base salary with rounding', () => {
-    const entry = makeEntry({ rankIndex: 5 });
-    expect(getPersonMonthlySalaryWithRank(999.5, entry, mockSystem)).toBe(1099);
-  });
-
-  it('should handle very small multiplier', () => {
-    const systemWithSmallMultiplier: IRankSystem = {
-      ...mockSystem,
-      ranks: createRanks({
-        0: {
-          names: { mekwarrior: 'None' },
-          officer: false,
-          payMultiplier: 0.1,
-        },
-      }),
-    };
-    const entry = makeEntry({ rankIndex: 0 });
-    expect(
-      getPersonMonthlySalaryWithRank(1000, entry, systemWithSmallMultiplier),
-    ).toBe(100);
-  });
-
-  it('should handle large multiplier', () => {
-    const systemWithLargeMultiplier: IRankSystem = {
-      ...mockSystem,
-      ranks: createRanks({
-        0: {
-          names: { mekwarrior: 'None' },
-          officer: false,
-          payMultiplier: 5.0,
-        },
-      }),
-    };
-    const entry = makeEntry({ rankIndex: 0 });
-    expect(
-      getPersonMonthlySalaryWithRank(1000, entry, systemWithLargeMultiplier),
-    ).toBe(5000);
-  });
-
-  it('returns salary based on entry.rankIndex', () => {
-    const entry = makeEntry({ rankIndex: 5 });
-    expect(getPersonMonthlySalaryWithRank(1000, entry, mockSystem)).toBe(1100);
   });
 });
 

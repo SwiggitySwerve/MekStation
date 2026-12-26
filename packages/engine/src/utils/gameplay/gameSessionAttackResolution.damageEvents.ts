@@ -12,21 +12,29 @@ import {
 } from '@/types/gameplay';
 import { entryAt } from '@/utils/indexed';
 
-import type { CriticalHitEvent } from './criticalHitResolution/types';
+import type {
+  CriticalHitEvent,
+  ICriticalRollOptions,
+} from './criticalHitResolution/types';
 import type { D6Roller } from './diceTypes';
 
 import { armorPiercingCriticalModifier } from './armorPiercing';
+import { buildDefaultComponentDamageState } from './componentDamage';
+import { skillsInBattle } from './crewSeats';
 import {
   checkTACTrigger,
   processTAC,
   resolveCriticalHits,
 } from './criticalHitResolution';
+import { lostThisPhase } from './criticalHitResolution/phaseLosses';
 import {
   armorNegatedHit,
   hardenedCriticalModifier,
   phaseDamageField,
   type resolveDamage as resolveDamagePipeline,
 } from './damage';
+import { mountJamRoll } from './directionalTorsoMounts';
+import { type firingArcToString } from './firingArc';
 import {
   createDamageAppliedEvent,
   createLocationDestroyedEvent,
@@ -41,13 +49,12 @@ import {
 } from './gameSessionAttackResolution.neuralFeedback';
 import {
   appendUnitDestroyedEvent,
-  buildDefaultComponentDamageState,
   emitCriticalEvents,
-  type firingArcToString,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import { physicalCriticalLocationEvents } from './gameSessionPhysicalCriticals';
 import { isSmallUnit } from './infantry/identity';
-import { isLegLocation } from './pilotingSkillRolls';
+import { checkPhaseDamagePSR } from './pilotingSkillRolls';
 import { criticalSlotsNow } from './weaponExplosion';
 
 export type AttackDamageResult = ReturnType<typeof resolveDamagePipeline>;
@@ -55,9 +62,10 @@ export type AttackDamageResult = ReturnType<typeof resolveDamagePipeline>;
 type AttackLocationDamage =
   AttackDamageResult['result']['locationDamages'][number];
 
-export type CriticalEdgeOptionsFactory = () => Parameters<
-  typeof resolveCriticalHits
->[7];
+/** The struck unit is added at each roll, as the hit has left it by then. */
+export type CriticalEdgeOptionsFactory = () =>
+  | Omit<ICriticalRollOptions, 'target'>
+  | undefined;
 
 /**
  * A head hit's knock-out reroll is recorded with the wound, after the
@@ -108,6 +116,7 @@ export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
   readonly previousDestroyedLocations: readonly CombatLocation[];
   readonly turn: number;
   readonly targetId: string;
+  readonly d6Roller: D6Roller;
 }): Log {
   let currentSession = input.session;
   const newlyDestroyed = newlyDestroyedLocations(
@@ -130,6 +139,13 @@ export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
         armorRemaining: locationDamage.armorRemaining,
         structureRemaining: locationDamage.structureRemaining,
         locationDestroyed: locationDamage.destroyed,
+        ...(locationDamage === locationDamages[0]
+          ? mountJamRoll(
+              currentSession.currentState.units[input.targetId],
+              locationDamage,
+              input.d6Roller,
+            )
+          : {}),
       }),
     );
 
@@ -140,29 +156,28 @@ export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
       );
       currentSession = appendEvent(
         currentSession,
-        createLocationDestroyedEvent(
-          currentSession.id,
-          currentSession.events.length,
-          input.turn,
-          input.targetId,
-          locationDamage.location,
-          cascadedArm,
-          locationDamage !== locationDamages[0],
-        ),
+        createLocationDestroyedEvent({
+          gameId: currentSession.id,
+          sequence: currentSession.events.length,
+          turn: input.turn,
+          unitId: input.targetId,
+          location: locationDamage.location,
+          cascadedTo: cascadedArm,
+          viaTransfer: locationDamage !== locationDamages[0],
+        }),
       );
 
       if (cascadedArm) {
         currentSession = appendEvent(
           currentSession,
-          createLocationDestroyedEvent(
-            currentSession.id,
-            currentSession.events.length,
-            input.turn,
-            input.targetId,
-            cascadedArm,
-            undefined,
-            false,
-          ),
+          createLocationDestroyedEvent({
+            gameId: currentSession.id,
+            sequence: currentSession.events.length,
+            turn: input.turn,
+            unitId: input.targetId,
+            location: cascadedArm,
+            viaTransfer: false,
+          }),
         );
       }
     }
@@ -173,15 +188,15 @@ export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
     ) {
       currentSession = appendEvent(
         currentSession,
-        createTransferDamageEvent(
-          currentSession.id,
-          currentSession.events.length,
-          input.turn,
-          input.targetId,
-          locationDamage.location,
-          locationDamage.transferLocation,
-          locationDamage.transferredDamage,
-        ),
+        createTransferDamageEvent({
+          gameId: currentSession.id,
+          sequence: currentSession.events.length,
+          turn: input.turn,
+          unitId: input.targetId,
+          fromLocation: locationDamage.location,
+          toLocation: locationDamage.transferLocation,
+          damage: locationDamage.transferredDamage,
+        }),
       );
     }
   }
@@ -212,6 +227,8 @@ export function emitDamageCriticalEvents(input: {
   readonly buildTargetCriticalEdgeOptions: CriticalEdgeOptionsFactory;
   /** The bin the hit's round came from. */
   readonly roundBin?: IAmmoSlotState;
+  /** Of the critical roll a pop-up mine adds; undefined for other weapons. */
+  readonly mineModifier?: number;
 }): { session: IGameSession; damageResult: AttackDamageResult } {
   let currentSession = input.session;
   const slotHits: CriticalHitEvent[] = [];
@@ -223,13 +240,41 @@ export function emitDamageCriticalEvents(input: {
     buildDefaultComponentDamageState();
   const criticalEdgeOptions = () => {
     const options = input.buildTargetCriticalEdgeOptions();
+    const { events, currentState } = currentSession;
+    const target = entryAt(currentState.units, input.targetId);
     return {
       ...options,
+      target,
+      destroyedLocations: target.destroyedLocations,
+      lostThisPhase: lostThisPhase(
+        events,
+        input.targetId,
+        input.turn,
+        GamePhase.WeaponAttack,
+      ),
       edgePointsRemaining: edgeLeft(
         options?.edgePointsRemaining,
         input.damageResult.result.pilotDamage?.edgePointsRemaining,
       ),
     };
+  };
+
+  // A limb or head the critical took off is gone, whatever armor it had left.
+  const recordLostLocation = (
+    location: CombatLocation,
+    result: ReturnType<typeof resolveCriticalHits>,
+  ): void => {
+    const target = entryAt(currentSession.currentState.units, input.targetId);
+    if (target.destroyedLocations.includes(location)) return;
+    currentSession = physicalCriticalLocationEvents({
+      gameId: currentSession.id,
+      sequence: currentSession.events.length,
+      turn: input.turn,
+      unitId: input.targetId,
+      location,
+      phase: GamePhase.WeaponAttack,
+      result,
+    }).reduce(appendEvent, currentSession);
   };
 
   for (const locationDamage of input.damageResult.result.locationDamages) {
@@ -241,7 +286,6 @@ export function emitDamageCriticalEvents(input: {
         targetComponentDamage,
         input.d6Roller,
         undefined,
-        undefined,
         criticalEdgeOptions(),
       );
       slotHits.push(...criticalResult.events);
@@ -250,6 +294,10 @@ export function emitDamageCriticalEvents(input: {
         criticalResult.events,
         input.turn,
         input.targetId,
+      );
+      recordLostLocation(
+        locationDamage.location as CombatLocation,
+        criticalResult,
       );
       manifest = criticalResult.updatedManifest;
       targetComponentDamage = criticalResult.updatedComponentDamage;
@@ -273,7 +321,8 @@ export function emitDamageCriticalEvents(input: {
     }
   }
 
-  // One more critical roll on a location the damage did not open.
+  const [firstHit] = input.damageResult.result.locationDamages;
+  // One more critical roll, whether or not the damage opened the location.
   const rollUnopened = (location: CombatLocation, modifier: number): void => {
     const edgeOptions = criticalEdgeOptions();
     const result = processTAC(
@@ -282,10 +331,10 @@ export function emitDamageCriticalEvents(input: {
       manifest,
       targetComponentDamage,
       input.d6Roller,
-      undefined,
       {
         ...edgeOptions,
-        criticalHitModifier: (edgeOptions?.criticalHitModifier ?? 0) + modifier,
+        criticalHitModifier: (edgeOptions.criticalHitModifier ?? 0) + modifier,
+        struckLocation: firstHit?.location as CombatLocation | undefined,
       },
     );
     manifest = result.updatedManifest;
@@ -297,6 +346,7 @@ export function emitDamageCriticalEvents(input: {
       input.turn,
       input.targetId,
     );
+    recordLostLocation(location, result);
     currentSession = appendCritInducedAmmoExplosionEvents({
       session: currentSession,
       criticalEvents: result.events,
@@ -305,7 +355,6 @@ export function emitDamageCriticalEvents(input: {
     });
   };
 
-  const [firstHit] = input.damageResult.result.locationDamages;
   // A hit without damage lists no location and scores no critical
   // (TWDamageManager.java:796).
   if (
@@ -323,13 +372,15 @@ export function emitDamageCriticalEvents(input: {
         ),
       );
   }
-  const armorPiercing = armorPiercingCriticalModifier(
-    input.roundBin,
-    firstHit,
-    input.targetStateForDamage.armorTypeByLocation,
-  );
-  if (firstHit && armorPiercing !== undefined)
-    rollUnopened(firstHit.location as CombatLocation, armorPiercing);
+  const extraRoll =
+    input.mineModifier ??
+    armorPiercingCriticalModifier(
+      input.roundBin,
+      firstHit,
+      input.targetStateForDamage.armorTypeByLocation,
+    );
+  if (firstHit && !firstHit.destroyed && extraRoll !== undefined)
+    rollUnopened(firstHit.location as CombatLocation, extraRoll);
 
   return {
     session: currentSession,
@@ -351,55 +402,34 @@ export function emitDamagePsrEvents(input: {
   readonly targetId: string;
 }): IGameSession {
   let currentSession = input.session;
-  const targetUnit = currentSession.units.find(
-    (unit) => unit.id === input.targetId,
-  );
-
   // Platoons and squads have nothing to fall over (Entity.java:17088-17100).
   if (isSmallUnit(currentSession.currentState.units[input.targetId]))
     return currentSession;
 
-  for (const locationDamage of input.damageResult.result.locationDamages) {
-    if (
-      isLegLocation(locationDamage.location) &&
-      locationDamage.structureDamage > 0
-    ) {
-      currentSession = appendEvent(
-        currentSession,
-        createPSRTriggeredEvent(
-          currentSession.id,
-          currentSession.events.length,
-          input.turn,
-          GamePhase.WeaponAttack,
-          input.targetId,
-          'Leg damage (internal structure exposed)',
-          0,
-          'leg_damage',
-          targetUnit?.piloting,
-          PSRTrigger.LegDamage,
-        ),
-      );
-      break;
-    }
-  }
-
-  const postAttackDamageThisPhase =
-    currentSession.currentState.units[input.targetId]?.damageThisPhase ?? 0;
-  if (input.preAttackDamageThisPhase < 20 && postAttackDamageThisPhase >= 20) {
+  const target = currentSession.currentState.units[input.targetId];
+  if (
+    target &&
+    checkPhaseDamagePSR(target) &&
+    !checkPhaseDamagePSR({
+      ...target,
+      damageThisPhase: input.preAttackDamageThisPhase,
+    })
+  ) {
     currentSession = appendEvent(
       currentSession,
-      createPSRTriggeredEvent(
-        currentSession.id,
-        currentSession.events.length,
-        input.turn,
-        GamePhase.WeaponAttack,
-        input.targetId,
-        '20+ damage this phase',
-        0,
-        'phase_damage_20_plus',
-        targetUnit?.piloting,
-        PSRTrigger.PhaseDamage20Plus,
-      ),
+      createPSRTriggeredEvent({
+        gameId: currentSession.id,
+        sequence: currentSession.events.length,
+        turn: input.turn,
+        phase: GamePhase.WeaponAttack,
+        unitId: input.targetId,
+        reason: '20+ damage this phase',
+        additionalModifier: 0,
+        triggerSource: 'phase_damage_20_plus',
+        basePilotingSkill: skillsInBattle(currentSession, input.targetId)
+          .piloting,
+        reasonCode: PSRTrigger.PhaseDamage20Plus,
+      }),
     );
   }
 
@@ -415,8 +445,10 @@ export function emitPilotAndDestructionEvents<Log extends ICombatLog>(input: {
 }): Log {
   let currentSession = input.session;
   const pilotDamage = input.damageResult.result.pilotDamage;
+  const crewLeft =
+    currentSession.currentState.units[input.targetId]?.hasEjected === true;
 
-  if (pilotDamage) {
+  if (pilotDamage && !crewLeft) {
     currentSession = appendEvent(
       currentSession,
       createPilotHitEvent(
@@ -434,6 +466,8 @@ export function emitPilotAndDestructionEvents<Log extends ICombatLog>(input: {
         pilotDamage.consciousnessCheckRequired,
         pilotDamage.conscious,
         {
+          knockedOutRoles: pilotDamage.knockedOutRoles,
+          pilotExtraHits: pilotDamage.pilotExtraHits,
           edgeReroll: pilotDamage.edgeReroll,
           edgeSuperseded: pilotDamage.edgeSuperseded,
           edgeTrigger: pilotDamage.edgeTrigger,
@@ -455,14 +489,21 @@ export function emitPilotAndDestructionEvents<Log extends ICombatLog>(input: {
     phase: input.phase,
   });
 
-  if (input.damageResult.result.unitDestroyed) {
+  const target = currentSession.currentState.units[input.targetId];
+  // The last of a crew can die of a hit that was counted before its criticals.
+  const diedAlone =
+    target?.crewSkills !== undefined &&
+    target.destroyed &&
+    !input.session.currentState.units[input.targetId]?.destroyed;
+  if (input.damageResult.result.unitDestroyed || diedAlone) {
     currentSession = appendUnitDestroyedEvent(currentSession, {
       turn: input.turn,
       phase: input.phase ?? GamePhase.WeaponAttack,
       unitId: input.targetId,
       cause:
         (input.damageResult.result
-          .destructionCause as IUnitDestroyedPayload['cause']) ?? 'damage',
+          .destructionCause as IUnitDestroyedPayload['cause']) ??
+        (diedAlone ? 'pilot_death' : 'damage'),
     });
   }
 

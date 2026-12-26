@@ -56,7 +56,7 @@ import { usePilotStore } from '@/stores/usePilotStore';
 import { resetPilotRequestsForTests } from '@/stores/usePilotStore.api';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 const autoAwardsProcessor = createAutoAwardsProcessor(campaignDayStores);
@@ -153,6 +153,7 @@ function buildWorld() {
       if (!pilot) throw new Error(`expected pilot ${id} in SQLite`);
       return pilot;
     }),
+    vaultLoaded: true,
   });
   registerBuiltinProcessors(campaignDayStores);
   const pipeline = getDayPipeline();

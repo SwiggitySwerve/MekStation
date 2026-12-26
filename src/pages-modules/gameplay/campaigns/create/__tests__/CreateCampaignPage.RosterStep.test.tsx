@@ -7,6 +7,47 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { RosterStep } from '../CreateCampaignPage.RosterStep';
 
+const CATALOG: Record<string, readonly object[]> = {
+  infantry: [
+    {
+      id: 'foot-rifle',
+      family: 'infantry',
+      chassis: 'Foot Platoon',
+      variant: 'Rifle',
+      name: 'Foot Platoon Rifle',
+      tonnage: 0,
+      year: 2400,
+    },
+  ],
+  battlearmor: [
+    {
+      id: 'elemental-sqd5',
+      family: 'battlearmor',
+      chassis: 'Elemental',
+      variant: '(Sqd5)',
+      name: 'Elemental (Sqd5)',
+      tonnage: 5,
+      year: 2868,
+    },
+    {
+      id: 'elemental-later',
+      family: 'battlearmor',
+      chassis: 'Elemental',
+      variant: 'Later',
+      name: 'Elemental Later',
+      tonnage: 5,
+      year: 3069,
+    },
+  ],
+};
+jest.mock('@/services/units/CanonicalUnitService', () => ({
+  getCanonicalUnitService: () => ({
+    getIndex: async (options?: { family: string }) =>
+      CATALOG[options?.family ?? 'battlemechs'] ?? [],
+    getById: async () => null,
+  }),
+}));
+
 jest.mock('@/services/units/listCampaignSavedDesigns', () => ({
   listCampaignSavedDesigns: jest.fn(),
 }));
@@ -37,6 +78,7 @@ describe('CreateCampaignPage RosterStep', () => {
 
     render(
       <RosterStep
+        startDate="3025-01-01"
         selectedUnits={[
           {
             id: 'unit-existing',
@@ -54,6 +96,7 @@ describe('CreateCampaignPage RosterStep', () => {
         onAddPilot={noop}
         onRemovePilot={noop}
         onAssignPilot={noop}
+        onSelectTrade={noop}
       />,
     );
 
@@ -68,15 +111,22 @@ describe('CreateCampaignPage RosterStep', () => {
       'custom-whm-6r-saved',
       'custom',
       3,
+      undefined,
     );
     expect(screen.getByTestId('roster-unit-unit-existing')).toHaveAttribute(
       'data-unit-ref',
       'custom-whm-6r-saved',
     );
     expect(listSavedDesignsMock).toHaveBeenCalledWith();
+    expect(screen.getByText('Saved Designs')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: 'Remove Existing Roster Mech from roster',
+      }),
+    ).toBeInTheDocument();
   });
 
-  it('offers saved vehicles and aircraft by family, and no troopers', async () => {
+  it('offers saved vehicles, aircraft and troopers by family, and no ProtoMechs', async () => {
     const onAddTemplateUnit = jest.fn();
     const saved = (id: string, unitType: UnitType) => ({
       id,
@@ -95,6 +145,7 @@ describe('CreateCampaignPage RosterStep', () => {
 
     render(
       <RosterStep
+        startDate="3025-01-01"
         selectedUnits={[]}
         selectedPilots={[]}
         pilotAssignments={{}}
@@ -103,6 +154,7 @@ describe('CreateCampaignPage RosterStep', () => {
         onAddPilot={noop}
         onRemovePilot={noop}
         onAssignPilot={noop}
+        onSelectTrade={noop}
       />,
     );
 
@@ -112,7 +164,12 @@ describe('CreateCampaignPage RosterStep', () => {
       fireEvent.click(button);
     expect(
       onAddTemplateUnit.mock.calls.map(([, , unitRef]) => unitRef),
-    ).toEqual(['vehicles:custom-tank', 'aerospace:custom-fighter']);
+    ).toEqual([
+      'vehicles:custom-tank',
+      'aerospace:custom-fighter',
+      'infantry:custom-platoon',
+      'battlearmor:custom-squad',
+    ]);
   });
 
   it('shows representative unit names and passes unitRef when adding a template unit', async () => {
@@ -120,6 +177,7 @@ describe('CreateCampaignPage RosterStep', () => {
 
     render(
       <RosterStep
+        startDate="3025-01-01"
         selectedUnits={[]}
         selectedPilots={[]}
         pilotAssignments={{}}
@@ -128,6 +186,7 @@ describe('CreateCampaignPage RosterStep', () => {
         onAddPilot={noop}
         onRemovePilot={noop}
         onAssignPilot={noop}
+        onSelectTrade={noop}
         loadSavedDesignIndex={async () => []}
       />,
     );
@@ -168,16 +227,17 @@ describe('CreateCampaignPage RosterStep', () => {
         unitRef,
         'canonical',
         1,
+        expect.any(Number),
       );
     }
-    await screen.findByRole('status');
+    await screen.findByText('No saved designs');
   });
 
-  it('loads saved designs with custom source, status, retry, and named groups', async () => {
+  it('searches the catalog and adds published platoons and squads', async () => {
     const onAddTemplateUnit = jest.fn();
-    let fail = true;
     render(
       <RosterStep
+        startDate="3025-01-01"
         selectedUnits={[]}
         selectedPilots={[]}
         pilotAssignments={{}}
@@ -186,6 +246,71 @@ describe('CreateCampaignPage RosterStep', () => {
         onAddPilot={noop}
         onRemovePilot={noop}
         onAssignPilot={noop}
+        onSelectTrade={noop}
+        loadSavedDesignIndex={async () => []}
+      />,
+    );
+    const family = screen.getByRole('combobox', {
+      name: 'Unit family for Campaign Roster',
+    });
+
+    for (const [value, search, unit] of [
+      ['infantry', 'foot', 'Foot Platoon Rifle'],
+      ['battlearmor', 'elem', 'Elemental (Sqd5)'],
+    ] as const) {
+      fireEvent.change(family, { target: { value } });
+      fireEvent.change(screen.getByTestId('player-search-input'), {
+        target: { value: search },
+      });
+      const add = await screen.findByRole('button', { name: `Add ${unit}` });
+      // A second press adds another copy.
+      fireEvent.click(add);
+      fireEvent.click(add);
+    }
+    // Not built until 3069.
+    expect(
+      screen.queryByRole('button', { name: 'Add Elemental Later' }),
+    ).toBeNull();
+
+    const platoon = [
+      'Foot Platoon Rifle',
+      0,
+      'infantry:foot-rifle',
+      'canonical',
+      1,
+      2400,
+    ];
+    const squad = [
+      'Elemental (Sqd5)',
+      5,
+      'battlearmor:elemental-sqd5',
+      'canonical',
+      1,
+      2868,
+    ];
+    expect(onAddTemplateUnit.mock.calls).toEqual([
+      platoon,
+      platoon,
+      squad,
+      squad,
+    ]);
+  });
+
+  it('loads saved designs with custom source, status, retry, and named groups', async () => {
+    const onAddTemplateUnit = jest.fn();
+    let fail = true;
+    render(
+      <RosterStep
+        startDate="3025-01-01"
+        selectedUnits={[]}
+        selectedPilots={[]}
+        pilotAssignments={{}}
+        onAddTemplateUnit={onAddTemplateUnit}
+        onRemoveUnit={noop}
+        onAddPilot={noop}
+        onRemovePilot={noop}
+        onAssignPilot={noop}
+        onSelectTrade={noop}
         loadSavedDesignIndex={async () => {
           if (fail) throw new Error('unavailable');
           const mech = UnitType.BATTLEMECH;
@@ -205,7 +330,7 @@ describe('CreateCampaignPage RosterStep', () => {
     fireEvent.click(screen.getByTestId('add-unit-light-mech'));
     fail = false;
     fireEvent.click(
-      screen.getByRole('button', { name: 'Retry saved designs' }),
+      screen.getByRole('button', { name: 'Try Again: Saved Designs' }),
     );
     fireEvent.click(
       await screen.findByRole('button', {
@@ -219,6 +344,7 @@ describe('CreateCampaignPage RosterStep', () => {
       'locust-lct-1v',
       'canonical',
       1,
+      2499,
     );
     expect(onAddTemplateUnit).toHaveBeenNthCalledWith(
       2,
@@ -227,8 +353,93 @@ describe('CreateCampaignPage RosterStep', () => {
       'custom-whm-6r-saved',
       'custom',
       undefined,
+      undefined,
     );
     expect(screen.getByText('Stock Templates')).toBeTruthy();
     expect(screen.getByText('1 saved design unavailable')).toBeTruthy();
+  });
+
+  it('offers only what is built by the start year, and names a chosen unit that is not', async () => {
+    const saved = (id: string, year?: number) => ({
+      id,
+      name: id,
+      tonnage: 50,
+      unitType: UnitType.BATTLEMECH,
+      currentVersion: 1,
+      year,
+    });
+    listSavedDesignsMock.mockResolvedValue([
+      saved('old-design', 2700),
+      saved('new-design', 3060),
+      saved('undated-design'),
+    ]);
+
+    render(
+      <RosterStep
+        startDate="2781-01-01"
+        onSelectTrade={noop}
+        selectedUnits={[
+          {
+            id: 'unit-late',
+            name: 'Marauder MAD-3R',
+            tonnage: 75,
+            year: 2819,
+          },
+        ]}
+        selectedPilots={[]}
+        pilotAssignments={{}}
+        onAddTemplateUnit={noop}
+        onRemoveUnit={noop}
+        onAddPilot={noop}
+        onRemovePilot={noop}
+        onAssignPilot={noop}
+      />,
+    );
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Add saved design old-design',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Add saved design undated-design' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Add saved design new-design' }),
+    ).toBeNull();
+    expect(screen.queryByTestId('add-unit-heavy-mech')).toBeNull();
+    expect(screen.getByTestId('add-unit-assault-mech')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Marauder MAD-3R is not built until 2819, so remove it or choose a later start date.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('asks only a reserve for a trade', () => {
+    const onSelectTrade = jest.fn();
+    render(
+      <RosterStep
+        startDate="3025-01-01"
+        selectedUnits={[{ id: 'mech', name: 'Locust LCT-1V', tonnage: 20 }]}
+        selectedPilots={[
+          { id: 'crew', name: 'MechWarrior 1' },
+          { id: 'reserve', name: 'MechWarrior 2' },
+        ]}
+        pilotAssignments={{ mech: 'crew' }}
+        onAddTemplateUnit={noop}
+        onRemoveUnit={noop}
+        onAddPilot={noop}
+        onRemovePilot={noop}
+        onAssignPilot={noop}
+        onSelectTrade={onSelectTrade}
+        loadSavedDesignIndex={() => Promise.resolve([])}
+      />,
+    );
+    expect(screen.queryByLabelText('Trade of MechWarrior 1')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Trade of MechWarrior 2'), {
+      target: { value: 'Vehicle Driver' },
+    });
+    expect(onSelectTrade).toHaveBeenCalledWith('reserve', 'Vehicle Driver');
   });
 });

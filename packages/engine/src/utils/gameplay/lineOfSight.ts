@@ -4,6 +4,7 @@
  */
 
 import type {
+  IHex,
   IHexCoordinate,
   IHexGrid,
 } from '@/types/gameplay/HexGridInterfaces';
@@ -14,8 +15,10 @@ import type {
   ILOSCalculationOptions,
   ILOSResult,
   ILOSUnitOccupantState,
+  IUnitSightLevel,
 } from './lineOfSight.types';
 
+import { isFoliageType } from './foliage';
 import { coordToKey, hexEquals, hexLine } from './hexMath';
 import {
   defenderFavorableDividedResult,
@@ -25,9 +28,7 @@ import {
   losSeverity,
 } from './lineOfSight.geometry';
 import {
-  getBlockingTerrain,
   occupantStateForHex,
-  parseTerrainFeatures,
   sharedEndpointBuildingContext,
 } from './lineOfSight.terrain';
 import { calculateLOSForInterveningHexes } from './lineOfSight.trace';
@@ -35,7 +36,10 @@ import {
   endpointWaterStatus,
   initialMinimumWaterDepth,
   landToUnderwaterBlocked,
+  terrainWaterDepth,
 } from './lineOfSight.water';
+import { depthUnderSurface } from './movement/fallDrop';
+import { hasOptionalRule } from './optionalRuleKeys';
 
 export type {
   ILOSCalculationOptions,
@@ -46,16 +50,6 @@ export type {
   LOSDamageableBuildingClass,
   LOSDamageableCoverSide,
 } from './lineOfSight.types';
-export { getBlockingTerrain, parseTerrainFeatures };
-
-const TAC_OPS_LOS_DIAGRAM_OPTIONAL_RULES = new Set([
-  'advanced_combat_tac_ops_los1',
-  'advanced-combat-tac-ops-los1',
-  'tac_ops_los1',
-  'tac-ops-los1',
-  'tacops_los1',
-  'tacops-los1',
-]);
 
 export function lineOfSightOptionsFromOptionalRules(
   optionalRules: readonly string[] | undefined,
@@ -65,8 +59,10 @@ export function lineOfSightOptionsFromOptionalRules(
   }
 
   return {
-    tacOpsLosDiagram: optionalRules.some((rule) =>
-      TAC_OPS_LOS_DIAGRAM_OPTIONAL_RULES.has(rule.toLowerCase()),
+    tacOpsLosDiagram: hasOptionalRule(
+      optionalRules,
+      'tacopslos1',
+      'advancedcombattacopslos1',
     ),
   };
 }
@@ -136,6 +132,32 @@ export function occupiedLosEndpoint(
   return anchor && hexEquals(anchor, position) ? occupant : undefined;
 }
 
+/** A grounded DropShip's own height, or the level of the unit named. */
+function endpointSight(
+  options: ILOSCalculationOptions,
+  unitId: string | undefined,
+  shipHeight: number | undefined,
+): IUnitSightLevel | undefined {
+  if (shipHeight !== undefined)
+    return { heldLevel: 0, height: shipHeight, hovers: false };
+  return unitId === undefined ? undefined : options.unitSight?.(unitId);
+}
+
+/** `relHeight()` plus the hex level (LosEffects.java:740-748, 48fcb2f64). */
+function topLevel(
+  sight: IUnitSightLevel,
+  grid: IHexGrid,
+  coord: IHexCoordinate,
+  hex: IHex | undefined,
+): number {
+  // Only a hex with water has a bottom below its level.
+  const bottom =
+    terrainWaterDepth(hex?.terrain ?? '') > 0
+      ? depthUnderSurface(grid, coord)
+      : 0;
+  return (hex?.elevation ?? 0) + (sight.heldLevel ?? -bottom) + sight.height;
+}
+
 function traceLine(
   from: IHexCoordinate,
   to: IHexCoordinate,
@@ -146,6 +168,8 @@ function traceLine(
   fromHeight?: number,
   toHeight?: number,
 ): ILOSResult {
+  const fromSight = endpointSight(options, options.attackerId, fromHeight);
+  const toSight = endpointSight(options, options.targetId, toHeight);
   const lineHexes = hexLine(from, to);
   const interveningHexes = interveningHexesForLine(lineHexes, from, to);
   const fromHex = grid.hexes.get(coordToKey(from));
@@ -154,19 +178,24 @@ function traceLine(
   const toBaseElevation = toHex?.elevation ?? 0;
   // LosEffects.java:655-664,736-747 at 48fcb2f64 bases the absolute
   // height on this candidate hex, which can differ from the center.
-  if (fromHeight !== undefined)
-    fromElevation ??= fromBaseElevation + fromHeight;
-  if (toHeight !== undefined) toElevation ??= toBaseElevation + toHeight;
-  const fromWater = endpointWaterStatus({
-    terrainString: fromHex?.terrain,
-    baseElevation: fromBaseElevation,
-    losElevation: fromElevation,
-  });
-  const toWater = endpointWaterStatus({
-    terrainString: toHex?.terrain,
-    baseElevation: toBaseElevation,
-    losElevation: toElevation,
-  });
+  if (fromSight) fromElevation ??= topLevel(fromSight, grid, from, fromHex);
+  if (toSight) toElevation ??= topLevel(toSight, grid, to, toHex);
+  const fromWater = {
+    ...endpointWaterStatus({
+      terrainString: fromHex?.terrain,
+      baseElevation: fromBaseElevation,
+      losElevation: fromElevation,
+    }),
+    hovers: fromSight?.hovers,
+  };
+  const toWater = {
+    ...endpointWaterStatus({
+      terrainString: toHex?.terrain,
+      baseElevation: toBaseElevation,
+      losElevation: toElevation,
+    }),
+    hovers: toSight?.hovers,
+  };
   const initialWaterDepth = initialMinimumWaterDepth(fromWater, toWater);
 
   if (!hexEquals(from, to) && landToUnderwaterBlocked(fromWater, toWater)) {
@@ -199,11 +228,10 @@ function traceLine(
   const targetHeight = toElevation ?? toBaseElevation + 1;
   const sameBuildingContext = sharedEndpointBuildingContext({
     fromHexTerrain: fromHex?.terrain,
-    fromBaseElevation,
-    fromLosElevation: fromElevation,
+    fromFloor:
+      (fromElevation ?? fromBaseElevation + 1) - (fromSight?.height ?? 1),
     toHexTerrain: toHex?.terrain,
-    toBaseElevation,
-    toLosElevation: toElevation,
+    toFloor: (toElevation ?? toBaseElevation + 1) - (toSight?.height ?? 1),
   });
 
   const sharedOptions = {
@@ -266,9 +294,7 @@ function stackedBlockingTerrainLabel(result: ILOSResult): string | undefined {
     .filter(
       (effect) =>
         hexEquals(effect.coord, blockedBy) &&
-        (effect.terrain === TerrainType.LightWoods ||
-          effect.terrain === TerrainType.HeavyWoods ||
-          effect.terrain === TerrainType.Smoke),
+        (isFoliageType(effect.terrain) || effect.terrain === TerrainType.Smoke),
     )
     .map((effect) => effect.terrain);
 

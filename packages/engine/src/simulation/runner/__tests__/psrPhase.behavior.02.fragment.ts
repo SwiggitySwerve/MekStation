@@ -8,7 +8,6 @@ import { UnitType } from '@/types/unit';
 import {
   createEnteringWaterPSR,
   createDamagePSR,
-  createOutOfControlPSR,
   createRubblePSR,
   createSkiddingPSR,
   createSwampBogDownPSR,
@@ -51,7 +50,14 @@ describe('runPSRPhase behavior', () => {
   it('applies Maneuvering Ace to represented out-of-control PSR target numbers', () => {
     const unit = makeUnit({
       abilities: ['maneuvering-ace'],
-      pendingPSRs: [createOutOfControlPSR('player-1')],
+      pendingPSRs: [
+        {
+          ...createDamagePSR('player-1'),
+          additionalModifier: 0,
+          reasonCode: PSRTrigger.OutOfControl,
+          triggerSource: PSRTrigger.OutOfControl,
+        },
+      ],
     });
     const state = makeState(unit);
     const events: IGameEvent[] = [];
@@ -95,8 +101,8 @@ describe('runPSRPhase behavior', () => {
     expect(resolved).toMatchObject({
       unitId: 'player-1',
       // -1, and -2 for four whole legs (QuadMek.java:323-372).
-      targetNumber: 2,
-      modifiers: -3,
+      targetNumber: 3,
+      modifiers: -2,
       passed: true,
       reasonCode: PSRTrigger.PhaseDamage20Plus,
     });

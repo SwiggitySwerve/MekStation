@@ -15,7 +15,7 @@ import { usedPriceShare } from '@/types/campaign/options/usedPrices';
 import { allCampaignOptionSections } from '@/types/campaign/options/workingOptions';
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
 
-import { selectDailyCostProjection } from '../../campaignCommandSelectors';
+import { selectDailyCostProjection } from '../../dailyCostProjection';
 import { processDailyCosts } from '../../dailyCostsProcessing';
 import { unitMaxStateFromAdapted } from '../../maxState/unitMaxStateResolver';
 import { unitNewPrice } from '../../maxState/unitNewPrice';
@@ -63,15 +63,17 @@ function company(
 
 /** The day's exact cost, after checking the charge and forecast round it. */
 function charged(campaign: ICampaign): number {
-  const exact = maintenanceToday(campaign).costOf(['unit']);
+  const exact = maintenanceToday(campaign).costOf(['unit'], 1);
   const { costs, finances } = processDailyCosts(campaign, []);
   expect(costs.maintenance.amount).toBe(Math.round(exact));
   expect(finances.balance.amount).toBe(
     campaign.finances.balance.amount - Math.round(exact),
   );
-  expect(selectDailyCostProjection(campaign, 0).maintenance).toBe(
-    Math.round(exact),
-  );
+  expect(
+    selectDailyCostProjection(campaign, [], new Map()).perDay.find(
+      ({ id }) => id === 'maintenance',
+    )?.amount ?? 0,
+  ).toBe(Math.round(exact));
   return exact;
 }
 
@@ -105,9 +107,10 @@ describe('maintenance cost method', () => {
     expect(company(mech).options.maintenanceCostMethod).toBe('byUnit');
     const older = company(mech, { maintenanceCostMethod: undefined });
     expect(charged(older)).toBe(100);
-    const fields = allCampaignOptionSections(older.options).flatMap(
-      (section) => section.fields,
-    );
+    const fields = allCampaignOptionSections(
+      older.options,
+      older.options,
+    ).flatMap((section) => section.fields);
     expect(
       fields.find((one) => one.id === 'maintenanceCostMethod')?.value,
     ).toBe('flat');
@@ -222,6 +225,6 @@ describe('maintenance cost method', () => {
   it('rounds the force once, not each unit', () => {
     const campaign = company(limits(scorpion), byUnit);
     const ids = Array<string>(28).fill('unit');
-    expect(maintenanceToday(campaign).costOf(ids)).toBe(25);
+    expect(maintenanceToday(campaign).costOf(ids, 1)).toBe(25);
   });
 });

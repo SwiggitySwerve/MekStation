@@ -15,7 +15,7 @@ import {
   javaCatalogAdditions,
   javaCatalogAdditionById,
 } from '@/__tests__/helpers/equipmentJavaAdditions.test-helpers';
-import { getWeaponData } from '@/engine/adapters/CompendiumAdapter';
+import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
 import { WEAPON_DATABASE } from '@/engine/adapters/CompendiumWeaponData';
 import { getSPADefinition } from '@/lib/spa';
 import { GameSide } from '@/types/gameplay';
@@ -35,17 +35,17 @@ import {
   hasAmmoForWeapon,
   initializeAmmoState,
 } from '@/utils/gameplay/ammoTracking';
+import {
+  isRotaryAutocannon,
+  isUltraAutocannon,
+} from '@/utils/gameplay/autocannonModes';
+import { isStreakLauncher } from '@/utils/gameplay/clusterWeapons';
 import { SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
-import { SPA_CATALOG } from '@/utils/gameplay/spaModifiers';
 import {
   isAMS,
   isLBXAC,
   isNarc,
-  isRotaryAC,
-  isStreakSRM,
   isTAG,
-  isUltraAC,
-  verifyStreakBehavior,
 } from '@/utils/gameplay/specialWeaponMechanics';
 
 import officialIndex from '../../../../../../public/data/equipment/official/index.json';
@@ -138,6 +138,9 @@ const ABSENT_ROTARY_AC_10_20_WEAPON_IDS = [
 
 const EXPECTED_BATTLEMECH_AMMO_GAP_IDS = {
   'battlemech-ammo-missing-compatible-weapon-refs': [
+    // Aircraft carry the bombs, the pods and the air-to-air missiles on bomb
+    // points; no weapon fires them.
+    'air-to-air-arrow',
     'ammo-lrm-10',
     'ammo-lrm-15',
     'ammo-lrm-20',
@@ -145,17 +148,23 @@ const EXPECTED_BATTLEMECH_AMMO_GAP_IDS = {
     'ammo-srm-2',
     'ammo-srm-4',
     'ammo-srm-6',
+    'bomb-cluster',
+    'bomb-fuel-air-large',
+    'bomb-fuel-air-small',
+    'bomb-he',
+    'bomb-inferno',
+    'bomb-laser-guided',
+    'bomb-thunder',
+    'light-air-to-air',
+    'rocket-pod',
+    'tag-pod',
   ],
   'unsupported-rotary-ac-10-20-ammo': ['rotaryac10', 'rotaryac20'],
   'duplicate-runtime-id': [
     'ams',
     'clan-lb-10-x-ac',
-    'clan-lb-2-x-ac',
     'clan-lb-20-x-ac',
     'clan-lb-5-x-ac',
-    'clan-streak-srm-2',
-    'clan-streak-srm-4',
-    'clan-streak-srm-6',
     'mrm-10',
     'mrm-20',
     'mrm-30',
@@ -169,21 +178,10 @@ const UNSUPPORTED_ROTARY_AC_10_20_AMMO_ID_SET: ReadonlySet<string> = new Set(
 
 const PROTOMECH_PROTO_MACHINE_GUN_AMMO_IDS = new Set([
   'clan-heavy-machine-gun-ammo-proto',
-  'clan-light-machine-gun-ammo-proto',
-  'clan-machine-gun-ammo-proto',
 ]);
 
 const EXPECTED_SCOPE_SPLIT_AMMO_GAP_IDS = {
-  'non-battlemech-aerospace-capital-ammo': [
-    'ammo-barracuda',
-    'ammo-barracuda-t',
-    'ammo-nac-10',
-    'ammo-nac-20',
-    'ammo-nac-25',
-    'ammo-nac-30',
-    'ammo-nac-35',
-    'ammo-nac-40',
-  ],
+  'non-battlemech-aerospace-capital-ammo': [],
   'non-battlemech-battle-armor': [
     'ba-advanced-srm-1',
     'ba-advanced-srm-2',
@@ -206,17 +204,12 @@ const EXPECTED_SCOPE_SPLIT_AMMO_GAP_IDS = {
   'non-battlemech-protomech': [
     'clan-ammo-protomech-lrm-1',
     'clan-ammo-protomech-lrm-11',
-    'clan-ammo-protomech-lrm-12',
     'clan-ammo-protomech-lrm-13',
     'clan-ammo-protomech-lrm-14',
     'clan-ammo-protomech-lrm-16',
     'clan-ammo-protomech-lrm-17',
     'clan-ammo-protomech-lrm-18',
     'clan-ammo-protomech-lrm-19',
-    'clan-ammo-protomech-lrm-2',
-    'clan-ammo-protomech-lrm-3',
-    'clan-ammo-protomech-lrm-4',
-    'clan-ammo-protomech-lrm-6',
     'clan-ammo-protomech-lrm-7',
     'clan-ammo-protomech-lrm-8',
     'clan-ammo-protomech-lrm-9',
@@ -237,9 +230,6 @@ const EXPECTED_SCOPE_SPLIT_AMMO_GAP_IDS = {
     'clan-ammo-protomech-lrtorpedo-8',
     'clan-ammo-protomech-lrtorpedo-9',
     'clan-heavy-machine-gun-ammo-proto',
-    'clan-light-machine-gun-ammo-proto',
-    'clan-machine-gun-ammo-proto',
-    'clan-protomech-ac-2',
     'clan-protomech-ac-4',
     'clan-protomech-ac-8',
   ],
@@ -298,7 +288,6 @@ const EXPECTED_EXPERIMENTAL_EMPTY_COMPATIBLE_AMMO_IDS = [
   'clan-streak-lrm-20',
   'clan-streak-lrm-3',
   'clan-streak-lrm-4',
-  'clan-streak-lrm-5',
   'clan-streak-lrm-6',
   'clan-streak-lrm-7',
   'clan-streak-lrm-8',
@@ -321,21 +310,17 @@ const EXPECTED_UNOFFICIAL_EMPTY_COMPATIBLE_AMMO_IDS = [
   'ammo-gac-4',
   'ammo-gac-6',
   'ammo-gac-8',
-  'ammo-heavy-n-gauss',
   'ammo-lac-10',
   'ammo-lac-2',
   'ammo-lac-20',
   'ammo-lac-5',
-  'ammo-light-n-gauss',
   'ammo-lrm-10-primitive',
   'ammo-lrm-15-primitive',
   'ammo-lrm-20-primitive',
   'ammo-lrm-5-primitive',
-  'ammo-medium-n-gauss',
   'ammo-srm-2-primitive',
   'ammo-srm-4-primitive',
   'ammo-srm-6-primitive',
-  'apgaussrifle',
   'clan-ammo-atm-12',
   'clan-ammo-atm-12-er',
   'clan-ammo-atm-12-he',
@@ -351,7 +336,6 @@ const EXPECTED_UNOFFICIAL_EMPTY_COMPATIBLE_AMMO_IDS = [
   'clan-ammo-iatm-12',
   'clan-ammo-iatm-12-er',
   'clan-ammo-iatm-12-he',
-  'clan-ammo-iatm-3',
   'clan-ammo-iatm-3-er',
   'clan-ammo-iatm-3-he',
   'clan-ammo-iatm-6',
@@ -360,12 +344,6 @@ const EXPECTED_UNOFFICIAL_EMPTY_COMPATIBLE_AMMO_IDS = [
   'clan-ammo-iatm-9',
   'clan-ammo-iatm-9-er',
   'clan-ammo-iatm-9-he',
-  'clan-ammo-srm-1',
-  'clan-ammo-srm-3',
-  'clan-ammo-srm-5',
-  'clan-streak-srm-1',
-  'clan-streak-srm-3',
-  'clan-streak-srm-5',
   'clanimpammosrm2',
   'clanimprovedlrm10ammo',
   'clanimprovedlrm15ammo',
@@ -405,6 +383,39 @@ const EXPECTED_UNOFFICIAL_EMPTY_COMPATIBLE_AMMO_IDS = [
 ] satisfies readonly string[];
 
 const EXPECTED_BATTLEMECH_COMPATIBLE_AMMO_IDS = [
+  // Bins that took the launchers of their retired Java twins.
+  'ammo-barracuda',
+  'ammo-barracuda-t',
+  'ammo-heavy-n-gauss',
+  'ammo-light-n-gauss',
+  'ammo-medium-n-gauss',
+  'ammo-nac-10',
+  'ammo-nac-20',
+  'ammo-nac-25',
+  'ammo-nac-30',
+  'ammo-nac-35',
+  'ammo-nac-40',
+  'apgaussrifle',
+  'clan-ammo-iatm-3',
+  'clan-ammo-protomech-lrm-12',
+  'clan-ammo-protomech-lrm-2',
+  'clan-ammo-protomech-lrm-3',
+  'clan-ammo-protomech-lrm-4',
+  'clan-ammo-protomech-lrm-6',
+  'clan-ammo-srm-1',
+  'clan-ammo-srm-3',
+  'clan-ammo-srm-5',
+  'clan-lb-2-x-ac',
+  'clan-light-machine-gun-ammo-proto',
+  'clan-machine-gun-ammo-proto',
+  'clan-protomech-ac-2',
+  'clan-streak-lrm-5',
+  'clan-streak-srm-1',
+  'clan-streak-srm-2',
+  'clan-streak-srm-3',
+  'clan-streak-srm-4',
+  'clan-streak-srm-5',
+  'clan-streak-srm-6',
   'ac-10-ammo',
   'ac-2-ammo',
   'ac-2-ap-ammo',
@@ -462,6 +473,104 @@ const EXPECTED_BATTLEMECH_COMPATIBLE_AMMO_IDS = [
   'uac-2-ammo',
   'uac-20-ammo',
   'uac-5-ammo',
+  // Semi-guided and anti-armor missiles (AmmoType.java, MegaMek 48fcb2f64).
+  'ammo-lrm-10-primitive-semi-guided',
+  'ammo-lrm-10-semi-guided',
+  'ammo-lrm-15-primitive-semi-guided',
+  'ammo-lrm-15-semi-guided',
+  'ammo-lrm-20-primitive-semi-guided',
+  'ammo-lrm-20-semi-guided',
+  'ammo-lrm-5-primitive-semi-guided',
+  'ammo-lrm-5-semi-guided',
+  'ammo-mml-3-lrm-semi-guided',
+  'ammo-mml-3-srm-ax',
+  'ammo-mml-5-lrm-semi-guided',
+  'ammo-mml-5-srm-ax',
+  'ammo-mml-7-lrm-semi-guided',
+  'ammo-mml-7-srm-ax',
+  'ammo-mml-9-lrm-semi-guided',
+  'ammo-mml-9-srm-ax',
+  'ammo-srm-2-ax',
+  'ammo-srm-2-primitive-ax',
+  'ammo-srm-4-ax',
+  'ammo-srm-4-primitive-ax',
+  'ammo-srm-6-ax',
+  'ammo-srm-6-primitive-ax',
+  'ammo-thunderbolt-10-semi-guided',
+  'ammo-thunderbolt-15-semi-guided',
+  'ammo-thunderbolt-20-semi-guided',
+  'ammo-thunderbolt-5-semi-guided',
+  'enhancedlrm10-semi-guided',
+  'enhancedlrm15-semi-guided',
+  'enhancedlrm20-semi-guided',
+  'enhancedlrm5-semi-guided',
+  // The rounds of one launcher size, and the Clan light machine gun bins.
+  'ammo-lrm-10-fragmentation',
+  'ammo-lrm-10-swarm',
+  'ammo-lrm-10-thunder',
+  'ammo-lrm-15-fragmentation',
+  'ammo-lrm-15-swarm',
+  'ammo-lrm-15-thunder',
+  'ammo-lrm-20-fragmentation',
+  'ammo-lrm-20-swarm',
+  'ammo-lrm-20-thunder',
+  'ammo-lrm-5-fragmentation',
+  'ammo-lrm-5-swarm',
+  'ammo-lrm-5-thunder',
+  'ammo-srm-2-fragmentation',
+  'ammo-srm-2-inferno',
+  'ammo-srm-2-tandem-charge',
+  'ammo-srm-4-fragmentation',
+  'ammo-srm-4-inferno',
+  'ammo-srm-4-tandem-charge',
+  'ammo-srm-6-fragmentation',
+  'ammo-srm-6-inferno',
+  'ammo-srm-6-tandem-charge',
+  'clan-ammo-lrm-10-fragmentation',
+  'clan-ammo-lrm-10-swarm',
+  'clan-ammo-lrm-10-thunder',
+  'clan-ammo-lrm-15-fragmentation',
+  'clan-ammo-lrm-15-swarm',
+  'clan-ammo-lrm-15-thunder',
+  'clan-ammo-lrm-20-fragmentation',
+  'clan-ammo-lrm-20-swarm',
+  'clan-ammo-lrm-20-thunder',
+  'clan-ammo-lrm-5-fragmentation',
+  'clan-ammo-lrm-5-swarm',
+  'clan-ammo-lrm-5-thunder',
+  'clan-ammo-srm-2-fragmentation',
+  'clan-ammo-srm-2-inferno',
+  'clan-ammo-srm-2-tandem-charge',
+  'clan-ammo-srm-4-fragmentation',
+  'clan-ammo-srm-4-inferno',
+  'clan-ammo-srm-4-tandem-charge',
+  'clan-ammo-srm-6-fragmentation',
+  'clan-ammo-srm-6-inferno',
+  'clan-ammo-srm-6-tandem-charge',
+  'clan-light-machine-gun-ammo-full',
+  'clan-light-machine-gun-ammo-half',
+  // The special artillery and mortar rounds.
+  'smoke-long-tom-ammo',
+  'smoke-sniper-ammo',
+  'smoke-thumper-ammo',
+  'cluster-long-tom-ammo',
+  'cluster-sniper-ammo',
+  'cluster-thumper-ammo',
+  'flechette-long-tom-ammo',
+  'flechette-sniper-ammo',
+  'flechette-thumper-ammo',
+  'copperhead-long-tom-ammo',
+  'copperhead-sniper-ammo',
+  'copperhead-thumper-ammo',
+  'fascam-long-tom-ammo',
+  'fascam-sniper-ammo',
+  'fascam-thumper-ammo',
+  'arrow-iv-smoke-ammo',
+  'clan-arrow-iv-smoke-ammo',
+  'is-ammo-sg-mortar-1',
+  'is-ammo-sg-mortar-2',
+  'is-ammo-sg-mortar-4',
+  'is-ammo-sg-mortar-8',
 ] satisfies readonly string[];
 
 const EXPECTED_STRING_DAMAGE_RESOLUTIONS = {
@@ -506,8 +615,6 @@ const EXPECTED_STRING_DAMAGE_RESOLUTIONS = {
   srt5os: 10,
   'srt6-ios': 12,
   'srt6-os': 12,
-  'clstreaksrm4prototype-registry': 8,
-  'clstreaksrm6prototype-registry': 12,
   'clan-lrm-1': 1,
   'clan-lrm-2': 2,
   'clan-lrm-3': 3,
@@ -722,8 +829,19 @@ const EXPECTED_ZERO_DAMAGE_RANGED_WEAPON_IDS = {
     'clan-plasma-cannon',
     'inarc',
     'narc',
+    'narcbeacon-i-os',
+    'narcbeacon-os',
   ],
-  'standard-rows': ['ams', 'clan-narc', 'clan-plasma-cannon', 'inarc', 'narc'],
+  'standard-rows': [
+    'ams',
+    'clan-narc',
+    'clan-plasma-cannon',
+    'inarc',
+    'nail-rivet-gun',
+    'narc',
+    'narcbeacon-i-os',
+    'narcbeacon-os',
+  ],
 } satisfies Record<string, readonly string[]>;
 
 const EXPECTED_MULTI_MODE_SPECIAL_WEAPON_FAMILY_IDS = {
@@ -756,15 +874,7 @@ const EXPECTED_STREAK_WEAPON_FAMILY_IDS = {
     'clan-streak-srm-2',
     'clan-streak-srm-4',
     'clan-streak-srm-6',
-    // Follow-up 93: pinned Java Clan Streak SRM I-OS/OS and IS Streak SRM OS additions.
-    'clstreaksrm2-ios-registry',
-    'clstreaksrm2-os-registry',
-    'clstreaksrm4-ios-registry',
-    'clstreaksrm4-os-registry',
-    'clstreaksrm4prototype-registry',
-    'clstreaksrm6-ios-registry',
-    'clstreaksrm6-os-registry',
-    'clstreaksrm6prototype-registry',
+    // Follow-up 93: pinned Java IS Streak SRM OS additions.
     'iosstreaklrm10',
     'iosstreaklrm15',
     'iosstreaklrm20',
@@ -840,16 +950,12 @@ const EXPECTED_DESIGNATOR_DEFENSIVE_SPECIAL_FAMILY_IDS = {
   narc: [
     'bacompactnarc',
     'clan-narc',
-    // Follow-up 93: pinned Java CLNarcBeacon (I-OS) / (OS) additions.
-    'clnarcbeacon-i-os-registry',
-    'clnarcbeacon-os-registry',
     'improvednarc',
     'improvednarc-os',
     'inarc',
     // Follow-up 92 slice 4: pinned Java ISNarcIOS / ISNarcOS additions.
     'isnarcbeacon-i-os-registry',
     'isnarcbeacon-os-registry',
-    'isnarcbeaconprototype-registry',
     'narc',
     'narcbeacon',
     'narcbeacon-i-os',
@@ -1226,16 +1332,6 @@ function officialUnitArtemisAllocationAudit(): {
   return { nonTorpedoFailures, torpedoResiduals };
 }
 
-function countBy<T extends string>(values: readonly T[]): Record<T, number> {
-  return values.reduce(
-    (counts, value) => ({
-      ...counts,
-      [value]: (counts[value] ?? 0) + 1,
-    }),
-    {} as Record<T, number>,
-  );
-}
-
 function ammoCompatibilityGapClass(
   ammo: IAmmoCatalogEntry & Record<string, unknown>,
 ): AmmoCompatibilityGapClass | null {
@@ -1255,7 +1351,9 @@ function ammoCompatibilityGapClass(
   }
   if (
     ammo.category === 'Artillery' ||
-    /\barrow|long tom|sniper|thumper/i.test(text)
+    // The air-to-air Arrow hangs on a bomb point; it is no artillery round.
+    (ammo.id !== 'air-to-air-arrow' &&
+      /\barrow|long tom|sniper|thumper/i.test(text))
   ) {
     return 'unsupported-artillery-ammo';
   }
@@ -1308,6 +1406,9 @@ function zeroDamageClassification(
     return 'java-zero-damage';
   }
 
+  // NailRivetGunWeapon.java:66 (48fcb2f64) has no damage.
+  if (item.id === 'nail-rivet-gun') return 'java-zero-damage';
+
   const rulesLevel = typeof item.rulesLevel === 'string' ? item.rulesLevel : '';
   const text = itemText(item);
   if (/Anti-Missile System/i.test(text) && /Defensive/i.test(text)) {
@@ -1344,25 +1445,10 @@ function withAddedAmmoGroups(
     ]),
   );
 }
-function withAddedAmmoCounts(
-  previous: Record<string, number>,
-): Record<string, number> {
-  const result = { ...previous };
-  for (const row of javaCatalogAdditions.filter(
-    (row) => row.kind === 'ammunition',
-  )) {
-    if (!isAmmoEntry(row.values))
-      throw Error('Incomplete Java ammo fixture: ' + row.native);
-    const group = ammoCompatibilityGapClass(row.values);
-    if (group) result[group] = (result[group] ?? 0) + 1;
-  }
-  return result;
-}
 
 export {
   addedAmmoIds,
   withAddedAmmoGroups,
-  withAddedAmmoCounts,
   EXPECTED_BATTLEMECH_AMMO_GAP_IDS,
   EXPECTED_BATTLEMECH_COMPATIBLE_AMMO_IDS,
   EXPECTED_DESIGNATOR_DEFENSIVE_SPECIAL_FAMILY_IDS,
@@ -1374,7 +1460,6 @@ export {
   EXPECTED_UNOFFICIAL_EMPTY_COMPATIBLE_AMMO_IDS,
   EXPECTED_ZERO_DAMAGE_RANGED_WEAPON_IDS,
   GameSide,
-  SPA_CATALOG,
   SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
   ABSENT_ROTARY_AC_10_20_WEAPON_IDS,
   WEAPON_DATABASE,
@@ -1383,7 +1468,6 @@ export {
   ammoIdsByGapClass,
   ammoItems,
   consumeAmmo,
-  countBy,
   createMinimalUnitState,
   electronicsItems,
   familyItems,
@@ -1397,11 +1481,11 @@ export {
   isAMS,
   isLBXAC,
   isNarc,
-  isRotaryAC,
-  isStreakSRM,
+  isRotaryAutocannon,
+  isStreakLauncher,
   isStringDamageWeapon,
   isTAG,
-  isUltraAC,
+  isUltraAutocannon,
   itemText,
   miscellaneousItems,
   officialIndex,
@@ -1417,7 +1501,6 @@ export {
   toAIUnitState,
   toAIWeapon,
   toCatalogAIUnitState,
-  verifyStreakBehavior,
   weaponCatalogIds,
   weaponLookup,
   zeroDamageClassification,

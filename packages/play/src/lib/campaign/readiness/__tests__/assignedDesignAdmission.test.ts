@@ -220,19 +220,6 @@ describe('assigned-design admission', () => {
     });
   });
 
-  it('keeps an unbound instance on the catalog rules', async () => {
-    const twin = unit({ unitId: 'u-twin' });
-    const admissions = await resolveAssignedDesignAdmissions({
-      campaignId: CAMPAIGN,
-      units: [twin],
-      read: reader({ 'u-twin': { kind: 'unbound' } }),
-    });
-
-    expect(admitWith(twin, admissions)).toMatchObject({
-      blocker: { code: 'roster_source_custom' },
-    });
-  });
-
   it('ignores a verdict whose identity no longer matches the roster unit', async () => {
     const admissions = await resolveAssignedDesignAdmissions({
       campaignId: CAMPAIGN,
@@ -321,22 +308,22 @@ describe('assigned-design admission', () => {
   });
 
   it('does not bless an unsupported family or a copy the combat parser rejects', async () => {
-    const infantry = unit({
-      unitId: 'u-infantry',
-      unitRef: 'infantry:retired-platoon',
+    const proto = unit({
+      unitId: 'u-proto',
+      unitRef: 'protomechs:retired-proto',
       unitSource: 'canonical',
       sourceVersion: undefined,
     });
     const broken = unit({ unitId: 'u-broken' });
     const admissions = await resolveAssignedDesignAdmissions({
       campaignId: CAMPAIGN,
-      units: [infantry, broken],
+      units: [proto, broken],
       read: reader({
-        'u-infantry': {
+        'u-proto': {
           kind: 'bound',
           unitSource: 'canonical',
           digest: 'c'.repeat(64),
-          design: { id: 'retired-platoon', unitType: 'Infantry' } as never,
+          design: { id: 'retired-proto', unitType: 'ProtoMech' } as never,
         },
         'u-broken': {
           kind: 'bound',
@@ -347,7 +334,7 @@ describe('assigned-design admission', () => {
       }),
     });
 
-    expect(admitWith(infantry, admissions)).toMatchObject({
+    expect(admitWith(proto, admissions)).toMatchObject({
       blocker: { code: 'assigned_design_refused' },
     });
     expect(admitWith(broken, admissions)).toMatchObject({
@@ -496,7 +483,7 @@ describe('assigned designs in readiness and launch gates', () => {
   });
 });
 
-it('refuses a platoon in a campaign battle and says why', () => {
+it('takes a platoon in a campaign battle', () => {
   const unitRef = 'infantry:foot-platoon-rifle';
   const verdict = verifyAssignedCombatDesign(unitRef, {
     kind: 'bound',
@@ -504,12 +491,7 @@ it('refuses a platoon in a campaign battle and says why', () => {
     digest: 'c'.repeat(64),
     design: { ...platoon, variant: platoon.model, tonnage: 0 },
   });
-  expect(verdict).toEqual({
-    kind: 'refused',
-    message: expect.stringContaining(
-      'campaign battles cannot use infantry or battle armor yet',
-    ) as string,
-  });
+  expect(verdict).toEqual({ kind: 'bound' });
 });
 
 it.each([

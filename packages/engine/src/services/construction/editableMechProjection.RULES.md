@@ -17,8 +17,7 @@ BattleMech BV owner. It does not implement CASE, heat, or BV arithmetic.
   (`buildEditableMechProjectionInput`), feeds the status bar, the record sheet
   (Preview tab, canvas, PDF, print), and serialization. All of them carry the unit's `bvContext`. Preview and print use
   it deliberately: without it, printed BattleMech BVs disagree with the status
-  bar. `chassisSource`
-  remains only as an explicit override for a caller that has no `bvContext`.
+  bar.
 - The projection carries the live uniform armor budget, including zero. If
   the budget is absent, the matching saved armor can supply it. Otherwise
   calculate the mass from the current allocation. Patchwork always uses the

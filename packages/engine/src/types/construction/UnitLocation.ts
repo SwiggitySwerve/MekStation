@@ -250,14 +250,3 @@ const UNIT_LOCATIONS_BY_UNIT_TYPE = {
 export function getLocationsForUnitType(unitType: UnitType): string[] {
   return [...(UNIT_LOCATIONS_BY_UNIT_TYPE[unitType] ?? MECH_UNIT_LOCATIONS)];
 }
-
-/**
- * Check if a location string is valid for a given unit type
- */
-export function isValidLocationForUnitType(
-  location: string,
-  unitType: UnitType,
-): boolean {
-  const validLocations = getLocationsForUnitType(unitType);
-  return validLocations.includes(location);
-}

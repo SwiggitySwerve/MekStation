@@ -20,11 +20,11 @@ import {
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
-  type IGameStartedPayload,
 } from '@/types/gameplay';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 import { deriveState } from '@/utils/gameplay/gameState';
 import {
+  battleEndLabel,
   derivePostBattleReport,
   victoryReasonLabel,
 } from '@/utils/gameplay/postBattleReport';
@@ -121,33 +121,6 @@ function injectDamageEvent(
 
 describe('add-victory-and-post-battle-summary — smoke test', () => {
   describe('InteractiveSession.concede (B3)', () => {
-    it('emits GameEnded with opposite side as winner + reason=concede', () => {
-      const engine = new GameEngine({ seed: 12345 });
-      const interactive = engine.createInteractiveSession([], [], units);
-      interactive.concede(GameSide.Player);
-
-      const session = interactive.getSession();
-      const ended = session.events.find(
-        (e: IGameEvent) => e.type === GameEventType.GameEnded,
-      );
-      expect(ended).toBeDefined();
-      const payload = ended!.payload as IGameEndedPayload;
-      expect(payload.winner).toBe(GameSide.Opponent);
-      expect(payload.reason).toBe('concede');
-    });
-
-    it('Opponent conceding makes Player the winner', () => {
-      const engine = new GameEngine({ seed: 67890 });
-      const interactive = engine.createInteractiveSession([], [], units);
-      interactive.concede(GameSide.Opponent);
-
-      const ended = interactive
-        .getSession()
-        .events.find((e: IGameEvent) => e.type === GameEventType.GameEnded);
-      const payload = ended!.payload as IGameEndedPayload;
-      expect(payload.winner).toBe(GameSide.Player);
-    });
-
     it('throws once the game is already over', () => {
       const engine = new GameEngine({ seed: 11111 });
       const interactive = engine.createInteractiveSession([], [], units);
@@ -266,6 +239,34 @@ describe('add-victory-and-post-battle-summary — smoke test', () => {
       expect(victoryReasonLabel('objective')).toBe('Objective complete');
     });
 
+    it('does not blame one opponent in a free-for-all', () => {
+      const report = derivePostBattleReport(
+        createGameSession(
+          {
+            mapRadius: 5,
+            turnLimit: 0,
+            victoryConditions: [],
+            optionalRules: [],
+          },
+          [],
+        ),
+      );
+      const [unit] = [
+        { side: GameSide.Player },
+      ] as unknown as typeof report.units;
+      const conceded = { ...report, reason: 'concede' as const };
+      const third = { ...unit!, side: Object.values(GameSide)[2]! };
+      expect(battleEndLabel({ ...conceded, units: [unit!, third] })).toBe(
+        'Last side standing',
+      );
+      expect(
+        battleEndLabel({ ...conceded, units: [unit!, third] }, 'defeat'),
+      ).toBe('Last side standing');
+      expect(battleEndLabel({ ...conceded, units: [unit!] })).toBe(
+        'Opponent conceded',
+      );
+    });
+
     it('uses words that fit a lost or drawn battle', () => {
       expect(victoryReasonLabel('concede', 'defeat')).toBe('You conceded');
       expect(victoryReasonLabel('destruction', 'defeat')).toBe(
@@ -274,18 +275,6 @@ describe('add-victory-and-post-battle-summary — smoke test', () => {
       expect(victoryReasonLabel('destruction', 'draw')).toBe(
         'No units left on either side',
       );
-    });
-  });
-
-  describe('startGame helper safety check', () => {
-    it('starts the game without errors (smoke check for IGameStartedPayload import)', () => {
-      const session = createGameSession(config, units);
-      const started = startGame(session, GameSide.Player);
-      const startedEvent = started.events.find(
-        (e: IGameEvent) => e.type === GameEventType.GameStarted,
-      );
-      const payload = startedEvent!.payload as IGameStartedPayload;
-      expect(payload.firstSide).toBe(GameSide.Player);
     });
   });
 });

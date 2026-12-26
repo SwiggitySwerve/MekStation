@@ -2,7 +2,7 @@
  * ServerMatchSocketLifecycle — owns the per-socket heartbeat timer and
  * the attached-socket registry for one `ServerMatchHost`.
  *
- * Responsibilities (extracted from `ServerMatchHost`):
+ * Responsibilities:
  *   - Track every attached socket plus the per-socket bookkeeping
  *     (`playerId`, `lastInboundAt`, heartbeat `setInterval` handle).
  *   - On `attach`, register the socket with the broadcaster so fan-out
@@ -27,10 +27,6 @@
  *   - Send failures from heartbeat pings are swallowed: the next idle
  *     check will reap the dead socket. The broadcaster has the same
  *     contract for fan-out.
- *
- * Extracted from `ServerMatchHost` so the host facade can orchestrate
- * collaborators (broadcaster, this lifecycle, pause controller, intent
- * dispatchers) without owning the wire-level bookkeeping itself.
  */
 
 import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
@@ -53,8 +49,8 @@ interface ISocketState {
   playerId: string;
   lastInboundAt: number;
   /**
-   * Wall-clock ms when this socket attached. Per
-   * `harden-multiplayer-transport` design D4, host migration promotes
+   * Wall-clock ms when this socket attached. Host
+   * migration promotes
    * the *longest-connected* surviving human seat — `connectedAt` is the
    * tiebreak so the most stable connection inherits host privilege.
    */
@@ -73,7 +69,7 @@ export interface IServerMatchSocketLifecycleDeps {
   /**
    * Fired when a `detach` reduces the open-socket count for a
    * particular `playerId` to zero. The host uses this hook to start
-   * the Wave 4 reconnect grace timer (see
+   * the reconnect grace timer (see
    * `ServerMatchHost.maybeMarkPlayerPending`). Re-entrant safe — the
    * lifecycle has already removed the socket before invoking.
    */
@@ -89,18 +85,13 @@ export class ServerMatchSocketLifecycle {
    */
   private readonly sockets = new Map<IMatchSocket, ISocketState>();
 
+  /** When the last socket left, or when this began. */
+  private emptySince = Date.now();
+
   constructor(private readonly deps: IServerMatchSocketLifecycleDeps) {}
 
   /**
-   * Register a socket with the broadcaster and start its heartbeat
-   * timer. Idempotent for the broadcaster (`Set.add`); for the
-   * lifecycle, calling `attach` twice on the same socket overwrites
-   * the prior heartbeat entry — callers shouldn't do that, but we
-   * defensively `clearInterval` the old timer so we don't leak.
-   */
-  /**
-   * Snapshot of attached sockets and their player ids (authority-audit
-   * PR 2): the host revalidates every attached viewer after a lobby
+   * Snapshot of attached sockets and their player ids: the host revalidates every attached viewer after a lobby
    * mutation and detaches revoked members.
    */
   attachedSockets = (): readonly {
@@ -112,6 +103,13 @@ export class ServerMatchSocketLifecycle {
       playerId: state.playerId,
     }));
 
+  /**
+   * Register a socket with the broadcaster and start its heartbeat
+   * timer. Idempotent for the broadcaster (`Set.add`); for the
+   * lifecycle, calling `attach` twice on the same socket overwrites
+   * the prior heartbeat entry — callers shouldn't do that, but we
+   * defensively `clearInterval` the old timer so we don't leak.
+   */
   attach = (socket: IMatchSocket, playerId: string): void => {
     const existing = this.sockets.get(socket);
     const previousPlayerId =
@@ -128,12 +126,15 @@ export class ServerMatchSocketLifecycle {
     const heartbeatTimer = setInterval(() => {
       const state = this.sockets.get(socket);
       if (!state) return;
-      // A connection the broadcaster gave up on is reaped here rather
-      // than resumed. It has been receiving nothing since it went
-      // behind, so closing it is what turns a silent gap into the
-      // reconnect-and-replay the client already knows how to do - its
-      // own `lastSeq` is the cursor the replay resumes from.
-      if (this.deps.broadcaster.isBehind(socket)) {
+      // A connection that fell behind may stand still as long as a silent
+      // one. While its queue shrinks it stays: the client applies a replay
+      // only when it is complete, so closing it would start a long one on
+      // a slow link again and again.
+      const stuckSince = this.deps.broadcaster.stuckSince(socket);
+      if (
+        stuckSince !== undefined &&
+        Date.now() - stuckSince > HEARTBEAT_TIMEOUT_MS
+      ) {
         this.detach(socket);
         return;
       }
@@ -146,13 +147,15 @@ export class ServerMatchSocketLifecycle {
         return;
       }
       try {
+        const ts = nowIso();
         socket.send(
           JSON.stringify({
             kind: 'Heartbeat',
             matchId: this.deps.matchId,
-            ts: nowIso(),
+            ts,
           }),
         );
+        this.deps.broadcaster.noteHeartbeatSent(socket, ts);
       } catch {
         // Socket is dead — the next idle check will reap it.
       }
@@ -202,6 +205,7 @@ export class ServerMatchSocketLifecycle {
     if (!state) return;
     clearInterval(state.heartbeatTimer);
     this.sockets.delete(socket);
+    this.emptySince = Date.now();
     this.deps.broadcaster.unregister(socket);
 
     const { playerId } = state;
@@ -230,6 +234,15 @@ export class ServerMatchSocketLifecycle {
     state.lastInboundAt = Date.now();
   };
 
+  /** For how long nobody has been connected; 0 while somebody is. */
+  emptyFor = (): number =>
+    this.sockets.size > 0 ? 0 : Date.now() - this.emptySince;
+
+  /** Count the wait from now, because somebody is about to connect. */
+  noteWanted = (): void => {
+    this.emptySince = Date.now();
+  };
+
   /** Number of currently-attached sockets. */
   count = (): number => {
     return this.sockets.size;
@@ -246,22 +259,8 @@ export class ServerMatchSocketLifecycle {
   };
 
   /**
-   * Snapshot sockets with their authenticated player id. Used by
-   * per-recipient delivery paths such as fog-of-war filtering.
-   */
-  snapshotRecipients = (): readonly {
-    readonly socket: IMatchSocket;
-    readonly playerId: string;
-  }[] => {
-    return Array.from(this.sockets.values()).map((state) => ({
-      socket: state.socket,
-      playerId: state.playerId,
-    }));
-  };
-
-  /**
    * True iff `playerId` currently has at least one attached socket.
-   * Used by host migration (design D4) to decide which seats survive.
+   * Used by host migration to decide which seats survive.
    */
   hasPlayer = (playerId: string): boolean => {
     return Array.from(this.sockets.values()).some(
@@ -271,7 +270,7 @@ export class ServerMatchSocketLifecycle {
 
   /**
    * Snapshot every connected player id with the wall-clock ms its
-   * *earliest* still-attached socket connected. Per design D4 host
+   * *earliest* still-attached socket connected. Host
    * migration ranks surviving human seats by connection longevity —
    * the smallest `connectedAt` is the longest-connected player. A
    * player with two tabs is reported once, with the earlier tab's time.

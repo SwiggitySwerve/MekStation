@@ -63,7 +63,6 @@ function DesktopSettingsDialogShell({
   const tabContentProps: TabContentProps = {
     localSettings: dialog.localSettings!,
     updateLocalSetting: dialog.updateLocalSetting,
-    handleSelectDirectory: dialog.handleSelectDirectory,
     handleReset: dialog.handleReset,
     api: dialog.api,
   };
@@ -79,6 +78,7 @@ function DesktopSettingsDialogShell({
         className="max-w-[600px]"
         footer={
           <DesktopSettingsFooter
+            nothingToSave={dialog.activeTab === 'data' && !dialog.hasChanges}
             hasChanges={dialog.hasChanges}
             isSaving={dialog.isSaving}
             onApply={dialog.handleApply}
@@ -106,17 +106,17 @@ function DesktopSettingsDialogShell({
             />
           </TabPanel>
         </fieldset>
-        {dialog.resetStatus && (
+        {dialog.status && (
           <Notice
             tone={
-              dialog.resetStatus.error
+              dialog.status.error
                 ? 'error'
                 : dialog.isSaving
                   ? 'info'
                   : 'success'
             }
           >
-            {dialog.resetStatus.message}
+            {dialog.status.message}
           </Notice>
         )}
       </Dialog>
@@ -185,18 +185,28 @@ function DesktopSettingsTabContent({
 }
 
 function DesktopSettingsFooter({
+  nothingToSave,
   hasChanges,
   isSaving,
   onApply,
   onClose,
   onSave,
 }: {
+  /** The Data tab has no settings; changes made on another tab still count. */
+  readonly nothingToSave: boolean;
   readonly hasChanges: boolean;
   readonly isSaving: boolean;
   readonly onApply: () => void;
   readonly onClose: () => void;
   readonly onSave: () => void;
 }): React.ReactElement {
+  if (nothingToSave) {
+    return (
+      <Button variant="ghost" onClick={onClose} disabled={isSaving}>
+        Close
+      </Button>
+    );
+  }
   return (
     <>
       {hasChanges && (

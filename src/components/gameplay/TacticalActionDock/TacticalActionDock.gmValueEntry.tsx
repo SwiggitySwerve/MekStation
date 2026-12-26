@@ -1,23 +1,41 @@
 import React, { useState } from 'react';
 
-import type { IGameSession, IUnitGameState } from '@/types/gameplay';
+import type {
+  IGameSession,
+  ITacticalCommandContext,
+  IUnitGameState,
+} from '@/types/gameplay';
 import type { GmCombatInterventionCorrection } from '@/types/interventions';
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
-import { unitLocationDisplayLabel } from '@/components/campaign/campaignStatusLabels';
-import { Input, Select } from '@/components/ui/Input';
-import { heldDamageValues, structureLocationOf } from '@/lib/interventions';
+import { ammoBinLabel } from '@/lib/campaign/repair/partDisplayName';
 import { Facing, GameSide } from '@/types/gameplay';
+import { battleSides } from '@/utils/gameplay/battleSides';
+import {
+  closedToGmCorrections,
+  correctableAmmoBins,
+  tracksHeat,
+} from '@/utils/gameplay/gmCorrectionRules';
 
 import type { IGmTacticalCommandPreviewRequest } from './TacticalActionDock.gmIntervention';
 
 import { FACING_LABELS, FACING_ORDER } from '../FacingPicker.model';
 import { turnSideLabel } from '../turnSequence/turnPresentation';
+import { AttackEntry } from './TacticalActionDock.gmAttackEntry';
+import { DamageEntry } from './TacticalActionDock.gmDamageEntry';
+import { EquipmentEntry } from './TacticalActionDock.gmEquipmentEntry';
+import { ChoiceField, NumberField, whole } from './TacticalActionDock.gmFields';
 
 type OnChange = (correction: GmCombatInterventionCorrection) => void;
 
 interface GmValueEntryProps {
-  readonly request: IGmTacticalCommandPreviewRequest;
+  /** The command, and the unit it is about. */
+  readonly request: Pick<IGmTacticalCommandPreviewRequest, 'commandId'> & {
+    readonly ctx: Pick<
+      ITacticalCommandContext,
+      'selectedUnitId' | 'activeUnitId'
+    >;
+  };
   readonly session: IGameSession;
   readonly onChange: OnChange;
 }
@@ -32,89 +50,100 @@ interface BattleEntryProps {
   readonly onChange: OnChange;
 }
 
-const SIDE_OPTIONS = [GameSide.Player, GameSide.Opponent].map((side) => ({
-  value: side as string,
-  label: turnSideLabel(side),
-}));
+/** Objectives know two sides only. */
+const OBJECTIVE_SIDE_OPTIONS = [GameSide.Player, GameSide.Opponent].map(
+  (side) => ({ value: side as string, label: turnSideLabel(side) }),
+);
 
-const whole = (text: string): number =>
-  text.trim() === '' ? Number.NaN : Number(text);
-
-/** A labelled whole-number field. */
-function NumberField({
-  name,
-  label,
-  value,
-  min,
-  max,
-  onEdit,
-}: {
-  readonly name: string;
-  readonly label: string;
-  readonly value: string;
-  readonly min?: number;
-  readonly max?: number;
-  readonly onEdit: (value: string) => void;
-}): React.ReactElement {
-  return (
-    <div className="w-24">
-      <Input
-        type="number"
-        inputMode="numeric"
-        step={1}
-        min={min}
-        max={max}
-        variant="compact"
-        label={label}
-        value={value}
-        onChange={(event) => onEdit(event.target.value)}
-        data-testid={`gm-value-${name}`}
-      />
-    </div>
-  );
+function sideOptions(session: IGameSession) {
+  const sides = battleSides(session.currentState.units);
+  return sides.map((side) => ({
+    value: side as string,
+    label: turnSideLabel(side, sides),
+  }));
 }
 
-/** A labelled list of choices. */
-function ChoiceField({
-  name,
-  label,
-  value,
-  options,
-  onEdit,
-}: {
-  readonly name: string;
-  readonly label: string;
-  readonly value: string;
-  readonly options: ReadonlyArray<{ value: string; label: string }>;
-  readonly onEdit: (value: string) => void;
-}): React.ReactElement {
-  return (
-    <div className="w-44 max-w-full">
-      <Select
-        variant="compact"
-        label={label}
-        value={value}
-        options={options}
-        onChange={(event) => onEdit(event.target.value)}
-        data-testid={`gm-value-${name}`}
-      />
-    </div>
-  );
-}
+/**
+ * Heat, and the rounds of one of the bins a correction can reach. A field not
+ * edited shows what is so.
+ */
+function HeatAmmoEntry({
+  session,
+  unit,
+  onChange,
+}: UnitEntryProps & BattleEntryProps): React.ReactElement | null {
+  const bins = correctableAmmoBins(session, unit.id);
+  const [fields, setFields] = useState<{
+    readonly heat?: string;
+    readonly binId?: string;
+    readonly rounds?: string;
+  }>({});
+  const binOf = (binId?: string) =>
+    bins.find((entry) => entry.binId === binId) ?? bins[0];
+  const bin = binOf(fields.binId);
+  const roundsLeft = (binId?: string) =>
+    String(binOf(binId)?.remainingRounds ?? '');
+  const edit = (change: typeof fields): void => {
+    const next = { ...fields, ...change };
+    setFields(next);
+    const { heat, rounds } = next;
+    const held = binOf(next.binId);
+    onChange({
+      family: 'heat-ammo',
+      unitId: unit.id,
+      ...(heat !== undefined && { heat: whole(heat) }),
+      ...(held &&
+        rounds !== undefined && {
+          ammoState: {
+            [held.binId]: { ...held, remainingRounds: whole(rounds) },
+          },
+        }),
+    });
+  };
+  // Two bins can share a name; the later ones are numbered.
+  const names = bins.map(ammoBinLabel);
+  const options = bins.map(({ binId, remainingRounds, maxRounds }, index) => {
+    const same = names.slice(0, index).filter((n) => n === names[index]).length;
+    const name = same ? `${names[index]} (${same + 1})` : names[index];
+    return {
+      value: binId,
+      label: `${name}, ${remainingRounds} of ${maxRounds} rounds`,
+    };
+  });
+  const heated = tracksHeat(unit);
+  if (!heated && bins.length === 0) return null;
 
-function HeatEntry({ unit, onChange }: UnitEntryProps): React.ReactElement {
-  const [heat, setHeat] = useState(String(unit.heat));
   return (
-    <NumberField
-      name="heat"
-      label="Heat"
-      min={0}
-      value={heat}
-      onEdit={(value) => {
-        setHeat(value);
-        onChange({ family: 'heat-ammo', unitId: unit.id, heat: whole(value) });
-      }}
-    />
+    <>
+      {heated && (
+        <NumberField
+          name="heat"
+          label="Heat"
+          min={0}
+          value={fields.heat ?? String(unit.heat)}
+          onEdit={(heat) => edit({ heat })}
+        />
+      )}
+      {bins.length > 0 && (
+        <>
+          <ChoiceField
+            name="bin"
+            label="Ammo Bin"
+            value={bin?.binId ?? ''}
+            options={options}
+            onEdit={(binId) => edit({ binId, rounds: roundsLeft(binId) })}
+          />
+          <NumberField
+            name="rounds"
+            label="Rounds"
+            min={0}
+            max={bin?.maxRounds}
+            value={fields.rounds ?? roundsLeft(fields.binId)}
+            onEdit={(rounds) => edit({ rounds })}
+          />
+        </>
+      )}
+    </>
   );
 }
 
@@ -169,62 +198,6 @@ function PositionEntry({ unit, onChange }: UnitEntryProps): React.ReactElement {
   );
 }
 
-/** Armor and structure at one location; nothing for a unit without them. */
-function DamageEntry({
-  unit,
-  onChange,
-}: UnitEntryProps): React.ReactElement | null {
-  const held = heldDamageValues(unit);
-  const locations = Object.keys(held?.armor ?? {});
-  const at = (location: string) => ({
-    location,
-    armor: String(held?.armor[location] ?? 0),
-    structure: String(held?.structure[structureLocationOf(location)] ?? 0),
-  });
-  const [fields, setFields] = useState(() => at(locations[0] ?? ''));
-  if (locations.length === 0) return null;
-  const edit = (next: typeof fields): void => {
-    setFields(next);
-    onChange({
-      family: 'damage-critical',
-      unitId: unit.id,
-      armor: { [next.location]: whole(next.armor) },
-      structure: {
-        [structureLocationOf(next.location)]: whole(next.structure),
-      },
-    });
-  };
-
-  return (
-    <>
-      <ChoiceField
-        name="location"
-        label="Location"
-        value={fields.location}
-        options={locations.map((location) => ({
-          value: location,
-          label: unitLocationDisplayLabel(location),
-        }))}
-        onEdit={(location) => edit(at(location))}
-      />
-      <NumberField
-        name="armor"
-        label="Armor"
-        min={0}
-        value={fields.armor}
-        onEdit={(armor) => edit({ ...fields, armor })}
-      />
-      <NumberField
-        name="structure"
-        label="Structure"
-        min={1}
-        value={fields.structure}
-        onEdit={(structure) => edit({ ...fields, structure })}
-      />
-    </>
-  );
-}
-
 function InitiativeEntry({
   session,
   onChange,
@@ -249,14 +222,14 @@ function InitiativeEntry({
         name="winner"
         label="Initiative Winner"
         value={fields.winner}
-        options={SIDE_OPTIONS}
+        options={sideOptions(session)}
         onEdit={(value) => edit({ ...fields, winner: value as GameSide })}
       />
       <ChoiceField
         name="first-mover"
         label="Moves First"
         value={fields.firstMover}
-        options={SIDE_OPTIONS}
+        options={sideOptions(session)}
         onEdit={(value) => edit({ ...fields, firstMover: value as GameSide })}
       />
     </>
@@ -307,7 +280,10 @@ function ObjectiveEntry({
         name="controller"
         label="Controller"
         value={fields.controlSide}
-        options={[...SIDE_OPTIONS, { value: 'neutral', label: 'Nobody' }]}
+        options={[
+          ...OBJECTIVE_SIDE_OPTIONS,
+          { value: 'neutral', label: 'Nobody' },
+        ]}
         onEdit={(value) =>
           edit({ ...fields, controlSide: value as ObjectiveSide })
         }
@@ -330,10 +306,15 @@ function entryFor({
   session,
   onChange,
 }: GmValueEntryProps): React.ReactElement | null {
+  if (closedToGmCorrections(session)) return null;
   const unitId = ctx.selectedUnitId ?? ctx.activeUnitId;
   const unit = unitId ? session.currentState.units[unitId] : undefined;
   if (commandId === 'gm.set-initiative')
     return <InitiativeEntry session={session} onChange={onChange} />;
+  if (commandId === 'gm.correct-attack')
+    return <AttackEntry session={session} onChange={onChange} />;
+  if (commandId === 'gm.restore-equipment')
+    return <EquipmentEntry session={session} onChange={onChange} />;
   if (commandId === 'gm.set-objective')
     return Object.keys(session.currentState.objectives ?? {}).length > 0 ? (
       <ObjectiveEntry session={session} onChange={onChange} />
@@ -341,7 +322,9 @@ function entryFor({
   if (!unit) return null;
   switch (commandId) {
     case 'gm.set-heat-ammo':
-      return <HeatEntry unit={unit} onChange={onChange} />;
+      return (
+        <HeatAmmoEntry session={session} unit={unit} onChange={onChange} />
+      );
     case 'gm.set-position-facing':
       return <PositionEntry unit={unit} onChange={onChange} />;
     case 'gm.set-damage':
@@ -355,7 +338,8 @@ function entryFor({
 
 /**
  * The fields of a GM correction, filled with the present values. Each edit
- * asks for a new preview. Commands without a value draw nothing.
+ * asks for a new preview. Commands without a value draw nothing, and so does a
+ * battle that takes no corrections.
  */
 export function GmValueEntry(
   props: GmValueEntryProps,

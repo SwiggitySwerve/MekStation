@@ -17,7 +17,7 @@ import type {
 import { makeGrid } from '@/engine/__tests__/attackSessionFixtures';
 import { battle } from '@/engine/__tests__/rangedProtoMechFixtures';
 import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
-import { forecastByWeaponId } from '@/lib/battle-session/planning/attackForecast';
+import { projectComposerAssignments } from '@/lib/battle-session/planning/attackForecast';
 import { Facing, FiringArc, GameSide } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
@@ -174,7 +174,9 @@ describe('composer trajectory selection', () => {
         mode: 'Indirect',
         finalToHit: 9,
       });
-      expect([...forecastByWeaponId(intent, ctx).keys()]).toEqual([launcher]);
+      expect([
+        ...projectComposerAssignments(intent, ctx).forecasts.keys(),
+      ]).toEqual([launcher]);
       expect(anyLegalAssignment(intent, ctx)).toBe(true);
       expect(
         anyLegalAssignment(
@@ -191,6 +193,13 @@ describe('composer trajectory selection', () => {
   });
   const launcher = status('lrm-5');
   const ctx = context(game, [launcher]);
+  it('offers no indirect mode on a cannon, which shoots at hexes only', () => {
+    const cannon = status('gun', { name: 'Sniper Cannon' });
+    expect(
+      buildWeaponPaletteRows(focused, context(game, [cannon]))[0]?.fireModes,
+    ).toEqual([]);
+  });
+
   it('keeps an illegal assignment editable while withholding Fire and its forecast', () => {
     const intent: IAttackIntentState = {
       ...focused,
@@ -213,9 +222,10 @@ describe('composer trajectory selection', () => {
       ],
     };
     expect(anyLegalAssignment(direct, ctx)).toBe(true);
-    expect(forecastByWeaponId(direct, ctx).get(launcher.id)?.finalToHit).toBe(
-      6,
-    );
+    expect(
+      projectComposerAssignments(direct, ctx).forecasts.get(launcher.id)
+        ?.finalToHit,
+    ).toBe(6);
   });
 });
 
@@ -356,10 +366,10 @@ describe('composer forecast without a board', () => {
       q: 0,
       r: -centerDistance,
     });
-    return forecastByWeaponId(
+    return projectComposerAssignments(
       { ...focused, assignments: [{ weaponId: 'w1', targetId: 'target' }] },
       { ...context(game, [status('w1')]), grid: null },
-    ).get('w1')?.finalToHit;
+    ).forecasts.get('w1')?.finalToHit;
   }
 
   it('prices a grounded DropShip by its nearest footprint hex', () => {

@@ -10,7 +10,9 @@ import type {
   ISecondaryTarget,
 } from '@/types/gameplay';
 
-import { declaredAttacksForTurn } from './attackLegality';
+import { isStrafing } from './aerospace/strafing';
+import { declaredAttacksForTurn, landsLater } from './attackLegality';
+import { primaryTargetLimit } from './crewSeats';
 import { isTagDesignatorWeapon } from './designatorMarkers';
 import {
   attackerArcContextFromUnitState,
@@ -29,34 +31,52 @@ export function primaryTargetThisTurn(
 }
 
 /**
- * The primary target of this turn's weapon fire. TAG fires in a phase of its own
+ * The targets of this turn's weapon fire so far, the primary one first. TAG fires in a phase of its own
  * (gameSessionAttackResolution.designators.ts), so a TAG shot fixes none.
+ * `volleyTargetIds` are all targets of the volley being declared.
  */
-export function primaryFireTargetThisTurn(
-  session: IGameSession,
+export function fireTargetsThisTurn(
+  session: Pick<IGameSession, 'events' | 'currentState'>,
   attackerId: string,
-): string | undefined {
-  for (const { targetId, weaponAttacks } of declaredAttacksForTurn(
-    session,
-    attackerId,
-  )) {
+  volleyTargetIds: readonly string[] = [],
+): readonly string[] {
+  const targets = new Set<string>();
+  for (const fire of declaredAttacksForTurn(session, attackerId)) {
+    const { targetId, weaponAttacks } = fire;
     const tagOnly =
       !!weaponAttacks?.length &&
       weaponAttacks.every(({ weaponId, weaponName }) =>
         isTagDesignatorWeapon({ id: weaponId, name: weaponName }),
       );
-    if (!tagOnly) return targetId;
+    if (!tagOnly && !landsLater(fire)) targets.add(targetId);
   }
-  return undefined;
+  return [...new Set([...targets, ...volleyTargetIds])];
+}
+
+/**
+ * Whether firing at this target counts as secondary: it is not the first, and
+ * the targets are more than the crew may fire at freely. `fired` holds this
+ * turn's targets in order (Compute.java:2700-2732).
+ */
+export function isSecondaryTarget(
+  targetId: string,
+  fired: readonly string[] | undefined,
+  primaryTargets = 1,
+): boolean {
+  if (!fired?.length) return false;
+  const targets = [...new Set([...fired, targetId])];
+  return targets.length > primaryTargets && targets.indexOf(targetId) > 0;
 }
 
 export function secondaryTargetForPosition(
   attacker: IAttackerArcContext,
   targetPosition: IHexCoordinate,
   targetId: string,
-  primaryTargetId: string | null | undefined,
+  firedTargetIds: readonly string[] | undefined,
+  primaryTargets?: number,
 ): ISecondaryTarget | undefined {
-  if (!primaryTargetId || targetId === primaryTargetId) return undefined;
+  if (!isSecondaryTarget(targetId, firedTargetIds, primaryTargets))
+    return undefined;
   const arc = attackerTorsoArcTo(attacker, targetPosition);
   return {
     isSecondary: true,
@@ -87,15 +107,18 @@ export function buildSecondaryTargetState(
   state: IGameState,
   attackerId: string,
   targetId: string,
-  primaryTargetId: string | undefined,
+  firedTargetIds: readonly string[] | undefined,
 ): ISecondaryTarget | undefined {
   const unit = state.units[attackerId],
     target = state.units[targetId];
-  if (!unit || !target) return undefined;
+  // A strafing run has no secondary targets
+  // (ComputeAeroAttackerToHitMods.java:120-121).
+  if (!unit || !target || isStrafing(unit)) return undefined;
   return secondaryTargetForPosition(
     attackerArcContextFromUnitState(attackerId, unit),
     target.position,
     targetId,
-    primaryTargetId,
+    firedTargetIds,
+    primaryTargetLimit(unit),
   );
 }

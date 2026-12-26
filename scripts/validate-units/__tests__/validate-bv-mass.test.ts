@@ -1,7 +1,7 @@
 import type { UnitData } from '../../../packages/engine/src/utils/construction/validate-bv-types';
 
 import { resolveEquipmentBV } from '../../../packages/engine/src/utils/construction/equipmentBVResolver';
-import { calculateUnitBV } from '../validate-bv-calculator';
+import { calculateUnitBV } from '../../../packages/engine/src/utils/construction/mechBV/calculator';
 
 const unit: UnitData = {
   id: 'mass-defense',

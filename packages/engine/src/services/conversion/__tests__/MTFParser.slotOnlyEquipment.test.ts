@@ -2,9 +2,6 @@ import { MTFExportService } from '../MTFExportService';
 import { MTFParserService } from '../MTFParserService';
 import { withRequiredMtfLines } from './MTFParser.test-helpers';
 
-// Gyro identities now come from the shared MTF component vocabulary and are
-// covered by MTFParser.vocabulary.test.ts (replaces the XL-only precursor).
-
 const parse = (slots: string, weapons = '', mass = 80) =>
   new MTFParserService().parse(
     withRequiredMtfLines(
@@ -62,6 +59,15 @@ it.each([
     ]);
   },
 );
+
+// meks/Golden Century/Night Hawk NTK-2Q-EC.mtf: listed once, mounted once.
+it('reads a listed prototype laser and its slot as one mount', () => {
+  const { unit } = parse(
+    'Left Arm:\nCLERMediumLaserPrototype',
+    'Prototype ER Medium Laser (CP), Left Arm',
+  );
+  expect(unit?.equipment).toHaveLength(1);
+});
 
 it('loads one complete Cudgel Mace from criticals with no summary', () => {
   expect(
@@ -155,15 +161,28 @@ it('gives a split weapon the slots of the location its list names', () => {
 // ISSRM4OS.java:50, CLStreakSRM4OS.java:62: battle armor and both technologies
 // have a launcher of the same name; the critical slot says which one it is.
 it.each([
-  ['SRM 4 (OS)', 'ISSRM4OS', 'issrm4os-registry'],
-  ['Streak SRM 2 (OS)', 'ISStreakSRM2OS', 'isstreaksrm2os-registry'],
-  ['Streak SRM 4 (OS)', 'CLStreakSRM4 (OS)', 'clstreaksrm4-os-registry'],
-  ['Streak SRM 2 (I-OS)', 'CLStreakSRM2 (IOS)', 'clstreaksrm2-ios-registry'],
-])('takes the one-shot launcher %s from its slot %s', (name, slot, id) => {
-  expect(
-    parse(`Left Arm:\n${slot}`, `${name}, Left Arm`).unit?.equipment,
-  ).toEqual([{ id, location: 'LEFT_ARM', slots: [0] }]);
-});
+  ['SRM 4 (OS)', 'ISSRM4OS', 'issrm4os-registry', { slots: [0] }],
+  [
+    'Streak SRM 2 (OS)',
+    'ISStreakSRM2OS',
+    'isstreaksrm2os-registry',
+    { slots: [0] },
+  ],
+  ['Streak SRM 4 (OS)', 'CLStreakSRM4 (OS)', 'streaksrm4-os', { slots: [0] }],
+  [
+    'Streak SRM 2 (I-OS)',
+    'CLStreakSRM2 (IOS)',
+    'streaksrm2-ios',
+    { slots: [0] },
+  ],
+])(
+  'takes the one-shot launcher %s from its slot %s',
+  (name, slot, id, slots) => {
+    expect(
+      parse(`Left Arm:\n${slot}`, `${name}, Left Arm`).unit?.equipment,
+    ).toEqual([{ id, location: 'LEFT_ARM', ...slots }]);
+  },
+);
 
 it('does not classify shared-id ammunition as another weapon', () => {
   const result = parse('Left Arm:\nCLStreakSRM4\nClan Ammo Streak SRM-4');
@@ -184,5 +203,11 @@ it('keeps cold-parser artillery and apostrophized mortar summary aliases', () =>
       'Left Arm:\nClan Mech Mortar-8\nClan Mech Mortar-8\nClan Mech Mortar-8',
       "'Mech Mortar 8, Left Arm",
     ).unit?.equipment,
-  ).toEqual([{ id: "'mech-mortar-8", location: 'LEFT_ARM' }]);
+  ).toEqual([
+    {
+      id: 'clan-mech-mortar-8-registry',
+      location: 'LEFT_ARM',
+      slots: [0, 1, 2],
+    },
+  ]);
 });

@@ -6,13 +6,13 @@
  * gameplay *authority model* on top of it: the host is the campaign
  * Game Master, and a guest campaign action is an `IGuestProposal` the
  * GM arbitrates — it does NOT commit until the GM resolves it with an
- * `approve` `GmDecision` (design D3, D4).
+ * `approve` `GmDecision`.
  *
  * This arbiter wraps a `CampaignMatchHost` and provides:
  *
  *   - `submitProposal(rawProposal)` — the GUEST-facing path. The arbiter
  *     parses the proposal, runs CO1's mechanical validation FIRST
- *     (design D5 — the floor in both modes), then:
+ *     (the floor in both modes), then:
  *       - `auto-approve` mode: commits immediately via the host;
  *       - `host-review` mode: queues the proposal as `pending` and
  *         returns without committing.
@@ -22,7 +22,7 @@
  *   - `decide(proposalId, decision)` — the HOST-facing path for
  *     `host-review` mode. An `approve` commits the queued proposal's
  *     CO1 intent; a `veto` resolves it with a typed `PROPOSAL_VETOED`
- *     and commits nothing (design D6).
+ *     and commits nothing.
  *
  *   - `getPendingProposals()` — the host GM review surface's data
  *     source: the queue of proposals awaiting a decision.
@@ -30,7 +30,7 @@
  * The arbiter introduces NO new transport — proposals and decisions ride
  * the CO1 campaign event-broadcast channel; an approved proposal's
  * commit goes through the host's single `applyHostIntent` path so the
- * campaign event log stays totally ordered (design D7, D8).
+ * campaign event log stays totally ordered.
  */
 
 import type {
@@ -49,6 +49,7 @@ import {
   defaultArbiterTimers,
   type ICampaignGmArbiterTimers,
 } from '@/lib/multiplayer/server/campaignGmArbiterTimeout';
+import { loadStarMapFor } from '@/lib/multiplayer/server/CampaignMatchHost.doors';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import {
   CAMPAIGN_STALE_HEAD,
@@ -66,9 +67,7 @@ import {
   relevantStandingFor,
 } from '@/lib/multiplayer/server/campaignGmProposalContext';
 
-// =============================================================================
 // Pending proposal — the host review queue entry
-// =============================================================================
 
 /**
  * A guest proposal that passed CO1 mechanical validation in
@@ -92,9 +91,7 @@ export interface IPendingProposal {
   readonly effectSummary: string;
 }
 
-// =============================================================================
 // Arbiter notification
-// =============================================================================
 
 /**
  * A listener notified when the pending-proposal queue changes — added,
@@ -116,9 +113,7 @@ export type PendingProposalListener = (
  */
 export type ProposalResolvedListener = (result: GuestProposalResult) => void;
 
-// =============================================================================
 // Arbiter
-// =============================================================================
 
 /**
  * Per `polish-wave-6.2-gaps` (gap #3): the default host-review timeout. A
@@ -150,8 +145,8 @@ export interface ICampaignGmArbiterOptions {
 
 export class CampaignGmArbiter {
   private readonly host: CampaignMatchHost;
-  /** The GM arbitration mode for this campaign (design D5). */
-  private mode: GmArbitrationMode;
+  /** The GM arbitration mode for this campaign. */
+  private readonly mode: GmArbitrationMode;
 
   /**
    * The mode, readable so the socket layer can tell whether submitting
@@ -207,28 +202,7 @@ export class CampaignGmArbiter {
     return this.timeoutMs;
   }
 
-  // ---------------------------------------------------------------------------
-  // Mode
-  // ---------------------------------------------------------------------------
-
-  /** The campaign's current GM arbitration mode. */
-  getMode = (): GmArbitrationMode => {
-    return this.mode;
-  };
-
-  /**
-   * Change the GM arbitration mode. Switching to `auto-approve` does NOT
-   * retroactively commit already-queued `host-review` proposals — they
-   * stay pending until the host decides, so a mode flip never bypasses a
-   * decision the host was about to make.
-   */
-  setMode = (mode: GmArbitrationMode): void => {
-    this.mode = mode;
-  };
-
-  // ---------------------------------------------------------------------------
   // Pending-proposal queue (host GM review surface data source)
-  // ---------------------------------------------------------------------------
 
   /**
    * The proposals awaiting a host decision, in submission order. Empty
@@ -299,15 +273,13 @@ export class CampaignGmArbiter {
     this.closedListeners.clear();
   };
 
-  // ---------------------------------------------------------------------------
   // Guest-facing path — submit a proposal
-  // ---------------------------------------------------------------------------
 
   /**
    * Submit a guest proposal for GM arbitration — the guest-facing path.
    *
    * `rawProposal` is typed `unknown` because it arrives off the wire: the
-   * malformed-check is a real zod parse. The sequence (design D5):
+   * malformed-check is a real zod parse. The sequence:
    *
    *   1. parse — a malformed proposal is `mechanically-rejected` with
    *      `reason: 'malformed-intent'`;
@@ -340,6 +312,10 @@ export class CampaignGmArbiter {
       };
     }
 
+    // The pre-check reads the same star map the commit doors do. Loaded before
+    // the checks below, so nothing yields between them and the queue.
+    await loadStarMapFor(proposal.intent);
+
     if (this.closed || this.submittedIds.has(proposal.proposalId)) {
       return {
         status: 'mechanically-rejected',
@@ -352,7 +328,7 @@ export class CampaignGmArbiter {
     // after resolution so a replay cannot commit a different intent under it.
     this.submittedIds.add(proposal.proposalId);
 
-    // Step 2 — CO1 mechanical validation FIRST (design D5 — the floor in
+    // Step 2 — CO1 mechanical validation FIRST (the floor in
     // BOTH modes). The check runs against the host's CURRENT
     // authoritative state, never any figure the guest included.
     const state = this.host.getState();
@@ -377,9 +353,7 @@ export class CampaignGmArbiter {
     return { status: 'pending', proposalId: proposal.proposalId };
   };
 
-  // ---------------------------------------------------------------------------
   // Host-facing path — decide a queued proposal
-  // ---------------------------------------------------------------------------
 
   /**
    * Resolve a queued `host-review` proposal — the host-facing path.
@@ -390,7 +364,7 @@ export class CampaignGmArbiter {
    *     that no longer passes validation resolves `mechanically-rejected`
    *     rather than committing a ledger-breaking event.
    *   - `veto` — resolves the proposal with a typed `PROPOSAL_VETOED`
-   *     and commits nothing (design D6).
+   *     and commits nothing.
    *
    * Returns `null` when no proposal with that id is queued (a stale or
    * duplicate decision).
@@ -434,7 +408,7 @@ export class CampaignGmArbiter {
    * and listeners notified.
    *
    * Returns `null` when no proposal with that id is queued (already
-   * resolved by the host, mode flipped, or the timer fired twice).
+   * resolved by the host, or the timer fired twice).
    */
   autoVetoForTimeout = (proposalId: string): GuestProposalResult | null => {
     const entry = this.pending.get(proposalId);
@@ -457,10 +431,6 @@ export class CampaignGmArbiter {
     this.notifyResolved(result);
     return result;
   };
-
-  // ---------------------------------------------------------------------------
-  // Internals
-  // ---------------------------------------------------------------------------
 
   /**
    * Run CO1's mechanical validation for a proposal's wrapped intent
@@ -499,7 +469,7 @@ export class CampaignGmArbiter {
    * a ledger-breaking event.
    *
    * The commit goes through `applyHostIntent` — the GM is the single
-   * campaign-write authority (design D3), so an approved guest intent is
+   * campaign-write authority, so an approved guest intent is
    * committed under the host's authority.
    */
   private async commitProposal(

@@ -33,6 +33,18 @@ export const SUPPLY_OPTIONS = byKey([
     'No Extinct Parts',
     'Parts nobody makes any more in the current year cannot be found.',
   ),
+  // 304.
+  toggle(
+    'factionIntroductionYears',
+    'Introduction Years By Faction',
+    'A faction that did not develop a part itself gets it years later, and gets a lost part back later. This counts for Limit Parts By Year and No Extinct Parts.',
+  ),
+  // 302.
+  toggle(
+    'variableTechLevel',
+    'Technology Level Follows The Year',
+    'A part counts as experimental or advanced until the year it came into common use.',
+  ),
   // 274-286.
   number(
     'partSearchJumps',
@@ -77,6 +89,35 @@ export const SUPPLY_OPTIONS = byKey([
     'Maintain Conventional Infantry',
     'Conventional infantry needs maintenance and costs money for it. Turned off, soldiers look after their own gear. Battle armor always needs it.',
   ),
+  // 117.
+  number(
+    'defaultMaintenanceTime',
+    'Maintenance Time',
+    'Each step above 1 gives a maintenance check another hour of work and makes it 1 easier.',
+    { min: 1, max: 4, step: 1 },
+  ),
+  // 298.
+  toggle(
+    'publishedRefitsOnly',
+    'Published Refits Only',
+    'A refit can only be ordered when the finished unit matches a published design of the same chassis and weight.',
+  ),
+  // 799-803.
+  toggle(
+    'usePlanetaryCostReductions',
+    'Cheaper Planets',
+    'Refits cost half on a planet with a standard or great hiring hall, and three quarters on one with a minor hall.',
+  ),
+  toggle(
+    'planetaryCostReductionsOnContract',
+    'Cheaper Planets On Contract',
+    'Refits are also cheaper while a contract runs.',
+  ),
+  toggle(
+    'planetaryCostReductionsForMaintenance',
+    'Cheaper Maintenance Too',
+    'Maintenance is cheaper on the same planets, but never while a contract runs.',
+  ),
   // 103-111.
   number(
     'maintenanceCheckModifier',
@@ -93,6 +134,12 @@ export const SUPPLY_OPTIONS = byKey([
     'gentleMaintenanceDamage',
     'Less Damage From Failed Checks',
     'A badly failed maintenance check damages only units of quality A, the worst.',
+  ),
+  // 180.
+  toggle(
+    'useEraMods',
+    'Use Era Modifiers',
+    "The faction's number for the era is added to maintenance checks and refit rolls, and a House Command that is not Capellan uses the one Davion, Kurita, Marik and Steiner share.",
   ),
   // 115 and 107.
   toggle(

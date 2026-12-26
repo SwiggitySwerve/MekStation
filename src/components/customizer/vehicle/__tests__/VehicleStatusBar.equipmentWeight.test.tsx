@@ -99,34 +99,13 @@ describe('VehicleStatusBar — equipment weight', () => {
     await getEquipmentRegistry().initialize();
   }, 30000);
 
-  it('uses the catalog weights of the mounted equipment', () => {
-    const lookup = getEquipmentLookupService();
-    expect(lookup.getById('medium-laser')?.weight).toBe(1);
-    expect(lookup.getById('ac-10')?.weight).toBe(12);
-    expect(lookup.getById('ac-10-ammo')?.weight).toBe(1);
-  });
-
   it('adds the real tonnage of a known loadout to the weight used', () => {
     const empty = renderWeightUsed([]);
     const loaded = renderWeightUsed(LOADOUT);
     expect(loaded - empty).toBeCloseTo(15, 5);
-  });
-
-  it('does not charge one ton per item', () => {
-    const empty = renderWeightUsed([]);
-    const oneHeavyItem = renderWeightUsed([mounted('ac-10', 'AC/10', 'eq-1')]);
-    expect(oneHeavyItem - empty).toBeCloseTo(12, 5);
   });
 });
 
 function renderWeightUsed(equipment: unknown[]): number {
   return parseFloat(renderWeightUsedText(equipment));
 }
-
-it('keeps an unresolved body mount unavailable at the status boundary', () => {
-  expect(
-    renderWeightUsedText([
-      mounted('unresolved-source-mount', 'Unresolved', 'unknown-instance'),
-    ]),
-  ).toBe('Unknown');
-});

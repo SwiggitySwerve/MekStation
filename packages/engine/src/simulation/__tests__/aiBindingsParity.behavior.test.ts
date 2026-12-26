@@ -36,7 +36,6 @@ import {
   GamePhase,
   GameSide,
   GameStatus,
-  MovementType,
   type IGameEvent,
   type IGameState,
   type IHex,
@@ -126,7 +125,6 @@ function makeGameState(units: readonly IUnitGameState[]): IGameState {
 }
 
 const ELITE_BEHAVIOR: IBotBehavior = {
-  retreatThreshold: 0.3,
   retreatEdge: 'nearest',
   safeHeatThreshold: 13,
   tier: 'Elite',
@@ -307,6 +305,7 @@ describe('Simulation AI binding parity (Splices 1-4)', () => {
         damage: 12,
         heat: 4,
         isTorpedo: true,
+        underWater: 'fires',
       });
       const attacker: IUnitGameState = {
         ...createMinimalUnitState('player-1', GameSide.Player, { q: 0, r: 0 }),

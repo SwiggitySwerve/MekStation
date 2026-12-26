@@ -8,6 +8,8 @@ import {
   repairKindDisplayLabel,
   repairKindShortLabel,
   repairStatusDisplayLabel,
+  repairWorkLabel,
+  unitLocationDisplayLabel,
 } from '@/components/campaign/campaignStatusLabels';
 import { getPilotStatusStyles } from '@/components/campaign/RosterStateCards';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
@@ -20,13 +22,14 @@ describe('campaignStatusLabels', () => {
       'Active',
       'Wounded',
       'Critical',
+      'On Leave',
       'MIA',
       'KIA',
       'Retired',
       'Deserted',
     ]);
-    expect(pilotStatusDisplayLabel('on-leave' as CampaignPilotStatus)).toBe(
-      'on-leave',
+    expect(pilotStatusDisplayLabel('seconded' as CampaignPilotStatus)).toBe(
+      'seconded',
     );
   });
 
@@ -57,6 +60,22 @@ describe('campaignStatusLabels', () => {
     expect(repairKindShortLabel(unknown)).toBe('Coolant');
   });
 
+  it('calls lost troopers replacements, and names the troopers', () => {
+    expect(repairWorkLabel({ kind: 'structure', location: 'platoon' })).toBe(
+      'Replacements',
+    );
+    expect(repairWorkLabel({ kind: 'armor', location: 'trooper_2' })).toBe(
+      'Armor',
+    );
+    expect(repairWorkLabel({ kind: 'structure', location: 'LA' })).toBe(
+      'Structure',
+    );
+    expect(['platoon', 'trooper_2'].map(unitLocationDisplayLabel)).toEqual([
+      'Troopers',
+      'Trooper 2',
+    ]);
+  });
+
   it('labels every repair ticket status and falls back to the raw value', () => {
     const statuses: RepairTicketStatus[] = [
       'queued',
@@ -77,19 +96,20 @@ describe('campaignStatusLabels', () => {
     );
   });
 
-  it('keeps roster pilot badges on the shared labels with raw fallbacks', () => {
+  it('keeps the roster pilot badge colours, muted for retired and deserted', () => {
     expect(
       Object.values(CampaignPilotStatus).map((status) =>
         getPilotStatusStyles(status),
       ),
     ).toEqual([
-      { badge: 'success', label: 'Active' },
-      { badge: 'warning', label: 'Wounded' },
-      { badge: 'red', label: 'Critical' },
-      { badge: 'info', label: 'MIA' },
-      { badge: 'red', label: 'KIA' },
-      { badge: 'muted', label: 'retired' },
-      { badge: 'muted', label: 'deserted' },
+      { badge: 'success' },
+      { badge: 'warning' },
+      { badge: 'red' },
+      { badge: 'info' },
+      { badge: 'info' },
+      { badge: 'red' },
+      { badge: 'muted' },
+      { badge: 'muted' },
     ]);
   });
 });

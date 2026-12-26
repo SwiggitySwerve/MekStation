@@ -4,17 +4,12 @@ import { processStandardLayout } from './ArmorPipLayout.processing';
 import { Bounds, type ProcessLayoutParams } from './ArmorPipLayout.types';
 import { createPipMark, DEFAULT_PIP_STROKE, FILL_WHITE } from './pipMark';
 
-// Re-export Bounds for backward compatibility — historical consumers
-// imported it from './ArmorPipLayout' before the leaf-extraction refactor.
-export { Bounds };
-
 const PRECISION = 0.01;
 const MML_GAP = 'mml-gap';
 const MML_MULTISECTION = 'mml-multisection';
 
 export interface PipOptions {
   fitBiped?: boolean;
-  pipRadius?: number;
   strokeWidth?: number;
   fill?: string;
   className?: string;

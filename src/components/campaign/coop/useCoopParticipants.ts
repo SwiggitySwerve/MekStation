@@ -45,7 +45,7 @@ function nameGuests(list: CoopParticipants): CoopParticipants {
   };
 }
 
-/** The host's list of who is in the session; null without a `matchId`. */
+/** The list of who is in the session; null without a `matchId`. */
 export function useCoopParticipants(matchId: string | undefined): {
   readonly list: CoopParticipants | null;
   readonly refresh: () => Promise<void>;

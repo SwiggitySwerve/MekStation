@@ -45,6 +45,41 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **Secrets and the game master's device** (24 December 2026). After a battle everything is shown. If the game master's device disappears, the battle waits until they are back, hand over the lead or open the game on another device.
 - **Old matches** (24 December 2026). Finished battles and their replays stay until the player deletes them. Lobbies that never started are removed after a week.
 - **The warning about uneven sides stays at 20% Battle Value** (24 December 2026).
+- **A friend at home may join a battle** (24 December 2026), with the known limits: the host turns it on, a code is needed, the connection is not encrypted.
+- **A match server says when it refuses a sign-in** (25 December 2026), so the page stops trying and asks to sign in again. Nobody gets more or fewer rights. Built.
+- **The home door during a battle** (25 December 2026). On the host's own computer the present or the first host may open it with a new code. The first host may take the role back after 60 seconds, only while the present host is away. While a battle runs only its players get in; a friend whose browser lost its sign-in stays out. Built.
+- **An imported export file takes control of its solo campaigns** (24 December 2026), in the desktop app only. The old computer keeps its own copy.
+- **Lost troopers are replaced by unnamed replacements** (24 December 2026), bought between battles. A trooper has no name or record.
+- **Units per hex follow MegaMek** (24 December 2026): two per side and four in all, with its exceptions. Two 'Mechs never share a hex unless grappled. When a hex gets too full, the unit that came last leaves, where MegaMek rolls a die (chosen by an agent).
+- **One record for each piece of equipment** (24 December 2026). Of a doubled pair one record goes and its id stays as another name.
+- **A company may be hired against its own faction for now** (24 December 2026), until there is data on wars and alliances.
+- **A battle the campaign has already counted is corrected from the save before it** (24 December 2026). The corrected result is applied to that save, and the screen says first that everything played since is lost. Built, for campaigns played alone and co-op campaigns, but not in Solo operations; the last ten battles can be corrected (25 December 2026).
+- **A successful contract leads to a follow-up offer** (24 December 2026) from the same employer, with a 50% chance and at 10% more pay. MekHQ has only story arcs written by hand. The 10% is on the pay for each month, because the length differs with the work (chosen by an agent).
+- **Bombs of a company's aircraft come out of its stores** (24 December 2026), at 5,000 C-bills for each high-explosive bomb and 8,000 for each cluster bomb, MegaMek's prices.
+- **The campaign wizard asks a House Command campaign which House it serves** (24 December 2026). Built; a campaign made without an answer names its House on the Options page.
+- **Maintenance Time starts at 1** (24 December 2026), where MekHQ starts at 4. Kept as built.
+- **An empty seat in a 'Mech uses the pilot's skills** (25 December 2026, chosen by an agent). A campaign can name a person for each seat of a Tripod, QuadVee, dual cockpit or command console. MekHQ leaves a seat nobody holds empty, at +2 to hit without a gunner; that would make every such 'Mech of an existing campaign worse. Here it goes on acting with the pilot's skills, as before. The same holds for a small craft (25 December 2026, chosen by an agent), whose pilots, gunners and crew can be named: MekHQ starts one that is short of people with crew hits, and shoots at 8 without a gunner. Here one person still flies it as before.
+- **More about hidden information** (24 December 2026). In a match with hidden information each player picks their own 'Mechs (built). Because sides take turns, both can count the units they cannot see; that is accepted. There is no fourth level of knowledge, "nothing".
+- **What co-op guests learn of a private game master act** (24 December 2026): a short notice without its content. Which units a force holds and who commands it are public. Built; no screen makes a private act yet.
+- **The host's screen shows a picture code (QR) for joining a home game** (24 December 2026). One small package may be added for it. Built.
+- **Signed orders wait** until a game can move between devices (24 December 2026).
+- **"Find a friend's club or group" and "Share chosen items with a peer" wait** (24 December 2026). Both are under [Later](OPEN-WORK.md#later).
+- **A new campaign saves a recovery file** (24 December 2026). Opening the file signs the owner in again on another device or after the browser's data is lost. Built for solo campaigns, the only ones with an owner's sign-in. On another computer the file works only if that computer has the same campaign data.
+- **A new Solo company's first unit offers are there on its start date** (24 December 2026). Kept as built.
+- **A battle does not start before its pilots are loaded** (24 December 2026). The screen says why and offers to try again.
+- **A finished battle is copied in full to a friend's device** (25 December 2026), also when it hid something, such as mines that never went off. Nothing hidden leaves the leading device before the end. Built; both devices need this version.
+- **Only a player with a seat may file a co-op proposal** (25 December 2026). Knowing the match is not enough. Built.
+- **The enemy brings vehicles** (25 December 2026). In a new campaign, for every three lances of 'Mechs only there are two mixed ones and one of vehicles only, before the enemy's faction shifts it. Against a strong company there are fewer vehicles, because they could not match it. MekHQ starts at one, two and three. The three numbers are campaign options. A campaign that already runs keeps meeting 'Mechs only until the player switches vehicles on. Built.
+- **One repair job per spot** (25 December 2026), done as far as the parts in stock allow, as in MekHQ.
+- **The promotion bonus against leaving is a campaign option** (25 December 2026), off for new campaigns. Campaigns that exist keep the bonus.
+- **The host alone may settle a co-op battle without playing it** (25 December 2026). Guests see the result.
+- **An old campaign without a shared log gets one when it is next opened** (25 December 2026), after a backup of the save.
+- **While nobody hosts a shared campaign, another profile on the host's own computer may still change it** (25 December 2026). To be looked at again before play with strangers.
+- **The match server may answer "sign-in refused"** (25 December 2026), so the page stops trying and asks the player to sign in again.
+- **A home battle can be opened again while it runs** (25 December 2026). On the host's own computer the present or the first host may open it to the home network again, with a new code. The first host may take the lead back after 60 seconds, only while the present host is away. While the battle runs, only its players get in. A friend whose browser lost its sign-in stays out; letting the host confirm them would be a new way to sign in and needs its own answer.
+- **Six more aircraft loads are sold to campaigns** (25 December 2026), with MegaMek's values: the small and the large fuel-air bomb, the rocket launcher pod, the TAG pod, the air-to-air Arrow and the Light Air-to-Air Missile.
+- **"(AI)" marks the player's side's units that the computer plays on the battle map's name plates** (25 December 2026).
+- **A game master who only watches may go back in a battle with hidden information** (25 December 2026). They are warned first, everybody is told, and each side sees only what it had seen at that moment.
 
 ## Gun emplacements are for look-up only
 
@@ -60,6 +95,12 @@ Later the same day the owner also approved the 106 buildings and 32 handheld wea
 
 - **No backups in the desktop app.** 25 October 2026: "I would guess that we don't need to be making backups and just have things saved properly the first time inside the app ecosystem". On 22 December 2026 the owner chose "Remove, add export": remove the feature, add a plain "Export Data", and leave existing backup files alone. _Source:_ `PROGRESS.md` and `units.json`, `DESKTOP-DATA-OWN-2`, `DESKTOP-DATA-EXPORT-1`.
 - **Several windows, one state.** 25 October 2026: "We should be able to open multiple windows and have the same state registered and available at all times to interact with different sections if needed. Not blocking". _An agent added:_ until it is built, a save from a window without the session token is refused with a clear reason and unsaved changes are kept. _Source:_ `units.json`, `ownerRuling20261025ReleaseBlockingSet`, decision 6.
+- **An unsaved draft goes when its customizer tab is closed** (25 December 2026), after the app has asked about the unsaved changes. Built.
+- **The browser's draft of a unit without unsaved changes may be deleted when the unit is closed** (25 December 2026). Only that unit's draft, and not while another window has it open.
+
+## Customizer
+
+- **An underweight 'Mech gets a warning, never an error** (25 December 2026). MegaMek has the same check and leaves it switched off. Built.
 
 ## Miniatures
 
@@ -75,7 +116,7 @@ Later the same day the owner also approved the 106 buildings and 32 handheld wea
 Answers of 22 December 2026. The result is described in [Packages](../packages/README.md).
 
 - **One repository, four packages.** Only the 3D models have a repository of their own.
-- **Unit and equipment data stays in Git** until the packages exist, and is then decided again. The packages now exist; this has not been asked again.
+- **Unit and equipment data stays in this repository.** Decided again on 25 December 2026, now that the packages exist.
 - **When a package may get its own repository.** All of these, measured over 60 days: at least 80% of the pull requests that touch it touch no other package; fewer than two breaking interface changes a month; its tests pass from a clean clone with nothing else present; something outside this app wants to use it. _From the plan the owner agreed to._
 
 ## Old records
@@ -86,6 +127,14 @@ Answers of 22 December 2026. The result is described in [Packages](../packages/R
 ## Battle rules follow MegaMek
 
 - 22 December 2026: "fix whatever you have to, we don't need to keep existing recordings, just recreate them afterwards". Ultra and rotary autocannons make one attack roll, initiative ties are rolled again and moving spotters follow MegaMek. Finished replays must still show what happened.
+- **Skidding follows MegaMek.** 24 December 2026: a turn in the last hex rolls only if the unit then leaves the hex (`Entity.java:9512`). This replaces the instruction of 18 December 2026 to roll there too.
+- **Impossible start hexes.** 24 December 2026: a unit whose start hex on a loaded board is impossible, such as deep water or the inside of a building, starts in the nearest allowed hex. For new battles only: the opening of a battle records the start hex (`startHex`), and a battle without it starts as before. Built.
+- **Ghost Targets.** 24 December 2026: build MegaMek's advanced ECM option (`GhostTargetHelper.java`, `GhostTargetAction.java`, `ComputeTargetToHitMods.java:170-203`) as a battle option, off by default. Built.
+- **No Sensor Ghosts or Intel Advantage.** 24 December 2026: remove these two unused battle modifiers. The 'Mech quirk `sensor_ghosts` stays.
+- **Kept as built, though MegaMek differs.** 24 December 2026: a vehicle that fails to back over a level stays in its hex; indirect artillery is ordered in the weapon phase; Artillery Support is one Thumper with six shells, one a turn.
+- **The computer keeps playing simply.** 24 December 2026: it gives no charges, implants, clubs or strikes on buildings. Players can.
+- **Beast-mounted infantry has no Mount or Dismount.** 24 December 2026.
+- **Laying charges and detonating stay hidden from the other side until they happen.** 24 December 2026.
 - **A dropped player's units go to the host.** In co-op the host takes over the units of a player who leaves; the side does not concede. 22 December 2026, answered "also yes".
 - **Replays and online matches draw mechs at their real size.** 22 December 2026, "yes".
 
@@ -100,7 +149,31 @@ Answers of 23 December 2026.
   - ATM damage groups (line 15), 24 December 2026: change to Total Warfare's groups of 5 points; the Core groups of 6 used until then are offered as a house rule.
   - Shooting while prone (line 4), 24 December 2026: change to Total Warfare, so a 'Mech on two legs needs both arms; Core's one-armed shooting is offered as a house rule.
   - ECM between two units (line 91), 24 December 2026: Total Warfare for everything, so every hex on the line counts; Core's "only the two ends" is offered as a house rule.
+  - Artillery to-hit (line 9), 24 December 2026: Total Warfare stays the standard, +4 direct and +7 past 17 hexes; Core's +4 for every shot is offered as a house rule.
+  - The last lines without an answer (5, 6, 17, 18, 22, 27, 45, 46, 49, 59, 76, 81, 85, 89 and 94), 25 December 2026: Total Warfare stays the standard, and each Core rule is offered as a house rule that is off by default. Line 76 needs no switch, because a charge is ordered after all moves.
 - **Wrong equipment catalog values are corrected to match MegaMek as they are found.** First a named list, then: "Yeah fix the catalog errors as you find them". Every old and new value is reported.
 - **Quirks always apply, and can be turned off.** "Usually quirks are just a thing that will always happen all the time. [...] go ahead and build in the ability for them to be disabled if somebody really wants to".
 - **A shared game needs a game master.** "game master should probably be required, handing off combat to some kind of AI is not the best option right now but probably explore the possibilities". An automatic referee stays an idea to look into. The design is in [Shared games](SHARED-GAMES-DESIGN.md).
 - **Node 26.** "switch to 26", for the project and, next to Node 24, on the development machine.
+
+## Building MekStation
+
+Answers of 24 December 2026.
+
+- **The Nightly runs once a night again,** at a quiet hour.
+- **GitHub stays on the Free plan.**
+- **The largest code files are split after the landing** (#4007), in one go, when no other work is open.
+- **Junk found by the code audit is removed in small steps by type,** unused code first. Miniature files stay untouched.
+
+Answers of 25 December 2026.
+
+- **Faster campaign saves keep the check for damaged data** (#3972), even if they gain less speed.
+- **The match server is loaded only when somebody plays online.** Built.
+- **A sign-in token issued later than it expires is refused.** Built.
+- **Joining a lobby keeps the sign-in while the page changes:** the token, never the password, in this tab's storage only, from just before the change, and no longer than the token is valid. Known limit: if the server is gone at that moment, the token stays in the tab until the lobby is opened again or the tab is closed. Built.
+- **Copied sign-in and permission code is joined** without a change in behavior, in a pull request of its own with a separate review. Built.
+- **Unused sign-in, permission and migration helpers are removed, and so are the unused vault versions and public routes.** Their table and data stay. Built.
+- **Finished migrations may be tidied** if every old database still ends the same. Built once, for the database clean-up (#4035); the yes covered that change only.
+- **The clean-up job may delete GitHub's build caches of finished branches.** Built.
+- **The 58 old branches that were never merged stay for now.**
+- **Type-only imports in all of `src/`** (`verbatimModuleSyntax`, about 700 files) may be written by a tool at the very end, after the large files are split, when no other work is open.

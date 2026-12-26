@@ -358,48 +358,4 @@ describe('Phase 4 capstone — multiplayer end-to-end', () => {
 
     unsub();
   });
-
-  it("AI-fill path: launches a 1v1 with aiSlots=['bravo-1'] when the host is ready", async () => {
-    // The AI fill scenario uses the same lobby state machine path as
-    // a human + ready, but the AI seat starts with `kind: 'ai'`,
-    // `ready: true`. Host occupies alpha-1 (auto-done by the fixture),
-    // sets ready, and launches solo.
-    const { host, store } = await makeLobbyHost({
-      matchId: 'match-capstone-ai',
-      aiSlots: ['bravo-1'],
-    });
-    const hostSock = makeSocket();
-    host.attachSocket(hostSock, HOST_PID);
-
-    // Confirm initial seats reflect the AI fill before any intent.
-    const initialMeta = await store.getMatchMeta('match-capstone-ai');
-    const aiSeat = (initialMeta.seats ?? []).find(
-      (s) => s.slotId === 'bravo-1',
-    );
-    expect(aiSeat?.kind).toBe('ai');
-    expect(aiSeat?.ready).toBe(true);
-
-    await host.handleIntent(
-      envelope('match-capstone-ai', HOST_PID, {
-        kind: 'SetReady',
-        slotId: 'alpha-1',
-        ready: true,
-      }),
-    );
-    const launchOut = await host.handleIntent(
-      envelope('match-capstone-ai', HOST_PID, { kind: 'LaunchMatch' }),
-    );
-    const launched = launchOut.find((m) => m.kind === 'LobbyUpdated');
-    expect(launched).toBeDefined();
-    if (launched && launched.kind === 'LobbyUpdated') {
-      expect(launched.status).toBe('active');
-    }
-    const finalMeta = await store.getMatchMeta('match-capstone-ai');
-    expect(finalMeta.status).toBe('active');
-
-    // No bot driver wiring is asserted — that's a follow-up wave.
-    // Wave 5's success criterion is "launch accepted with one human +
-    // one AI seat" and this assertion proves the lobby state machine
-    // happy path covers that case.
-  });
 });

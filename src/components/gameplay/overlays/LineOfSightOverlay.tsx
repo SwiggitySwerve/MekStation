@@ -20,10 +20,10 @@ import {
   useOverlayTabletopProjection,
 } from '@/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
-import { hexEquals } from '@/utils/gameplay/hexMath';
 import { losOptionsForEndpoints } from '@/utils/gameplay/lineOfSight.occupied';
 import { classifyLOS } from '@/utils/overlays/losClassifier';
 
+import { coordsEqual } from './areaBoundary';
 import { BlockerAnnotation } from './LineOfSightOverlay.annotations';
 import {
   combatProjectionDataAttributes,
@@ -37,8 +37,6 @@ export interface LineOfSightOverlayProps {
   readonly target: IHexCoordinate | null;
   readonly grid: IHexGrid | null;
   readonly enabled?: boolean;
-  readonly fromElevation?: number;
-  readonly toElevation?: number;
   readonly optionalRules?: readonly string[];
   /**
    * Shared occupied LOS context for the board (grounded DropShip footprints
@@ -65,14 +63,6 @@ const LOS_STYLES: Record<LOSOverlayState, LOSStyle> = {
   blocked: { stroke: '#dc2626' },
 };
 
-function coordsEqual(
-  left: IHexCoordinate | null | undefined,
-  right: IHexCoordinate | null | undefined,
-): boolean {
-  if (!left || !right) return left === right;
-  return hexEquals(left, right);
-}
-
 function optionalRulesEqual(
   left: readonly string[] | undefined,
   right: readonly string[] | undefined,
@@ -92,8 +82,6 @@ export function areLineOfSightOverlayPropsEqual(
     coordsEqual(previous.target, next.target) &&
     previous.grid === next.grid &&
     previous.enabled === next.enabled &&
-    previous.fromElevation === next.fromElevation &&
-    previous.toElevation === next.toElevation &&
     optionalRulesEqual(previous.optionalRules, next.optionalRules) &&
     previous.losContext === next.losContext &&
     previous.losUnits === next.losUnits &&
@@ -204,8 +192,6 @@ function LineOfSightOverlayComponent({
   target,
   grid,
   enabled = true,
-  fromElevation,
-  toElevation,
   optionalRules,
   losContext,
   losUnits,
@@ -220,8 +206,6 @@ function LineOfSightOverlayComponent({
     if (!enabled || !origin || !target) return null;
     if (losContext) {
       return classifyLOS(origin, target, losContext.grid, {
-        fromElevation,
-        toElevation,
         losOptions: losOptionsForEndpoints(
           losContext,
           observerUnitId,
@@ -231,14 +215,9 @@ function LineOfSightOverlayComponent({
       });
     }
     if (!grid) return null;
-    return classifyLOS(origin, target, grid, {
-      fromElevation,
-      toElevation,
-      optionalRules,
-    });
+    return classifyLOS(origin, target, grid, { optionalRules });
   }, [
     enabled,
-    fromElevation,
     grid,
     losContext,
     losUnits,
@@ -247,7 +226,6 @@ function LineOfSightOverlayComponent({
     origin,
     target,
     targetUnitId,
-    toElevation,
   ]);
 
   if (!classification || !origin || !target) {

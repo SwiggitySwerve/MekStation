@@ -9,10 +9,14 @@
  * it never receives the commanding principal at all.
  */
 
+import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IAdaptedUnit } from '@/engine/types';
 
 import { makeMediumLaser } from '@/engine/__tests__/attackSessionFixtures';
+import { recordPayload } from '@/engine/__tests__/recordHit';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import {
@@ -22,13 +26,28 @@ import {
   MovementType,
   type IGameUnit,
 } from '@/types/gameplay';
+import { gmCorrectionSchema } from '@/types/gameplay/GmCorrectionSchema';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
+import {
+  GmCorrectionIntentSchema,
+  type IIntent,
+  nowIso,
+} from '@/types/multiplayer/Protocol';
+import { gmEquipmentCorrection } from '@/utils/gameplay/gmEquipmentCorrection';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
 
 const MATCH = 'm-seated';
+const BIN = {
+  binId: 'left_torso-0-ac-20-ammo',
+  weaponType: 'ac-20',
+  location: 'left_torso',
+  maxRounds: 5,
+  damagePerRound: 20,
+  isExplosive: true,
+} as const;
 
 function adapted(
   id: string,
@@ -162,7 +181,7 @@ async function makeHost(coop: boolean, sequencedTurns = false) {
     gameUnits: [
       gameUnit('unit-A', GameSide.Player),
       gameUnit('unit-A2', GameSide.Player),
-      gameUnit('unit-foe', GameSide.Opponent),
+      { ...gameUnit('unit-foe', GameSide.Opponent), ammoConstruction: [BIN] },
     ],
     diceSeed: 9,
   });
@@ -217,7 +236,7 @@ async function makeHost(coop: boolean, sequencedTurns = false) {
     };
   };
 
-  return { move, host, matchId };
+  return { move, host, matchId, store };
 }
 
 describe('ServerMatchHost unit ownership', () => {
@@ -359,4 +378,247 @@ it('checks the authenticated seat before accepting an order or passing a unit', 
   expect(
     read().events.some((e) => e.type === GameEventType.AttackResolved),
   ).toBe(false);
+});
+
+it('restores a gun for everyone, also for a guest who comes back', async () => {
+  const { host, matchId, store } = await makeHost(false);
+  const hitSequence = recordPayload(
+    Reflect.get(host, 'session') as InteractiveSession,
+    GameEventType.CriticalHitResolved,
+    {
+      unitId: 'unit-foe',
+      location: 'left_arm',
+      slotIndex: 5,
+      componentType: 'weapon',
+      componentName: 'Medium Laser',
+      weaponId: 'unit-foe-laser',
+      effect: 'Weapon destroyed',
+      destroyed: true,
+    },
+  );
+  await store.appendEvent(
+    matchId,
+    host.getSessionForTests().events[hitSequence],
+  );
+  const lost = () =>
+    host.getSessionForTests().currentState.units['unit-foe'].componentDamage
+      ?.weaponsDestroyed;
+  expect(lost()).toEqual(['unit-foe-laser']);
+  const worked = gmEquipmentCorrection(host.getSessionForTests(), hitSequence);
+  if ('refusal' in worked) throw new Error(worked.refusal);
+  const correction = gmCorrectionSchema.parse(worked.correction);
+  const send = async (playerId: string) =>
+    (
+      await host.handleIntent(
+        {
+          kind: 'Intent',
+          matchId,
+          ts: nowIso(),
+          playerId,
+          intentId: `restore-${playerId}`,
+          intent: { kind: 'GmCorrection', correction },
+        },
+        `conn-${playerId}`,
+        playerId,
+      )
+    ).find((frame) => frame.kind === 'Error');
+  expect(await send('pB')).toMatchObject({
+    reason: 'Only the host can correct the battle.',
+  });
+  expect(lost()).toEqual(['unit-foe-laser']);
+  expect(await send('pA')).toBeUndefined();
+  expect(lost()).toEqual([]);
+
+  const back = makeSocket();
+  await host.admitSocket(back, 'pB');
+  await host.handleSessionJoin(
+    back,
+    'pB',
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
+  // The test wrote the hit straight into the log, so nobody was sent it live
+  // and its delivery number is late. The replay itself is in the log's order.
+  const told = (back.sent as { kind: string; events?: object[] }[])
+    .flatMap((frame) =>
+      frame.kind === 'ReplayChunk' ? (frame.events ?? []) : [],
+    )
+    .map((event, sequence) => ({ ...event, sequence }));
+  const seen = buildMirrorSession(told);
+  expect(seen?.currentState.units).toEqual(
+    host.getSessionForTests().currentState.units,
+  );
+});
+
+it('sets heat and the rounds of a bin with one order, or neither', async () => {
+  const { host, matchId, store } = await makeHost(false);
+  const unitId = 'unit-foe';
+  const order = async (heat: number, remainingRounds: number) => {
+    const intent = GmCorrectionIntentSchema.parse({
+      kind: 'GmCorrection',
+      correction: [
+        { family: 'heat', unitId, heat },
+        { family: 'ammo', unitId, binId: BIN.binId, remainingRounds },
+      ],
+    });
+    const frames = await host.handleIntent(
+      {
+        kind: 'Intent',
+        matchId,
+        ts: nowIso(),
+        playerId: 'pA',
+        intentId: `both-${heat}-${remainingRounds}`,
+        intent,
+      },
+      'conn-pA',
+      'pA',
+    );
+    return frames.find((frame) => frame.kind === 'Error');
+  };
+  const held = () => {
+    const foe = host.getSessionForTests().currentState.units[unitId];
+    return [foe.heat, foe.ammoState?.[BIN.binId].remainingRounds];
+  };
+
+  // Six rounds do not fit, so the heat stays too.
+  expect(await order(7, 6)).toMatchObject({ code: 'INVALID_INTENT' });
+  expect(held()).toEqual([0, 5]);
+  expect(await order(7, 2)).toBeUndefined();
+  expect(held()).toEqual([7, 2]);
+  expect(
+    (await store.getEvents(matchId)).slice(-2).map(({ payload }) => payload),
+  ).toMatchObject([
+    { family: 'heat', heat: 7 },
+    { family: 'ammo', remainingRounds: 2 },
+  ]);
+});
+
+it('takes a correction from the host alone, for a unit on either side', async () => {
+  const { host, matchId } = await makeHost(false);
+  let serial = 0;
+  const correct = async (playerId: string, heat: number) => {
+    const frames = await host.handleIntent(
+      {
+        kind: 'Intent',
+        matchId,
+        ts: nowIso(),
+        playerId,
+        intentId: `gm-${serial++}`,
+        intent: {
+          kind: 'GmCorrection',
+          correction: { family: 'heat', unitId: 'unit-foe', heat },
+        },
+      },
+      `conn-${playerId}`,
+      playerId,
+    );
+    return frames.find((frame) => frame.kind === 'Error');
+  };
+  const heat = () =>
+    host.getSessionForTests().currentState.units['unit-foe']?.heat;
+
+  expect(await correct('pB', 7)).toMatchObject({ code: 'INVALID_INTENT' });
+  expect(heat()).toBe(0);
+
+  expect(await correct('pA', 7)).toBeUndefined();
+  expect(heat()).toBe(7);
+  expect(host.getSessionForTests().events.at(-1)?.type).toBe(
+    GameEventType.GmCorrectionApplied,
+  );
+
+  // The engine's own rules still decide which values fit.
+  expect(await correct('pA', 7)).toMatchObject({ code: 'INVALID_INTENT' });
+});
+
+describe('a host who only watches', () => {
+  const MASTER = 'game-master';
+  const EYES = 'watcher';
+
+  async function watched() {
+    const { host, store, matchId } = await makeHost(false);
+    const { seats } = await store.getMatchMeta(matchId);
+    const watching = [MASTER, EYES].reduce(
+      (held, playerId) =>
+        addSpectatorSeat(held, { playerId, displayName: playerId }),
+      seats!,
+    );
+    await store.updateMatchMeta(matchId, {
+      hostPlayerId: MASTER,
+      seats: watching,
+    });
+    let serial = 0;
+    const order = async (playerId: string, intent: IIntent['intent']) =>
+      (
+        await host.handleIntent(
+          {
+            kind: 'Intent',
+            matchId,
+            ts: nowIso(),
+            playerId,
+            intentId: `watched-${serial++}`,
+            intent,
+          },
+          `conn-${playerId}`,
+          playerId,
+        )
+      ).find((frame) => frame.kind === 'Error');
+    const heat = (value: number): IIntent['intent'] => ({
+      kind: 'GmCorrection',
+      correction: { family: 'heat', unitId: 'unit-foe', heat: value },
+    });
+    return { host, store, matchId, order, heat };
+  }
+
+  it('corrects the battle for everybody', async () => {
+    const { host, order, heat } = await watched();
+    const seen = await Promise.all(
+      ['pA', 'pB', EYES, MASTER].map(async (playerId) => {
+        const socket = makeSocket();
+        await host.admitSocket(socket, playerId);
+        return socket.sent;
+      }),
+    );
+    expect(await order(MASTER, heat(7))).toBeUndefined();
+    expect(host.getSessionForTests().currentState.units['unit-foe'].heat).toBe(
+      7,
+    );
+    for (const sent of seen)
+      expect(sent).toContainEqual(
+        expect.objectContaining({
+          kind: 'Event',
+          event: expect.objectContaining({
+            type: GameEventType.GmCorrectionApplied,
+          }),
+        }),
+      );
+  });
+
+  it('does nothing else, and nobody else who watches or plays corrects', async () => {
+    const { host, order, heat } = await watched();
+    const before = host.getSessionForTests().events.length;
+    for (const playerId of ['pA', 'pB', EYES])
+      expect(await order(playerId, heat(7))).toMatchObject({
+        code: 'INVALID_INTENT',
+      });
+    for (const intent of [
+      { kind: 'AdvancePhase' },
+      { kind: 'Concede', side: 'player' },
+    ] as IIntent['intent'][])
+      expect(await order(MASTER, intent)).toMatchObject({
+        code: 'INVALID_INTENT',
+      });
+    expect(host.getSessionForTests().events).toHaveLength(before);
+  });
+
+  it('corrects nothing more once somebody else is the host', async () => {
+    const { store, matchId, order, heat } = await watched();
+    expect(await order(MASTER, heat(3))).toBeUndefined();
+    await store.updateMatchMeta(matchId, { hostPlayerId: 'pA' });
+    expect(await order(MASTER, heat(4))).toMatchObject({
+      code: 'INVALID_INTENT',
+    });
+    expect(await order('pA', heat(4))).toBeUndefined();
+  });
 });

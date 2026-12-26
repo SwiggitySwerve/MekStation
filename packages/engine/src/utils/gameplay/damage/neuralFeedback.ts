@@ -25,9 +25,13 @@ function tookInternalStructureDamage(
   return locationDamages.some((locDamage) => locDamage.structureDamage > 0);
 }
 
+/** Slots that went with a blown-off limb were not hit (Entity.java:13905). */
 function criticalSlotHits(criticalEvents: readonly CriticalHitEvent[]): number {
-  return criticalEvents.filter(({ type }) => type === 'critical_hit_resolved')
-    .length;
+  return criticalEvents.filter(
+    ({ type, payload }) =>
+      type === 'critical_hit_resolved' &&
+      !('missing' in payload && payload.missing),
+  ).length;
 }
 
 /**

@@ -80,7 +80,7 @@ const stripComments = (java) =>
 export const normalize = (value) =>
   value.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-function advancementsIn(metadata, constants, context) {
+export function advancementsIn(metadata, constants, context) {
   const advancements = {};
   for (const advance of metadata.matchAll(
     /\.set(IS|Clan)?Advancement\(([^)]+)\)/g,
@@ -107,7 +107,7 @@ function advancementsIn(metadata, constants, context) {
   return advancements;
 }
 
-function approximatesIn(metadata, context) {
+export function approximatesIn(metadata, context) {
   const approximates = {};
   for (const approximate of metadata.matchAll(
     /\.set(IS|Clan)?Approximate\(([^)]*)\)/g,
@@ -177,10 +177,11 @@ export function parseSources(sources) {
   }
   const records = [];
   for (const [path, raw] of Object.entries(sources)) {
-    const factory = /^equipment\/(?:MiscType|AmmoType|ArmorType)\.java$/.test(
-      path,
-    );
-    if (!factory && !path.startsWith('weapons/')) continue;
+    const factory =
+      /^equipment\/(?:MiscType|AmmoType|ArmorType|enums\/BombType)\.java$/.test(
+        path,
+      );
+    if (!factory && !/^(?:weapons|miscGear)\//.test(path)) continue;
     const java = stripComments(raw);
     const className = path.split('/').at(-1).replace('.java', '');
     const expression = factory
@@ -220,11 +221,14 @@ export function parseSources(sources) {
         tech,
         weight,
         slots,
+        // A bomb is never mounted, so no name of a mounted item may match one.
         kind: path.includes('AmmoType')
           ? 'ammunition'
-          : factory
-            ? 'misc'
-            : 'weapon',
+          : path.includes('BombType')
+            ? 'bomb'
+            : factory || path.startsWith('miscGear/')
+              ? 'misc'
+              : 'weapon',
       });
     }
     if (path === 'equipment/AmmoType.java') {
@@ -260,9 +264,9 @@ export function availabilityFor(record, item) {
         ? 'INNER_SPHERE'
         : item.techBase;
   const side = techBase === 'CLAN' ? 'Clan' : 'IS';
-  const dates = record.advancements[side] ?? record.advancements.Both;
+  const dates = record.advancements[side];
   if (!dates) return null;
-  const approximate = record.approximates?.[side] ?? record.approximates?.Both;
+  const approximate = record.approximates?.[side];
   // TechAdvancement.java:691–699,720–735. The first positive phase
   // determines introduction, even when a later phase has an earlier date.
   let introductionYear = null;

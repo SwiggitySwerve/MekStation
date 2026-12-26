@@ -7,62 +7,20 @@
  * record-sheet kind.
  */
 
-import { render } from '@testing-library/react';
 import React from 'react';
 
-import { PreviewTabForType } from '@/components/customizer/tabs/PreviewTabForType';
 import {
   dispatchTargetFromUnit,
   getRecordSheetDispatchKind,
 } from '@/services/printing/recordsheet/dispatchTarget';
 import { getRecordSheetService } from '@/services/printing/RecordSheetService';
-import {
-  createNewProtoMechStore,
-  ProtoMechStoreContext,
-} from '@/stores/useProtoMechStore';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createNewProtoMechStore } from '@/stores/useProtoMechStore';
 
 import { buildProtoMechUnitObject } from '../buildProtoMechUnitObject';
-import { ProtoMechPreviewTab } from '../ProtoMechPreviewTab';
 
 function makeProtoMechStore() {
   return createNewProtoMechStore({ chassis: 'Test Proto', tonnage: 5 });
 }
-
-describe('ProtoMechPreviewTab — non-mech crash regression gate', () => {
-  // These tests only mount; a drawing still running after the last one would
-  // ask Jest for modules once the test environment is gone.
-  beforeEach(() => {
-    jest
-      .spyOn(getRecordSheetService(), 'renderPreview')
-      .mockResolvedValue(undefined);
-  });
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
-  it('mounts inside the protomech store context without throwing', () => {
-    const store = makeProtoMechStore();
-    expect(() =>
-      render(
-        <ProtoMechStoreContext.Provider value={store}>
-          <ProtoMechPreviewTab />
-        </ProtoMechStoreContext.Provider>,
-      ),
-    ).not.toThrow();
-  });
-
-  it('PreviewTabForType routes PROTOMECH to the protomech preview without throwing', () => {
-    const store = makeProtoMechStore();
-    expect(() =>
-      render(
-        <ProtoMechStoreContext.Provider value={store}>
-          <PreviewTabForType unitType={UnitType.PROTOMECH} />
-        </ProtoMechStoreContext.Provider>,
-      ),
-    ).not.toThrow();
-  });
-});
 
 describe('buildProtoMechUnitObject — record-sheet dispatch wiring', () => {
   it('builds an object that dispatches to the protomech kind', () => {

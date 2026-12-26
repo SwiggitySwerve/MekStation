@@ -81,16 +81,6 @@ const migratedDatabases = () =>
   ).__MEKSTATION_MIGRATED_DATABASES__;
 
 /**
- * SQLite Service interface
- */
-export interface ISQLiteService {
-  initialize(): void;
-  getDatabase(): Database.Database;
-  close(): void;
-  isInitialized(): boolean;
-}
-
-/**
  * Default database configuration
  */
 const DEFAULT_CONFIG: IDatabaseConfig = {
@@ -101,7 +91,7 @@ const DEFAULT_CONFIG: IDatabaseConfig = {
 /**
  * SQLite Service implementation
  */
-export class SQLiteService implements ISQLiteService {
+export class SQLiteService {
   private db: Database.Database | null = null;
   private config: IDatabaseConfig;
 
@@ -134,7 +124,6 @@ export class SQLiteService implements ISQLiteService {
       // Enable foreign keys
       db.pragma('foreign_keys = ON');
 
-      // Run migrations
       this.runMigrations();
     } catch (error) {
       // Reset only the in-process handle. Never replace or remove the user's file.
@@ -193,7 +182,6 @@ export class SQLiteService implements ISQLiteService {
   private runMigrations(): void {
     if (!this.db) return;
 
-    // Get current migration version
     const currentVersion = this.getCurrentMigrationVersion();
 
     // A file recorded above everything this build knows was written by a
@@ -228,9 +216,6 @@ export class SQLiteService implements ISQLiteService {
     images?.keep(this.db, MIGRATIONS);
   }
 
-  /**
-   * Get current migration version
-   */
   private getCurrentMigrationVersion(): number {
     if (!this.db) return 0;
 
@@ -249,7 +234,6 @@ export class SQLiteService implements ISQLiteService {
         return 0;
       }
 
-      // Get max version
       const result = this.db
         .prepare(
           `
@@ -312,9 +296,18 @@ export class SQLiteService implements ISQLiteService {
 
 let _sqliteConfig: Partial<IDatabaseConfig> | undefined;
 
+// Closed when the process exits, so that a stopped app leaves one whole file
+// and no write-ahead log beside it.
 const sqliteServiceFactory = createSingleton(
-  (): SQLiteService => new SQLiteService(_sqliteConfig),
-  (instance) => instance.close(),
+  (): SQLiteService => {
+    const service = new SQLiteService(_sqliteConfig);
+    process.once('exit', service.close);
+    return service;
+  },
+  (instance) => {
+    process.off('exit', instance.close);
+    instance.close();
+  },
 );
 
 /**

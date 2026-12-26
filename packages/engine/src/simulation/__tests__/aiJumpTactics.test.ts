@@ -6,12 +6,7 @@
  * rejected", and "Bot jumps to escape a charge" (the `evaluateJump` side).
  */
 
-import type {
-  IHex,
-  IHexCoordinate,
-  IHexGrid,
-  IMovementCapability,
-} from '@/types/gameplay';
+import type { IHex, IHexGrid, IMovementCapability } from '@/types/gameplay';
 
 import { Facing, MovementType, TerrainType } from '@/types/gameplay';
 

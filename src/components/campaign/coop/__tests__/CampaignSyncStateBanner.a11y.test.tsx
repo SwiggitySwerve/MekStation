@@ -28,9 +28,11 @@ import {
 import { deriveCampaignSyncUxPosture } from '@/lib/campaign/replica/campaignSyncUxState';
 
 const STATES: readonly CampaignSyncUxState[] = [
+  'access-ended',
   'blocked',
   'resyncing',
   'retrying',
+  'paused',
   'catching-up',
   'behind',
   'live',
@@ -42,9 +44,11 @@ const STATES: readonly CampaignSyncUxState[] = [
  * a diff, on the suite that pins what a screen reader is handed.
  */
 const LIFECYCLE_NAME: Readonly<Record<CampaignSyncUxState, LifecycleState>> = {
+  'access-ended': 'blocked',
   blocked: 'blocked',
   resyncing: 'syncing',
   retrying: 'reconnecting',
+  paused: 'paused',
   'catching-up': 'syncing',
   behind: 'behind',
   live: 'live',
@@ -145,7 +149,6 @@ describe('campaign lifecycle postures beyond the sync vocabulary', () => {
       const status = screen.getByRole('status');
       expect(status).toHaveAttribute('aria-live', 'polite');
       expect(status).toHaveAttribute('aria-atomic', 'true');
-      expect(status).not.toHaveAttribute('aria-live', 'assertive');
       expect(status.textContent ?? '').not.toMatch(/\d/);
     },
   );
@@ -168,24 +171,14 @@ describe('campaign sync banner a11y', () => {
     // a screen reader actually walks, not a hook only tests can see.
     const status = screen.getByRole('status');
     expect(status).toHaveTextContent(`Synchronization posture: ${state}.`);
+    // Polite, never assertive, even when blocked: assertive cuts off whatever
+    // the reader is speaking, and the blocked state also disables the
+    // controls, so it is discoverable by trying.
     expect(status).toHaveAttribute('aria-live', 'polite');
     // Atomic, so the whole sentence is re-read. Without it a reader may
     // announce only the changed words, turning "you are up to date" into
     // a fragment that means nothing alone.
     expect(status).toHaveAttribute('aria-atomic', 'true');
-  });
-
-  it('never interrupts with an assertive region, even when blocked', () => {
-    // Assertive cuts off whatever the reader is currently speaking. A
-    // sync posture is never more urgent than the sentence the player is
-    // in the middle of, and the blocked state also disables the
-    // controls, so it is discoverable by trying.
-    render(<CampaignSyncStateBanner posture={posture('blocked')} />);
-
-    expect(screen.getByRole('status')).not.toHaveAttribute(
-      'aria-live',
-      'assertive',
-    );
   });
 
   it('carries no digits, so the announcement leaks no distance', () => {
@@ -257,7 +250,6 @@ describe('GM lifecycle banner a11y', () => {
     expect(screen.getAllByRole('status')).toContain(status);
     expect(status).toHaveAttribute('aria-live', 'polite');
     expect(status).toHaveAttribute('aria-atomic', 'true');
-    expect(status).not.toHaveAttribute('aria-live', 'assertive');
     // No digits, for the same reason the guest banner carries none. This
     // rule governs the POSTURE, which is derived from stream distance;
     // the decision announcement beside it names the host's own proposal

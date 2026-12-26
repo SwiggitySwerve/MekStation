@@ -2,27 +2,29 @@ import type { IWeaponAttack } from '@/types/gameplay/CombatInterfaces';
 import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { IAttackInvalidPayload } from '@/types/gameplay/GameSessionAttackEvents';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
-import type {
-  IIndirectFireResolution,
-  WeaponFireMode,
-} from '@/types/gameplay/IndirectFireInterfaces';
+import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { aimedLocationOf, askedAimOf } from '@/utils/gameplay/aimedShots';
 import { platoonAttackAmmoRemaining } from '@/utils/gameplay/ammoTracking/weapons';
 import { callableShots } from '@/utils/gameplay/calledShots';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { declareAttack, lockAttack } from '@/utils/gameplay/gameSession';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
+import { isTagShot } from '@/utils/gameplay/gameSessionAttackResolution.designators';
 import { appendAttackInvalid } from '@/utils/gameplay/gameSessionAttackResolutionValidation';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { isRepresentedVehicleAttacker } from '@/utils/gameplay/hullDownRestrictions';
+import { isMortar } from '@/utils/gameplay/indirectFire';
 import { recordedSessionGrid } from '@/utils/gameplay/sessionTerrain';
+import { sessionThroughFlight } from '@/utils/gameplay/sessionThroughFlight';
 import {
   getTargetCoverInfo,
   targetCoverOptionsForUnitState,
 } from '@/utils/gameplay/terrainCover';
 import { calculateTargetTerrainModifierFromHex } from '@/utils/gameplay/toHit';
+import { reachesOnlyLegs } from '@/utils/gameplay/underwaterAttacks';
 import { sessionCombatState } from '@/utils/gameplay/unitRosterTypes';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 import {
@@ -33,6 +35,7 @@ import {
   attackerArcContextFromUnitState,
   resolveAttackerSummaryArc,
 } from '@/utils/gameplay/weaponMountFiringArc';
+import { itemAt } from '@/utils/indexed';
 
 import type { IApplyAttackInput } from './InteractiveSession.actions.attackTypes';
 
@@ -40,7 +43,6 @@ import { buildSelectedAMSWeaponMounts } from './InteractiveSession.actions.attac
 import { withNemesisShots } from './InteractiveSession.actions.attackNemesis';
 import {
   attackPreResolutionForInteractiveAttack,
-  deriveCommittedAttackProjection,
   enrichAttackDeclaredEventFromProjection,
   indirectInterveningTerrainEffects,
 } from './InteractiveSession.actions.attackProjection';
@@ -76,12 +78,27 @@ export interface IDeclareAttackGroupOptions {
 
 /**
  * Declare one target group WITHOUT locking the attacker — the volley path
- * (`attack-phase-intent-composer` design D2) declares one group per target,
- * primary first, then locks once after the final group so a multi-target
- * volley commits atomically. The single-target `applyInteractiveSessionAttack`
- * wraps this with the lock, preserving its legacy byte-for-byte behavior.
+ * declares one group per target, primary first, then locks once after the final
+ * group so a multi-target volley commits atomically. The single-target
+ * `applyInteractiveSessionAttack` wraps this with the lock, preserving its
+ * legacy byte-for-byte behavior.
  */
 export function declareInteractiveSessionAttackGroup(
+  request: IApplyAttackInput,
+  options?: IDeclareAttackGroupOptions,
+): IGameSession {
+  const { session, attackerId, targetId } = request;
+  return sessionThroughFlight(session, attackerId, targetId, (shown) =>
+    declareAttackGroup(
+      shown === session
+        ? request
+        : { ...request, session: shown, targetHex: undefined },
+      options,
+    ),
+  );
+}
+
+function declareAttackGroup(
   request: IApplyAttackInput,
   options?: IDeclareAttackGroupOptions,
 ): IGameSession {
@@ -189,20 +206,16 @@ export function declareInteractiveSessionAttackGroup(
     attackerIsRepresentedVehicle,
     resolvedTargetHex,
   });
-  const committedAttackProjection = deriveCommittedAttackProjection({
+  const committedAttackProjection = projectCommittedAttack({
     input,
     weaponAttacks: usableWeaponAttacks,
     targetHex: resolvedTargetHex,
   });
-  const attackPreResolution = attackPreResolutionForInteractiveAttack({
+  const indirectFireResolution = attackPreResolutionForInteractiveAttack({
     input,
     committedAttackProjection,
     usableWeaponAttacks,
   });
-  const indirectFireResolution: IIndirectFireResolution | undefined =
-    attackPreResolution?.kind === 'indirect'
-      ? attackPreResolution.resolution
-      : undefined;
   if (weaponsInRange.length === 0) {
     return appendAttackInvalid(
       input.session,
@@ -314,7 +327,12 @@ export function declareInteractiveSessionAttackGroup(
           mode: 'Indirect' as const,
         }))
       : usableWeaponAttacks,
+  ).map((weapon) =>
+    input.grid && reachesOnlyLegs(input.grid, weapon, attackerUnit, targetUnit)
+      ? { ...weapon, onlyLegs: true as const }
+      : weapon,
   );
+  const firstShot = itemAt(declaredWeapons, 0);
   let session = declareAttack(
     input.session,
     input.attackerId,
@@ -322,12 +340,12 @@ export function declareInteractiveSessionAttackGroup(
     declaredWeapons,
     attackRange,
     attackRangeBracket,
-    attackPreResolution,
+    indirectFireResolution,
     resolvedTargetHex,
     targetPartialCover,
     directLos?.hasLOS
       ? directLos.interveningTerrainEffects
-      : input.grid
+      : input.grid && !isMortar(firstShot.weaponId, firstShot.weaponName)
         ? indirectInterveningTerrainEffects({
             targetId: input.targetId,
             session: input.session,
@@ -341,6 +359,7 @@ export function declareInteractiveSessionAttackGroup(
     selectedAMSWeaponMounts,
     unitWeapons,
     input.grid,
+    input.volleyTargetIds,
   );
   session = enrichAttackDeclaredEventFromProjection({
     session,
@@ -355,7 +374,7 @@ export function declareInteractiveSessionAttackGroup(
   return session;
 }
 
-/** One target group of a composed volley (design D2 compile-down shape). */
+/** One target group of a composed volley (compile-down shape). */
 export interface IVolleyGroup {
   readonly targetId: string;
   readonly weaponIds: readonly string[];
@@ -373,6 +392,7 @@ type VolleyBase = Omit<
   | 'aimedLocation'
   | 'aimedLocationsByWeaponId'
   | 'targetHex'
+  | 'volleyTargetIds'
 >;
 
 /**
@@ -386,12 +406,20 @@ export function stageAttackGroups(
   options?: IDeclareAttackGroupOptions,
 ): { readonly ok: boolean; readonly session: IGameSession } {
   let session = base.session;
+  const roster = base.weaponsByUnit.get(base.attackerId) ?? [];
+  const tags = (id: string) =>
+    isTagShot(id, roster.find((weapon) => weapon.id === id)?.name);
+  // TAG fires in a phase of its own.
+  const volleyTargetIds = groups
+    .filter(({ weaponIds }) => !weaponIds.every(tags))
+    .map(({ targetId }) => targetId);
   for (const group of groups) {
     const before = session.events.length;
     const next = declareInteractiveSessionAttackGroup(
       {
         ...base,
         session,
+        volleyTargetIds,
         targetId: group.targetId,
         weaponIds: group.weaponIds,
         weaponModesByWeaponId: group.modesByWeaponId,

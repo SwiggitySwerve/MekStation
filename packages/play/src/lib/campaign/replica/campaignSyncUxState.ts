@@ -1,6 +1,5 @@
 /**
- * Synchronization state a guest can actually act on (task 5.6; design
- * D5/D6, merging the 3.6 scoped-perspective seam).
+ * Synchronization state a guest can actually act on.
  *
  * The guest surface has, until now, offered its command controls
  * whenever it rendered. That is wrong in a way a player experiences
@@ -16,28 +15,34 @@
  * "can I act right now", and that has to be readable at any moment
  * without having caught a message that already faded.
  *
- * Five states, in strict precedence, because more than one can be true
- * and only the most severe is worth acting on:
+ * Strict precedence, because more than one can be true and only the most
+ * severe is worth acting on:
  *
- *   blocked > resyncing > retrying > catching-up > behind > live
+ *   access-ended > blocked > resyncing > retrying > paused > catching-up > behind > live
  *
  * Commands are enabled in exactly ONE of them. Anything else is a claim
  * that the local view is authoritative when the code already knows it is
  * not.
  */
 
-/** The five degraded postures plus the converged one. */
+/** The degraded postures plus the converged one. */
 export type CampaignSyncUxState =
+  | 'access-ended'
   | 'blocked'
   | 'resyncing'
   | 'retrying'
+  | 'paused'
   | 'catching-up'
   | 'behind'
   | 'live';
 
 export interface ICampaignSyncUxInput {
+  /** The host removed this player or withdrew their access. */
+  readonly accessEnded?: boolean;
   /** Transport posture reported by the replica dialler. */
   readonly connection: 'connecting' | 'connected' | 'disconnected';
+  /** The game master is not connected, so the source takes no command. */
+  readonly gmAway?: boolean;
   /**
    * A refusal the source returned for this grant - revoked access, a
    * delivery-identity fault, anything that will not fix itself by
@@ -66,11 +71,14 @@ export interface ICampaignSyncUxPosture {
 }
 
 const MESSAGES: Readonly<Record<CampaignSyncUxState, string>> = {
+  'access-ended':
+    'The host ended your access to this campaign, so this page no longer follows it. To play on, ask the host to invite you again, then join from the campaign list with the new room code.',
   blocked:
     'This shared campaign is no longer syncing. Ask the campaign owner to re-share it.',
   resyncing:
     'The campaign owner changed what is shared with you. Reloading the shared view…',
   retrying: 'Reconnecting to the campaign owner…',
+  paused: 'The game master is away. Proposals wait until they are back.',
   'catching-up': 'Loading the shared campaign…',
   behind: 'Catching up on recent campaign activity…',
   live: 'Up to date with the campaign owner.',
@@ -95,7 +103,8 @@ export function deriveCampaignSyncUxPosture(
 }
 
 function deriveState(input: ICampaignSyncUxInput): CampaignSyncUxState {
-  // Refused first and unconditionally. A refusal outranks a live socket:
+  if (input.accessEnded) return 'access-ended';
+  // Any other refusal next, unconditionally. A refusal outranks a live socket:
   // being connected to a source that will not serve you is exactly the
   // situation where a hopeful "connected" reads as permission.
   if (input.refusedReason !== null) return 'blocked';
@@ -104,11 +113,13 @@ function deriveState(input: ICampaignSyncUxInput): CampaignSyncUxState {
   // has changed underneath it.
   if (input.awaitingRebaseline) return 'resyncing';
   // A DROPPED connection is a reconnect; a first one is a load. The
-  // product already distinguishes them (the guest mirror reports a
-  // host-disconnected `paused` separately from an opening `connecting`),
+  // product already distinguishes them,
   // and a player reads them differently: "reconnecting" says something
   // was working a moment ago.
   if (input.connection === 'disconnected') return 'retrying';
+  // Known only while connected. Ahead of loading: a source without its game
+  // master may send no first view, and that wait has this reason.
+  if (input.gmAway) return 'paused';
   if (input.connection === 'connecting') return 'catching-up';
   if (!input.joinCompleted) return 'catching-up';
   // Connected and joined, but the replica has not applied everything it
@@ -133,17 +144,23 @@ function deriveState(input: ICampaignSyncUxInput): CampaignSyncUxState {
  * status that makes people sit and wait for a thing that will not happen.
  */
 export function campaignSyncPostureFromMirrorStatus(
-  status: 'connecting' | 'synced' | 'missing-token' | 'paused',
+  status:
+    | 'connecting'
+    | 'synced'
+    | 'missing-token'
+    | 'reconnecting'
+    | 'paused'
+    | 'access-ended',
 ): ICampaignSyncUxPosture {
   return deriveCampaignSyncUxPosture({
-    // `paused` is the host having disconnected, so it is a transport
-    // posture, not a refusal.
+    accessEnded: status === 'access-ended',
     connection:
       status === 'synced'
         ? 'connected'
-        : status === 'paused'
+        : status === 'reconnecting'
           ? 'disconnected'
           : 'connecting',
+    gmAway: status === 'paused',
     refusedReason: status === 'missing-token' ? 'missing-grant-token' : null,
     awaitingRebaseline: false,
     deliveredSequence: 0,

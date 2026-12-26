@@ -23,13 +23,13 @@ import {
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import { buildCommandPreviewInputs } from '../GameplayLayout.commandPreview';
 import { commitPhysicalAttackSelection } from '../PhysicalAttackPanel.commit';
+import { EMPTY_DAMAGE } from '../PhysicalAttackPanel.helpers';
 import {
   buildPhysicalAttackForecastInput,
   buildPhysicalAttackOptions,
-  EMPTY_DAMAGE,
 } from '../PhysicalAttackPanel.model';
+import { buildLayoutPreviewInputs } from './GameplayLayout.commandPreview.test-helpers';
 
 const UNIT_WEAPONS: readonly IWeaponStatus[] = [
   {
@@ -212,7 +212,7 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
     'previews %s then %s with %s',
     (fired, attack, limb, failures) => {
       const session = makeSession({ weaponsFiredThisTurn: [fired] });
-      const preview = buildCommandPreviewInputs({
+      const preview = buildLayoutPreviewInputs({
         currentState: session.currentState,
         unitBindings: session.units,
         selectedUnitId: 'p1',
@@ -333,6 +333,7 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
       physicalAttackPlan: plan,
       selectedTargetIsINarcPod: false,
       attackerTonnage: 100,
+      targetTonnage: 65,
       physicalGrid: null,
     });
     expect(
@@ -347,8 +348,8 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
       physicalAttackPlan: plan,
       selectedTargetIsINarcPod: false,
       attackerTonnage: 100,
+      targetTonnage: 65,
       physicalGrid: null,
-      emptyDamage: EMPTY_DAMAGE,
     });
     expect(ctForecast?.weaponsFiredFromArm).toEqual([]);
     expect(ctForecast?.leftLegWeaponFiredThisTurn).toBe(false);
@@ -366,8 +367,8 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
       physicalAttackPlan: { ...plan, limb: 'leftArm' },
       selectedTargetIsINarcPod: false,
       attackerTonnage: 100,
+      targetTonnage: 65,
       physicalGrid: null,
-      emptyDamage: EMPTY_DAMAGE,
     });
     const laRightForecast = buildPhysicalAttackForecastInput({
       selected: makeSelected(laSession),
@@ -376,8 +377,8 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
       physicalAttackPlan: { ...plan, limb: 'rightArm' },
       selectedTargetIsINarcPod: false,
       attackerTonnage: 100,
+      targetTonnage: 65,
       physicalGrid: null,
-      emptyDamage: EMPTY_DAMAGE,
     });
     expect(laLeftForecast?.arm).toBe('left');
     expect(laRightForecast?.arm).toBe('right');
@@ -408,16 +409,9 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
         usePhysicalAttackPlanStore.getState().physicalAttackPlan,
       interactiveSession: fakeInteractive,
       attackerTonnage: 100,
+      targetTonnage: 65,
       commitPhysicalAttack:
         usePhysicalAttackPlanStore.getState().commitPhysicalAttack,
-      meleeTargets: [
-        {
-          id: 'e1',
-          carrierUnitId: 'e1',
-          name: 'Hunchback HBK-4G',
-          position: { q: 1, r: 0 },
-        },
-      ],
       selectedMeleeTarget: {
         id: 'e1',
         carrierUnitId: 'e1',
@@ -441,6 +435,8 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
       interactiveSession: fakeInteractive,
       attackerId: 'p1',
       attackerPiloting: 5,
+      attackerTonnage: 65,
+      targetTonnage: 65,
     });
     expect(applyPhysicalAttack).toHaveBeenCalledTimes(1);
     expect(applyPhysicalAttack.mock.calls[0]![4].weaponsFiredFromArm).toEqual(
@@ -455,6 +451,8 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
       interactiveSession: fakeInteractive,
       attackerId: 'p1',
       attackerPiloting: 5,
+      attackerTonnage: 65,
+      targetTonnage: 65,
     });
     expect(applyPhysicalAttack).toHaveBeenCalledTimes(1);
     expect(applyPhysicalAttack.mock.calls[0]![4].weaponsFiredFromArm).toEqual([

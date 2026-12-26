@@ -5,10 +5,7 @@
  * The kind of an ammunition is read from its id. An id this does not read is
  * shared only with bins of the same id.
  */
-import { partIdFor } from './partIdentity';
-
-/** A repair's ammunition part: `ammo-<location>-<index>-<catalog ammo id>`. */
-export const BIN_PART = /^ammo-[a-z-]+?-\d+-(.+)$/;
+import { BIN_PART, partIdFor } from './partIdentity';
 
 interface IAmmoKind {
   readonly family: string;
@@ -19,7 +16,7 @@ interface IAmmoKind {
 }
 
 const MUNITION =
-  /-(?:clan-)?(artemis-capable|artemis-v-capable|narc-capable)$|-(er|he|iiw|imp)$/;
+  /-(?:clan-)?(artemis-capable|artemis-v-capable|narc-capable|fragmentation|inferno|swarm|tandem-charge|thunder)$|-(er|he|iiw|imp)$/;
 
 /** Ids by MegaMek ammunition type. The number is the rack size. */
 const FAMILIES: readonly (readonly [RegExp, string])[] = [
@@ -102,12 +99,14 @@ const ammoOf = (partId: string): string | undefined => {
  * goes first, then compatible ammunition converted by rack size and rounded
  * down (ForceQuartermaster.java:309-343, 451-471). Only the source rounds the
  * conversion uses are taken; rounds converted past the need go back under
- * `partId` (java:338-341).
+ * `partId` (java:338-341). With `otherKinds` false only the same ammunition is
+ * taken, so nothing is converted.
  */
 export function takeCompatibleAmmo(
   counts: Map<string, number>,
   partId: string,
   quantity: number,
+  otherKinds = true,
 ): number {
   const wanted = ammoOf(partId);
   if (wanted === undefined || quantity <= 0) return quantity;
@@ -122,7 +121,7 @@ export function takeCompatibleAmmo(
     if (held === undefined) continue;
     const from = ammoKind(held);
     if (held === wanted) sameRack.push(id);
-    else if (kind && from && compatible(from, kind)) {
+    else if (otherKinds && kind && from && compatible(from, kind)) {
       if (from.rack === kind.rack) sameRack.push(id);
       else
         otherRacks.set(from.rack, [...(otherRacks.get(from.rack) ?? []), id]);

@@ -107,6 +107,29 @@ function combatReadyAfter(result: ICombatOutcome): boolean | undefined {
     .unitCombatStates?.['unit-A']?.combatReady;
 }
 
+// MekHQ e7adc2c6f ResolveScenarioTracker.java:792-818.
+it.each([
+  ['found', GameSide.Player, 7],
+  ['gone', GameSide.Opponent, 0],
+  ['gone', 'draw', 0],
+] as const)('a blown-off arm is %s when %s wins', (_, winner, structure) => {
+  const armOff = delta({
+    armorRemaining: { CT: 20, left_arm: structure },
+    internalsRemaining: { CT: 10, left_arm: 7 },
+    destroyedLocations: ['left_arm'],
+  });
+  const after = applyPostBattle(
+    outcome(winner, armOff),
+    campaign(),
+    campaignDayStores,
+  ).campaign.unitCombatStates!['unit-A'];
+  expect(after.destroyedLocations).toEqual(['left_arm']);
+  expect(after.currentStructurePerLocation).toEqual({
+    CT: 10,
+    left_arm: structure,
+  });
+});
+
 describe('combatReady after an exit (Q1)', () => {
   it('an ejected player unit is lost when the player did not win', () => {
     expect(

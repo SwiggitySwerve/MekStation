@@ -10,6 +10,7 @@ import { getLocationsForConfig } from '@/types/construction/MechConfigurationSys
 import { RulesLevel, TechBase } from '@/types/enums';
 import { EquipmentCategory } from '@/types/equipment';
 import { getAvailableSlotIndices } from '@/utils/construction/slotOperations';
+import { singleLocationOptions } from '@/utils/construction/slotOperations/placementOptions';
 
 const laser = {
   id: 'small-laser',
@@ -48,7 +49,7 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-it('updates grid, placement options and warnings when the cockpit changes', () => {
+it('updates grid, placement offers and warnings when the cockpit changes', () => {
   const store = createStore();
   store.getState().setCockpitType(CockpitType.SMALL);
   const id = store.getState().addEquipment(laser);
@@ -58,6 +59,19 @@ it('updates grid, placement options and warnings when the cockpit changes', () =
   const place = (item: string) =>
     store.getState().equipment.find(({ instanceId }) => instanceId === item)
       ?.location;
+  // The Loadout's offer to put the console-sensitive item back in the head.
+  const headCanTakeItem = () => {
+    const state = store.getState();
+    return singleLocationOptions(
+      state.equipment.find(({ instanceId }) => instanceId === id)!,
+      {
+        ...state,
+        equipment: state.equipment.filter(
+          ({ instanceId }) => instanceId !== id,
+        ),
+      },
+    ).find((option) => option.location === L.HEAD)?.canFit;
+  };
   const { result } = openGrid(store, id);
   expect(result.current.getLocationData(L.HEAD).slots[3]).toMatchObject({
     type: 'system',
@@ -67,10 +81,7 @@ it('updates grid, placement options and warnings when the cockpit changes', () =
     type: 'equipment',
   });
   expect(result.current.placementIssues).toEqual([]);
-  expect(
-    result.current.placementOptions.find((option) => option.location === L.HEAD)
-      ?.canFit,
-  ).toBe(true);
+  expect(headCanTakeItem()).toBe(true);
 
   act(() => store.getState().setCockpitType(CockpitType.COMMAND_CONSOLE));
   // The console needs the slot, so its item goes back to be placed.
@@ -84,10 +95,7 @@ it('updates grid, placement options and warnings when the cockpit changes', () =
   expect(
     result.current.placementIssues.some((issue) => issue.instanceId === id),
   ).toBe(true);
-  expect(
-    result.current.placementOptions.find((option) => option.location === L.HEAD)
-      ?.canFit,
-  ).toBe(false);
+  expect(headCanTakeItem()).toBe(false);
 
   act(() => {
     store.getState().setCockpitType(CockpitType.TORSO_MOUNTED);

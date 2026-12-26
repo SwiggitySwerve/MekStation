@@ -1,15 +1,16 @@
 import {
   createDefaultCampaignOptions,
+  type ICampaign,
   type ICampaignOptions,
 } from '@/types/campaign/Campaign';
 import {
+  ALL_PRESETS,
   CampaignPreset,
   PRESET_CASUAL,
   PRESET_STANDARD,
   PRESET_FULL,
   PRESET_CUSTOM,
   type IPresetDefinition,
-  ALL_PRESETS,
 } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
@@ -24,13 +25,7 @@ export function getPresetDefinition(preset: CampaignPreset): IPresetDefinition {
       return PRESET_FULL;
     case CampaignPreset.CUSTOM:
       return PRESET_CUSTOM;
-    default:
-      return PRESET_CUSTOM;
   }
-}
-
-export function getAllPresets(): readonly IPresetDefinition[] {
-  return ALL_PRESETS;
 }
 
 export function getCampaignTypeDefaults(
@@ -66,6 +61,8 @@ export function applyPreset(
     personnelMarketStyle: PersonnelMarketStyle.MEKHQ,
     // The same holds for weekly contract battles.
     useAtBScenarios: true,
+    // The same for units that arrive later.
+    reinforcementsArriveLater: true,
     // The same for maintenance and the unit market, which older saves never had.
     checkMaintenance: true,
     unitMarketMethod: 'atb_monthly',
@@ -73,6 +70,18 @@ export function applyPreset(
     ...presetDef.overrides,
   };
 }
+
+/** The preset a campaign was made from; one that never stored it has Custom. */
+export const presetOf = ({
+  activePreset,
+}: Pick<ICampaign, 'activePreset'>): IPresetDefinition =>
+  ALL_PRESETS.find(({ id }) => id === activePreset) ?? PRESET_CUSTOM;
+
+/** What a campaign made today from the same preset and type starts with. */
+export const newCampaignOptions = (
+  campaign: Pick<ICampaign, 'activePreset' | 'campaignType'>,
+): ICampaignOptions =>
+  applyPreset(presetOf(campaign).id, campaign.campaignType);
 
 export function exportPreset(options: ICampaignOptions): string {
   return JSON.stringify(options, null, 2);

@@ -20,10 +20,15 @@
 
 import { z } from 'zod';
 
+import { bombLoadShape } from '@/types/gameplay/GameSessionHexAttackEvents';
+import { Facing } from '@/types/gameplay/HexGridInterfaces';
 import {
   AerospaceArc,
   isAerospaceHitArc,
+  STRUCTURE_ALONE,
 } from '@/types/unit/AerospaceArcTypes';
+
+import { hexCoordinateSchema } from './CombatLifecycleSharedSchemas';
 
 /** Inclusive upper bound on events stored for one aerospace hit. */
 const MAX_AEROSPACE_EVENTS_PER_HIT = 8;
@@ -59,6 +64,24 @@ function armorWithinMax(current: ArcArmor, max: ArcArmor): boolean {
   });
 }
 
+export const flightStateSchema = z
+  .object({
+    path: z.array(hexCoordinateSchema),
+    facings: z.array(z.nativeEnum(Facing)),
+    straightHexes: count,
+    thrust: count,
+    thrustInOneHex: count,
+    overThrust: z.literal(true).optional(),
+    descent: count,
+    exit: z.enum(['return', 'for-good']).optional(),
+    struck: z.string().optional(),
+    pulledUp: z.literal(true).optional(),
+    strafing: z.object({ terrain: count }).strict().optional(),
+    bombed: z.enum(['dive-bomb', 'altitude-bomb']).optional(),
+    bayOpened: z.literal(true).optional(),
+  })
+  .strict();
+
 export const aerospaceCombatStateSchema = z
   .object({
     maxSI: amount,
@@ -68,6 +91,12 @@ export const aerospaceCombatStateSchema = z
     heat: amount,
     heatSinks: amount,
     fuelRemaining: amount,
+    fuelRate: z.union([z.literal(1), z.literal(0.5)]).optional(),
+    bombCapacity: count.optional(),
+    bayCapacity: count.optional(),
+    bombStock: z.object(bombLoadShape(count)).strict().optional(),
+    bombs: z.object(bombLoadShape(count)).strict().optional(),
+    bayBombs: z.object(bombLoadShape(count)).strict().optional(),
     controlRollsFailed: count,
     outOfControl: z.boolean().optional(),
     thrustPenalty: count,
@@ -77,7 +106,13 @@ export const aerospaceCombatStateSchema = z
     offMapReturnTurn: z.number().int().finite().min(-1),
     fuelDepleted: z.boolean(),
     avionicsDamaged: z.boolean(),
+    avionicsHits: count.optional(),
     crewStunned: z.boolean(),
+    // Absent on recordings made before sensor and FCS criticals.
+    sensorHits: count.optional(),
+    fcsHits: count.optional(),
+    gearHit: z.literal(true).optional(),
+    thrusterHits: count.optional(),
     destroyed: z.boolean(),
     baseSafeThrust: amount,
     baseMaxThrust: amount,
@@ -86,6 +121,12 @@ export const aerospaceCombatStateSchema = z
     nextVelocity: amount,
     airborneState: z.enum(['grounded', 'taking-off', 'airborne', 'landing']),
     dogfightWith: z.string().optional(),
+    spheroid: z.literal(true).optional(),
+    vstol: z.literal(true).optional(),
+    stol: z.literal(true).optional(),
+    cameDown: z.literal(true).optional(),
+    flight: flightStateSchema.optional(),
+    returning: z.literal(true).optional(),
   })
   .strict()
   .refine((state) => state.currentSI <= state.maxSI, {
@@ -104,6 +145,8 @@ const siReducedSchema = z
     previousSI: amount,
     newSI: amount,
     damageApplied: amount,
+    // Absent on a gun's explosion and on recordings made before the halving.
+    halvedFrom: amount.optional(),
   })
   .strict()
   .refine((event) => event.newSI <= event.previousSI, {
@@ -128,15 +171,32 @@ const componentDestroyedSchema = z
     type: z.literal('ComponentDestroyed'),
     unitId: z.string(),
     component: z.enum([
-      'crewStunned',
-      'cargo',
+      'crew',
+      'fcs',
+      'weapon',
+      'controlSurfaces',
+      'sensor',
+      'bomb',
+      'engine',
       'fuel',
       'avionics',
-      'engine',
-      'controlSurfaces',
+      'gear',
+      'heatSink',
+      'cargo',
+      'dockCollar',
+      'door',
+      'kfBoom',
+      'lifeSupport',
+      'leftThruster',
+      'rightThruster',
+      // Only old recordings hold these two.
+      'crewStunned',
       'catastrophic',
     ]),
     arc: hitArcSchema.optional(),
+    weaponId: z.string().optional(),
+    weaponName: z.string().optional(),
+    noLastingDamage: z.literal(true).optional(),
   })
   .strict();
 
@@ -144,7 +204,12 @@ const unitDestroyedSchema = z
   .object({
     type: z.literal('UnitDestroyed'),
     unitId: z.string(),
-    cause: z.enum(['si_zero', 'catastrophic_crit', 'engine_destroyed']),
+    cause: z.enum([
+      'si_zero',
+      'catastrophic_crit',
+      'engine_destroyed',
+      'fuel_explosion',
+    ]),
   })
   .strict();
 
@@ -195,8 +260,10 @@ export function refineDamageAppliedAerospace(
       fail(['aerospaceEvents'], 'aerospaceEvents require aerospaceState');
     return;
   }
-  const arc = hitArcSchema.safeParse(payload.location);
-  if (!arc.success) fail(['location'], 'Aerospace hit needs an armored arc');
+  const struck =
+    payload.location === STRUCTURE_ALONE ||
+    hitArcSchema.safeParse(payload.location).success;
+  if (!struck) fail(['location'], 'Aerospace hit needs an armored arc');
   if (state.currentSI !== payload.structureRemaining)
     fail(['structureRemaining'], 'structureRemaining must equal currentSI');
   if (payload.locationDestroyed && !state.destroyed)

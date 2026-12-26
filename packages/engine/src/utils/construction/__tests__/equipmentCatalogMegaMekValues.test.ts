@@ -42,8 +42,8 @@ it.each([
   ['long-tom', 20, 20],
   // weapons/infantry/smg/InfantrySMGBoudicca7.java:68
   ['smg-boudicca-7', 0.6875, 3],
-  ['primitive-prototype-lrm-15-registry', 15, 21],
-  ['primitive-prototype-srm-6-registry', 12, 9],
+  ['primitive-prototype-lrm-15', 15, 21],
+  ['primitive-prototype-srm-6', 12, 9],
 ])('%s does %d damage and reaches %d hexes', (id, damage, longRange) => {
   expect(getWeaponData(id)).toMatchObject({ damage, longRange });
 });
@@ -68,4 +68,9 @@ it.each([
   ['ammo-barracuda-t', { weight: 30 }],
 ])('%s has the MegaMek price and weight', (id, values) => {
   expect(catalogRecord(id)).toMatchObject(values);
+});
+
+// AmmoType.java:6194, 6233, 6325 (MegaMek 48fcb2f64).
+it.each(['gauss-ammo', 'ap-gauss-ammo'])('%s does not explode', (id) => {
+  expect(catalogRecord(id)).toMatchObject({ isExplosive: false });
 });

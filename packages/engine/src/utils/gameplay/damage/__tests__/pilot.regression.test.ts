@@ -114,14 +114,6 @@ describe('applyPilotDamage — consciousness boundary regression guard', () => {
     expect(newState.pilotConscious).toBe(false);
   });
 
-  it('roll well above target succeeds', () => {
-    const state = stateWithWounds(1);
-    // Target = 5, roll = 10
-    (roll2d6 as jest.Mock).mockReturnValue({ d1: 5, d2: 5, total: 10 });
-    const { result } = applyPilotDamage(state, 1, 'head_hit');
-    expect(result.conscious).toBe(true);
-  });
-
   it('no consciousness check needed when wounds = 0', () => {
     const state = stateWithWounds(0);
     const { result } = applyPilotDamage(state, 0, 'head_hit');

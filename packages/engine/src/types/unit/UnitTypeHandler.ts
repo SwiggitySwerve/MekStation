@@ -17,9 +17,7 @@ import {
 } from '../validation/UnitValidationInterfaces';
 import { UnitType } from './BattleMechInterfaces';
 
-// ============================================================================
 // Handler Result Types
-// ============================================================================
 
 export interface IUnitParseData<T extends IBaseUnit = IBaseUnit> {
   readonly unit: T;
@@ -68,9 +66,7 @@ export interface IUnitValidateResult {
   readonly infos: readonly string[];
 }
 
-// ============================================================================
 // Unit Type Handler Interface
-// ============================================================================
 
 /**
  * Handler for a specific unit type
@@ -106,13 +102,6 @@ export interface IUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
    * @returns Serialization result
    */
   serialize(unit: T): IUnitSerializeResult;
-
-  /**
-   * Deserialize from standard format to unit interface
-   * @param serialized Serialized unit data
-   * @returns Parse result with unit or errors
-   */
-  deserialize(serialized: ISerializedUnit): IUnitParseResult<T>;
 
   /**
    * Validate a unit according to type-specific rules
@@ -152,11 +141,6 @@ export interface IUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
   canHandle(document: IBlkDocument): boolean;
 }
 
-// ============================================================================
-// Unit Category - Re-exported from validation interfaces
-// ============================================================================
-
-// UnitCategory is imported from validation interfaces to avoid duplication
 export { UnitCategory } from '../validation/UnitValidationInterfaces';
 
 /**
@@ -189,53 +173,4 @@ const UNIT_TYPE_CATEGORY_MAP: Record<UnitType, UnitCategory> = {
  */
 export function getUnitCategory(unitType: UnitType): UnitCategory {
   return UNIT_TYPE_CATEGORY_MAP[unitType];
-}
-
-// ============================================================================
-// Handler Registration Interface
-// ============================================================================
-
-/**
- * Interface for the unit type registry
- */
-export interface IUnitTypeRegistry {
-  /**
-   * Register a handler for a unit type
-   * @param handler The handler to register
-   */
-  register<T extends IBaseUnit>(handler: IUnitTypeHandler<T>): void;
-
-  /**
-   * Get handler for a unit type
-   * @param unitType The unit type
-   * @returns Handler or undefined if not registered
-   */
-  getHandler(unitType: UnitType): IUnitTypeHandler | undefined;
-
-  /**
-   * Get handler for a BLK document based on unit type tag
-   * @param document BLK document
-   * @returns Handler or undefined if unit type not supported
-   */
-  getHandlerForDocument(document: IBlkDocument): IUnitTypeHandler | undefined;
-
-  /**
-   * Check if a unit type is registered
-   * @param unitType The unit type
-   * @returns True if handler is registered
-   */
-  isRegistered(unitType: UnitType): boolean;
-
-  /**
-   * Get all registered unit types
-   * @returns Array of registered unit types
-   */
-  getRegisteredTypes(): readonly UnitType[];
-
-  /**
-   * Get all handlers for a category
-   * @param category The category
-   * @returns Array of handlers in that category
-   */
-  getHandlersByCategory(category: UnitCategory): readonly IUnitTypeHandler[];
 }

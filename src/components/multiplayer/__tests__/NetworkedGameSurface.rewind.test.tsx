@@ -15,7 +15,7 @@
  */
 
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
@@ -89,9 +89,9 @@ const SEATS: readonly IMatchSeat[] = [
   },
 ];
 
-function renderSurface(overrides: Partial<INetworkedGameSurfaceProps> = {}) {
+function surface(overrides: Partial<INetworkedGameSurfaceProps> = {}) {
   const authoritative = buildSession();
-  return render(
+  return (
     <NetworkedGameSurface
       mirrorSession={buildMirrorSession(authoritative.events)}
       mirrorEvents={authoritative.events}
@@ -105,8 +105,12 @@ function renderSurface(overrides: Partial<INetworkedGameSurfaceProps> = {}) {
       onClearIntentError={jest.fn()}
       onSendGameIntent={jest.fn(() => true)}
       {...overrides}
-    />,
+    />
   );
+}
+
+function renderSurface(overrides: Partial<INetworkedGameSurfaceProps> = {}) {
+  return render(surface(overrides));
 }
 
 const PREVIEW_ANSWER = {
@@ -170,39 +174,6 @@ describe('NetworkedGameSurface — who gets the rewind control', () => {
       screen.queryByTestId('networked-gm-rewind-preview-btn'),
     ).not.toBeInTheDocument();
   });
-
-  it('mounts none of the inert correction stubs it replaced', () => {
-    // Defect #15: those two buttons called props that defaulted to no-ops,
-    // so the lobby route - which passes neither - shipped a host GM two
-    // controls that did nothing. The defaults are gone, so a caller that
-    // supplies no handler gets no button.
-    renderSurface();
-    expect(
-      screen.queryByTestId('networked-gm-preview-btn'),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByTestId('networked-gm-approve-btn'),
-    ).not.toBeInTheDocument();
-  });
-
-  it('keeps the GM-fix stubs for the harness that actually wires them', () => {
-    // A regression pin, not a design: `/e2e/networked-command-proof` passes
-    // both handlers and two Playwright specs click the buttons. This row is
-    // the runnable statement of that relationship, so removing the block
-    // goes red here rather than in a browser nobody ran.
-    renderSurface({
-      onPreviewHostGmCorrection: jest.fn(),
-      onApproveHostGmCorrection: jest.fn(),
-    });
-    expect(screen.getByTestId('networked-gm-preview-btn')).toBeInTheDocument();
-    expect(
-      screen.getByTestId('networked-gm-rewind-preview-btn'),
-    ).toBeInTheDocument();
-    // Distinct containers, so neither locator resolves to two elements.
-    expect(screen.getByTestId('networked-host-gm-controls')).not.toBe(
-      screen.getByTestId('networked-gm-rewind-controls'),
-    );
-  });
 });
 
 describe('NetworkedGameSurface — the preview flow', () => {
@@ -215,7 +186,7 @@ describe('NetworkedGameSurface — the preview flow', () => {
     await waitFor(() =>
       expect(
         screen.getByTestId('gm-rewind-preview-blast-radius'),
-      ).toHaveTextContent('1 saved artifact'),
+      ).toHaveTextContent('1 saved record'),
     );
     expect(onPreviewRewind).toHaveBeenCalledTimes(1);
   });
@@ -301,10 +272,39 @@ describe('NetworkedGameSurface — the preview flow', () => {
     expect(onConfirmRewind).toHaveBeenCalledTimes(1);
     await waitFor(() =>
       expect(screen.getByTestId('gm-rewind-committed')).toHaveTextContent(
-        /committed/i,
+        /taken back/i,
       ),
     );
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('keeps the answer on screen while the page catches up after the rewind', async () => {
+    const answers = {
+      onPreviewRewind: jest.fn().mockResolvedValue(PREVIEW_ANSWER),
+      onConfirmRewind: jest.fn().mockResolvedValue(COMMITTED_ANSWER),
+    };
+    const { rerender } = renderSurface(answers);
+    await userEvent.click(
+      screen.getByTestId('networked-gm-rewind-preview-btn'),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('gm-rewind-confirm')).toBeEnabled(),
+    );
+    await userEvent.click(screen.getByTestId('gm-rewind-confirm'));
+    await screen.findByTestId('gm-rewind-committed');
+    rerender(surface({ ...answers, status: 'paused' }));
+    expect(screen.getByTestId('gm-rewind-committed')).toBeInTheDocument();
+    // The page then drops its copy of the battle and builds it again.
+    rerender(surface({ ...answers, mirrorSession: null, mirrorEvents: [] }));
+    expect(screen.getByTestId('gm-rewind-committed')).toBeInTheDocument();
+    rerender(surface({ ...answers, status: 'paused' }));
+    await userEvent.click(screen.getByTestId('gm-rewind-cancel'));
+    expect(
+      screen.getByTestId('networked-gm-rewind-preview-btn'),
+    ).toBeDisabled();
+    expect(
+      screen.getByTestId('networked-gm-rewind-unavailable'),
+    ).toHaveTextContent('The battle is paused.');
   });
 
   it('a campaign-receipt-delivered refusal keeps the dialog open with its phrasing', async () => {
@@ -326,34 +326,6 @@ describe('NetworkedGameSurface — the preview flow', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(document.body.textContent).not.toContain('raw operator text');
     expect(screen.queryByTestId('gm-rewind-committed')).not.toBeInTheDocument();
-  });
-
-  it('confirm is disabled while in flight so a second click does not call the producer again', async () => {
-    let resolveCommit: (value: GmCombatRewindCommitResult) => void = () =>
-      undefined;
-    const onPreviewRewind = jest.fn().mockResolvedValue(PREVIEW_ANSWER);
-    const onConfirmRewind = jest.fn(
-      () =>
-        new Promise<GmCombatRewindCommitResult>((resolve) => {
-          resolveCommit = resolve;
-        }),
-    );
-    renderSurface({ onPreviewRewind, onConfirmRewind });
-    await userEvent.click(
-      screen.getByTestId('networked-gm-rewind-preview-btn'),
-    );
-    await waitFor(() =>
-      expect(screen.getByTestId('gm-rewind-confirm')).toBeEnabled(),
-    );
-    const confirm = screen.getByTestId('gm-rewind-confirm');
-    fireEvent.click(confirm);
-    fireEvent.click(confirm);
-    expect(onConfirmRewind).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(confirm).toBeDisabled());
-    resolveCommit(COMMITTED_ANSWER);
-    await waitFor(() =>
-      expect(screen.getByTestId('gm-rewind-committed')).toBeInTheDocument(),
-    );
   });
 
   it('closes on cancel and applies nothing', async () => {

@@ -2,7 +2,6 @@ export type {
   GmCascadeApprovalPreparation,
   IGmCascadeApprovalResult,
   IGmCascadeBlockedApproval,
-  IGmCascadeCancellationResult,
   IGmCascadePreparedApproval,
   IGmCascadePreview,
 } from './GmCascadePreviewTypes';
@@ -11,6 +10,7 @@ export type {
   GmCombatInterventionCorrection,
   IGmCombatAttackResolutionCorrection,
   IGmCombatDamageCriticalCorrection,
+  IGmCombatEquipmentRestoreCorrection,
   IGmCombatHeatAmmoCorrection,
   IGmCombatInterventionCommandPayload,
   IGmCombatInterventionDomainPayload,
@@ -39,41 +39,33 @@ export type {
   IGmCampaignPublicEffect,
   IGmCampaignRepairTicketCorrection,
   IGmCampaignSalvageAllocationCorrection,
+  IGmCampaignUnitConditionCorrection,
 } from './GmCampaignInterventionTypes';
 
 export type {
   IGmTimeCascadeExternalEffectProjection,
   IGmTimeCascadeInterventionCommandPayload,
-  IGmTimeCascadeInterventionConflictInput,
   IGmTimeCascadeInterventionDomainPayload,
   IGmTimeCascadeInterventionState,
   IGmTimeCascadeProjectedEffect,
   IGmTimeCascadePublicEffect,
 } from './GmTimeCascadeInterventionTypes';
 
-export type { IGmUnitReloadInterventionCommandPayload } from './GmUnitReloadInterventionTypes';
-
 export type {
   GmAuthorityDecision,
   IGmAuthorityContext,
-  IGmInterventionRedactionEnvelope,
   IGmPrivateMetadata,
   IGmPublicEffect,
-  IGmVisibleInterventionRecord,
   IPlayerVisibleInterventionRecord,
   IRejectedGmInterventionRequest,
 } from './GmInterventionAuthorityTypes';
 
 export type {
-  ActionLedgerInterventionRecordInput,
-  ActionLedgerProjectionVisibility,
   GmActionLedgerRecordFromIntervention,
   IActionLedgerAppendInput,
-  IActionLedgerNormalActionInput,
   IActionLedgerRecord,
   IGmVisibleActionLedgerRecord,
   IPlayerVisibleActionLedgerRecord,
-  NormalActionLedgerRecord,
 } from './ActionLedgerTypes';
 
 export type {
@@ -84,5 +76,4 @@ export type {
   IInterventionLedgerRecord,
   InterventionApplyResult,
   InterventionDomain,
-  InterventionProjectionVisibility,
 } from './InterventionLedgerTypes';

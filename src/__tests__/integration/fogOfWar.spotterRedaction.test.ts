@@ -80,12 +80,9 @@ const view = (event: IGameEvent, playerId: string, spotterHexes: number) =>
     fogOfWar: true,
   });
 
+/** What the enemy who cannot see the spotter is sent. */
 const delivered = (): IGameEvent[] =>
-  stored.map((event) => {
-    const frame = view(event, ENEMY, HIDDEN);
-    if (!frame) throw new Error(`The enemy lost ${event.type}`);
-    return frame;
-  });
+  stored.flatMap((event) => view(event, ENEMY, HIDDEN) ?? []);
 
 const seed = {
   id: 'seed',
@@ -116,12 +113,22 @@ const seed = {
 
 describe('indirect fire under fog of war', () => {
   it('sends an enemy who cannot see the spotter no trace of it', () => {
+    expect(delivered().map((frame) => frame.type)).toEqual([
+      GameEventType.IndirectFireSpotterSelected,
+      GameEventType.IndirectFireForwardObserver,
+    ]);
     for (const [index, frame] of delivered().entries()) {
       expect(JSON.stringify(frame)).not.toContain(SPOTTER);
       expect(frame.payload).not.toHaveProperty('spotterId');
       expect(frame.actorId).toBe('attacker');
       expect(stored[index]?.payload).toHaveProperty('spotterId', SPOTTER);
     }
+  });
+
+  it('tells nothing of the loss of a spotter the enemy never saw', () => {
+    const lost = stored[2] as IGameEvent;
+    expect(view(lost, ENEMY, HIDDEN)).toBeNull();
+    expect(view(lost, ENEMY, VISIBLE)).toBe(lost);
   });
 
   it('withholds the spotting declaration of a hidden spotter', () => {
@@ -144,19 +151,18 @@ describe('indirect fire under fog of war', () => {
   });
 
   it.each([
-    ['redacted', delivered],
-    ['stored', () => [...stored]],
-  ])('passes the client replay check with %s events', (_form, events) => {
+    ['redacted', delivered, 3],
+    ['stored', () => [...stored], 4],
+  ])('passes the client replay check with %s events', (_form, events, size) => {
     const mirror = buildMirrorSessionGated([seed, ...events()]);
     if (mirror.kind !== 'session') throw new Error(JSON.stringify(mirror));
-    expect(mirror.events).toHaveLength(4);
+    expect(mirror.events).toHaveLength(size);
   });
 
   it('says an unseen spotter in the event log', () => {
     expect(delivered().map((event) => formatEvent(event).text)).toEqual([
       'Indirect fire: spotted by an unseen spotter (+1 TN)',
       'Indirect fire: an unseen Forward Observer cancels walking penalty',
-      'Indirect fire: an unseen spotter lost — attack misses (Spotter destroyed before resolution)',
     ]);
   });
 

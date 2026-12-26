@@ -2,9 +2,9 @@ import type React from 'react';
 
 import { useCallback, useEffect, useState } from 'react';
 
-import type { DayReport } from '@/lib/campaign/dayAdvancement';
+import type { DayReport } from '@/lib/campaign/dayReportTypes';
 import type { CampaignLaunchHeadRead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
-import type { MaybePromise } from '@/stores/campaign/useCampaignStore.types';
+import type { CampaignActions } from '@/stores/campaign/useCampaignStore.types';
 import type { IDailyBattleAuditEntry } from '@/types/campaign/IDailyBattleAuditEntry';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
@@ -14,8 +14,8 @@ import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 interface UseCampaignDayReportsOptions {
   dayReportNotificationsEnabled: boolean | undefined;
-  onAdvanceDay: () => MaybePromise<DayReport | null>;
-  onAdvanceDays: (days: number) => MaybePromise<DayReport[] | null>;
+  onAdvanceDay: CampaignActions['advanceDay'];
+  onAdvanceDays: CampaignActions['advanceDays'];
 }
 
 interface UseCampaignDayReportsResult {
@@ -56,50 +56,27 @@ export function useCampaignDayReports({
 
   const { guard, dialog } = useDayWarningGate();
 
-  const advanceOne = useCallback(() => {
-    const report = onAdvanceDay();
-    if (isPromiseLike(report)) {
-      void report.then((resolved) => showReports(resolved ? [resolved] : null));
-      return;
-    }
-    showReports(report ? [report] : null);
-  }, [onAdvanceDay, showReports]);
-
-  const advanceWeek = useCallback(() => {
-    const reports = onAdvanceDays(7);
-    if (isPromiseLike(reports)) {
-      void reports.then(showReports);
-      return;
-    }
-    showReports(reports);
-  }, [onAdvanceDays, showReports]);
-
-  const advanceMonth = useCallback(() => {
-    const reports = onAdvanceDays(30);
-    if (isPromiseLike(reports)) {
-      void reports.then(showReports);
-      return;
-    }
-    showReports(reports);
-  }, [onAdvanceDays, showReports]);
+  const advanceOne = async (withoutPilots: boolean): Promise<boolean> => {
+    const report = await onAdvanceDay(withoutPilots);
+    showReports(report && [report]);
+    return report !== null;
+  };
+  const advanceMany =
+    (days: number) =>
+    async (withoutPilots: boolean): Promise<boolean> => {
+      const reports = await onAdvanceDays(days, withoutPilots);
+      showReports(reports);
+      return reports !== null;
+    };
 
   return {
     dayReports,
     setDayReports,
     handleAdvanceDay: () => guard(1, advanceOne),
-    handleAdvanceWeek: () => guard(7, advanceWeek),
-    handleAdvanceMonth: () => guard(30, advanceMonth),
+    handleAdvanceWeek: () => guard(7, advanceMany(7)),
+    handleAdvanceMonth: () => guard(30, advanceMany(30)),
     dayWarningDialog: dialog,
   };
-}
-
-function isPromiseLike<T>(value: MaybePromise<T>): value is Promise<T> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'then' in value &&
-    typeof (value as { then?: unknown }).then === 'function'
-  );
 }
 
 /**

@@ -5,13 +5,13 @@ import {
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getMASCOrSuperchargerFailureTargetNumber } from '@/utils/gameplay/pilotingSkillRolls';
+import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import {
   applyActiveMPBoosters,
   getMaxMP,
   getUnboostedRunMP,
 } from './movementCapability';
-import { isBattleMechLikeUnitType } from './terrainPsrTriggers';
 
 /** What the planner needs to know about one booster on the moving unit. */
 export interface IBoosterPlanState {

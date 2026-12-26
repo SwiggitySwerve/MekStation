@@ -31,6 +31,16 @@ export interface IVersionHistoryProps {
   readonly onRestore: (version: number) => void;
 }
 
+/** True for the note the server writes on a restore given no note. */
+export function isAutomaticRevertNote({
+  notes,
+  revertSource,
+}: IVersionMetadata): boolean {
+  return (
+    revertSource !== null && notes === `Reverted from version ${revertSource}`
+  );
+}
+
 function VersionRow({
   entry,
   ...props
@@ -77,7 +87,7 @@ function VersionRow({
                 {revertSource}
               </span>
             )}{' '}
-            {notes}
+            {!isAutomaticRevertNote(entry) && notes}
           </>
         }
         detail={
@@ -197,10 +207,10 @@ export function VersionHistory(
             type="button"
             variant="secondary"
             size="sm"
-            aria-label="Retry Version History"
+            aria-label="Try Again: Version History"
             onClick={onRetry}
           >
-            Retry
+            Try Again
           </Button>
         </div>
       )}

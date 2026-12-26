@@ -13,35 +13,28 @@ import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts'
 
 import { DEFAULT_GUNNERY } from '@/constants/PilotConstants';
 import { RangeBracket } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { itemAt } from '@/utils/indexed';
 
 import type { IIndirectFireProjection } from './combatProjection.indirectFire';
 import type { ICombatLineOfSightContext } from './combatProjection.los';
 
-import { calculateGroundToAirAltitudeModifier } from './aerospace/groundToAir';
 import { buildSecondaryTargetState } from './attackTargets';
-import {
-  buildC3TargetingOptions,
-  buildEnvironmentalAttackModifiers,
-} from './combatProjection.conditions';
+import { buildC3TargetingOptions } from './combatProjection.conditions';
+import { buildAttackContextModifiers } from './combatProjection.contextModifiers';
 import {
   boardNarcPodModifiers,
   isTagDesignatorWeapon,
 } from './designatorMarkers';
+import { directMortarModifiers } from './indirectFire';
 import { loadedSemiGuided } from './indirectFireSemiGuided';
 import { impossibleRangeModifier } from './toHit/rangeModifiers';
 export { deriveIndirectFireProjection } from './combatProjection.indirectFire';
 import { minimumRangeForWeapons } from './combatProjection.targeting';
 import { isGroundToGroundGameAttack } from './groundToGround';
 import { terrainFeaturesAt } from './sessionTerrain';
-import { unitAbilityIds } from './spaModifiers/canonicalize';
 import { rangedTargetNumber } from './toHit/aggregation';
 import { calculateVolleyToHit } from './toHit/c3';
-import {
-  calculateEnhancedImagingTerrainModifier,
-  calculateInterveningTerrainModifier,
-  filterTargetTerrainModifierForTarget,
-} from './toHit/environmentModifiers';
 import {
   applySemiGuidedTag,
   semiGuidedTagPreviewNote,
@@ -57,13 +50,12 @@ interface IToHitProjectionInput {
   readonly firingFacts?: IRecordedFiringFacts;
   readonly attacker: IUnitToken;
   readonly targetUnitId?: string;
-  readonly primaryTargetId?: string;
+  readonly firedTargetIds?: readonly string[];
   readonly combatState?: IGameState | null;
   readonly rangeBracket: RangeBracket;
   readonly distance: number;
   readonly weapons: readonly IWeaponStatus[];
   readonly targetPartialCover: boolean;
-  readonly targetTerrainFeatures?: readonly ITerrainFeature[];
   readonly targetAirborneTerrainFeatures?: readonly ITerrainFeature[];
   readonly targetTerrainModifier?: IToHitModifierDetail | null;
   readonly interveningTerrainEffects?: readonly ILOSInterveningTerrainEffect[];
@@ -82,6 +74,7 @@ interface IToHitProjectionResult {
   readonly c3BenefitApplied?: boolean;
   readonly c3SpotterId?: string | null;
   readonly c3SpotterRange?: number | null;
+  readonly c3UnderEcm?: true;
 }
 
 type UnitState = IGameState['units'][string];
@@ -105,46 +98,6 @@ function formatToHitReason(
         `${modifier.name} ${modifier.value >= 0 ? '+' : ''}${modifier.value}`,
     )
     .join(', ')}`;
-}
-
-export function buildAttackContextModifiers({
-  attackerUnit,
-  targetUnit,
-  targetTerrainModifier,
-  targetTerrainFeatures = [],
-  interveningTerrainEffects,
-  environmentalConditions,
-  weapon,
-}: {
-  readonly attackerUnit: IGameState['units'][string];
-  readonly targetUnit: IGameState['units'][string];
-  readonly targetTerrainModifier?: IToHitModifierDetail | null;
-  readonly targetTerrainFeatures?: readonly ITerrainFeature[];
-  readonly interveningTerrainEffects: readonly ILOSInterveningTerrainEffect[];
-  readonly environmentalConditions?: IEnvironmentalConditions;
-  readonly weapon?: Pick<IWeaponStatus, 'id' | 'name'>;
-}): readonly IToHitModifierDetail[] {
-  return [
-    calculateInterveningTerrainModifier(interveningTerrainEffects),
-    filterTargetTerrainModifierForTarget(targetTerrainModifier, targetUnit),
-    calculateEnhancedImagingTerrainModifier({
-      abilities: unitAbilityIds(attackerUnit),
-      neuralInterfaceActive: attackerUnit.neuralInterfaceActive,
-      targetTerrain: targetTerrainFeatures,
-      target: targetUnit,
-      interveningEffects: interveningTerrainEffects,
-    }),
-    calculateGroundToAirAltitudeModifier(attackerUnit, targetUnit),
-    ...buildEnvironmentalAttackModifiers({
-      environmentalConditions,
-      weapon,
-      attackerUnit,
-      targetUnit,
-    }),
-  ].filter(
-    (modifier): modifier is IToHitModifierDetail =>
-      modifier !== null && modifier !== undefined,
-  );
 }
 
 function buildProjectionAttackerState(
@@ -214,11 +167,15 @@ function buildProjectionSemiGuidedTagContext(
   if (!primaryWeapon) return undefined;
 
   return {
-    isSemiGuided: loadedSemiGuided(input.attackerUnit.ammoState, primaryWeapon),
+    isSemiGuided: loadedSemiGuided(
+      usableAmmo(input.attackerUnit),
+      primaryWeapon,
+    ),
     targetTagDesignated: targetUnit.tagDesignated,
     isIndirectFire: indirectFire?.available === true,
     indirectFirePenalty: indirectFire?.toHitPenalty ?? 0,
     spotterAttacked: indirectFire?.spotterAttackedThisTurn,
+    isBlindLob: indirectFire?.basis === 'blind',
   };
 }
 
@@ -241,6 +198,7 @@ function calculateProjectionToHit(
     ...input,
     contextModifiers: [
       ...input.contextModifiers,
+      ...directMortarModifiers(primaryWeapon, indirectFire?.available === true),
       ...boardNarcPodModifiers(
         combatState.units,
         attacker.unitId,
@@ -259,11 +217,10 @@ function calculateProjectionToHit(
           combatState,
           attacker.unitId,
           targetUnitId,
-          input.primaryTargetId,
+          input.firedTargetIds,
         ),
   });
   const resolvedTargetTerrainFeatures =
-    input.targetTerrainFeatures ??
     input.targetAirborneTerrainFeatures ??
     terrainFeaturesAt(input.grid, targetUnit.position);
   const targetState = buildWeaponAttackTargetToHitState(
@@ -365,14 +322,16 @@ export function deriveToHitProjection(
     attackerUnit,
     targetUnit,
     contextModifiers: buildAttackContextModifiers({
+      state: combatState,
       attackerUnit,
       targetUnit,
       targetTerrainModifier,
-      targetTerrainFeatures:
-        input.targetTerrainFeatures ??
-        terrainFeaturesAt(input.grid, targetUnit.position),
+      targetTerrainFeatures: terrainFeaturesAt(input.grid, targetUnit.position),
       interveningTerrainEffects,
       environmentalConditions: input.environmentalConditions,
+      ...(input.indirectFire?.available && {
+        lineFrom: input.indirectFire.spotterId,
+      }),
       weapon: weapons[0],
     }),
   });
@@ -399,5 +358,6 @@ export function deriveToHitProjection(
     c3BenefitApplied: c3Result?.benefitApplied,
     c3SpotterId: c3Result?.spotterId,
     c3SpotterRange: c3Result?.spotterRange,
+    c3UnderEcm: c3Result?.underEcm,
   };
 }

@@ -1,11 +1,11 @@
 import type { UnitData } from '../../../packages/engine/src/utils/construction/validate-bv-types';
 
+import { calculateUnitBV } from '../../../packages/engine/src/utils/construction/mechBV/calculator';
 import {
   applyWeaponPostScanModifiers,
   type WeaponEntry,
 } from '../../../packages/engine/src/utils/construction/validate-bv-calculator-weapons';
 import { scanCrits } from '../../../packages/engine/src/utils/construction/validate-bv-crit-scan';
-import { calculateUnitBV } from '../validate-bv-calculator';
 
 const unit: UnitData = {
   id: 'mga-links',

@@ -3,6 +3,7 @@ import type { AmmoMunition } from '@/types/gameplay/AmmoTypes';
 
 import { entryAt } from '@/utils/indexed';
 
+import { ANTI_ARMOR_CLUSTER_MODIFIER } from './antiArmorMissiles';
 import { isImprovedATM } from './clusterWeapons/streak';
 import {
   getECMProtectedFlag,
@@ -127,12 +128,9 @@ export function missileShotContext(
   // Artemis and ATM about the line of fire (MissileWeaponHandler.java:141,
   // ATMHandler.java:213, LRMHandler.java:244, MegaMek 48fcb2f64a1b).
   const targetEcmProtected = getECMProtectedFlag(
-    attacker.position,
-    attacker.side,
-    attackerId,
     target.position,
     target.side,
-    targetId,
+    attacker.side,
     ew,
   );
   return {
@@ -213,7 +211,10 @@ export function missileHitModifier(
     (targetNarcedBy.includes(attackerTeamId) ||
       targetINarcedBy.includes(attackerTeamId));
 
-  return calculateClusterModifiers(
+  // Every player, hosted, simulated and hex shot sums its modifiers here.
+  const roundModifier =
+    context?.munition === 'anti-armor' ? ANTI_ARMOR_CLUSTER_MODIFIER : 0;
+  const guidance = calculateClusterModifiers(
     weaponType,
     {
       hasArtemisIV: artemisIV && (context?.hasArtemisIV ?? weapon.hasArtemisIV),
@@ -235,4 +236,5 @@ export function missileHitModifier(
     },
     pilotBonus,
   ).total;
+  return guidance + roundModifier;
 }

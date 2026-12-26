@@ -1,12 +1,10 @@
+import { getHeatMovementPenalty } from '@/constants/heat';
 import {
   MovementType,
   type IEnvironmentalConditions,
   type IMovementCapability,
 } from '@/types/gameplay';
-import {
-  getHeatMovementPenalty,
-  isTSMActive,
-} from '@/types/validation/HeatManagement';
+import { isTSMActive } from '@/types/validation/HeatManagement';
 import { calculateMechRunMP } from '@/utils/construction/mechMovement';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
 
@@ -265,7 +263,13 @@ export function getMaxMP(
   }
   const gravity = capability.gravity ?? 1;
   const lost = capability.conditionsMPLost ?? 0;
-  if (heatPenalty <= 0 && gravity === 1 && !lost && !capability.atmosphere) {
+  if (
+    heatPenalty <= 0 &&
+    gravity === 1 &&
+    !lost &&
+    !capability.windJumpMPLost &&
+    !capability.atmosphere
+  ) {
     return getRawMaxMP(capability, movementType);
   }
 
@@ -300,17 +304,18 @@ export function getMaxMP(
       const wing = capability.partialWingJumpBonus ?? 0;
       const wingLost =
         wing - partialWingJumpBonusInAtmosphere(wing, capability.atmosphere);
-      return scaleMovementPoints(
+      const lifted = scaleMovementPoints(
         Math.max(0, capability.jumpMP - wingLost),
         gravity,
       );
+      return Math.max(0, lifted - (capability.windJumpMPLost ?? 0));
     }
     default:
       return 0;
   }
 }
 
-function getRawMaxMP(
+export function getRawMaxMP(
   capability: IMovementCapability,
   movementType: MovementType,
 ): number {

@@ -5,27 +5,7 @@
  * Tests all exported functions with high coverage.
  */
 
-import type {
-  CombatLocation,
-  CombatLocationValues,
-  IHexTerrain,
-} from '@/types/gameplay';
-
-import { TerrainType } from '@/types/gameplay';
-
-import {
-  applyDamageToLocation,
-  applyDamageWithTransfer,
-  checkCriticalHitTrigger,
-  getCriticalHitCount,
-  applyPilotDamage,
-  checkUnitDestruction,
-  resolveDamage,
-  createDamageState,
-  getLocationDamageCapacity,
-  getLocationHealthPercent,
-  type IUnitDamageState,
-} from '../damage';
+import { applyPilotDamage, type IUnitDamageState } from '../damage';
 import * as hitLocation from '../hitLocation';
 
 // =============================================================================
@@ -108,44 +88,6 @@ function createTestState(
     pilotConscious: true,
     destroyed: false,
     ...overrides,
-  };
-}
-
-/**
- * Create minimal armor values for testing.
- */
-function createZeroArmor(): CombatLocationValues {
-  return {
-    head: 0,
-    center_torso: 0,
-    left_torso: 0,
-    right_torso: 0,
-    left_arm: 0,
-    right_arm: 0,
-    left_leg: 0,
-    right_leg: 0,
-    center_torso_rear: 0,
-    left_torso_rear: 0,
-    right_torso_rear: 0,
-  };
-}
-
-/**
- * Create minimal structure values for testing.
- */
-function createMinimalStructure(): CombatLocationValues {
-  return {
-    head: 1,
-    center_torso: 1,
-    left_torso: 1,
-    right_torso: 1,
-    left_arm: 1,
-    right_arm: 1,
-    left_leg: 1,
-    right_leg: 1,
-    center_torso_rear: 1,
-    left_torso_rear: 1,
-    right_torso_rear: 1,
   };
 }
 
@@ -356,7 +298,3 @@ describe('applyPilotDamage', () => {
     });
   });
 });
-
-// =============================================================================
-// Unit Destruction Tests
-// =============================================================================

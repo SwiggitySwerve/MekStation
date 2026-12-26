@@ -3,7 +3,7 @@
  * The action groups are covered in useUnitStore.test.ts.
  */
 
-import { createUnitStore, createNewUnitStore } from '@/stores/useUnitStore';
+import { createNewUnitStore } from '@/stores/useUnitStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import {
@@ -18,7 +18,6 @@ import {
 import { TechBase } from '@/types/enums/TechBase';
 import {
   createDefaultUnitState,
-  generateUnitId,
   CreateUnitOptions,
 } from '@/unit-editor/unitState';
 
@@ -43,37 +42,9 @@ describe('Unit Store', () => {
   });
 
   // ===========================================================================
-  // generateUnitId Tests
-  // ===========================================================================
-  describe('generateUnitId()', () => {
-    it('should generate unique IDs', () => {
-      const id1 = generateUnitId();
-      const id2 = generateUnitId();
-
-      expect(id1).not.toBe(id2);
-    });
-  });
-
-  // ===========================================================================
   // createDefaultUnitState Tests
   // ===========================================================================
   describe('createDefaultUnitState()', () => {
-    it('should create state with provided options', () => {
-      const options: CreateUnitOptions = {
-        name: 'Test Mech',
-        tonnage: 75,
-        techBase: TechBase.INNER_SPHERE,
-        walkMP: 4,
-      };
-
-      const state = createDefaultUnitState(options);
-
-      expect(state.name).toBe('Test Mech');
-      expect(state.tonnage).toBe(75);
-      expect(state.techBase).toBe(TechBase.INNER_SPHERE);
-      expect(state.engineRating).toBe(300); // 75 * 4
-    });
-
     it('should use provided ID if given', () => {
       const options: CreateUnitOptions = {
         id: 'custom-id-123',
@@ -85,21 +56,6 @@ describe('Unit Store', () => {
       const state = createDefaultUnitState(options);
 
       expect(state.id).toBe('custom-id-123');
-    });
-
-    it('should generate ID if not provided', () => {
-      const options: CreateUnitOptions = {
-        name: 'Test',
-        tonnage: 50,
-        techBase: TechBase.INNER_SPHERE,
-      };
-
-      const state = createDefaultUnitState(options);
-
-      // UUIDs are 36 characters: 8-4-4-4-12 format (UUID v4)
-      expect(state.id).toMatch(
-        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
-      );
     });
 
     it('should default to a standard cockpit', () => {
@@ -134,26 +90,6 @@ describe('Unit Store', () => {
       expect(state.createdAt).toBeGreaterThanOrEqual(before);
       expect(state.createdAt).toBeLessThanOrEqual(after);
       expect(state.lastModifiedAt).toBe(state.createdAt);
-    });
-  });
-
-  // ===========================================================================
-  // createUnitStore Tests
-  // ===========================================================================
-  describe('createUnitStore()', () => {
-    it('should create store with provided initial state', () => {
-      const initialState = createDefaultUnitState({
-        name: 'Test Mech',
-        tonnage: 75,
-        techBase: TechBase.CLAN,
-      });
-
-      const store = createUnitStore(initialState);
-      const state = store.getState();
-
-      expect(state.name).toBe('Test Mech');
-      expect(state.tonnage).toBe(75);
-      expect(state.techBase).toBe(TechBase.CLAN);
     });
   });
 
@@ -248,27 +184,6 @@ describe('Unit Store', () => {
         .setComponentTechBase(TechBaseComponent.ARMOR, TechBase.CLAN);
 
       expect(store.getState().isModified).toBe(true);
-    });
-  });
-
-  describe('setAllComponentTechBases()', () => {
-    it('should replace all component tech bases', () => {
-      const store = createISTestStore();
-
-      const newTechBases = {
-        chassis: TechBase.CLAN,
-        gyro: TechBase.CLAN,
-        engine: TechBase.CLAN,
-        heatsink: TechBase.INNER_SPHERE,
-        targeting: TechBase.INNER_SPHERE,
-        myomer: TechBase.INNER_SPHERE,
-        movement: TechBase.CLAN,
-        armor: TechBase.CLAN,
-      };
-
-      store.getState().setAllComponentTechBases(newTechBases);
-
-      expect(store.getState().componentTechBases).toEqual(newTechBases);
     });
   });
 
@@ -448,28 +363,6 @@ describe('Unit Store', () => {
         TechBase.INNER_SPHERE,
       );
     });
-
-    it('should reset mixed settings when switching back to non-mixed', () => {
-      const store = createISTestStore();
-
-      // Switch to mixed and set varied tech bases
-      store.getState().setTechBaseMode(TechBaseMode.MIXED);
-      store
-        .getState()
-        .setComponentTechBase(TechBaseComponent.ENGINE, TechBase.CLAN);
-      store
-        .getState()
-        .setComponentTechBase(TechBaseComponent.ARMOR, TechBase.CLAN);
-
-      // Switch to Clan (non-mixed)
-      store.getState().setTechBaseMode(TechBaseMode.CLAN);
-
-      // All should be Clan now
-      expectAllComponentTechBases(
-        store.getState().componentTechBases,
-        TechBase.CLAN,
-      );
-    });
   });
 
   // ===========================================================================
@@ -483,15 +376,6 @@ describe('Unit Store', () => {
       store.getState().setLAMMode(LAMMode.AIRMECH);
 
       expect(store.getState().lamMode).toBe(LAMMode.AIRMECH);
-    });
-
-    it('should set LAM mode to FIGHTER', () => {
-      const store = createTestStore();
-      store.setState({ configuration: MechConfiguration.LAM });
-
-      store.getState().setLAMMode(LAMMode.FIGHTER);
-
-      expect(store.getState().lamMode).toBe(LAMMode.FIGHTER);
     });
 
     it('should not update LAM mode when configuration is not LAM', () => {

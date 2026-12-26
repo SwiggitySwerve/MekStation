@@ -18,8 +18,9 @@ const option = (flag) => process.argv[process.argv.indexOf(flag) + 1];
 // Guards that an equipment name in a saved design or an import still finds the
 // same item. resolution-before.json records the answer of every lookup API for
 // every name; any recorded answer that changes fails here. After an intended
-// change, run `node scripts/equipment-catalog/resolution.test.mjs --record`
-// from the repository root and review the pairs it prints.
+// change, list it with its reason in INTENDED_SHIFTS. To record everything anew,
+// run `node scripts/equipment-catalog/resolution.test.mjs --record` from the
+// repository root and review the pairs it prints.
 //
 // Identity rules the recording holds (MegaMek 48fcb2f64; weapon classes are
 // under megamek/src/megamek/common/weapons/). "Unit loader" rules apply where
@@ -54,6 +55,137 @@ const option = (flag) => process.argv[process.argv.indexOf(flag) + 1];
 // - On Clan units mech-mortar-8 is the Clan Mech Mortar-8 (5 t, 3 slots).
 //   tsemp-one-shot is ISTSEMPOneShot (4 t, 3 slots), not the TSEMP Cannon, and
 //   the Clan armored motive system token is CLArmoredMotiveSystem (10%).
+
+const UNIT_LOADER = ['unitLoaderIS', 'unitLoaderClan', 'unitLoaderMixed'];
+const PRINTING = ['printingWeapon', 'printingWeaponId'];
+const PROTOTYPE_10 = 'clrocketlauncher10prototype-registry';
+const PROTOTYPE_15 = 'clrocketlauncher15prototype-registry';
+const PROTOTYPE_20 = 'rocketlauncher20prototype-registry';
+// Intended changes since the recording, each with its reason. The test accepts
+// exactly these: another change fails, and so does an entry that no longer
+// occurs. Empty the list after a --record. Rows: name, recorded item, item now,
+// lookups.
+const INTENDED_SHIFTS = [
+  {
+    reason:
+      'The catalog has the Clan light machine gun bins of its own now; a name that says Clan finds them, not the Inner Sphere bin (AmmoType.java:6754-6762, 6818-6826).',
+    rows: ['full', 'half'].flatMap((size) => {
+      const old = `light-machine-gun-ammo-${size}`;
+      const loader = [
+        ...UNIT_LOADER,
+        'unitLoaderAmmoIS',
+        'unitLoaderAmmoClan',
+        'physicalAmmo',
+      ];
+      const byId = [
+        ...loader,
+        'normalizer',
+        'equipment',
+        'ammunition',
+        'hydrationAmmo',
+      ];
+      const native = `Clan Light Machine Gun Ammo - ${size === 'full' ? 'Full' : 'Half'}`;
+      const named = [
+        ...[native, `clan-${old}`].map((name) => [name, [...byId, 'registry']]),
+        ...[
+          `clammolightmachinegun${size}`,
+          `clanammolightmachinegun${size}`,
+          `clanlightmachinegunammo${size}`,
+          `cllightmachinegunammo${size}`,
+          ...(size === 'half' ? [`${native} (OMNIPOD)`] : []),
+        ].map((name) => [name, [...loader, 'registry']]),
+        ...(size === 'half'
+          ? [`${native}:OMNI`, `clan-${old}:omni`].map((name) => [name, byId])
+          : []),
+      ];
+      return named.map(([name, apis]) => [name, old, `clan-${old}`, apis]);
+    }),
+  },
+  {
+    reason:
+      'A file without slots names the item for MegaMek alone, which reads an IS name as the Inner Sphere item on a Clan unit too (EquipmentType.java:875-890). Our own export writes these names.',
+    rows: [
+      ...['ISArrowIV', 'isarrowiv', 'ISArrowIV:OMNI', 'isarrowiv:omni'].map(
+        (name) => [
+          name,
+          'clan-arrow-iv-launcher',
+          'arrow-iv-launcher',
+          ['unitLoaderClan'],
+        ],
+      ),
+      ...['ISRotaryAC2', 'isrotaryac2'].map((name) => [
+        name,
+        'clan-rac-2',
+        'rac-2',
+        ['unitLoaderClan'],
+      ]),
+      ...['ISRotaryAC5', 'isrotaryac5'].map((name) => [
+        name,
+        'clan-rac-5',
+        'rac-5',
+        ['unitLoaderClan'],
+      ]),
+      ...['ISSRM4OS', 'issrm4os'].map((name) => [
+        name,
+        'clan-srm-4',
+        'issrm4os-registry',
+        ['unitLoaderClan'],
+      ]),
+    ],
+  },
+  {
+    reason:
+      'The sponson mark is not part of the name (BLKFile.java:293-300), so a sponson array is the 0.5 t IS array (ISLightMGA.java:69,82; ISMGA.java:70,83), not the 0.25 t Clan one.',
+    rows: [
+      ['ISLMGA(ST)', 'lmga', 'islmga-registry'],
+      ['ISMGA(ST)', 'mga', 'ismga-registry'],
+    ].map((row) => [...row, ['unitLoaderIS', 'unitLoaderClan']]),
+  },
+  {
+    reason:
+      'The native name is the prototype launcher (15, 18 or 19 BV), not the production RL/10, RL/15 or RL/20 (PrototypeRL10/15/20.java:55-67).',
+    rows: [
+      ['CLRocketLauncher10Prototype', 'rl10', PROTOTYPE_10, ['registry']],
+      ['clrocketlauncher10prototype', 'rl10', PROTOTYPE_10, ['registry']],
+      ['CLRocketLauncher15Prototype', 'rl15', PROTOTYPE_15, ['registry']],
+      ['clrocketlauncher15prototype', 'rl15', PROTOTYPE_15, ['registry']],
+      [
+        'CLRocketLauncher20Prototype',
+        'rl20',
+        PROTOTYPE_20,
+        [...UNIT_LOADER, 'registry'],
+      ],
+    ],
+  },
+  {
+    reason:
+      'The dashed list ids of the same prototype launchers (PrototypeRL10/15/20.java:55-67) led to the production launchers.',
+    rows: [
+      ...['prototype-rocket-launcher-10', 'rocket-launcher-10-pp'].map(
+        (name) => [name, 'rl10', PROTOTYPE_10, [...UNIT_LOADER, 'registry']],
+      ),
+      ...['prototype-rocket-launcher-15', 'rocket-launcher-15-pp'].map(
+        (name) => [name, 'rl15', PROTOTYPE_15, [...UNIT_LOADER, 'registry']],
+      ),
+      ['prototype-rocket-launcher-20', 'rl20', PROTOTYPE_20, ['registry']],
+      [
+        'rocket-launcher-20-pp',
+        'rl20',
+        PROTOTYPE_20,
+        [...UNIT_LOADER, 'registry'],
+      ],
+    ],
+  },
+  {
+    reason:
+      'Printing matched part of the name and took the one-tube or two-tube launcher.',
+    rows: [
+      ['Prototype Rocket Launcher 10', 'rl1', PROTOTYPE_10, PRINTING],
+      ['Prototype Rocket Launcher 15', 'rl1', PROTOTYPE_15, PRINTING],
+      ['Prototype Rocket Launcher 20', 'rl2', PROTOTYPE_20, PRINTING],
+    ],
+  },
+];
 
 async function capture(root, inputs) {
   process.chdir(root);
@@ -134,7 +266,7 @@ async function capture(root, inputs) {
       'packages/engine/src/services/equipment/EquipmentLookupService',
     ),
   );
-  const { restoreCriticalSlotEquipment } = require(
+  const { restoreCriticalSlotEquipmentWithDiagnostics } = require(
     resolve(
       root,
       'packages/engine/src/services/units/unitLoaderService/criticalSlotEquipment',
@@ -206,17 +338,23 @@ async function capture(root, inputs) {
       resolveEquipmentId(name, TechBase.INNER_SPHERE, 'mixed', [name])
         .equipmentDef?.id,
     unitLoaderAmmoIS: (name) =>
-      restoreCriticalSlotEquipment(
+      restoreCriticalSlotEquipmentWithDiagnostics(
         [],
         [],
         TechBase.INNER_SPHERE,
         'inner_sphere',
         { RIGHT_TORSO: [name] },
-      )[0]?.equipmentId,
+      ).equipment[0]?.equipmentId,
     unitLoaderAmmoClan: (name) =>
-      restoreCriticalSlotEquipment([], [], TechBase.CLAN, 'clan', {
-        RIGHT_TORSO: [name],
-      })[0]?.equipmentId,
+      restoreCriticalSlotEquipmentWithDiagnostics(
+        [],
+        [],
+        TechBase.CLAN,
+        'clan',
+        {
+          RIGHT_TORSO: [name],
+        },
+      ).equipment[0]?.equipmentId,
     normalizer: (name) => {
       const id = bv.normalizeEquipmentId(name);
       return catalogsLoader.loadCatalogForEquipmentId(name).has(id) ? id : null;
@@ -642,21 +780,17 @@ if (process.argv.includes('--record')) {
     assert.equal(result.status, 0, result.stderr);
     const after = read(file);
     await t.test(
-      'ten native IS aliases retain their existing unitLoaderClan identities',
+      'five native IS aliases retain their existing unitLoaderClan identities',
       () => {
-        // These prefixes have no display marker to remove, so a Clan unit
-        // keeps the Clan item even though the name starts with IS.
+        // Older behaviour, not MegaMek's: there ISMG is the machine
+        // gun of both sides and the others are Inner Sphere items on every
+        // unit. No export writes these names.
         for (const [name, expectedId] of [
-          ['ISArrowIV', 'clan-arrow-iv-launcher'],
-          ['ISArrowIV:OMNI', 'clan-arrow-iv-launcher'],
           ['ISArrowIVSystem', 'clan-arrow-iv-launcher'],
           ['ISLBXAC10Prototype', 'clan-lb-10-x-ac'],
           ['ISLightMG', 'clan-light-machine-gun'],
           ['ISMG', 'clan-machine-gun'],
           ['ISMediumPulseLaserPrototype', 'clan-medium-pulse-laser'],
-          ['ISRotaryAC2', 'clan-rac-2'],
-          ['ISRotaryAC5', 'clan-rac-5'],
-          ['ISSRM4OS', 'clan-srm-4'],
         ]) {
           assert.equal(
             targetOf(before, 'unitLoaderClan', name),
@@ -733,6 +867,25 @@ if (process.argv.includes('--record')) {
           `${api} ${name} (OMNIPOD) is guarded by the recording, not a gain`,
         );
       }
-    assert.deepEqual(shifts, [], JSON.stringify(shifts.slice(0, 30), null, 2));
+    const line = ({ api, name, oldTarget, newTarget }) =>
+      `${api} ${name}: ${oldTarget} -> ${newTarget}`;
+    const found = new Set(shifts.map(line));
+    const intended = new Set(
+      INTENDED_SHIFTS.flatMap(({ rows }) =>
+        rows.flatMap(([name, oldTarget, newTarget, apis]) =>
+          apis.map((api) => line({ api, name, oldTarget, newTarget })),
+        ),
+      ),
+    );
+    assert.deepEqual(
+      [...found].filter((shift) => !intended.has(shift)),
+      [],
+      'A recorded name finds another item; an intended change needs an entry with its reason in INTENDED_SHIFTS',
+    );
+    assert.deepEqual(
+      [...intended].filter((shift) => !found.has(shift)),
+      [],
+      'INTENDED_SHIFTS lists a change that no longer occurs; remove it',
+    );
   });
 }

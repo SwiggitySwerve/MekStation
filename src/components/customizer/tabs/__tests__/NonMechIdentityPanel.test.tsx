@@ -48,22 +48,6 @@ describe('NonMechIdentityPanel', () => {
     expect(screen.getByLabelText('Year')).toHaveValue(3025);
   });
 
-  it('always renders the tech base read-only', () => {
-    render(<NonMechIdentityPanel {...makeProps()} />);
-    expect(screen.getByTestId('non-mech-tech-base')).toHaveTextContent(
-      TechBase.INNER_SPHERE,
-    );
-  });
-
-  it('fires onChassisChange when the chassis input changes', () => {
-    const onChassisChange = jest.fn();
-    render(<NonMechIdentityPanel {...makeProps({ onChassisChange })} />);
-    fireEvent.change(screen.getByLabelText('Chassis'), {
-      target: { value: 'Bulldog' },
-    });
-    expect(onChassisChange).toHaveBeenCalledWith('Bulldog');
-  });
-
   it('strips non-numeric characters from the MUL ID', () => {
     const onMulIdChange = jest.fn();
     render(<NonMechIdentityPanel {...makeProps({ onMulIdChange })} />);
@@ -90,15 +74,6 @@ describe('NonMechIdentityPanel', () => {
     expect(onYearChange).not.toHaveBeenCalled();
     fireEvent.change(yearInput, { target: { value: '3067' } });
     expect(onYearChange).toHaveBeenCalledWith(3067);
-  });
-
-  it('fires onRulesLevelChange when the tech level select changes', () => {
-    const onRulesLevelChange = jest.fn();
-    render(<NonMechIdentityPanel {...makeProps({ onRulesLevelChange })} />);
-    fireEvent.change(screen.getByLabelText('Tech Level'), {
-      target: { value: RulesLevel.ADVANCED },
-    });
-    expect(onRulesLevelChange).toHaveBeenCalledWith(RulesLevel.ADVANCED);
   });
 
   it('shows the tonnage as a value with the tab that sets it, beside the tech base', () => {
@@ -130,12 +105,5 @@ describe('NonMechIdentityPanel', () => {
     expect(screen.getByLabelText('Year')).toBeDisabled();
     expect(screen.getByLabelText('Tech Level')).toBeDisabled();
     expect(screen.getByText(/read-only mode/i)).toBeInTheDocument();
-  });
-
-  it('starts at the same edge as the cards of the other tabs', () => {
-    render(<NonMechIdentityPanel {...makeProps({ tonnage: 40 })} />);
-    expect(screen.getByTestId('non-mech-identity-panel').className).not.toMatch(
-      /(^|\s)p[xl]?-/,
-    );
   });
 });

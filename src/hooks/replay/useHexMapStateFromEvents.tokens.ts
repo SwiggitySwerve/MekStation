@@ -20,7 +20,11 @@ import { mechWeightClass } from '@/lib/battle-session/unitStateToToken';
 import { Facing, TokenUnitType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
-import { PLATOON_LOCATION } from '@/utils/gameplay/infantry/smallUnitLocations';
+import {
+  isTrooperLocation,
+  openingTroopers,
+  PLATOON_LOCATION,
+} from '@/utils/gameplay/infantry/smallUnitLocations';
 
 import type { CanonicalMechLocationCode } from './useHexMapStateFromEvents.pips';
 
@@ -42,6 +46,8 @@ export interface UnitAccumulator {
   >;
   position: IHexCoordinate;
   facing: Facing;
+  /** The unit it rides in; it has no token of its own meanwhile. */
+  carrierId?: string;
   isDestroyed: boolean;
   prone: boolean;
   currentHeat: number;
@@ -49,9 +55,12 @@ export interface UnitAccumulator {
   damagedLocations: ReadonlySet<string>;
   armorPipState?: ArmorPipState;
   turrets?: Pick<IVehicleToken, 'turretFacing' | 'frontTurretFacing'>;
+  torso?: Pick<IUnitToken, 'secondaryFacing'>;
   perType?: {
     altitude?: number;
     trooperCount?: number;
+    /** The squad's troopers who are dead, by location. */
+    deadTroopers?: ReadonlySet<string>;
     infantryCount?: number;
     platoonCount?: number;
     protoCount?: number;
@@ -122,12 +131,17 @@ export function seedAccumulator(unit: IGameUnit): UnitAccumulator {
       break;
     case TokenUnitType.BattleArmor:
       acc.perType = {
-        trooperCount: unit.battleArmorInit?.squadSize ?? 1,
+        trooperCount: openingTroopers(unit) ?? 1,
+        deadTroopers: new Set(
+          Object.entries(unit.campaignCondition?.structure ?? {})
+            .filter(([place, left]) => left === 0 && isTrooperLocation(place))
+            .map(([place]) => place),
+        ),
       };
       break;
     case TokenUnitType.Infantry:
       acc.perType = {
-        infantryCount: unit.infantryInit?.platoonStrength ?? 1,
+        infantryCount: openingTroopers(unit) ?? 1,
         platoonCount: 1,
       };
       break;
@@ -145,22 +159,54 @@ export function seedAccumulator(unit: IGameUnit): UnitAccumulator {
   return acc;
 }
 
-/** A platoon's structure is its surviving troopers, so a hit sets its count. */
-export function applyPlatoonCount(
+/**
+ * A platoon's structure is its surviving troopers, so a hit sets its count. Of
+ * a squad it notes who died; `TrooperKilled` brings the count.
+ */
+export function applyTrooperHit(
   acc: UnitAccumulator,
-  hit: IDamageAppliedPayload,
+  {
+    location,
+    structureRemaining,
+  }: Pick<IDamageAppliedPayload, 'location' | 'structureRemaining'>,
 ): void {
-  if (hit.location !== PLATOON_LOCATION) return;
-  acc.perType = { ...acc.perType, infantryCount: hit.structureRemaining };
+  if (location === PLATOON_LOCATION)
+    acc.perType = { ...acc.perType, infantryCount: structureRemaining };
+  else if (acc.perType?.deadTroopers && isTrooperLocation(location)) {
+    const deadTroopers = new Set(acc.perType.deadTroopers);
+    if (structureRemaining === 0) deadTroopers.add(location);
+    else deadTroopers.delete(location);
+    acc.perType = { ...acc.perType, deadTroopers };
+  }
 }
 
-export function accumulatorToToken(acc: UnitAccumulator): IUnitToken {
+/** Sets the troopers a game master corrected, who may live again. */
+export function correctTroopers(
+  acc: UnitAccumulator,
+  location: string,
+  structure: number,
+): void {
+  const before = acc.perType?.deadTroopers?.size ?? 0;
+  applyTrooperHit(acc, { location, structureRemaining: structure });
+  const { deadTroopers, trooperCount } = acc.perType ?? {};
+  if (deadTroopers && trooperCount !== undefined)
+    acc.perType = {
+      ...acc.perType,
+      trooperCount: trooperCount + before - deadTroopers.size,
+    };
+}
+
+export function accumulatorToToken(
+  acc: UnitAccumulator,
+  passengersAboard: number,
+): IUnitToken {
   const base = {
     unitId: acc.unitId,
     name: acc.name,
     side: acc.side,
     position: acc.position,
     facing: acc.facing,
+    ...acc.torso,
     isSelected: false,
     isValidTarget: false,
     isActiveTarget: false,
@@ -187,6 +233,7 @@ export function accumulatorToToken(acc: UnitAccumulator): IUnitToken {
         ...base,
         unitType: TokenUnitType.Vehicle,
         ...acc.turrets,
+        ...(passengersAboard > 0 && { passengersAboard }),
       };
       return token;
     }

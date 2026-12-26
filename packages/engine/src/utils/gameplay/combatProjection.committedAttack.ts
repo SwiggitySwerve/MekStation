@@ -24,7 +24,7 @@ import { entryAt } from '@/utils/indexed';
 import { platoonAttackAmmoRemaining } from './ammoTracking/weapons';
 import { declaredWeaponIdsForTurn } from './attackLegality';
 import { attackingUnitIdsForState } from './attackResolutionLifecycle';
-import { primaryFireTargetThisTurn } from './attackTargets';
+import { fireTargetsThisTurn } from './attackTargets';
 import { deriveCombatRangeHexes } from './combatProjection';
 import {
   combatStateForProjection,
@@ -43,6 +43,8 @@ export interface ICommittedAttackProjectionInput {
   readonly grid?: IHexGrid;
   readonly attackerId: string;
   readonly targetId: string;
+  /** All targets of the volley this attack is part of, the primary first. */
+  readonly volleyTargetIds?: readonly string[];
   /** Requested per-weapon fire modes. */
   readonly weaponModesByWeaponId?: Readonly<Record<string, WeaponFireMode>>;
 }
@@ -120,6 +122,10 @@ export function weaponStatusForAttack(
     heat: weapon.heat,
     damage: weapon.damage,
     ranges: weaponRangeProfile(weapon),
+    ...(weapon.inFlight
+      ? { inFlight: true, attackValues: weapon.attackValues }
+      : {}),
+    ...(weapon.underWater ? { underWater: weapon.underWater } : {}),
     isTorpedo: weapon.isTorpedo,
     // Audit B-1 (W1.1): carry the called-shot election into the committed
     // projection so its hydrated attacker state matches declareAttack's and
@@ -162,7 +168,11 @@ export function projectCommittedAttack({
   return deriveCombatRangeHexes({
     attacker,
     targetUnitId: input.targetId,
-    primaryTargetId: primaryFireTargetThisTurn(input.session, input.attackerId),
+    firedTargetIds: fireTargetsThisTurn(
+      input.session,
+      input.attackerId,
+      input.volleyTargetIds,
+    ),
     declaredWeaponIds: declaredWeaponIdsForTurn(
       input.session,
       input.attackerId,

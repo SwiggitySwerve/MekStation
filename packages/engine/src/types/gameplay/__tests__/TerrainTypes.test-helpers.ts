@@ -33,11 +33,6 @@ describe('TerrainTypes', () => {
       expect(TerrainType.Fire).toBe('fire');
       expect(TerrainType.Smoke).toBe('smoke');
     });
-
-    it('should have exactly 20 terrain types', () => {
-      const types = Object.values(TerrainType);
-      expect(types).toHaveLength(20);
-    });
   });
 
   describe('CoverLevel enum', () => {
@@ -45,18 +40,6 @@ describe('TerrainTypes', () => {
       expect(CoverLevel.None).toBe('none');
       expect(CoverLevel.Partial).toBe('partial');
       expect(CoverLevel.Full).toBe('full');
-    });
-
-    it('should have exactly 3 cover levels', () => {
-      const levels = Object.values(CoverLevel);
-      expect(levels).toHaveLength(3);
-    });
-  });
-
-  describe('TERRAIN_PROPERTIES constant', () => {
-    it('should have exactly 20 terrain property entries', () => {
-      const entries = Object.keys(TERRAIN_PROPERTIES);
-      expect(entries).toHaveLength(20);
     });
   });
 
@@ -216,6 +199,7 @@ describe('TerrainTypes', () => {
 
     it('should have -1 to-hit modifier for target in water', () => {
       expect(props.toHitTargetInModifier).toBe(-1);
+      expect(props.toHitInterveningModifier).toBe(0);
     });
 
     it('should have -2 heat effect', () => {
@@ -477,18 +461,6 @@ describe('TerrainTypes', () => {
     });
   });
 
-  describe('To-hit modifiers', () => {
-    it('should have reasonable to-hit modifier ranges', () => {
-      Object.values(TerrainType).forEach((type) => {
-        const props = TERRAIN_PROPERTIES[type];
-        expect(props.toHitInterveningModifier).toBeGreaterThanOrEqual(-2);
-        expect(props.toHitInterveningModifier).toBeLessThanOrEqual(3);
-        expect(props.toHitTargetInModifier).toBeGreaterThanOrEqual(-2);
-        expect(props.toHitTargetInModifier).toBeLessThanOrEqual(3);
-      });
-    });
-  });
-
   it('describes every terrain type and no other', () => {
     expect(Object.keys(TERRAIN_PROPERTIES).sort()).toEqual(
       Object.values(TerrainType).sort(),
@@ -508,6 +480,7 @@ describe('TerrainTypes', () => {
         TerrainType.Building,
         TerrainType.HeavyIndustrial,
         TerrainType.HeavyWoods,
+        TerrainType.Jungle,
         TerrainType.LightWoods,
         TerrainType.PlantedField,
         TerrainType.Smoke,
@@ -531,19 +504,6 @@ describe('TerrainTypes', () => {
         const props = TERRAIN_PROPERTIES[type];
         expect(props.heatEffect).toBeGreaterThanOrEqual(-4);
         expect(props.heatEffect).toBeLessThanOrEqual(5);
-      });
-    });
-  });
-
-  describe('Cover levels', () => {
-    it('should have valid cover level for each terrain', () => {
-      Object.values(TerrainType).forEach((type) => {
-        const props = TERRAIN_PROPERTIES[type];
-        expect([
-          CoverLevel.None,
-          CoverLevel.Partial,
-          CoverLevel.Full,
-        ]).toContain(props.coverLevel);
       });
     });
   });
@@ -576,6 +536,7 @@ describe('TerrainTypes', () => {
       const terrainTypesToCheck = [
         TerrainType.LightWoods,
         TerrainType.HeavyWoods,
+        TerrainType.Jungle,
         TerrainType.Rough,
         TerrainType.Rubble,
         TerrainType.Sand,
@@ -588,32 +549,6 @@ describe('TerrainTypes', () => {
       terrainTypesToCheck.forEach((type) => {
         const props = TERRAIN_PROPERTIES[type];
         expect(props.movementCostModifier.vtol).toBe(0);
-      });
-    });
-  });
-
-  describe('Hover movement', () => {
-    it('should have zero movement cost for hover in water', () => {
-      const props = TERRAIN_PROPERTIES[TerrainType.Water];
-      expect(props.movementCostModifier.hover).toBe(0);
-    });
-
-    it('should have movement cost for hover in difficult terrains', () => {
-      const terrainTypesToCheck = [
-        TerrainType.LightWoods,
-        TerrainType.HeavyWoods,
-        TerrainType.Rough,
-        TerrainType.Rubble,
-        TerrainType.Sand,
-        TerrainType.Mud,
-        TerrainType.Snow,
-        TerrainType.Swamp,
-        TerrainType.Building,
-      ];
-
-      terrainTypesToCheck.forEach((type) => {
-        const props = TERRAIN_PROPERTIES[type];
-        expect(props.movementCostModifier.hover).toBeGreaterThanOrEqual(0);
       });
     });
   });

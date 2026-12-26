@@ -251,25 +251,6 @@ describe('setInteractiveSessionLogic supplemental display derivation', () => {
     expect(applied.validMovementHexes).toEqual([]);
   });
 
-  it('uses the resolved game-unit name instead of a raw campaign pilot id', () => {
-    const pilotNames = adoptedPilotNames(
-      sessionOf(
-        gameUnit(
-          'unit-p1',
-          GameSide.Player,
-          'pilot-ab355cd3-raw-vault-id',
-          'Vera "Glitch" Holloway',
-        ),
-        gameUnit('unit-o1', GameSide.Opponent, 'Unknown'),
-        ENCOUNTER_LINKAGE,
-      ),
-    );
-
-    expect(pilotNames['unit-p1']).toBe('Vera "Glitch" Holloway');
-    expect(pilotNames['unit-p1']).not.toBe('pilot-ab355cd3-raw-vault-id');
-    expect(pilotNames['unit-o1']).toBeUndefined();
-  });
-
   it('never reports the unit identity as its pilot name', () => {
     // The campaign builder falls back to the unit id for the session unit's
     // name when the assigned pilot is not in the vault
@@ -345,24 +326,6 @@ describe('sessions whose unit name is the unit, not the pilot', () => {
 
     expect(pilotNames).toEqual({});
     expect(JSON.stringify(pilotNames)).not.toContain('vault-id');
-  });
-
-  it('multiplayer: the preset unit label is not the pilot', () => {
-    // `matchRoster.ts`: name = "<unit> <seat>", pilotRef = pilot name.
-    const pilotNames = adoptedPilotNames(
-      sessionOf(
-        gameUnit('slot-a-atlas', GameSide.Player, 'Seat Pilot', 'Atlas 1'),
-        gameUnit(
-          'slot-b-locust',
-          GameSide.Opponent,
-          'slot-b-pilot',
-          'Locust 1',
-        ),
-        { campaignId: null, encounterId: null },
-      ),
-    );
-
-    expect(pilotNames).toEqual({});
   });
 
   it('spectator adoption applies the same rule', () => {

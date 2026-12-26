@@ -31,6 +31,7 @@ import {
   baAmmoPool,
   getBAAmmoKgPerShot,
 } from './battleArmorMounts';
+import { MYOMER_BOOSTER } from './movement';
 import {
   type BAMountKind,
   type BAMountResolutionResult,
@@ -57,11 +58,6 @@ const AMMO_CATALOG_IDS = new Set<string>(
 // MiscType.java:673-683: BA Mechanical Jump Booster mass (tons) by weight class 0..4.
 const MECHANICAL_JUMP_BOOSTER_TONS = [0.05, 0.05, 0.1, 0.25, 0.5] as const;
 
-const BA_MYOMER_BOOSTER_ALIASES = new Set([
-  'clbamyomerbooster',
-  'clbamb',
-  'bamyomerbooster',
-]);
 const BA_DWP_ALIASES = new Set([
   'isdetachableweaponpack',
   'cldetachableweaponpack',
@@ -156,15 +152,18 @@ function applyMountedModifier(
   return baseTonnage;
 }
 
+/** What a mount line needs to know about its suit. */
+export interface BAMountContext {
+  readonly weightClass: number;
+  readonly isClanChassis: boolean;
+  readonly isMixedTech: boolean;
+  readonly fallbackPrefix: 'Clan ' | 'IS ';
+}
+
 /** Resolve one parsed BLK mount line to its pinned Java kind and tonnage. */
 export function resolveBattleArmorMount(
   parsed: ParsedBAMountLine,
-  context: {
-    readonly weightClass: number;
-    readonly isClanChassis: boolean;
-    readonly isMixedTech: boolean;
-    readonly fallbackPrefix: 'Clan ' | 'IS ';
-  },
+  context: BAMountContext,
 ): BAMountResolutionResult {
   if (parsed.parseError) {
     return { ok: false, reason: parsed.parseError, parsed };
@@ -190,7 +189,7 @@ export function resolveBattleArmorMount(
       },
     };
   }
-  if (BA_MYOMER_BOOSTER_ALIASES.has(lowerName)) {
+  if (MYOMER_BOOSTER.has(lowerName)) {
     return {
       ok: true,
       mount: {

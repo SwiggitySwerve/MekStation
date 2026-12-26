@@ -15,12 +15,9 @@ import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
 import { UnitMarketType } from '@/types/campaign/markets/marketTypes';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 
-import {
-  deliveryDateFrom,
-  roll1d6,
-  transitUnitsFor,
-} from '../acquisition/deliveryTime';
+import { deliveryDateFrom, transitUnitsFor } from '../acquisition/deliveryTime';
 import { deliveriesHeld } from '../acquisition/heldDeliveries';
+import { roll2d6 } from '../utils/campaignDice';
 
 const DAY_MS = 86_400_000;
 
@@ -37,7 +34,7 @@ export function rollUnitTransitDays(
   offerId: string,
 ): number {
   const random = createKeyedRandom(campaign, `unit-transit:${offerId}`);
-  const availability = roll1d6(random) + roll1d6(random) - 2;
+  const availability = roll2d6(random) - 2;
   const arrives = deliveryDateFrom(
     campaign.currentDate,
     transitUnitsFor(availability, random),
@@ -54,7 +51,11 @@ export function rollUnitTransitDays(
  * without the option has (MekHQ e7adc2c6f UnitMarketPane.java:558-559).
  */
 export function unitDeliveryDays(
-  { options }: Pick<ICampaign, 'options'>,
+  {
+    options,
+  }: {
+    readonly options: Pick<ICampaign['options'], 'instantUnitMarketDelivery'>;
+  },
   offer: Pick<IUnitMarketOffer, 'marketType' | 'transitDays'>,
 ): number {
   return options.instantUnitMarketDelivery === false &&
@@ -70,13 +71,16 @@ export function unitArrivalDay(today: Date, days: number): string {
 
 /**
  * The deliveries whose day has come; none while the force travels and holds
- * its deliveries.
+ * its deliveries. A campaign that owes days has only come as far as the oldest
+ * of them, whatever its clock says.
  */
 export function dueUnitDeliveries(
   campaign: ICampaignWithCommand,
 ): readonly IUnitDelivery[] {
-  if (deliveriesHeld(campaign, campaign.currentDate)) return [];
-  const today = dayOf(campaign.currentDate);
+  const [owed] = campaign.owedDayWork ?? [];
+  const reached = owed ? new Date(owed) : campaign.currentDate;
+  if (deliveriesHeld(campaign, reached)) return [];
+  const today = dayOf(reached);
   return (campaign.unitDeliveries ?? []).filter(
     ({ arrivesOn }) => arrivesOn <= today,
   );
@@ -114,4 +118,16 @@ export function campaignWithDeliveredUnit(
       (one) => one.unitId !== unitId,
     ),
   };
+}
+
+/**
+ * The campaign with every delivery due on its date taken in. The same object
+ * when none is due.
+ */
+export function campaignWithArrivals(campaign: ICampaign): ICampaign {
+  return dueUnitDeliveries(campaign).reduce<ICampaign>(
+    (current, delivery) =>
+      campaignWithDeliveredUnit(current, delivery) ?? current,
+    campaign,
+  );
 }

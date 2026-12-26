@@ -1,3 +1,9 @@
+import { resolveDesignLineage } from '@/pages-modules/compare/designCompareRoute';
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
+import { customUnitApiService } from '@/services/units/CustomUnitApiService';
+import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
+import { getUnitStore } from '@/stores/unitStoreRegistry';
+import { useTabManagerStore } from '@/stores/useTabManagerStore';
 /**
  * The original a library write records in `sourceDefinition`, through the real
  * load helper, save owner and custom-unit routes. Compare reads only this
@@ -5,15 +11,7 @@
  * copy came from, and never record the design's own library identity as its
  * original.
  */
-import { resolveDesignLineage } from '@/pages-modules/compare/designCompareRoute';
-import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
-import { customUnitApiService } from '@/services/units/CustomUnitApiService';
-import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
-import { getUnitStore } from '@/stores/unitStoreRegistry';
-import {
-  UNIT_TEMPLATES,
-  useTabManagerStore,
-} from '@/stores/useTabManagerStore';
+import { UNIT_TEMPLATES } from '@/unit-editor/unitTemplates';
 
 import { open, save as saveTab } from './unitLibraryIdentity.test-support';
 

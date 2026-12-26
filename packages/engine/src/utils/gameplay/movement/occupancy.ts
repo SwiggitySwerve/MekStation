@@ -4,6 +4,7 @@ import type {
   IHexGrid,
   IMovementCapability,
   IMovementStackingDecision,
+  IPhysicalDisplacement,
   IUnitGameState,
 } from '@/types/gameplay';
 
@@ -15,6 +16,7 @@ import {
   isGroundedDropShipOccupant,
   isMovementOccupant,
   movementStackingDecision,
+  stackingViolator,
   type IMovementStackingUnit,
 } from './stacking';
 
@@ -68,11 +70,11 @@ type StackedUnits = [IMovementStackingUnit, ...IMovementStackingUnit[]];
 
 /** The board's live footprint index, shared with forced movement and the declaration boundary.
  */
-function groundOccupantsByHex(
+export function groundOccupantsByHex(
   units: UnitCollection,
   capabilities?: CapabilityLookup,
   grid?: IHexGrid,
-) {
+): ReadonlyMap<string, Readonly<StackedUnits>> {
   const occupants = new Map<string, StackedUnits>();
   const place = (coord: IHexCoordinate, item: IMovementStackingUnit) => {
     const key = coordToKey(coord);
@@ -120,10 +122,39 @@ export function gridWithGroundedDropShips(
     : grid;
 }
 
+/** Everyone who must leave `hex` before `unitId` may end there, in order. */
+export function unitsThatMustLeave(
+  grid: Required<Pick<IHexGrid, 'stackingViolator'>>,
+  unitId: string,
+  hex: IHexCoordinate,
+): readonly string[] {
+  const leaving = new Set<string>();
+  for (;;) {
+    const violator = grid.stackingViolator(unitId, hex, leaving);
+    if (violator === undefined) return Array.from(leaving);
+    leaving.add(violator);
+  }
+}
+
+/** The units after these displacements, in order. */
+export function unitsAfterDisplacements(
+  units: Readonly<Record<string, IUnitGameState>>,
+  displacements: readonly IPhysicalDisplacement[],
+): Readonly<Record<string, IUnitGameState>> {
+  const moved = { ...units };
+  for (const { unitId, to } of displacements) {
+    const unit = moved[unitId];
+    if (unit) moved[unitId] = { ...unit, position: to };
+  }
+  return moved;
+}
+
+/** The board as pushes, falls and slides read it: who stands where right now. */
 export function gridForForcedMovement(
   grid: IHexGrid,
   units: UnitCollection,
-): IHexGrid & Required<Pick<IHexGrid, 'displacementOccupants'>> {
+): IHexGrid &
+  Required<Pick<IHexGrid, 'displacementOccupants' | 'stackingViolator'>> {
   const occupants = groundOccupantsByHex(units, undefined, grid);
   const displacementOccupants = new Map<string, readonly string[]>();
   for (const [key, group] of occupants)
@@ -131,11 +162,22 @@ export function gridForForcedMovement(
       key,
       group.map(({ unit }) => unit.id),
     );
+  const byId = new Map(Object.values(units).map((unit) => [unit.id, unit]));
   return {
     ...gridWithGroundedDropShips(grid, units),
     hexes: occupiedHexes(grid, occupants),
     movementOccupancy: undefined,
     displacementOccupants,
+    stackingViolator: (unitId, hex, gone) => {
+      const mover = byId.get(unitId);
+      const standing = occupants.get(coordToKey(hex));
+      if (!mover || !standing) return undefined;
+      return stackingViolator(
+        entry(mover),
+        standing.filter(({ unit }) => !gone.has(unit.id)),
+        depthUnderSurface(grid, hex),
+      );
+    },
   };
 }
 
@@ -160,7 +202,6 @@ export function canDeclareGroundRoute(
     movementStackingDecision(
       actor,
       occupants.get(coordToKey(hex)) ?? [],
-      state,
       grid ? depthUnderSurface(grid, hex) : 0,
     );
   if (!jumping) {
@@ -194,7 +235,7 @@ export function gridWithUnitOccupants(
   const byHex = new Map<string, IMovementStackingDecision>();
   for (const [key, group] of occupants) {
     const depth = depthUnderSurface(grid, hexes.get(key)!.coord);
-    byHex.set(key, movementStackingDecision(actor, group, rules, depth));
+    byHex.set(key, movementStackingDecision(actor, group, depth));
   }
   if (isGroundedDropShipOccupant(mover)) {
     // The ship must be able to land in every covered hex. Check the
@@ -205,8 +246,7 @@ export function gridWithUnitOccupants(
       for (const center of hexNeighbors(coord)) {
         const id = coordToKey(center);
         if (!hexes.has(id)) continue;
-        const current =
-          byHex.get(id) ?? movementStackingDecision(actor, [], rules);
+        const current = byHex.get(id) ?? movementStackingDecision(actor, []);
         byHex.set(id, {
           ...current,
           canEndGround: current.canEndGround && decision.canEndGround,

@@ -1,9 +1,13 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { CargoOrders } from '@/components/gameplay/CargoOrders';
 import {
   BareFacingDial,
   useFacingHeading,
 } from '@/components/gameplay/FacingPicker.dial';
+import { FlightOrders } from '@/components/gameplay/FlightOrders/FlightOrders';
+import { TakeOffButtons } from '@/components/gameplay/FlightOrders/RunwayOrders';
+import { useFlightDraft } from '@/components/gameplay/FlightOrders/useFlightDraft';
 import {
   MOVEMENT_TYPE_LABEL,
   backwardLabel,
@@ -12,6 +16,8 @@ import { ShakeOffSwarmOrder } from '@/components/gameplay/ShakeOffSwarmOrder';
 import { Button } from '@/components/ui/Button';
 import {
   declareMovementIntent,
+  flyIntent,
+  passActivationIntent,
   standIntent,
 } from '@/lib/multiplayer/gameIntentMap';
 import {
@@ -19,13 +25,18 @@ import {
   isJumpRefused,
   offeredMoves,
 } from '@/lib/multiplayer/hostedMovementModes';
+import { useGameplaySelector } from '@/stores/useGameplayStore';
 import {
   MovementType,
   type Facing,
   type IMovementCapability,
 } from '@/types/gameplay';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { shakeOffSwarmOffer } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { validateCommitReadiness } from '@/utils/gameplay/movement/commitValidationContext';
+import { validateProneTurn } from '@/utils/gameplay/movement/proneTurn';
+import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement/standaloneStandUp';
+import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
 import type { IActionControlContext } from './NetworkedGameSurface.actionContext';
 
@@ -51,6 +62,10 @@ export interface IMoveDraftControl {
    * server decides.
    */
   readonly capability?: IMovementCapability;
+  /** What the move costs, once it is known. */
+  readonly mpCost?: number;
+  /** The capability of every unit the seat commands. */
+  readonly capabilities?: ReadonlyMap<string, IMovementCapability>;
   /** The battle's optional rules; Sprint is offered only under its rule. */
   readonly optionalRules?: readonly string[];
   /** The known MP allowance or an impossible stand rules this draft out. */
@@ -73,15 +88,68 @@ export function PhoneLabel({
   );
 }
 
-export function MoveOrder({
-  id,
-  context,
-  draft,
-}: {
+interface IMoveOrderProps {
   readonly id: string;
   readonly context: IActionControlContext;
   readonly draft?: IMoveDraftControl;
-}): React.ReactElement {
+}
+
+/**
+ * Flight orders for an aircraft in flight or about to take off, movement
+ * buttons for the rest.
+ */
+export function MoveOrder(props: IMoveOrderProps): React.ReactElement {
+  const { id, context } = props;
+  const { session } = context;
+  const unit = session.currentState.units[id];
+  const takesOff = useFlightDraft(unit)?.takeOff !== undefined;
+  const setFlightOrders = useGameplaySelector((state) => state.setFlightOrders);
+  // This surface installs no session in the store, so the draft is dropped
+  // here when the turn or the unit changes.
+  useEffect(
+    () => () => setFlightOrders(null),
+    [session.id, session.currentState.turn, id, setFlightOrders],
+  );
+  return takesOff || isInFlight(unit) ? (
+    <FlightOrder {...props} />
+  ) : (
+    <>
+      <GroundMoveOrder {...props} />
+      <TakeOffButtons unit={unit} disabled={!context.enabled} />
+    </>
+  );
+}
+
+/** The flight panel, sending its orders to the server. */
+function FlightOrder({ id, context }: IMoveOrderProps): React.ReactElement {
+  const { session, authorPeerId, onSendIntent, enabled, describedBy } = context;
+  const grid = useMemo(
+    () => createRecoveredGridFromSession(session),
+    [session],
+  );
+  return (
+    <FlightOrders
+      session={session}
+      grid={grid}
+      unitId={id}
+      disabled={!enabled}
+      describedBy={describedBy}
+      onCommit={(orders) =>
+        onSendIntent(
+          orders
+            ? flyIntent(authorPeerId, { unitId: id, orders })
+            : passActivationIntent(authorPeerId, id),
+        )
+      }
+    />
+  );
+}
+
+function GroundMoveOrder({
+  id,
+  context,
+  draft,
+}: IMoveOrderProps): React.ReactElement {
   const {
     session,
     authorPeerId,
@@ -104,7 +172,11 @@ export function MoveOrder({
   const facing = draft?.facing ?? ownFacing,
     setFacing = draft?.onFacingChange ?? setOwnFacing;
   const capability = draft?.capability;
-  const moves = offeredMoves(capability, draft?.optionalRules);
+  const moves = offeredMoves(
+    capability,
+    draft?.optionalRules,
+    !unit.prone && hasPendingStandaloneStandUp(session, id),
+  );
   const jumpRefused = isJumpRefused(mode, capability);
   // A Jump drafted before the capability arrived would be refused: return
   // the shared draft to Walk so the forecast and the declaration agree.
@@ -122,6 +194,25 @@ export function MoveOrder({
       unit,
       movementType: MovementType.Stationary,
     }) === null;
+  // A prone turn is a run when Run is picked, else a walk. Without a known
+  // capability the server prices it.
+  const turnMode =
+    movementType === MovementType.Run ? MovementType.Run : MovementType.Walk;
+  const turn = unit.prone
+    ? validateProneTurn({
+        unit,
+        to: unit.position,
+        facing,
+        movementType: turnMode,
+        capability,
+        environmentalConditions: session.config.environmentalConditions,
+        optionalRules: session.config.optionalRules,
+      })
+    : null;
+  const turnRefusal =
+    turn && !turn.valid && turn.reason !== 'NoMovementCapability'
+      ? turn.details
+      : undefined;
   return (
     <>
       <div
@@ -153,7 +244,7 @@ export function MoveOrder({
             );
           })}
         </OrderSelect>
-        {selectedHex && (
+        {(selectedHex || unit.prone) && (
           <BareFacingDial
             selected={facing}
             onSelect={setFacing}
@@ -190,7 +281,7 @@ export function MoveOrder({
       <Button
         type="button"
         size="sm"
-        aria-label="Hold position"
+        aria-label="Hold Position"
         aria-describedby={describedBy}
         data-testid="hold-position-button"
         disabled={!enabled || !canHold}
@@ -205,7 +296,7 @@ export function MoveOrder({
           )
         }
       >
-        <PhoneLabel short="Hold" full="Hold position" />
+        <PhoneLabel short="Hold" full="Hold Position" />
       </Button>
       <ShakeOffSwarmOrder
         offer={shakeOffSwarmOffer(session, id, capability)}
@@ -222,6 +313,32 @@ export function MoveOrder({
           )
         }
       />
+      <CargoOrders
+        session={session}
+        unitId={id}
+        to={selectedHex ?? unit.position}
+        driveMp={draft?.mpCost ?? 0}
+        capabilityOf={(unitId) => draft?.capabilities?.get(unitId)}
+        commandedBy={context.commandedBy}
+        // Until the drive is priced nobody knows whether its MP are enough.
+        disabled={
+          !enabled ||
+          draft?.blocked ||
+          (selectedHex !== null && draft?.mpCost === undefined)
+        }
+        onOrder={({ kind, unitIds }) =>
+          onSendIntent(
+            declareMovementIntent(authorPeerId, {
+              unitId: id,
+              to: selectedHex ?? unit.position,
+              facing: selectedHex ? facing : unit.facing,
+              movementType,
+              ...(backward && selectedHex ? { backward } : {}),
+              cargo: { kind, unitIds: [...unitIds] },
+            }),
+          )
+        }
+      />
       {unit.prone && (
         <Button
           type="button"
@@ -233,7 +350,30 @@ export function MoveOrder({
             onSendIntent(standIntent(authorPeerId, { unitId: id }))
           }
         >
-          Stand up
+          Stand Up
+        </Button>
+      )}
+      {unit.prone && (
+        <Button
+          type="button"
+          aria-describedby={describedBy}
+          data-testid="turn-while-prone-button"
+          size="sm"
+          disabled={!enabled || turnRefusal !== undefined}
+          title={turnRefusal}
+          onClick={() =>
+            onSendIntent(
+              declareMovementIntent(authorPeerId, {
+                unitId: id,
+                to: unit.position,
+                facing,
+                movementType: turnMode,
+                stayProne: true,
+              }),
+            )
+          }
+        >
+          Turn While Prone
         </Button>
       )}
     </>

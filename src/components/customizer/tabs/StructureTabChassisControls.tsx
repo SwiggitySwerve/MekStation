@@ -4,7 +4,9 @@ import { Select } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
 import { Stepper } from '@/components/ui/Stepper';
 import { BATTLEMECH_TONNAGE } from '@/services/construction/constructionConstants';
+import { useUnitStore } from '@/stores/useUnitStore';
 import { formatTons } from '@/utils/formatting';
+import { structureSlotCount } from '@/utils/validation/mechFrameProjection';
 
 import type {
   StructureConfigurationOption,
@@ -137,6 +139,7 @@ export function SystemSelects({
   gyroType,
   internalStructureType,
   cockpitType,
+  isFrankenMek,
   handleEngineTypeChange,
   handleGyroTypeChange,
   handleStructureTypeChange,
@@ -149,6 +152,7 @@ export function SystemSelects({
   readonly gyroType: string;
   readonly internalStructureType: string;
   readonly cockpitType: string;
+  readonly isFrankenMek: boolean;
 } & ChassisSelectHandlers): React.ReactElement {
   return (
     <div className="space-y-4">
@@ -188,17 +192,21 @@ export function SystemSelects({
             options={filteredOptions.gyros}
             onChange={handleGyroTypeChange}
           />
-          <LabeledSelect
-            label="Structure"
-            meta={formatCostMeta(
-              calculations.structureWeight,
-              calculations.structureSlots,
-            )}
-            disabled={readOnly}
-            value={internalStructureType}
-            options={filteredOptions.structures}
-            onChange={handleStructureTypeChange}
-          />
+          {isFrankenMek ? (
+            <FrankenStructureRow weight={calculations.structureWeight} />
+          ) : (
+            <LabeledSelect
+              label="Structure"
+              meta={formatCostMeta(
+                calculations.structureWeight,
+                calculations.structureSlots,
+              )}
+              disabled={readOnly}
+              value={internalStructureType}
+              options={filteredOptions.structures}
+              onChange={handleStructureTypeChange}
+            />
+          )}
           <LabeledSelect
             label="Cockpit"
             meta={formatCostMeta(
@@ -212,6 +220,24 @@ export function SystemSelects({
           />
         </div>
       </section>
+    </div>
+  );
+}
+
+/** A FrankenMek has no one structure type: the row keeps the cost alone. */
+function FrankenStructureRow({
+  weight,
+}: {
+  readonly weight: number;
+}): React.ReactElement {
+  const slots = useUnitStore(structureSlotCount);
+  return (
+    <div className={STRUCTURE_ROW_GRID}>
+      <span className={STRUCTURE_ROW_LABEL}>Structure</span>
+      <p className={`${cs.text.secondary} m-0`}>Set for each location above.</p>
+      <span className={STRUCTURE_META_END}>
+        {formatCostMeta(weight, slots)}
+      </span>
     </div>
   );
 }

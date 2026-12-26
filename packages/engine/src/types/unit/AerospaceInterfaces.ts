@@ -2,8 +2,10 @@
  * Aerospace Unit Interfaces
  *
  * Defines interfaces for aerospace fighters, conventional fighters, and small craft.
- * Extended by add-aerospace-construction to include construction-time types.
+ * Includes construction-time types.
  */
+
+import type { IMountedWeaponQuirks } from '@/types/equipment/MountedEquipment';
 
 import type { AerospaceLocation } from '../construction/UnitLocation';
 import type { IAerospaceUnit, AerospaceMotionType } from './BaseUnitInterfaces';
@@ -12,9 +14,7 @@ import type { IUnitMountedEquipmentIdentity } from './MountedEquipmentInterfaces
 import { UnitType } from './BattleMechInterfaces';
 export { AerospaceArc } from './AerospaceArcTypes';
 
-// ============================================================================
 // Aerospace Sub-Type Discriminant
-// ============================================================================
 
 /**
  * Aerospace chassis sub-type used to discriminate construction rules.
@@ -26,19 +26,7 @@ export enum AerospaceSubType {
   SMALL_CRAFT = 'SmallCraft',
 }
 
-// ============================================================================
-// Aerospace Arc Enum (construction-canonical)
-// ============================================================================
-
-/**
- * Arc names used during construction and validation.
- * ASF/CF share NOSE/LEFT_WING/RIGHT_WING/AFT.
- * Small craft replaces LEFT_WING/RIGHT_WING with LEFT_SIDE/RIGHT_SIDE.
- * FUSELAGE is an internal location with no arc-slot cap.
- */
-// ============================================================================
 // Aerospace Engine Type (construction-canonical)
-// ============================================================================
 
 /**
  * Engine types legal for aerospace construction.
@@ -53,9 +41,7 @@ export enum AerospaceEngineType {
   FUEL_CELL = 'FuelCell',
 }
 
-// ============================================================================
 // Small Craft Crew Interface
-// ============================================================================
 
 /**
  * Crew and quarters breakdown for small craft construction.
@@ -72,18 +58,14 @@ export interface ISmallCraftCrew {
   readonly quartersTons: number;
 }
 
-// ============================================================================
-// Aerospace Weight Breakdown
-// ============================================================================
-
-// ============================================================================
 // Aerospace Equipment
-// ============================================================================
 
 /**
  * Aerospace-mounted equipment item
  */
 export interface IAerospaceMountedEquipment extends IUnitMountedEquipmentIdentity {
+  /** Design quirks of this weapon; see serialization/carriedWeaponQuirks. */
+  readonly weaponQuirks?: IMountedWeaponQuirks;
   /** Firing arc/location */
   readonly location: AerospaceLocation;
   /** Rear-mounted; a rear side mount fires into the aft-side arc */
@@ -92,9 +74,7 @@ export interface IAerospaceMountedEquipment extends IUnitMountedEquipmentIdentit
   readonly linkedAmmoId?: string;
 }
 
-// ============================================================================
 // Aerospace Fighter Interface
-// ============================================================================
 
 /**
  * Cockpit type for aerospace fighters
@@ -107,14 +87,9 @@ export enum AerospaceCockpitType {
 }
 
 /**
- * Interface for aerospace fighters (ASF)
+ * Fields aerospace and conventional fighters share
  */
-export interface IAerospace extends IAerospaceUnit {
-  readonly unitType: UnitType.AEROSPACE;
-
-  /** Always aerodyne for ASF */
-  readonly motionType: AerospaceMotionType.AERODYNE;
-
+interface IFighterFields {
   /** Cockpit type */
   readonly cockpitType: AerospaceCockpitType;
 
@@ -129,13 +104,23 @@ export interface IAerospace extends IAerospaceUnit {
   /** Equipment mounted by firing arc */
   readonly equipment: readonly IAerospaceMountedEquipment[];
 
-  // ===== ASF-Specific Options =====
-
   /** Has bomb bay */
   readonly hasBombBay: boolean;
 
   /** Bomb capacity: a unit file gives the number of bays; the editor labels it tons */
   readonly bombCapacity: number;
+}
+
+/**
+ * Interface for aerospace fighters (ASF)
+ */
+export interface IAerospace extends IAerospaceUnit, IFighterFields {
+  readonly unitType: UnitType.AEROSPACE;
+
+  /** Always aerodyne for ASF */
+  readonly motionType: AerospaceMotionType.AERODYNE;
+
+  // ===== ASF-Specific Options =====
 
   /** Current bomb load */
   readonly bombs: readonly string[];
@@ -147,9 +132,7 @@ export interface IAerospace extends IAerospaceUnit {
   readonly hasEjectionSeat: boolean;
 }
 
-// ============================================================================
 // Conventional Fighter Interface
-// ============================================================================
 
 /**
  * Conventional fighter engine type
@@ -167,7 +150,7 @@ export enum ConventionalFighterEngineType {
 /**
  * Interface for conventional fighters (non-fusion aerospace)
  */
-export interface IConventionalFighter extends IAerospaceUnit {
+export interface IConventionalFighter extends IAerospaceUnit, IFighterFields {
   readonly unitType: UnitType.CONVENTIONAL_FIGHTER;
 
   /** Always aerodyne */
@@ -184,31 +167,9 @@ export interface IConventionalFighter extends IAerospaceUnit {
 
   /** Support BV dispatch for large fixed-wing support craft. Use isFixedWingSupport for construction. */
   readonly isSupportVehicle?: boolean;
-
-  /** Cockpit type */
-  readonly cockpitType: AerospaceCockpitType;
-
-  /** Armor per arc */
-  readonly armorByArc: {
-    readonly nose: number;
-    readonly leftWing: number;
-    readonly rightWing: number;
-    readonly aft: number;
-  };
-
-  /** Equipment mounted by firing arc */
-  readonly equipment: readonly IAerospaceMountedEquipment[];
-
-  /** Has bomb bay */
-  readonly hasBombBay: boolean;
-
-  /** Bomb capacity: a unit file gives the number of bays; the editor labels it tons */
-  readonly bombCapacity: number;
 }
 
-// ============================================================================
 // Small Craft Interface
-// ============================================================================
 
 /**
  * Small craft-mounted equipment item
@@ -263,10 +224,6 @@ export interface ISmallCraft extends IAerospaceUnit {
    */
   readonly armorTonnage?: number;
 }
-
-// ============================================================================
-// Type Guards
-// ============================================================================
 
 /**
  * Check if unit is an aerospace fighter

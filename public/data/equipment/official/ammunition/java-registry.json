@@ -24,6 +24,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo AR10 Barracuda",
         "Java ammoType:rackSize AR10:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -49,6 +65,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo AR10 Killer Whale",
         "Java ammoType:rackSize AR10:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -74,6 +106,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo AR10 White Shark",
         "Java ammoType:rackSize AR10:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -98,6 +146,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Heavy Mass Driver",
         "Java ammoType:rackSize HMASS:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -120,6 +184,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Heavy SCC",
         "Java ammoType:rackSize SCC:7",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -143,6 +223,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Killer Whale",
         "Java ammoType:rackSize KILLER_WHALE:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -165,6 +261,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Killer Whale-T",
         "Java ammoType:rackSize KILLER_WHALE_T:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -187,6 +299,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo KrakenT",
         "Java ammoType:rackSize KRAKEN_T:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -211,6 +339,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Light Mass Driver",
         "Java ammoType:rackSize LMASS:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -233,6 +377,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Light SCC",
         "Java ammoType:rackSize SCC:2",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -257,6 +417,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Manta Ray",
         "Java ammoType:rackSize MANTA_RAY:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -281,6 +457,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Medium Mass Driver",
         "Java ammoType:rackSize MMASS:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -303,6 +495,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Medium SCC",
         "Java ammoType:rackSize SCC:5",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -325,6 +533,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Piranha",
         "Java ammoType:rackSize PIRANHA:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -347,6 +571,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Screen",
         "Java ammoType:rackSize SCREEN_LAUNCHER:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -369,6 +609,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Stingray",
         "Java ammoType:rackSize STINGRAY:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -393,6 +649,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Swordfish",
         "Java ammoType:rackSize SWORDFISH:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -416,6 +688,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo White Shark",
         "Java ammoType:rackSize WHITE_SHARK:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -445,7 +733,8 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: BACL Ammo LRM-3",
         "Java ammoType:rackSize LRM:3",
         "Java munitions: M_STANDARD"
-      ]
+      ],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "bacl-ammo-lrm-4-registry",
@@ -474,7 +763,8 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: BACL Ammo LRM-4",
         "Java ammoType:rackSize LRM:4",
         "Java munitions: M_STANDARD"
-      ]
+      ],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "bacl-ammo-lrm-5-registry",
@@ -492,7 +782,6 @@
       "compatibleWeaponIds": [
         "clbalrm5-registry",
         "isbalrm5-registry",
-        "clbalrm5-os-registry",
         "clan-lrm-5",
         "lrm-5",
         "cllrm5-os-registry",
@@ -506,7 +795,8 @@
         "Java ammoType:rackSize LRM:5",
         "Java munitions: M_STANDARD",
         "Unrepresented compatible Java weapons: ISBALRM5OS, CLLRM5 (IOS)"
-      ]
+      ],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "cl-heavy-flamer-ammo-registry",
@@ -528,28 +818,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: CL Heavy Flamer Ammo",
         "Java ammoType:rackSize HEAVY_FLAMER:2",
         "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "clapgaussrifle-ammo-registry",
-      "name": "Anti-Personnel Gauss Rifle Ammo",
-      "category": "Other",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 3,
-      "introductionYear": 3060,
-      "variant": "Standard",
-      "shotsPerTon": 40,
-      "kgPerShot": 25,
-      "compatibleWeaponIds": ["ap-gauss-rifle"],
-      "costPerTon": 1000,
-      "isExplosive": false,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: CLAPGaussRifle Ammo",
-        "Java ammoType:rackSize APGAUSS:0",
-        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -572,6 +856,15 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: CLArrowIVHomingAmmo",
         "Java ammoType:rackSize ARROW_IV:20",
         "Java munitions: M_HOMING"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
       ]
     },
     {
@@ -594,28 +887,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: CLMediumChemLaserAmmo",
         "Java ammoType:rackSize CHEMICAL_LASER:5",
         "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "clplasmacannonammo-registry",
-      "name": "Plasma Cannon Ammo",
-      "category": "Other",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 21,
-      "introductionYear": 3063,
-      "variant": "Standard",
-      "shotsPerTon": 10,
-      "kgPerShot": 100,
-      "compatibleWeaponIds": ["clan-plasma-cannon"],
-      "costPerTon": 30000,
-      "isExplosive": false,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: CLPlasmaCannonAmmo",
-        "Java ammoType:rackSize PLASMA:2",
-        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -638,6 +925,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: CLRotaryAC2 Ammo",
         "Java ammoType:rackSize AC_ROTARY:2",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -660,6 +963,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: CLRotaryAC5 Ammo",
         "Java ammoType:rackSize AC_ROTARY:5",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -688,6 +1007,22 @@
         "Java ammoType:rackSize LRM:10",
         "Java munitions: M_STANDARD",
         "Unrepresented compatible Java weapons: CLLRM10 (IOS)"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -716,6 +1051,22 @@
         "Java ammoType:rackSize LRM:10",
         "Java munitions: M_ARTEMIS_V_CAPABLE",
         "Unrepresented compatible Java weapons: CLLRM10 (IOS)"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -744,6 +1095,22 @@
         "Java ammoType:rackSize LRM:10",
         "Java munitions: M_ARTEMIS_CAPABLE",
         "Unrepresented compatible Java weapons: CLLRM10 (IOS)"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -772,6 +1139,22 @@
         "Java ammoType:rackSize LRM:15",
         "Java munitions: M_STANDARD",
         "Unrepresented compatible Java weapons: CLLRM15 (IOS)"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -800,6 +1183,22 @@
         "Java ammoType:rackSize LRM:15",
         "Java munitions: M_ARTEMIS_V_CAPABLE",
         "Unrepresented compatible Java weapons: CLLRM15 (IOS)"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -828,6 +1227,22 @@
         "Java ammoType:rackSize LRM:15",
         "Java munitions: M_ARTEMIS_CAPABLE",
         "Unrepresented compatible Java weapons: CLLRM15 (IOS)"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -856,6 +1271,22 @@
         "Java ammoType:rackSize LRM:20",
         "Java munitions: M_STANDARD",
         "Unrepresented compatible Java weapons: CLLRM20 (IOS)"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -884,6 +1315,22 @@
         "Java ammoType:rackSize LRM:20",
         "Java munitions: M_ARTEMIS_V_CAPABLE",
         "Unrepresented compatible Java weapons: CLLRM20 (IOS)"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -912,6 +1359,22 @@
         "Java ammoType:rackSize LRM:20",
         "Java munitions: M_ARTEMIS_CAPABLE",
         "Unrepresented compatible Java weapons: CLLRM20 (IOS)"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -934,8 +1397,7 @@
         "balrm5-os",
         "lrm-5-i-os-registry",
         "clbalrm5-registry",
-        "isbalrm5-registry",
-        "clbalrm5-os-registry"
+        "isbalrm5-registry"
       ],
       "costPerTon": 30000,
       "isExplosive": true,
@@ -944,137 +1406,22 @@
         "Java ammoType:rackSize LRM:5",
         "Java munitions: M_STANDARD",
         "Unrepresented compatible Java weapons: CLLRM5 (IOS), ISBALRM5OS"
-      ]
-    },
-    {
-      "id": "clan-ammo-protomech-lrm-12-registry",
-      "name": "LRM 12 Ammo",
-      "category": "LRM",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 18,
-      "introductionYear": 3050,
-      "variant": "Standard",
-      "shotsPerTon": 100,
-      "kgPerShot": 99.96,
-      "compatibleWeaponIds": ["lrm12"],
-      "costPerTon": 0,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-12",
-        "Java ammoType:rackSize LRM:12",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "clan-ammo-protomech-lrm-2-registry",
-      "name": "LRM 2 Ammo",
-      "category": "LRM",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 3,
-      "introductionYear": 3050,
-      "variant": "Standard",
-      "shotsPerTon": 100,
-      "kgPerShot": 16.66,
-      "compatibleWeaponIds": [
-        "clan-lrm-2",
-        "cllrm2os-registry",
-        "balrm2",
-        "isbalrm2-registry",
-        "balrm2os",
-        "isbalrm2os-registry"
       ],
-      "costPerTon": 0,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-2",
-        "Java ammoType:rackSize LRM:2",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "clan-ammo-protomech-lrm-3-registry",
-      "name": "LRM 3 Ammo",
-      "category": "LRM",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 4,
-      "introductionYear": 3050,
-      "variant": "Standard",
-      "shotsPerTon": 100,
-      "kgPerShot": 24.99,
-      "compatibleWeaponIds": [
-        "clan-lrm-3",
-        "cllrm3os-registry",
-        "balrm3",
-        "isbalrm3-registry",
-        "balrm3os",
-        "isbalrm3os-registry"
-      ],
-      "costPerTon": 0,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-3",
-        "Java ammoType:rackSize LRM:3",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "clan-ammo-protomech-lrm-4-registry",
-      "name": "LRM 4 Ammo",
-      "category": "LRM",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 6,
-      "introductionYear": 3050,
-      "variant": "Standard",
-      "shotsPerTon": 100,
-      "kgPerShot": 33.32,
-      "compatibleWeaponIds": [
-        "clan-lrm-4",
-        "cllrm4os-registry",
-        "balrm4",
-        "isbalrm4-registry",
-        "balrm4os",
-        "isbalrm4os-registry"
-      ],
-      "costPerTon": 0,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-4",
-        "Java ammoType:rackSize LRM:4",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "clan-ammo-protomech-lrm-6-registry",
-      "name": "LRM 6 Ammo",
-      "category": "LRM",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 9,
-      "introductionYear": 3050,
-      "variant": "Standard",
-      "shotsPerTon": 100,
-      "kgPerShot": 49.98,
-      "compatibleWeaponIds": ["lrm6"],
-      "costPerTon": 0,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-6",
-        "Java ammoType:rackSize LRM:6",
-        "Java munitions: M_STANDARD"
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -1090,43 +1437,33 @@
       "variant": "Standard",
       "shotsPerTon": 4,
       "kgPerShot": 250,
-      "compatibleWeaponIds": ["clan-mech-mortar-8-registry"],
+      "compatibleWeaponIds": [
+        "clan-mech-mortar-8-registry",
+        "clan-mech-mortar-8",
+        "mech-mortar-8"
+      ],
       "costPerTon": 28000,
       "isExplosive": true,
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SC Mortar-8",
         "Java ammoType:rackSize MEK_MORTAR:8",
-        "Java munitions: M_STANDARD",
-        "Unrepresented compatible Java weapons: IS Mech Mortar-8"
-      ]
-    },
-    {
-      "id": "clan-ammo-srm-1-registry",
-      "name": "SRM 1 Ammo",
-      "category": "SRM",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 2,
-      "introductionYear": 3050,
-      "variant": "Standard",
-      "shotsPerTon": 100,
-      "kgPerShot": 10,
-      "compatibleWeaponIds": [
-        "clsrm1os-registry",
-        "basrm1",
-        "isbasrm1-registry",
-        "basrm1os",
-        "isbasrm1os-registry"
+        "Java munitions: M_STANDARD"
       ],
-      "costPerTon": 0,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-1",
-        "Java ammoType:rackSize SRM:1",
-        "Java munitions: M_STANDARD",
-        "Unrepresented compatible Java weapons: CLSRM1"
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -1145,13 +1482,13 @@
       "compatibleWeaponIds": [
         "clan-srm-2",
         "srm-2",
-        "clsrm2-ios-registry",
+        "srm2-ios",
         "clsrm2-os-registry",
         "issrm2ios-registry",
         "issrm2os-registry",
         "clbasrm2-registry",
         "isbasrm2-registry",
-        "clbasrm2-os-registry",
+        "basrm2-os",
         "isbasrm2os-registry"
       ],
       "costPerTon": 27000,
@@ -1160,35 +1497,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-2",
         "Java ammoType:rackSize SRM:2",
         "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "clan-ammo-srm-3-registry",
-      "name": "SRM 3 Ammo",
-      "category": "SRM",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 4,
-      "introductionYear": 3050,
-      "variant": "Standard",
-      "shotsPerTon": 100,
-      "kgPerShot": 30,
-      "compatibleWeaponIds": [
-        "clsrm3os-registry",
-        "basrm3",
-        "isbasrm3-registry",
-        "clbasrm3-os-registry",
-        "isbasrm3os-registry"
       ],
-      "costPerTon": 0,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-3",
-        "Java ammoType:rackSize SRM:3",
-        "Java munitions: M_STANDARD",
-        "Unrepresented compatible Java weapons: CLSRM3"
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -1207,7 +1531,7 @@
       "compatibleWeaponIds": [
         "clan-srm-4",
         "srm-4",
-        "clsrm4-ios-registry",
+        "srm4-ios",
         "clsrm4-os-registry",
         "issrm4ios-registry",
         "issrm4os-registry",
@@ -1222,6 +1546,22 @@
         "Java ammoType:rackSize SRM:4",
         "Java munitions: M_STANDARD",
         "Unrepresented compatible Java weapons: CLBASRM4 (OS)"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -1240,7 +1580,7 @@
       "compatibleWeaponIds": [
         "clan-srm-4",
         "srm-4",
-        "clsrm4-ios-registry",
+        "srm4-ios",
         "clsrm4-os-registry",
         "issrm4ios-registry",
         "issrm4os-registry",
@@ -1255,35 +1595,22 @@
         "Java ammoType:rackSize SRM:4",
         "Java munitions: M_ARTEMIS_CAPABLE",
         "Unrepresented compatible Java weapons: CLBASRM4 (OS)"
-      ]
-    },
-    {
-      "id": "clan-ammo-srm-5-registry",
-      "name": "SRM 5 Ammo",
-      "category": "SRM",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 6,
-      "introductionYear": 3050,
-      "variant": "Standard",
-      "shotsPerTon": 100,
-      "kgPerShot": 50,
-      "compatibleWeaponIds": [
-        "clsrm5os-registry",
-        "basrm5",
-        "isbasrm5-registry",
-        "basrm5os",
-        "isbasrm5os-registry"
       ],
-      "costPerTon": 0,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-5",
-        "Java ammoType:rackSize SRM:5",
-        "Java munitions: M_STANDARD",
-        "Unrepresented compatible Java weapons: CLSRM5"
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -1302,7 +1629,7 @@
       "compatibleWeaponIds": [
         "clan-srm-6",
         "srm-6",
-        "clsrm6-ios-registry",
+        "srm6-ios",
         "clsrm6-os-registry",
         "issrm6ios-registry",
         "issrm6os-registry",
@@ -1316,6 +1643,22 @@
         "Java ammoType:rackSize SRM:6",
         "Java munitions: M_STANDARD",
         "Unrepresented compatible Java weapons: ISBASRM6, CLBASRM6 (OS)"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -1334,7 +1677,7 @@
       "compatibleWeaponIds": [
         "clan-srm-6",
         "srm-6",
-        "clsrm6-ios-registry",
+        "srm6-ios",
         "clsrm6-os-registry",
         "issrm6ios-registry",
         "issrm6os-registry",
@@ -1348,28 +1691,22 @@
         "Java ammoType:rackSize SRM:6",
         "Java munitions: M_ARTEMIS_CAPABLE",
         "Unrepresented compatible Java weapons: ISBASRM6, CLBASRM6 (OS)"
-      ]
-    },
-    {
-      "id": "clan-ammo-iatm-3-registry",
-      "name": "Standard iATM/3 Ammo",
-      "category": "Other",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 21,
-      "introductionYear": 3049,
-      "variant": "Standard",
-      "shotsPerTon": 20,
-      "kgPerShot": 50,
-      "compatibleWeaponIds": ["iatm3", "fusillade-registry"],
-      "costPerTon": 75000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo iATM-3",
-        "Java ammoType:rackSize IATM:3",
-        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -1392,29 +1729,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan LB 10-X Cluster Ammo",
         "Java ammoType:rackSize AC_LBX:10",
         "Java munitions: M_CLUSTER"
-      ]
-    },
-    {
-      "id": "clan-lb-2-x-ac-ammo-registry",
-      "name": "LB 2-X AC Ammo",
-      "category": "Autocannon",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 6,
-      "introductionYear": 2819,
-      "variant": "Standard",
-      "shotsPerTon": 45,
-      "kgPerShot": 20,
-      "compatibleWeaponIds": ["clan-lb-2-x-ac", "lb-2-x-ac"],
-      "costPerTon": 2000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan LB 2-X AC Ammo",
-        "Java ammoType:rackSize AC_LBX:2",
-        "Java munitions: M_STANDARD",
-        "Unrepresented compatible Java weapons: CLLBXAC2Prototype"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -1438,259 +1768,22 @@
         "Java ammoType:rackSize AC_LBX:20",
         "Java munitions: M_CLUSTER",
         "Unrepresented compatible Java weapons: CLLBXAC20Prototype"
-      ]
-    },
-    {
-      "id": "clan-light-machine-gun-ammo-proto-registry",
-      "name": "Light Machine Gun Ammo",
-      "category": "Machine Gun",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 1,
-      "introductionYear": 3050,
-      "variant": "Standard",
-      "shotsPerTon": 200,
-      "kgPerShot": 5,
-      "compatibleWeaponIds": [
-        "lmga",
-        "clan-light-machine-gun",
-        "islmga-registry",
-        "light-machine-gun"
       ],
-      "costPerTon": 0,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Light Machine Gun Ammo - Proto",
-        "Java ammoType:rackSize MG_LIGHT:1",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "clan-machine-gun-ammo-proto-registry",
-      "name": "Machine Gun Ammo",
-      "category": "Machine Gun",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 1,
-      "introductionYear": 3050,
-      "variant": "Standard",
-      "shotsPerTon": 200,
-      "kgPerShot": 5,
-      "compatibleWeaponIds": [
-        "clan-machine-gun",
-        "mga",
-        "machine-gun",
-        "ismga-registry"
-      ],
-      "costPerTon": 0,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Machine Gun Ammo - Proto",
-        "Java ammoType:rackSize MG:2",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "clan-protomech-ac-2-ammo-registry",
-      "name": "ProtoMech AC/2 Ammo",
-      "category": "Other",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 4,
-      "introductionYear": 3065,
-      "variant": "Standard",
-      "shotsPerTon": 40,
-      "kgPerShot": 25,
-      "compatibleWeaponIds": ["protomechac2"],
-      "costPerTon": 1200,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan ProtoMech AC/2 Ammo",
-        "Java ammoType:rackSize PAC:2",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "clan-streak-lrm-5-ammo-registry",
-      "name": "Streak LRM 5 Ammo",
-      "category": "Other",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 11,
-      "introductionYear": 3057,
-      "variant": "Standard",
-      "shotsPerTon": 24,
-      "kgPerShot": 41.65,
-      "compatibleWeaponIds": ["streaklrm5", "iosstreaklrm5", "osstreaklrm5"],
-      "costPerTon": 60000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak LRM 5 Ammo",
-        "Java ammoType:rackSize LRM_STREAK:5",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "clan-streak-srm-1-ammo-registry",
-      "name": "Streak SRM 1 Ammo",
-      "category": "SRM",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 3,
-      "introductionYear": 3055,
-      "variant": "Standard",
-      "shotsPerTon": 100,
-      "kgPerShot": 10,
-      "compatibleWeaponIds": ["streaksrm1"],
-      "costPerTon": 0,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 1 Ammo",
-        "Java ammoType:rackSize SRM_STREAK:1",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "clan-streak-srm-2-ammo-registry",
-      "name": "Streak SRM 2 Ammo",
-      "category": "SRM",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 5,
-      "introductionYear": 2814,
-      "variant": "Standard",
-      "shotsPerTon": 50,
-      "kgPerShot": 10,
-      "compatibleWeaponIds": [
-        "clan-streak-srm-2",
-        "streak-srm-2",
-        "clstreaksrm2-ios-registry",
-        "clstreaksrm2-os-registry",
-        "isstreaksrm2ios-registry",
-        "isstreaksrm2os-registry"
-      ],
-      "costPerTon": 54000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 2 Ammo",
-        "Java ammoType:rackSize SRM_STREAK:2",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "clan-streak-srm-3-ammo-registry",
-      "name": "Streak SRM 3 Ammo",
-      "category": "SRM",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 7,
-      "introductionYear": 3055,
-      "variant": "Standard",
-      "shotsPerTon": 100,
-      "kgPerShot": 30,
-      "compatibleWeaponIds": ["streaksrm3"],
-      "costPerTon": 0,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 3 Ammo",
-        "Java ammoType:rackSize SRM_STREAK:3",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "clan-streak-srm-4-ammo-registry",
-      "name": "Streak SRM 4 Ammo",
-      "category": "SRM",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 10,
-      "introductionYear": 2814,
-      "variant": "Standard",
-      "shotsPerTon": 25,
-      "kgPerShot": 40,
-      "compatibleWeaponIds": [
-        "clan-streak-srm-4",
-        "streaksrm4prototype",
-        "streak-srm-4",
-        "clstreaksrm4-ios-registry",
-        "clstreaksrm4-os-registry",
-        "isstreaksrm4ios-registry",
-        "isstreaksrm4os-registry"
-      ],
-      "costPerTon": 54000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 4 Ammo",
-        "Java ammoType:rackSize SRM_STREAK:4",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "clan-streak-srm-5-ammo-registry",
-      "name": "Streak SRM 5 Ammo",
-      "category": "SRM",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 13,
-      "introductionYear": 3055,
-      "variant": "Standard",
-      "shotsPerTon": 100,
-      "kgPerShot": 50,
-      "compatibleWeaponIds": ["streaksrm5"],
-      "costPerTon": 0,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 5 Ammo",
-        "Java ammoType:rackSize SRM_STREAK:5",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "clan-streak-srm-6-ammo-registry",
-      "name": "Streak SRM 6 Ammo",
-      "category": "SRM",
-      "techBase": "CLAN",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 15,
-      "introductionYear": 2814,
-      "variant": "Standard",
-      "shotsPerTon": 15,
-      "kgPerShot": 60,
-      "compatibleWeaponIds": [
-        "clan-streak-srm-6",
-        "streaksrm6prototype",
-        "streak-srm-6",
-        "clstreaksrm6-ios-registry",
-        "clstreaksrm6-os-registry",
-        "isstreaksrm6ios-registry",
-        "isstreaksrm6os-registry"
-      ],
-      "costPerTon": 54000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 6 Ammo",
-        "Java ammoType:rackSize SRM_STREAK:6",
-        "Java munitions: M_STANDARD"
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -1714,6 +1807,22 @@
         "Java ammoType:rackSize AC_ULTRA:10",
         "Java munitions: M_STANDARD",
         "Unrepresented compatible Java weapons: CLUltraAC10Prototype"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -1737,6 +1846,22 @@
         "Java ammoType:rackSize AC_ULTRA:2",
         "Java munitions: M_STANDARD",
         "Unrepresented compatible Java weapons: CLUltraAC2Prototype"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -1760,6 +1885,22 @@
         "Java ammoType:rackSize AC_ULTRA:20",
         "Java munitions: M_STANDARD",
         "Unrepresented compatible Java weapons: CLUltraAC20Prototype"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -1786,6 +1927,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ultra AC/5 Ammo",
         "Java ammoType:rackSize AC_ULTRA:5",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -1808,6 +1965,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Coolant Pod",
         "Java ammoType:rackSize COOLANT_POD:1",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -1830,6 +2003,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Hyper-Assault Gauss Rifle/20 Ammo",
         "Java ammoType:rackSize HAG:20",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -1852,6 +2041,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Hyper-Assault Gauss Rifle/30 Ammo",
         "Java ammoType:rackSize HAG:30",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -1874,6 +2079,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Hyper-Assault Gauss Rifle/40 Ammo",
         "Java ammoType:rackSize HAG:40",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -1896,6 +2117,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo HVAC/10",
         "Java ammoType:rackSize HYPER_VELOCITY:10",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -1918,6 +2155,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo HVAC/2",
         "Java ammoType:rackSize HYPER_VELOCITY:2",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -1940,6 +2193,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo HVAC/5",
         "Java ammoType:rackSize HYPER_VELOCITY:5",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -1962,6 +2231,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo Heavy Rifle",
         "Java ammoType:rackSize RIFLE:9",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -1992,6 +2277,22 @@
         "Java ammoType:rackSize LRM:10",
         "Java munitions: M_ARTEMIS_CAPABLE",
         "Unrepresented compatible Java weapons: CLLRM10 (IOS)"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2022,6 +2323,15 @@
         "Java ammoType:rackSize LRM:10",
         "Java munitions: M_NARC_CAPABLE",
         "Unrepresented compatible Java weapons: CLLRM10 (IOS)"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
       ]
     },
     {
@@ -2052,6 +2362,22 @@
         "Java ammoType:rackSize LRM:15",
         "Java munitions: M_ARTEMIS_CAPABLE",
         "Unrepresented compatible Java weapons: CLLRM15 (IOS)"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2082,6 +2408,22 @@
         "Java ammoType:rackSize LRM:20",
         "Java munitions: M_ARTEMIS_CAPABLE",
         "Unrepresented compatible Java weapons: CLLRM20 (IOS)"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2106,8 +2448,7 @@
         "balrm5-os",
         "cllrm5-os-registry",
         "isbalrm5-registry",
-        "clbalrm5-registry",
-        "clbalrm5-os-registry"
+        "clbalrm5-registry"
       ],
       "costPerTon": 60000,
       "isExplosive": true,
@@ -2116,6 +2457,22 @@
         "Java ammoType:rackSize LRM:5",
         "Java munitions: M_ARTEMIS_CAPABLE",
         "Unrepresented compatible Java weapons: CLLRM5 (IOS), ISBALRM5OS"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2138,6 +2495,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo Light Rifle",
         "Java ammoType:rackSize RIFLE:3",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2160,6 +2533,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-3 LRM",
         "Java ammoType:rackSize MML:3",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2182,6 +2571,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-3 SRM",
         "Java ammoType:rackSize MML:3",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2204,6 +2609,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-5 LRM",
         "Java ammoType:rackSize MML:5",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2228,6 +2649,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-5 LRM Artemis-capable",
         "Java ammoType:rackSize MML:5",
         "Java munitions: M_ARTEMIS_CAPABLE"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2250,6 +2687,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-5 SRM",
         "Java ammoType:rackSize MML:5",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2274,6 +2727,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-5 SRM Artemis-capable",
         "Java ammoType:rackSize MML:5",
         "Java munitions: M_ARTEMIS_CAPABLE"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2296,6 +2765,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-7 LRM",
         "Java ammoType:rackSize MML:7",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2320,6 +2805,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-7 LRM Artemis-capable",
         "Java ammoType:rackSize MML:7",
         "Java munitions: M_ARTEMIS_CAPABLE"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2344,6 +2845,15 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-7 LRM Narc-capable",
         "Java ammoType:rackSize MML:7",
         "Java munitions: M_NARC_CAPABLE"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
       ]
     },
     {
@@ -2366,6 +2876,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-7 SRM",
         "Java ammoType:rackSize MML:7",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2390,6 +2916,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-7 SRM Artemis-capable",
         "Java ammoType:rackSize MML:7",
         "Java munitions: M_ARTEMIS_CAPABLE"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2414,6 +2956,15 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-7 SRM Narc-capable",
         "Java ammoType:rackSize MML:7",
         "Java munitions: M_NARC_CAPABLE"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
       ]
     },
     {
@@ -2436,6 +2987,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-9 LRM",
         "Java ammoType:rackSize MML:9",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2460,6 +3027,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-9 LRM Artemis-capable",
         "Java ammoType:rackSize MML:9",
         "Java munitions: M_ARTEMIS_CAPABLE"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2482,6 +3065,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-9 SRM",
         "Java ammoType:rackSize MML:9",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2506,6 +3105,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-9 SRM Artemis-capable",
         "Java ammoType:rackSize MML:9",
         "Java munitions: M_ARTEMIS_CAPABLE"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2528,6 +3143,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo Medium Rifle",
         "Java ammoType:rackSize RIFLE:6",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2544,14 +3175,33 @@
       "variant": "Standard",
       "shotsPerTon": 24,
       "kgPerShot": 41.666666666666664,
-      "compatibleWeaponIds": ["is-mech-mortar-1-registry"],
+      "compatibleWeaponIds": [
+        "is-mech-mortar-1-registry",
+        "mech-mortar-1",
+        "clan-mech-mortar-1"
+      ],
       "costPerTon": 28000,
       "isExplosive": true,
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SC Mortar-1",
         "Java ammoType:rackSize MEK_MORTAR:1",
-        "Java munitions: M_STANDARD",
-        "Unrepresented compatible Java weapons: Clan Mech Mortar-1"
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2568,14 +3218,33 @@
       "variant": "Standard",
       "shotsPerTon": 12,
       "kgPerShot": 83.33333333333333,
-      "compatibleWeaponIds": ["is-mech-mortar-2-registry"],
+      "compatibleWeaponIds": [
+        "is-mech-mortar-2-registry",
+        "mech-mortar-2",
+        "clan-mech-mortar-2"
+      ],
       "costPerTon": 28000,
       "isExplosive": true,
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SC Mortar-2",
         "Java ammoType:rackSize MEK_MORTAR:2",
-        "Java munitions: M_STANDARD",
-        "Unrepresented compatible Java weapons: Clan Mech Mortar-2"
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2592,14 +3261,33 @@
       "variant": "Standard",
       "shotsPerTon": 4,
       "kgPerShot": 250,
-      "compatibleWeaponIds": ["clan-mech-mortar-8-registry"],
+      "compatibleWeaponIds": [
+        "clan-mech-mortar-8-registry",
+        "mech-mortar-8",
+        "clan-mech-mortar-8"
+      ],
       "costPerTon": 28000,
       "isExplosive": true,
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SC Mortar-8",
         "Java ammoType:rackSize MEK_MORTAR:8",
-        "Java munitions: M_STANDARD",
-        "Unrepresented compatible Java weapons: IS Mech Mortar-8"
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2622,12 +3310,12 @@
         "clan-srm-2",
         "issrm2ios-registry",
         "issrm2os-registry",
-        "clsrm2-ios-registry",
+        "srm2-ios",
         "clsrm2-os-registry",
         "isbasrm2-registry",
         "clbasrm2-registry",
         "isbasrm2os-registry",
-        "clbasrm2-os-registry"
+        "basrm2-os"
       ],
       "costPerTon": 54000,
       "isExplosive": true,
@@ -2635,6 +3323,15 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-2 Narc-capable",
         "Java ammoType:rackSize SRM:2",
         "Java munitions: M_NARC_CAPABLE"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
       ]
     },
     {
@@ -2657,7 +3354,7 @@
         "clan-srm-4",
         "issrm4ios-registry",
         "issrm4os-registry",
-        "clsrm4-ios-registry",
+        "srm4-ios",
         "clsrm4-os-registry",
         "isbasrm4-registry",
         "clbasrm4-registry",
@@ -2670,6 +3367,22 @@
         "Java ammoType:rackSize SRM:4",
         "Java munitions: M_ARTEMIS_CAPABLE",
         "Unrepresented compatible Java weapons: CLBASRM4 (OS)"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2692,7 +3405,7 @@
         "clan-srm-4",
         "issrm4ios-registry",
         "issrm4os-registry",
-        "clsrm4-ios-registry",
+        "srm4-ios",
         "clsrm4-os-registry",
         "isbasrm4-registry",
         "clbasrm4-registry",
@@ -2705,6 +3418,15 @@
         "Java ammoType:rackSize SRM:4",
         "Java munitions: M_NARC_CAPABLE",
         "Unrepresented compatible Java weapons: CLBASRM4 (OS)"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
       ]
     },
     {
@@ -2727,7 +3449,7 @@
         "clan-srm-6",
         "issrm6ios-registry",
         "issrm6os-registry",
-        "clsrm6-ios-registry",
+        "srm6-ios",
         "clsrm6-os-registry",
         "clbasrm6-registry",
         "isbasrm6os-registry"
@@ -2739,6 +3461,22 @@
         "Java ammoType:rackSize SRM:6",
         "Java munitions: M_ARTEMIS_CAPABLE",
         "Unrepresented compatible Java weapons: ISBASRM6, CLBASRM6 (OS)"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2761,7 +3499,7 @@
         "clan-srm-6",
         "issrm6ios-registry",
         "issrm6os-registry",
-        "clsrm6-ios-registry",
+        "srm6-ios",
         "clsrm6-os-registry",
         "clbasrm6-registry",
         "isbasrm6os-registry"
@@ -2773,6 +3511,15 @@
         "Java ammoType:rackSize SRM:6",
         "Java munitions: M_NARC_CAPABLE",
         "Unrepresented compatible Java weapons: ISBASRM6, CLBASRM6 (OS)"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
       ]
     },
     {
@@ -2799,6 +3546,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo Thunderbolt-10",
         "Java ammoType:rackSize TBOLT_10:1",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2825,6 +3588,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo Thunderbolt-15",
         "Java ammoType:rackSize TBOLT_15:1",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2851,6 +3630,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo Thunderbolt-20",
         "Java ammoType:rackSize TBOLT_20:1",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2877,6 +3672,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo Thunderbolt-5",
         "Java ammoType:rackSize TBOLT_5:1",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2899,6 +3710,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Heavy Flamer Ammo",
         "Java ammoType:rackSize HEAVY_FLAMER:2",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2922,6 +3749,16 @@
         "Java ammoType:rackSize AC_LBX:2",
         "Java munitions: M_STANDARD",
         "Unrepresented compatible Java weapons: CLLBXAC2Prototype"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Conventional Fighter"
       ]
     },
     {
@@ -2945,6 +3782,22 @@
         "Java ammoType:rackSize AC_LBX:2",
         "Java munitions: M_CLUSTER",
         "Unrepresented compatible Java weapons: CLLBXAC2Prototype"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -2968,6 +3821,15 @@
         "Java ammoType:rackSize AC_LBX:5",
         "Java munitions: M_STANDARD",
         "Unrepresented compatible Java weapons: CLLBXAC5Prototype"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
       ]
     },
     {
@@ -2991,6 +3853,22 @@
         "Java ammoType:rackSize AC_LBX:5",
         "Java munitions: M_CLUSTER",
         "Unrepresented compatible Java weapons: CLLBXAC5Prototype"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3011,8 +3889,8 @@
       "compatibleWeaponIds": [
         "streak-srm-2",
         "clan-streak-srm-2",
-        "clstreaksrm2-ios-registry",
-        "clstreaksrm2-os-registry",
+        "streaksrm2-ios",
+        "streaksrm2-os",
         "isstreaksrm2ios-registry",
         "isstreaksrm2os-registry"
       ],
@@ -3022,6 +3900,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Streak SRM 2 Ammo",
         "Java ammoType:rackSize SRM_STREAK:2",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3043,8 +3937,8 @@
         "streaksrm4prototype",
         "isstreaksrm4ios-registry",
         "isstreaksrm4os-registry",
-        "clstreaksrm4-ios-registry",
-        "clstreaksrm4-os-registry"
+        "streaksrm4-ios",
+        "streaksrm4-os"
       ],
       "costPerTon": 54000,
       "isExplosive": true,
@@ -3052,6 +3946,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Streak SRM 4 Ammo",
         "Java ammoType:rackSize SRM_STREAK:4",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3073,8 +3983,8 @@
         "streaksrm6prototype",
         "isstreaksrm6ios-registry",
         "isstreaksrm6os-registry",
-        "clstreaksrm6-ios-registry",
-        "clstreaksrm6-os-registry"
+        "streaksrm6-ios",
+        "streaksrm6-os"
       ],
       "costPerTon": 54000,
       "isExplosive": true,
@@ -3082,6 +3992,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Streak SRM 6 Ammo",
         "Java ammoType:rackSize SRM_STREAK:6",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3104,6 +4030,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Vehicle Flamer Ammo",
         "Java ammoType:rackSize VEHICLE_FLAMER:2",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3127,6 +4069,22 @@
         "Java ammoType:rackSize APDS:2",
         "Java munitions: M_STANDARD",
         "Unrepresented compatible Java weapons: ISAPDS"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3151,6 +4109,15 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: ISArrowIVClusterAmmo",
         "Java ammoType:rackSize ARROW_IV:20",
         "Java munitions: M_CLUSTER"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle"
       ]
     },
     {
@@ -3175,6 +4142,16 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: ISArrowIVHomingAmmo",
         "Java ammoType:rackSize ARROW_IV:20",
         "Java munitions: M_HOMING"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Small Craft"
       ]
     },
     {
@@ -3197,7 +4174,8 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: ISBATubeArtilleryAmmo",
         "Java ammoType:rackSize BA_TUBE:3",
         "Java munitions: M_STANDARD"
-      ]
+      ],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "isc3sensors-registry",
@@ -3219,6 +4197,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: ISC3Sensors",
         "Java ammoType:rackSize C3_REMOTE_SENSOR:1",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3241,6 +4235,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: ISCruiseMissile120Ammo",
         "Java ammoType:rackSize CRUISE_MISSILE:120",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3263,6 +4273,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: ISCruiseMissile50Ammo",
         "Java ammoType:rackSize CRUISE_MISSILE:50",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3285,6 +4311,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: ISCruiseMissile70Ammo",
         "Java ammoType:rackSize CRUISE_MISSILE:70",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3309,6 +4351,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: ISEnhancedLRM20 Ammo Artemis-capable",
         "Java ammoType:rackSize NLRM:20",
         "Java munitions: M_ARTEMIS_CAPABLE"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3331,6 +4389,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: ISMagshotGR Ammo",
         "Java ammoType:rackSize MAGSHOT:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3353,6 +4427,23 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Taser Ammo",
         "Java ammoType:rackSize TASER:1",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "Battle Armor",
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3375,6 +4466,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/enums/BombType.java: AlamoMissile Ammo",
         "Java ammoType:rackSize ALAMO:1",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3399,6 +4506,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo AR10 Barracuda-T",
         "Java ammoType:rackSize AR10:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3423,6 +4546,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo AR10 Killer Whale-T",
         "Java ammoType:rackSize AR10:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3447,6 +4586,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo AR10 Peacemaker",
         "Java ammoType:rackSize AR10:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3471,6 +4626,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo AR10 Santa Anna",
         "Java ammoType:rackSize AR10:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3495,6 +4666,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo AR10 White Shark-T",
         "Java ammoType:rackSize AR10:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3517,74 +4704,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Alamo",
         "Java ammoType:rackSize ALAMO:1",
         "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "ammo-barracuda-registry",
-      "name": "Barracuda Ammo",
-      "category": "Other",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 30,
-      "criticalSlots": 1,
-      "battleValue": 65,
-      "introductionYear": 2195,
-      "reintroductionYear": 3051,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["capital-missile-launcher-barracuda-registry"],
-      "costPerTon": 8000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Barracuda",
-        "Java ammoType:rackSize BARRACUDA:0",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "ammo-barracuda-t-registry",
-      "name": "Barracuda (Tele-Operated) Ammo",
-      "category": "Other",
-      "techBase": "INNER_SPHERE",
-      "rulesLevel": "STANDARD",
-      "weight": 30,
-      "criticalSlots": 1,
-      "battleValue": 65,
-      "introductionYear": 3053,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["tele-operated-missile-barracuda-t-registry"],
-      "costPerTon": 8000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Barracuda-T",
-        "Java ammoType:rackSize BARRACUDA_T:0",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "ammo-heavy-n-gauss-registry",
-      "name": "Heavy N-Gauss Ammo",
-      "category": "Other",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 0.5,
-      "criticalSlots": 1,
-      "battleValue": 756,
-      "introductionYear": 2435,
-      "reintroductionYear": 3052,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["naval-gauss-heavy-registry"],
-      "costPerTon": 90000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Heavy N-Gauss",
-        "Java ammoType:rackSize HEAVY_NGAUSS:0",
-        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3607,190 +4742,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Kraken",
         "Java ammoType:rackSize KRAKENM:0",
         "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "ammo-light-n-gauss-registry",
-      "name": "Light N-Gauss Ammo",
-      "category": "Other",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 0.2,
-      "criticalSlots": 1,
-      "battleValue": 378,
-      "introductionYear": 2435,
-      "reintroductionYear": 3052,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["naval-gauss-light-registry"],
-      "costPerTon": 45000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Light N-Gauss",
-        "Java ammoType:rackSize LIGHT_NGAUSS:0",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "ammo-medium-n-gauss-registry",
-      "name": "Medium N-Gauss Ammo",
-      "category": "Other",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 0.4,
-      "criticalSlots": 1,
-      "battleValue": 630,
-      "introductionYear": 2435,
-      "reintroductionYear": 3052,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["naval-gauss-medium-registry"],
-      "costPerTon": 75000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Medium N-Gauss",
-        "Java ammoType:rackSize MED_NGAUSS:0",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "ammo-nac-10-registry",
-      "name": "NAC/10 Ammo",
-      "category": "Other",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 0.2,
-      "criticalSlots": 1,
-      "battleValue": 237,
-      "introductionYear": 2095,
-      "reintroductionYear": 3051,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["naval-autocannon-nac-10-registry"],
-      "costPerTon": 30000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/10",
-        "Java ammoType:rackSize NAC:10",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "ammo-nac-20-registry",
-      "name": "NAC/20 Ammo",
-      "category": "Other",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 0.4,
-      "criticalSlots": 1,
-      "battleValue": 474,
-      "introductionYear": 2095,
-      "reintroductionYear": 3051,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["naval-autocannon-nac-20-registry"],
-      "costPerTon": 60000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/20",
-        "Java ammoType:rackSize NAC:20",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "ammo-nac-25-registry",
-      "name": "NAC/25 Ammo",
-      "category": "Other",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 0.6,
-      "criticalSlots": 1,
-      "battleValue": 593,
-      "introductionYear": 2095,
-      "reintroductionYear": 3051,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["naval-autocannon-nac-25-registry"],
-      "costPerTon": 75000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/25",
-        "Java ammoType:rackSize NAC:25",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "ammo-nac-30-registry",
-      "name": "NAC/30 Ammo",
-      "category": "Other",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 0.8,
-      "criticalSlots": 1,
-      "battleValue": 711,
-      "introductionYear": 2095,
-      "reintroductionYear": 3051,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["naval-autocannon-nac-30-registry"],
-      "costPerTon": 90000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/30",
-        "Java ammoType:rackSize NAC:30",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "ammo-nac-35-registry",
-      "name": "NAC/35 Ammo",
-      "category": "Other",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 1,
-      "criticalSlots": 1,
-      "battleValue": 620,
-      "introductionYear": 2095,
-      "reintroductionYear": 3051,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["naval-autocannon-nac-35-registry"],
-      "costPerTon": 105000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/35",
-        "Java ammoType:rackSize NAC:35",
-        "Java munitions: M_STANDARD"
-      ]
-    },
-    {
-      "id": "ammo-nac-40-registry",
-      "name": "NAC/40 Ammo",
-      "category": "Other",
-      "techBase": "BOTH",
-      "rulesLevel": "STANDARD",
-      "weight": 1.2,
-      "criticalSlots": 1,
-      "battleValue": 708,
-      "introductionYear": 2095,
-      "reintroductionYear": 3051,
-      "variant": "Standard",
-      "shotsPerTon": 1,
-      "kgPerShot": 1000,
-      "compatibleWeaponIds": ["naval-autocannon-nac-40-registry"],
-      "costPerTon": 120000,
-      "isExplosive": true,
-      "special": [
-        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/40",
-        "Java ammoType:rackSize NAC:40",
-        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3813,6 +4780,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Peacemaker",
         "Java ammoType:rackSize KILLER_WHALE:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3835,6 +4818,22 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Santa Anna",
         "Java ammoType:rackSize WHITE_SHARK:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     },
     {
@@ -3857,6 +4856,183 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo White Shark-T",
         "Java ammoType:rackSize WHITE_SHARK_T:0",
         "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
+    },
+    {
+      "id": "is-ammo-sc-mortar-4-registry",
+      "name": "Shaped Charge Mortar 4 Ammo",
+      "category": "Artillery",
+      "techBase": "BOTH",
+      "rulesLevel": "STANDARD",
+      "weight": 1,
+      "criticalSlots": 1,
+      "battleValue": 3.6,
+      "introductionYear": 2521,
+      "reintroductionYear": 3043,
+      "variant": "Standard",
+      "shotsPerTon": 6,
+      "kgPerShot": 166.66666666666666,
+      "compatibleWeaponIds": ["mech-mortar-4", "clan-mech-mortar-4"],
+      "costPerTon": 28000,
+      "isExplosive": true,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SC Mortar-4",
+        "Java ammoType:rackSize MEK_MORTAR:4",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
+    },
+    {
+      "id": "clan-ammo-sc-mortar-1-registry",
+      "name": "Shaped Charge Mortar 1 Ammo",
+      "category": "Artillery",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "weight": 1,
+      "criticalSlots": 1,
+      "battleValue": 1.2,
+      "introductionYear": 2830,
+      "variant": "Standard",
+      "shotsPerTon": 24,
+      "kgPerShot": 41.666666666666664,
+      "compatibleWeaponIds": [
+        "clan-mech-mortar-1",
+        "mech-mortar-1",
+        "is-mech-mortar-1-registry"
+      ],
+      "costPerTon": 28000,
+      "isExplosive": true,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SC Mortar-1",
+        "Java ammoType:rackSize MEK_MORTAR:1",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
+    },
+    {
+      "id": "clan-ammo-sc-mortar-2-registry",
+      "name": "Shaped Charge Mortar 2 Ammo",
+      "category": "Artillery",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "weight": 1,
+      "criticalSlots": 1,
+      "battleValue": 2.4,
+      "introductionYear": 2830,
+      "variant": "Standard",
+      "shotsPerTon": 12,
+      "kgPerShot": 83.33333333333333,
+      "compatibleWeaponIds": [
+        "clan-mech-mortar-2",
+        "mech-mortar-2",
+        "is-mech-mortar-2-registry"
+      ],
+      "costPerTon": 28000,
+      "isExplosive": true,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SC Mortar-2",
+        "Java ammoType:rackSize MEK_MORTAR:2",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
+    },
+    {
+      "id": "clan-ammo-sc-mortar-4-registry",
+      "name": "Shaped Charge Mortar 4 Ammo",
+      "category": "Artillery",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "weight": 1,
+      "criticalSlots": 1,
+      "battleValue": 3.6,
+      "introductionYear": 2830,
+      "variant": "Standard",
+      "shotsPerTon": 6,
+      "kgPerShot": 166.66666666666666,
+      "compatibleWeaponIds": ["clan-mech-mortar-4", "mech-mortar-4"],
+      "costPerTon": 28000,
+      "isExplosive": true,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SC Mortar-4",
+        "Java ammoType:rackSize MEK_MORTAR:4",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     }
   ]

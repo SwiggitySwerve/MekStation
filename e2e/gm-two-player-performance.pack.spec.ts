@@ -77,6 +77,7 @@ import {
   createGmTwoPlayerCampaignFixture,
   vaultMintResponse,
 } from './fixtures/gmTwoPlayerCampaign';
+import { installPendingFrameCounter } from './helpers/pendingFrames';
 
 type Fixture = Awaited<ReturnType<typeof createGmTwoPlayerCampaignFixture>>;
 type Client = Fixture['clients'][number];
@@ -268,16 +269,9 @@ test('E2E-71/72/73 controlled loopback latency, catch-up and memory stay inside 
       // composition is not a measured statistic - only its DEPTH is - so
       // the mix belongs to the measured set, not here.
       //
-      // STILL ONE AT A TIME, and this is a PRODUCT FINDING rather than a
-      // harness preference. Two host intents in flight on one campaign
-      // connection race in `CampaignMatchHost.applyHostIntent`: both read
-      // the same next sequence, the second commit throws
-      // `CampaignEventSequenceCollisionError`, and
-      // `bindCampaignSyncConnection` answers by closing the GM's socket
-      // with `dispatch-failed`. MEASURED here at 50 unwaited intents: the
-      // authority dropped the host connection at sequence 222. A GM who
-      // double-clicks fast enough reaches the same state, so the tail
-      // builder waits for each commit rather than papering over it.
+      // One at a time, so a refused or lost command fails here by its own
+      // id. Host commands in flight together are covered by
+      // campaignHostSerialization.test.ts.
       for (let batch = 0; batch < 50; batch += 1, ordinal += 1) {
         const before = await readHighestSequence(gm.page);
         const intentId = await issueCommand(
@@ -415,6 +409,7 @@ async function installObserver(
     address,
     { timeout: 120_000 },
   );
+  await page.evaluate(installPendingFrameCounter);
   await page.evaluate(observerScript, address);
 }
 
@@ -431,6 +426,7 @@ async function armObserver(
   target: BrowserContext,
   address: SessionAddress,
 ): Promise<void> {
+  await target.addInitScript(installPendingFrameCounter);
   await target.addInitScript(
     ({ input, source }) => {
       const attach = new Function(`return (${source})`)() as (
@@ -509,17 +505,6 @@ function observerScript(input: SessionAddress): void {
         : 1;
       state.maxFrameBytes = Math.max(state.maxFrameBytes, bytes);
       state.maxFrameEvents = Math.max(state.maxFrameEvents, eventCount);
-      // APPLICATION-LEVEL depth: delivered, not yet painted.
-      state.pendingEnvelopes += 1;
-      state.pendingBytes += bytes;
-      state.peakPendingEnvelopes = Math.max(
-        state.peakPendingEnvelopes,
-        state.pendingEnvelopes,
-      );
-      state.peakPendingBytes = Math.max(
-        state.peakPendingBytes,
-        state.pendingBytes,
-      );
       const sequence =
         typeof record.event?.sequence === 'number' ? record.event.sequence : -1;
       // A resync baseline is stamped sequence -1 but leaves the client
@@ -543,11 +528,10 @@ function observerScript(input: SessionAddress): void {
       if (sequence >= 0) {
         state.appliedSequence = Math.max(state.appliedSequence, sequence);
       }
-      const drainedEnvelopes = state.pendingEnvelopes;
-      const drainedBytes = state.pendingBytes;
-      requestAnimationFrame(() => {
-        state.pendingEnvelopes -= drainedEnvelopes;
-        state.pendingBytes -= drainedBytes;
+      // APPLICATION-LEVEL depth: delivered, not yet painted.
+      const count = window.__E2E_COUNT_PENDING_FRAME__;
+      if (!count) throw new Error('pending frame counter not installed');
+      count(state, bytes, () => {
         if (sequence < 0 || serverTs === '') return;
         state.highestSequence = Math.max(state.highestSequence, sequence);
         frames.push({ sequence, serverTs, renderedAtMs: performance.now() });
@@ -1030,8 +1014,9 @@ async function joinGuestByRoomCode(
     page.waitForURL(/\/gameplay\/campaigns\/[^/]+$/, { timeout: 60_000 }),
     page.getByTestId('join-coop-submit-btn').click(),
   ]);
-  await expect(page.getByTestId('guest-mirror-sync-status')).toContainText(
-    'synced',
+  await expect(page.getByTestId('campaign-sync-state')).toHaveAttribute(
+    'data-sync-state',
+    'live',
     { timeout: 120_000 },
   );
 }

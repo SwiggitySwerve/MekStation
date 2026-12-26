@@ -8,7 +8,13 @@ import type { JsonObject, JsonValue } from '../json';
 
 import { Float } from '../json';
 import { validate } from '../schema';
-import { main, validateCatalog } from '../validate-catalog';
+import {
+  main,
+  SHAPES,
+  UNITS_DIR as UNITS,
+  unitFiles,
+  validateCatalog,
+} from '../validate-catalog';
 import { withFiles } from './helpers';
 
 const FIXTURES = path.join(__dirname, '../../__tests__/fixtures/unit-index');
@@ -275,12 +281,25 @@ describe('Catalog check', () => {
     return main(['--shape', 'unit', '--units-dir', units, '--report', report]);
   }
 
-  it('passes every committed equipment and unit file', () => {
-    const { files, items, failures, units } = validateCatalog();
-    expect(failures).toBe(0);
-    expect(units).toBeGreaterThan(9000);
-    expect(files).toBeGreaterThan(units);
-    expect(items).toBeGreaterThan(files);
+  // The Static check "Validate full corpus" runs the command over every unit
+  // file; a second sweep here took most of this file's time.
+  it('passes the committed equipment files and one family of units', () => {
+    const equipment = validateCatalog(
+      SHAPES.filter((shape) => shape !== 'unit'),
+    );
+    expect(equipment).toMatchObject({ failures: 0, units: 0 });
+    expect(equipment.items).toBeGreaterThan(equipment.files);
+    const family = validateCatalog(['unit'], path.join(UNITS, 'protomechs'));
+    expect(family.failures).toBe(0);
+    expect(family.units).toBeGreaterThan(50);
+  });
+
+  it('checks every committed unit file when no folder is named', () => {
+    const names = unitFiles(UNITS);
+    expect(names.length).toBeGreaterThan(9000);
+    expect(names.some((name) => path.basename(name) === 'index.json')).toBe(
+      false,
+    );
   });
 
   it('checks a scratch folder and skips its index', () => {

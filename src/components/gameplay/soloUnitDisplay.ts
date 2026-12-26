@@ -13,7 +13,7 @@ export const panelClass =
   'border-border-theme bg-surface-base rounded-xl border p-4 shadow-sm';
 export const cellClass = 'px-3 py-2';
 
-type SoloUnitIdentity = Pick<IGameUnit, 'id' | 'name' | 'unitRef'> &
+export type SoloUnitIdentity = Pick<IGameUnit, 'id' | 'name' | 'unitRef'> &
   Partial<Pick<IGameUnit, 'tonnage' | 'customUnitDefinition'>>;
 
 export interface ISoloUnitPresentation {
@@ -54,26 +54,15 @@ export function soloUnitPresentation(
 }
 
 /** @param playerTonnage the player's own adapted mass, keyed by their unit ids only. */
-function soloUnitPresentations(
-  { units }: Pick<IGameSession, 'units'>,
-  playerTonnage: ReadonlyMap<string, number> = new Map(),
-): Record<string, ISoloUnitPresentation> {
-  return Object.fromEntries(
-    units.map((unit) => [
-      unit.id,
-      soloUnitPresentation(unit, playerTonnage.get(unit.id)),
-    ]),
-  );
-}
-
 export function unitNames(
   session: Pick<IGameSession, 'units'>,
   playerTonnage?: ReadonlyMap<string, number>,
 ): Record<string, string> {
   return Object.fromEntries(
-    Object.entries(soloUnitPresentations(session, playerTonnage)).map(
-      ([unitId, presentation]) => [unitId, presentation.name],
-    ),
+    session.units.map((unit) => [
+      unit.id,
+      soloUnitPresentation(unit, playerTonnage?.get(unit.id)).name,
+    ]),
   );
 }
 

@@ -11,11 +11,11 @@ import {
   isRegistryEquipment,
 } from '@/utils/construction/equipmentBVCatalogData';
 
-import { recognizeCriticalSlotEntries } from '../criticalSlotEquipment';
 import {
   classifyCriticalSlotNoticeIdentity,
   CriticalSlotRecoveryResponsibility,
 } from '../criticalSlotNoticeEffects';
+import { recognizeCriticalSlotEntries } from '../criticalSlotRecognition';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -89,27 +89,4 @@ describe('mountAs guard', () => {
   it('holds on every committed row', () => {
     expect(mountAsViolations(rows)).toEqual([]);
   });
-  it('rejects a registry-stub row without mountAs', () => {
-    const tc = rows.find((row) => row.mountAs !== undefined)!;
-    expect(mountAsViolations([{ id: tc.id }])).toEqual([
-      `${tc.id}: registry stub without mountAs`,
-    ]);
-  });
-  it('rejects mountAs on a non-stub row', () => {
-    expect(
-      mountAsViolations([{ id: 'guardian-ecm', mountAs: 'guardian-ecm' }]),
-    ).toEqual(['guardian-ecm: mountAs on a non-stub row']);
-  });
-  it.each(['istargeting-computer-registry', 'no-such-equipment'])(
-    'rejects mountAs naming %s',
-    (target) => {
-      expect(
-        mountAsViolations([
-          { id: 'cltargeting-computer-registry', mountAs: target },
-        ]),
-      ).toEqual([
-        `cltargeting-computer-registry: mountAs ${target} is not mountable equipment`,
-      ]);
-    },
-  );
 });

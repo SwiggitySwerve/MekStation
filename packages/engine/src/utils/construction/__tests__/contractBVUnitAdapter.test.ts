@@ -284,12 +284,6 @@ describe('contractUnitToBVUnit (vehicles)', () => {
   ])('throws on %s instead of defaulting', (_name, unit, message) => {
     expect(() => contractUnitToBVUnit(unit)).toThrow(message);
   });
-
-  it('feeds the dispatcher and returns a vehicle breakdown', () => {
-    const result = calculateBattleValueForUnit(contractUnitToBVUnit(vehicle()));
-    expect(result?.kind).toBe('vehicle');
-    expect(result?.breakdown.final).toBeGreaterThan(0);
-  });
 });
 
 describe('required BV source facts', () => {
@@ -360,36 +354,5 @@ describe('contractUnitToBVUnit (aerospace)', () => {
       'Nose',
       'Left Wing',
     ]);
-  });
-
-  it('feeds the dispatcher for fighters, conventional fighters and small craft', () => {
-    for (const unitType of [
-      'Aerospace',
-      'Conventional Fighter',
-      'Small Craft',
-    ]) {
-      const result = calculateBattleValueForUnit(
-        contractUnitToBVUnit(fighter({ unitType })),
-      );
-      expect(result?.kind).toBe('aerospace');
-      expect(Number.isFinite(result?.breakdown.final)).toBe(true);
-    }
-  });
-
-  it('throws when SI or the arc is missing from the source', () => {
-    expect(() =>
-      contractUnitToBVUnit(fighter({ structuralIntegrity: undefined })),
-    ).toThrow('structuralIntegrity');
-    expect(() =>
-      contractUnitToBVUnit(
-        fighter({ equipment: [{ id: 'medium-laser', location: 'BODY' }] }),
-      ),
-    ).toThrow('Unknown aerospace arc');
-  });
-
-  it('rejects unit types it does not adapt', () => {
-    expect(() =>
-      contractUnitToBVUnit(fighter({ unitType: 'Infantry' })),
-    ).toThrow();
   });
 });

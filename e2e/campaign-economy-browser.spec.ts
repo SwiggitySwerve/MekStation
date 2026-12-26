@@ -13,7 +13,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { saveCampaignInContext } from './fixtures/campaign';
-import { withBrowserDiagnostics } from './helpers';
+import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
 
 interface SeededCampaign {
   campaignId: string;
@@ -41,6 +41,7 @@ async function waitForCampaignStoresReady(page: Page): Promise<void> {
         win.__ZUSTAND_STORES__?.campaignRoster,
       );
     },
+    undefined,
     { timeout: 15_000 },
   );
 }
@@ -200,26 +201,6 @@ async function seedPostBattleCampaign(page: Page): Promise<SeededCampaign> {
         status: 'queued',
       },
     ];
-    const repairBay = [
-      {
-        ticketId: 'ticket-armor-ct',
-        unitId: 'unit-atlas',
-        kind: 'armor',
-        location: 'CT',
-        expectedHours: 6,
-        partsReady: true,
-        status: 'queued',
-      },
-      {
-        ticketId: 'ticket-structure-lt',
-        unitId: 'unit-atlas',
-        kind: 'structure',
-        location: 'LT',
-        expectedHours: 12,
-        partsReady: true,
-        status: 'queued',
-      },
-    ];
     // Feed recorded battle facts through the production day/salvage pipeline.
     // Never pre-enroll the enemy or construct a recovery payload in this spec.
     stores.campaignRoster.getState().initRoster(campaignId);
@@ -279,9 +260,9 @@ async function seedPostBattleCampaign(page: Page): Promise<SeededCampaign> {
           side: 'opponent',
           destroyed: false,
           finalStatus: 'crippled',
-          armorRemaining: { CT: 3, LT: 0 },
-          internalsRemaining: { CT: 7, LT: 0 },
-          destroyedLocations: ['LT'],
+          armorRemaining: { center_torso: 3, left_torso: 0 },
+          internalsRemaining: { center_torso: 7, left_torso: 0 },
+          destroyedLocations: ['left_torso'],
           destroyedComponents: ['Medium Laser'],
           heatEnd: 8,
           ammoRemaining: { ac20: 2 },
@@ -303,22 +284,6 @@ async function seedPostBattleCampaign(page: Page): Promise<SeededCampaign> {
       throw new Error(
         'Production salvage pipeline did not preserve recovery facts',
       );
-    const activityLog = [
-      {
-        id: 'activity-battle-economy-1',
-        timestamp: currentDate,
-        campaignDay: 1,
-        category: 'battle',
-        message: 'Victory at E2E Ridge produced salvage and repair work.',
-      },
-      {
-        id: 'activity-finances-economy-1',
-        timestamp: currentDate,
-        campaignDay: 1,
-        category: 'finances',
-        message: 'Contract advance recorded before post-battle processing.',
-      },
-    ];
 
     stores.campaignRoster.setState?.({
       campaignId,
@@ -370,43 +335,10 @@ async function seedPostBattleCampaign(page: Page): Promise<SeededCampaign> {
     campaignState.updateCampaign({
       currentDate: new Date(currentDate),
       finances: baseCampaign.finances,
-      activeContract: {
-        id: 'contract-economy-1',
-        name: 'E2E Garrison Contract',
-        employerFactionId: 'lyran-commonwealth',
-        deadlineDay: 18,
-        objectivesCompleted: 1,
-        objectivesTotal: 3,
-      },
       repairQueue: repairTickets,
-      repairBay: { tickets: repairTickets },
       salvageAllocations: produced.salvageAllocations,
       salvageReports: produced.salvageReports,
-      campaignInventory: {
-        campaignId,
-        generatedAt: currentDate,
-        repairBay,
-        salvageBay: [
-          {
-            partId: salvageCandidate.unitId,
-            sourceUnitId: salvageCandidate.unitId,
-            designation: salvageCandidate.designation,
-            recoveredValue: salvageCandidate.recoveredValue,
-            disposition: salvageCandidate.disposition,
-            status: 'accepted',
-          },
-        ],
-        medicalBay: [],
-        summary: {
-          repairTicketCount: 2,
-          totalRepairHours: 18,
-          salvageValueTotal: salvageCandidate.recoveredValue,
-          pilotsInMedical: 0,
-        },
-      },
     });
-
-    campaignStore.setState?.({ activityLog });
 
     return { campaignId, currentDate };
   });
@@ -442,7 +374,10 @@ test.describe('Campaign economy browser proof', () => {
         await expect(
           page.getByTestId('repair-ticket-ticket-armor-ct'),
         ).toContainText('6h');
-        await page.getByTestId('repair-ticket-down-ticket-armor-ct').click();
+        await page
+          .locator('[data-testid^="repair-location-down-"]')
+          .first()
+          .click();
         const repairPriorities = await page.evaluate(() => {
           type StoreApi = { getState: () => Record<string, any> };
           type ExposedStore = StoreApi | (() => StoreApi);
@@ -506,6 +441,15 @@ test.describe('Campaign economy browser proof', () => {
           acceptedSalvageValue: 2_406_500,
           salvageStatuses: [['enemy-atlas', 'accepted']],
         });
+        // The accepted wreck brings repair orders for its own damage.
+        const ordersWithWreck = salvageSnapshot.repairPriorities;
+        expect(ordersWithWreck.slice(0, 2)).toEqual(repairPriorities);
+        expect(ordersWithWreck.slice(2).map(([ticketId]) => ticketId)).toEqual(
+          expect.arrayContaining([
+            'ticket-match-economy-1-enemy-atlas-armor-center_torso',
+            'ticket-match-economy-1-enemy-atlas-structure-left_torso',
+          ]),
+        );
         await expect
           .poll(() =>
             page.evaluate(() => {
@@ -558,6 +502,8 @@ test.describe('Campaign economy browser proof', () => {
         await expect(page.getByTestId('finances-balance')).toContainText(
           '2,500,000 C-bills',
         );
+        await page.getByTestId('loan-input-principal').fill('1000000');
+        await page.getByTestId('loan-without-limits').check();
         await page.getByTestId('loan-submit').click();
         await expect(page.getByTestId('finances-balance')).toContainText(
           '3,500,000 C-bills',
@@ -595,9 +541,6 @@ test.describe('Campaign economy browser proof', () => {
         await page.getByTestId('advance-day-btn').click();
         await expect(
           page.getByTestId('day-advance-current-date'),
-        ).not.toHaveAttribute('datetime', '3025-01-01');
-        await expect(
-          page.getByTestId('day-advance-current-date'),
         ).toHaveAttribute('datetime', '3025-01-02');
         const advancedSnapshot = await readCampaignEconomySnapshot(page);
         expect(advancedSnapshot.currentDate).toBe('3025-01-02');
@@ -614,7 +557,7 @@ test.describe('Campaign economy browser proof', () => {
           balance: advancedSnapshot.balance,
           currentDate: '3025-01-02',
           loanCount: 1,
-          repairPriorities,
+          repairPriorities: ordersWithWreck,
           salvageStatuses: [['enemy-atlas', 'accepted']],
         });
       }),

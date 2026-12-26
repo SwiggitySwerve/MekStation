@@ -1,6 +1,6 @@
 /**
- * TacticalActionDock — the primary command surface inside the
- * `bottom-dock` ShellSlot.
+ * TacticalActionDock — the primary command surface at the
+ * bottom of the battle screen.
  *
  * Replaces ActionBar's flat action list with a category-grouped view
  * over the unified command registry. Same `onAction(actionId, payload?)`
@@ -49,7 +49,12 @@ import {
   MovementIntentComposer,
   type IMovementComposerContext,
 } from '../MovementIntentComposer';
-import { stealthArmorOrderFor, weaponJamOrdersFor } from '../unitSystemOrders';
+import {
+  chargeOrdersFor,
+  detonationAmountFor,
+  stealthArmorOrderFor,
+  weaponJamOrdersFor,
+} from '../unitSystemOrders';
 import { isSpotTargetRefused } from './commands/utilityCommands';
 import { CommandDeck } from './TacticalActionDock.deck';
 import {
@@ -117,6 +122,11 @@ export interface TacticalActionDockProps {
    */
   readonly attackComposer?: IAttackComposerContext;
   /**
+   * The orders of an aircraft in flight. It stands where the movement composer
+   * stands, which is inactive for such a unit.
+   */
+  readonly flightOrders?: React.ReactNode;
+  /**
    * A surface-level availability override (umbrella 19.2). When it refuses,
    * EVERY command is refused with its reason instead of being asked whether
    * it is individually available.
@@ -141,9 +151,7 @@ export interface TacticalActionDockProps {
 /**
  * The tactical action dock — primary command surface.
  *
- * Renders inside the `bottom-dock` ShellSlot of GameplayLayout.
- * Replaces the old ActionBar content; the slot wrapper itself is
- * unchanged, so the e2e gate test continues to pass.
+ * Renders at the bottom of GameplayLayout.
  */
 export function TacticalActionDock({
   ctx,
@@ -157,6 +165,7 @@ export function TacticalActionDock({
   gmIntervention,
   intentComposer,
   attackComposer,
+  flightOrders,
   commandGate,
   className = '',
 }: TacticalActionDockProps): React.ReactElement {
@@ -188,10 +197,14 @@ export function TacticalActionDock({
   // registry must know so movement builders drop the posture/traversal verbs
   // (the composer palette is their only home — re-audit VD-01/UXF-01/IS-02).
   const composerActive = Boolean(intentComposer?.active);
+  const takesFlightOrders = Boolean(flightOrders);
   // Single Attack Authority (D9): when the attack composer is active the
   // registry must know so weapon builders drop fire/clear and route the
   // declare command into composer state.
-  const onBoardShooter = useBattleSurface()?.shooting;
+  const surface = useBattleSurface();
+  const onBoardShooter = surface?.shooting;
+  // On a small screen the game master's tools stand alone.
+  const gmOnly = surface?.gmTools === true;
   const attackComposerIsActive = Boolean(attackComposer?.active);
   const canClearTurretJam = useGameplaySelector(
     ({ session }) =>
@@ -204,6 +217,9 @@ export function TacticalActionDock({
   const cannotEject =
     ctx.activeUnitId !== null &&
     !hasEjectionSystem(session?.currentState.units[ctx.activeUnitId]);
+  const attacksWhileClearing =
+    ctx.activeUnitId !== null &&
+    session?.currentState.units[ctx.activeUnitId]?.coreJamClearing;
   const weaponJams = useMemo(
     () => weaponJamOrdersFor(session, ctx.activeUnitId),
     [session, ctx.activeUnitId],
@@ -216,10 +232,20 @@ export function TacticalActionDock({
     () => (session ? availableUnitOrders(session, ctx.activeUnitId) : []),
     [session, ctx.activeUnitId],
   );
+  const charges = useMemo(
+    () => chargeOrdersFor(session, ctx.activeUnitId),
+    [session, ctx.activeUnitId],
+  );
+  const detonation = useMemo(
+    () => detonationAmountFor(session, ctx.activeUnitId),
+    [session, ctx.activeUnitId],
+  );
   const effectiveCtx = useMemo<ITacticalCommandContext>(() => {
     const base: ITacticalCommandContext = {
       ...ctx,
       ...(composerActive ? { movementComposerActive: true } : {}),
+      // A drafted take-off leaves no ground order either.
+      ...(takesFlightOrders ? { activeUnitInFlight: true } : {}),
       ...(attackComposerIsActive ? { attackComposerActive: true } : {}),
       ...(canClearTurretJam ? { activeUnitCanClearTurretJam: true } : {}),
       ...(weaponJams.length > 0 ? { activeUnitWeaponJams: weaponJams } : {}),
@@ -228,6 +254,9 @@ export function TacticalActionDock({
         : {}),
       ...(gear.length > 0 ? { activeUnitEquipmentOrders: gear } : {}),
       ...(unitOrders.length > 0 ? { activeUnitOrders: unitOrders } : {}),
+      ...(charges.length > 0 ? { activeUnitCharges: charges } : {}),
+      ...(detonation ? { activeUnitDetonation: detonation } : {}),
+      ...(attacksWhileClearing ? { activeUnitAttacksWhileClearing: true } : {}),
       ...(cannotEject ? { activeUnitCannotEject: true } : {}),
     };
     if (
@@ -260,12 +289,16 @@ export function TacticalActionDock({
   }, [
     ctx,
     composerActive,
+    takesFlightOrders,
     attackComposerIsActive,
     canClearTurretJam,
     weaponJams,
     stealthArmorOrder,
     gear,
     unitOrders,
+    charges,
+    detonation,
+    attacksWhileClearing,
     previewInputs?.movementInfo,
     previewInputs?.combatInfo,
     previewInputs?.combatInfoByTargetId,
@@ -274,10 +307,11 @@ export function TacticalActionDock({
   ]);
   const commands = useCommandRegistry(effectiveCtx, shellMode);
   const visibleCommands = useMemo(() => {
+    if (gmOnly) return commands.filter(({ category }) => category === 'gm');
     if (!suppressCommandIds?.length) return commands;
     const suppressed = new Set(suppressCommandIds);
     return commands.filter((command) => !suppressed.has(command.id));
-  }, [commands, suppressCommandIds]);
+  }, [commands, gmOnly, suppressCommandIds]);
   const plan = planDockCommands(visibleCommands, effectiveCtx, commandGate, {
     hidePhaseAdvance,
   });
@@ -285,7 +319,7 @@ export function TacticalActionDock({
     plan.orders.length + plan.locked.length + plan.risky.length > 0;
   const instruction =
     plan.gateRefusal ??
-    (composerActive
+    (composerActive || flightOrders || gmOnly
       ? undefined
       : (infoText ??
         describeDockInstruction({
@@ -338,9 +372,7 @@ export function TacticalActionDock({
     if (approval && approval.status !== 'approved') {
       setGmPreviewState({
         ...gmPreviewState,
-        approvalIssue:
-          approval.reason ??
-          `GM intervention approval returned ${approval.status}.`,
+        approvalIssue: approval.reason ?? 'This correction cannot be approved.',
       });
       return;
     }
@@ -353,19 +385,13 @@ export function TacticalActionDock({
     setGmPreviewState(null);
   }, [cancelPendingGmPreview]);
 
-  const takeManualControl = useCallback(() => {
-    if (!gmPreviewState) return;
-    gmIntervention?.manualTakeover?.(gmPreviewState.preview);
-    pendingGmPreviewCancel.current = null;
-    setGmPreviewState(null);
-  }, [gmIntervention, gmPreviewState]);
-
-  const anyComposer = composerActive || attackComposerIsActive;
+  const anyComposer =
+    composerActive || attackComposerIsActive || Boolean(flightOrders);
   return (
     <div
       className={`${DOCK_SURFACE} flex flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-1.5 ${
         anyComposer
-          ? 'max-h-60 overflow-y-auto lg:max-h-none lg:overflow-visible'
+          ? `${shellMode === 'gm' ? 'max-h-68' : 'max-h-60'} overflow-y-auto lg:max-h-none lg:overflow-visible`
           : ''
       } ${className}`}
       role="toolbar"
@@ -379,6 +405,7 @@ export function TacticalActionDock({
         // keeps facing/phase/utility (and the Evade posture) as orders.
         <MovementIntentComposer context={intentComposer} />
       )}
+      {flightOrders}
       {attackComposer?.active && !onBoardShooter && (
         // Single Attack Authority (D9): the composer is the sole weapon-
         // attack declaration surface during the weapon-attack phase.
@@ -410,7 +437,13 @@ export function TacticalActionDock({
           No commands available in this phase.
         </span>
       )}
-      <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2">
+      {/* On a small screen the game master's tools stand above the composer,
+          which fills the scrolling dock on its own. */}
+      <div
+        className={`ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2 ${
+          shellMode === 'gm' ? 'max-lg:order-first max-lg:w-full' : ''
+        }`}
+      >
         <BattleOutlet into="actions">
           <CommandDeck
             plan={plan}
@@ -424,9 +457,6 @@ export function TacticalActionDock({
             previewState={gmPreviewState}
             onApprove={gmIntervention?.approve ? approveGmPreview : undefined}
             onCancel={cancelGmPreview}
-            onManualTakeover={
-              gmIntervention?.manualTakeover ? takeManualControl : undefined
-            }
           >
             {gmPreviewState.request && session && (
               <GmValueEntry
@@ -454,7 +484,11 @@ export function TacticalActionDock({
         )}
         {trailingActions && (
           <div
-            className="border-tactical-border flex items-center gap-1.5 border-l pl-3"
+            // Dissolved for the game master on a small screen, so that the way
+            // back can stand first in the row above.
+            className={`border-tactical-border flex items-center gap-1.5 border-l pl-3 ${
+              shellMode === 'gm' ? 'max-lg:contents' : ''
+            }`}
             data-testid="tactical-action-dock-trailing"
           >
             {trailingActions}

@@ -11,27 +11,30 @@
  *     for every eligible unit when the scenario rule is on.
  *   - `applyWithdrawalEdgeExits` — emits `UnitRetreated` for any
  *     withdrawing OR retreating unit that has reached its target edge.
- *     This generalizes the previously bot-only edge check (design D6).
+ *     This generalizes the previously bot-only edge check.
  *   - `declarePlayerWithdrawal` — the player-facing withdrawal action.
  *
  * Each function is pure with respect to the session: it returns the
  * next `IGameSession`. They reuse the existing `appendEvent` +
- * `RetreatAI.hasReachedEdge` machinery — no parallel retreat code path
- * (design D6).
+ * `hasReachedEdge` machinery — no parallel retreat code path.
  */
 
+import type { GameSide, IGameSession, IUnitGameState } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
-import { hasReachedEdge, resolveEdge } from '@/simulation/ai/RetreatAI';
-import { type IGameSession } from '@/types/gameplay';
+import { resolveEdge } from '@/simulation/ai/RetreatAI';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
+import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import {
   createForcedWithdrawalTriggeredEvent,
-  createUnitRetreatedEvent,
   createWithdrawalDeclaredEvent,
 } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSession';
+import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
+import { appendUnitRetreat } from '@/utils/gameplay/unitRetreat';
 
+import { missionExitEdge } from '../objectives/battleMission';
 import {
   collectForcedWithdrawals,
   forcedWithdrawalApplies,
@@ -128,6 +131,19 @@ export function applyForcedWithdrawalCheck<Log extends ICombatLog>(
 }
 
 /**
+ * Whether the unit is in a state to walk off the board (Entity.java:11536-11543).
+ * MegaMek also asks for walking MP, which the state of a unit does not hold.
+ */
+function canLeaveByEdge(unit: IUnitGameState): boolean {
+  return (
+    getUnitOperability(unit).canAct &&
+    !unit.prone &&
+    !unit.isStuck &&
+    swarmHostId(unit) === undefined
+  );
+}
+
+/**
  * Emit `UnitRetreated` for any unit that is withdrawing or retreating
  * and has reached its locked target edge. Generalizes the bot-only
  * edge check: a unit flagged by `isWithdrawing` (player declaration or
@@ -138,16 +154,19 @@ export function applyForcedWithdrawalCheck<Log extends ICombatLog>(
  * (`hasRetreated`) is skipped, and `applyUnitRetreated` short-circuits
  * on re-entry. A destroyed unit never retreats: if `UnitDestroyed`
  * fired first, `destroyed` is true and this function skips it (the
- * first-event-wins discriminator, design D7).
+ * first-event-wins discriminator).
  */
 export function applyWithdrawalEdgeExits<Log extends ICombatLog>(
   session: Log,
+  unitIds: readonly string[] = Object.keys(session.currentState.units),
 ): Log {
   let updated = session;
-  for (const unitId of Object.keys(updated.currentState.units)) {
+  for (const unitId of unitIds) {
     const unit = updated.currentState.units[unitId];
     if (!unit) continue;
-    if (!getUnitOperability(unit).onField) continue;
+    if (!canLeaveByEdge(unit)) continue;
+    // An aircraft leaves by its flight (gameSessionControlRolls.ts).
+    if (isInFlight(unit)) continue;
     if (!unit.isWithdrawing && !unit.isRetreating) continue;
     if (!unit.retreatTargetEdge) continue;
     if (
@@ -159,24 +178,73 @@ export function applyWithdrawalEdgeExits<Log extends ICombatLog>(
     ) {
       continue;
     }
-    const { turn, phase } = updated.currentState;
-    updated = appendEvent(
+    updated = appendUnitRetreat(updated, unitId, unit.retreatTargetEdge);
+  }
+  return updated;
+}
+
+/** Takes every unit a conceding side has left off the field, by its nearest edge. */
+export function withdrawSide<Log extends ICombatLog>(
+  session: Log,
+  side: GameSide,
+): Log {
+  let updated = session;
+  for (const [unitId, unit] of Object.entries(session.currentState.units)) {
+    if (unit.side !== side || !getUnitOperability(unit).onField) continue;
+    updated = appendUnitRetreat(
       updated,
-      createUnitRetreatedEvent(
-        updated.id,
-        updated.events.length,
-        turn,
-        phase,
-        unitId,
-        unit.retreatTargetEdge,
-      ),
+      unitId,
+      nearestEdge(updated, unit) ?? 'south',
     );
   }
   return updated;
 }
 
+function nearestEdge(session: ICombatLog, unit: IUnitGameState) {
+  return resolveEdge(
+    { retreatEdge: 'nearest' },
+    unit.position,
+    session.config.mapRadius,
+  );
+}
+
 /**
- * Per `add-combat-morale-and-withdrawal`: run the in-battle morale pass
+ * A unit that a mission sends over an edge leaves when its move ends there.
+ * One that is withdrawing goes by its own edge instead.
+ */
+export function applyMissionExits<Log extends ICombatLog>(session: Log): Log {
+  let updated = session;
+  for (const unitId of session.currentState.mission?.exit?.unitIds ?? []) {
+    const unit = updated.currentState.units[unitId];
+    const edge = missionExitEdge(updated.currentState, unitId);
+    if (
+      !unit ||
+      !edge ||
+      !canLeaveByEdge(unit) ||
+      unit.isWithdrawing ||
+      unit.isRetreating ||
+      !hasReachedEdge(unit.position, edge, updated.config.mapRadius)
+    )
+      continue;
+    const { turn, phase } = updated.currentState;
+    updated = appendEvent(
+      updated,
+      createWithdrawalDeclaredEvent(
+        updated.id,
+        updated.events.length,
+        turn,
+        phase,
+        unitId,
+        edge,
+        'player',
+      ),
+    );
+  }
+  return applyWithdrawalEdgeExits(updated);
+}
+
+/**
+ * Run the in-battle morale pass
  * and the withdrawal-processing chain at the end of a phase. Order
  * matters:
  *
@@ -191,7 +259,7 @@ export function applyWithdrawalEdgeExits<Log extends ICombatLog>(
  *
  * The forced-withdrawal edge resolver heads each unit toward its
  * nearest map edge via the existing `RetreatAI.resolveEdge` 'nearest'
- * logic — the same edge resolution the bot uses (design D6).
+ * logic — the same edge resolution the bot uses.
  */
 export function runMoraleAndWithdrawalPass<Log extends ICombatLog>(
   session: Log,
@@ -200,10 +268,8 @@ export function runMoraleAndWithdrawalPass<Log extends ICombatLog>(
   next = applyForcedWithdrawalCheck(next, (unitId) => {
     const unit = next.currentState.units[unitId];
     if (!unit) return null;
-    return resolveEdge(
-      { retreatEdge: 'nearest' } as Parameters<typeof resolveEdge>[0],
-      unit.position,
-      next.config.mapRadius,
+    return (
+      missionExitEdge(next.currentState, unitId) ?? nearestEdge(next, unit)
     );
   });
   next = applyWithdrawalEdgeExits(next);

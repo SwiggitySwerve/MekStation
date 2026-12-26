@@ -81,13 +81,6 @@ describe('pinned MML vehicle armor limits (62bf193 UnitUtil.java:769-795,900-916
     }
   });
 
-  it('keeps the positional facade without its invented cap', () => {
-    expect(
-      getMaxVehicleArmorForLocation(50, VehicleLocation.TURRET, true, false),
-    ).toBeNull();
-    expect(getMaxVehicleArmor(50, false, false)).toBe(215);
-  });
-
   it.each([
     [50, {}, 215],
     [90, {}, 355],
@@ -182,17 +175,6 @@ describe('pinned MML vehicle armor limits (62bf193 UnitUtil.java:769-795,900-916
       maxTotalArmor: 355,
       wastedPoints: 125,
     });
-  });
-
-  it('allows the pinned automatic allocation on BAR and six-side vehicles', () => {
-    expect(
-      getVehicleArmorEditorLayout({ ...combat, usesBarArmor: true })
-        .canAutoAllocate,
-    ).toBe(true);
-    expect(
-      getVehicleArmorEditorLayout({ ...combat, isSuperheavy: true })
-        .canAutoAllocate,
-    ).toBe(true);
   });
 
   it('omits Body from combat and every support armor layout, as pinned MML', () => {

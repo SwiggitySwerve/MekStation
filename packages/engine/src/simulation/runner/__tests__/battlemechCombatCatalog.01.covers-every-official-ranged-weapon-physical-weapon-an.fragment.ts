@@ -5,6 +5,7 @@ import {
   javaAdditionRunnerDamage,
 } from '@/__tests__/helpers/equipmentJavaAdditions.test-helpers';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
+import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { isTagDesignatorWeapon } from '@/utils/gameplay/designatorMarkers';
 
 import type {
@@ -169,7 +170,11 @@ it('resolves every official ranged weapon through engine lookup without static f
       continue;
     }
 
-    const expectedDamage = resolveCatalogDamage(item.damage, item.id);
+    // The catalog lists cruise missiles and the squad's tube with damage 0;
+    // the shell knows its own (`artillery/artilleryWeapons.ts`).
+    const expectedDamage =
+      resolveCatalogDamage(item.damage, item.id) ||
+      (artilleryWeapon(item.id, item.name)?.damage ?? 0);
     const expectedAmmoPerTon =
       typeof item.ammoPerTon === 'number' ? item.ammoPerTon : -1;
 
@@ -319,11 +324,13 @@ it('does not let AI unit conversion hide missing hydration with fallback weapons
     'Laser Anti-Missile System',
     'Laser Anti-Missile System (Clan)',
   ]);
-  // Nor does it fire TAG, which only marks a target.
+  // TAG only marks a target, and artillery fires at a hex (`artilleryOrders`).
   expect(toCatalogAIUnitState(unit, hydrated).weapons).toEqual(
     hydrated.filter(
       (weapon) =>
-        !antiMissile.includes(weapon) && !isTagDesignatorWeapon(weapon),
+        !antiMissile.includes(weapon) &&
+        !isTagDesignatorWeapon(weapon) &&
+        !artilleryWeapon(weapon.id, weapon.name),
     ),
   );
   expect(() => toCatalogAIUnitState(unit, [])).toThrow(
@@ -358,7 +365,10 @@ it('resolves every official non-duplicate ammo row through the equipment BV cata
   for (const ammo of ammoItems) {
     const resolution = resolveAmmoBV(ammo.id);
     if (weaponCatalogIds.has(ammo.id)) {
-      expect(ammoCompatibilityGapClass(ammo)).toBe('duplicate-runtime-id');
+      // A bin that shares a launcher's id names its launchers or is a listed gap.
+      expect(['duplicate-runtime-id', null]).toContain(
+        ammoCompatibilityGapClass(ammo),
+      );
       continue;
     }
 

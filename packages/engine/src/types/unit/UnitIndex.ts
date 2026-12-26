@@ -4,9 +4,9 @@
  * Domain types for unit search, browsing, and filtering.
  */
 
-import type { Era } from '@/types/enums/Era';
 import type { TechBase } from '@/types/enums/TechBase';
 import type { WeightClass } from '@/types/enums/WeightClass';
+import type { Era } from '@/types/temporal/Era';
 import type { UnitType } from '@/types/unit/BattleMechInterfaces';
 import type { UnitTechLabel } from '@/utils/unit/unitTechLabel';
 
@@ -81,9 +81,9 @@ export function parseUnitReference(
   if (!id) throw new Error('Unit reference requires an id');
   return { id, family: prefix };
 }
-/** True for a reference that names a combat vehicle. */
-export function isVehicleReference(reference: string | undefined): boolean {
-  return reference?.startsWith('vehicles:') ?? false;
+/** True for a BattleMech's reference, which names no other family. */
+export function isBattleMechReference(reference = ''): boolean {
+  return !reference.includes(':') || reference.startsWith('battlemechs:');
 }
 export function matchesUnitFamily(
   unit: { readonly family?: UnitFamily },
@@ -108,6 +108,8 @@ export interface IUnitIndexEntry {
   readonly name: string;
   readonly chassis: string;
   readonly variant: string;
+  /** The Clan's own name for the chassis: Timber Wolf for the Mad Cat. */
+  readonly clanName?: string;
   readonly tonnage: number;
   readonly techBase: TechBase;
   /** Present when the design mixes both technologies. */

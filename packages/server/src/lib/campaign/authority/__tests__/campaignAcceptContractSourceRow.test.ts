@@ -11,29 +11,7 @@
  * `campaigns` row was never touched, so that unreachable state was exactly
  * what a committed acceptance produced.
  *
- * Predicted red before the product edit:
- *  - (a) the row's `missions` stays empty, its market keeps the offer, and
- *        its `version` does not move;
- *  - (c) an unreadable stored payload throws `SyntaxError` out of the
- *        prepared transaction instead of refusing `source-record-absent`;
- *  - (d) a SECOND actor accepting the same offer commits again, because the
- *        market it reads still holds it (carry-forward R5);
- *  - (f) a record whose authority parses as a REPLICA commits, because the
- *        row write did not honor the D2 source-mutation gate every other
- *        writer of the `campaigns` table runs (review RE-1);
- *  - (g) an offer that is an object but not a contract throws
- *        `EventJournalCanonicalizationError: JCS cannot represent undefined`
- *        out of the prepared transaction, untyped (review RE-2);
- *  - (h) a contract-SHAPED offer whose `paymentTerms` is `{}` COMMITS, and
- *        is copied into the source record verbatim (review RE-2).
- * (b) passes before and after — it is the atomicity pin that the new write
- * must not break.
- *
- * The red was captured in two runs, not one over this file as it stands:
- * rows (a)-(e) against the base product file at b46433b1f (`red.log`), and
- * rows (f)/(g)/(h) against the post-split product file
- * (`red-review-edits.log`). Each row's red is real; no single run covers
- * all of them, because the later rows did not exist at the earlier base.
+ * Row (b) is the atomicity check.
  *
  * Real SQLite on a temp file, with a cold reopen, because the property under
  * test is transactional and durable: an in-memory journal has no transaction
@@ -56,6 +34,8 @@ import type {
 import type { IContract, IMission } from '@/types/campaign/Mission';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import { signedContract } from '@/lib/campaign/contracts/contractArrival';
+import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
 import { readCampaignJournalEvents } from '@/lib/campaign/sync/campaignJournalReads';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -65,6 +45,7 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
+import { LIFECYCLE_RULES_READER_MAX } from '@/types/campaign/ContractLifecycleRules';
 import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { Money } from '@/types/campaign/Money';
@@ -192,7 +173,9 @@ describe('accepted contract materializes into the source record', () => {
         name: 'Grey Death Legion',
         factionId: 'mercenary',
         currentDate: '3025-01-03',
-        finances: { balance: 1_000_000 },
+        finances: { balance: 1_000_000, transactions: [] },
+        options: {},
+        currentSystemId: 'galatea',
         ...body,
       },
       savedAt: NOW,
@@ -277,7 +260,7 @@ describe('accepted contract materializes into the source record', () => {
           ...JSON.parse(JSON.stringify(stored)),
           status: 'Active',
           // It runs to its end date and pays monthly.
-          lifecycleRulesVersion: 2,
+          lifecycleRulesVersion: 3,
           lifecycle: {
             termDays: 90,
             results: [],
@@ -319,6 +302,33 @@ describe('accepted contract materializes into the source record', () => {
     expect(
       bodyOf(cold).contractMarket?.offers.map((one) => one.id),
     ).toStrictEqual([remaining.id]);
+  });
+
+  it('(a3) starts the contract on the day the company can be there, as the browser does', async () => {
+    const stored = {
+      ...offer(STORED_ID),
+      startDate: NOW,
+      endDate: '3025-04-03T00:00:00.000Z',
+    };
+    seedSourceRecord({
+      missions: [],
+      currentSystemId: 'terra',
+      contractMarket: { offers: [stored], declinedOfferIds: [] },
+    });
+    const seeded = JSON.parse(readRow(getSQLiteService().getDatabase()).payload)
+      .body as SerializedCampaign['body'];
+
+    const result = await run(acceptContract(STORED_ID), 'cmd-accept');
+    expect(result.kind).toBe('committed');
+
+    const [, signed] = bodyOf(readRow(getSQLiteService().getDatabase()))
+      .missions![0];
+    const { startDate, endDate } = signedContract(
+      deserializeCampaignBody(seeded),
+      stored,
+    );
+    expect(startDate! > NOW).toBe(true);
+    expect(signed).toMatchObject({ startDate, endDate });
   });
 
   it.each([
@@ -531,7 +541,7 @@ describe('accepted contract materializes into the source record', () => {
         offers: [
           {
             ...offer(STORED_ID),
-            lifecycleRulesVersion: 3,
+            lifecycleRulesVersion: LIFECYCLE_RULES_READER_MAX + 1,
             lifecycle: {
               termDays: 90,
               results: [],

@@ -6,9 +6,12 @@
  * Java references are to MegaMek at the pinned 48fcb2f64.
  */
 
+import type { IUnitGameState } from '../../../types/gameplay';
+
 import { RangeBracket } from '../../../types/gameplay/HexGridInterfaces';
 import { TerrainType } from '../../../types/gameplay/TerrainTypeDefinitions';
 import { type D6Roller } from '../diceTypes';
+import { airTooThin } from '../thinAir';
 import { InfantryDamageClass } from './weaponDamageClass';
 
 /** One hit on a platoon, before terrain and armor. */
@@ -118,6 +121,7 @@ export function platoonDamagePoints(input: IPlatoonDamageInput): number {
 const SHELTER: ReadonlySet<string> = new Set<string>([
   TerrainType.LightWoods,
   TerrainType.HeavyWoods,
+  TerrainType.Jungle,
   TerrainType.Rough,
   TerrainType.Rubble,
   TerrainType.Swamp,
@@ -127,7 +131,7 @@ const SHELTER: ReadonlySet<string> = new Set<string>([
 /**
  * Whether a platoon in this hex counts as in the open (ServerHelper.java:
  * 97-122). Urban guerrillas are also sheltered on pavement and road. MegaMek
- * also excepts jungle, fuel tank and fortified hexes and fully dug-in
+ * also excepts fuel tank and fortified hexes and fully dug-in
  * platoons, none of which a battle here can represent.
  */
 export function isPlatoonInOpen({
@@ -146,23 +150,45 @@ export function isPlatoonInOpen({
   );
 }
 
+/** The air a platoon stands in when it is hit. */
+export interface IPlatoonAir {
+  readonly unit: Pick<IUnitGameState, 'airConditions'>;
+  /** A gas attack: poisonous or caustic air adds nothing to it. */
+  readonly gas?: boolean;
+  readonly d6Roller: D6Roller;
+}
+
+/**
+ * Air too thin to breathe doubles a hit, and so does poisonous air; caustic air
+ * adds a die (TWDamageManager.java:2453-2475, 2537-2551).
+ */
+function withAir(damage: number, { unit, gas, d6Roller }: IPlatoonAir): number {
+  const thin = airTooThin(unit) ? damage * 2 : damage;
+  const kind = gas ? undefined : unit.airConditions?.taintKind;
+  if (kind === 'poison') return thin * 2;
+  return kind === 'caustic' ? thin + d6Roller() : thin;
+}
+
 /**
  * Troopers killed by damage points: doubled for area effect, doubled again in
- * the open, then divided by the platoon's damage divisor and rounded up
- * (TWDamageManager.java:2511-2561). The result is not capped at the number of
- * troopers left.
+ * the open and by the air, then divided by the platoon's damage divisor and
+ * rounded up (TWDamageManager.java:2511-2561). The result is not capped at the
+ * number of troopers left.
  */
 export function platoonCasualties({
   points,
   inOpen,
   damageDivisor,
   areaEffect,
+  air,
 }: {
   readonly points: number;
   readonly inOpen: boolean;
   readonly damageDivisor: number;
   readonly areaEffect: boolean;
+  readonly air: IPlatoonAir;
 }): number {
+  if (points <= 0) return 0;
   const doubled = points * (areaEffect ? 2 : 1) * (inOpen ? 2 : 1);
-  return Math.ceil(doubled / damageDivisor);
+  return Math.ceil(withAir(doubled, air) / damageDivisor);
 }

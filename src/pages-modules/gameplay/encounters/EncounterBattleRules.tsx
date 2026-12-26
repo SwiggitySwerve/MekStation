@@ -94,7 +94,7 @@ export function EncounterBattleRules({
       {review && (
         <button
           type="button"
-          className="mt-2 text-sm underline"
+          className="mt-2 text-sm underline pointer-coarse:min-h-11"
           onClick={refresh}
         >
           Refresh Battle Rules

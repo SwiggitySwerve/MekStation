@@ -1,7 +1,7 @@
 /**
  * PendingPeerTracker — owns the per-pending-player grace timers.
  *
- * Wave 4 of Phase 4. When a socket closes, the host marks the player's
+ * When a socket closes, the host marks the player's
  * seat as `pending` and asks this tracker to start a 60s grace timer.
  * If the player reconnects before the timer fires, `clearPending`
  * cancels it. If the timer expires, the registered `onTimeout`
@@ -21,10 +21,6 @@
 
 import { RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 /**
  * Public-facing snapshot of a pending entry. Returned by
  * `getAllPending()` so callers can render banners or run integration
@@ -32,7 +28,8 @@ import { RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';
  */
 export interface IPendingPeerEntry {
   readonly playerId: string;
-  readonly slotId: string;
+  /** Every seat of the player: several for friends at one computer. */
+  readonly slotIds: readonly string[];
   /** Wall-clock ms (from `Date.now()`) when this peer's grace expires. */
   readonly expiresAt: number;
 }
@@ -49,16 +46,13 @@ interface IInternalEntry extends IPendingPeerEntry {
   readonly timer: NodeJS.Timeout;
 }
 
-// =============================================================================
 // Tracker
-// =============================================================================
 
 export class PendingPeerTracker {
   /**
    * Map keyed by `playerId` because reconnect lookup is always
    * "did this verified socket-identity have a pending seat?". A player
-   * is in at most one seat per match (the lobby state machine enforces
-   * uniqueness), so per-player keys are unambiguous.
+   * may hold several seats; they are awaited together, under one timer.
    */
   private readonly entries = new Map<string, IInternalEntry>();
 
@@ -84,7 +78,7 @@ export class PendingPeerTracker {
    */
   markPending = (
     playerId: string,
-    slotId: string,
+    slotIds: readonly string[],
     onTimeout: IPendingTimeoutHandler,
   ): IPendingPeerEntry => {
     const existing = this.entries.get(playerId);
@@ -101,7 +95,7 @@ export class PendingPeerTracker {
       try {
         onTimeout({
           playerId: entry.playerId,
-          slotId: entry.slotId,
+          slotIds: entry.slotIds,
           expiresAt: entry.expiresAt,
         });
       } catch {
@@ -114,12 +108,12 @@ export class PendingPeerTracker {
     }
     const entry: IInternalEntry = {
       playerId,
-      slotId,
+      slotIds,
       expiresAt,
       timer,
     };
     this.entries.set(playerId, entry);
-    return { playerId, slotId, expiresAt };
+    return { playerId, slotIds, expiresAt };
   };
 
   /**
@@ -154,7 +148,7 @@ export class PendingPeerTracker {
     for (const e of Array.from(this.entries.values())) {
       out.push({
         playerId: e.playerId,
-        slotId: e.slotId,
+        slotIds: e.slotIds,
         expiresAt: e.expiresAt,
       });
     }

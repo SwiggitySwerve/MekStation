@@ -4,11 +4,14 @@ import React from 'react';
 
 import type { ITacticalLifecyclePosture } from '@/lib/multiplayer/tacticalLifecycleState';
 
+import { Button } from '@/components/ui';
 import { LIFECYCLE_TONE } from '@/lib/lifecycle/lifecycleState';
 import { tacticalCommandAvailability } from '@/lib/multiplayer/tacticalCommandGate';
 
 export interface TacticalLifecycleStateBannerProps {
   readonly posture: ITacticalLifecyclePosture;
+  /** Offers a button to reconnect now, beside the message. */
+  readonly onReconnect?: (() => void) | null;
 }
 
 /** A pending or sealed order still needs a visible acknowledgement even
@@ -29,8 +32,9 @@ export const COMMANDS_PAUSED_HINT = 'Orders are paused until this clears.';
  */
 export function TacticalLifecycleStateBanner({
   posture,
+  onReconnect,
 }: TacticalLifecycleStateBannerProps): React.ReactElement {
-  return (
+  const message = (
     <p
       data-testid="tactical-lifecycle-state"
       data-state={posture.state}
@@ -54,5 +58,21 @@ export function TacticalLifecycleStateBanner({
         </span>
       )}
     </p>
+  );
+  return (
+    // On a phone the button goes below the text.
+    <div className="bg-surface-deep flex flex-col gap-2 rounded sm:flex-row sm:items-center sm:*:first:min-w-0 sm:*:first:flex-1">
+      {message}
+      {onReconnect && (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="max-sm:self-start"
+          onClick={onReconnect}
+        >
+          Reconnect
+        </Button>
+      )}
+    </div>
   );
 }

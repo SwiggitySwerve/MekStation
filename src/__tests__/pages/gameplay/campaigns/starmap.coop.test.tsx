@@ -1,8 +1,9 @@
 /**
  * The Starmap on a co-op campaign opens the host's session, so a jump approved
- * there goes to the host instead of being saved directly.
+ * there goes to the host instead of being saved directly. A guest follows the
+ * host there and in every bay.
  */
-import { act, render } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type {
@@ -19,13 +20,19 @@ import {
   rememberHostedCoopMatch,
   storeCoopCampaignToken,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import CampaignAcquisitionsPage from '@/pages/gameplay/campaigns/[id]/acquisitions';
+import CampaignMedicalBayPage from '@/pages/gameplay/campaigns/[id]/medical-bay';
+import CampaignSalvagePage from '@/pages/gameplay/campaigns/[id]/salvage';
 import CampaignStarmapPage from '@/pages/gameplay/campaigns/[id]/starmap';
 import {
   resetCampaignStore,
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { createCampaign } from '@/types/campaign/Campaign';
-import { createHostCoopSession } from '@/types/campaign/CoopSession';
+import {
+  createGuestCoopSession,
+  createHostCoopSession,
+} from '@/types/campaign/CoopSession';
 
 const MATCH_ID = 'match-starmap';
 const campaignStore = useCampaignStore;
@@ -80,7 +87,8 @@ jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => ({
   },
 }));
 
-async function openStarmap(
+async function openPage(
+  Page: React.ComponentType,
   coopSession: ICampaign['coopSession'],
 ): Promise<void> {
   const campaign: ICampaign = {
@@ -95,7 +103,7 @@ async function openStarmap(
     displayName: 'Host',
   });
   await act(async () => {
-    render(<CampaignStarmapPage />);
+    render(<Page />);
   });
 }
 
@@ -107,12 +115,32 @@ describe('Starmap on a co-op campaign', () => {
 
   it("connects the host's session", async () => {
     rememberHostedCoopMatch(MATCH_ID, 'pid_host');
-    await openStarmap(createHostCoopSession('ABC234', MATCH_ID));
+    await openPage(
+      CampaignStarmapPage,
+      createHostCoopSession('ABC234', MATCH_ID),
+    );
     expect(getActiveCampaignSyncTransport(MATCH_ID)?.role).toBe('host');
   });
 
-  it('connects nothing for a campaign played alone', async () => {
-    await openStarmap(undefined);
-    expect(getActiveCampaignSyncTransport(MATCH_ID)).toBeNull();
+  it.each([
+    ['Starmap', CampaignStarmapPage],
+    ['Salvage', CampaignSalvagePage],
+    ['Medical Bay', CampaignMedicalBayPage],
+    ['Acquisitions', CampaignAcquisitionsPage],
+  ])('lets a guest follow the host on the %s page', async (_name, Page) => {
+    await openPage(Page, createGuestCoopSession(MATCH_ID, 'ABC234'));
+    expect(screen.getByTestId('campaign-sync-state')).toBeInTheDocument();
+    expect(getActiveCampaignSyncTransport(MATCH_ID)?.role).toBe('guest');
+  });
+
+  it('tells a guest who moves the company instead of a dead button', async () => {
+    await openPage(
+      CampaignStarmapPage,
+      createGuestCoopSession(MATCH_ID, 'ABC234'),
+    );
+    expect(
+      screen.getByText('Only the host can move the company.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('starmap-travel-btn')).toBeNull();
   });
 });

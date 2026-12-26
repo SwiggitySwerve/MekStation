@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { getBlkExportService } from '@/services/conversion/BlkExportService';
+import { getBlkExportService } from '@/services/conversion/BlkExportServiceCore';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { parseBlkLineList } from '@/services/conversion/BlkParserService.helpers';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';

@@ -7,9 +7,12 @@ import type {
 } from '@/types/campaign/contracts/contractTerms';
 
 import {
+  askForException,
   bargainRefusal,
   bestNegotiator,
   contractFieldsFromTerms,
+  exceptionRefusal,
+  freeRaises,
   haggle,
   haggleRefusal,
 } from '@/lib/campaign/contracts/contractTerms';
@@ -17,8 +20,11 @@ import {
   contractOfferRefusal,
   coopMarketActionRefusal,
 } from '@/lib/campaign/markets/offerLifecycle';
+import { companyReputation } from '@/lib/campaign/reputation/companyReputation';
 import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
+import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 
+import { usePilotStore } from '../usePilotStore';
 import {
   applyCampaignMutation,
   type ICommandActionResult,
@@ -34,6 +40,19 @@ export function companyNegotiator(
   return roster.campaignId === campaignId
     ? bestNegotiator(roster.pilots)
     : undefined;
+}
+
+/** The raises the company's reputation pays for today. */
+function freeRaisesNow(campaign: ICampaignWithCommand): number {
+  const roster = useCampaignRosterStore.getState();
+  return freeRaises(
+    campaign.options,
+    companyReputation(
+      campaign,
+      roster.campaignId === campaign.id ? roster.pilots : [],
+      buildPilotLookup(usePilotStore.getState().pilots),
+    ).score,
+  );
 }
 
 function changeTerms(
@@ -86,22 +105,37 @@ export const agreeContractTerms = (
 ): ICommandActionResult =>
   changeTerms(
     offerId,
-    (terms) => bargainRefusal(terms, agreed) ?? { ...terms, agreed },
+    (terms, _employerId, campaign) =>
+      bargainRefusal(terms, agreed, freeRaisesNow(campaign)) ?? {
+        ...terms,
+        agreed,
+      },
   );
 
 /**
- * Haggles once over an offer. The roll belongs to the campaign and the offer,
- * so loading an older save and trying again gives the same answer.
+ * Haggles once over an offer, for better terms or for fewer locked ones. The
+ * roll belongs to the campaign and the offer, so loading an older save and
+ * trying again gives the same answer.
  */
-export const haggleOverOffer = (offerId: string): ICommandActionResult =>
+const attempt = (
+  offerId: string,
+  refusalOf: typeof haggleRefusal,
+  play: typeof haggle,
+): ICommandActionResult =>
   changeTerms(offerId, (terms, employerId, campaign) => {
     const negotiator = companyNegotiator(campaign.id);
-    const refusal = haggleRefusal(terms, negotiator);
+    const refusal = refusalOf(terms, negotiator);
     if (refusal || !negotiator) return refusal ?? '';
-    return haggle(
+    return play(
       terms,
       employerId,
       negotiator,
       createKeyedRandom(campaign, `haggle:${offerId}`),
     );
   });
+
+export const haggleOverOffer = (offerId: string): ICommandActionResult =>
+  attempt(offerId, haggleRefusal, haggle);
+
+export const askOfferException = (offerId: string): ICommandActionResult =>
+  attempt(offerId, exceptionRefusal, askForException);

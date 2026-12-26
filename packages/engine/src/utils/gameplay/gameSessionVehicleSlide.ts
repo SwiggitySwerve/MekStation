@@ -7,21 +7,21 @@
  */
 import {
   type Facing,
-  GamePhase,
   type IGameSession,
   type IHexCoordinate,
   type IHexGrid,
   type IMovementInterruptedPayload,
-  type IPendingPSR,
   type IPhysicalDisplacement,
 } from '@/types/gameplay';
 
 import type { D6Roller } from './diceTypes';
 import type { ISlideBattle } from './gameSessionSlideBattle';
+import type { countedWhenSkidding } from './movement/kindReached';
 
-import { createPSRResolvedEvent, createPSRTriggeredEvent } from './gameEvents';
 import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
 import { appendEvent } from './gameSessionEvents';
+import { appendRoll } from './gameSessionMoveRoll';
+import { slideChargeDamage } from './gameSessionSlideCharge';
 import { applyConsequence } from './gameSessionSlideConsequences';
 import { appendMotiveRoll } from './gameSessionSlideDamage';
 import {
@@ -29,8 +29,13 @@ import {
   chargeTarget,
   obstaclesFor,
 } from './gameSessionSlideUnits';
-import { forecastPsrTargetNumber } from './movement/movementCheckForecast';
-import { gridWithUnitOccupants } from './movement/occupancy';
+import { hexEquals } from './hexMath';
+import { pilotMovementFacts } from './movement/costContext';
+import {
+  gridForForcedMovement,
+  unitsAfterDisplacements,
+  unitsThatMustLeave,
+} from './movement/occupancy';
 import {
   type ISlideInput,
   type ISlidePlan,
@@ -40,12 +45,11 @@ import {
   drivenVehicle,
   type IVehicleControlCheck,
 } from './movement/vehicleControlChecks';
-import { hasPilotingAptitude, rollSkillDice } from './naturalAptitude';
 import {
   computeDisplacementWithDominoChain,
   computeValidDisplacement,
 } from './physicalAttacks/displacement';
-import { projectPsrTriggerTarget } from './pilotingSkillRolls/eventTargets';
+import { effectiveSessionGrid } from './sessionTerrain';
 import { unitMass } from './unitFall';
 
 /** One roll as the unit reaches it. */
@@ -62,6 +66,8 @@ export interface IVehicleControlRoll {
     readonly hexesMoved: number;
     readonly mpSpent?: number;
     readonly facing: Facing;
+    /** What the move counts as when it ends in this slide. */
+    readonly counted?: ReturnType<typeof countedWhenSkidding>;
   };
 }
 
@@ -121,77 +127,6 @@ function slideDistance(control: IVehicleControlCheck, margin: number): number {
   return Math.max(0, Math.min(margin, control.hexesBefore - 1));
 }
 
-/** The trigger and the result of one roll, neither of which drops a unit. */
-function appendRoll(
-  session: IGameSession,
-  unitId: string,
-  psr: IPendingPSR,
-  d6Roller: D6Roller,
-): {
-  readonly session: IGameSession;
-  readonly passed: boolean;
-  readonly margin: number;
-} {
-  const state = session.currentState.units[unitId]!;
-  const unit = session.units?.find((entry) => entry.id === unitId);
-  const piloting = unit?.piloting ?? state.piloting;
-  const targetNumber = forecastPsrTargetNumber(psr, { state, unit });
-  const { turn } = session.currentState;
-  const phase = GamePhase.Movement;
-  const triggered = appendEvent(
-    session,
-    createPSRTriggeredEvent({
-      gameId: session.id,
-      sequence: session.events.length,
-      turn,
-      phase,
-      unitId,
-      reason: psr.reason,
-      reasonCode: psr.reasonCode,
-      additionalModifier: psr.additionalModifier,
-      triggerSource: psr.triggerSource,
-      basePilotingSkill: piloting,
-      ...projectPsrTriggerTarget(psr),
-    }),
-  );
-  const roll =
-    targetNumber === undefined
-      ? 0
-      : rollSkillDice(d6Roller, hasPilotingAptitude(state.abilities)).total;
-  const passed = targetNumber !== undefined && roll >= targetNumber;
-  const common = {
-    gameId: session.id,
-    sequence: triggered.events.length,
-    turn,
-    phase,
-    unitId,
-    reason: psr.reason,
-    reasonCode: psr.reasonCode,
-    roll,
-  };
-  const resolved = appendEvent(
-    triggered,
-    createPSRResolvedEvent(
-      targetNumber === undefined
-        ? { ...common, automaticFailure: true, modifiers: 0, passed: false }
-        : {
-            ...common,
-            targetNumber,
-            modifiers: targetNumber - (piloting ?? 5),
-            passed,
-          },
-    ),
-  );
-  return {
-    session: resolved,
-    passed,
-    margin:
-      targetNumber === undefined
-        ? Number.MAX_SAFE_INTEGER
-        : targetNumber - roll,
-  };
-}
-
 /** Where a unit slides from, which way and how far. */
 export interface IUnitSlide {
   readonly cause: 'skid' | 'sideslip';
@@ -203,6 +138,7 @@ export interface IUnitSlide {
   readonly walked: IVehicleControlRoll['walked'];
   readonly mode: ISlideInput['mode'];
   readonly isMek: boolean;
+  readonly isHurt?: ISlideInput['isHurt'];
   readonly altitude: number;
   readonly amphibious?: boolean;
 }
@@ -210,31 +146,45 @@ export interface IUnitSlide {
 /** Move the unit along the slide, then deal out what the slide ran into. */
 export function slideUnit(
   session: IGameSession,
-  battle: ISlideBattle,
+  { unitId, d6Roller, ...slid }: ISlideBattle,
   input: IUnitSlide,
 ): {
   readonly session: IGameSession;
   readonly ended: IMovementInterruptedPayload;
 } {
   const { walked, distance, start } = input;
-  const { unitId, grid, d6Roller } = battle;
+  // A wall it broke earlier in this move is rubble by now.
+  const grid = effectiveSessionGrid(session, slid.grid) ?? slid.grid;
+  const battle: ISlideBattle = { ...slid, unitId, d6Roller, grid };
   const unit = session.currentState.units[unitId]!;
+  const forced = gridForForcedMovement(grid, session.currentState.units);
+  const mustLeave = (hex: IHexCoordinate) =>
+    unitsThatMustLeave(forced, unitId, hex);
   const planned = planSlide({
     grid,
     mode: input.mode,
     isMek: input.isMek,
+    isHurt: input.isHurt,
     tonnage: unitMass(unit, session.units),
+    wallDamage: slideChargeDamage(session, unit, unit, input.hexesBefore)
+      .toTarget,
     amphibious: input.amphibious,
+    fullyAmphibious: unit.terrainGear?.includes('amphibious'),
+    driver: pilotMovementFacts(unit),
     altitude: input.altitude,
     start,
     direction: input.direction,
     distance,
     obstacles: obstaclesFor(session, unitId),
+    mustLeave,
     avoidTarget: (id) => avoidTarget(session, id),
     chargeTarget: (id) => chargeTarget(session, battle, id, start),
     d6Roller,
   });
-  const { plan, shoves } = withShoves(session, battle, planned, start);
+  const { plan, shoves } = withShoves(session, battle, planned, {
+    start,
+    mustLeave,
+  });
   const path = [...walked.path, ...plan.entered];
   const ended: IMovementInterruptedPayload = {
     unitId,
@@ -244,6 +194,7 @@ export function slideUnit(
     hexesMoved: walked.hexesMoved + plan.entered.length,
     // Slid hexes cost no MP.
     ...(walked.mpSpent !== undefined ? { mpSpent: walked.mpSpent } : {}),
+    ...walked.counted,
     path,
   };
   let current = appendEvent(
@@ -274,28 +225,31 @@ export function slideUnit(
 }
 
 /**
- * Where each unit left in the final hex is pushed. When one of them has
- * nowhere to go, the slide stops in the last free hex before it, with none of
+ * Where each unit without room in the final hex is pushed. When one of them has
+ * nowhere to go, the slide stops in the last hex with room, with none of
  * what the last hex would have done.
  */
 function withShoves(
   session: IGameSession,
   { unitId, grid }: ISlideBattle,
   plan: ISlidePlan,
-  start: IHexCoordinate,
+  options: {
+    readonly start: IHexCoordinate;
+    readonly mustLeave: ISlideInput['mustLeave'];
+  },
 ): {
   readonly plan: ISlidePlan;
   readonly shoves: ReadonlyMap<string, readonly IPhysicalDisplacement[]>;
 } {
   const shoves = new Map<string, readonly IPhysicalDisplacement[]>();
-  let units = {
+  let units: IGameSession['currentState']['units'] = {
     ...session.currentState.units,
     [unitId]: { ...session.currentState.units[unitId]!, position: plan.end },
   };
   for (const consequence of plan.consequences) {
     if (consequence.type !== 'displace') continue;
     const { unitId: other, hex, direction } = consequence;
-    const occupied = gridWithUnitOccupants(grid, units);
+    const occupied = gridForForcedMovement(grid, units);
     const to = computeValidDisplacement(occupied, other, hex, direction);
     const chain =
       to &&
@@ -307,36 +261,31 @@ function withShoves(
         reason: 'charge',
       });
     if (!chain) {
-      const taken = obstaclesFor(session, unitId).filter(
-        ({ altitude, kind }) => kind !== 'infantry' && !altitude,
-      );
       const entered = plan.entered.slice(0, -1);
-      while (
-        taken.some(({ position }) => {
-          const last = entered[entered.length - 1];
-          return last && last.q === position.q && last.r === position.r;
-        })
+      for (
+        let last = entered[entered.length - 1];
+        last && options.mustLeave(last).length > 0;
+        last = entered[entered.length - 1]
       ) {
         entered.pop();
       }
       return {
         plan: {
           entered,
-          end: entered[entered.length - 1] ?? start,
+          end: entered[entered.length - 1] ?? options.start,
+          // Every wall but the last hex's gave way before it got there.
           consequences: plan.consequences.filter(
-            (entry) => entry.type === 'avoided',
+            (entry) =>
+              entry.type === 'avoided' ||
+              (entry.type === 'wall' &&
+                entered.some((hex) => hexEquals(hex, entry.hex))),
           ),
         },
         shoves: new Map(),
       };
     }
     shoves.set(other, chain);
-    for (const moved of chain) {
-      units = {
-        ...units,
-        [moved.unitId]: { ...units[moved.unitId]!, position: moved.to },
-      };
-    }
+    units = unitsAfterDisplacements(units, chain);
   }
   return { plan, shoves };
 }

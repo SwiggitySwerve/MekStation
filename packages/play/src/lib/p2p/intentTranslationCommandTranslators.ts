@@ -12,21 +12,24 @@ import {
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
 
-import type { IntentTranslationResult } from './intentTranslation';
+import type {
+  IntentTranslationCommand,
+  IntentTranslationResult,
+} from './intentTranslation';
 
 import {
   asActivateMovementEnhancementPayload,
   asConcedePayload,
   asEndPhasePayload,
-  asGoPronePayload,
-  asStandPayload,
+  asChangeAltitudePayload,
+  asUnitIdPayload,
 } from './intentTranslationPayloads';
 
 export function translatePassActivation(
   intent: IGameIntent,
   session: IGameSession,
 ): IntentTranslationResult {
-  const payload = asStandPayload(intent.payload);
+  const payload = asUnitIdPayload(intent.payload);
   if (!payload) return { ok: false, reason: 'malformed-payload' };
   if (!canLocalPeerControlUnit(session, intent.authorPeerId, payload.unitId))
     return { ok: false, reason: 'unowned-unit' };
@@ -43,81 +46,52 @@ export function translatePassActivation(
   };
 }
 
-export function translateStand(
-  intent: IGameIntent,
-  session: IGameSession,
-): IntentTranslationResult {
-  const payload = asStandPayload(intent.payload);
-  if (!payload) {
-    return { ok: false, reason: 'malformed-payload' };
-  }
-
-  if (session.currentState.phase !== GamePhase.Movement) {
-    return { ok: false, reason: 'wrong-phase' };
-  }
-
-  if (!canLocalPeerControlUnit(session, intent.authorPeerId, payload.unitId)) {
-    return { ok: false, reason: 'unowned-unit' };
-  }
-
-  return {
-    ok: true,
-    events: [],
-    command: { kind: 'stand', unitId: payload.unitId },
+/** An order for a unit the sender commands, taken in the movement phase. */
+function movementOrder<T extends { readonly unitId: string }>(
+  parse: (payload: unknown) => T | null,
+  toCommand: (payload: T) => IntentTranslationCommand,
+) {
+  return (
+    intent: IGameIntent,
+    session: IGameSession,
+  ): IntentTranslationResult => {
+    const payload = parse(intent.payload);
+    if (!payload) return { ok: false, reason: 'malformed-payload' };
+    if (session.currentState.phase !== GamePhase.Movement) {
+      return { ok: false, reason: 'wrong-phase' };
+    }
+    if (
+      !canLocalPeerControlUnit(session, intent.authorPeerId, payload.unitId)
+    ) {
+      return { ok: false, reason: 'unowned-unit' };
+    }
+    return { ok: true, events: [], command: toCommand(payload) };
   };
 }
 
-export function translateGoProne(
-  intent: IGameIntent,
-  session: IGameSession,
-): IntentTranslationResult {
-  const payload = asGoPronePayload(intent.payload);
-  if (!payload) {
-    return { ok: false, reason: 'malformed-payload' };
-  }
+export const translateStand = movementOrder(asUnitIdPayload, ({ unitId }) => ({
+  kind: 'stand',
+  unitId,
+}));
 
-  if (session.currentState.phase !== GamePhase.Movement) {
-    return { ok: false, reason: 'wrong-phase' };
-  }
+export const translateGoProne = movementOrder(
+  asUnitIdPayload,
+  ({ unitId }) => ({ kind: 'goProne', unitId }),
+);
 
-  if (!canLocalPeerControlUnit(session, intent.authorPeerId, payload.unitId)) {
-    return { ok: false, reason: 'unowned-unit' };
-  }
+export const translateChangeAltitude = movementOrder(
+  asChangeAltitudePayload,
+  (payload) => ({ kind: 'changeAltitude', ...payload }),
+);
 
-  return {
-    ok: true,
-    events: [],
-    command: { kind: 'goProne', unitId: payload.unitId },
-  };
-}
-
-export function translateActivateMovementEnhancement(
-  intent: IGameIntent,
-  session: IGameSession,
-): IntentTranslationResult {
-  const payload = asActivateMovementEnhancementPayload(intent.payload);
-  if (!payload) {
-    return { ok: false, reason: 'malformed-payload' };
-  }
-
-  if (session.currentState.phase !== GamePhase.Movement) {
-    return { ok: false, reason: 'wrong-phase' };
-  }
-
-  if (!canLocalPeerControlUnit(session, intent.authorPeerId, payload.unitId)) {
-    return { ok: false, reason: 'unowned-unit' };
-  }
-
-  return {
-    ok: true,
-    events: [],
-    command: {
-      kind: 'activateMovementEnhancement',
-      unitId: payload.unitId,
-      enhancement: payload.enhancement,
-    },
-  };
-}
+export const translateActivateMovementEnhancement = movementOrder(
+  asActivateMovementEnhancementPayload,
+  ({ unitId, enhancement }) => ({
+    kind: 'activateMovementEnhancement',
+    unitId,
+    enhancement,
+  }),
+);
 
 export function translateEndPhase(
   intent: IGameIntent,

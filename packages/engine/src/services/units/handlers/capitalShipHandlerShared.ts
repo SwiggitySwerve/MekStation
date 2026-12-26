@@ -232,7 +232,6 @@ export function parseCapitalTransportBays(
 
 export function parseCapitalCrewQuarters(
   document: IBlkDocument,
-  passengerQuarters: QuartersType = QuartersType.STEERAGE,
 ): readonly ICrewQuarters[] {
   const quarters: ICrewQuarters[] = [];
   const crew = document.crew || 0;
@@ -240,7 +239,7 @@ export function parseCapitalCrewQuarters(
 
   if (crew > 0) quarters.push({ type: QuartersType.CREW, capacity: crew });
   if (passengers > 0) {
-    quarters.push({ type: passengerQuarters, capacity: passengers });
+    quarters.push({ type: QuartersType.STEERAGE, capacity: passengers });
   }
 
   return quarters;

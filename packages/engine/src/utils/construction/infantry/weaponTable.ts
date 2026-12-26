@@ -198,10 +198,6 @@ export function getInfantryWeaponTable(): readonly IInfantryWeaponEntry[] {
   return editorWeaponTable(loadEquipmentCatalog());
 }
 
-// ============================================================================
-// Lookup helpers
-// ============================================================================
-
 /**
  * Fast lookup by weapon ID.
  * Returns undefined if the ID is not in the table.

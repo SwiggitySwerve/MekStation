@@ -109,20 +109,3 @@ export function classifyFiringArcHexes(
     distance: hexDistance(unit.coord, hex),
   }));
 }
-
-export function createFiringArcClassifier(
-  unit: ArcClassifierUnit,
-  options: ArcClassifierOptions = {},
-): (target: IHexCoordinate) => UiFiringArc {
-  const cache = new Map<string, UiFiringArc>();
-
-  return (target: IHexCoordinate): UiFiringArc => {
-    const key = coordToKey(target);
-    const cached = cache.get(key);
-    if (cached) return cached;
-
-    const arc = classifyFiringArc(unit, target, options);
-    cache.set(key, arc);
-    return arc;
-  };
-}

@@ -97,6 +97,8 @@ export function BattleView3D({
   }, []);
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
+      // Ctrl, Meta and Alt chords belong to the browser.
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.key === 'q' || event.key === 'Q') {
         event.preventDefault();
         event.stopPropagation();

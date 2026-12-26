@@ -23,12 +23,21 @@ interface ReadOnlyProps {
   readOnly: boolean;
 }
 
+/** Why the MP are lower than the motive type gives. */
+function supportWeaponNote(cost: number, immobile = false): string | undefined {
+  if (cost === 0) return undefined;
+  const note = `Support weapons cost ${cost} MP.`;
+  // MegaMek 48fcb2f64, MoveStep.java:2580.
+  return immobile ? `${note} The platoon can still walk 1 hex a turn.` : note;
+}
+
 export function InfantryPlatoonConfigurationSection({
   readOnly,
   controls,
 }: ReadOnlyProps & {
   controls: PlatoonControls;
 }): React.ReactElement {
+  const { groundMP, jumpMP, umuMP, supportWeaponCost } = controls.movement;
   return (
     <EditorCard title="Platoon Configuration">
       <FieldGrid>
@@ -60,8 +69,21 @@ export function InfantryPlatoonConfigurationSection({
           error={controls.troopersPerSquadRefusal}
           inputProps={{ 'data-build-field': 'inf-troopers-per-squad' }}
         />
-        <DerivedValue label="Ground MP">{controls.groundMP}</DerivedValue>
-        <DerivedValue label="Jump MP">{controls.jumpMP}</DerivedValue>
+        <DerivedValue
+          label="Ground MP"
+          note={supportWeaponNote(
+            supportWeaponCost.groundMP,
+            groundMP === 0 && jumpMP === 0 && umuMP === 0,
+          )}
+        >
+          {groundMP}
+        </DerivedValue>
+        <DerivedValue
+          label="Jump MP"
+          note={supportWeaponNote(supportWeaponCost.jumpMP)}
+        >
+          {jumpMP}
+        </DerivedValue>
       </FieldGrid>
     </EditorCard>
   );
@@ -69,19 +91,18 @@ export function InfantryPlatoonConfigurationSection({
 
 export function InfantryWeaponsSection({
   readOnly,
-  focus = 'both',
+  focus,
 }: ReadOnlyProps & {
-  focus?: 'primary' | 'secondary' | 'both';
+  focus: 'primary' | 'secondary';
 }): React.ReactElement {
   const controls = useInfantryWeaponControls(readOnly);
   const prefix = React.useId();
   const fields = ['primary', 'secondary'] as const;
   return (
     <div className={cs.panel.main}>
-      {focus === 'both' && <h3 className={cs.text.sectionTitle}>Weapons</h3>}
       <FieldGrid>
         {fields.map((kind) => {
-          if (focus !== 'both' && focus !== kind) return null;
+          if (focus !== kind) return null;
           const primary = kind === 'primary';
           const name = primary
             ? controls.primaryWeapon

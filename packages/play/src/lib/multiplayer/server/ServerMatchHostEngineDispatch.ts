@@ -3,6 +3,7 @@ import type { IIntent } from '@/types/multiplayer/Protocol';
 
 import { weaponOptions } from '@/lib/battle-session/soloBattleWeaponForecast';
 import {
+  type DuelSide,
   GameSide,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
@@ -46,7 +47,13 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
       );
       return;
     }
-    if (intent.backward || intent.backwardHexes || intent.shakeOffSwarm) {
+    if (
+      intent.backward ||
+      intent.backwardHexes ||
+      intent.shakeOffSwarm ||
+      intent.cargo ||
+      intent.stayProne
+    ) {
       session.applyMovement(
         intent.unitId,
         intent.to,
@@ -58,6 +65,8 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
           backward: intent.backward,
           backwardHexes: intent.backwardHexes,
           shakeOffSwarm: intent.shakeOffSwarm,
+          cargo: intent.cargo,
+          stayProne: intent.stayProne,
         },
       );
     } else if (intent.path) {
@@ -77,6 +86,16 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
   },
   GoProne: (session, intent) => {
     session.goProne(intent.unitId);
+  },
+  ChangeAltitude: (session, intent) => {
+    const before = session.getSession().events.length;
+    session.changeAltitude(intent.unitId, intent.direction);
+    // The engine records nothing for an order it does not accept.
+    if (session.getSession().events.length === before) {
+      throw new GameplayActionRefused(
+        'This unit cannot change altitude that way now',
+      );
+    }
   },
   ActivateMovementEnhancement: (session, intent) => {
     session.activateMovementEnhancement(intent.unitId, intent.enhancement);
@@ -101,8 +120,14 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
   ChooseC3Network: (session, intent) => {
     session.chooseC3Network(intent.unitId, intent.peerId);
   },
+  ChooseArrivalHex: (session, intent) => {
+    session.chooseArrivalHex(intent.unitId, intent.hex);
+  },
   UnitOrder: (session, intent) => {
-    session.giveUnitOrder(intent.unitId, intent.order);
+    session.giveUnitOrder(intent.unitId, intent.order, intent);
+  },
+  Fly: (session, intent) => {
+    session.fly(intent.unitId, intent.orders);
   },
   Attack: (session, intent) => {
     assertDeclarationOpen(session, intent.attackerId);
@@ -154,6 +179,14 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
     // The engine checks the hex and every weapon, and throws on a refusal.
     session.applyHexAttack(intent);
   },
+  Strafe: (session, intent) => {
+    assertDeclarationOpen(session, intent.attackerId);
+    session.strafe(intent);
+  },
+  Bomb: (session, intent) => {
+    assertDeclarationOpen(session, intent.attackerId);
+    session.bomb(intent);
+  },
   Physical: (session, intent) => {
     assertDeclarationOpen(session, intent.attackerId);
     const before = session.getSession();
@@ -191,9 +224,20 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
   Withdraw: (session, intent) => {
     session.declareWithdrawal(intent.unitId, intent.edge);
   },
+  RevealUnit: (session, intent) => {
+    session.revealUnit(intent.unitId, intent.detail, intent.toSide);
+  },
   Concede: (session, intent) => {
-    const side = intent.side === 'player' ? GameSide.Player : GameSide.Opponent;
-    session.concede(side);
+    session.concede(intent.side as GameSide);
+  },
+  GmCorrection: (session, intent) => {
+    session.applyGmCorrection(...[intent.correction].flat());
+  },
+  DeclareResult: (session, intent) => {
+    session.declareResult(
+      intent.side as GameSide | undefined,
+      intent.winner as DuelSide | 'draw' | null,
+    );
   },
 };
 

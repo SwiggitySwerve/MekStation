@@ -27,6 +27,7 @@ import {
   calculatePlatoonStrength,
   computeInfantryStateCarryingWeight,
 } from '@/unit-editor/infantryState';
+import { platoonMovement } from '@/utils/construction/infantry/libraryMapping';
 import { formatTons } from '@/utils/formatting';
 
 import { focusFamilyBuildField } from '../shared/familyBuildGuidance';
@@ -82,13 +83,12 @@ function InfantryCustomizerInner({
   const state = useInfantryStore((s) => s);
   const infantryMotive = state.infantryMotive;
 
-  const { visibleSpecs, activeTab, setActiveTab, dirtyTabs, errorTabs } =
-    useCustomizerTabs({
-      specs: INFANTRY_TABS,
-      state: { infantryMotive },
-      initialTabId: initialTab,
-      onTabChange: (tabId) => onTabChange?.(tabId as InfantryTabId),
-    });
+  const { visibleSpecs, activeTab, setActiveTab } = useCustomizerTabs({
+    specs: INFANTRY_TABS,
+    state: { infantryMotive },
+    initialTabId: initialTab,
+    onTabChange: (tabId) => onTabChange?.(tabId as InfantryTabId),
+  });
 
   const tabConfigs = toCustomizerTabConfigs(visibleSpecs);
 
@@ -96,6 +96,7 @@ function InfantryCustomizerInner({
     visibleSpecs.find((s) => s.id === activeTab) ?? visibleSpecs[0];
   const TabComponent = activeSpec?.component;
   const carryingWeight = computeInfantryStateCarryingWeight(state);
+  const movement = useMemo(() => platoonMovement(state), [state]);
   const [bvDialogOpen, setBvDialogOpen] = useState(false);
   const fieldGunsTabVisible = visibleSpecs.some(
     (spec) => spec.id === 'fieldGuns',
@@ -122,7 +123,7 @@ function InfantryCustomizerInner({
         <StatusItem label="Protection" value={state.damageDivisor} />
         <StatusItem
           label="Movement"
-          value={`${state.groundMP}/${state.jumpMP}J/${state.umuMP ?? 0}U`}
+          value={`${movement.groundMP}/${movement.jumpMP}J/${movement.umuMP}U`}
         />
         {state.bvBreakdown ? (
           <button
@@ -155,8 +156,6 @@ function InfantryCustomizerInner({
         activeTab={activeTab}
         onTabChange={setActiveTab}
         readOnly={readOnly}
-        dirtyTabs={dirtyTabs}
-        errorTabs={errorTabs}
         checks={
           <FamilyBuildStatus
             familyLabel="infantry"

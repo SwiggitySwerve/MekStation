@@ -1,15 +1,18 @@
 import type {
+  IAircraftCrashedPayload,
   IGameEvent,
   ILegAttackResolvedPayload,
   IMotiveDamagedPayload,
   IMotivePenaltyAppliedPayload,
   IMovementDeclaredPayload,
   IMovementInterruptedPayload,
+  IPhysicalAttackResolvedPayload,
   IPilotHitPayload,
   IPSRResolvedPayload,
   ISwarmAttachedPayload,
   ISwarmDamagePayload,
   ISwarmDismountedPayload,
+  IUnitDestroyedPayload,
   IUnitFellPayload,
   IUnitStoodPayload,
   IVehicleImmobilizedPayload,
@@ -28,7 +31,7 @@ import {
   checkName,
 } from '@/components/gameplay/pilotingReadout';
 import { rollComparison } from '@/components/gameplay/rollReadout';
-import { GameEventType } from '@/types/gameplay';
+import { GameEventType, PSRTrigger } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
 
 import type { IReplayLogUnit, RowParts } from './replayLogRows';
@@ -52,6 +55,32 @@ interface IRunRow {
 }
 
 /**
+ * Whom the unit's chain whip still held before `index`. Spending movement
+ * points lets go (`releaseChainWhipOnMove`); the move's event does not say so.
+ */
+function whipHeldBefore(
+  events: readonly IGameEvent[],
+  index: number,
+  holderId: string,
+): string | undefined {
+  const gone = new Set<string>();
+  for (let i = index - 1; i >= 0; i--) {
+    const { type, payload } = events[i];
+    if (type === GameEventType.UnitDestroyed)
+      gone.add((payload as IUnitDestroyedPayload).unitId);
+    if (type === GameEventType.MovementDeclared) {
+      const move = payload as IMovementDeclaredPayload;
+      if (move.unitId === holderId && move.mpUsed > 0) return undefined;
+    }
+    if (type !== GameEventType.PhysicalAttackResolved) continue;
+    const melee = payload as IPhysicalAttackResolvedPayload;
+    if (melee.attackerId !== holderId || !melee.chainWhipGrapple) continue;
+    return melee.hit && !gone.has(melee.targetId) ? melee.targetId : undefined;
+  }
+  return undefined;
+}
+
+/**
  * The short row of one event about a move, a check, a vehicle's motive system
  * or a squad on a unit. Nothing for an event without enough to say.
  */
@@ -65,11 +94,22 @@ export function moveRowParts(
     case GameEventType.MovementDeclared: {
       const move = event.payload as IMovementDeclaredPayload;
       if (!finite(move.mpUsed)) return undefined;
+      const freed =
+        move.mpUsed > 0
+          ? whipHeldBefore(events, index, move.unitId)
+          : undefined;
       return {
         icon: 'movement',
         actor: unit(move.unitId),
-        text: movedText(move),
-        result: move.mpUsed > 0 ? `${move.mpUsed} MP` : undefined,
+        text: freed
+          ? `${movedText(move)} · chain whip lets go`
+          : movedText(move),
+        ...(freed && { target: unit(freed) }),
+        result: move.flight
+          ? `Velocity ${move.flight.velocity} Altitude ${move.flight.altitude}`
+          : move.mpUsed > 0
+            ? `${move.mpUsed} MP`
+            : undefined,
       };
     }
     case GameEventType.MovementInterrupted: {
@@ -96,11 +136,37 @@ export function moveRowParts(
         // The dice say that a booster's row is a check.
         text: boosterCheckName(check.reasonCode)
           ? name.replace(/ check$/, '')
-          : name,
-        result: [roll, check.passed ? 'Passed' : 'Failed']
+          : check.reasonCode === PSRTrigger.LegDestroyed
+            ? `${name} · leg destroyed`
+            : name,
+        result: [
+          roll,
+          check.passed ? 'Passed' : 'Failed',
+          check.altitudeLost ? `Altitude -${check.altitudeLost}` : '',
+        ]
           .filter(Boolean)
           .join(' '),
         muted: check.passed,
+      };
+    }
+    case GameEventType.AircraftCrashed: {
+      const crash = event.payload as IAircraftCrashedPayload;
+      if (!finite(crash.damage)) return undefined;
+      const { landing } = crash;
+      const damage = crash.damage > 0 ? `Damage ${crash.damage}` : '';
+      return {
+        icon: 'movement',
+        actor: unit(crash.unitId),
+        text: landing?.passed ? 'Landed' : 'Crashed',
+        result:
+          [
+            landing
+              ? rollComparison(landing.roll, landing.targetNumber).trim()
+              : '',
+            crash.lost ? 'destroyed' : damage,
+          ]
+            .filter(Boolean)
+            .join(' ') || undefined,
       };
     }
     case GameEventType.UnitStood: {

@@ -75,9 +75,6 @@ it('reads server construction, seeds the exact runtime unit, recovers it, remain
     parseCustomCombatDefinition({ ...atlas, id }, 'custom-other'),
   ).toBeNull();
   expect(listServerCustomCombatRefs()).toEqual([id]);
-  expect(
-    listServerCustomCombatRefs().every((ref) => ref.startsWith('custom-')),
-  ).toBe(true);
 
   const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
     method: 'GET',
@@ -212,7 +209,7 @@ it('reads server construction, seeds the exact runtime unit, recovers it, remain
 
 it('does not grant eligibility from saved metadata with missing construction or unsupported chassis topology', async () => {
   const invalid = save({ ...atlas, movement: undefined }, 'Incomplete');
-  const unsupported = save({ ...atlas, configuration: 'QuadVee' }, 'QuadVee');
+  const unsupported = save({ ...atlas, configuration: 'Hexapod' }, 'Hexapod');
   expect(listServerCustomCombatRefs()).toEqual([]);
   for (const id of [invalid, unsupported]) {
     await expect(

@@ -27,7 +27,7 @@ const OWNED_FILES = [
     'RecordSheetPanels.sections.tsx',
     'RecordSheetDisplay.tsx',
     'WeaponRow.tsx',
-    'ArmorPipRail.tsx',
+    'RemainingPoints.tsx',
     'WithdrawControl.tsx',
     'ConcedeButton.tsx',
   ].map((name) => join(GAMEPLAY_DIR, name)),
@@ -58,13 +58,6 @@ describe('tactical theme tokens', () => {
     },
   );
 
-  it('dock button tones are built from tactical tokens', () => {
-    expect(DockTheme.DOCK_SURFACE).toContain('bg-tactical-surface');
-    expect(DockTheme.ORDER_BUTTON).toContain('bg-tactical-surface-raised');
-    expect(DockTheme.ADVANCE_BUTTON).toContain('text-tactical-primary');
-    expect(DockTheme.RISKY_BUTTON).toContain('text-tactical-danger');
-  });
-
   it.each([
     'ORDER_BUTTON',
     'ADVANCE_BUTTON',
@@ -81,7 +74,6 @@ describe('tactical theme tokens', () => {
         <WithdrawControl
           unitId="u1"
           isWithdrawing={false}
-          enabled
           onDeclareWithdrawal={() => {}}
         />
         <WithdrawDisclosure unitId="u2" onDeclareWithdrawal={() => {}} />

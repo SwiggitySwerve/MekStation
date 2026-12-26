@@ -1,8 +1,20 @@
 import { render, screen } from '@testing-library/react';
 
+import type { ICampaign } from '@/types/campaign/Campaign';
+
+import { stagedContract } from '@/lib/campaign/contracts/__tests__/contractCompletion.fixtures';
 import { MissionCard } from '@/pages/gameplay/campaigns/[id]/missions';
+import { createCampaign } from '@/types/campaign/Campaign';
 import { MissionStatus } from '@/types/campaign/enums';
 import { createContract } from '@/types/campaign/Mission';
+
+let mockRunning: { href: string; encounterId: string }[] = [];
+jest.mock('@/pages-modules/gameplay/games/useUnfinishedBattles', () => ({
+  useUnfinishedBattles: () => ({ battles: mockRunning }),
+}));
+afterEach(() => {
+  mockRunning = [];
+});
 
 function makeContract(status: MissionStatus) {
   return createContract({
@@ -29,6 +41,47 @@ describe('MissionCard launch affordance', () => {
     );
   });
 
+  it('says that a battle nobody offered is an extra one', () => {
+    const mission = { ...makeContract(MissionStatus.ACTIVE), battles: [] };
+    render(<MissionCard campaignId="campaign-one" mission={mission} next />);
+    expect(
+      screen.getByRole('link', { name: 'Launch Extra Battle' }),
+    ).toBeVisible();
+    expect(screen.getByText(/^No battle is offered now\./)).toBeVisible();
+  });
+
+  it('continues an extra battle that is running', () => {
+    mockRunning = [{ href: '/gameplay/games/extra', encounterId: 'enc' }];
+    const mission = { ...makeContract(MissionStatus.ACTIVE), battles: [] };
+    render(<MissionCard campaignId="campaign-one" mission={mission} next />);
+    expect(
+      screen.getByRole('link', { name: 'Continue Battle' }),
+    ).toHaveAttribute('href', '/gameplay/games/extra');
+    expect(screen.queryByText(/No battle is offered/)).toBeNull();
+  });
+
+  it.each([true, false])(
+    'ends a contract only without a running battle (running: %s)',
+    (battleOpen) => {
+      render(
+        <MissionCard
+          campaignId="campaign-one"
+          mission={makeContract(MissionStatus.ACTIVE)}
+          battleOpen={battleOpen}
+        />,
+      );
+      const end = screen.getByRole('button', { name: 'End Contract' });
+      const reason = screen.queryByText(/Finish the battle first/);
+      if (battleOpen) {
+        expect(end).toBeDisabled();
+        expect(reason).toBeInTheDocument();
+      } else {
+        expect(end).toBeEnabled();
+        expect(reason).not.toBeInTheDocument();
+      }
+    },
+  );
+
   it('hides the launch link for non-launchable missions', () => {
     render(
       <MissionCard
@@ -40,6 +93,50 @@ describe('MissionCard launch affordance', () => {
     expect(
       screen.queryByRole('link', { name: 'Launch' }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('MissionCard of a contract the company has not reached', () => {
+  const campaign = {
+    ...createCampaign('Gray Dawn', 'mercenary'),
+    currentDate: new Date('3025-01-01T00:00:00.000Z'),
+    currentSystemId: 'terra',
+  };
+  const contract = {
+    ...stagedContract(),
+    systemId: 'Dieron',
+    lifecycleRulesVersion: 3,
+    startDate: '3025-01-19T00:00:00.000Z',
+  };
+  const card = (changes: Partial<ICampaign> = {}) =>
+    render(
+      <MissionCard
+        campaignId={campaign.id}
+        campaign={{ ...campaign, ...changes }}
+        mission={contract}
+      />,
+    );
+
+  it('says when it starts and how far it is, and offers no battle', async () => {
+    card();
+    expect(screen.getByText('Not Started')).toBeInTheDocument();
+    expect(
+      await screen.findByText(/^Dieron is 18 days of travel away/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Until then there are no battles and no pay\.$/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Open the Star Map' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Launch' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'End Contract' })).toBeEnabled();
+  });
+
+  it('can be fought from its first day', () => {
+    card({ currentDate: new Date(contract.startDate) });
+    expect(screen.queryByText('Not Started')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Launch' })).toBeInTheDocument();
   });
 });
 

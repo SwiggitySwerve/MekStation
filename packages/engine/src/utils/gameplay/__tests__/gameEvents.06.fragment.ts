@@ -16,29 +16,18 @@ import {
 } from '@/types/gameplay';
 
 import {
-  generateEventId,
   createGameCreatedEvent,
   createGameStartedEvent,
   createGameEndedEvent,
-  createPhaseChangedEvent,
-  createInitiativeOrderSetEvent,
   createInitiativeRolledEvent,
-  createMovementEnhancementActivatedEvent,
-  createGoProneMovementDeclaredEvent,
   createMovementDeclaredEvent,
-  createMovementLockedEvent,
   createAttackDeclaredEvent,
-  createAttacksRevealedEvent,
-  createAttackResolvedEvent,
   createDamageAppliedEvent,
   createHeatGeneratedEvent,
-  createHeatDissipatedEvent,
   createPilotHitEvent,
   createUnitDestroyedEvent,
   serializeEvent,
   deserializeEvent,
-  serializeEvents,
-  deserializeEvents,
 } from '../gameEvents';
 
 // =============================================================================
@@ -82,7 +71,11 @@ function createTestModifiers(): readonly IToHitModifier[] {
 describe('Event Serialization', () => {
   describe('serializeEvent', () => {
     it('should serialize event to JSON string', () => {
-      const event = createGameCreatedEvent('game-1', createTestConfig(), []);
+      const event = createGameCreatedEvent({
+        gameId: 'game-1',
+        config: createTestConfig(),
+        units: [],
+      });
 
       const json = serializeEvent(event);
 
@@ -95,7 +88,7 @@ describe('Event Serialization', () => {
     it('should preserve all event properties', () => {
       const config = createTestConfig({ turnLimit: 5 });
       const units = [createTestUnit()];
-      const event = createGameCreatedEvent('game-1', config, units);
+      const event = createGameCreatedEvent({ gameId: 'game-1', config, units });
 
       const json = serializeEvent(event);
       const parsed = JSON.parse(json) as {
@@ -148,66 +141,14 @@ describe('Event Serialization', () => {
     });
   });
 
-  describe('serializeEvents', () => {
-    it('should serialize multiple events to JSON array string', () => {
-      const events = [
-        createGameCreatedEvent('game-1', createTestConfig(), []),
-        createGameStartedEvent('game-1', 1, GameSide.Player),
-      ];
-
-      const json = serializeEvents(events);
-
-      expect(typeof json).toBe('string');
-      const parsed = JSON.parse(json) as unknown[];
-      expect(Array.isArray(parsed)).toBe(true);
-      expect(parsed).toHaveLength(2);
-    });
-
-    it('should handle empty array', () => {
-      const json = serializeEvents([]);
-
-      expect(json).toBe('[]');
-    });
-  });
-
-  describe('deserializeEvents', () => {
-    it('should deserialize JSON array string to events', () => {
-      const original = [
-        createGameCreatedEvent('game-1', createTestConfig(), [
-          createTestUnit(),
-        ]),
-        createGameStartedEvent('game-1', 1, GameSide.Player),
-        createPhaseChangedEvent(
-          'game-1',
-          2,
-          1,
-          GamePhase.Initiative,
-          GamePhase.Movement,
-        ),
-      ];
-      const json = serializeEvents(original);
-
-      const deserialized = deserializeEvents(json);
-
-      expect(deserialized).toHaveLength(3);
-      expect(deserialized[0].type).toBe(GameEventType.GameCreated);
-      expect(deserialized[1].type).toBe(GameEventType.GameStarted);
-      expect(deserialized[2].type).toBe(GameEventType.PhaseChanged);
-    });
-
-    it('should handle empty array', () => {
-      const deserialized = deserializeEvents('[]');
-
-      expect(deserialized).toHaveLength(0);
-    });
-  });
-
   describe('round-trip serialization', () => {
     it('should maintain event integrity through serialize/deserialize', () => {
       const events = [
-        createGameCreatedEvent('game-1', createTestConfig(), [
-          createTestUnit(),
-        ]),
+        createGameCreatedEvent({
+          gameId: 'game-1',
+          config: createTestConfig(),
+          units: [createTestUnit()],
+        }),
         createGameStartedEvent('game-1', 1, GameSide.Player),
         createInitiativeRolledEvent(
           'game-1',
@@ -240,18 +181,17 @@ describe('Event Serialization', () => {
           6,
           createTestModifiers(),
         ),
-        createDamageAppliedEvent(
-          'game-1',
-          5,
-          1,
-          'unit-2',
-          'ct',
-          5,
-          10,
-          15,
-          false,
-          undefined,
-        ),
+        createDamageAppliedEvent({
+          gameId: 'game-1',
+          sequence: 5,
+          turn: 1,
+          unitId: 'unit-2',
+          location: 'ct',
+          damage: 5,
+          armorRemaining: 10,
+          structureRemaining: 15,
+          locationDestroyed: false,
+        }),
         createHeatGeneratedEvent(
           'game-1',
           6,
@@ -292,8 +232,9 @@ describe('Event Serialization', () => {
         ),
       ];
 
-      const json = serializeEvents(events);
-      const restored = deserializeEvents(json);
+      const restored = events.map((event) =>
+        deserializeEvent(serializeEvent(event)),
+      );
 
       expect(restored).toHaveLength(events.length);
       for (let i = 0; i < events.length; i++) {

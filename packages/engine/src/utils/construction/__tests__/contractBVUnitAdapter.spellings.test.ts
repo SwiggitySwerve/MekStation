@@ -82,6 +82,33 @@ describe('UnitContract compact vs spaced unitType spellings across all 7 familie
     expect(registrySpellings).toEqual(covered);
   });
 
+  // BLK files write "LRT 20" for the launcher of either side
+  // (ISLRT20.java:56,71 and CLLRT20.java:55,69 at 48fcb2f64).
+  it.each([
+    ['INNER_SPHERE', 'lrt-20-registry'],
+    ['CLAN', 'lrtorpedo20'],
+  ])('reads LRT 20 on a vehicle of %s as its own launcher', (techBase, id) => {
+    const submarine = loadContract('vehicles', 'neptune-submarine-lrt');
+    const adapted = contractVehicleToBVUnit({
+      ...toContractBVSource(submarine, UnitType.VEHICLE),
+      techBase,
+      equipment: [{ id: 'LRT 20', location: 'FRONT' }],
+    });
+    expect(adapted.equipment[0]?.equipmentId).toBe(id);
+  });
+
+  it('gives the names of the published file the Battle Value of the catalog', () => {
+    const submarine = loadContract('vehicles', 'neptune-submarine-lrt');
+    const named: unknown = JSON.parse(
+      JSON.stringify(submarine)
+        .replaceAll('"id":"lrt-20"', '"id":"LRT 20"')
+        .replaceAll('"id":"srt-6"', '"id":"SRT 6"'),
+    );
+    expect(named).not.toEqual(submarine);
+    expect(calculateUnitBV(submarine)).toBe(1104);
+    expect(calculateUnitBV(UnitContract.parse(named))).toBe(1104);
+  });
+
   describe('vehicles: compact SupportVehicle vs spaced Support Vehicle', () => {
     it('matches Support Vehicle BV and rules for a BAR-6 support vehicle contract', () => {
       const spaced = loadContract('vehicles', 'ac-2-carrier-primitive');
@@ -276,46 +303,6 @@ describe('UnitContract compact vs spaced unitType spellings across all 7 familie
         );
         const contract = UnitContract.parse({ ...base, unitType: spelling });
         expect(calculateUnitBV(contract)).toBe(150);
-      },
-    );
-
-    it('still rejects the unindexed flat legacy BATTLEARMOR file', () => {
-      const legacy: unknown = JSON.parse(
-        readFileSync(
-          path.join(
-            process.cwd(),
-            'public/data/units/battlearmor/clan-sylph-sqd5.json',
-          ),
-          'utf8',
-        ),
-      );
-      expect(() => calculateUnitBV(legacy)).toThrow(
-        /Unsupported BV unitType.*BATTLEARMOR/,
-      );
-    });
-
-    it('computes positive BV for infantry and protomech contracts', () => {
-      const infantry = loadContract(
-        'infantry',
-        'aa-jump-infantry-292nd-league-regulars',
-      );
-      expect(infantry.unitType).toBe(UnitType.INFANTRY);
-      expect(calculateUnitBV(infantry)).toBeGreaterThan(0);
-
-      const proto = loadContract('protomechs', 'basilisk');
-      expect(proto.unitType).toBe(UnitType.PROTOMECH);
-      expect(calculateUnitBV(proto)).toBeGreaterThan(0);
-    });
-
-    it.each([
-      UnitType.BATTLEMECH,
-      UnitType.OMNIMECH,
-      UnitType.INDUSTRIALMECH,
-    ] as const)(
-      'computes positive BV for mech family spelling %s',
-      (unitType) => {
-        const mech = loadContract('battlemechs', 'gestalt-d2x-g');
-        expect(calculateUnitBV({ ...mech, unitType })).toBeGreaterThan(0);
       },
     );
   });

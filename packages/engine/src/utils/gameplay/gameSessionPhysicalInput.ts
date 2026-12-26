@@ -8,9 +8,10 @@ import { MovementType } from '@/types/gameplay';
 
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
+import { chainWhipInputFields } from './chainWhipHold';
+import { buildDefaultComponentDamageState } from './componentDamage';
 import { paysForSpotting } from './designatorMarkers';
 import { calculateFiringArc } from './firingArc';
-import { buildDefaultComponentDamageState } from './gameSessionAttackResolutionHelpers';
 import { buildTargetGeometryFields } from './gameSessionPhysicalInputGeometry';
 import {
   jumpJetAttackSelectedLegForLimb,
@@ -22,7 +23,7 @@ import {
   resolveRuntimePhysicalWeaponUsage,
   type IRuntimePhysicalWeaponUsage,
 } from './gameSessionPhysicalWeaponUsage';
-import { hexDistance } from './hexMath';
+import { coordToKey, hexDistance } from './hexMath';
 import { hasNativeHitTable } from './nativeAttackHitEvents';
 import {
   physicalAttackLimbsUsedThisTurn,
@@ -35,8 +36,10 @@ import { physicalAttackCircumstances } from './physicalAttacks/circumstances';
 import { physicalAttackUnitHeight } from './physicalAttacks/elevation';
 import { frontLegsFired } from './physicalAttacks/kickLeg';
 import { physicalFlightFacts } from './physicalAttacks/targetFlight';
+import { isLit } from './searchlights';
 import { raisedShieldArms } from './shields';
-import { waterDepthAtPosition } from './waterDepth';
+import { unitMass } from './unitFall';
+import { unitWaterDepth } from './unitInWater';
 
 type UnitState = IGameSession['currentState']['units'][string];
 
@@ -117,13 +120,11 @@ function buildWaterFields(
   const { attackerState, context, grid, targetContext } = options;
   return {
     heat: attackerState.heat,
-    isUnderwater:
-      (context.isUnderwater ?? false) || (targetContext?.isUnderwater ?? false),
     attackerWaterDepth: resolveAttackerWaterDepth(context, grid, attackerState),
     targetWaterDepth:
       targetContext?.attackerWaterDepth ??
       (grid && options.targetState
-        ? waterDepthAtPosition(grid, options.targetState.position)
+        ? unitWaterDepth(grid, options.targetState)
         : undefined),
   };
 }
@@ -137,7 +138,7 @@ function resolveAttackerWaterDepth(
     return context.attackerWaterDepth;
   }
   if (!grid) return undefined;
-  return waterDepthAtPosition(grid, attackerState.position);
+  return unitWaterDepth(grid, attackerState);
 }
 
 function buildAttackerStateFields(
@@ -147,17 +148,12 @@ function buildAttackerStateFields(
 ): Partial<IPhysicalAttackInput> {
   const { attackerState, attackType, context } = options;
   return {
-    weaponsFiredFromArm: weaponsFiredFromArmForAttack(
-      attackerState,
-      attackType,
-      context,
-      {
-        limb: options.limb ?? context.limb,
-        twoHandedZweihander:
-          options.twoHandedZweihander ?? context.twoHandedZweihander,
-        usage: attackerWeaponUsage,
-      },
-    ),
+    weaponsFiredFromArm: weaponsFiredFromArmForAttack(attackType, context, {
+      limb: options.limb ?? context.limb,
+      twoHandedZweihander:
+        options.twoHandedZweihander ?? context.twoHandedZweihander,
+      usage: attackerWeaponUsage,
+    }),
     attackerDestroyedLocations: attackerState.destroyedLocations,
     attackerUnitType:
       context.attackerUnitType ??
@@ -184,6 +180,11 @@ function buildAttackerStateFields(
     attackerProne: attackerState.prone,
     attackerHullDown: attackerState.hullDown,
     attackerStuck: attackerState.isStuck,
+    attackerCarriedClub: attackerState.carriedClub,
+    limbsInAttackerHex:
+      options.session.currentState.limbsInHex?.[
+        coordToKey(attackerState.position)
+      ],
     attackerBoardId: attackerState.boardId,
     attackerOccupiedBuildingId: attackerState.occupiedBuildingId,
   };
@@ -218,7 +219,6 @@ function buildTargetStateFields(
     targetRetreated: targetState?.hasRetreated,
     targetEjected: targetState?.hasEjected,
     targetBoardId: targetState?.boardId,
-    targetIsPassenger: targetState?.isPassenger,
     targetIsSwarming: targetState?.isSwarming,
     targetIsMakingDFA: targetState?.isMakingDFA,
     targetIsMakingDisplacementAttack: targetState?.isMakingDisplacementAttack,
@@ -234,7 +234,10 @@ function buildTargetStateFields(
     targetDistance: targetState
       ? hexDistance(attackerState.position, targetState.position)
       : undefined,
-    targetTonnage: context.targetTonnage,
+    // A tenth of it is what a charger takes (ChargeAttackAction.java:544-559).
+    targetTonnage:
+      context.targetTonnage ??
+      (targetState && unitMass(targetState, options.session.units)),
     targetEvading: targetState?.isEvading,
     targetEvasionBonus: targetState?.evasionBonus,
   };
@@ -329,6 +332,7 @@ function buildGrappleFields(
       context.targetIsGrappleAttacker ?? targetState?.isGrappleAttacker,
     attackerChainWhipGrappled:
       context.attackerChainWhipGrappled ?? attackerState.isChainWhipGrappled,
+    ...chainWhipInputFields(attackerState, targetState),
     attackerWeightClass: context.attackerWeightClass,
     targetWeightClass: context.targetWeightClass,
     attackerAlreadyGrappled: context.attackerAlreadyGrappled,
@@ -339,7 +343,7 @@ function buildTacOpsFields(
   options: IBuildPhysicalAttackInputOptions,
   attackerWeaponUsage: IRuntimePhysicalWeaponUsage,
 ): Partial<IPhysicalAttackInput> {
-  const { attackerState, context, grid } = options;
+  const { context, grid } = options;
   return {
     optionalRules:
       context.optionalRules ?? options.session.config.optionalRules,
@@ -363,13 +367,11 @@ function buildTacOpsFields(
     rightLegWet: context.rightLegWet,
     ...frontLegsFired(attackerWeaponUsage),
     leftLegWeaponFiredThisTurn: legWeaponFiredThisTurn(
-      attackerState,
       context,
       'left',
       attackerWeaponUsage,
     ),
     rightLegWeaponFiredThisTurn: legWeaponFiredThisTurn(
-      attackerState,
       context,
       'right',
       attackerWeaponUsage,
@@ -405,7 +407,9 @@ function buildPilotEnvironmentFields(
     environmentalLight:
       context.environmentalLight ??
       session.config.environmentalConditions?.light,
-    targetIlluminated: context.targetIlluminated,
+    targetIlluminated:
+      context.targetIlluminated ??
+      (options.targetState && isLit(options.targetState)),
     targetHeat: options.targetState?.heat,
     elevationDifference: context.elevationDifference,
     elevationContext: context.elevationContext,

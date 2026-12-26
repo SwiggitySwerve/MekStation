@@ -1,7 +1,6 @@
 import type {
   IActuatorDamage,
   IAttackerState,
-  ICombatContext,
   IIndirectFire,
   ISecondaryTarget,
   ITargetState,
@@ -30,7 +29,6 @@ import {
   calculatePartialCoverModifier,
   calculatePilotWoundModifier,
   calculateProneModifier,
-  calculateRangeModifier,
   calculateSecondaryTargetModifier,
   calculateSensorDamageModifier,
   calculateSpottingAttackerModifier,
@@ -39,20 +37,16 @@ import {
   calculateTargetSprintedModifier,
   calculateTargetingComputerModifier,
   calculateToHit,
-  calculateToHitFromContext,
   createBaseModifier,
-  formatToHitBreakdown,
   getProbability,
   getRangeBracket,
   getRangeModifierForBracket,
   getTerrainToHitModifier,
-  simpleToHit,
 } from '../toHit';
 
 export type {
   IActuatorDamage,
   IAttackerState,
-  ICombatContext,
   IIndirectFire,
   ISecondaryTarget,
   ITargetState,
@@ -82,7 +76,6 @@ export {
   calculatePartialCoverModifier,
   calculatePilotWoundModifier,
   calculateProneModifier,
-  calculateRangeModifier,
   calculateSecondaryTargetModifier,
   calculateSensorDamageModifier,
   calculateSpottingAttackerModifier,
@@ -91,14 +84,11 @@ export {
   calculateTargetSprintedModifier,
   calculateTargetingComputerModifier,
   calculateToHit,
-  calculateToHitFromContext,
   createBaseModifier,
-  formatToHitBreakdown,
   getProbability,
   getRangeBracket,
   getRangeModifierForBracket,
   getTerrainToHitModifier,
-  simpleToHit,
 };
 
 export function createTestAttackerState(
@@ -122,19 +112,6 @@ export function createTestTargetState(
     prone: false,
     immobile: false,
     partialCover: false,
-    ...overrides,
-  };
-}
-
-export function createTestCombatContext(
-  overrides: Partial<ICombatContext> = {},
-): ICombatContext {
-  return {
-    attacker: createTestAttackerState(),
-    target: createTestTargetState(),
-    range: 3,
-    arc: FiringArc.Front,
-    environmental: [],
     ...overrides,
   };
 }

@@ -2,21 +2,24 @@ import type {
   IHexCoordinate,
   IHexGrid,
   IMovementCapability,
+  IMovementDeclaredPayload,
   IPendingPSR,
   IUnitGameState,
 } from '@/types/gameplay';
 
 import { getHeatMovementPenalty } from '@/constants/heat';
 import { MovementType, PSRTrigger } from '@/types/gameplay';
-import { isBattleMechLikeUnitType } from '@/utils/gameplay/minefields/mineEntry';
+import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
+import { getPavementRoadBonusMP } from './calculations';
+import { movementModeForPath } from './mode';
 import { getMaxMP } from './movementCapability';
+import { earnsRoadBonus } from './roadBonus';
 import {
+  drivingGroundModifier,
   terrainAt,
   terrainFeaturesFromTag,
-  terrainPilotingModifier,
 } from './terrainFeatureQueries';
-import { isPavementSurfaceFeature } from './terrainRules';
 
 /** One move's extreme gravity check. */
 export interface IExtremeGravityCheck {
@@ -32,6 +35,8 @@ interface IExtremeGravityMove {
   readonly movementType: MovementType;
   readonly mpUsed: number;
   readonly path?: readonly IHexCoordinate[];
+  readonly steps?: IMovementDeclaredPayload['steps'];
+  readonly afterFall?: boolean;
   readonly capability?: IMovementCapability;
   readonly grid: IHexGrid;
 }
@@ -65,12 +70,7 @@ export function planExtremeGravityCheck(
       type,
       heat,
     );
-  // A 'Mech's roll takes the ground of the hex it ends in (Entity.java:9423,
-  // TWGameManager.java:29936, MovePathHandler.java:4020-4022).
-  const end = move.path?.[move.path.length - 1] ?? unit.position;
-  const ground = mek
-    ? terrainPilotingModifier(terrainFeaturesFromTag(terrainAt(move.grid, end)))
-    : 0;
+  const ground = drivingGround(move);
   const check = (
     reason: string,
     damage: number,
@@ -110,8 +110,19 @@ export function planExtremeGravityCheck(
       : null;
   }
 
-  // A vehicle that took the road bonus takes no damage (TWGameManager.java:18310).
-  if (vehicle && capability.pavementRoadBonusProfile && onPavementOnly(move)) {
+  // A vehicle that earned the road bonus takes no damage, also when it left the
+  // road later (TWGameManager.java:18303-18312).
+  if (
+    vehicle &&
+    move.path &&
+    getPavementRoadBonusMP(
+      movementModeForPath(movementType, capability),
+      capability,
+    ) > 0 &&
+    (move.afterFall
+      ? !unit.roadBonusLost
+      : earnsRoadBonus(move.grid, move.path, move.steps?.[0]?.kind === 'turn'))
+  ) {
     return null;
   }
   const limit = maxMP(
@@ -122,14 +133,16 @@ export function planExtremeGravityCheck(
   return check('Moved faster than at 1 G', mpUsed - limit);
 }
 
-/** Every hex of the path has a paved surface. */
-function onPavementOnly({ grid, path }: IExtremeGravityMove): boolean {
-  return (
-    path !== undefined &&
-    path.every((hex) =>
-      terrainFeaturesFromTag(terrainAt(grid, hex)).some(
-        isPavementSurfaceFeature,
-      ),
-    )
+/**
+ * A vehicle's roll takes the ground of the hex the move ends in (MegaMek
+ * 48fcb2f64 Entity.java:9423, :13611-13616). A 'Mech's roll adds its own.
+ */
+function drivingGround({ unit, path, grid }: IExtremeGravityMove): number {
+  if (unit.combatState?.kind !== 'vehicle') return 0;
+  const end = path?.[path.length - 1] ?? unit.position;
+  return drivingGroundModifier(
+    unit.combatState.state,
+    terrainFeaturesFromTag(terrainAt(grid, end)),
+    unit.abilities,
   );
 }

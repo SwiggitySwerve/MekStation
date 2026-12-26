@@ -2,7 +2,7 @@
  * Campaign persistence wiring
  *
  * Bridges `useCampaignStore` mutations to `useCampaignPersistenceStore`'s
- * dirty tracking (tasks 4.5). Subscribing to the campaign store and
+ * dirty tracking. Subscribing to the campaign store and
  * calling `markDirty` whenever the live `campaign` object reference
  * changes means day advancement and any edit re-arm the auto-save
  * debounce without each mutation site having to know about persistence.
@@ -12,19 +12,21 @@
  * campaign object — so a reference-identity check is a reliable dirty
  * signal.
  *
- * The same install/uninstall pair owns the discard-time flush listeners
- * (task 1.6): `pagehide` and a hidden `visibilitychange` are where a
+ * The same install/uninstall pair owns the discard-time flush listeners:
+ * `pagehide` and a hidden `visibilitychange` are where a
  * document goes away, and the pending envelope has to reach the server
  * before it does. `beforeunload` is deliberately NOT registered - it
  * fires nowhere `pagehide` does not, and registering it disables bfcache
- * in some engines, which is a regression in a fix whose whole purpose is
- * not losing state.
+ * in some engines, which works against not losing state.
  *
  * The pair also owns the `online` listener that runs a waiting retry of a
  * failed save at once.
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
+
+import { usePilotStore } from '@/stores/usePilotStore';
+import { loadPilotsAfresh } from '@/stores/usePilotStore.api';
 
 import {
   getCampaignStoreForRoster,
@@ -42,8 +44,23 @@ let unsubscribe: (() => void) | null = null;
 /** The campaign object reference last observed by the subscription. */
 let lastCampaign: ICampaign | null = null;
 
+/**
+ * How many battle corrections each campaign had when this page last held it.
+ * The pilots it holds may be from before any later one.
+ */
+const seenCorrections = new Map<string, number>();
+
 /** True while the discard-flush listeners are registered. */
 let discardListenersInstalled = false;
+
+/** Reads the pilots afresh when the campaign has corrections new to this page. */
+function noteCorrections({ id, battleCorrections }: ICampaign): void {
+  const now = battleCorrections?.length ?? 0;
+  const before = seenCorrections.get(id) ?? 0;
+  seenCorrections.set(id, now);
+  if (now > before)
+    void loadPilotsAfresh(usePilotStore.setState, usePilotStore.getState);
+}
 
 /** A document being discarded: flush whatever the debounce still holds. */
 function handlePageHide(): void {
@@ -114,12 +131,14 @@ export function installCampaignPersistenceWiring(): void {
     return;
   }
   lastCampaign = store.getState().campaign;
+  if (lastCampaign) noteCorrections(lastCampaign);
   unsubscribe = store.subscribe((state) => {
     const next = state.campaign;
     if (next === lastCampaign) {
       return;
     }
     const hadCampaign = lastCampaign !== null;
+    if (next) noteCorrections(next);
     lastCampaign = next;
     // A transition from no-campaign to a campaign is a load/create, not
     // an edit — record the baseline silently. Any change between two
@@ -143,4 +162,5 @@ export function uninstallCampaignPersistenceWiring(): void {
     unsubscribe = null;
   }
   lastCampaign = null;
+  seenCorrections.clear();
 }

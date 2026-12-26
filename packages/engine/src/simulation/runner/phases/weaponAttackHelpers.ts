@@ -3,7 +3,7 @@ export { weaponTypeFromMountId };
 import type { IToHitModifier } from '@/types/gameplay';
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
-import { FiringArc, RangeBracket } from '@/types/gameplay';
+import { RangeBracket } from '@/types/gameplay';
 import { explosionDamagePerRound } from '@/utils/gameplay/ammoTracking/roundDamage';
 
 import type { IWeapon } from '../../ai/types';
@@ -51,57 +51,6 @@ export function modifiersToPayload(
     value: m.value,
     source: m.source,
   }));
-}
-
-export function toFiringArc(
-  arc: 'front' | 'left' | 'right' | 'rear',
-): FiringArc {
-  switch (arc) {
-    case 'front':
-      return FiringArc.Front;
-    case 'left':
-      return FiringArc.Left;
-    case 'right':
-      return FiringArc.Right;
-    case 'rear':
-      return FiringArc.Rear;
-  }
-}
-
-/**
- * Prefer the destroyed component slot's exact `ammoBinId`, then fall back to
- * the legacy same-location lookup for older synthetic manifests. When no
- * loaded bin is found at the location or the exact targeted bin, returns
- * `null` and the runner skips the AmmoExplosion event.
- */
-export function findExplodingAmmoBin(
-  ammoState: Record<string, IAmmoSlotState>,
-  location: string,
-  ammoBinId?: string,
-): IAmmoSlotState | null {
-  if (ammoBinId !== undefined) {
-    const bin = ammoState[ammoBinId];
-    if (
-      bin &&
-      bin.location === location &&
-      bin.remainingRounds > 0 &&
-      bin.isExplosive
-    ) {
-      return bin;
-    }
-    return null;
-  }
-
-  for (const bin of Object.values(ammoState)) {
-    if (
-      bin.location === location &&
-      bin.remainingRounds > 0 &&
-      bin.isExplosive
-    ) {
-      return bin;
-    }
-  }
-  return null;
 }
 
 /**

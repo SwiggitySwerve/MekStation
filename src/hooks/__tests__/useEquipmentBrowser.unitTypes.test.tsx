@@ -59,27 +59,23 @@ it.each(Object.values(UnitType))(
   },
 );
 
-it('does not retain ammunition whose only compatible launcher was removed by catalogFilter', () => {
-  const { result } = renderHook(() =>
-    useEquipmentBrowser({
-      catalogFilter: (item) => item.category === EquipmentCategory.AMMUNITION,
-    }),
+it('does not retain ammunition whose only compatible launcher is not offered', () => {
+  const { equipment, setEquipment } = useEquipmentStore.getState();
+  setEquipment(
+    equipment.filter((item) => item.category === EquipmentCategory.AMMUNITION),
   );
-  expect(result.current.filteredEquipment).toEqual([]);
-  expect(result.current.totalItems).toBe(0);
+  const { result } = renderHook(() => useEquipmentBrowser());
+  // A coolant pod is the one round that no launcher fires.
+  expect(result.current.filteredEquipment.map((item) => item.id)).toEqual([
+    'coolant-pod-registry',
+  ]);
+  expect(result.current.totalItems).toBe(1);
 });
 
 it('keeps family candidates local and resets the page when switching family without reloading', () => {
   const shared = useEquipmentStore.getState().equipment;
   const { result, rerender } = renderHook(
-    ({ unitType }) =>
-      useEquipmentBrowser({
-        unitType,
-        catalogFilter:
-          unitType === UnitType.PROTOMECH
-            ? isProtoMechCatalogEquipment
-            : undefined,
-      }),
+    ({ unitType }) => useEquipmentBrowser({ unitType }),
     { initialProps: { unitType: UnitType.BATTLEMECH } },
   );
   const mech = result.current.filteredEquipment;

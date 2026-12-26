@@ -7,7 +7,7 @@ import type {
 } from '@/types/gameplay';
 import type { IC3NetworkState } from '@/utils/gameplay/c3Network';
 
-import { calculateGroundToAirAltitudeModifier } from '@/utils/gameplay/aerospace/groundToAir';
+import { flightAttackModifier } from '@/utils/gameplay/aerospace/flightAttack';
 import { buildC3TargetingOptions } from '@/utils/gameplay/combatProjection.conditions';
 import { isGroundToGroundGameAttack } from '@/utils/gameplay/groundToGround';
 import { weaponRangeProfile } from '@/utils/gameplay/range';
@@ -66,15 +66,15 @@ export function calculateWeaponAttackToHit(options: {
     distance,
     minimumRangeApplies,
   );
-  const groundToAirAltitudeModifier =
+  const flightModifier =
     attacker && targetUnit
-      ? calculateGroundToAirAltitudeModifier(attacker, targetUnit)
+      ? flightAttackModifier(attacker, targetUnit, weapon.name)
       : null;
-  const effectiveAttackerState = groundToAirAltitudeModifier
+  const effectiveAttackerState = flightModifier
     ? {
         ...attackerState,
         damageModifiers: combineAttackModifiers(attackerState.damageModifiers, [
-          groundToAirAltitudeModifier,
+          flightModifier,
         ]),
       }
     : attackerState;

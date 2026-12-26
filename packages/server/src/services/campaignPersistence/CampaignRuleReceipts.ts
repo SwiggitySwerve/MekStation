@@ -4,6 +4,7 @@
  */
 import type Database from 'better-sqlite3';
 
+import { tableExists } from '@/services/persistence/sqliteSchema';
 import {
   type RuleReceipt,
   ruleReceiptSchema,
@@ -14,14 +15,7 @@ export function storedRuleCommandIds(
   db: Database.Database,
   campaignId: string,
 ): string[] {
-  if (
-    !db
-      .prepare(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='solo_rule_receipts'",
-      )
-      .get()
-  )
-    return [];
+  if (!tableExists(db, 'solo_rule_receipts')) return [];
   return db
     .prepare('SELECT command_id FROM solo_rule_receipts WHERE campaign_id=?')
     .pluck()

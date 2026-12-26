@@ -10,15 +10,15 @@ import type {
   ISoloRosterUnit,
 } from '@/types/campaign/SoloOperations';
 
-import {
-  pilotStatusDisplayLabel,
-  repairKindDisplayLabel,
-  repairStatusDisplayLabel,
-  unitLocationDisplayLabel,
-} from '@/components/campaign/campaignStatusLabels';
+import { unitLocationDisplayLabel } from '@/components/campaign/campaignStatusLabels';
+import { crewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
 import { plural } from '@/utils/formatting/plural';
+import {
+  isSmallUnitRecord,
+  isTrooperLocation,
+} from '@/utils/gameplay/infantry/smallUnitLocations';
 
 export interface IConditionMeasure {
   readonly key: string;
@@ -38,6 +38,8 @@ export type RosterCondition =
       readonly kind: 'recorded';
       readonly armor: IConditionGroup;
       readonly structure: IConditionGroup;
+      /** A platoon's or squad's structure is its troopers. */
+      readonly structureLabel: 'Structure' | 'Troopers';
       readonly ammo: IConditionGroup;
       readonly destroyedLocations: readonly string[];
       readonly destroyedComponents: readonly string[];
@@ -48,6 +50,8 @@ export interface IRosterUnitView {
   readonly entry: ISoloRosterUnit;
   readonly pilotId?: string;
   readonly pilot?: SerializedCampaignRosterEntry;
+  /** A vehicle's people besides its driver. */
+  readonly crew: readonly SerializedCampaignRosterEntry[];
   readonly forces: readonly string[];
   readonly condition: RosterCondition;
   readonly repairs: readonly IRepairTicket[];
@@ -58,7 +62,6 @@ export interface IRosterView {
   readonly reserve: readonly SerializedCampaignRosterEntry[];
   readonly unlinkedRepairs: readonly IRepairTicket[];
   readonly counts: Readonly<Record<MissionReadinessUnitStatus, number>>;
-  readonly activeRepairs: number;
 }
 
 export const ELIGIBILITY_LABEL: Record<MissionReadinessUnitStatus, string> = {
@@ -66,10 +69,6 @@ export const ELIGIBILITY_LABEL: Record<MissionReadinessUnitStatus, string> = {
   risky: 'Eligible With Risk',
   blocked: 'Not Eligible',
 };
-
-export function pilotStatusLabel(pilot: SerializedCampaignRosterEntry): string {
-  return pilotStatusDisplayLabel(pilot.status);
-}
 
 /**
  * The chassis and variant to show after a unit's name, or empty when the name
@@ -154,6 +153,9 @@ function condition(unit: ISoloRosterUnit): RosterCondition {
       'location',
       recorded,
     ),
+    structureLabel: isSmallUnitRecord(state.currentStructurePerLocation)
+      ? 'Troopers'
+      : 'Structure',
     structure: group(
       measures(
         state.currentStructurePerLocation,
@@ -176,21 +178,20 @@ function condition(unit: ISoloRosterUnit): RosterCondition {
   };
 }
 
-export function repairKindLabel(ticket: IRepairTicket): string {
-  return repairKindDisplayLabel(ticket.kind);
-}
-
-export function repairStatusLabel(ticket: IRepairTicket): string {
-  return repairStatusDisplayLabel(ticket.status);
-}
-
 export function repairTarget(ticket: IRepairTicket): string {
   const parts: string[] = [];
   if (ticket.componentName) parts.push(ticket.componentName);
   if (ticket.location) parts.push(unitLocationDisplayLabel(ticket.location));
   if (ticket.ammoBinId) parts.push(`Bin ${ticket.ammoBinId}`);
   if (ticket.pointsToRestore !== undefined)
-    parts.push(plural(ticket.pointsToRestore, 'point'));
+    parts.push(
+      plural(
+        ticket.pointsToRestore,
+        ticket.kind === 'structure' && isTrooperLocation(ticket.location ?? '')
+          ? 'trooper'
+          : 'point',
+      ),
+    );
   return parts.join(' · ');
 }
 
@@ -209,9 +210,7 @@ export function buildRosterView(desk: ISoloOperationDesk): IRosterView {
   const pilots = new Map(desk.pilots.map((p) => [p.pilotId, p]));
   const repairs = desk.repairs.filter(isActiveRepairTicket);
   const unitIds = new Set(desk.units.map((u) => u.unit.unitId));
-  const assigned = new Set(
-    desk.units.flatMap((u) => (u.unit.pilotId ? [u.unit.pilotId] : [])),
-  );
+  const assigned = new Set(desk.units.flatMap((u) => crewOf(u.unit)));
   const counts = { eligible: 0, risky: 0, blocked: 0 };
   const units = desk.units.map((entry) => {
     const { unitId, pilotId } = entry.unit;
@@ -220,6 +219,7 @@ export function buildRosterView(desk: ISoloOperationDesk): IRosterView {
       entry,
       pilotId,
       pilot: pilotId ? pilots.get(pilotId) : undefined,
+      crew: (entry.unit.crewIds ?? []).flatMap((id) => pilots.get(id) ?? []),
       forces: desk.forces
         .filter((force) => force.unitIds.includes(unitId))
         .map((force) => force.name),
@@ -232,6 +232,5 @@ export function buildRosterView(desk: ISoloOperationDesk): IRosterView {
     reserve: desk.pilots.filter((p) => !assigned.has(p.pilotId)),
     unlinkedRepairs: repairs.filter((t) => !unitIds.has(t.unitId)),
     counts,
-    activeRepairs: repairs.length,
   };
 }

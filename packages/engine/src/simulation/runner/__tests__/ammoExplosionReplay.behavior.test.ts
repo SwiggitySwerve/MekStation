@@ -208,40 +208,47 @@ describe.each([
   });
 });
 
-it('does not consume ammunition for equipment-only explosions', () => {
-  const initial = makeState(5);
-  const events: IGameEvent[] = [];
-  const live = explodeCritical(initial, events, [
-    {
-      type: 'critical_hit_resolved',
-      payload: {
-        unitId: targetId,
-        location: 'right_torso',
-        slotIndex: 0,
-        componentType: 'equipment',
-        componentName: 'PPC Capacitor',
-        effect: 'Equipment explosion',
-        explosionDamage: 5,
-        destroyed: true,
+it.each([
+  ['equipment', 'PPC Capacitor', true],
+  // A gun the Core rule lets hold still explodes.
+  ['weapon', 'Rotary AC/5', false],
+] as const)(
+  'explodes %s %s without its ammunition',
+  (type, name, destroyed) => {
+    const initial = makeState(5);
+    const events: IGameEvent[] = [];
+    const live = explodeCritical(initial, events, [
+      {
+        type: 'critical_hit_resolved',
+        payload: {
+          unitId: targetId,
+          location: 'right_torso',
+          slotIndex: 0,
+          componentType: type,
+          componentName: name,
+          effect: 'Equipment explosion',
+          explosionDamage: 5,
+          destroyed,
+        },
       },
-    },
-  ]);
-  expect(
-    events.filter((event) => event.type === GameEventType.AmmoExplosion),
-  ).toHaveLength(1);
-  expect(
-    events.some((event) => event.type === GameEventType.DamageApplied),
-  ).toBe(true);
-  expect(
-    events.some((event) => event.type === GameEventType.AmmoConsumed),
-  ).toBe(false);
-  expect(live.units[targetId].ammoState).toEqual(
-    initial.units[targetId].ammoState,
-  );
-  expect(events.reduce(applyEvent, initial).units[targetId].ammoState).toEqual(
-    initial.units[targetId].ammoState,
-  );
-});
+    ]);
+    expect(
+      events.filter((event) => event.type === GameEventType.AmmoExplosion),
+    ).toHaveLength(1);
+    expect(
+      events.some((event) => event.type === GameEventType.DamageApplied),
+    ).toBe(true);
+    expect(
+      events.some((event) => event.type === GameEventType.AmmoConsumed),
+    ).toBe(false);
+    expect(live.units[targetId].ammoState).toEqual(
+      initial.units[targetId].ammoState,
+    );
+    expect(
+      events.reduce(applyEvent, initial).units[targetId].ammoState,
+    ).toEqual(initial.units[targetId].ammoState);
+  },
+);
 
 it('does not consume another loaded bin when the critical bin is untracked', () => {
   const initial = makeState(5);

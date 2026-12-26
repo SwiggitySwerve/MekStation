@@ -74,15 +74,6 @@ describe('add-attack-phase-ui § 11.1 — weapon selection updates attackPlan', 
     useGameplayStore.getState().reset();
   });
 
-  it('togglePlannedWeapon adds the weapon id into attackPlan.selectedWeapons', () => {
-    act(() => {
-      useGameplayStore.getState().togglePlannedWeapon('weap-a');
-    });
-    expect(useGameplayStore.getState().attackPlan.selectedWeapons).toEqual([
-      'weap-a',
-    ]);
-  });
-
   it('clicking a WeaponSelector checkbox fires onToggle with the weapon id', () => {
     const onToggle = jest.fn();
     render(
@@ -118,6 +109,11 @@ describe('add-attack-phase-ui § 11.2 — out-of-range weapons cannot be fired',
       screen.getByTestId('weapon-out-of-range-med-laser-1'),
     ).toBeInTheDocument();
     expect(screen.getByTestId('weapon-checkbox-med-laser-1')).toBeDisabled();
+    // The row's structural signal that no fire action can be taken.
+    expect(screen.getByTestId('weapon-row-med-laser-1')).toHaveAttribute(
+      'data-disabled',
+      'true',
+    );
   });
 
   it('renders a minimum-range penalty below minRange and keeps the weapon fireable', () => {
@@ -137,23 +133,6 @@ describe('add-attack-phase-ui § 11.2 — out-of-range weapons cannot be fired',
       screen.queryByTestId('weapon-out-of-range-lrm15-1'),
     ).not.toBeInTheDocument();
     expect(screen.getByTestId('weapon-checkbox-lrm15-1')).not.toBeDisabled();
-  });
-
-  it('marks the row as data-disabled when range exceeds longRange', () => {
-    render(
-      <WeaponSelector
-        weapons={[mediumLaser]}
-        rangeToTarget={30}
-        selectedWeaponIds={[]}
-        ammo={{}}
-        onToggle={jest.fn()}
-      />,
-    );
-    // `data-disabled="true"` on the row is the UI's structural signal
-    // that no fire action can be taken — matches the spec scenario
-    // "Out-of-range weapon is not fireable".
-    const row = screen.getByTestId('weapon-row-med-laser-1');
-    expect(row).toHaveAttribute('data-disabled', 'true');
   });
 });
 
@@ -227,7 +206,7 @@ function buildFakeSession(): {
     getResult: () => null,
     advancePhase: () => undefined,
     runAITurn: () => undefined,
-    getAvailableActions: () => ({ validMoves: [], validTargets: [] }),
+    getAvailableActions: () => ({ validTargets: [] }),
     concede: () => undefined,
   };
   return { session: fake, calls };
@@ -283,66 +262,6 @@ describe('add-attack-phase-ui § 11.4 — commit flow wires to engine applyAttac
   });
 });
 
-describe('indirect fire mode controls', () => {
-  it('renders a Direct/Indirect segmented control for weapon rows', () => {
-    render(
-      <WeaponSelector
-        weapons={[lrm15]}
-        rangeToTarget={8}
-        selectedWeaponIds={[]}
-        weaponModesByWeaponId={{ 'lrm15-1': 'Indirect' }}
-        ammo={{ 'lrm15-1': 8 }}
-        onToggle={jest.fn()}
-        onModeChange={jest.fn()}
-      />,
-    );
-
-    expect(screen.getByTestId('weapon-mode-control-lrm15-1')).toHaveAttribute(
-      'data-fire-mode',
-      'Indirect',
-    );
-    expect(screen.getByTestId('weapon-mode-indirect-lrm15-1')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-  });
-
-  it('routes indirect mode clicks through onModeChange', () => {
-    const onModeChange = jest.fn();
-    render(
-      <WeaponSelector
-        weapons={[lrm15]}
-        rangeToTarget={8}
-        selectedWeaponIds={[]}
-        ammo={{ 'lrm15-1': 8 }}
-        onToggle={jest.fn()}
-        onModeChange={onModeChange}
-      />,
-    );
-
-    fireEvent.click(screen.getByTestId('weapon-mode-indirect-lrm15-1'));
-    expect(onModeChange).toHaveBeenCalledWith('lrm15-1', 'Indirect');
-  });
-
-  it('surfaces mode validation errors without relying on color alone', () => {
-    render(
-      <WeaponSelector
-        weapons={[ac20]}
-        rangeToTarget={3}
-        selectedWeaponIds={[]}
-        weaponModeError="AC/20 cannot fire indirectly"
-        ammo={{ 'ac20-1': 5 }}
-        onToggle={jest.fn()}
-        onModeChange={jest.fn()}
-      />,
-    );
-
-    expect(screen.getByTestId('weapon-mode-error')).toHaveTextContent(
-      'AC/20 cannot fire indirectly',
-    );
-  });
-});
-
 // ---------------------------------------------------------------------------
 // 11.5 — Zero-ammo ammo-weapon cannot be fired
 // ---------------------------------------------------------------------------
@@ -368,21 +287,10 @@ describe('add-attack-phase-ui § 11.5 — zero-ammo ammo-weapons block firing', 
     );
     expect(screen.getByTestId('weapon-no-ammo-ac20-1')).toBeInTheDocument();
     expect(screen.getByTestId('weapon-checkbox-ac20-1')).toBeDisabled();
-  });
-
-  it('marks a zero-ammo weapon row as data-disabled', () => {
-    render(
-      <WeaponSelector
-        weapons={[ac20]}
-        rangeToTarget={3}
-        selectedWeaponIds={[]}
-        ammo={{ 'ac20-1': 0 }}
-        onToggle={jest.fn()}
-      />,
+    // Same row signal as the out-of-range case.
+    expect(screen.getByTestId('weapon-row-ac20-1')).toHaveAttribute(
+      'data-disabled',
+      'true',
     );
-    // `data-disabled="true"` is the UI's structural signal that the
-    // row is not fireable — same contract as the out-of-range case.
-    const row = screen.getByTestId('weapon-row-ac20-1');
-    expect(row).toHaveAttribute('data-disabled', 'true');
   });
 });

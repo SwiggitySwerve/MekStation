@@ -19,7 +19,6 @@ import {
   type IBattleSurface,
 } from '../../compactBattle/BattleSurface';
 import { ReviewedShotMarker } from '../../effects/ReviewedShotMarker';
-import { ShotOutcomeKind } from '../shotOutcome';
 import { VolleyReview, visibleVolley } from '../TurnReadout';
 
 const cover: IToHitModifier[] = [
@@ -64,13 +63,6 @@ const events = [
   }),
 ];
 
-it('exports each visible shot’s outcome for board rendering', () => {
-  expect(visibleVolley(state, events).map((s) => s.outcome.kind)).toEqual([
-    ShotOutcomeKind.NearMiss,
-    ShotOutcomeKind.CoverAbsorbed,
-  ]);
-});
-
 it('distinguishes repeated rolls by event and mount without revealing a hidden attacker’s mount', () => {
   const sameRoll = ['a', 'b'].map((weapon, index) =>
     createAttackResolvedEvent(
@@ -97,7 +89,7 @@ it('distinguishes repeated rolls by event and mount without revealing a hidden a
   const position = () => screen.getByTestId('shooting-review-position');
   expect(position()).toHaveAttribute('data-shot-sequence', '7');
   expect(position()).toHaveAttribute('data-weapon-id', 'a');
-  fireEvent.click(screen.getByRole('button', { name: 'Next shot' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Next Shot' }));
   expect(position()).toHaveAttribute('data-shot-sequence', '8');
   expect(position()).toHaveAttribute('data-weapon-id', 'b');
   rerender(
@@ -120,18 +112,42 @@ it('shows a near miss, then the building that absorbed the next shot', () => {
       names={{ atlas: 'Atlas', mad: 'Marauder' }}
     />,
   );
-  const panel = screen.getByRole('region', { name: 'Shooting results' });
+  const panel = screen.getByRole('region', { name: 'Shooting Results' });
   const outcome = () => within(panel).getByTestId('shot-outcome');
   expect(outcome()).toHaveTextContent(
     'Near miss · Partial cover +1 raised 7+ to 8+',
   );
   expect(outcome()).toHaveAttribute('data-shot-outcome', 'near-miss');
-  const next = screen.getByRole('button', { name: 'Next shot' });
+  const next = screen.getByRole('button', { name: 'Next Shot' });
   next.focus();
   fireEvent.click(next);
   expect(panel).toHaveTextContent('struck cover shielding Marauder');
   expect(outcome()).toHaveTextContent('Stopped by cover · Building 40 → 35');
-  expect(screen.getByRole('button', { name: 'Previous shot' })).toHaveFocus();
+  expect(screen.getByRole('button', { name: 'Previous Shot' })).toHaveFocus();
+});
+
+it('says a hit once, and adds a line only for the cover it went through', () => {
+  const hit = (weapon: string) =>
+    createAttackResolvedEvent('g', 9, 2, 'atlas', 'mad', weapon, 9, 8, true);
+  const names = { atlas: 'Atlas', mad: 'Marauder' };
+  const { rerender } = render(
+    <VolleyReview state={state} events={[hit('a')]} names={names} />,
+  );
+  const panel = screen.getByRole('region', { name: 'Shooting Results' });
+  const outcome = () => within(panel).getByTestId('shot-outcome');
+  expect(panel.textContent!.match(/hit/gi)).toHaveLength(1);
+  expect(outcome()).toHaveAttribute('data-shot-outcome', 'hit');
+  expect(outcome()).toHaveTextContent('hit Marauder');
+  rerender(
+    <VolleyReview
+      state={state}
+      events={[declare(1, 'a'), hit('a')]}
+      names={names}
+    />,
+  );
+  expect(panel.textContent!.match(/hit/gi)).toHaveLength(1);
+  expect(outcome()).toHaveAttribute('data-shot-outcome', 'hit');
+  expect(outcome()).toHaveTextContent(/^Through partial cover \+1$/);
 });
 
 it('anchors the selected result at the visible target or the recorded cover, with no origin for a hidden attacker', () => {
@@ -217,7 +233,7 @@ it('uses the compact board’s shared shot and adjacent pager without a results 
       />
     </BattleSurface.Provider>,
   );
-  const review = screen.getByRole('region', { name: 'Shooting results' });
+  const review = screen.getByRole('region', { name: 'Shooting Results' });
   expect(review).toHaveAttribute('data-layout', 'edge');
   expect(within(review).getByTestId('shot-outcome')).toHaveTextContent(
     'Near miss',
@@ -226,9 +242,9 @@ it('uses the compact board’s shared shot and adjacent pager without a results 
     within(review).getByTestId('shooting-review-position'),
   ).toHaveTextContent('1 of 2');
   expect(screen.queryByRole('dialog')).toBeNull();
-  const next = within(review).getByRole('button', { name: 'Next shot' });
+  const next = within(review).getByRole('button', { name: 'Next Shot' });
   expect(next.parentElement).toBe(
-    within(review).getByRole('button', { name: 'Previous shot' }).parentElement,
+    within(review).getByRole('button', { name: 'Previous Shot' }).parentElement,
   );
   fireEvent.click(next);
   expect(select).toHaveBeenCalledWith(shots[1].sequence);

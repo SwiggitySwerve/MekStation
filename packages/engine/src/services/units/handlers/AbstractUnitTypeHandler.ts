@@ -50,9 +50,7 @@ import {
   type IBlkHeaderTechnology,
   UnsupportedBlkTechnologyError,
 } from './unitHandlerShared';
-// ============================================================================
 // Abstract Base Handler
-// ============================================================================
 
 /**
  * Abstract base class for unit type handlers
@@ -79,9 +77,7 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
     return getUnitCategory(this.unitType);
   }
 
-  // ============================================================================
   // Template Methods (Override in Subclasses)
-  // ============================================================================
 
   /**
    * Parse unit-type-specific fields from BLK document
@@ -125,9 +121,7 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
    */
   protected abstract calculateTypeSpecificBV(unit: T): number;
 
-  // ============================================================================
   // Common Parsing Logic
-  // ============================================================================
 
   /**
    * Parse a BLK document into the unit type's interface
@@ -296,9 +290,7 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
     typeSpecificFields: Partial<T>,
   ): T;
 
-  // ============================================================================
   // Serialization
-  // ============================================================================
 
   /**
    * Serialize a unit to the standard serialization format
@@ -356,14 +348,7 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
     };
   }
 
-  /**
-   * Deserialize from standard format to unit interface
-   */
-  abstract deserialize(serialized: ISerializedUnit): IUnitParseResult<T>;
-
-  // ============================================================================
   // Validation
-  // ============================================================================
 
   /** An attached replacement must pass the same family check as parse. */
   protected sourceTypeError(document: IBlkDocument): string | undefined {
@@ -482,9 +467,7 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
     return { errors, warnings, infos };
   }
 
-  // ============================================================================
   // Calculations
-  // ============================================================================
 
   /**
    * Calculate total weight for the unit
@@ -510,9 +493,7 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
     return this.calculateTypeSpecificBV(this.constructionUnit(input));
   };
 
-  // ============================================================================
   // Location Support
-  // ============================================================================
 
   /**
    * Get the locations available for this unit type
@@ -520,9 +501,7 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
    */
   abstract getLocations(): readonly string[];
 
-  // ============================================================================
   // Handler Identification
-  // ============================================================================
 
   /**
    * Check if this handler can handle a given BLK document
@@ -551,19 +530,5 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
     }
 
     return false;
-  };
-}
-
-// ============================================================================
-// Helper Functions
-// ============================================================================
-
-export function createFailureResult<T extends IBaseUnit>(
-  errors: string[],
-  warnings: string[] = [],
-): IUnitParseResult<T> {
-  return {
-    success: false,
-    error: { errors, warnings },
   };
 }

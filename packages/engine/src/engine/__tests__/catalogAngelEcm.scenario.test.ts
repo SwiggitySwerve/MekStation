@@ -21,7 +21,7 @@ import {
   MovementType,
 } from '@/types/gameplay';
 import {
-  createEWState,
+  type IElectronicWarfareState,
   electronicWarfareFromUnits,
   isLineUnderAngelECM,
 } from '@/utils/gameplay/electronicWarfare';
@@ -220,8 +220,8 @@ describe('a Streak launcher under Angel ECM', () => {
 
   it('counts a field that covers only the line between the two', () => {
     // A field of radius 1 beside the middle of a line 8 hexes long.
-    const field = createEWState(
-      [
+    const field: IElectronicWarfareState = {
+      ecmSuites: [
         {
           type: 'angel',
           mode: 'ecm',
@@ -232,8 +232,8 @@ describe('a Streak launcher under Angel ECM', () => {
           range: 1,
         },
       ],
-      [],
-    );
+      activeProbes: [],
+    };
     const under = (from: number, to: number) =>
       isLineUnderAngelECM({ q: 0, r: from }, 'player', { q: 0, r: to }, field);
     expect(under(4, -4)).toBe(true);

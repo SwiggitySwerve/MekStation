@@ -1,4 +1,5 @@
 import type {
+  IGameSession,
   MovementEnhancementActivationKind,
   StandUpMode,
 } from '@/types/gameplay/GameSessionInterfaces';
@@ -18,8 +19,7 @@ import {
   LockState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType as MovementTypeEnum } from '@/types/gameplay/HexGridInterfaces';
-import { hasEjectionSystem } from '@/utils/gameplay/ejection';
-import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
+import { ejectionEvents } from '@/utils/gameplay/ejection';
 import {
   activateMovementEnhancement as activateMovementEnhancementAction,
   declarePhysicalAttack,
@@ -28,11 +28,14 @@ import {
   pivotVehicleTurret,
   torsoTwist as torsoTwistAction,
   type IPhysicalAttackContext,
+  type IPhysicalAttackOrderContext,
 } from '@/utils/gameplay/gameSession';
 import {
   canActInPhysicalAttack,
   lockPhysicalAttack,
+  passPhaseActivation,
 } from '@/utils/gameplay/gameSessionCore';
+import { layMinesAfterMove } from '@/utils/gameplay/minefields/mineLaying';
 import { declarePlayerWithdrawal } from '@/utils/gameplay/morale';
 import {
   getMaxMP,
@@ -41,16 +44,20 @@ import {
 } from '@/utils/gameplay/movement';
 import {
   physicalAttackDeclarationsForTurn,
-  type PhysicalAttackLimb,
+  physicalAttacksSpent,
+  type PhysicalOrderLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
+import { elevationDifferenceBetween } from '@/utils/gameplay/physicalAttacks/elevation';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
-import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
-import { representedUnitImmobileReason } from '@/utils/gameplay/unitImmobility';
-import { getUnitOperability } from '@/utils/gameplay/unitOperability';
+import {
+  isAntiMekOrder,
+  physicalAttackLimit,
+} from '@/utils/gameplay/physicalTiming';
+import { representedUnitMoveRefusal } from '@/utils/gameplay/unitImmobility';
 import { entryAt } from '@/utils/indexed';
 
-import type { IApplyMovementInput } from './InteractiveSession.actions.movement';
+import type { IApplyMovementOrder } from './InteractiveSession.actions.movement';
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
 
 import {
@@ -62,9 +69,7 @@ import {
 } from './InteractiveSession.actions';
 import { attemptOrderedStandUp } from './InteractiveSession.actions.failedStand';
 import {
-  d6RollerForInteractiveSessionResolvers,
   diceRollerForInteractiveSessionResolvers,
-  elevationDifferenceBetweenInteractiveSessionUnits,
   physicalContextByInteractiveSessionUnit,
   tryFinalizeAndPublishInteractiveSession,
 } from './InteractiveSession.lifecycle';
@@ -78,10 +83,7 @@ export type ApplyMovementArgs = [
   movementType: MovementType,
   path?: readonly IHexCoordinate[],
   standUpMode?: StandUpMode,
-  options?: {
-    readonly hullDownEntryAttempt?: boolean;
-    readonly goProneAttempt?: boolean;
-  } & Pick<IApplyMovementInput, 'backward' | 'backwardHexes' | 'shakeOffSwarm'>,
+  options?: IApplyMovementOrder,
 ];
 
 export type IInteractiveSessionPhysicalAttackOptions = Partial<
@@ -112,19 +114,23 @@ export function applyInteractiveSessionMovementCommand(
 ): void {
   const [unitId, to, facing, movementType, path, standUpMode, options] = args;
   context.setSession(
-    applyInteractiveSessionMovement({
-      session: context.getSession(),
-      grid: context.grid,
-      movementByUnit: context.movementByUnit,
+    layMinesAfterMove(
+      applyInteractiveSessionMovement({
+        session: context.getSession(),
+        grid: context.grid,
+        movementByUnit: context.movementByUnit,
+        unitId,
+        to,
+        facing,
+        movementType,
+        path,
+        standUpMode,
+        ...options,
+        diceRoller: diceRollerForInteractiveSessionResolvers(context),
+      }),
       unitId,
-      to,
-      facing,
-      movementType,
-      path,
-      standUpMode,
-      ...options,
-      diceRoller: diceRollerForInteractiveSessionResolvers(context),
-    }),
+      context.grid,
+    ),
   );
   tryFinalizeAndPublishInteractiveSession(context);
 }
@@ -146,7 +152,7 @@ export function attemptInteractiveSessionStandUp(
     unit.isStuck === true ||
     unit.lockState === LockState.Locked ||
     unit.lockState === LockState.Revealed ||
-    representedUnitImmobileReason(unit) !== null
+    representedUnitMoveRefusal(unit) !== null
   ) {
     return;
   }
@@ -236,7 +242,7 @@ export function applyInteractiveSessionRuntimeMovementStateCommand(
       session: context.getSession(),
       unitId,
       patch,
-      diceRoller: d6RollerForInteractiveSessionResolvers(context),
+      diceRoller: context.d6Roller,
       tonnageByUnit: context.tonnageByUnit,
     }),
   );
@@ -269,7 +275,7 @@ export function applyInteractiveSessionAttackCommand(
 }
 
 /**
- * Composed-volley commit (change `attack-phase-intent-composer`, design D2):
+ * Composed-volley commit (change `attack-phase-intent-composer`):
  * declares one attack group per target, primary first, then locks the
  * attacker once — an empty `groups` array is the explicit Hold Fire
  * (lock-only, no declarations). Per-group target hexes resolve from live
@@ -299,29 +305,29 @@ export function applyInteractiveSessionPhysicalAttackCommand(
   attackerId: string,
   targetId: string,
   attackType: PhysicalAttackType,
-  limb?: PhysicalAttackLimb,
+  limb?: PhysicalOrderLimb,
   options: IInteractiveSessionPhysicalAttackOptions = {},
 ): void {
   const session = context.getSession();
-  if (!canActInPhysicalAttack(session, attackerId)) return;
+  if (!canActInPhysicalAttack(session, attackerId, attackType)) return;
 
   const baseContext =
     physicalContextByInteractiveSessionUnit(context).get(attackerId);
   if (!baseContext) return;
 
-  const elevationDifference = elevationDifferenceBetweenInteractiveSessionUnits(
-    context,
-    attackerId,
-    targetId,
-  );
   const target = session.currentState.units[targetId];
   const attacker = entryAt(session.currentState.units, attackerId);
+  const elevationDifference = elevationDifferenceBetween(
+    context.grid,
+    attacker,
+    target,
+  );
   // A jump jet attack counts working jets, not the wing's MP.
   const movement = resolveRuntimeMovementCapability(
     attacker,
     context.movementByUnit.get(attackerId),
   );
-  const attackContext: IPhysicalAttackContext = {
+  const attackContext: IPhysicalAttackOrderContext = {
     ...baseContext,
     attackerJumpMP: movement?.jumpMP,
     ...buildJumpJetAttackSessionContext({
@@ -344,18 +350,20 @@ export function applyInteractiveSessionPhysicalAttackCommand(
     targetMovementComplete: true,
   };
 
-  const allowedPhysicalAttacks = physicalAttackLimit(
-    session.currentState,
-    attacker,
-    attackContext.pilotAbilities ?? attacker.abilities,
-  );
-  const priorDeclarations = physicalAttackDeclarationsForTurn(
-    session.events,
-    session.currentState.turn,
-    attackerId,
-  ).length;
-  if (priorDeclarations >= allowedPhysicalAttacks) {
-    context.setSession(lockPhysicalAttack(session, attackerId));
+  const allowedPhysicalAttacks = isAntiMekOrder(attackType)
+    ? 1
+    : physicalAttackLimit(
+        session.currentState,
+        attacker,
+        attackContext.pilotAbilities ?? attacker.abilities,
+      );
+  const spent = ({ events, currentState }: IGameSession) =>
+    physicalAttacksSpent(
+      physicalAttackDeclarationsForTurn(events, currentState.turn, attackerId),
+      allowedPhysicalAttacks,
+    );
+  if (spent(session)) {
+    context.setSession(passPhaseActivation(session, attackerId));
     tryFinalizeAndPublishInteractiveSession(context);
     return;
   }
@@ -367,15 +375,8 @@ export function applyInteractiveSessionPhysicalAttackCommand(
     attackType,
     attackContext,
   );
-  const declarationCount = physicalAttackDeclarationsForTurn(
-    declared.events,
-    declared.currentState.turn,
-    attackerId,
-  ).length;
   context.setSession(
-    declarationCount >= allowedPhysicalAttacks
-      ? lockPhysicalAttack(declared, attackerId)
-      : declared,
+    spent(declared) ? passPhaseActivation(declared, attackerId) : declared,
   );
   tryFinalizeAndPublishInteractiveSession(context);
 }
@@ -417,20 +418,12 @@ export function ejectInteractiveSessionUnit(
   const session = context.getSession();
   if (session.currentState.status !== GameStatus.Active) return;
 
-  const unit = session.currentState.units[unitId];
-  if (!unit || !getUnitOperability(unit).onField || !hasEjectionSystem(unit))
-    return;
-
-  appendAndPersistInteractiveSessionEvent(
-    context,
-    createUnitEjectedEvent(
-      session.id,
-      session.events.length,
-      session.currentState.turn,
-      session.currentState.phase,
-      unitId,
-      'player_declared',
-    ),
-  );
+  const events = ejectionEvents(session, unitId, {
+    reason: 'player_declared',
+    d6Roller: context.d6Roller,
+  });
+  if (events.length === 0) return;
+  for (const event of events)
+    appendAndPersistInteractiveSessionEvent(context, event);
   tryFinalizeAndPublishInteractiveSession(context);
 }

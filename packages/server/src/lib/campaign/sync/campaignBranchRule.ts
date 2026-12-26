@@ -1,31 +1,24 @@
 /**
- * The branch rule that replaced the journal's root pin (task 16.2).
+ * A command that names a branch must name the stream's current effective one.
  *
- * The journal held exactly one branch, pinned in three places: the
- * `EventBranchId` literal type, `z.literal(ROOT_EVENT_BRANCH_ID)` in the
- * append schema, and a storage CHECK on three tables. All three are gone,
- * so the journal will now STORE any non-empty branch id.
- *
- * What refuses an arbitrary one is this rule rather than a wall: a
- * command naming a branch is checked against the stream's CURRENT
- * EFFECTIVE branch and refused typed when they disagree. The only thing
- * that can move which id a stream accepts is therefore an activation
- * through the branches leaf - which is exactly the property the pin used
- * to provide by forbidding everything, and which it could not provide
- * without also forbidding the legitimate path.
- *
- * Extracted from `JournalCampaignEventStore` when that module crossed the
- * per-file line limit; the rule is its own concept and reads better here
- * than as two members of a storage adapter.
+ * The journal stores any non-empty branch id, so this rule is the only
+ * refusal of an arbitrary one. Only an activation through the branches leaf
+ * moves the branch a stream accepts.
  */
 
+import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 
 import { readActiveBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 
 /** The stream type every campaign journal record carries. */
-const CAMPAIGN_STREAM_TYPE = 'campaign';
+export const CAMPAIGN_STREAM_TYPE = 'campaign';
+
+/** The stream a campaign's authoritative history lives on. */
+export function campaignStreamRef(campaignId: string): IEventHistoryStreamRef {
+  return { streamType: CAMPAIGN_STREAM_TYPE, streamId: campaignId };
+}
 
 /**
  * A command named a branch that is not the stream's effective one.
@@ -69,11 +62,8 @@ export function resolveCampaignBranchId(
   const effective =
     branches === undefined
       ? ROOT_EVENT_BRANCH_ID
-      : readActiveBranchHead(
-          branches,
-          { streamType: CAMPAIGN_STREAM_TYPE, streamId: campaignId },
-          0,
-        ).branchId;
+      : readActiveBranchHead(branches, campaignStreamRef(campaignId), 0)
+          .branchId;
   if (requested !== undefined && requested !== effective) {
     throw new CampaignStaleBranchError(campaignId, requested, effective);
   }

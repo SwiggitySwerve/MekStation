@@ -16,7 +16,6 @@ import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { Money } from '@/types/campaign/Money';
 
-import { SUPPLY_RATES } from '../../repair/supplyPrice';
 import { soloWorkshopOrders } from '../soloWorkshop';
 
 const DATE = new Date('3025-03-01T00:00:00.000Z');
@@ -259,15 +258,6 @@ describe('soloWorkshopOrders', () => {
     ).toEqual(['completed', 'completed', 'completed']);
   });
 
-  it('keeps the rates in one Solo owner', () => {
-    expect(SUPPLY_RATES).toEqual({
-      armor: 625,
-      structure: 1250,
-      ammo: 100,
-      component: 10_000,
-    });
-  });
-
   it('uses stock on hand before buying the exact deficit, with no charge for stocked parts', () => {
     const spare = lot('medium-laser-unrelated', 3);
     const c = campaign({
@@ -406,9 +396,12 @@ describe('soloWorkshopOrders', () => {
         cost: 7500,
       },
     ]);
-    expect(service.workshop!.repairQueue!.map((t) => t.status)).toEqual([
-      'completed',
-      'completed',
+    // One job for the location does the work of both.
+    expect(
+      service.workshop!.repairQueue!.map((t) => [t.status, t.pointsToRestore]),
+    ).toEqual([
+      ['completed', 12],
+      ['cancelled', 7],
     ]);
     expect(
       service.workshop!.unitCombatStates.atlas.currentArmorPerLocation,

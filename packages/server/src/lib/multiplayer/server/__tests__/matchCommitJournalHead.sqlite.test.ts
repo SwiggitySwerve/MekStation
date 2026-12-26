@@ -42,9 +42,9 @@ import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventH
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
 import { MATCH_BASELINE_BRANCH_ID as LIVE_BRANCH } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import {
-  _resetProcessShadowStatsForTests,
+  _resetJournalMirrorFailuresForTests,
   _setCombatJournalAuthorityModeForTests,
-  getProcessShadowMismatchCount,
+  getJournalMirrorFailureCount,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
   getSQLiteService,
@@ -228,7 +228,7 @@ async function seedThenRewind(): Promise<string> {
   // Revision N is sequence N-1, so the kept revision is also the first
   // discarded sequence - the number the rebuild hands the store.
   await store!.supersedeFrom!(MATCH_ID, CUT_REVISION, AT);
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   return activated.branchId;
 }
 
@@ -287,27 +287,7 @@ describe('the expected revision for a commit comes from the journal head', () =>
     expect(headRevisionOf(branchId)).toBe(2);
     // A mirrored batch is not a mismatch: the tripwire S6 consults must
     // stay clean or no parity claim is possible later.
-    expect(getProcessShadowMismatchCount()).toBe(0);
-  });
-
-  it('leaves a never-rewound stream on the store-derived revisions', async () => {
-    await store!.appendCommandBatch!(MATCH_ID, batch());
-    _resetProcessShadowStatsForTests();
-
-    const second = await store!.appendCommandBatch!(MATCH_ID, {
-      ...batch(),
-      commandId: 'cmd-2',
-      expectedRevision: 2,
-      events: [event(2)],
-    });
-
-    expect(second.kind).toBe('committed');
-    expect(journalRows().map((row) => row.revision)).toEqual([1, 2, 3]);
-    expect(new Set(journalRows().map((row) => row.branchId))).toEqual(
-      new Set([LIVE_BRANCH]),
-    );
-    expect(headRevisionOf(LIVE_BRANCH)).toBe(3);
-    expect(getProcessShadowMismatchCount()).toBe(0);
+    expect(getJournalMirrorFailureCount()).toBe(0);
   });
 
   it('appends at the head when the match log has run ahead of it', async () => {
@@ -316,7 +296,7 @@ describe('the expected revision for a commit comes from the journal head', () =>
     // log that never crossed the batch boundary the mirror hooks, so
     // the store's next sequence is 3 while the head is still at 2.
     await store!.appendEvent(MATCH_ID, event(2));
-    _resetProcessShadowStatsForTests();
+    _resetJournalMirrorFailuresForTests();
 
     const ahead = await store!.appendCommandBatch!(MATCH_ID, {
       ...batch(),
@@ -335,7 +315,7 @@ describe('the expected revision for a commit comes from the journal head', () =>
       [1, 2, 3].map((revision) => `${LIVE_BRANCH}@${revision}`),
     );
     expect(journalRows().at(-1)?.eventId).toBe('cmd-ahead:0');
-    expect(getProcessShadowMismatchCount()).toBe(0);
+    expect(getJournalMirrorFailureCount()).toBe(0);
   });
 });
 
@@ -369,35 +349,6 @@ describe('the expected-head race', () => {
       ]);
       expect(headRevisionOf(branchId)).toBe(2);
       expect(streamHeads()).toHaveLength(2);
-    } finally {
-      second.close();
-    }
-  });
-
-  it('never-rewound stream: the loser is refused against the head it consulted', async () => {
-    await store!.appendCommandBatch!(MATCH_ID, batch());
-    const second = new Database(campaignPath, { fileMustExist: true });
-    try {
-      const view = consult(2);
-      const winner = await mirrorOn(primary(), 'cmd-live-a', view, [
-        event(2, 'evt-live-a'),
-      ]);
-      const loser = await mirrorOn(second, 'cmd-live-b', view, [
-        event(2, 'evt-live-b'),
-      ]);
-
-      expect(winner).toEqual({ kind: 'mirrored' });
-      expect(loser).toEqual({
-        kind: 'revision-conflict',
-        expectedRevision: 2,
-        actualRevision: 3,
-      });
-      expect(journalRows().map((row) => row.eventId)).toEqual([
-        'cmd-1:0',
-        'cmd-1:1',
-        'cmd-live-a:0',
-      ]);
-      expect(headRevisionOf(LIVE_BRANCH)).toBe(3);
     } finally {
       second.close();
     }

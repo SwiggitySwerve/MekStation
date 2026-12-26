@@ -1,5 +1,7 @@
 import type { MapProjectionMode } from '@/types/gameplay';
 
+import { isIsometricProjection, normalizeRotationStep } from './projection';
+
 type IsometricCameraDirection = 'left' | 'right';
 
 type ProjectionModeControlAttributes = {
@@ -54,17 +56,11 @@ export function formatIsometricRotationDegrees(rotationStep: number): number {
   return rotationStep * 60;
 }
 
-function normalizeIsometricRotationStep(rotationStep: number): number {
-  return ((rotationStep % 6) + 6) % 6;
-}
-
 function nextIsometricRotationStep(
   rotationStep: number,
   direction: IsometricCameraDirection,
 ): number {
-  return normalizeIsometricRotationStep(
-    rotationStep + (direction === 'right' ? 1 : -1),
-  );
+  return normalizeRotationStep(rotationStep + (direction === 'right' ? 1 : -1));
 }
 
 function formatProjectionModeLabel(mode: MapProjectionMode): string {
@@ -86,6 +82,11 @@ export function legacyProjectionToggleTarget(
 /** Views whose camera turns in 60-degree steps (buttons, Q/E, touch twist). */
 export function supportsCameraRotation(mode: MapProjectionMode): boolean {
   return mode === 'isometric2d' || mode === 'tabletop';
+}
+
+/** Views that show the rotate controls and a camera heading. */
+export function canTurnCamera(mode: MapProjectionMode): boolean {
+  return isIsometricProjection(mode) || supportsCameraRotation(mode);
 }
 
 /** The camera name the rotation controls use for a view. */

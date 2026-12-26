@@ -1,8 +1,9 @@
 import { Era } from '@/types/temporal/Era';
+import { vehicleEditorSchema } from '@/types/unit/VehicleSerialization';
 import { getSecondaryVehicleTurretConfiguration } from '@/utils/construction/vehicle/equipmentMounts';
 import { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSerializer';
 
-import { mapToVehicleState, vehicleEditorSchema } from '../vehicleMapping';
+import { mapToVehicleState } from '../vehicleMapping';
 import {
   base,
   config,
@@ -33,15 +34,6 @@ it('saves and reopens independent turret configuration without cached weight', (
   expect(reopened.baseChassisSecondaryTurretWeight).toBe(
     state.baseChassisSecondaryTurretWeight,
   );
-});
-
-it('continues accepting valid saved legacy turret objects', () => {
-  const editor = {
-    ...savedEditor(),
-    turret: { ...config, currentWeight: 42 },
-    secondaryTurret: null,
-  };
-  expect(vehicleEditorSchema.safeParse(editor).success).toBe(true);
 });
 
 it.each([

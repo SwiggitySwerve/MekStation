@@ -32,8 +32,6 @@ export interface ReplayControlsProps {
   canStepForward: boolean;
   /** Whether stepping backward is possible */
   canStepBackward: boolean;
-  /** Optional additional class names */
-  className?: string;
 }
 
 // =============================================================================
@@ -50,23 +48,19 @@ export function ReplayControls({
   onStepBackward,
   canStepForward,
   canStepBackward,
-  className = '',
 }: ReplayControlsProps): React.ReactElement {
   const isPlaying = playbackState === 'playing';
   const atStoppedStart = playbackState === 'stopped' && !canStepBackward;
 
   return (
-    <div
-      className={`flex items-center gap-1 ${className}`}
-      data-testid="replay-controls"
-    >
+    <div className="flex items-center gap-1" data-testid="replay-controls">
       {/* Go to Start */}
       <Button
         variant="ghost"
         size="sm"
         onClick={onStop}
         disabled={atStoppedStart}
-        title="Go to start (Home)"
+        title="Go to Start (Home)"
         className="touch-target"
         data-testid="replay-btn-skip-back"
       >
@@ -79,7 +73,7 @@ export function ReplayControls({
         size="sm"
         onClick={onStepBackward}
         disabled={!canStepBackward}
-        title="Step backward (Left Arrow)"
+        title="Step Backward (Left Arrow)"
         className="touch-target"
         data-testid="replay-btn-step-back"
       >
@@ -117,7 +111,7 @@ export function ReplayControls({
         size="sm"
         onClick={onStepForward}
         disabled={!canStepForward}
-        title="Step forward (Right Arrow)"
+        title="Step Forward (Right Arrow)"
         className="touch-target"
         data-testid="replay-btn-step-forward"
       >
@@ -130,7 +124,7 @@ export function ReplayControls({
         size="sm"
         onClick={onGoToEnd}
         disabled={!canStepForward}
-        title="Go to end (End)"
+        title="Go to End (End)"
         className="touch-target"
         data-testid="replay-btn-skip-forward"
       >

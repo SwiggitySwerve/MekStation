@@ -72,7 +72,8 @@
       "costCBills": 6000,
       "battleValue": 0,
       "introductionYear": 3051,
-      "special": ["Dissipates 2 heat", "Bonus for energy weapons"]
+      "special": ["Dissipates 2 heat", "Bonus for energy weapons"],
+      "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     }
   ]
 }

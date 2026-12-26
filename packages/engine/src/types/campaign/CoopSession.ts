@@ -1,5 +1,5 @@
 /**
- * Co-op campaign session metadata (`wire-coop-campaign-route`, design Wave 6.1).
+ * Co-op campaign session metadata.
  *
  * A campaign with a `coopSession` is a shared co-op campaign — the host's
  * authoritative copy or a guest's read-mostly mirror. Every co-op surface in
@@ -11,16 +11,9 @@
  * A campaign without a `coopSession` (the `undefined` case) is a normal
  * single-player campaign and SHALL NOT render any of those surfaces — that
  * gating is what keeps the single-player path untouched.
- *
- * Wave 5 (`add-coop-campaign-play`) shipped the entire authority model —
- * `CampaignMatchHost`, `CampaignGmArbiter`, `IGuestProposal`, the React
- * components — but no campaign carried the bit that said "I am a co-op
- * campaign". This module adds that bit.
  */
 
-// =============================================================================
 // Co-op session role
-// =============================================================================
 
 /**
  * The local user's role in a co-op campaign session.
@@ -35,9 +28,7 @@
  */
 export type CoopSessionMode = 'host' | 'guest';
 
-// =============================================================================
 // Co-op session
-// =============================================================================
 
 /**
  * Per-campaign co-op session metadata. Stamped on `campaign.coopSession`
@@ -87,9 +78,7 @@ export function getCoopMatchId(
   return session?.matchId ?? session?.hostMatchId;
 }
 
-// =============================================================================
 // Convenience constructors
-// =============================================================================
 
 /**
  * Build a host-side co-op session — used by `createCampaign` when the user

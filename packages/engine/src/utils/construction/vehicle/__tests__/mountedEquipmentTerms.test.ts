@@ -36,7 +36,6 @@ import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
 import { classifyTestTankMount } from '../mountedEquipmentTerms';
 import {
-  computeVehicleMountedWeightBreakdown,
   computeVehicleMountedWeightFigures,
   type VehicleMountedWeightState,
 } from '../mountedWeight';
@@ -145,7 +144,7 @@ describe('TestTank disaggregated mountedEquipment terms', () => {
       return catalog[id];
     };
 
-    const result = computeVehicleMountedWeightBreakdown(
+    const result = computeVehicleMountedWeightFigures(
       baseMounted(equipment),
       resolve,
     );
@@ -193,7 +192,7 @@ describe('TestTank disaggregated mountedEquipment terms', () => {
       'spot-welder': item('spot-welder', 2, C.MISC_EQUIPMENT),
     };
     const equipment = Object.keys(catalog).map((id, i) => mount(`m-${i}`, id));
-    const result = computeVehicleMountedWeightBreakdown(
+    const result = computeVehicleMountedWeightFigures(
       baseMounted(equipment),
       (id) => catalog[id],
     );
@@ -213,7 +212,7 @@ describe('TestTank disaggregated mountedEquipment terms', () => {
       mount('m-coolant', 'coolant-pod', VehicleLocation.BODY),
       mount('m-ecm', 'guardian-ecm', VehicleLocation.BODY),
     ];
-    const result = computeVehicleMountedWeightBreakdown(
+    const result = computeVehicleMountedWeightFigures(
       baseMounted(equipment),
       (id, isAmmo) => {
         if (id === 'ams' && isAmmo) return item('ams', 1, C.AMMUNITION);
@@ -249,7 +248,7 @@ describe('TestTank disaggregated mountedEquipment terms', () => {
       classifyTestTankMount(item('coolant-pod', 1, C.MISC_EQUIPMENT), true),
     ).toBe('ammo');
 
-    const result = computeVehicleMountedWeightBreakdown(
+    const result = computeVehicleMountedWeightFigures(
       baseMounted([
         mount('m-laser', 'medium-laser'),
         mount('m-fallback-ammo', 'ams', VehicleLocation.BODY, { isAmmo: true }),
@@ -300,7 +299,7 @@ describe('TestTank disaggregated mountedEquipment terms', () => {
       classifyTestTankMount(catalog['custom-composite-sensor'], false),
     ).toBe('miscEquipment');
 
-    const result = computeVehicleMountedWeightBreakdown(
+    const result = computeVehicleMountedWeightFigures(
       baseMounted(Object.keys(catalog).map((id, i) => mount(`m-${i}`, id))),
       (id) => catalog[id],
     );
@@ -334,7 +333,7 @@ describe('TestTank disaggregated mountedEquipment terms', () => {
       ),
       modulararmor: item('modulararmor', 1, C.MISC_EQUIPMENT),
     };
-    const result = computeVehicleMountedWeightBreakdown(
+    const result = computeVehicleMountedWeightFigures(
       baseMounted(Object.keys(catalog).map((id, i) => mount(`m-${i}`, id))),
       (id) => catalog[id],
     );
@@ -352,7 +351,7 @@ describe('TestTank disaggregated mountedEquipment terms', () => {
   it('distinguishes real zero from unknown across empty, zero-mass, unresolved, and invalid-mass states', () => {
     // 1. Empty equipment -> explicit zeros, not null.
     expect(
-      computeVehicleMountedWeightBreakdown(baseMounted([]), () => undefined),
+      computeVehicleMountedWeightFigures(baseMounted([]), () => undefined),
     ).toMatchObject({
       equipment: 0,
       weapons: 0,
@@ -363,7 +362,7 @@ describe('TestTank disaggregated mountedEquipment terms', () => {
 
     // 2. Zero-mass Clan CASE + zero-mass weapon -> explicit zeros.
     expect(
-      computeVehicleMountedWeightBreakdown(
+      computeVehicleMountedWeightFigures(
         baseMounted([
           mount('m-clcase', 'case', VehicleLocation.BODY, {
             sourceIdentity: { sourceId: 'CLCASE', resolvedId: 'case' },
@@ -381,7 +380,7 @@ describe('TestTank disaggregated mountedEquipment terms', () => {
 
     // 3. Unresolved non-ammo mount has unknown classification -> all three equipment buckets null.
     expect(
-      computeVehicleMountedWeightBreakdown(
+      computeVehicleMountedWeightFigures(
         baseMounted([
           mount('m-laser', 'medium-laser'),
           mount('m-unknown', 'mystery-device'),
@@ -402,7 +401,7 @@ describe('TestTank disaggregated mountedEquipment terms', () => {
 
     // 4. Unresolved explicit ammo mount taints only ammo; weapons & miscEquipment remain known.
     expect(
-      computeVehicleMountedWeightBreakdown(
+      computeVehicleMountedWeightFigures(
         baseMounted([
           mount('m-laser', 'medium-laser'),
           mount('m-ecm', 'guardian-ecm', VehicleLocation.BODY),
@@ -427,7 +426,7 @@ describe('TestTank disaggregated mountedEquipment terms', () => {
 
     // 5. Resolved mount with invalid mass taints only its own known bucket (no subtraction from total).
     expect(
-      computeVehicleMountedWeightBreakdown(
+      computeVehicleMountedWeightFigures(
         baseMounted([
           mount('m-laser', 'bad-laser'),
           mount('m-ammo', 'ac-5-ammo', VehicleLocation.BODY, { isAmmo: true }),
@@ -450,7 +449,7 @@ describe('TestTank disaggregated mountedEquipment terms', () => {
 
     // 6. Variable-mass misc mount whose resolved mass is null taints miscEquipment only.
     expect(
-      computeVehicleMountedWeightBreakdown(
+      computeVehicleMountedWeightFigures(
         baseMounted([
           mount('m-laser', 'medium-laser'),
           mount('m-dumper', 'dumper-front', VehicleLocation.FRONT),
@@ -474,7 +473,7 @@ describe('TestTank disaggregated mountedEquipment terms', () => {
     });
 
     // 7. Finite weapon weights whose sum overflows taint weapons (and equipment) without affecting ammo/misc.
-    const overflow = computeVehicleMountedWeightBreakdown(
+    const overflow = computeVehicleMountedWeightFigures(
       baseMounted([
         mount('m-w1', 'huge-1'),
         mount('m-w2', 'huge-2'),

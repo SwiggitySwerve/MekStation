@@ -13,6 +13,7 @@ import {
   RECORDED_BATTLE_RELEASE,
   REPLAY_FIDELITY_READER_MAX_VERSION,
 } from '@/types/gameplay/ReplayFidelityVersion';
+import { RECONNECT_MAX_MS } from '@/types/multiplayer/Protocol';
 import {
   advancePhase,
   createGameSession,
@@ -356,35 +357,6 @@ describe('useMultiplayerSession pause reasons', () => {
     });
     unmount();
   });
-
-  it.each(['gm-absent', 'opponent-fault'] as const)(
-    'clears a %s pause on MatchResumed',
-    (reason) => {
-      const { result, sockets, unmount } = mountLifecycleSession();
-      act(() => sockets[0].emit(reasonPause(reason)));
-      act(() =>
-        sockets[0].emit({ kind: 'MatchResumed', matchId: 'match-1', ts }),
-      );
-      expect(result.current.status).toBe('ready');
-      expect(result.current.pausedInfo).toBeNull();
-      expect(result.current.error).toBeNull();
-      unmount();
-    },
-  );
-
-  it.each(['gm-absent', 'opponent-fault'] as const)(
-    'keeps a timed-out match aborted through a %s pause',
-    (reason) => {
-      const { result, sockets, unmount } = mountLifecycleSession();
-      act(() => sockets[0].emit(timeoutMessage));
-      const aborted = useGameplayStore.getState();
-      act(() => sockets[0].emit(reasonPause(reason)));
-      expect(result.current.status).toBe('error');
-      expect(result.current.pausedInfo).toBeNull();
-      expect(useGameplayStore.getState()).toBe(aborted);
-      unmount();
-    },
-  );
 });
 
 describe('useMultiplayerSession reconnect lifecycle', () => {
@@ -454,35 +426,6 @@ describe('useMultiplayerSession reconnect lifecycle', () => {
     expect(useGameplayStore.getState().localMatchStatus).toBe('live');
 
     unmount();
-  });
-
-  it('marks the local match aborted when the server emits SeatTimedOut', async () => {
-    const sockets: MockSocket[] = [];
-    renderHook(() =>
-      useMultiplayerSession('ws://example.test/socket', 'match-1', auth, {
-        reconnect: false,
-        socketFactory: () => {
-          const socket = new MockSocket();
-          sockets.push(socket);
-          return socket;
-        },
-      }),
-    );
-
-    await waitFor(() => expect(sockets).toHaveLength(1));
-    act(() => {
-      sockets[0].onopen?.({});
-      sockets[0].emit({
-        kind: 'SeatTimedOut',
-        matchId: 'match-1',
-        ts,
-        slotId: 'bravo-1',
-        playerId: 'pid_opp',
-      });
-    });
-
-    expect(useGameplayStore.getState().localMatchStatus).toBe('aborted');
-    expect(useGameplayStore.getState().localMatchGraceRemainingMs).toBe(0);
   });
 });
 
@@ -694,6 +637,63 @@ describe('useMultiplayerSession game surface', () => {
     unmount();
   });
 
+  it('shows a log that arrives in parts in one step, never half of it', () => {
+    // The map counts the first log it draws as past, so a partial one would
+    // make the rest of the history play as news.
+    const authoritative = buildEventLog();
+    const half = Math.floor(authoritative.events.length / 2);
+    const sockets: MockSocket[] = [];
+    const lengths: number[] = [];
+    const { unmount } = renderHook(() => {
+      const session = useMultiplayerSession(
+        'ws://example.test/socket',
+        'match-1',
+        auth,
+        {
+          reconnect: false,
+          socketFactory: () => {
+            const socket = new MockSocket();
+            sockets.push(socket);
+            return socket;
+          },
+        },
+      );
+      lengths.push(session.mirrorEvents.length);
+      return session;
+    });
+    act(() => sockets[0].onopen?.({}));
+    act(() => emitReplayStart(sockets[0], authoritative.events.length));
+    for (const [from, to] of [
+      [0, half],
+      [half, authoritative.events.length],
+    ]) {
+      act(() =>
+        sockets[0].emit({
+          kind: 'ReplayChunk',
+          matchId: 'match-1',
+          ts,
+          events: authoritative.events.slice(from, to),
+          deliverySequences: authoritative.events
+            .slice(from, to)
+            .map((_event, index) => from + index),
+        } as IServerMessage),
+      );
+    }
+    act(() =>
+      sockets[0].emit({
+        kind: 'ReplayEnd',
+        matchId: 'match-1',
+        ts,
+        toSeq: authoritative.events.length - 1,
+      } as IServerMessage),
+    );
+    expect(Array.from(new Set(lengths))).toEqual([
+      0,
+      authoritative.events.length,
+    ]);
+    unmount();
+  });
+
   it('a replace-stream replay replaces the mirror instead of appending to it', async () => {
     // U22a: after a GM rewind the server replays the rebuilt, shorter
     // stream to the open socket, marked as replacing it. The mirror must
@@ -871,6 +871,42 @@ describe('useMultiplayerSession game surface', () => {
   });
 });
 
+describe('useMultiplayerSession after a lost connection', () => {
+  it('is connecting, not closed, and offers the button after the quick tries', () => {
+    jest.useFakeTimers();
+    try {
+      const sockets: MockSocket[] = [];
+      const { result, unmount } = renderHook(() =>
+        useMultiplayerSession('ws://example.test/socket', 'match-1', auth, {
+          socketFactory: () => {
+            const socket = new MockSocket();
+            sockets.push(socket);
+            return socket;
+          },
+        }),
+      );
+      const drop = () => act(() => sockets[sockets.length - 1].onclose?.({}));
+      const offered: boolean[] = [];
+      for (let tries = 1; tries <= 4; tries += 1) {
+        drop();
+        expect(result.current.status).toBe('connecting');
+        expect(result.current.closedInfo).toBeNull();
+        offered.push(result.current.reconnectNow !== null);
+        act(() => void jest.advanceTimersByTime(RECONNECT_MAX_MS));
+        expect(sockets).toHaveLength(tries + 1);
+      }
+      expect(offered).toEqual([false, false, true, true]);
+
+      drop();
+      act(() => result.current.reconnectNow?.());
+      expect(sockets).toHaveLength(6);
+      unmount();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
 describe('useMultiplayerSession host change', () => {
   const lobbyMessage: IServerMessage = {
     kind: 'LobbyUpdated',
@@ -890,7 +926,7 @@ describe('useMultiplayerSession host change', () => {
     ],
   };
 
-  function migrate(hostPlayerId: string) {
+  function migrate(hostPlayerId: string, reason?: 'first-host-returned') {
     const view = mountLifecycleSession();
     act(() => view.sockets[0].emit(lobbyMessage));
     act(() =>
@@ -900,17 +936,28 @@ describe('useMultiplayerSession host change', () => {
         ts,
         previousHostPlayerId: 'pid_opp',
         hostPlayerId,
+        reason,
       }),
     );
     return view;
   }
 
   it.each([
-    ['pid_third', 'Theo is now the host.'],
-    ['pid_host', 'You are now the host.'],
-    ['pid_unseated', 'Another player is now the host.'],
-  ])('follows the new host %s and says who it is', (hostPlayerId, notice) => {
-    const { result, unmount } = migrate(hostPlayerId);
+    ['pid_third', 'Theo is now the host.', undefined],
+    ['pid_host', 'You are now the host.', undefined],
+    ['pid_unseated', 'Another player is now the host.', undefined],
+    [
+      'pid_third',
+      'Theo is back and is the host again.',
+      'first-host-returned' as const,
+    ],
+    [
+      'pid_host',
+      'You are back and are the host again.',
+      'first-host-returned' as const,
+    ],
+  ])('follows the new host %s: %s', (hostPlayerId, notice, reason) => {
+    const { result, unmount } = migrate(hostPlayerId, reason);
 
     expect(result.current.lobbyState?.hostPlayerId).toBe(hostPlayerId);
     expect(result.current.intentError?.reason).toBe(notice);

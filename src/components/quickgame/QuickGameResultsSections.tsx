@@ -6,19 +6,20 @@
 import type React from 'react';
 
 import type { ICombatStats, IGameOutcome } from '@/lib/battle-session';
+import type { IGameEvent } from '@/types/gameplay';
 import type { IQuickGameUnit } from '@/types/quickgame/QuickGameInterfaces';
 import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';
 
 import { Card } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { UnitEndSign } from '@/components/ui/LogKind';
+import { LogSign } from '@/components/ui/Log';
+import { KindSign, UnitEndSign } from '@/components/ui/LogKind';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
-import { GamePhase } from '@/types/gameplay';
 import { projectUnitPerformance } from '@/utils/gameplay/combatStatistics';
 
 import type { IQuickGameUnitCondition } from './quickGameResults.derived';
 
-import { KeyMomentsCard } from './QuickGameKeyMoments';
+import { type IMomentUnit, KeyMomentsCard } from './QuickGameKeyMoments';
 import {
   buildKeyMomentFallback,
   buildResultExplanation,
@@ -150,7 +151,7 @@ export function BattleSummary({
                 Your Losses
               </p>
               <p className="text-text-theme-primary">
-                {outcome?.playerUnitsDestroyed ?? 0} destroyed
+                {outcome ? `${outcome.playerUnitsDestroyed} destroyed` : '—'}
               </p>
             </div>
             <div>
@@ -158,7 +159,7 @@ export function BattleSummary({
                 Enemy Losses
               </p>
               <p className="text-text-theme-primary">
-                {outcome?.opponentUnitsDestroyed ?? 0} destroyed
+                {outcome ? `${outcome.opponentUnitsDestroyed} destroyed` : '—'}
               </p>
             </div>
             <div>
@@ -211,6 +212,21 @@ export function BattleSummary({
 
       <KeyMomentsCard
         keyMoments={keyMoments}
+        units={
+          new Map<string, IMomentUnit>([
+            ...game.playerForce.units.map(
+              (unit) =>
+                [unit.instanceId, { name: unit.name, side: 'Player' }] as const,
+            ),
+            ...(game.opponentForce?.units ?? []).map(
+              (unit) =>
+                [
+                  unit.instanceId,
+                  { name: unit.name, side: 'Opponent' },
+                ] as const,
+            ),
+          ])
+        }
         emptyStateDetail={keyMomentFallback}
       />
     </div>
@@ -221,36 +237,29 @@ export function BattleSummary({
 // Unit Status Row
 // =============================================================================
 
-interface UnitStatusLabel {
-  readonly text: React.ReactNode;
-  readonly color: string;
-}
-
 /**
  * Leaving the battle and destruction come from the unit's lifecycle, never
  * from the damage bucket, so a retreated unit cannot read as operational.
  * Without a recorded condition the Quick Game wrapper flags remain the
  * fallback.
  */
-function unitStatusLabel(
+function unitStatusSign(
   unit: IQuickGameUnit,
   condition: IQuickGameUnitCondition | undefined,
-): UnitStatusLabel {
+): React.ReactElement {
+  const survived = <KindSign kind="intact" word="Survived" />;
   if (!condition) {
-    if (unit.isDestroyed)
-      return { text: <UnitEndSign code="destroyed" />, color: 'text-red-400' };
+    if (unit.isDestroyed) return <UnitEndSign code="destroyed" />;
     if (unit.isWithdrawn)
-      return {
-        text: <UnitEndSign code="withdrawn" word="Withdrawn" />,
-        color: 'text-amber-400',
-      };
-    return { text: 'Survived', color: 'text-emerald-400' };
+      return <UnitEndSign code="withdrawn" word="Withdrawn" />;
+    // The battle ended before its turn came.
+    if (unit.arrivesOnTurn !== undefined)
+      return <KindSign kind="notFought" word="Never Arrived" />;
+    return survived;
   }
 
   const { standing, damage } = condition;
-  if (standing.kind === 'destroyed') {
-    return { text: <UnitEndSign code="destroyed" />, color: 'text-red-400' };
-  }
+  if (standing.kind === 'destroyed') return <UnitEndSign code="destroyed" />;
   if (standing.kind === 'exited') {
     const ejected = standing.reason === 'ejected';
     const exit = (
@@ -259,30 +268,21 @@ function unitStatusLabel(
         word={ejected ? 'Ejected' : 'Retreated'}
       />
     );
-    return standing.destroyed
-      ? {
-          text: (
-            <>
-              {exit} <UnitEndSign code="destroyed" />
-            </>
-          ),
-          color: 'text-red-400',
-        }
-      : { text: exit, color: 'text-amber-400' };
+    return standing.destroyed ? (
+      <>
+        {exit} <UnitEndSign code="destroyed" />
+      </>
+    ) : (
+      exit
+    );
   }
-  if (!damage) return { text: 'Survived', color: 'text-emerald-400' };
-  return {
-    text: (
-      <UnitEndSign
-        code={damage.status}
-        word={damage.status.replace(/_/g, ' ')}
-      />
-    ),
-    color:
-      damage.status === 'crippled' || damage.status === 'critical'
-        ? 'text-amber-400'
-        : 'text-emerald-400',
-  };
+  if (!damage) return survived;
+  const word = damage.status.replace(/_/g, ' ');
+  if (damage.status === 'heavy_damage')
+    return <KindSign kind="damaged" word={word} />;
+  if (damage.status === 'critical')
+    return <KindSign kind="warning" word={word} />;
+  return <UnitEndSign code={damage.status} word={word} />;
 }
 
 export function UnitStatusRow({
@@ -293,18 +293,12 @@ export function UnitStatusRow({
 }: {
   unit: IQuickGameUnit;
   forceType: 'player' | 'opponent';
-  events: readonly { type: string; turn: number; phase: GamePhase }[];
+  events: readonly IGameEvent[];
   condition?: IQuickGameUnitCondition;
 }): React.ReactElement {
-  const performance = projectUnitPerformance(
-    events as Parameters<typeof projectUnitPerformance>[0],
-    unit.instanceId,
-  );
+  const performance = projectUnitPerformance(events, unit.instanceId);
 
-  const { text: statusText, color: statusColor } = unitStatusLabel(
-    unit,
-    condition,
-  );
+  const statusSign = unitStatusSign(unit, condition);
   const intact = condition !== undefined && !isWreckedCondition(condition);
   const damage = intact ? condition.damage : null;
   const conditionUnknown = intact && !condition.damage;
@@ -332,12 +326,19 @@ export function UnitStatusRow({
         </div>
         <div className="ml-auto flex items-center gap-4">
           <div className="text-text-theme-muted text-right text-xs">
-            <p>{performance.damageDealt} dmg dealt</p>
-            <p>{performance.kills} kills</p>
+            <p>
+              {performance.damageDealt}{' '}
+              <LogSign icon="impact" word="dmg dealt" title="Damage Dealt" />
+            </p>
+            <p>
+              {performance.kills}{' '}
+              <KindSign
+                kind="destroyed"
+                word={performance.kills === 1 ? 'kill' : 'kills'}
+              />
+            </p>
           </div>
-          <span className={`text-sm font-medium capitalize ${statusColor}`}>
-            {statusText}
-          </span>
+          <span>{statusSign}</span>
         </div>
       </div>
 
@@ -350,11 +351,13 @@ export function UnitStatusRow({
       {damage && (
         <div className="mt-2 flex gap-4">
           <ConditionBar
+            icon="shield"
             label="Armor"
             remainingPercent={100 - damage.armorDamagePercent}
             barColor="bg-cyan-500"
           />
           <ConditionBar
+            icon="structure"
             label="Structure"
             remainingPercent={100 - damage.structureDamagePercent}
             barColor="bg-amber-500"
@@ -366,10 +369,12 @@ export function UnitStatusRow({
 }
 
 function ConditionBar({
+  icon,
   label,
   remainingPercent,
   barColor,
 }: {
+  readonly icon: 'shield' | 'structure';
   readonly label: string;
   readonly remainingPercent: number;
   readonly barColor: string;
@@ -377,7 +382,12 @@ function ConditionBar({
   return (
     <div className="flex-1">
       <div className="mb-1 flex items-center justify-between text-xs">
-        <span className="text-text-theme-muted">{label}</span>
+        <LogSign
+          icon={icon}
+          word={label}
+          title={label}
+          className="text-text-theme-muted"
+        />
         <span className="text-text-theme-muted">
           {Math.round(remainingPercent)}%
         </span>

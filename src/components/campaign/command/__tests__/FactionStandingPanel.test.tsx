@@ -3,6 +3,7 @@ import React from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { FactionStandingLevel } from '@/types/campaign/factionStanding/IFactionStanding';
 
@@ -47,7 +48,9 @@ it('shows a met faction with its level, what the level does and why it moved', (
   expect(card).toHaveTextContent('Warm (+12.0)');
   expect(card).toHaveTextContent('Contract base pay +5%');
   expect(card).toHaveTextContent('Negotiation +1 on its contract clause rolls');
-  expect(card).toHaveTextContent('3025-03-02+2.7Contract success: Border Raid');
+  expect(card).toHaveTextContent(
+    `${formatCampaignDate('3025-03-02')}+2.7Contract success: Border Raid`,
+  );
 });
 
 it('says when standing changes if no faction is met', () => {
@@ -87,7 +90,7 @@ it('says what a liked company saves on food and housing and finds on offer', () 
     options: {
       ...base.options,
       useRoleBasedSalaries: true,
-      useFoodAndHousing: true,
+      payForFood: true,
     },
     factionStandings: {
       Davion: {

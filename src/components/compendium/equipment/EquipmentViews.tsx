@@ -12,14 +12,24 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
-import { equipmentTechLabel } from '@/utils/equipment/equipmentTechSide';
+import {
+  equipmentTechLabel,
+  troopLabel,
+} from '@/utils/equipment/equipmentTechSide';
+import { plural } from '@/utils/formatting/plural';
 
 import { getEquipmentDisplayColors } from './equipment.helpers';
 import { fixedAmount, weaponDamage, weaponRangeText } from './weaponFacts';
 
+type BadgeVariant = React.ComponentProps<typeof Badge>['variant'];
+
 export interface EquipmentEntry extends Pick<
   IEquipmentItem,
-  'damage' | 'ranges' | 'ammoPerTon' | 'variableEquipmentId'
+  | 'damage'
+  | 'ranges'
+  | 'ammoPerTon'
+  | 'variableEquipmentId'
+  | 'allowedUnitTypes'
 > {
   id: string;
   name: string;
@@ -36,6 +46,26 @@ export interface EquipmentEntry extends Pick<
 
 interface ViewProps {
   equipment: EquipmentEntry[];
+}
+
+/** The technology, and the troops when only they carry the item. */
+function OwnerBadges({ eq }: { eq: EquipmentEntry }): React.ReactElement {
+  const troop = troopLabel(eq);
+  return (
+    <span className="flex shrink-0 items-center gap-1.5">
+      {troop && (
+        <Badge variant="slate" size="sm">
+          {troop}
+        </Badge>
+      )}
+      {eq.techBase && (
+        <TechBaseBadge
+          techBase={eq.techBase}
+          sharedTechBase={eq.sharedTechBase}
+        />
+      )}
+    </span>
+  );
 }
 
 // Grid View - Compact cards (max 3 columns)
@@ -61,12 +91,7 @@ export function EquipmentGridView({
                 <h3 className="text-text-theme-primary group-hover:text-accent/90 line-clamp-1 text-sm leading-tight font-medium">
                   {eq.name}
                 </h3>
-                {eq.techBase && (
-                  <TechBaseBadge
-                    techBase={eq.techBase}
-                    sharedTechBase={eq.sharedTechBase}
-                  />
-                )}
+                <OwnerBadges eq={eq} />
               </div>
 
               {/* Stats row - compact inline */}
@@ -111,23 +136,7 @@ export function EquipmentGridView({
 
               {/* Category badge - using centralized colors */}
               {colors && (
-                <Badge
-                  variant={
-                    colors.badgeVariant as
-                      | 'rose'
-                      | 'amber'
-                      | 'sky'
-                      | 'violet'
-                      | 'fuchsia'
-                      | 'slate'
-                      | 'yellow'
-                      | 'teal'
-                      | 'emerald'
-                      | 'lime'
-                      | 'red'
-                  }
-                  size="sm"
-                >
+                <Badge variant={colors.badgeVariant as BadgeVariant} size="sm">
                   {colors.label}
                 </Badge>
               )}
@@ -149,6 +158,7 @@ export function EquipmentListView({
         const colors = getEquipmentDisplayColors(eq.category, eq.name);
         const damage = weaponDamage(eq)?.short;
         const range = weaponRangeText(eq);
+        const slots = fixedAmount(eq.criticalSlots, eq);
 
         return (
           <Link
@@ -174,8 +184,8 @@ export function EquipmentListView({
                 {fixedAmount(eq.weight, eq) !== undefined && (
                   <span className="font-mono">{eq.weight} t</span>
                 )}
-                {fixedAmount(eq.criticalSlots, eq) !== undefined && (
-                  <span className="font-mono">{eq.criticalSlots} slots</span>
+                {slots !== undefined && (
+                  <span className="font-mono">{plural(slots, 'slot')}</span>
                 )}
                 {damage && (
                   <span className="font-mono text-cyan-500">{damage} dmg</span>
@@ -190,31 +200,13 @@ export function EquipmentListView({
               <div className="flex flex-shrink-0 items-center gap-1.5">
                 {colors && (
                   <Badge
-                    variant={
-                      colors.badgeVariant as
-                        | 'rose'
-                        | 'amber'
-                        | 'sky'
-                        | 'violet'
-                        | 'fuchsia'
-                        | 'slate'
-                        | 'yellow'
-                        | 'teal'
-                        | 'emerald'
-                        | 'lime'
-                        | 'red'
-                    }
+                    variant={colors.badgeVariant as BadgeVariant}
                     size="sm"
                   >
                     {colors.label}
                   </Badge>
                 )}
-                {eq.techBase && (
-                  <TechBaseBadge
-                    techBase={eq.techBase}
-                    sharedTechBase={eq.sharedTechBase}
-                  />
-                )}
+                <OwnerBadges eq={eq} />
               </div>
 
               {/* Arrow */}
@@ -239,12 +231,13 @@ const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
   {
     key: 'name',
     header: 'Name',
+    lead: true,
     cell: (eq) => (
       <Link
         prefetch={false}
         href={`/compendium/equipment/${encodeURIComponent(eq.id)}`}
         // The Tech column is outside the link, so the link's name carries it too.
-        aria-label={`Open ${eq.name} equipment details${eq.techBase ? ` (${equipmentTechLabel({ ...eq, techBase: eq.techBase })})` : ''}`}
+        aria-label={`Open ${eq.name} equipment details${eq.techBase ? ` (${[equipmentTechLabel({ ...eq, techBase: eq.techBase }), troopLabel(eq)].filter(Boolean).join(', ')})` : ''}`}
         data-testid={`equipment-table-link-${eq.id}`}
         className="text-text-theme-primary hover:text-accent focus-visible:ring-accent flex min-h-6 items-center rounded-sm font-medium focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11"
       >
@@ -255,27 +248,12 @@ const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
   {
     key: 'type',
     header: 'Type',
+    lead: true,
     cell: (eq) => {
       const colors = getEquipmentDisplayColors(eq.category, eq.name);
       return (
         colors && (
-          <Badge
-            variant={
-              colors.badgeVariant as
-                | 'rose'
-                | 'amber'
-                | 'sky'
-                | 'violet'
-                | 'fuchsia'
-                | 'slate'
-                | 'yellow'
-                | 'teal'
-                | 'emerald'
-                | 'lime'
-                | 'red'
-            }
-            size="sm"
-          >
+          <Badge variant={colors.badgeVariant as BadgeVariant} size="sm">
             {colors.label}
           </Badge>
         )
@@ -286,6 +264,8 @@ const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
     key: 'damage',
     header: 'Damage',
     numeric: true,
+    mark: <AppIcon name="impact" size="inline" />,
+    isBlank: (eq) => !weaponDamage(eq)?.short,
     cell: (eq) => (
       <span className="text-cyan-400">{weaponDamage(eq)?.short ?? '-'}</span>
     ),
@@ -294,48 +274,53 @@ const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
     key: 'heat',
     header: 'Heat',
     numeric: true,
+    mark: <AppIcon name="flame" size="inline" />,
+    isBlank: (eq) => eq.heat === undefined,
     cell: (eq) => <span className="text-accent">{eq.heat ?? '-'}</span>,
   },
   {
     key: 'range',
     header: 'Range (S/M/L)',
     numeric: true,
+    mark: <AppIcon name="range" size="inline" />,
+    isBlank: (eq) => !weaponRangeText(eq),
     cell: (eq) => weaponRangeText(eq) ?? '-',
   },
   {
     key: 'minimum',
     header: 'Min Range',
     numeric: true,
+    mark: 'Min',
+    isBlank: (eq) => !eq.ranges?.minimum,
     cell: (eq) => eq.ranges?.minimum || '-',
   },
   {
     key: 'shots',
     header: 'Shots/Ton',
     numeric: true,
+    mark: <AppIcon name="ammo" size="inline" />,
+    isBlank: (eq) => !eq.ammoPerTon,
     cell: (eq) => eq.ammoPerTon || '-',
   },
   {
     key: 'weight',
     header: 'Weight',
     numeric: true,
+    mark: <AppIcon name="weight" size="inline" />,
     cell: (eq) => fixedAmount(eq.weight, eq) ?? 'Varies',
   },
   {
     key: 'slots',
     header: 'Slots',
     numeric: true,
+    mark: <AppIcon name="criticals" size="inline" />,
     cell: (eq) => fixedAmount(eq.criticalSlots, eq) ?? 'Varies',
   },
   {
     key: 'tech',
     header: 'Tech',
-    cell: (eq) =>
-      eq.techBase && (
-        <TechBaseBadge
-          techBase={eq.techBase}
-          sharedTechBase={eq.sharedTechBase}
-        />
-      ),
+    lead: true,
+    cell: (eq) => <OwnerBadges eq={eq} />,
   },
 ];
 
@@ -347,9 +332,11 @@ export function EquipmentTableView({
     <div className="bg-surface-base/30 border-border-theme-subtle/50 overflow-hidden rounded-lg border">
       <DataTable
         label="Equipment"
+        lines
         columns={EQUIPMENT_COLUMNS}
         rows={equipment}
         rowKey={(eq) => eq.id}
+        rowProps={() => ({ className: '@max-[34rem]:px-3' })}
       />
     </div>
   );

@@ -12,10 +12,10 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import {
-  isUnitDamagedForSale,
   unitSaleValue,
-  type IUnitSaleValue,
+  type IUnitSaleQuote,
 } from '@/lib/finances/unitSaleValue';
+import { calculateUnitCost } from '@/lib/unit-cost/unitCost';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
@@ -24,23 +24,38 @@ import { isOpenRefitOrder } from '../refit/refitPipeline';
 import { unitTradeRefusal } from './offerLifecycle';
 import { campaignWithoutUnit } from './unitDeparture';
 
+/** The sale's row in the ledger; a unit is sold once. */
+export const unitSaleId = (unitId: string): string => `tx-sale-${unitId}`;
+
 export const SELL_UNITS_OFF =
   "Selling units is off in this campaign's options.";
 
-export { isUnitDamagedForSale, unitSaleValue, type IUnitSaleValue };
+interface ILiveState {
+  readonly dayAdvanceInFlight: boolean;
+  readonly deployedUnitIds: readonly string[];
+  readonly battlePending: boolean;
+}
 
 export function unitSaleRefusal(
   campaign: ICampaign,
   unitId: string,
-  live: {
-    readonly dayAdvanceInFlight: boolean;
-    readonly deployedUnitIds: readonly string[];
-    readonly battlePending: boolean;
-  },
+  live: ILiveState,
+): string | undefined {
+  return (
+    unitTradeRefusal(campaign, live.dayAdvanceInFlight) ??
+    (campaign.options.sellUnits === false ? SELL_UNITS_OFF : undefined) ??
+    unitLeaveRefusal(campaign, unitId, live)
+  );
+}
+
+/** Why a unit cannot leave the company now, sold or handed over. */
+export function unitLeaveRefusal(
+  campaign: ICampaign,
+  unitId: string,
+  live: ILiveState,
 ): string | undefined {
   const blocked = unitTradeRefusal(campaign, live.dayAdvanceInFlight);
   if (blocked) return blocked;
-  if (campaign.options.sellUnits === false) return SELL_UNITS_OFF;
   if (live.deployedUnitIds.includes(unitId))
     return 'This unit is on a mission.';
   if (live.battlePending) return 'Advance the day to settle the last battle.';
@@ -51,6 +66,24 @@ export function unitSaleRefusal(
   )
     return 'Cancel the refit of this unit first.';
   return wreckClaimRefusal(campaign, unitId);
+}
+
+/** What a unit of this design sells for today; undefined for a kind without a price. */
+export function unitSaleQuote(
+  campaign: ICampaign,
+  unitId: string,
+  design: Parameters<typeof unitSaleValue>[2] &
+    Parameters<typeof calculateUnitCost>[0],
+  priceOf: Parameters<typeof calculateUnitCost>[1],
+): IUnitSaleQuote | undefined {
+  const cost = calculateUnitCost(design, priceOf);
+  return (
+    cost && {
+      newPrice: Math.round(cost.total),
+      unpriced: cost.unpriced,
+      ...unitSaleValue(campaign, unitId, design, cost.total),
+    }
+  );
 }
 
 /** The campaign after the sale: paid once, with nothing of the unit left. */
@@ -65,7 +98,7 @@ export function sellUnitFromCampaign(
     finances: {
       ...campaign.finances,
       ...recordTransaction(campaign.finances, {
-        id: `tx-sale-${unitId}`,
+        id: unitSaleId(unitId),
         type: TransactionType.Income,
         amount: new Money(price),
         date: campaign.currentDate,

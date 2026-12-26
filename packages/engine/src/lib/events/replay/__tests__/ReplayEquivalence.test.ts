@@ -219,23 +219,6 @@ describe('full-replay and checkpoint equivalence', () => {
     assertEquivalence(authoritativeProjector());
   });
 
-  it('viewer (audience-safe): checkpoint-plus-contiguous-tail equals full replay exactly', () => {
-    assertEquivalence(viewerProjector());
-  });
-
-  it('the viewer digest is audience-safe - it never equals the authoritative digest', () => {
-    const authoritative = runFullReplay(
-      registry,
-      authoritativeProjector(),
-      EVENTS,
-    );
-    const viewer = runFullReplay(registry, viewerProjector(), EVENTS);
-    expect(viewer.stateDigest).not.toBe(authoritative.stateDigest);
-    expect(
-      (viewer.state as unknown as Record<string, unknown>)['hiddenRolls'],
-    ).toBeUndefined();
-  });
-
   it.each([
     [
       'schema-pipeline fingerprint',

@@ -26,20 +26,16 @@ import {
 import { shadingFor } from '@/utils/terrain/elevationShading';
 
 import { hexPath, hexToPixel } from '../HexMapDisplay/renderHelpers';
+import { tabletopDirectionForEdge } from '../tabletop/TabletopTile.model';
 import {
   TerrainBaseLayer,
   TerrainContourLines,
-  TerrainFallbackGroup,
   TerrainFeatureTextureLayer,
   TerrainPrintEdge,
   TerrainReliefWash,
   TerrainSecondaryLayer,
 } from './TerrainArtLayer.layers';
-import {
-  flatFillFor,
-  resolveBoardTerrainStack,
-  terrainSymbolStateFor,
-} from './TerrainArtLayer.model';
+import { resolveBoardTerrainStack } from './TerrainArtLayer.model';
 import {
   featureTextureTypes,
   hasBridge,
@@ -59,24 +55,12 @@ export interface TerrainArtLayerProps {
    * derive contour edges against neighbors.
    */
   readonly terrainLookup: ReadonlyMap<string, IHexTerrain>;
-  /**
-   * If `true`, force fallback to the Phase 1 flat color path.
-   * Used by tests and by runtime error handling.
-   */
-  readonly forceFallback?: boolean;
-  /**
-   * A set of symbol ids to treat as missing (fallback instead of
-   * rendering). Used by tests to exercise the asset-load-failure path.
-   */
-  readonly missingSymbolIds?: ReadonlySet<string>;
 }
 
 export const TerrainArtLayer = React.memo(function TerrainArtLayer({
   hex,
   terrain,
   terrainLookup,
-  forceFallback,
-  missingSymbolIds,
 }: TerrainArtLayerProps): React.ReactElement {
   const { x, y } = hexToPixel(hex);
   const elevation = terrain?.elevation ?? 0;
@@ -101,27 +85,13 @@ export const TerrainArtLayer = React.memo(function TerrainArtLayer({
   );
 
   const contours = React.useMemo(() => {
-    const neighborElevs = hexNeighbors(hex).map((neighbor) =>
-      elevationLookup(neighbor, terrainLookup),
+    const neighbors = hexNeighbors(hex);
+    // One elevation per side of the hex, from the neighbour across it.
+    const neighborElevs = neighbors.map((_, edge) =>
+      elevationLookup(neighbors[tabletopDirectionForEdge(edge)], terrainLookup),
     );
     return contourSegmentsFor({ x, y }, elevation, neighborElevs);
   }, [hex, elevation, terrainLookup, x, y]);
-
-  if (forceFallback) {
-    return (
-      <TerrainFallbackGroup
-        hex={hex}
-        pathD={pathD}
-        fill={flatFillFor(firstFeature) ?? '#f8fafc'}
-      />
-    );
-  }
-
-  const symbolState = terrainSymbolStateFor(
-    stack,
-    firstFeature,
-    missingSymbolIds,
-  );
 
   return (
     <g data-testid={`terrain-art-${hex.q}-${hex.r}`}>
@@ -137,7 +107,6 @@ export const TerrainArtLayer = React.memo(function TerrainArtLayer({
         x={x}
         y={y}
         stack={stack}
-        symbolState={symbolState}
         firstFeature={firstFeature}
         pathD={pathD}
       />
@@ -151,15 +120,7 @@ export const TerrainArtLayer = React.memo(function TerrainArtLayer({
           bridge={hasBridge(terrain?.features)}
         />
       )}
-      <TerrainSecondaryLayer
-        hex={hex}
-        x={x}
-        y={y}
-        stack={stack}
-        symbolState={symbolState}
-        firstFeature={firstFeature}
-        pathD={pathD}
-      />
+      <TerrainSecondaryLayer hex={hex} x={x} y={y} stack={stack} />
       <TerrainReliefWash
         hex={hex}
         pathD={pathD}

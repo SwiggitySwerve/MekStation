@@ -2,8 +2,10 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
+import { slotsToCritEntries } from '@/components/customizer/critical-slots/criticalSlotTypes';
 import { LocationGrid } from '@/components/customizer/critical-slots/LocationGrid';
 import { MechLocation } from '@/types/construction';
+import { EquipmentCategory } from '@/types/equipment';
 
 // Mock SlotRow
 jest.mock('@/components/customizer/critical-slots/SlotRow', () => ({
@@ -32,12 +34,14 @@ describe('LocationGrid', () => {
     location: MechLocation.HEAD,
     data: {
       location: MechLocation.HEAD,
-      slots: [] as { index: number; type: 'empty' | 'system' | 'equipment' }[],
-      entries: [] as {
-        index: number;
-        primary: { index: number; type: 'empty' | 'system' | 'equipment' };
-        isDoubleSlot: boolean;
-      }[],
+      slots: [] as { index: number; type: 'empty' | 'system' }[],
+      // Six empty rows: every head slot.
+      entries: slotsToCritEntries(
+        Array.from({ length: 6 }, (_, index) => ({
+          index,
+          type: 'empty' as const,
+        })),
+      ),
       isSuperheavy: false,
     },
     assignableSlots: [],
@@ -71,6 +75,7 @@ describe('LocationGrid', () => {
         {
           index: 0,
           type: 'equipment' as const,
+          category: EquipmentCategory.MISC_EQUIPMENT,
           equipmentId: 'equip-1',
           equipmentName: 'Medium Laser',
         },
@@ -81,6 +86,7 @@ describe('LocationGrid', () => {
           primary: {
             index: 0,
             type: 'equipment' as const,
+            category: EquipmentCategory.MISC_EQUIPMENT,
             equipmentId: 'equip-1',
             equipmentName: 'Medium Laser',
           },
@@ -100,7 +106,14 @@ describe('LocationGrid', () => {
       ...defaultProps.data,
       entries: [
         { index: 0, primary: { index: 0, type: 'system' as const } },
-        { index: 1, primary: { index: 1, type: 'equipment' as const } },
+        {
+          index: 1,
+          primary: {
+            index: 1,
+            type: 'equipment' as const,
+            category: EquipmentCategory.MISC_EQUIPMENT,
+          },
+        },
         { index: 2, primary: { index: 2, type: 'empty' as const } },
       ].map((entry) => ({ ...entry, isDoubleSlot: false })),
     };
@@ -119,50 +132,6 @@ describe('LocationGrid', () => {
     await user.click(slot);
 
     expect(defaultProps.onSlotClick).toHaveBeenCalledWith(0);
-  });
-
-  it('should highlight assignable slots', () => {
-    render(<LocationGrid {...defaultProps} assignableSlots={[0, 1]} />);
-
-    expect(screen.getByTestId('slot-0')).toBeInTheDocument();
-    expect(screen.getByTestId('slot-1')).toBeInTheDocument();
-  });
-
-  it('should highlight selected equipment', () => {
-    const data = {
-      location: MechLocation.HEAD,
-      slots: [
-        {
-          index: 0,
-          type: 'equipment' as const,
-          equipmentId: 'equip-1',
-          equipmentName: 'Medium Laser',
-        },
-      ],
-      entries: [
-        {
-          index: 0,
-          primary: {
-            index: 0,
-            type: 'equipment' as const,
-            equipmentId: 'equip-1',
-            equipmentName: 'Medium Laser',
-          },
-          isDoubleSlot: false,
-        },
-      ],
-      isSuperheavy: false,
-    };
-
-    render(
-      <LocationGrid
-        {...defaultProps}
-        data={data}
-        selectedEquipmentId="equip-1"
-      />,
-    );
-
-    expect(screen.getByText('Medium Laser')).toBeInTheDocument();
   });
 
   it('should render different location labels', () => {

@@ -128,4 +128,51 @@ describe('CreateCampaignPage — preset selection configures the campaign (D-3)'
       PRESET_STARTING_FUNDS[CampaignPreset.STANDARD],
     );
   });
+
+  it('a House command keeps the House chosen on the type step', async () => {
+    render(<CreateCampaignPage />);
+    fireEvent.change(screen.getByTestId('campaign-name-input'), {
+      target: { value: 'Davion Guards' },
+    });
+    fireEvent.click(screen.getByTestId('wizard-next-btn'));
+    expect(screen.queryByLabelText('Faction')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /House Command/ }));
+    await screen.findByRole('option', { name: 'Davion (Federated Suns)' });
+    fireEvent.change(screen.getByLabelText('Faction'), {
+      target: { value: 'Davion' },
+    });
+    for (let step = 0; step < 3; step += 1)
+      fireEvent.click(screen.getByTestId('wizard-next-btn'));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('wizard-submit-btn'));
+    });
+    expect(useCampaignStore().getState().campaign).toMatchObject({
+      factionId: 'Davion',
+      campaignType: 'house_command',
+    });
+  });
+});
+
+describe('CreateCampaignPage — leaving the form', () => {
+  beforeEach(resetWorld);
+
+  it('goes at once while nothing is entered', () => {
+    render(<CreateCampaignPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Campaigns' }));
+    expect(mockRouterPush).toHaveBeenCalledWith('/gameplay/campaigns');
+  });
+
+  it.each(['Back to Campaigns', 'Cancel'])(
+    'asks first once something is entered (%s)',
+    (way) => {
+      render(<CreateCampaignPage />);
+      fireEvent.change(screen.getByTestId('campaign-name-input'), {
+        target: { value: 'Red Lanterns' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: way }));
+      expect(mockRouterPush).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+      expect(mockRouterPush).toHaveBeenCalledWith('/gameplay/campaigns');
+    },
+  );
 });

@@ -24,10 +24,12 @@ import {
   useRaisedArtCover,
 } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.raisedArtHitPriority';
 import {
+  useHexPlaces,
   useTabletopSpacing,
   useTabletopScale,
 } from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import { isExtraSide } from '@/components/gameplay/sideLook';
 import { miniaturePalette } from '@/components/gameplay/sprites/mechMiniatureProfiles';
 import { GameSide } from '@/types/gameplay';
 
@@ -145,7 +147,9 @@ function VisibleMiniature({
   const yields = covers.length > 0;
   const paintedHits = yields ? 'none' : undefined;
 
-  const shift = useTabletopSpacing().get(token.unitId) ?? 0;
+  const spacing = useTabletopSpacing().get(token.unitId) ?? 0;
+  // The whole token already stands at its place in a shared hex.
+  const shift = useHexPlaces().has(token.unitId) ? 0 : spacing;
   const { profile, kit, posture, radius } = tabletopMiniature(token, destroyed);
   const { headingSteps: facing, twistSteps: twist } = miniaturePose(
     token,
@@ -187,9 +191,11 @@ function VisibleMiniature({
         clearance={clearance}
         radius={radius}
         shape={
-          token.side === GameSide.Opponent
-            ? TabletopBaseShape.Hex
-            : TabletopBaseShape.Round
+          isExtraSide(token.side)
+            ? TabletopBaseShape.Square
+            : token.side === GameSide.Opponent
+              ? TabletopBaseShape.Hex
+              : TabletopBaseShape.Round
         }
         cameraSteps={cameraSteps}
         rim={team.accent}

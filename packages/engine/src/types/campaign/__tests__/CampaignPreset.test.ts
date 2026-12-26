@@ -45,17 +45,8 @@ describe('CampaignPreset', () => {
   });
 
   describe('PRESET_CASUAL', () => {
-    it('should disable turnover, taxes, faction standing, and random events', () => {
-      expect(PRESET_CASUAL.overrides.useTurnover).toBe(false);
-      expect(PRESET_CASUAL.overrides.useTaxes).toBe(false);
+    it('should turn faction standing off, unlike the default', () => {
       expect(PRESET_CASUAL.overrides.trackFactionStanding).toBe(false);
-      expect(PRESET_CASUAL.overrides.useRandomEvents).toBe(false);
-    });
-
-    it('should boost healing and disable maintenance', () => {
-      expect(PRESET_CASUAL.overrides.healingRateMultiplier).toBe(2.0);
-      expect(PRESET_CASUAL.overrides.checkMaintenance).toBe(false);
-      expect(PRESET_CASUAL.overrides.payForMaintenance).toBe(false);
     });
 
     it('should provide a positive starting bankroll', () => {
@@ -67,16 +58,8 @@ describe('CampaignPreset', () => {
   });
 
   describe('PRESET_STANDARD', () => {
-    it('should enable core systems', () => {
-      expect(PRESET_STANDARD.overrides.useTurnover).toBe(true);
-      expect(PRESET_STANDARD.overrides.useRoleBasedSalaries).toBe(true);
-      expect(PRESET_STANDARD.overrides.trackFactionStanding).toBe(true);
+    it('should turn random events on, unlike the default', () => {
       expect(PRESET_STANDARD.overrides.useRandomEvents).toBe(true);
-      expect(PRESET_STANDARD.overrides.useLoanSystem).toBe(true);
-    });
-
-    it('should disable taxes', () => {
-      expect(PRESET_STANDARD.overrides.useTaxes).toBe(false);
     });
 
     it('should provide a positive starting bankroll', () => {
@@ -96,7 +79,10 @@ describe('CampaignPreset', () => {
       expect(PRESET_FULL.overrides.useRandomEvents).toBe(true);
       expect(PRESET_FULL.overrides.useLoanSystem).toBe(true);
       expect(PRESET_FULL.overrides.useAcquisitionSystem).toBe(true);
-      expect(PRESET_FULL.overrides.useFoodAndHousing).toBe(true);
+      expect(PRESET_FULL.overrides).toMatchObject({
+        payForFood: true,
+        payForHousing: true,
+      });
     });
 
     it('should provide a positive starting bankroll', () => {

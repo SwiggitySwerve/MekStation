@@ -129,7 +129,7 @@ function buildFakeSessionWithUnit(): {
     getResult: () => null,
     advancePhase: () => undefined,
     runAITurn: () => undefined,
-    getAvailableActions: () => ({ validMoves: [], validTargets: [] }),
+    getAvailableActions: () => ({ validTargets: [] }),
     concede: () => undefined,
   };
 

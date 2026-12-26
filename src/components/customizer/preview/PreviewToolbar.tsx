@@ -316,7 +316,9 @@ export function PreviewToolbar({
         <RecordSheetActionError
           issue={actionError.issue}
           retryLabel={
-            actionError.action === 'print' ? 'Retry print' : 'Retry PDF export'
+            actionError.action === 'print'
+              ? 'Try Again: Print'
+              : 'Try Again: PDF Export'
           }
           onRetry={() => {
             void runAction(actionError.action);

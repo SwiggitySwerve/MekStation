@@ -4,7 +4,6 @@ import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import {
   type CombatLocation,
   type CombatLocationValues,
-  FiringArc,
   GameEventType,
   GamePhase,
   type IGameEvent,
@@ -12,14 +11,16 @@ import {
   type IHexCoordinate,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 
 import type { CriticalHitEvent } from './criticalHitResolution';
 import type { IUnitDamageState } from './damage';
 import type { ICreateUnitDestroyedEventInput } from './gameEvents/status';
 
 import { buildDefaultComponentDamageState } from './componentDamage';
-import { normalizeLocation } from './criticalHitResolution/manifest';
+import { skillsInBattle } from './crewSeats';
 import { cowlArmorAgainst } from './damage/cowl';
+import { coreRollIn } from './damage/pilot';
 import {
   createComponentDestroyedEvent,
   createCriticalHitEvent,
@@ -31,23 +32,6 @@ import {
 import { appendEvent } from './gameSessionCore';
 import { shieldFacts } from './shields';
 import { criticalSlotsNow } from './weaponExplosion';
-
-export function firingArcToString(
-  arc: FiringArc,
-): 'front' | 'rear' | 'left' | 'right' {
-  switch (arc) {
-    case FiringArc.Front:
-      return 'front';
-    case FiringArc.Rear:
-      return 'rear';
-    case FiringArc.Left:
-      return 'left';
-    case FiringArc.Right:
-      return 'right';
-    default:
-      return 'front';
-  }
-}
 
 export function emitCriticalEvents<Log extends ICombatLog>(
   session: Log,
@@ -70,7 +54,9 @@ export function emitCriticalEvents<Log extends ICombatLog>(
       // (48fcb2f64 HitData.java:64). The log names the slot that was hit.
       const payload = {
         ...event.payload,
-        location: normalizeLocation(event.payload.location as CombatLocation),
+        location: getFrontCombatLocation(
+          event.payload.location as CombatLocation,
+        ),
       };
       if (options?.emitCriticalHitPrelude === true) {
         currentSession = appendEvent(
@@ -105,30 +91,10 @@ export function emitCriticalEvents<Log extends ICombatLog>(
           payload.ammoBinId,
           payload.edgePointsRemaining,
           payload.weaponId,
-          {
-            ...(payload.missing !== undefined
-              ? { missing: payload.missing }
-              : {}),
-            ...(payload.breached !== undefined
-              ? { breached: payload.breached }
-              : {}),
-            ...(payload.hotLoaded !== undefined
-              ? { hotLoaded: payload.hotLoaded }
-              : {}),
-            ...(payload.linkedCriticalWeaponId !== undefined
-              ? { linkedCriticalWeaponId: payload.linkedCriticalWeaponId }
-              : {}),
-            ...(payload.linkedCriticalWeaponName !== undefined
-              ? { linkedCriticalWeaponName: payload.linkedCriticalWeaponName }
-              : {}),
-            ...(payload.explosionDamage !== undefined
-              ? { explosionDamage: payload.explosionDamage }
-              : {}),
-          },
+          payload,
         ),
       );
-      // Per `integrate-damage-pipeline` task 8 + 0.5.4: when a
-      // `CriticalHitResolved` flags the component as destroyed, also
+      // When a `CriticalHitResolved` flags the component as destroyed, also
       // emit a `ComponentDestroyed` event so UI + replay consumers
       // can render the slot-specific destruction without re-parsing
       // the `effect` string.
@@ -159,23 +125,22 @@ export function emitCriticalEvents<Log extends ICombatLog>(
       // (piloting-skill-rolls delta — PSRTriggered Carries Base Skill):
       // pass the unit's base piloting skill so consumers can render the
       // full PSR target-number arithmetic.
-      const psrUnit = currentSession.units?.find(
-        (u) => u.id === payload.unitId,
-      );
       currentSession = appendEvent(
         currentSession,
-        createPSRTriggeredEvent(
-          currentSession.id,
-          currentSession.events.length,
+        createPSRTriggeredEvent({
+          gameId: currentSession.id,
+          sequence: currentSession.events.length,
           turn,
           phase,
-          payload.unitId,
-          payload.reason,
-          payload.additionalModifier,
-          payload.triggerSource,
-          psrUnit?.piloting,
-          payload.reasonCode,
-        ),
+          unitId: payload.unitId,
+          reason: payload.reason,
+          additionalModifier: payload.additionalModifier,
+          triggerSource: payload.triggerSource,
+          basePilotingSkill: skillsInBattle(currentSession, payload.unitId)
+            .piloting,
+          reasonCode: payload.reasonCode,
+          actuatorLeg: payload.actuatorLeg,
+        }),
       );
       continue;
     }
@@ -193,6 +158,8 @@ export function emitCriticalEvents<Log extends ICombatLog>(
 
     if (event.type === 'pilot_hit') {
       const payload = event.payload;
+      if (currentSession.currentState.units[payload.unitId]?.hasEjected)
+        continue;
       currentSession = appendEvent(
         currentSession,
         createPilotHitEvent(
@@ -266,13 +233,10 @@ const DEFAULT_REAR_ARMOR: Record<
   right_torso: 7,
 };
 
-/**
- * A unit's damage state. It carries the unit's critical slots, so callers that
- * roll their own criticals pass `rollCriticalHits: false` to `resolveDamage`
- * and record its `criticalEvents`, the engine slots a lost side torso took.
- */
-export function buildDamageStateFromUnit(
+/** What a hit on the unit reads, without its critical slots. */
+export function buildDamageStateWithoutCriticals(
   unit: IUnitGameState,
+  phase: GamePhase,
   attackerPosition?: IHexCoordinate,
 ): IUnitDamageState {
   const armorRecord = unit.armor as CombatLocationValues;
@@ -290,26 +254,47 @@ export function buildDamageStateFromUnit(
     structure: structureRecord,
     destroyedLocations: unit.destroyedLocations as CombatLocation[],
     armorTypeByLocation: unit.armorTypeByLocation,
+    unitQuirks: unit.unitQuirks,
+    hasIndustrialStructure: unit.hasIndustrialStructure,
+    structureTypeByLocation: unit.structureTypeByLocation,
     ...cowlArmorAgainst(unit, attackerPosition),
     pilotWounds: unit.pilotWounds,
     pilotToughness: unit.pilotToughness,
     pilotConscious: unit.pilotConscious,
+    crewType: unit.crewType,
+    crewSeats: unit.crewSeats,
+    pilotExtraHits: unit.pilotExtraHits,
     pilotAbilities: unit.abilities,
     neuralInterfaceActive: unit.neuralInterfaceActive,
     edgePointsRemaining: unit.edgePointsRemaining,
+    coreRoll: coreRollIn(unit, phase),
     unitId: unit.id,
     destroyed: unit.destroyed,
     ...shieldFacts(unit),
+  };
+}
+
+/**
+ * A unit's damage state. It carries the unit's critical slots, so callers that
+ * roll their own criticals pass `rollCriticalHits: false` to `resolveDamage`
+ * and record its `criticalEvents`, the engine slots a lost side torso took.
+ */
+export function buildDamageStateFromUnit(
+  unit: IUnitGameState,
+  phase: GamePhase,
+  attackerPosition?: IHexCoordinate,
+): IUnitDamageState {
+  return {
+    ...buildDamageStateWithoutCriticals(unit, phase, attackerPosition),
     criticalContext: {
       unitId: unit.id,
       manifest: criticalSlotsNow(unit),
       componentDamage:
         unit.componentDamage ?? buildDefaultComponentDamageState(),
+      gyroType: unit.gyroType,
     },
   };
 }
-
-export { buildDefaultComponentDamageState } from './componentDamage';
 
 export function buildWeaponAttackDataMap<
   T extends { readonly weaponId: string },

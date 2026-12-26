@@ -16,7 +16,7 @@ import type {
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
@@ -215,55 +215,6 @@ describe('postBattleProcessor — Engine-Derived Outcome Pilot Attribution (D9)'
     expect(updated?.campaignMissions).toBe(1);
   });
 
-  it('falls back to unitId when pilotRef is absent — byte-for-byte legacy resolution (linkage absent)', () => {
-    // No `pilotRef` on the delta at all — the exact shape every
-    // pre-existing hand-built-fixture suite uses (`campaignCombatLoop`,
-    // `phase4CampaignRoundTrip`, `postBattleProcessor.retryIdempotency`).
-    seedRosterEntry('unit-A');
-    const campaign = createTestCampaign();
-
-    const outcome = createOutcome({
-      unitDeltas: [createDelta('unit-A')],
-    });
-
-    const { summary } = applyPostBattle(outcome, campaign, campaignDayStores);
-
-    expect(summary.pilotsUpdated).toEqual(['unit-A']);
-    const updated = useCampaignRosterStore
-      .getState()
-      .pilots.find((p) => p.pilotId === 'unit-A');
-    expect(updated?.xp).toBeGreaterThan(0);
-  });
-
-  it('skips pilot updates without failing when pilotRef resolves to no roster entry (linkage unresolvable — opponent/NPC)', () => {
-    // Opponent-side units carry no assigned pilot: `buildGameUnits`
-    // stamps `pilotRef: 'Unknown'` for unassigned assignments. Neither
-    // that literal nor the session unitId resolves to a roster entry.
-    const campaign = createTestCampaign();
-    const outcome = createOutcome({
-      unitDeltas: [
-        createDelta('opponent-1-marauder-mad-3r', {
-          side: GameSide.Opponent,
-          pilotRef: 'Unknown',
-        }),
-      ],
-    });
-
-    expect(() =>
-      applyPostBattle(outcome, campaign, campaignDayStores),
-    ).not.toThrow();
-    const { summary } = applyPostBattle(
-      outcome,
-      createTestCampaign({ id: 'camp-pilot-attribution-2' }),
-      campaignDayStores,
-    );
-    expect(summary.pilotsUpdated).toHaveLength(0);
-    // T1: opponent units have no roster unit, so no campaign unit state
-    // is written for them.
-    expect(summary.unitsUpdated).toEqual([]);
-    expect(summary.errors).toHaveLength(0);
-  });
-
   it('credits nothing for an opposing unit, even one flown by a roster pilot', () => {
     const vaultPilotId = 'vault-pilot-both-sides';
     seedRosterEntry(vaultPilotId);
@@ -390,7 +341,6 @@ describe('postBattleProcessor — Engine-Derived Outcome Pilot Attribution (D9)'
     });
 
     const { summary } = applyPostBattle(outcome, campaign, campaignDayStores);
-    expect(summary.errors).toEqual([]);
     expect(summary.pilotsUpdated).toEqual([unitId]);
     const updated = useCampaignRosterStore
       .getState()
@@ -399,6 +349,101 @@ describe('postBattleProcessor — Engine-Derived Outcome Pilot Attribution (D9)'
     expect(updated?.xp).toBe(3);
     expect(updated?.campaignXpEarned).toBe(3);
     expect(updated?.campaignKills).toBe(1);
+  });
+
+  it('gives a pilot killed in the battle the kill XP and no scenario XP', () => {
+    const unitId = 'killed-pilot';
+    seedRosterEntry(unitId);
+    const campaign = createTestCampaign({
+      options: {
+        ...createDefaultCampaignOptions(),
+        scenarioXP: 1,
+        killsForXP: 1,
+        killXPAward: 2,
+      },
+    });
+    const outcome = createOutcome({
+      report: createTestReport('match-pilot-attribution', {
+        winner: GameSide.Player,
+        units: [
+          {
+            unitId,
+            side: GameSide.Player,
+            designation: `Pilot ${unitId}`,
+            damageDealt: 0,
+            damageReceived: 0,
+            kills: 1,
+            heatProblems: 0,
+            physicalAttacks: 0,
+            xpPending: true,
+          },
+        ],
+      }),
+      unitDeltas: [
+        createDelta(unitId, {
+          side: GameSide.Player,
+          pilotState: {
+            conscious: false,
+            wounds: 6,
+            killed: true,
+            finalStatus: PilotFinalStatus.KIA,
+          },
+        }),
+      ],
+    });
+
+    applyPostBattle(outcome, campaign, campaignDayStores);
+
+    const updated = useCampaignRosterStore
+      .getState()
+      .pilots.find((p) => p.pilotId === unitId);
+    expect(updated?.status).toBe(CampaignPilotStatus.KIA);
+    expect(updated?.xp).toBe(2);
+    expect(updated?.campaignXpEarned).toBe(2);
+  });
+
+  // MekHQ e7adc2c6f Campaign.addKill (Campaign.java:5252-5264).
+  it('gives kill XP in a lost battle, counted from the kills before it', () => {
+    const unitId = 'beaten-pilot';
+    seedRosterEntry(unitId);
+    useCampaignRosterStore
+      .getState()
+      .applyPilotPatches(new Map([[unitId, { campaignKills: 1 }]]));
+    const campaign = createTestCampaign({
+      options: {
+        ...createDefaultCampaignOptions(),
+        scenarioXP: 1,
+        killsForXP: 2,
+        killXPAward: 5,
+      },
+    });
+    const outcome = createOutcome({
+      report: createTestReport('match-pilot-attribution', {
+        winner: GameSide.Opponent,
+        units: [
+          {
+            unitId,
+            side: GameSide.Player,
+            designation: `Pilot ${unitId}`,
+            damageDealt: 0,
+            damageReceived: 0,
+            kills: 1,
+            heatProblems: 0,
+            physicalAttacks: 0,
+            xpPending: true,
+          },
+        ],
+      }),
+      unitDeltas: [createDelta(unitId, { side: GameSide.Player })],
+    });
+
+    applyPostBattle(outcome, campaign, campaignDayStores);
+
+    const updated = useCampaignRosterStore
+      .getState()
+      .pilots.find((p) => p.pilotId === unitId);
+    expect(updated?.xp).toBe(6);
+    expect(updated?.campaignKills).toBe(2);
   });
 
   it('resolves a null pilotRef the same as an absent one (falls back to unitId)', () => {

@@ -1,6 +1,8 @@
 import type { IFallOnUnit, IGameState } from '@/types/gameplay';
 
 import { fallOnUnitEvents } from '@/utils/gameplay/fallOnUnit';
+import { breakWallsOfShoves } from '@/utils/gameplay/gameSessionForcedWall';
+import { dfaMissDropsAttacker } from '@/utils/gameplay/gameSessionPhysicalDisplacement';
 import {
   dfaMissFall,
   shovedUnitFall,
@@ -13,8 +15,11 @@ import type {
 } from './physicalAttackResolutionTypes';
 
 import { DEFAULT_PILOTING } from '../SimulationRunnerConstants';
-import { dfaMissDropsAttacker } from './physicalAttackHelpers';
-import { applyRunnerCombatLog, applyRunnerUnitFall } from './runnerUnitFall';
+import {
+  applyRunnerCombatLog,
+  applyRunnerUnitFall,
+  runnerSession,
+} from './runnerUnitFall';
 
 export function physicalDfaMissFallApplies(
   options: PhysicalAttackResolutionOptions & {
@@ -30,7 +35,10 @@ export function physicalDfaMissFallApplies(
   );
 }
 
-/** Drop every unit the attack shoved off a ledge, then a missed DFA attacker. */
+/**
+ * Drop every unit the attack shoved off a ledge, take the others through the
+ * walls they were shoved into, then drop a missed DFA attacker.
+ */
 export function applyPhysicalFalls(
   options: PhysicalAttackResolutionOptions & {
     readonly displacements: readonly PhysicalDisplacement[];
@@ -70,6 +78,21 @@ export function applyPhysicalFalls(
       onUnit,
     );
     if (fall) currentState = applyRunnerUnitFall(currentState, options, fall);
+  }
+  if (options.displacements.length > 0) {
+    currentState = applyRunnerCombatLog(
+      currentState,
+      options,
+      Object.keys(currentState.units),
+      (log) =>
+        breakWallsOfShoves(runnerSession(log), {
+          displacements: options.displacements,
+          moverId: unitId,
+          grid,
+          d6Roller,
+          phase: currentState.phase,
+        }).events.slice(log.events.length),
+    );
   }
   return options.dfaMissFallApplies
     ? applyRunnerUnitFall(

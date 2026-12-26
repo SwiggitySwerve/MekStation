@@ -8,7 +8,6 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 
 import { blkEngineCode } from '@/services/conversion/blkEngineIdentity';
 import {
@@ -31,18 +30,17 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { normalizeArcLocation } from '@/utils/construction/aerospace/aerospaceBVArcs';
 import { calculateAerospaceBVFromUnit } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { isRearMountedAerospaceEquipment } from '@/utils/construction/aerospace/aerospaceMountFlags';
+import { smallCraftRequiresMinimumCrewAndQuarters } from '@/utils/construction/aerospace/smallCraftQuarters';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';
 import { validateSmallCraftSourceLimits } from '@/utils/construction/aerospace/validationRules';
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
-import {
-  AbstractUnitTypeHandler,
-  createFailureResult,
-} from './AbstractUnitTypeHandler';
+import { AbstractUnitTypeHandler } from './AbstractUnitTypeHandler';
 import {
   type UnitFieldParseMessages,
   type UnitValidationMessages,
   combineCommonUnitFields,
+  getRawTagNumber,
   createParseMessages,
   createValidationMessages,
   pushSourceLoadNumberErrors,
@@ -55,10 +53,6 @@ const SMALL_CRAFT_REAR_PREFIX = /^\(r\)\s+/i;
 type SmallCraftParsedEquipment = ISmallCraftMountedEquipment & {
   readonly isRearMounted?: boolean;
 };
-
-// ============================================================================
-// Constants
-// ============================================================================
 
 /**
  * Map location strings to SmallCraftLocation enum
@@ -76,9 +70,7 @@ const LOCATION_MAP: Record<string, SmallCraftLocation> = {
   'hull equipment': SmallCraftLocation.HULL,
 };
 
-// ============================================================================
 // Small Craft Unit Handler
-// ============================================================================
 
 /**
  * Handler for small craft units
@@ -151,7 +143,10 @@ export class SmallCraftUnitHandler extends AbstractUnitTypeHandler<ISmallCraft> 
     const equipment = this.parseEquipment(document, errors);
 
     // Crew and passengers
-    const crew = document.crew || 2;
+    const crew = document.crew ?? 0;
+    if (document.crew === undefined) {
+      errors.push('Missing required BLK block <crew>');
+    }
     const passengers = document.passengers || 0;
 
     // Cargo capacity
@@ -209,12 +204,11 @@ export class SmallCraftUnitHandler extends AbstractUnitTypeHandler<ISmallCraft> 
    * Parse cargo capacity from document
    */
   private parseCargoCapacity(document: IBlkDocument): number {
-    const rawTags = document.rawTags || {};
-    const cargoStr = rawTags['cargo'] || rawTags['cargocapacity'];
-    if (Array.isArray(cargoStr)) {
-      return parseFloat(String(cargoStr[0])) || 0;
-    }
-    return parseFloat(String(cargoStr)) || 0;
+    const rawTags = document.rawTags;
+    return getRawTagNumber(
+      rawTags,
+      rawTags['cargo'] ? 'cargo' : 'cargocapacity',
+    );
   }
 
   /**
@@ -306,15 +300,6 @@ export class SmallCraftUnitHandler extends AbstractUnitTypeHandler<ISmallCraft> 
   }
 
   /**
-   * Deserialize from standard format
-   */
-  deserialize(_serialized: ISerializedUnit): IUnitParseResult<ISmallCraft> {
-    return createFailureResult([
-      'Small Craft deserialization not yet implemented',
-    ]);
-  }
-
-  /**
    * Validate small craft-specific rules
    */
   protected validateTypeSpecificRules(
@@ -332,7 +317,10 @@ export class SmallCraftUnitHandler extends AbstractUnitTypeHandler<ISmallCraft> 
     }
 
     // Crew validation
-    if (unit.crew < 1) {
+    if (
+      unit.crew < 1 &&
+      smallCraftRequiresMinimumCrewAndQuarters(unit.tonnage)
+    ) {
       warnings.push('Small craft has no crew assigned');
     }
 
@@ -428,9 +416,7 @@ export class SmallCraftUnitHandler extends AbstractUnitTypeHandler<ISmallCraft> 
   }
 }
 
-// ============================================================================
 // Registration Helper
-// ============================================================================
 
 /**
  * Create Small Craft handler instance

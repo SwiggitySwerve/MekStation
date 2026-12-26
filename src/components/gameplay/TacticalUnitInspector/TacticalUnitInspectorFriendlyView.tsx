@@ -1,15 +1,13 @@
 import React from 'react';
 
-import { useElectedSpotters } from '@/components/gameplay/TacticalCommandShell';
-import { Badge } from '@/components/ui/Badge';
+import { useElectedSpotters } from '@/components/gameplay/ElectedSpotters';
+import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 
-import type {
-  FriendlyProjection,
-  StatusBadgeSpec,
-} from './TacticalUnitInspectorViewPrimitives';
+import type { FriendlyProjection } from './TacticalUnitInspectorViewPrimitives';
 
 import {
   InfoRow,
+  StatusFlags,
   heatStatusColor,
 } from './TacticalUnitInspectorViewPrimitives';
 
@@ -72,7 +70,9 @@ function PilotWoundsRow({
       testId="inspector-pilot-wounds"
       valueClassName={statusColor}
     >
-      {projection.pilotConscious ? `${projection.pilotWounds}/5` : 'KIA'}
+      {projection.pilotWounds >= PILOT_DEATH_WOUND_THRESHOLD
+        ? 'KIA'
+        : `${projection.pilotWounds}/${PILOT_DEATH_WOUND_THRESHOLD}`}
     </InfoRow>
   );
 }
@@ -105,40 +105,32 @@ function FriendlyStatusFlags({
   projection,
 }: {
   readonly projection: FriendlyProjection;
-}): React.ReactElement | null {
-  const badges: StatusBadgeSpec[] = [
-    {
-      show: projection.destroyed,
-      label: 'Destroyed',
-      variant: 'red',
-    },
-    {
-      show: projection.shutdown,
-      label: 'Shutdown',
-      variant: 'slate',
-    },
-    {
-      show: projection.prone,
-      label: 'Prone',
-      variant: 'yellow',
-    },
-    {
-      show: projection.isWithdrawing,
-      label: 'Withdrawing',
-      variant: 'orange',
-    },
-  ];
-  const visibleBadges = badges.filter((badge) => badge.show);
-  if (visibleBadges.length === 0) return null;
-
+}): React.ReactElement {
   return (
-    <div className="flex flex-wrap gap-1" data-testid="inspector-status-flags">
-      {visibleBadges.map((badge) => (
-        <Badge key={badge.label} size="sm" variant={badge.variant}>
-          {badge.label}
-        </Badge>
-      ))}
-    </div>
+    <StatusFlags
+      badges={[
+        {
+          show: projection.destroyed,
+          label: 'Destroyed',
+          variant: 'red',
+        },
+        {
+          show: projection.shutdown,
+          label: 'Shutdown',
+          variant: 'slate',
+        },
+        {
+          show: projection.prone,
+          label: 'Prone',
+          variant: 'yellow',
+        },
+        {
+          show: projection.isWithdrawing,
+          label: 'Withdrawing',
+          variant: 'orange',
+        },
+      ]}
+    />
   );
 }
 

@@ -281,7 +281,7 @@ export function FolderBar({
                 void reload();
               }}
             >
-              Retry
+              Try Again
             </Button>
           }
         >

@@ -6,7 +6,7 @@ import React, { useEffect, useState } from 'react';
 
 import { CompendiumLayout } from '@/components/compendium';
 
-type AccentColor = 'amber' | 'cyan' | 'emerald' | 'rose' | 'violet';
+type AccentColor = 'amber' | 'cyan' | 'emerald' | 'rose';
 
 interface RuleItem {
   title: string;
@@ -120,7 +120,7 @@ const ruleSections: RuleSection[] = [
       {
         title: 'Heavy Ferro-Fibrous',
         content:
-          '24.32 points per ton. Requires 21 critical slots. Inner Sphere only.',
+          '19.84 points per ton. Requires 21 critical slots. Inner Sphere only.',
       },
     ],
   },
@@ -193,17 +193,17 @@ const ruleSections: RuleSection[] = [
       {
         title: 'Standard Jump Jets',
         content:
-          'Light mechs: 0.5t each. Medium mechs: 1t each. Heavy mechs: 1t each. Assault mechs: 2t each.',
+          'Light mechs: 0.5t each. Medium mechs: 0.5t each. Heavy mechs: 1t each. Assault mechs: 1t each up to 85 tons, 2t each above.',
       },
       {
         title: 'Improved Jump Jets',
         content:
-          'Double the weight of standard jump jets but can jump farther (2× max jump MP).',
+          'Double the weight of standard jump jets, but can jump as far as the running MP instead of the walking MP.',
       },
       {
         title: 'MASC',
         content:
-          'Allows running at 2× walking speed for 1 turn. Weight = Rating ÷ 20 (IS) or Rating ÷ 25 (Clan).',
+          'Allows running at 2× walking speed for 1 turn. Weight = Tonnage ÷ 20 (IS) or Tonnage ÷ 25 (Clan), to the nearest ton, at least 1.',
       },
     ],
   },
@@ -274,13 +274,6 @@ const accentColorStyles: Record<
     border: 'border-rose-500/30',
     navBg: 'hover:bg-rose-500/10',
     navActive: 'bg-rose-500/20 text-rose-400 border-rose-500/40',
-  },
-  violet: {
-    bg: 'bg-violet-500/20',
-    text: 'text-violet-400',
-    border: 'border-violet-500/30',
-    navBg: 'hover:bg-violet-500/10',
-    navActive: 'bg-violet-500/20 text-violet-400 border-violet-500/40',
   },
 };
 
@@ -358,7 +351,7 @@ export default function ConstructionRulesPage(): React.ReactElement {
               <button
                 key={section.id}
                 onClick={() => scrollToSection(section.id)}
-                className={`flex-shrink-0 rounded-lg border px-4 py-2 text-sm font-medium transition-all duration-200 ${
+                className={`flex-shrink-0 rounded-lg border px-4 py-2 text-sm font-medium transition-all duration-200 pointer-coarse:min-h-11 ${
                   isActive
                     ? styles.navActive
                     : `border-border-theme-subtle text-text-theme-secondary ${styles.navBg}`

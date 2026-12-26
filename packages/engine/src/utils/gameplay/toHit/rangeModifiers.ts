@@ -9,30 +9,6 @@ export { getRangeBracket };
 
 import { RANGE_MODIFIERS } from './constants';
 
-export function calculateRangeModifier(
-  range: number,
-  shortRange: number,
-  mediumRange: number,
-  longRange: number,
-  extremeRange?: number,
-): IToHitModifierDetail {
-  const bracket = getRangeBracket(
-    range,
-    shortRange,
-    mediumRange,
-    longRange,
-    extremeRange,
-  );
-  const value = RANGE_MODIFIERS[bracket];
-
-  return {
-    name: `Range (${bracket})`,
-    value,
-    source: 'range',
-    description: `Target at ${range} hexes: ${bracket} range`,
-  };
-}
-
 export function getRangeModifierForBracket(
   bracket: RangeBracket,
 ): IToHitModifierDetail {

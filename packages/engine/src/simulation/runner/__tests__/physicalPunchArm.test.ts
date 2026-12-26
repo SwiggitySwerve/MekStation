@@ -14,9 +14,11 @@ it('punches a target on its left with the left arm', () => {
   const state = { units: { a: unit, t: target } } as unknown as Parameters<
     typeof buildPhysicalAttackInput
   >[0]['state'];
-  const toHit = (
-    selection: Parameters<typeof buildPhysicalAttackInput>[0]['selection'],
-  ) => {
+  const toHit: NonNullable<
+    Parameters<typeof selectPhysicalAttack>[0]['toHitFor']
+  > = ({ declaredLimb, ...rest }) => {
+    if (declaredLimb === 'bothArms') return null;
+    const selection = { ...rest, declaredLimb };
     const found = calculatePhysicalToHit(
       buildPhysicalAttackInput({ state, unit, selection }).attackInput,
     );

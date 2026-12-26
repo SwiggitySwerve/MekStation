@@ -139,31 +139,4 @@ describe('scratch decision projection', () => {
 
     expect(shapeOf(applied)).toEqual(shapeOf(decided));
   });
-
-  it('leaves the live session untouched, deep copy or not', async () => {
-    // The deep copy above is defensive, NOT load-bearing, and saying so
-    // matters because the obvious explanation is wrong. Handing the
-    // LIVE session object straight to the scratch recovery was tried:
-    // the host's events and phase still did not move. Isolation comes
-    // from the engine REPLACING the session on each step rather than
-    // mutating it in place, so the scratch's dispatch swaps the
-    // scratch's own reference and the host keeps its old object.
-    //
-    // The copy stays anyway - it costs nothing and it is the only thing
-    // standing between this seam and a future handler that mutates a
-    // nested unit state in place.
-    const host = await makeHost();
-    const live = host.getSessionForTests();
-    const before = live.events.length;
-
-    const scratch = await scratchOf(
-      JSON.parse(JSON.stringify(live)) as typeof live,
-    );
-    dispatchToEngine(scratch, { kind: 'AdvancePhase' } as never);
-
-    expect(host.getSessionForTests().events).toHaveLength(before);
-    expect(host.getSessionForTests().currentState.phase).toBe(
-      live.currentState.phase,
-    );
-  });
 });

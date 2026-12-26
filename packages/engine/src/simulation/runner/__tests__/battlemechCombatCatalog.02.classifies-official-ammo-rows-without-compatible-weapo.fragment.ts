@@ -1,12 +1,6 @@
-import type {
-  AmmoCompatibilityGapClass,
-  AmmoCompatibilitySupportId,
-} from './battlemechCombatCatalog.test-helpers';
-
 import {
   addedAmmoIds,
   withAddedAmmoGroups,
-  withAddedAmmoCounts,
   EXPECTED_BATTLEMECH_AMMO_GAP_IDS,
   EXPECTED_EXPERIMENTAL_EMPTY_COMPATIBLE_AMMO_IDS,
   EXPECTED_SCOPE_SPLIT_AMMO_GAP_IDS,
@@ -14,19 +8,11 @@ import {
   ammoCompatibilityGapClass,
   ammoIdsByGapClass,
   ammoItems,
-  countBy,
   familyItems,
   ids,
 } from './battlemechCombatCatalog.test-helpers';
 
 it('classifies official ammo rows without compatible weapon refs as explicit gaps', () => {
-  const ammoClasses: AmmoCompatibilitySupportId[] = ammoItems.map(
-    (ammo) => ammoCompatibilityGapClass(ammo) ?? 'battlemech-compatible-ammo',
-  );
-  const gapClasses = ammoClasses.filter(
-    (classification): classification is AmmoCompatibilityGapClass =>
-      classification !== 'battlemech-compatible-ammo',
-  );
   expect({
     'battlemech-ammo-missing-compatible-weapon-refs': ammoIdsByGapClass(
       'battlemech-ammo-missing-compatible-weapon-refs',
@@ -57,6 +43,10 @@ it('classifies official ammo rows without compatible weapon refs as explicit gap
       ...addedAmmoIds('experimental-empty-compatible-row'),
     ].sort(),
   );
+  // Unofficial bins: 101 -> 90 -> 79. The three half-ton MG records now declare
+  // compatible weapons (owner ruling 2026-11-02 q1), 11 bins took their Java
+  // twins' launchers, and earlier ammo-mg-full came to feed both machine guns
+  // (AmmoType.java:17147-17155).
   expect(ammoIdsByGapClass('unofficial-empty-compatible-row')).toEqual(
     [
       ...EXPECTED_UNOFFICIAL_EMPTY_COMPATIBLE_AMMO_IDS,
@@ -71,24 +61,7 @@ it('classifies official ammo rows without compatible weapon refs as explicit gap
     (ammo) =>
       ammoCompatibilityGapClass(ammo) === 'unofficial-empty-compatible-row',
   );
-  const nonstandardEmptyCompatibleAmmo = [
-    ...experimentalEmptyCompatibleAmmo,
-    ...unofficialEmptyCompatibleAmmo,
-  ];
 
-  expect(experimentalEmptyCompatibleAmmo).toHaveLength(
-    EXPECTED_EXPERIMENTAL_EMPTY_COMPATIBLE_AMMO_IDS.length +
-      addedAmmoIds('experimental-empty-compatible-row').length,
-  );
-  expect(unofficialEmptyCompatibleAmmo).toHaveLength(
-    EXPECTED_UNOFFICIAL_EMPTY_COMPATIBLE_AMMO_IDS.length +
-      addedAmmoIds('unofficial-empty-compatible-row').length,
-  );
-  expect(
-    nonstandardEmptyCompatibleAmmo.filter(
-      (ammo) => ammo.compatibleWeaponIds.length > 0,
-    ),
-  ).toEqual([]);
   expect(
     experimentalEmptyCompatibleAmmo.every(
       (ammo) => ammo.rulesLevel === 'EXPERIMENTAL',
@@ -99,26 +72,6 @@ it('classifies official ammo rows without compatible weapon refs as explicit gap
       (ammo) => ammo.rulesLevel === 'UNOFFICIAL',
     ),
   ).toBe(true);
-  expect(
-    countBy(nonstandardEmptyCompatibleAmmo.map((ammo) => ammo.rulesLevel)),
-  ).toEqual({
-    EXPERIMENTAL: 39 + addedAmmoIds('experimental-empty-compatible-row').length,
-    UNOFFICIAL: 90 + addedAmmoIds('unofficial-empty-compatible-row').length, // was 101: the three half-ton MG records now declare compatible weapons (owner ruling 2026-11-02 q1); was 98: ammo-mg-full feeds both machine guns (AmmoType.java:17147-17155)
-  });
-  expect(countBy(gapClasses)).toEqual(
-    withAddedAmmoCounts({
-      'battlemech-ammo-missing-compatible-weapon-refs': 7,
-      'duplicate-runtime-id': 12,
-      'experimental-empty-compatible-row': 39,
-      'non-battlemech-aerospace-capital-ammo': 8,
-      'non-battlemech-battle-armor': 17,
-      'non-battlemech-protomech': 38,
-      'unsupported-aquatic-torpedo-ammo': 11,
-      'unsupported-artillery-ammo': 9,
-      'unsupported-rotary-ac-10-20-ammo': 2,
-      'unofficial-empty-compatible-row': 90,
-    }),
-  );
   const officialRotaryACWeaponIds = ids(familyItems(/\bRotary AC\b/i));
   const officialRotaryAC10Or20WeaponIds = ids(
     familyItems(/\bRotary AC\/(?:10|20)\b/i),

@@ -15,9 +15,9 @@ function populateStaticAliasMappings(nameToIdMap: Map<string, string>): void {
   // C3 system variants
   nameToIdMap.set('c3-master-with-tag', 'c3-master');
   nameToIdMap.set('c3-computer-master', 'c3-master');
-  nameToIdMap.set('c3-master-boosted-with-tag', 'boosted-c3-master');
-  nameToIdMap.set('c3-boosted-system-master', 'boosted-c3-master');
-  nameToIdMap.set('improved-c3-computer', 'improved-c3');
+  nameToIdMap.set('c3-master-boosted-with-tag', 'c3-boosted-master');
+  nameToIdMap.set('c3-boosted-system-master', 'c3-boosted-master');
+  nameToIdMap.set('improved-c3-computer', 'c3i');
 
   // Light autocannons (alternate naming)
   nameToIdMap.set('light-auto-cannon-2', 'lac-2');
@@ -75,10 +75,7 @@ function populateStaticAliasMappings(nameToIdMap: Map<string, string>): void {
   // Coolant Pod
   nameToIdMap.set('coolant-pod', 'coolant-pod');
 
-  // Rocket launchers with -pp suffix (prototype/primitive)
-  nameToIdMap.set('rocket-launcher-10-pp', 'rl10');
-  nameToIdMap.set('rocket-launcher-15-pp', 'rl15');
-  nameToIdMap.set('rocket-launcher-20-pp', 'rl20');
+  // Rocket launchers
   nameToIdMap.set('rocket-launcher-10', 'rl10');
   nameToIdMap.set('rocket-launcher-15', 'rl15');
   nameToIdMap.set('rocket-launcher-20', 'rl20');
@@ -101,9 +98,6 @@ function populateStaticAliasMappings(nameToIdMap: Map<string, string>): void {
 
   // Prototype weapons
   nameToIdMap.set('prototype-er-medium-laser', 'er-medium-laser');
-  nameToIdMap.set('prototype-rocket-launcher-10', 'rl10');
-  nameToIdMap.set('prototype-rocket-launcher-15', 'rl15');
-  nameToIdMap.set('prototype-rocket-launcher-20', 'rl20');
   nameToIdMap.set('er-large-laser-prototype', 'er-large-laser');
   nameToIdMap.set('prototype-er-large-laser', 'er-large-laser');
 
@@ -116,21 +110,11 @@ function populateStaticAliasMappings(nameToIdMap: Map<string, string>): void {
   nameToIdMap.set('clan-heavy-large-laser', 'large-heavy-laser');
   nameToIdMap.set('clan-heavy-small-laser', 'small-heavy-laser');
 
-  // ER flamer (doesn't exist - map to regular flamer or clan flamer)
-  nameToIdMap.set('er-flamer', 'flamer');
-  nameToIdMap.set('clan-er-flamer', 'clan-flamer');
-
   // Improved C3 (no separate improved-c3, use c3i which is improved C3)
   nameToIdMap.set('improved-c3', 'c3i');
 
-  // Plasma weapons
-  nameToIdMap.set('plasma-rifle', 'plasmarifle');
-  nameToIdMap.set('clan-plasma-cannon', 'plasmacannon');
-
   // Arrow IV variants
   nameToIdMap.set('clan-arrow-iv', 'clan-arrow-iv-launcher');
-  nameToIdMap.set('arrow-iv', 'arrow-iv-launcher');
-  nameToIdMap.set('arrow-iv-system', 'arrow-iv-launcher');
   nameToIdMap.set('arrowivsystem', 'arrow-iv-launcher');
 
   // ECM suite
@@ -141,22 +125,9 @@ function populateStaticAliasMappings(nameToIdMap: Map<string, string>): void {
   // Sniper cannon (artillery)
   nameToIdMap.set('sniper', 'sniper-cannon');
 
-  // VSP laser aliases (map to existing IDs)
-  nameToIdMap.set('medium-vsp-laser', 'bamediumvsplaser');
-  nameToIdMap.set('large-vsp-laser', 'largevsplaser');
-  nameToIdMap.set('small-vsp-laser', 'basmallvsplaser');
-
   // Rotary AC with clan prefix
   nameToIdMap.set('clan-rac-2', 'clan-rac-2');
   nameToIdMap.set('clan-rac-5', 'clan-rac-5');
-
-  // C3 boosted with TAG (map to boosted master, ignore TAG)
-  nameToIdMap.set('c3-master-boosted-with-tag', 'c3-boosted-master');
-
-  // VSP short aliases
-  nameToIdMap.set('medium-vsp', 'bamediumvsplaser');
-  nameToIdMap.set('large-vsp', 'largevsplaser');
-  nameToIdMap.set('small-vsp', 'basmallvsplaser');
 
   // Coolant pod variant
   nameToIdMap.set('is-coolant-pod', 'coolant-pod');

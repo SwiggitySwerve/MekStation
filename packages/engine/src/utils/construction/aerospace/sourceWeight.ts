@@ -32,10 +32,7 @@ import { aerospaceStructureTons } from './siCalculations';
 import { aerospaceBays } from './sourceBays';
 import { aerospaceControlsTons } from './sourceControls';
 
-export { cockpitTons } from './sourceControls';
-// ============================================================================
 // Heat Sink Tonnage
-// ============================================================================
 
 /**
  * Aerospace baseline: 10 heat sinks are engine-integral and cost no tonnage.
@@ -77,8 +74,25 @@ const AMMO: Readonly<Record<string, number>> = {
 export const sourceClan = (s: Source): boolean => isClanSourceChassis(s.type);
 const lines = (v: string | string[] = []) =>
   Array.isArray(v) ? v : v.split(/\r?\n/).filter(Boolean);
-const sourceEquipment = (s: Source) =>
-  Object.entries(s.rawTags).filter(([k]) => /equipment$/i.test(k));
+/** A mount without rear, bay-start and OmniPod markers. */
+export const mountToken = (raw: string): string =>
+  raw
+    .replace(/^(?:(?:\(R\)|\(B\))\s*)+/i, '')
+    .replace(/^(?:r-|b-)+/i, '')
+    .replace(/:OMNI$/i, '');
+/** Each line of the source's equipment blocks, with its block name. */
+export const sourceMountLines = (
+  s: Source,
+): { arc: string; raw: string; token: string }[] =>
+  Object.entries(s.rawTags)
+    .filter(([k]) => /equipment$/i.test(k))
+    .flatMap(([arc, mounts]) =>
+      lines(mounts).map((raw) => ({
+        arc,
+        raw,
+        token: mountToken(raw),
+      })),
+    );
 export const sourcePoints = (s: Source): number =>
   s.armor.reduce((a, b) => a + b, 0);
 const familyOf = (s: Source) => s.unitType.toLowerCase().replace(/\s/g, '');
@@ -176,60 +190,55 @@ export function resolveAerospaceSourceWeight(
   let payload = 0,
     nc3 = false;
   const arcs = new Map<string, { count: number; weight: number }>();
-  for (const [arc, mounts] of sourceEquipment(s))
-    for (const raw of lines(mounts)) {
-      const cleaned = raw
-        .replace(/^(?:(?:\(R\)|\(B\))\s*)+/i, '')
-        .replace(/^(?:r-|b-)+/i, '')
-        .replace(/:OMNI$/i, '');
-      const parts = cleaned.split(':'),
-        name = itemAt(parts, 0),
-        quantity = parts[1],
-        lower = name.toLowerCase(),
-        entry = getEquipmentEntry(name);
-      let mass = 0,
-        weapon = false;
-      if (isAmmunitionEquipmentId(name)) {
-        if (quantity !== undefined && !isValidWeight(Number(quantity)))
-          return badWeight(`Invalid ammo quantity for ${name}: ${quantity}`);
-        const nac = /^ammo nac\/(\d+)$/i.exec(name),
-          cruise = /^iscruisemissile(\d+)ammo$/i.exec(name),
-          ammo = getAmmunitionWeightEntry(name);
-        const perShot = nac
-          ? Number(nac[1]) * 0.02
-          : cruise
-            ? Number(cruise[1]) / 2
-            : AMMO[lower];
-        const bins =
-          quantity === undefined
-            ? 1
-            : Math.ceil(Number(quantity) / (ammo?.shotsPerTon ?? 1));
-        mass =
-          perShot === undefined
-            ? bins * (ammo?.weight ?? 0)
-            : perShot * Number(quantity ?? 1);
-        if (advanced(s)) mass = half(mass);
-      } else {
-        weapon =
-          WEAPONS[lower] !== undefined ||
-          (entry !== undefined && isNativeMegaMekWeaponMount(entry));
-        mass = WEAPONS[lower] ?? Math.max(0, entry?.weight ?? 0);
-        if (entry?.id === 'case' && clan) mass = 0;
-        if (entry?.id === 'nc3') {
-          mass = tons * 0.01;
-          nc3 = true;
-        }
-      }
-      if (!isValidWeight(mass)) return badWeight(`Invalid mass for ${name}`);
-      payload += mass;
-      if (weapon) {
-        const key = arc + (/^\(R\)|^r-/i.test(raw) ? ':rear' : '');
-        const pool = arcs.get(key) ?? { count: 0, weight: 0 };
-        pool.count++;
-        pool.weight += mass;
-        arcs.set(key, pool);
+  for (const { arc, raw, token } of sourceMountLines(s)) {
+    const parts = token.split(':'),
+      name = itemAt(parts, 0),
+      quantity = parts[1],
+      lower = name.toLowerCase(),
+      entry = getEquipmentEntry(name);
+    let mass = 0,
+      weapon = false;
+    if (isAmmunitionEquipmentId(name)) {
+      if (quantity !== undefined && !isValidWeight(Number(quantity)))
+        return badWeight(`Invalid ammo quantity for ${name}: ${quantity}`);
+      const nac = /^ammo nac\/(\d+)$/i.exec(name),
+        cruise = /^iscruisemissile(\d+)ammo$/i.exec(name),
+        ammo = getAmmunitionWeightEntry(name);
+      const perShot = nac
+        ? Number(nac[1]) * 0.02
+        : cruise
+          ? Number(cruise[1]) / 2
+          : AMMO[lower];
+      const bins =
+        quantity === undefined
+          ? 1
+          : Math.ceil(Number(quantity) / (ammo?.shotsPerTon ?? 1));
+      mass =
+        perShot === undefined
+          ? bins * (ammo?.weight ?? 0)
+          : perShot * Number(quantity ?? 1);
+      if (advanced(s)) mass = half(mass);
+    } else {
+      weapon =
+        WEAPONS[lower] !== undefined ||
+        (entry !== undefined && isNativeMegaMekWeaponMount(entry));
+      mass = WEAPONS[lower] ?? Math.max(0, entry?.weight ?? 0);
+      if (entry?.id === 'case' && clan) mass = 0;
+      if (entry?.id === 'nc3') {
+        mass = tons * 0.01;
+        nc3 = true;
       }
     }
+    if (!isValidWeight(mass)) return badWeight(`Invalid mass for ${name}`);
+    payload += mass;
+    if (weapon) {
+      const key = arc + (/^\(R\)|^r-/i.test(raw) ? ':rear' : '');
+      const pool = arcs.get(key) ?? { count: 0, weight: 0 };
+      pool.count++;
+      pool.weight += mass;
+      arcs.set(key, pool);
+    }
+  }
   let chassis = 0,
     extras = 0;
   const year = s.originalBuildYear ?? s.year;

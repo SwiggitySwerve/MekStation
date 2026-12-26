@@ -8,18 +8,18 @@
  * Total line. Front and rear share that maximum, so no per-side max is shown.
  */
 
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback } from 'react';
 
+import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import type { LocationArmorData } from '@/types/construction/LocationArmorData';
 
 import { IconButton } from '@/components/ui/IconButton';
 import { Input } from '@/components/ui/Input';
-import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { FRONT_ARMOR_COLOR, REAR_ARMOR_COLOR } from '@/utils/armor/armorColors';
 import { getArmorFaceMaximums } from '@/utils/armor/armorFaceMaximums';
-import { getMaxArmorForLocation } from '@/utils/construction/armorCalculations';
 
 import { customizerStyles as cs } from '../styles';
+import { hasTorsoRear } from './shared/MechSilhouette';
 
 // =============================================================================
 // Types
@@ -30,8 +30,6 @@ interface LocationArmorEditorProps {
   location: MechLocation;
   /** Current armor data for the location */
   data: LocationArmorData;
-  /** Unit tonnage (for max calculations) */
-  tonnage: number;
   /** Read-only mode */
   readOnly?: boolean;
   /** Called when armor values change */
@@ -46,30 +44,82 @@ interface LocationArmorEditorProps {
 }
 
 // =============================================================================
-// Helper Functions
-// =============================================================================
-
-/**
- * Check if a location has rear armor
- */
-function hasRearArmor(location: MechLocation): boolean {
-  return [
-    MechLocation.CENTER_TORSO,
-    MechLocation.LEFT_TORSO,
-    MechLocation.RIGHT_TORSO,
-  ].includes(location);
-}
-
-/**
- * Get display name for location
- */
-function getLocationName(location: MechLocation): string {
-  return location;
-}
-
-// =============================================================================
 // Component
 // =============================================================================
+
+// A 24px hit area around a centred 8px track (the inline gradient's size).
+const SLIDER_TRACK_CLASS =
+  'flex-1 h-6 bg-transparent bg-[length:100%_8px] bg-center bg-no-repeat appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-current [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-current';
+
+interface ArmorFaceControlProps {
+  location: MechLocation;
+  face: 'Front' | 'Rear';
+  value: number;
+  max: number;
+  color: string;
+  /** Tone of the empty part of the slider track. */
+  emptyTrack: string;
+  readOnly: boolean;
+  onChange: (value: number) => void;
+}
+
+/** Slider and number box for the armor on one face. */
+function ArmorFaceControl({
+  location,
+  face,
+  value,
+  max,
+  color,
+  emptyTrack,
+  readOnly,
+  onChange,
+}: ArmorFaceControlProps): React.ReactElement {
+  const label = `${location} ${face.toLowerCase()} armor`;
+  const filled = max > 0 ? (value / max) * 100 : 0;
+
+  return (
+    <div className="mb-4">
+      <div className="mb-1.5 flex items-center justify-between">
+        <span
+          className="text-xs font-semibold tracking-wide uppercase"
+          style={{ color }}
+        >
+          {face}
+        </span>
+      </div>
+      <div className="flex items-center gap-3">
+        <input
+          type="range"
+          aria-label={label}
+          min={0}
+          max={max}
+          value={value}
+          onChange={(e) => onChange(parseInt(e.target.value, 10))}
+          disabled={readOnly}
+          className={SLIDER_TRACK_CLASS}
+          style={{
+            color,
+            backgroundImage: `linear-gradient(to right, ${color} 0%, ${color} ${filled}%, ${emptyTrack} ${filled}%, ${emptyTrack} 100%)`,
+          }}
+        />
+        <div className="shrink-0">
+          <Input
+            variant="compact"
+            type="number"
+            aria-label={label}
+            value={value}
+            onChange={(e) => onChange(parseInt(e.target.value, 10) || 0)}
+            disabled={readOnly}
+            min={0}
+            max={max}
+            className={`!w-16 text-center font-medium ${cs.input.noSpinners}`}
+            style={{ borderColor: color }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /**
  * Compact editor panel for a single armor location
@@ -78,17 +128,13 @@ function getLocationName(location: MechLocation): string {
 export function LocationArmorEditor({
   location,
   data,
-  tonnage,
   readOnly = false,
   onChange,
   onClose,
   embedded = false,
 }: LocationArmorEditorProps): React.ReactElement {
-  const showRear = hasRearArmor(location);
-  const maxArmor = useMemo(
-    () => getMaxArmorForLocation(tonnage, location),
-    [tonnage, location],
-  );
+  const showRear = hasTorsoRear(location);
+  const maxArmor = data.maximum;
 
   const front = data.current;
   const rear = data.rear ?? 0;
@@ -118,15 +164,9 @@ export function LocationArmorEditor({
     [maxRear, onChange, front],
   );
 
-  // Common styles
-  const inputClass = `!w-16 text-center font-medium ${cs.input.noSpinners}`;
-  const labelClass = 'text-xs font-semibold uppercase tracking-wide';
   // Embedded, the editor is a raised panel, so its empty tracks drop to the
   // page tone to stay visible against it.
   const emptyTrack = embedded ? 'var(--surface-deep)' : 'var(--surface-raised)';
-  // A 24px hit area around a centred 8px track (the inline gradient's size).
-  const sliderTrackClass =
-    'flex-1 h-6 bg-transparent bg-[length:100%_8px] bg-center bg-no-repeat appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-current [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-current';
 
   return (
     <div
@@ -142,93 +182,34 @@ export function LocationArmorEditor({
         className={`flex items-center justify-between ${embedded ? 'mb-1' : 'mb-4'}`}
       >
         <h4 className="text-text-theme-primary text-base font-semibold">
-          {getLocationName(location)}
+          {location}
         </h4>
         <IconButton icon="close" label="Close editor" onClick={onClose} />
       </div>
 
-      {/* Front Armor Control */}
-      <div className="mb-4">
-        <div className="mb-1.5 flex items-center justify-between">
-          <span className={labelClass} style={{ color: FRONT_ARMOR_COLOR }}>
-            Front
-          </span>
-        </div>
-        <div className="flex items-center gap-3">
-          <input
-            type="range"
-            aria-label={`${location} front armor`}
-            min={0}
-            max={maxFront}
-            value={front}
-            onChange={(e) => handleFrontChange(parseInt(e.target.value, 10))}
-            disabled={readOnly}
-            className={sliderTrackClass}
-            style={{
-              color: FRONT_ARMOR_COLOR,
-              backgroundImage: `linear-gradient(to right, ${FRONT_ARMOR_COLOR} 0%, ${FRONT_ARMOR_COLOR} ${maxFront > 0 ? (front / maxFront) * 100 : 0}%, ${emptyTrack} ${maxFront > 0 ? (front / maxFront) * 100 : 0}%, ${emptyTrack} 100%)`,
-            }}
-          />
-          <div className="shrink-0">
-            <Input
-              variant="compact"
-              type="number"
-              aria-label={`${location} front armor`}
-              value={front}
-              onChange={(e) =>
-                handleFrontChange(parseInt(e.target.value, 10) || 0)
-              }
-              disabled={readOnly}
-              min={0}
-              max={maxFront}
-              className={inputClass}
-              style={{ borderColor: FRONT_ARMOR_COLOR }}
-            />
-          </div>
-        </div>
-      </div>
+      <ArmorFaceControl
+        location={location}
+        face="Front"
+        value={front}
+        max={maxFront}
+        color={FRONT_ARMOR_COLOR}
+        emptyTrack={emptyTrack}
+        readOnly={readOnly}
+        onChange={handleFrontChange}
+      />
 
-      {/* Rear Armor Control (only for torso locations) */}
+      {/* Only torso locations carry rear armor. */}
       {showRear && (
-        <div className="mb-4">
-          <div className="mb-1.5 flex items-center justify-between">
-            <span className={labelClass} style={{ color: REAR_ARMOR_COLOR }}>
-              Rear
-            </span>
-          </div>
-          <div className="flex items-center gap-3">
-            <input
-              type="range"
-              aria-label={`${location} rear armor`}
-              min={0}
-              max={maxRear}
-              value={rear}
-              onChange={(e) => handleRearChange(parseInt(e.target.value, 10))}
-              disabled={readOnly}
-              className={sliderTrackClass}
-              style={{
-                color: REAR_ARMOR_COLOR,
-                backgroundImage: `linear-gradient(to right, ${REAR_ARMOR_COLOR} 0%, ${REAR_ARMOR_COLOR} ${maxRear > 0 ? (rear / maxRear) * 100 : 0}%, ${emptyTrack} ${maxRear > 0 ? (rear / maxRear) * 100 : 0}%, ${emptyTrack} 100%)`,
-              }}
-            />
-            <div className="shrink-0">
-              <Input
-                variant="compact"
-                type="number"
-                aria-label={`${location} rear armor`}
-                value={rear}
-                onChange={(e) =>
-                  handleRearChange(parseInt(e.target.value, 10) || 0)
-                }
-                disabled={readOnly}
-                min={0}
-                max={maxRear}
-                className={inputClass}
-                style={{ borderColor: REAR_ARMOR_COLOR }}
-              />
-            </div>
-          </div>
-        </div>
+        <ArmorFaceControl
+          location={location}
+          face="Rear"
+          value={rear}
+          max={maxRear}
+          color={REAR_ARMOR_COLOR}
+          emptyTrack={emptyTrack}
+          readOnly={readOnly}
+          onChange={handleRearChange}
+        />
       )}
 
       {/* Total Summary Bar */}

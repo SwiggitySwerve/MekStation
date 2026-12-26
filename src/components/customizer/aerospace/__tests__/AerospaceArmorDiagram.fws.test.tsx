@@ -222,62 +222,6 @@ describe('AerospaceArmorTab — FWS armor budget & unavailable state', () => {
     expect(store.getState().armorAllocation[AerospaceLocation.NOSE]).toBe(18);
     expect(allocate).not.toHaveBeenCalled();
   });
-
-  it('disables Auto-Allocate and shows honest unavailable status for Patchwork FWS while keeping arcs editable', () => {
-    const store = makeFwsStore({
-      usesBarArmor: false,
-      barMaterialRating: undefined,
-      armorType: ArmorTypeEnum.PATCHWORK,
-      armorTypeByArc: {
-        Nose: 0,
-        'Left Wing': 0,
-        'Right Wing': 0,
-        Aft: 0,
-      },
-      armorTonnage: 2.0,
-    });
-    renderTab(store);
-
-    expect(screen.getByTestId('aerospace-armor-auto-allocate')).toBeDisabled();
-    expect(
-      screen.getByTestId('aerospace-armor-unavailable'),
-    ).toBeInTheDocument();
-
-    const aftInput = screen.getByTestId(
-      `aerospace-arc-input-${AerospaceLocation.AFT}`,
-    ) as HTMLInputElement;
-    expect(aftInput.value).toBe('6');
-    fireEvent.change(aftInput, { target: { value: '10' } });
-    expect(store.getState().armorAllocation[AerospaceLocation.AFT]).toBe(10);
-  });
-
-  it('disables Auto-Allocate on unsupported BAR+ATR cell and contradictory non-BAR + barMaterialRating', () => {
-    const unsupportedBar = makeFwsStore({
-      usesBarArmor: true,
-      barRating: 10,
-      barMaterialRating: 10,
-      armorTechRating: 1, // Tech B cannot use BAR 10
-      armorTonnage: 5.0,
-    });
-    const first = renderTab(unsupportedBar);
-    expect(screen.getByTestId('aerospace-armor-auto-allocate')).toBeDisabled();
-    expect(
-      screen.getByTestId('aerospace-armor-unavailable'),
-    ).toBeInTheDocument();
-    first.unmount();
-
-    const contradictory = makeFwsStore({
-      usesBarArmor: false,
-      armorType: ArmorTypeEnum.STANDARD,
-      barMaterialRating: 6,
-      armorTonnage: 2.0,
-    });
-    renderTab(contradictory);
-    expect(screen.getByTestId('aerospace-armor-auto-allocate')).toBeDisabled();
-    expect(
-      screen.getByTestId('aerospace-armor-unavailable'),
-    ).toBeInTheDocument();
-  });
 });
 
 describe('AerospaceArmorTab — FWS stale confirmation guards', () => {

@@ -13,12 +13,16 @@ import type {
 } from './types';
 
 import {
-  addDestroyedLocation,
-  getArmForSideTorso,
   getRearArmorLocation,
   isLocationDestroyed,
+  withDestroyedLocation,
 } from './helpers';
 import { absorbWithArmor, type ArmorHitKind } from './specialArmor';
+import {
+  type AlteredStructure,
+  structureLoss,
+  structureReach,
+} from './structureTypes';
 
 interface DamageLocationContext {
   readonly location: CombatLocation;
@@ -47,9 +51,11 @@ interface StructureDamageApplication {
   readonly remainingDamage: number;
   readonly destroyed: boolean;
   readonly transferredDamage: number;
+  /** Set when the piloting roll counts something else than the points lost. */
+  readonly structurePhaseDamage?: number;
 }
 
-export function applyDamageToLocationCore(
+export function applyDamageToLocation(
   state: IUnitDamageState,
   location: CombatLocation,
   damage: number,
@@ -79,7 +85,9 @@ export function applyDamageToLocationCore(
     armorApplication.workingState,
     context,
     armorApplication.remainingDamage,
+    state.structureTypeByLocation?.[context.structureKey],
   );
+  const { structurePhaseDamage } = structureApplication;
 
   return {
     state: {
@@ -100,12 +108,14 @@ export function applyDamageToLocationCore(
       structureRemaining: structureApplication.workingState.structure[
         context.structureKey
       ] as number,
-      ...(armorApplication.armorPhaseDamage !== undefined
+      ...(armorApplication.armorPhaseDamage !== undefined ||
+      structurePhaseDamage !== undefined
         ? {
             phaseDamage:
               cowlDamage +
-              armorApplication.armorPhaseDamage +
-              structureApplication.structureDamage,
+              (armorApplication.armorPhaseDamage ??
+                armorApplication.armorDamage) +
+              (structurePhaseDamage ?? structureApplication.structureDamage),
           }
         : {}),
       ...(cowlDamage > 0 ? { cowlDamage } : {}),
@@ -113,6 +123,60 @@ export function applyDamageToLocationCore(
       transferredDamage: structureApplication.transferredDamage,
       transferLocation:
         structureApplication.transferredDamage > 0
+          ? (getTransferCombatLocation(location) ?? undefined)
+          : undefined,
+    },
+  };
+}
+
+/** Damage straight to internal structure: armor is neither hit nor reduced. */
+export function applyInternalDamageToLocation(
+  state: IUnitDamageState,
+  location: CombatLocation,
+  damage: number,
+): ILocationDamageResult {
+  const destroyedResult = createDestroyedLocationResult(
+    state,
+    location,
+    damage,
+  );
+  if (destroyedResult) {
+    return destroyedResult;
+  }
+
+  const context = createDamageLocationContext(location);
+  const {
+    workingState,
+    structureDamage,
+    destroyed,
+    transferredDamage,
+    structurePhaseDamage,
+  } = applyStructureDamage(
+    state,
+    context,
+    damage,
+    state.structureTypeByLocation?.[context.structureKey],
+  );
+
+  return {
+    state: createUpdatedDamageState(state, workingState),
+    result: {
+      location,
+      damage,
+      armorDamage: 0,
+      structureDamage,
+      // The armor before the hit, even if losing the location took it.
+      armorRemaining: getCurrentArmor(state, context),
+      structureRemaining: workingState.structure[
+        context.structureKey
+      ] as number,
+      ...(structurePhaseDamage !== undefined && {
+        phaseDamage: structurePhaseDamage,
+      }),
+      destroyed,
+      transferredDamage,
+      transferLocation:
+        transferredDamage > 0
           ? (getTransferCombatLocation(location) ?? undefined)
           : undefined,
     },
@@ -216,35 +280,6 @@ function applyArmorDamage(
   };
 }
 
-function addDestroyedLocationSideEffects(
-  workingState: DamageWorkingState,
-  context: DamageLocationContext,
-): DamageWorkingState {
-  let destroyedLocations = addDestroyedLocation(
-    workingState.destroyedLocations,
-    context.location,
-  );
-
-  if (context.isRear) {
-    destroyedLocations = addDestroyedLocation(
-      destroyedLocations,
-      context.structureKey,
-    );
-  }
-
-  const cascadedArm = getArmForSideTorso(context.structureKey);
-  if (!cascadedArm || destroyedLocations.includes(cascadedArm)) {
-    return { ...workingState, destroyedLocations };
-  }
-
-  return {
-    ...workingState,
-    destroyedLocations: addDestroyedLocation(destroyedLocations, cascadedArm),
-    armor: { ...workingState.armor, [cascadedArm]: 0 },
-    structure: { ...workingState.structure, [cascadedArm]: 0 },
-  };
-}
-
 function getTransferredDamage(
   location: CombatLocation,
   remainingDamage: number,
@@ -256,10 +291,16 @@ function getTransferredDamage(
   return getTransferCombatLocation(location) ? remainingDamage : 0;
 }
 
+/**
+ * Altered structure loses more or fewer points than the damage. While it
+ * holds, the piloting roll counts the damage; once it is gone, the points it
+ * had (TWDamageManager.java:1005-1014, 1084-1087).
+ */
 function applyStructureDamage(
   workingState: DamageWorkingState,
   context: DamageLocationContext,
   remainingDamage: number,
+  type: AlteredStructure | undefined,
 ): StructureDamageApplication {
   const currentStructure = workingState.structure[context.structureKey] ?? 0;
 
@@ -273,8 +314,14 @@ function applyStructureDamage(
     };
   }
 
-  const structureDamage = Math.min(currentStructure, remainingDamage);
-  const damageAfterStructure = remainingDamage - structureDamage;
+  const structureDamage = Math.min(
+    currentStructure,
+    structureLoss(type, remainingDamage),
+  );
+  const damageAfterStructure = Math.max(
+    0,
+    remainingDamage - structureReach(type, currentStructure),
+  );
   const damagedState: DamageWorkingState = {
     ...workingState,
     structure: {
@@ -290,12 +337,14 @@ function applyStructureDamage(
       remainingDamage: damageAfterStructure,
       destroyed: false,
       transferredDamage: 0,
+      ...(type && { structurePhaseDamage: remainingDamage }),
     };
   }
 
   return {
-    workingState: addDestroyedLocationSideEffects(damagedState, context),
+    workingState: withDestroyedLocation(damagedState, context.location),
     structureDamage,
+    ...(type && { structurePhaseDamage: structureDamage }),
     remainingDamage: damageAfterStructure,
     destroyed: true,
     transferredDamage: getTransferredDamage(

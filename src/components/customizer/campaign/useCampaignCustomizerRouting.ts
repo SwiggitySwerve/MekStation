@@ -4,7 +4,7 @@ import type { ParsedUrlQuery } from 'querystring';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 
-import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
+import type { CustomizerRouteTabId } from '@/hooks/useCustomizerRouter';
 import type { TabInfo, TabManagerState } from '@/stores/useTabManagerStore';
 
 import { navigateToCampaignCustomizerReturn } from '@/lib/campaign/customizer/campaignCustomizerNavigation';
@@ -54,7 +54,7 @@ interface UseCampaignCustomizerRoutingArgs {
   readonly isHydrated: boolean;
   readonly nextRouter: NextRouter;
   readonly routerIsReady: boolean;
-  readonly routerTabId: CustomizerTabId;
+  readonly routerTabId: CustomizerRouteTabId;
   readonly selectTab: TabManagerState['selectTab'];
   readonly setLastSubTab: TabManagerState['setLastSubTab'];
   readonly tabs: readonly TabInfo[];
@@ -66,6 +66,8 @@ interface CampaignCustomizerRoutingResult {
   readonly isCampaignLoading: boolean;
   readonly isCampaignSyncPending: boolean;
   readonly returnToCampaign: () => void;
+  /** Why the routed unit cannot be refit, when a reason is known. */
+  readonly unavailableReason: string | null;
   readonly unavailableUnitId: string | null;
 }
 
@@ -192,26 +194,31 @@ export function useCampaignCustomizerRouting({
   }, [campaignRoute, campaignUnit, designKey]);
 
   const editorSource = useMemo((): EditorSource | null => {
-    if (!designKey || !campaign || !campaignRoute) return null;
+    if (!designKey || !campaign || !campaignRoute || !campaignUnit) return null;
     const load = designLoad?.key === designKey ? designLoad.load : null;
     if (!load) return { kind: 'pending' };
     if (load.kind === 'refused') return load;
     if (load.kind === 'legacy') {
-      return {
-        kind: 'ready',
-        currentConfiguration: resolveUnitConfiguration(
-          campaign,
-          campaignRoute.unitId,
-        ),
-        assignedState: null,
-      };
+      // With no design reference, the recorded configuration is the only
+      // design; a unit without one is not refit, so nothing is priced.
+      const recorded = resolveUnitConfiguration(campaign, campaignRoute.unitId);
+      return recorded
+        ? {
+            kind: 'ready',
+            currentConfiguration: recorded,
+            assignedState: null,
+          }
+        : {
+            kind: 'refused',
+            message: `${campaignUnit.unitName} has no design on record, so its refit cannot be priced.`,
+          };
     }
     return {
       kind: 'ready',
       currentConfiguration: extractMechBuildConfigFromUnitState(load.state),
       assignedState: load.state,
     };
-  }, [campaign, campaignRoute, designKey, designLoad]);
+  }, [campaign, campaignRoute, campaignUnit, designKey, designLoad]);
   const refusalMessage =
     editorSource?.kind === 'refused' ? editorSource.message : null;
 
@@ -230,7 +237,6 @@ export function useCampaignCustomizerRouting({
       campaignName: campaign.name,
       currentConfiguration: editorSource.currentConfiguration,
       openedDesign: editorSource.assignedState,
-      returnHref: buildCampaignCustomizerReturnHref(campaignRoute),
     };
   }, [campaign, campaignRoute, campaignUnit, editorSource]);
 
@@ -359,6 +365,7 @@ export function useCampaignCustomizerRouting({
     isCampaignLoading,
     isCampaignSyncPending,
     returnToCampaign,
+    unavailableReason: refusalMessage,
     unavailableUnitId,
   };
 }

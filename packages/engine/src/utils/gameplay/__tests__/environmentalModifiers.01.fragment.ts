@@ -1,7 +1,4 @@
-import type {
-  IEnvironmentalConditions,
-  LightCondition,
-} from '../environmentalModifiers';
+import type { LightCondition } from '@/types/gameplay/EnvironmentalConditions';
 
 import {
   DEFAULT_ENVIRONMENTAL_CONDITIONS,
@@ -14,10 +11,6 @@ import {
   scaleMovementPoints,
   scaleFallDamage,
   getTemperatureHeatModifier,
-  calculateEnvironmentalModifiers,
-  calculateEnvironmentalHeatModifier,
-  calculateEnvironmentalSpecialistPhysicalToHitModifier,
-  calculateEnvironmentalSpecialistRangedToHitModifier,
 } from '../environmentalModifiers';
 
 // =============================================================================
@@ -271,7 +264,3 @@ describe('getTemperatureHeatModifier', () => {
     expect(getTemperatureHeatModifier('extreme_heat')).toBe(-2);
   });
 });
-
-// =============================================================================
-// Combined Environmental Modifiers
-// =============================================================================

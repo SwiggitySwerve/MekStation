@@ -50,6 +50,7 @@ import {
 } from '@/utils/gameplay/gameEvents';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
+import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement/standaloneStandUp';
 
 import { useIntentComposerMap } from '../useIntentComposerMap';
 
@@ -393,7 +394,7 @@ describe('useIntentComposerMap & buildIntentEnvelopeHexes live stand-up & enviro
     expect(hasAnyMode(envelope, MovementType.Jump)).toBe(false);
   });
 
-  it('never double-charges STAND_UP in ledger with hasJustStood, and lets live session override a stale hasJustStood flag', () => {
+  it('never double-charges STAND_UP in ledger with hasJustStood, and restores full movement once the live session has consumed the stand', () => {
     // Defensive: STAND_UP in ledger AND hasJustStood: true -> S(2) still in Walk envelope (charged once).
     const withStandInLedger: IMovementIntentState = addPostureActionReducer(
       INITIAL_MOVEMENT_INTENT_STATE,
@@ -420,7 +421,7 @@ describe('useIntentComposerMap & buildIntentEnvelopeHexes live stand-up & enviro
     );
     expect(hasAnyMode(envelopeWithStand, MovementType.Jump)).toBe(false);
 
-    // Consumed stand in live session + stale hasJustStood: true -> full Walk 4 and Jump 4 restored!
+    // Consumed stand in live session -> full Walk 4 and Jump 4 restored!
     const consumedSession = makeSession({
       turn: 1,
       events: [
@@ -449,7 +450,7 @@ describe('useIntentComposerMap & buildIntentEnvelopeHexes live stand-up & enviro
         grid: largeGrid,
         environmentalConditions: undefined,
         optionalRules: [],
-        hasJustStood: true,
+        hasJustStood: hasPendingStandaloneStandUp(consumedSession, baseUnit.id),
         session: consumedSession,
       }),
     );

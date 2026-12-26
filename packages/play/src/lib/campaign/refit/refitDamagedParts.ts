@@ -4,7 +4,7 @@
  * damage with it, and nothing is left to repair.
  */
 import type { IAdaptedUnit } from '@/engine/types';
-import type { RefitDesignPart } from '@/types/campaign/Refit';
+import type { IRefitOrder, RefitDesignPart } from '@/types/campaign/Refit';
 import type { IDestroyedComponent } from '@/types/campaign/UnitCombatState';
 import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 
@@ -89,14 +89,21 @@ function hitOn(
  * The damaged parts the new design still has. An item is the same one when it
  * sits in the same slot under the same name, and otherwise when the refit
  * added an item of that name: it moved this one. The recorded place stays,
- * because open repair tickets name it.
+ * because open repair tickets name it. `onRecord` are parts already placed in
+ * the new design; no moved part is taken for one of them.
  */
 export function damagedPartsAfterRefit(
   damaged: readonly IDestroyedComponent[],
   parts: readonly RefitDesignPart[] | undefined,
+  onRecord: readonly IDestroyedComponent[] = [],
 ): readonly IDestroyedComponent[] {
   if (!parts) return damaged;
-  const claimed = new Set<string>();
+  const claimed = new Set(
+    onRecord
+      .flatMap(({ hits = [] }) => hits)
+      .flatMap((hit) => parts.filter((part) => samePlace(part, hit)))
+      .map(mountOf),
+  );
   const inPlace = new Map<IDestroyedComponent, IDestroyedComponent>();
   for (const component of damaged) {
     const hits = (component.hits ?? []).flatMap((hit) => {
@@ -129,4 +136,35 @@ export function damagedPartsAfterRefit(
     claimed.add(mountOf(moved));
     return [{ ...component, hits: [hitOn(itemAt(component.hits, 0), moved)] }];
   });
+}
+
+/**
+ * What fills the slots after each refit a unit had since a battle was launched,
+ * the oldest first. MekHQ never works on a deployed unit (Unit.java:379-380);
+ * here a battle may stay open for days, so its hits follow the refits instead.
+ * The last refit always counts: a battle fought after it hit parts that are in
+ * their place in that design, and those stay as they are.
+ */
+export function refitsToCarryHitsThrough(
+  orders: readonly (Pick<IRefitOrder, 'unitId' | 'status' | 'completedOn'> & {
+    readonly targetDesign?: Pick<
+      NonNullable<IRefitOrder['targetDesign']>,
+      'parts'
+    >;
+  })[],
+  unitId: string,
+  launchedOn: string | undefined,
+): readonly (readonly RefitDesignPart[] | undefined)[] {
+  const done = orders.filter(
+    (order) => order.unitId === unitId && order.status === 'completed',
+  );
+  return done
+    .filter(
+      ({ completedOn }, index) =>
+        index === done.length - 1 ||
+        (launchedOn !== undefined &&
+          completedOn !== undefined &&
+          completedOn.slice(0, 10) >= launchedOn.slice(0, 10)),
+    )
+    .map(({ targetDesign }) => targetDesign?.parts);
 }

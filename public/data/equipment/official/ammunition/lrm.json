@@ -97,7 +97,23 @@
       "battleValue": 6,
       "isExplosive": true,
       "introductionYear": 2295,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-lrm-10",
@@ -114,7 +130,23 @@
       "battleValue": 11,
       "isExplosive": true,
       "introductionYear": 2295,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-lrm-15",
@@ -131,7 +163,23 @@
       "battleValue": 17,
       "isExplosive": true,
       "introductionYear": 2295,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-lrm-20",
@@ -148,7 +196,23 @@
       "battleValue": 23,
       "isExplosive": true,
       "introductionYear": 2295,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "enhancedlrm5",
@@ -165,7 +229,23 @@
       "battleValue": 7,
       "isExplosive": true,
       "introductionYear": 3082,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "enhancedlrm10",
@@ -182,7 +262,23 @@
       "battleValue": 13,
       "isExplosive": true,
       "introductionYear": 3082,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "enhancedlrm15",
@@ -199,7 +295,23 @@
       "battleValue": 20,
       "isExplosive": true,
       "introductionYear": 3082,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "enhancedlrm20",
@@ -216,7 +328,23 @@
       "battleValue": 26,
       "isExplosive": true,
       "introductionYear": 3082,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-extended-lrm-5",
@@ -233,7 +361,23 @@
       "battleValue": 8,
       "isExplosive": true,
       "introductionYear": 3054,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-extended-lrm-10",
@@ -250,7 +394,23 @@
       "battleValue": 17,
       "isExplosive": true,
       "introductionYear": 3054,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-extended-lrm-15",
@@ -267,7 +427,23 @@
       "battleValue": 25,
       "isExplosive": true,
       "introductionYear": 3054,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-extended-lrm-20",
@@ -284,7 +460,23 @@
       "battleValue": 34,
       "isExplosive": true,
       "introductionYear": 3054,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-streak-lrm-5",
@@ -292,16 +484,37 @@
       "category": "LRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "EXPERIMENTAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["streaklrm5", "iosstreaklrm5", "osstreaklrm5"],
       "shotsPerTon": 24,
+      "kgPerShot": 41.65,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 60000,
       "battleValue": 11,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak LRM 5 Ammo",
+        "Java ammoType:rackSize LRM_STREAK:5",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-streak-lrm-10",
@@ -318,7 +531,23 @@
       "battleValue": 22,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-streak-lrm-15",
@@ -335,7 +564,23 @@
       "battleValue": 32,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-streak-lrm-20",
@@ -352,7 +597,23 @@
       "battleValue": 43,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-streak-lrm-1",
@@ -369,7 +630,8 @@
       "battleValue": 0.016,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-2",
@@ -386,7 +648,8 @@
       "battleValue": 0.033,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-3",
@@ -403,7 +666,8 @@
       "battleValue": 0.05,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-4",
@@ -420,7 +684,8 @@
       "battleValue": 0.067,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-6",
@@ -437,7 +702,8 @@
       "battleValue": 0.1,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-7",
@@ -454,7 +720,8 @@
       "battleValue": 0.117,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-8",
@@ -471,7 +738,8 @@
       "battleValue": 0.133,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-9",
@@ -488,7 +756,8 @@
       "battleValue": 0.15,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-11",
@@ -505,7 +774,8 @@
       "battleValue": 0.183,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-12",
@@ -522,7 +792,8 @@
       "battleValue": 0.2,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-13",
@@ -539,7 +810,8 @@
       "battleValue": 0.216,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-14",
@@ -556,7 +828,8 @@
       "battleValue": 0.233,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-16",
@@ -573,7 +846,8 @@
       "battleValue": 0.266,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-17",
@@ -590,7 +864,8 @@
       "battleValue": 0.283,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-18",
@@ -607,7 +882,8 @@
       "battleValue": 0.3,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-streak-lrm-19",
@@ -624,7 +900,8 @@
       "battleValue": 0.316,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-ammo-protomech-lrm-1",
@@ -641,7 +918,23 @@
       "battleValue": 2,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-2",
@@ -649,16 +942,44 @@
       "category": "LRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clan-lrm-2",
+        "cllrm2os-registry",
+        "balrm2",
+        "isbalrm2-registry",
+        "balrm2os",
+        "isbalrm2os-registry"
+      ],
       "shotsPerTon": 100,
+      "kgPerShot": 16.66,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 3,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-2",
+        "Java ammoType:rackSize LRM:2",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-3",
@@ -666,16 +987,44 @@
       "category": "LRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clan-lrm-3",
+        "cllrm3os-registry",
+        "balrm3",
+        "isbalrm3-registry",
+        "balrm3os",
+        "isbalrm3os-registry"
+      ],
       "shotsPerTon": 100,
+      "kgPerShot": 24.99,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 4,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-3",
+        "Java ammoType:rackSize LRM:3",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-4",
@@ -683,16 +1032,44 @@
       "category": "LRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clan-lrm-4",
+        "cllrm4os-registry",
+        "balrm4",
+        "isbalrm4-registry",
+        "balrm4os",
+        "isbalrm4os-registry"
+      ],
       "shotsPerTon": 100,
+      "kgPerShot": 33.32,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 6,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-4",
+        "Java ammoType:rackSize LRM:4",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-6",
@@ -700,16 +1077,37 @@
       "category": "LRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm6"],
       "shotsPerTon": 100,
+      "kgPerShot": 49.98,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 9,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-6",
+        "Java ammoType:rackSize LRM:6",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-7",
@@ -726,7 +1124,23 @@
       "battleValue": 10,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-8",
@@ -743,7 +1157,23 @@
       "battleValue": 11,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-9",
@@ -760,7 +1190,23 @@
       "battleValue": 12,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-11",
@@ -777,7 +1223,23 @@
       "battleValue": 18,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-12",
@@ -785,16 +1247,37 @@
       "category": "LRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm12"],
       "shotsPerTon": 100,
+      "kgPerShot": 99.96,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 18,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-12",
+        "Java ammoType:rackSize LRM:12",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-13",
@@ -811,7 +1294,23 @@
       "battleValue": 20,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-14",
@@ -828,7 +1327,23 @@
       "battleValue": 21,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-16",
@@ -845,7 +1360,23 @@
       "battleValue": 27,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-17",
@@ -862,7 +1393,23 @@
       "battleValue": 27,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-18",
@@ -879,7 +1426,23 @@
       "battleValue": 27,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-19",
@@ -896,7 +1459,23 @@
       "battleValue": 27,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-lrm-5-primitive",
@@ -913,7 +1492,23 @@
       "battleValue": 6,
       "isExplosive": true,
       "introductionYear": 2295,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-lrm-10-primitive",
@@ -930,7 +1525,23 @@
       "battleValue": 11,
       "isExplosive": true,
       "introductionYear": 2295,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-lrm-15-primitive",
@@ -947,7 +1558,23 @@
       "battleValue": 17,
       "isExplosive": true,
       "introductionYear": 2295,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "ammo-lrm-20-primitive",
@@ -964,7 +1591,23 @@
       "battleValue": 23,
       "isExplosive": true,
       "introductionYear": 2295,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clanimprovedlrm5ammo",
@@ -983,7 +1626,23 @@
       "introductionYear": 2818,
       "special": [],
       "extinctionYear": 2831,
-      "reintroductionYear": 3080
+      "reintroductionYear": 3080,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clanimprovedlrm10ammo",
@@ -1002,7 +1661,23 @@
       "introductionYear": 2818,
       "special": [],
       "extinctionYear": 2831,
-      "reintroductionYear": 3080
+      "reintroductionYear": 3080,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clanimprovedlrm15ammo",
@@ -1021,7 +1696,23 @@
       "introductionYear": 2818,
       "special": [],
       "extinctionYear": 2831,
-      "reintroductionYear": 3080
+      "reintroductionYear": 3080,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clanimprovedlrm20ammo",
@@ -1040,7 +1731,23 @@
       "introductionYear": 2818,
       "special": [],
       "extinctionYear": 2831,
-      "reintroductionYear": 3080
+      "reintroductionYear": 3080,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-torpedo-lrm5",
@@ -1057,7 +1764,8 @@
       "battleValue": 7,
       "isExplosive": true,
       "introductionYear": 2820,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ba-ammo-lrm-1",
@@ -1075,7 +1783,8 @@
       "battleValue": 2,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ba-ammo-lrm-2",
@@ -1093,7 +1802,8 @@
       "battleValue": 3,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ba-ammo-lrm-3",
@@ -1111,7 +1821,8 @@
       "battleValue": 4,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ba-ammo-lrm-4",
@@ -1129,7 +1840,8 @@
       "battleValue": 5,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "ba-ammo-lrm-5",
@@ -1147,7 +1859,872 @@
       "battleValue": 6,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
+    },
+    {
+      "id": "ammo-lrm-5-semi-guided",
+      "name": "LRM 5 Semi-Guided Ammo",
+      "category": "LRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm-5"],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 90000,
+      "battleValue": 6,
+      "isExplosive": true,
+      "introductionYear": 3048,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-5 Semi-Guided",
+        "Java ammoType:rackSize LRM:5",
+        "Java munitions: M_SEMIGUIDED"
+      ]
+    },
+    {
+      "id": "ammo-lrm-10-semi-guided",
+      "name": "LRM 10 Semi-Guided Ammo",
+      "category": "LRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm-10"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 90000,
+      "battleValue": 11,
+      "isExplosive": true,
+      "introductionYear": 3048,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-10 Semi-Guided",
+        "Java ammoType:rackSize LRM:10",
+        "Java munitions: M_SEMIGUIDED"
+      ]
+    },
+    {
+      "id": "ammo-lrm-15-semi-guided",
+      "name": "LRM 15 Semi-Guided Ammo",
+      "category": "LRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm-15"],
+      "shotsPerTon": 8,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 90000,
+      "battleValue": 17,
+      "isExplosive": true,
+      "introductionYear": 3048,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-15 Semi-Guided",
+        "Java ammoType:rackSize LRM:15",
+        "Java munitions: M_SEMIGUIDED"
+      ]
+    },
+    {
+      "id": "ammo-lrm-20-semi-guided",
+      "name": "LRM 20 Semi-Guided Ammo",
+      "category": "LRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm-20"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 90000,
+      "battleValue": 23,
+      "isExplosive": true,
+      "introductionYear": 3048,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-20 Semi-Guided",
+        "Java ammoType:rackSize LRM:20",
+        "Java munitions: M_SEMIGUIDED"
+      ]
+    },
+    {
+      "id": "ammo-lrm-5-primitive-semi-guided",
+      "name": "Primitive Prototype LRM 5 Semi-Guided Ammo",
+      "category": "LRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["primitive-prototype-lrm-5"],
+      "shotsPerTon": 18,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 30000,
+      "battleValue": 6,
+      "isExplosive": true,
+      "introductionYear": 3048,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-5 Primitive Semi-Guided",
+        "Java ammoType:rackSize LRM_PRIMITIVE:5",
+        "Java munitions: M_SEMIGUIDED"
+      ]
+    },
+    {
+      "id": "ammo-lrm-10-primitive-semi-guided",
+      "name": "Primitive Prototype LRM 10 Semi-Guided Ammo",
+      "category": "LRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["primitive-prototype-lrm-10"],
+      "shotsPerTon": 9,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 30000,
+      "battleValue": 11,
+      "isExplosive": true,
+      "introductionYear": 3048,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-10 Primitive Semi-Guided",
+        "Java ammoType:rackSize LRM_PRIMITIVE:10",
+        "Java munitions: M_SEMIGUIDED"
+      ]
+    },
+    {
+      "id": "ammo-lrm-15-primitive-semi-guided",
+      "name": "Primitive Prototype LRM 15 Semi-Guided Ammo",
+      "category": "LRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["primitive-prototype-lrm-15"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 30000,
+      "battleValue": 17,
+      "isExplosive": true,
+      "introductionYear": 3048,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-15 Primitive Semi-Guided",
+        "Java ammoType:rackSize LRM_PRIMITIVE:15",
+        "Java munitions: M_SEMIGUIDED"
+      ]
+    },
+    {
+      "id": "ammo-lrm-20-primitive-semi-guided",
+      "name": "Primitive Prototype LRM 20 Semi-Guided Ammo",
+      "category": "LRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["primitive-prototype-lrm-20"],
+      "shotsPerTon": 5,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 30000,
+      "battleValue": 23,
+      "isExplosive": true,
+      "introductionYear": 3048,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-20 Primitive Semi-Guided",
+        "Java ammoType:rackSize LRM_PRIMITIVE:20",
+        "Java munitions: M_SEMIGUIDED"
+      ]
+    },
+    {
+      "id": "enhancedlrm5-semi-guided",
+      "name": "Enhanced LRM 5 Semi-Guided Ammo",
+      "category": "LRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["enhanced-lrm-5"],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 93000,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 3048,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: ISEnhancedLRM5 Ammo Semi-Guided",
+        "Java ammoType:rackSize NLRM:5",
+        "Java munitions: M_SEMIGUIDED"
+      ]
+    },
+    {
+      "id": "enhancedlrm10-semi-guided",
+      "name": "Enhanced LRM 10 Semi-Guided Ammo",
+      "category": "LRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["enhanced-lrm-10"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 93000,
+      "battleValue": 13,
+      "isExplosive": true,
+      "introductionYear": 3048,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: ISEnhancedLRM10 Ammo Semi-Guided",
+        "Java ammoType:rackSize NLRM:10",
+        "Java munitions: M_SEMIGUIDED"
+      ]
+    },
+    {
+      "id": "enhancedlrm15-semi-guided",
+      "name": "Enhanced LRM 15 Semi-Guided Ammo",
+      "category": "LRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["enhanced-lrm-15"],
+      "shotsPerTon": 8,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 93000,
+      "battleValue": 20,
+      "isExplosive": true,
+      "introductionYear": 3048,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: ISEnhancedLRM15 Ammo Semi-Guided",
+        "Java ammoType:rackSize NLRM:15",
+        "Java munitions: M_SEMIGUIDED"
+      ]
+    },
+    {
+      "id": "enhancedlrm20-semi-guided",
+      "name": "Enhanced LRM 20 Semi-Guided Ammo",
+      "category": "LRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["enhanced-lrm-20"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 93000,
+      "battleValue": 26,
+      "isExplosive": true,
+      "introductionYear": 3048,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: ISEnhancedLRM20 Ammo Semi-Guided",
+        "Java ammoType:rackSize NLRM:20",
+        "Java munitions: M_SEMIGUIDED"
+      ]
+    },
+    {
+      "id": "ammo-mml-3-lrm-semi-guided",
+      "name": "MML 3 LRM Semi-Guided Ammo",
+      "category": "LRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["mml-3"],
+      "shotsPerTon": 40,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 90000,
+      "battleValue": 4,
+      "isExplosive": true,
+      "introductionYear": 3048,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-3 LRM Semi-Guided",
+        "Java ammoType:rackSize MML:3",
+        "Java munitions: M_SEMIGUIDED"
+      ]
+    },
+    {
+      "id": "ammo-mml-5-lrm-semi-guided",
+      "name": "MML 5 LRM Semi-Guided Ammo",
+      "category": "LRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["mml-5"],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 90000,
+      "battleValue": 6,
+      "isExplosive": true,
+      "introductionYear": 3048,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-5 LRM Semi-Guided",
+        "Java ammoType:rackSize MML:5",
+        "Java munitions: M_SEMIGUIDED"
+      ]
+    },
+    {
+      "id": "ammo-mml-7-lrm-semi-guided",
+      "name": "MML 7 LRM Semi-Guided Ammo",
+      "category": "LRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["mml-7"],
+      "shotsPerTon": 17,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 90000,
+      "battleValue": 8,
+      "isExplosive": true,
+      "introductionYear": 3048,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-7 LRM Semi-Guided",
+        "Java ammoType:rackSize MML:7",
+        "Java munitions: M_SEMIGUIDED"
+      ]
+    },
+    {
+      "id": "ammo-mml-9-lrm-semi-guided",
+      "name": "MML 9 LRM Semi-Guided Ammo",
+      "category": "LRM",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["mml-9"],
+      "shotsPerTon": 13,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 90000,
+      "battleValue": 11,
+      "isExplosive": true,
+      "introductionYear": 3048,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo MML-9 LRM Semi-Guided",
+        "Java ammoType:rackSize MML:9",
+        "Java munitions: M_SEMIGUIDED"
+      ]
+    },
+    {
+      "id": "ammo-lrm-5-fragmentation",
+      "name": "LRM 5 Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm-5"],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 6,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "extinctionYear": 2790,
+      "reintroductionYear": 3054,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-5 Fragmentation",
+        "Java ammoType:rackSize LRM:5",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    },
+    {
+      "id": "ammo-lrm-10-fragmentation",
+      "name": "LRM 10 Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm-10"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 11,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "extinctionYear": 2790,
+      "reintroductionYear": 3054,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-10 Fragmentation",
+        "Java ammoType:rackSize LRM:10",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    },
+    {
+      "id": "ammo-lrm-15-fragmentation",
+      "name": "LRM 15 Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm-15"],
+      "shotsPerTon": 8,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 17,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "extinctionYear": 2790,
+      "reintroductionYear": 3054,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-15 Fragmentation",
+        "Java ammoType:rackSize LRM:15",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    },
+    {
+      "id": "ammo-lrm-20-fragmentation",
+      "name": "LRM 20 Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm-20"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 23,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "extinctionYear": 2790,
+      "reintroductionYear": 3054,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-20 Fragmentation",
+        "Java ammoType:rackSize LRM:20",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    },
+    {
+      "id": "clan-ammo-lrm-5-fragmentation",
+      "name": "LRM 5 (Clan) Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-lrm-5"],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-5 (Clan) Fragmentation",
+        "Java ammoType:rackSize LRM:5",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    },
+    {
+      "id": "clan-ammo-lrm-10-fragmentation",
+      "name": "LRM 10 (Clan) Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-lrm-10"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 14,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-10 (Clan) Fragmentation",
+        "Java ammoType:rackSize LRM:10",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    },
+    {
+      "id": "clan-ammo-lrm-15-fragmentation",
+      "name": "LRM 15 (Clan) Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-lrm-15"],
+      "shotsPerTon": 8,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 21,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-15 (Clan) Fragmentation",
+        "Java ammoType:rackSize LRM:15",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    },
+    {
+      "id": "clan-ammo-lrm-20-fragmentation",
+      "name": "LRM 20 (Clan) Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-lrm-20"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 27,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-20 (Clan) Fragmentation",
+        "Java ammoType:rackSize LRM:20",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    },
+    {
+      "id": "ammo-lrm-5-swarm",
+      "name": "LRM 5 Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-5"],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 6,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "extinctionYear": 2833,
+      "reintroductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-5 Swarm",
+        "Java ammoType:rackSize LRM:5",
+        "Java munitions: M_SWARM"
+      ]
+    },
+    {
+      "id": "ammo-lrm-10-swarm",
+      "name": "LRM 10 Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-10"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 11,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "extinctionYear": 2833,
+      "reintroductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-10 Swarm",
+        "Java ammoType:rackSize LRM:10",
+        "Java munitions: M_SWARM"
+      ]
+    },
+    {
+      "id": "ammo-lrm-15-swarm",
+      "name": "LRM 15 Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-15"],
+      "shotsPerTon": 8,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 17,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "extinctionYear": 2833,
+      "reintroductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-15 Swarm",
+        "Java ammoType:rackSize LRM:15",
+        "Java munitions: M_SWARM"
+      ]
+    },
+    {
+      "id": "ammo-lrm-20-swarm",
+      "name": "LRM 20 Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-20"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 23,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "extinctionYear": 2833,
+      "reintroductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-20 Swarm",
+        "Java ammoType:rackSize LRM:20",
+        "Java munitions: M_SWARM"
+      ]
+    },
+    {
+      "id": "clan-ammo-lrm-5-swarm",
+      "name": "LRM 5 (Clan) Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-5"],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-5 (Clan) Swarm",
+        "Java ammoType:rackSize LRM:5",
+        "Java munitions: M_SWARM"
+      ]
+    },
+    {
+      "id": "clan-ammo-lrm-10-swarm",
+      "name": "LRM 10 (Clan) Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-10"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 14,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-10 (Clan) Swarm",
+        "Java ammoType:rackSize LRM:10",
+        "Java munitions: M_SWARM"
+      ]
+    },
+    {
+      "id": "clan-ammo-lrm-15-swarm",
+      "name": "LRM 15 (Clan) Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-15"],
+      "shotsPerTon": 8,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 21,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-15 (Clan) Swarm",
+        "Java ammoType:rackSize LRM:15",
+        "Java munitions: M_SWARM"
+      ]
+    },
+    {
+      "id": "clan-ammo-lrm-20-swarm",
+      "name": "LRM 20 (Clan) Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-20"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 27,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-20 (Clan) Swarm",
+        "Java ammoType:rackSize LRM:20",
+        "Java munitions: M_SWARM"
+      ]
+    },
+    {
+      "id": "ammo-lrm-5-thunder",
+      "name": "LRM 5 Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-5"],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 6,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "extinctionYear": 2840,
+      "reintroductionYear": 3052,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-5 Thunder",
+        "Java ammoType:rackSize LRM:5",
+        "Java munitions: M_THUNDER"
+      ]
+    },
+    {
+      "id": "ammo-lrm-10-thunder",
+      "name": "LRM 10 Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-10"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 11,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "extinctionYear": 2840,
+      "reintroductionYear": 3052,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-10 Thunder",
+        "Java ammoType:rackSize LRM:10",
+        "Java munitions: M_THUNDER"
+      ]
+    },
+    {
+      "id": "ammo-lrm-15-thunder",
+      "name": "LRM 15 Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-15"],
+      "shotsPerTon": 8,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 17,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "extinctionYear": 2840,
+      "reintroductionYear": 3052,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-15 Thunder",
+        "Java ammoType:rackSize LRM:15",
+        "Java munitions: M_THUNDER"
+      ]
+    },
+    {
+      "id": "ammo-lrm-20-thunder",
+      "name": "LRM 20 Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-20"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 23,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "extinctionYear": 2840,
+      "reintroductionYear": 3052,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-20 Thunder",
+        "Java ammoType:rackSize LRM:20",
+        "Java munitions: M_THUNDER"
+      ]
+    },
+    {
+      "id": "clan-ammo-lrm-5-thunder",
+      "name": "LRM 5 (Clan) Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-5"],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-5 (Clan) Thunder",
+        "Java ammoType:rackSize LRM:5",
+        "Java munitions: M_THUNDER"
+      ]
+    },
+    {
+      "id": "clan-ammo-lrm-10-thunder",
+      "name": "LRM 10 (Clan) Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-10"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 14,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-10 (Clan) Thunder",
+        "Java ammoType:rackSize LRM:10",
+        "Java munitions: M_THUNDER"
+      ]
+    },
+    {
+      "id": "clan-ammo-lrm-15-thunder",
+      "name": "LRM 15 (Clan) Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-15"],
+      "shotsPerTon": 8,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 21,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-15 (Clan) Thunder",
+        "Java ammoType:rackSize LRM:15",
+        "Java munitions: M_THUNDER"
+      ]
+    },
+    {
+      "id": "clan-ammo-lrm-20-thunder",
+      "name": "LRM 20 (Clan) Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-20"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 27,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-20 (Clan) Thunder",
+        "Java ammoType:rackSize LRM:20",
+        "Java munitions: M_THUNDER"
+      ]
     }
   ],
   "$schema": "../_schema/ammunition-schema.json"

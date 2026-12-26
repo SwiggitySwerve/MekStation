@@ -203,19 +203,6 @@ describe('drafted same-hex turn budgets and declaration', () => {
         intentToMovementDeclaration(drafted, mode, START, Facing.North),
       ).toBeNull();
     }
-    expect(
-      intentToMovementDeclaration(
-        INITIAL_MOVEMENT_INTENT_STATE,
-        MovementType.Walk,
-        START,
-        Facing.North,
-      ),
-    ).toEqual({
-      destination: START,
-      facing: Facing.North,
-      movementType: MovementType.Stationary,
-      path: [START],
-    });
   });
 
   it('checks the turn with the commit owner: accepted heat, rejected when immobile', () => {
@@ -263,6 +250,54 @@ describe('drafted same-hex turn budgets and declaration', () => {
     expect(checked.find((o) => o.mode === MovementType.Walk)).toMatchObject({
       affordable: true,
       ledgerMp: 0,
+    });
+  });
+});
+
+describe('drafted turn while prone', () => {
+  const unit = makeUnit({ prone: true, unitType: 'BattleMech' as never });
+  const context = { capability: jumper, currentHeat: 0, unit };
+  const prone = addPostureActionReducer(
+    INITIAL_MOVEMENT_INTENT_STATE,
+    'TURN_PRONE',
+    0,
+  );
+  const turned = turn(prone, Facing.South, 3);
+
+  it('replaces a drafted stand, and a stand or a destination replaces it', () => {
+    const stand = addPostureActionReducer(
+      INITIAL_MOVEMENT_INTENT_STATE,
+      'STAND_UP',
+      2,
+    );
+    expect(addPostureActionReducer(stand, 'TURN_PRONE', 0)).toEqual(prone);
+    expect(addPostureActionReducer(turned, 'STAND_UP', 2)).toEqual(stand);
+    expect(appendWaypointReducer(turned, leg, Facing.North).items).toEqual([
+      { kind: 'locomotion', legs: [leg], finalFacing: Facing.North },
+    ]);
+  });
+
+  it('charges the turn alone and declares it prone at a walk or a run', () => {
+    const options = selectRouteCheckedBudgetOptions(turned, context, { grid });
+    expect(
+      options.map((o) => [o.mode, o.ledgerMp, o.affordable, o.heatGenerated]),
+    ).toEqual([
+      [MovementType.Walk, 3, true, 1],
+      [MovementType.Run, 3, true, 2],
+    ]);
+    expect(
+      intentToMovementDeclaration(
+        turned,
+        MovementType.Walk,
+        START,
+        Facing.North,
+      ),
+    ).toEqual({
+      destination: START,
+      facing: Facing.South,
+      movementType: MovementType.Walk,
+      path: [START],
+      stayProne: true,
     });
   });
 });

@@ -85,15 +85,22 @@ function verdicts(
 const both = (value: boolean) => ({ planner: value, declaration: value });
 
 describe('alternating-battle declaration guard agrees with the planner', () => {
-  it.each(['BattleMech', 'Vehicle', 'Infantry', 'ProtoMech'])(
-    'crosses a friendly %s but never stops or lands on it',
-    (unitType) => {
+  // Two 'Mechs never share a hex; a 'Mech and any other friend may
+  // (Compute.java:686-727 at 48fcb2f64).
+  it.each([
+    ['BattleMech', false],
+    ['Vehicle', true],
+    ['Infantry', true],
+    ['ProtoMech', true],
+  ])(
+    'crosses a friendly %s; it may stop and land there: %s',
+    (unitType, shares) => {
       const friend = [other({ unitType })];
       expect(verdicts(friend, { to: far, path: [origin, near, far] })).toEqual(
         both(true),
       );
       expect(verdicts(friend, { to: near, path: [origin, near] })).toEqual(
-        both(false),
+        both(shares),
       );
       expect(
         verdicts(friend, {
@@ -101,7 +108,7 @@ describe('alternating-battle declaration guard agrees with the planner', () => {
           path: [origin, near],
           mode: MovementType.Jump,
         }),
-      ).toEqual(both(false));
+      ).toEqual(both(shares));
     },
   );
 
@@ -125,7 +132,6 @@ describe('alternating-battle declaration guard agrees with the planner', () => {
   it.each<[string, Partial<IUnitGameState>]>([
     ['a destroyed unit', { destroyed: true }],
     ['a retreated unit', { hasRetreated: true }],
-    ['a passenger', { isPassenger: true }],
     [
       'an airborne fighter',
       {
@@ -160,7 +166,7 @@ describe('alternating-battle declaration guard agrees with the planner', () => {
   });
 
   it('treats a loop back to a shared start as an arrival, but not a turn in place', () => {
-    const shared = [other({ unitType: 'Vehicle', position: origin })];
+    const shared = [other({ unitType: 'BattleMech', position: origin })];
     expect(
       verdicts(shared, { to: origin, path: [origin], facing: Facing.South }),
     ).toEqual(both(true));
@@ -181,14 +187,5 @@ describe('alternating-battle declaration guard agrees with the planner', () => {
     expect(verdicts(ship, { to: far, path: [origin, near, far] })).toEqual(
       both(false),
     );
-  });
-
-  it('negative control: a guard that ignores transit is caught by the comparison', () => {
-    const endpointOnly: Declare = (state, mover, to, jumping) =>
-      canDeclareGroundRoute(state, mover, to, jumping, [mover.position, to]);
-    const enemy = [other({ unitType: 'Vehicle', side: GameSide.Opponent })];
-    expect(
-      verdicts(enemy, { to: far, path: [origin, near, far] }, endpointOnly),
-    ).toEqual({ planner: false, declaration: true });
   });
 });

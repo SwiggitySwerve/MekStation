@@ -4,16 +4,12 @@ export {
   QUIRK_CATALOG,
   findQuirk,
   nativeQuirkId,
-  getQuirkCatalogSize,
-  getQuirksForPipeline,
-  getQuirksByCategory,
 } from './catalog';
 export { QUIRKS_OFF, withBattleQuirks } from './battleQuirks';
 export {
   CAMPAIGN_BATTLE_RULES,
   campaignOptionalRules,
   campaignUnitQuirks,
-  maintenanceCycleMultiplier,
   maintenanceQuirkModifiers,
   maintenanceQuirksOf,
   saleQuirkModifiers,
@@ -34,18 +30,15 @@ export {
   calculateStableWeaponModifier,
   getWeaponCoolingHeatModifier,
   getWeaponQuirks,
-  parseWeaponQuirksFromMTF,
-  parseWeaponQuirksFromBLK,
 } from './weaponQuirks';
 export {
   getBattleFistPunchToHitModifier,
   hasBarrelFist,
   hasOverheadArms,
   hasReinforcedLegs,
-  getPrototypeCriticalHitModifier,
+  getCriticalRollQuirkModifier,
   getWeakLegsCriticalLocations,
   hasNoArms,
-  isLowArmsRestricted,
   calculateInitiativeQuirkModifier,
   calculateSensorGhostsModifier,
   calculateMultiTracModifier,

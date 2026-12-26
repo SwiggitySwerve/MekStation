@@ -2,7 +2,12 @@ import { act, renderHook } from '@testing-library/react';
 
 import type { IAdaptedUnit } from '@/engine/types';
 import type { GmTacticalCommandId } from '@/lib/interventions';
-import type { IGameEvent, ITacticalCommandContext } from '@/types/gameplay';
+import type {
+  IGameEvent,
+  IGameSession,
+  ITacticalCommandContext,
+  IUnitGameState,
+} from '@/types/gameplay';
 import type {
   GmCombatInterventionCorrection,
   IGmCombatInterventionDomainPayload,
@@ -10,6 +15,10 @@ import type {
 } from '@/types/interventions';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
+import { takenBack } from '@/components/gameplay/TacticalActionDock/gmEquipmentChoices';
+import { currentValueCorrection } from '@/components/gameplay/TacticalActionDock/gmPlannedCorrection';
+import { recordEvent } from '@/engine/__tests__/recordEvent';
+import { recordPayload } from '@/engine/__tests__/recordHit';
 import { GameEngine } from '@/engine/GameEngine';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { applyGmCombatProjectedEffects } from '@/lib/interventions/GmCombatInterventionProjection';
@@ -67,7 +76,20 @@ const unit = ([id, side, q, r]: (typeof SIDES)[number]) =>
   }) as unknown as IAdaptedUnit;
 
 const UNITS = SIDES.map(unit);
+const BIN = 'left_torso-0-ac-20-ammo';
 const GAME_UNITS = SIDES.map(([id, side]) => ({
+  ...(id === 'a' && {
+    ammoConstruction: [
+      {
+        binId: BIN,
+        weaponType: 'ac-20',
+        location: 'left_torso',
+        maxRounds: 5,
+        damagePerRound: 20,
+        isExplosive: true,
+      },
+    ],
+  }),
   id,
   side,
   name: `Unit ${id.toUpperCase()}`,
@@ -191,7 +213,7 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     });
     expect(value.status).toBe('ready');
     expect(value.publicEffect?.summary).toBe(
-      'GM correction of damage for Unit A.',
+      'Unit A · Left Arm: armor 4, structure 5',
     );
     expect(approve(value)).toMatchObject({
       family: 'damage',
@@ -236,6 +258,115 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     expect(engine.getSession().events).toHaveLength(events);
   });
 
+  it('corrects no battle with hidden information, which its game master plays', () => {
+    const engine = liveBattle();
+    const held = engine.getSession();
+    jest.spyOn(engine, 'getSession').mockReturnValue({
+      ...held,
+      config: { ...held.config, fogOfWar: true },
+    });
+    expect(mount(engine).preview('gm.set-heat-ammo')).toMatchObject({
+      status: 'blocked',
+      reason: 'A battle with hidden information takes no corrections.',
+    });
+  });
+
+  it('sets the rounds of one ammunition bin', () => {
+    const { engine, preview, approve } = mount();
+    const bin = engine.getState().units.a.ammoState![BIN];
+    const rounds = (remainingRounds: number) => ({
+      family: 'heat-ammo' as const,
+      unitId: 'a',
+      ammoState: { [BIN]: { ...bin, remainingRounds } },
+    });
+    expect(preview('gm.set-heat-ammo', rounds(6))).toMatchObject({
+      status: 'blocked',
+      reason: 'Rounds must be a whole number, 0 to 5.',
+    });
+    const value = preview('gm.set-heat-ammo', rounds(1));
+    expect(value.status).toBe('ready');
+    expect(value.publicEffect?.summary).toBe(
+      'Unit A · Ammo: AC/20, Left Torso: 1 round',
+    );
+    expect(approve(value)).toMatchObject({
+      family: 'ammo',
+      unitId: 'a',
+      binId: BIN,
+      remainingRounds: 1,
+    });
+    engine.advancePhase();
+    expect(engine.getState().units.a.ammoState![BIN]).toEqual({
+      ...bin,
+      remainingRounds: 1,
+    });
+  });
+
+  it('sets heat and the rounds of a bin under one approval', () => {
+    const { engine, preview, approve } = mount();
+    const bin = engine.getState().units.a.ammoState![BIN];
+    const both = (heat: number, remainingRounds: number) => ({
+      family: 'heat-ammo' as const,
+      unitId: 'a',
+      heat,
+      ammoState: { [BIN]: { ...bin, remainingRounds } },
+    });
+    const recorded = () =>
+      engine
+        .getSession()
+        .events.filter(({ type }) => type === GameEventType.GmCorrectionApplied)
+        .map(({ payload }) => payload);
+    const value = preview('gm.set-heat-ammo', both(9, 2));
+    expect(value.publicEffect?.summary).toBe(
+      'Unit A · Heat: 9 · Ammo: AC/20, Left Torso: 2 rounds',
+    );
+    approve(value);
+    const done = [
+      { family: 'heat', unitId: 'a', heat: 9 },
+      { family: 'ammo', unitId: 'a', binId: BIN, remainingRounds: 2 },
+    ];
+    expect(recorded()).toMatchObject(done);
+
+    // Either value alone can stop both, and neither is then recorded.
+    for (const wrong of [both(-1, 1), both(4, 6)])
+      expect(preview('gm.set-heat-ammo', wrong).status).toBe('blocked');
+    expect(recorded()).toMatchObject(done);
+
+    // One that stays as it is neither stops the other nor is recorded.
+    const heatOnly = preview('gm.set-heat-ammo', both(4, 2));
+    expect(heatOnly.publicEffect?.summary).toBe('Unit A · Heat: 4');
+    approve(heatOnly);
+    expect(recorded()).toMatchObject([
+      ...done,
+      { family: 'heat', unitId: 'a', heat: 4 },
+    ]);
+    expect(preview('gm.set-heat-ammo', both(4, 2)).reason).toBe(
+      'Enter a value that differs from the current one.',
+    );
+  });
+
+  it('starts a unit without heat at its first bin', () => {
+    const session = liveBattle().getSession();
+    const { units } = session.currentState;
+    const vehicle: IGameSession = {
+      ...session,
+      currentState: {
+        ...session.currentState,
+        units: {
+          ...units,
+          a: {
+            ...units.a,
+            combatState: { kind: 'vehicle' },
+          } as IUnitGameState,
+        },
+      },
+    };
+    expect(currentValueCorrection(vehicle, 'gm.set-heat-ammo', ctx)).toEqual({
+      family: 'heat-ammo',
+      unitId: 'a',
+      ammoState: { [BIN]: units.a.ammoState![BIN] },
+    });
+  });
+
   it('sets who won initiative and who moves first', () => {
     const { engine, preview, approve } = mount();
     engine.advancePhase();
@@ -267,7 +398,9 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     const { engine, preview, approve } = mount();
     const value = preview('gm.set-lifecycle');
     expect(value.status).toBe('ready');
-    expect(value.publicEffect?.summary).toBe('GM marked Unit A as rescued.');
+    expect(value.publicEffect?.summary).toBe(
+      'Unit A · Rescued from the battlefield',
+    );
     expect(approve(value)).toMatchObject({ family: 'rescue', unitId: 'a' });
     engine.advancePhase();
     expect(engine.getState().units.a).toMatchObject({
@@ -289,7 +422,7 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     });
     expect(value.status).toBe('ready');
     expect(value.publicEffect?.summary).toBe(
-      'GM correction of an objective marker.',
+      'Objective: Opponent holds it, 2 turns held',
     );
     expect(approve(value)).toMatchObject({
       family: 'objective',
@@ -304,11 +437,121 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     });
   });
 
+  it('gives back what an attack took and records the ruling', () => {
+    const battle = liveBattle();
+    const attackSequence = battle.getSession().events.length;
+    const record = (type: GameEventType, payload: object) =>
+      recordEvent(
+        battle,
+        ({ id, currentState: { turn, phase } }, sequence) =>
+          ({
+            id: `${type}-${sequence}`,
+            gameId: id,
+            timestamp: '2026-12-25T00:00:00.000Z',
+            sequence,
+            turn,
+            phase,
+            type,
+            payload,
+          }) as IGameEvent,
+      );
+    record(GameEventType.AttackResolved, {
+      attackerId: 'b',
+      targetId: 'a',
+      weaponId: 'laser',
+      roll: 8,
+      toHitNumber: 7,
+      hit: true,
+      location: 'left_arm',
+      damage: 12,
+    });
+    record(GameEventType.DamageApplied, {
+      unitId: 'a',
+      location: 'left_arm',
+      damage: 12,
+      armorRemaining: 0,
+      structureRemaining: 6,
+      locationDestroyed: false,
+    });
+    const { engine, preview, approve } = mount(battle);
+    expect(preview('gm.correct-attack')).toMatchObject({
+      status: 'blocked',
+      reason: 'Change what the attack did. This is how it stands.',
+    });
+    const value = preview('gm.correct-attack', {
+      family: 'attack-resolution',
+      unitId: 'a',
+      attackerId: 'b',
+      attackSequence,
+      weaponId: 'laser',
+      hit: false,
+      was: { hit: true, location: 'left_arm', damage: 12 },
+      changes: [{ location: 'left_arm', armor: 10, structure: 8 }],
+    });
+    expect(value.status).toBe('ready');
+    expect(value.publicEffect?.summary).toBe(
+      'Unit A · Attack by Unit B: Miss instead of 12 points at Left Arm',
+    );
+    expect(approve(value)).toMatchObject({ family: 'attack', hit: false });
+    engine.advancePhase();
+    expect(engine.getState().units.a.armor).toEqual(ARMOR);
+  });
+
+  it('restores what a critical hit destroyed', () => {
+    expect(mount().preview('gm.restore-equipment')).toMatchObject({
+      status: 'blocked',
+      reason: expect.stringMatching(/^No critical hit of this battle/),
+    });
+    const battle = liveBattle();
+    const hitSequence = recordPayload(
+      battle,
+      GameEventType.CriticalHitResolved,
+      {
+        unitId: 'a',
+        location: 'left_arm',
+        slotIndex: 5,
+        componentType: 'jump_jet',
+        componentName: 'Jump Jet',
+        effect: 'Jump jet destroyed',
+        destroyed: true,
+      },
+    );
+    const { engine, preview, approve } = mount(battle);
+    // Nothing is chosen for the game master.
+    expect(preview('gm.restore-equipment')).toMatchObject({
+      status: 'blocked',
+      reason: 'Choose the critical hit to take back.',
+    });
+    const value = preview(
+      'gm.restore-equipment',
+      takenBack(battle.getSession(), 'a', hitSequence),
+    );
+    expect(value.status).toBe('ready');
+    expect(value.publicEffect?.summary).toBe(
+      'Unit A · Jump Jet, Left Arm: hit taken back',
+    );
+    expect(approve(value)).toMatchObject({ family: 'equipment', hitSequence });
+    engine.advancePhase();
+    expect(engine.getState().units.a.componentDamage?.jumpJetsDestroyed).toBe(
+      0,
+    );
+  });
+
+  it('says when no attack of this turn can be corrected', () => {
+    const { preview } = mount();
+    expect(preview('gm.correct-attack')).toMatchObject({
+      status: 'blocked',
+      reason: expect.stringMatching(/^No attack of this turn/),
+      conflicts: [],
+    });
+  });
+
   it('says a battle without objectives has none', () => {
     const { preview } = mount();
     expect(preview('gm.set-objective')).toMatchObject({
       status: 'blocked',
       reason: 'This battle has no objectives.',
+      conflicts: [],
     });
   });
 });

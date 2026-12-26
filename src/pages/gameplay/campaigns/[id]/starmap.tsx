@@ -5,10 +5,11 @@ import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { StarmapDisplay } from '@/components/campaign/StarmapDisplay';
 import {
   formatTravelReason,
-  formatTravelTimingMetric,
+  formatArrivalDate,
   StarmapLensDetails,
   StarmapPreviewDetails,
 } from '@/components/campaign/StarmapTravelDetails';
@@ -16,6 +17,7 @@ import { StarSystemSearch } from '@/components/campaign/StarSystemSearch';
 import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { useStarMap } from '@/components/campaign/useStarMap';
 import { Button, Notice } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { type IStarMap } from '@/lib/starmap/starMap';
 import {
   buildStarmapSystemLens,
@@ -72,7 +74,13 @@ export default function CampaignStarmapPage(): React.ReactElement {
       }}
     >
       {typeof map === 'string' ? (
-        <Notice action={<Button onClick={retry}>Retry</Button>}>
+        <Notice
+          action={
+            <Button variant="primary" onClick={retry}>
+              Try Again
+            </Button>
+          }
+        >
           The star map could not be loaded. Check the connection and try again.
         </Notice>
       ) : (
@@ -106,20 +114,28 @@ function CampaignStarmap({
   }, [campaign.currentDate, currentSystemId, map, systems]);
   const legend = useMemo(() => legendOf(systems), [systems]);
 
+  const selectedIsCurrentSystem = selectedSystemId === currentSystemId;
   const travelPreview = useMemo(
     // The store plans the journey of the campaign it holds, which is this one.
-    () => campaign && store.getState().previewTravelToSystem(selectedSystemId),
-    [campaign, selectedSystemId, store],
+    // There is no journey to the system the company is in.
+    () =>
+      campaign && !selectedIsCurrentSystem
+        ? store.getState().previewTravelToSystem(selectedSystemId)
+        : null,
+    [campaign, selectedIsCurrentSystem, selectedSystemId, store],
   );
   const route = useMemo(
     () => travelPreview?.route.map(({ position }) => position),
     [travelPreview],
   );
 
-  const selectedLens = useMemo(
-    () => buildStarmapSystemLens(campaign, selectedSystemId),
-    [campaign, selectedSystemId],
-  );
+  const selectedLens = useMemo(() => {
+    const lens = buildStarmapSystemLens(campaign, selectedSystemId);
+    // The lens counts the open way; the journey may have to go around.
+    return lens && travelPreview?.route.length
+      ? { ...lens, jumpsRequired: travelPreview.jumpCount }
+      : lens;
+  }, [campaign, selectedSystemId, travelPreview]);
   const systemAnnotations = useMemo(
     () =>
       Object.fromEntries(
@@ -143,48 +159,41 @@ function CampaignStarmap({
     [campaign, currentSystemId, selectedLens],
   );
 
-  const selectedIsCurrentSystem = selectedSystemId === currentSystemId;
-  const selectedIsBlockedCurrentSystem =
-    selectedIsCurrentSystem &&
-    travelPreview?.status === 'blocked' &&
-    travelPreview.reasons.some((reason) =>
-      reason.startsWith('destination-current-system:'),
-    );
-
   const handleTravel = (): void => {
     if (!selectedSystemId || !travelPreview) return;
     dayWarnings.guard(
       travelPreview.elapsedDays,
-      () => void store.getState().travelToSystem(selectedSystemId),
+      (withoutPilots) =>
+        store.getState().travelToSystem(selectedSystemId, withoutPilots),
       travelPreview.travelFees,
     );
   };
 
   const canApproveTravel = travelPreview?.status === 'ready';
   // Every reason a journey cannot start, said once, under the button.
-  const travelActionReason =
-    travelPreview?.status === 'blocked'
+  const travelActionReason = selectedIsCurrentSystem
+    ? `${currentSystem?.name ?? currentSystemId} is already the campaign location. Choose another system to plan a journey.`
+    : travelPreview?.status === 'blocked'
       ? travelPreview.reasons.map(formatTravelReason).join(' ')
       : travelPreview
         ? null
         : formatTravelReason(undefined);
   const timing = (
     <span data-testid="starmap-arrival-date">
-      {formatTravelTimingMetric(travelPreview, selectedIsBlockedCurrentSystem)}
+      {selectedIsCurrentSystem
+        ? `${formatCampaignDate(campaign.currentDate)} (now)`
+        : formatArrivalDate(travelPreview)}
     </span>
   );
-  // 'blocked' is the engine's word for "no travel to plan" — but when the only
-  // block is that the fleet is already AT the selected system, the player just
-  // completed a successful arrival and the line must say so (re-audit DC-05).
   const status = (
     <span className="capitalize" data-testid="starmap-route-status">
-      {selectedIsBlockedCurrentSystem
+      {selectedIsCurrentSystem
         ? 'at destination'
         : (travelPreview?.status ?? 'blocked')}
     </span>
   );
   // Before another system is chosen there is no journey to price.
-  const journey = selectedIsBlockedCurrentSystem
+  const journey = selectedIsCurrentSystem
     ? [
         { label: 'Status', value: status },
         { label: 'Current Date', value: timing },
@@ -271,7 +280,7 @@ function CampaignStarmap({
             />
             <div className="space-y-3" data-testid="starmap-travel-preview">
               <CampaignFactList facts={journey} className="sm:grid-cols-2" />
-              {travelPreview && !selectedIsBlockedCurrentSystem ? (
+              {travelPreview ? (
                 <StarmapPreviewDetails preview={travelPreview} />
               ) : null}
             </div>
@@ -288,19 +297,22 @@ function CampaignStarmap({
             lens={selectedLens}
             isCurrentSystem={selectedIsCurrentSystem}
           />
-          <Button
-            variant="primary"
-            fullWidth
-            onClick={handleTravel}
-            disabled={!canApproveTravel}
-            aria-describedby={
-              travelActionReason ? 'starmap-travel-why' : undefined
-            }
-            className="mt-4"
-            data-testid="starmap-travel-btn"
-          >
-            Approve Travel
-          </Button>
+          <div className="mt-4">
+            <HostOnly to="move the company">
+              <Button
+                variant="primary"
+                fullWidth
+                onClick={handleTravel}
+                disabled={!canApproveTravel}
+                aria-describedby={
+                  travelActionReason ? 'starmap-travel-why' : undefined
+                }
+                data-testid="starmap-travel-btn"
+              >
+                Approve Travel
+              </Button>
+            </HostOnly>
+          </div>
           {travelActionReason ? (
             <p
               id="starmap-travel-why"
@@ -308,9 +320,6 @@ function CampaignStarmap({
               data-testid="starmap-travel-action-reason"
             >
               {travelActionReason}
-              {selectedIsCurrentSystem
-                ? ' Choose another system to plan a journey.'
-                : ''}
             </p>
           ) : null}
         </CampaignPanel>

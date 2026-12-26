@@ -23,26 +23,21 @@ import {
   normalizeVaultExpiry,
 } from '@/services/vault/vaultExpiry';
 
+import { scopeValidationError } from './scopeValidationError';
 import {
   getShareLinkRepository,
   type ShareLinkRepository,
 } from './ShareLinkRepository';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 /**
  * Options for creating a share link
  */
 export interface ICreateShareLinkOptions {
-  /** Type of scope */
   scopeType: PermissionScopeType;
   /** ID of item/folder (null for category/all) */
   scopeId?: string | null;
   /** Category for category-level shares */
   scopeCategory?: ContentCategory | null;
-  /** Permission level */
   level: PermissionLevel;
   /** Expiry time (null for never) */
   expiresAt?: string | null;
@@ -72,19 +67,11 @@ function shareLinkOperationFailure(
   };
 }
 
-// =============================================================================
-// Constants
-// =============================================================================
-
 /** Default base URL for share links */
 const DEFAULT_BASE_URL = 'mekstation://share';
 
 /** Web fallback URL pattern */
 const WEB_BASE_URL = '/share';
-
-// =============================================================================
-// Service
-// =============================================================================
 
 /**
  * Share Link Service for managing shareable URLs
@@ -98,9 +85,6 @@ export class ShareLinkService {
     this.baseUrl = baseUrl || DEFAULT_BASE_URL;
   }
 
-  /**
-   * Create a new share link
-   */
   readonly create = async (
     options: ICreateShareLinkOptions,
   ): Promise<IShareLinkOperationResult> => {
@@ -110,24 +94,8 @@ export class ShareLinkService {
         return { success: false, error: 'Permission level is required' };
       }
 
-      // For item/folder scope, require scope ID
-      if (
-        (options.scopeType === 'item' || options.scopeType === 'folder') &&
-        !options.scopeId
-      ) {
-        return {
-          success: false,
-          error: `Scope ID is required for ${options.scopeType} scope`,
-        };
-      }
-
-      // For category scope, require category
-      if (options.scopeType === 'category' && !options.scopeCategory) {
-        return {
-          success: false,
-          error: 'Category is required for category scope',
-        };
-      }
+      const scopeError = scopeValidationError(options);
+      if (scopeError) return { success: false, error: scopeError };
 
       const linkOptions: IShareLinkOptions = {
         level: options.level,
@@ -151,9 +119,6 @@ export class ShareLinkService {
     }
   };
 
-  /**
-   * Build URL from token
-   */
   readonly buildUrl = (token: string): string => {
     return `${this.baseUrl}/${token}`;
   };
@@ -166,19 +131,8 @@ export class ShareLinkService {
     return `${base}${WEB_BASE_URL}/${token}`;
   };
 
-  /**
-   * Extract token from URL
-   */
   readonly extractToken = (url: string): string | null => {
-    // Try custom protocol: mekstation://share/TOKEN
-    const customToken = url.match(
-      /mekstation:\/\/share\/([A-Za-z0-9_-]+)/,
-    )?.[1];
-    if (customToken) {
-      return customToken;
-    }
-
-    // Try web URL: /share/TOKEN or https://example.com/share/TOKEN
+    // A link: mekstation://share/TOKEN, /share/TOKEN or a full web URL
     const webToken = url.match(/\/share\/([A-Za-z0-9_-]+)/)?.[1];
     if (webToken) {
       return webToken;
@@ -220,23 +174,6 @@ export class ShareLinkService {
    */
   readonly getById = async (id: string): Promise<IShareLink | null> => {
     return this.repository.getById(id);
-  };
-
-  /**
-   * Get share link by token
-   */
-  readonly getByToken = async (token: string): Promise<IShareLink | null> => {
-    return this.repository.getByToken(token);
-  };
-
-  /**
-   * Get all share links for an item
-   */
-  readonly getLinksForItem = async (
-    scopeType: PermissionScopeType,
-    scopeId: string,
-  ): Promise<IShareLink[]> => {
-    return this.repository.getByItem(scopeType, scopeId);
   };
 
   /**
@@ -373,23 +310,6 @@ export class ShareLinkService {
   };
 
   /**
-   * Delete all share links for an item
-   */
-  readonly deleteAllForItem = async (
-    scopeType: PermissionScopeType,
-    scopeId: string,
-  ): Promise<number> => {
-    return this.repository.deleteByItem(scopeType, scopeId);
-  };
-
-  /**
-   * Clean up expired share links
-   */
-  readonly cleanupExpired = async (): Promise<number> => {
-    return this.repository.cleanupExpired();
-  };
-
-  /**
    * Check if a link is valid (not expired, not at max uses, active)
    */
   readonly isLinkValid = (link: IShareLink): boolean => {
@@ -416,10 +336,6 @@ export class ShareLinkService {
     return Math.max(0, link.maxUses - link.useCount);
   };
 }
-
-// =============================================================================
-// Singleton
-// =============================================================================
 
 const shareLinkServiceFactory: SingletonFactory<ShareLinkService> =
   createSingleton((): ShareLinkService => new ShareLinkService());

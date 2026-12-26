@@ -4,9 +4,11 @@ import { EventEmitter } from 'node:events';
  * Battle conditions and the Core house rules in a hosted match: the move the
  * server takes is the move the player's screen offers from its mirror.
  */
+import type { IGameEvent, IPilotHitPayload } from '@/types/gameplay';
 import type { IGameIntent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { rulesFingerprint } from '@/constants/appVersion';
 import { adapted } from '@/engine/__tests__/catalogBattle';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import {
@@ -36,6 +38,10 @@ import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidel
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
+import {
+  createCriticalHitResolvedEvent,
+  createHeatGeneratedEvent,
+} from '@/utils/gameplay/gameEvents';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSession';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
@@ -45,6 +51,7 @@ import type { IMatchSocket } from '../ServerMatchSocketTypes';
 import { bindMultiplayerSocketConnection } from '../bindMultiplayerSocketConnection';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { headOf, quotingHead, recordOnHost } from './viewerHead.test-helpers';
 
 const HOST = 'pid_host';
 const GUEST = 'pid_guest';
@@ -89,6 +96,7 @@ class WireSocket extends EventEmitter implements IMatchSocket {
         kind: 'DeliveryAck',
         matchId: MATCH,
         ts: new Date().toISOString(),
+        streamGeneration: headOf(this.sent).streamGeneration,
         deliverySequence: Math.max(
           0,
           ...this.read().map(({ sequence }) => sequence ?? 0),
@@ -120,6 +128,8 @@ interface IBattle {
   readonly unit: string;
   readonly piloting?: number;
   readonly diceSeed?: number;
+  /** Events already in the log when the players join, from this sequence on. */
+  readonly opening?: (sequence: number) => readonly IGameEvent[];
 }
 
 /** A two-player hosted match, played up to the first movement phase. */
@@ -184,8 +194,16 @@ async function hosted(battle: IBattle) {
     ],
   });
   await flush();
+  for (const event of battle.opening?.(
+    host.getSessionForTests().events.length,
+  ) ?? []) {
+    await store.appendEvent(MATCH, event);
+    recordOnHost(host, event);
+  }
   const sockets = new Map<string, WireSocket>();
-  for (const playerId of [HOST, GUEST]) {
+  /** Join on a new socket, as a player does at first and after a reload. */
+  const join = async (playerId: string): Promise<void> => {
+    sockets.get(playerId)?.close();
     const socket = new WireSocket();
     sockets.set(playerId, socket);
     await bindMultiplayerSocketConnection({
@@ -204,10 +222,13 @@ async function hosted(battle: IBattle) {
         playerId,
         token: playerId,
         replayFidelityReaderMaxVersion: REPLAY_FIDELITY_READER_MAX_VERSION,
+        rulesFingerprint: rulesFingerprint(),
       }),
     );
-  }
-  await flush();
+    await flush();
+  };
+  await join(HOST);
+  await join(GUEST);
   const session = () => host.getSessionForTests();
   let clock = Date.now();
   jest.spyOn(Date, 'now').mockImplementation(() => clock);
@@ -217,16 +238,22 @@ async function hosted(battle: IBattle) {
     if (!wire) throw new Error(`No wire form of ${intent.type}`);
     sent += 1;
     clock += 1000;
-    sockets.get(playerId)?.emit(
+    const socket = sockets.get(playerId)!;
+    socket.emit(
       'message',
-      JSON.stringify({
-        kind: 'Intent',
-        matchId: MATCH,
-        ts: new Date().toISOString(),
-        playerId,
-        intent: wire,
-        intentId: `intent-${sent}`,
-      }),
+      JSON.stringify(
+        quotingHead(
+          {
+            kind: 'Intent',
+            matchId: MATCH,
+            ts: new Date().toISOString(),
+            playerId,
+            intent: wire,
+            intentId: `intent-${sent}`,
+          },
+          socket.sent,
+        ),
+      ),
     );
     await flush();
     sockets.forEach((socket) => socket.ack());
@@ -293,6 +320,9 @@ async function hosted(battle: IBattle) {
           movementType: movementType as 'walk' | 'run',
         }),
       ),
+    rejoin: () => join(GUEST),
+    /** The log the host player's screen rebuilds. */
+    own: () => sockets.get(HOST)!.mirror(),
     /** The log the other player's screen rebuilds. */
     observed: () => sockets.get(GUEST)!.mirror(),
     close: () => host.closeMatch(),
@@ -458,4 +488,88 @@ it('shows both players a move that ends where its water check failed', async () 
     );
   }
   await match.close();
+});
+
+// The heat of the turn and then the vacuum wound the pilot, whose life support
+// is gone. The roll waits for the end of the End phase, also over a reload.
+it('shows both players one consciousness roll for two wounds of a turn', async () => {
+  const play = async (optionalRules: readonly string[]) => {
+    const match = await hosted({
+      unit: ATLAS,
+      optionalRules,
+      environmentalConditions: { ...FAIR, atmosphere: 'vacuum' },
+      opening: (sequence) => [
+        createCriticalHitResolvedEvent(
+          MATCH,
+          sequence,
+          1,
+          GamePhase.Initiative,
+          'theirs',
+          'head',
+          0,
+          'life_support',
+          'Life Support',
+          'life support hit',
+          true,
+        ),
+        createHeatGeneratedEvent(
+          MATCH,
+          sequence + 1,
+          1,
+          GamePhase.Initiative,
+          'theirs',
+          38,
+          'external',
+          38,
+        ),
+      ],
+    });
+    const logs = () =>
+      [match.session(), match.own(), match.observed()].map((log) => ({
+        wounds: log.events
+          .filter(({ type }) => type === GameEventType.PilotHit)
+          .map(({ phase, payload }) => ({
+            phase,
+            rolled: (payload as IPilotHitPayload).consciousnessCheckRequired,
+          })),
+        rolls: log.events
+          .filter(({ type }) => type === GameEventType.ConsciousnessRolled)
+          .map(({ phase, payload }) => ({ phase, ...payload })),
+        pilotWounds: log.currentState.units.theirs.pilotWounds,
+        pilotConscious: log.currentState.units.theirs.pilotConscious,
+      }));
+    await match.playOn(
+      () => match.session().currentState.phase === GamePhase.End,
+    );
+    const wounded = logs();
+    await match.rejoin();
+    const { turn } = match.session().currentState;
+    await match.playOn(() => match.session().currentState.turn > turn);
+    const paid = logs();
+    await match.close();
+    return { wounded, paid };
+  };
+
+  const heat = { phase: GamePhase.Heat, rolled: false };
+  const { wounded, paid } = await play(['core_consciousness']);
+  for (const log of wounded)
+    expect(log).toMatchObject({ wounds: [heat], rolls: [], pilotWounds: 1 });
+  for (const log of paid) {
+    expect(log).toMatchObject({
+      wounds: [heat, { phase: GamePhase.End, rolled: false }],
+      rolls: [{ phase: GamePhase.End, unitId: 'theirs', targetNumber: 5 }],
+      pilotWounds: 2,
+    });
+    expect(log).toEqual(paid[0]);
+  }
+
+  // Without the rule each wound is rolled for as it falls.
+  for (const log of (await play([])).paid)
+    expect(log).toMatchObject({
+      wounds: [
+        { phase: GamePhase.Heat, rolled: true },
+        { phase: GamePhase.End, rolled: true },
+      ],
+      rolls: [],
+    });
 });

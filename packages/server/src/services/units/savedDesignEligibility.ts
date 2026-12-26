@@ -196,7 +196,7 @@ function soloVerdict(
     return refused(
       SavedDesignEligibilityReason.FAMILY_NOT_ENROLLABLE,
       `Solo campaigns don't enroll saved ${unitType} designs yet.`,
-      'Use a saved BattleMech, vehicle or aircraft to start a Solo campaign.',
+      'Use a saved BattleMech, vehicle, aircraft, platoon or battle armor squad to start a Solo campaign.',
     );
   return refused(
     SavedDesignEligibilityReason.ENROLLMENT_REFUSED,

@@ -12,21 +12,23 @@ import type {
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
-import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
 import { linkEncounterSession } from '@/services/encounter/encounterLifecycleClient';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import {
   projectAssignedPilotAbilities,
   projectSkirmishPilotAbilities,
+  withForceLeaders,
 } from '@/utils/gameplay/pilotAbilityProjection';
 import {
   buildFromSkirmishConfig,
   resolveSkirmishLaunchSeed,
 } from '@/utils/gameplay/preBattleSessionBuilder';
+import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 import { logger } from '@/utils/logger';
 
 interface UsePreBattleSkirmishOptions {
@@ -161,7 +163,7 @@ function requireAllAdaptedUnits(
 function buildGameUnits(
   session: ReturnType<typeof buildFromSkirmishConfig>,
 ): IGameUnit[] {
-  return session.units.map((unit) => ({
+  const units = session.units.map((unit) => ({
     id: unit.id,
     name: unit.name,
     side: unit.side,
@@ -172,6 +174,7 @@ function buildGameUnits(
     pilotToughness: unit.pilotToughness,
     ...projectSkirmishPilotAbilities(unit),
   }));
+  return withForceLeaders(units);
 }
 
 async function createInteractiveSkirmishSession(
@@ -189,10 +192,13 @@ async function createInteractiveSkirmishSession(
     ...(victoryConditions.length > 0 ? { victoryConditions } : {}),
     optionalRules: config.optionalRules ?? encounter.optionalRules,
   };
-  const grid = createGridFromTerrainPreset(
-    launchConfig.mapRadius,
-    launchConfig.terrainPreset,
-  );
+  const grid = createEncounterGrid({
+    radius: launchConfig.mapRadius,
+    terrain: launchConfig.terrainPreset,
+    mapNumber: encounter.mapConfig.mapNumber,
+    board: encounter.mapConfig.board,
+    mission: recordedMission(launchConfig.victoryConditions),
+  });
   const seed = resolveSkirmishLaunchSeed(seedOverride);
   const session = buildFromSkirmishConfig(launchConfig, { seed, grid });
   const [playerAdapted, opponentAdapted] = await Promise.all([

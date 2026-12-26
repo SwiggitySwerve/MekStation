@@ -1,15 +1,11 @@
 /**
- * Combat command decision seam (adopt-combat-event-journal-authority
- * task 2.2 / design D1).
+ * Combat command decision seam.
  *
- * Builds a scratch InteractiveSession from the live session's current
- * event log, threads the same seeds the host was bootstrapped with,
+ * Builds a scratch InteractiveSession on the live battle's state, which
+ * the engine never edits in place, threads the same seeds the host was bootstrapped with,
  * dispatches through the existing `dispatchToEngine` table, and returns
  * the ordered new events plus a post-state digest. The live session is
  * not advanced, appended to, or given a capture.
- *
- * Callable and proven here; not wired into production dispatch. Task
- * 2.3 owns routing the host through append-at-revision.
  */
 
 import type { IDecideCommandBatchDeps } from '@/lib/multiplayer/server/matchJournalAuthority';
@@ -32,11 +28,6 @@ import {
 import { dispatchToEngine } from '@/lib/multiplayer/server/ServerMatchHostEngineDispatch';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
-import {
-  copyBattleDecisionEvents,
-  historicalContinuationOf,
-} from '@/utils/gameplay/battleOpening';
-import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
 import { stampRollsOnNewEvents } from './ServerMatchHostEvents';
 
@@ -75,12 +66,6 @@ export function decideCommandBatch(
 ): ICommandDecision {
   const live = liveSession.getSession();
   const head = live.events.length;
-  const clonedEvents = copyBattleDecisionEvents(live);
-  const hydrated = hydrateGameSessionFromEvents(
-    live.id,
-    clonedEvents,
-    historicalContinuationOf(live),
-  );
 
   const capture = new RollCapture(
     deps.d6Roller != null
@@ -91,7 +76,7 @@ export function decideCommandBatch(
       : new SeededDiceRoller(new SeededRandom(deps.diceSeed)),
   );
   const engineCallback: D6Roller = () => capture.d6();
-  const scratch = InteractiveSession.fromHydratedSession(hydrated, {
+  const scratch = InteractiveSession.fromHydratedSession(live, {
     random: new SeededRandom(deps.randomSeed),
     d6Roller: engineCallback,
     playerUnits: deps.playerUnits,

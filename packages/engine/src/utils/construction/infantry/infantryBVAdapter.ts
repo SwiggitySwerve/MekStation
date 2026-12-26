@@ -152,7 +152,7 @@ function ammoIdForFieldGun(gunId: string): string {
  * Build `InfantryFieldGunMount[]` from store-shape field guns.
  *
  * Each field gun gets a single ammo bin (the standard 1-ton bin). The ammo
- * excessive-cap in `calculateAmmoBVWithExcessiveCap` already handles scaling
+ * excessive-cap in `calculateAmmoBVPools` already handles scaling
  * when multiple guns of the same family share ammo.
  */
 function adaptFieldGuns(
@@ -341,8 +341,6 @@ export function calculateInfantryBVFromUnit(
  * Separate from weapon damage divisors and from the remaining BV modifiers.
  */
 type SourceTags = Readonly<Record<string, string | string[]>>;
-
-export { getInfantryKitDivisor } from './nativeArmorKits';
 
 function values(tags: SourceTags, key: string): string[] {
   const raw = tags[key];

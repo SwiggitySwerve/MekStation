@@ -69,47 +69,9 @@ describe('VariantLocationRenderer', () => {
         showRear: false,
       });
       const { container } = renderInSvg(props);
-      const rects = container.querySelectorAll('rect');
-      expect(rects.length).toBeGreaterThan(0);
-    });
-
-    it('megamek uses path with shadow when pos.path is provided', () => {
-      const props = makeProps({
-        variant: 'megamek',
-        pos: {
-          x: 50,
-          y: 50,
-          width: 80,
-          height: 120,
-          path: 'M 50 50 L 130 50 L 130 170 L 50 170 Z',
-        },
-        showRear: false,
-      });
-      const { container } = renderInSvg(props);
-      const paths = container.querySelectorAll('path');
-      expect(paths.length).toBeGreaterThanOrEqual(2);
-    });
-
-    it('megamek uses rect when no pos.path', () => {
-      const props = makeProps({
-        variant: 'megamek',
-        pos: { x: 50, y: 50, width: 80, height: 120 },
-        showRear: false,
-      });
-      const { container } = renderInSvg(props);
-      const rects = container.querySelectorAll('rect');
-      expect(rects.length).toBeGreaterThan(0);
-    });
-
-    it('tactical-hud shows corner brackets when hovered', () => {
-      const props = makeProps({
-        variant: 'tactical-hud',
-        isHovered: true,
-        showRear: false,
-      });
-      const { container } = renderInSvg(props);
-      const paths = container.querySelectorAll('path');
-      expect(paths.length).toBeGreaterThanOrEqual(4);
+      expect(container.querySelector('[data-armor-fill]')?.tagName).toBe(
+        'rect',
+      );
     });
 
     it('tactical-hud does not show corner brackets when not hovered', () => {
@@ -128,6 +90,7 @@ describe('VariantLocationRenderer', () => {
 
       const hoveredPaths = hoveredContainer.querySelectorAll('path');
       const notHoveredPaths = notHoveredContainer.querySelectorAll('path');
+      expect(hoveredPaths.length).toBeGreaterThanOrEqual(4);
       expect(hoveredPaths.length).toBeGreaterThan(notHoveredPaths.length);
     });
 
@@ -142,16 +105,40 @@ describe('VariantLocationRenderer', () => {
       expect(circles.length).toBeGreaterThan(0);
     });
 
-    it('premium-material renders dot indicators', () => {
-      const props = makeProps({
-        variant: 'premium-material',
-        data: ARMOR_DATA_PARTIAL,
-        showRear: false,
-      });
-      const { container } = renderInSvg(props);
-      const circles = container.querySelectorAll('circle');
-      expect(circles.length).toBeGreaterThan(0);
-    });
+    it.each([
+      ['Quad', { x: 65, y: 0, width: 70, height: 45 }],
+      ['Tripod', { x: 120, y: 0, width: 60, height: 50 }],
+    ])(
+      'premium-material keeps the %s head label clear of its number',
+      (_, pos) => {
+        const { container } = renderInSvg(
+          makeProps({
+            variant: 'premium-material',
+            label: 'HD',
+            pos,
+            data: { current: 9, maximum: 9 },
+          }),
+        );
+        const label = Array.from(container.querySelectorAll('text')).find(
+          (text) => text.textContent === 'HD',
+        )!;
+        const edges = Array.from(container.querySelectorAll('circle')).map(
+          (circle) => {
+            const [cy, r, stroke] = ['cy', 'r', 'stroke-width'].map((name) =>
+              Number(circle.getAttribute(name)),
+            );
+            return { top: cy - r - stroke / 2, bottom: cy + r + stroke / 2 };
+          },
+        );
+        expect(edges).toHaveLength(3);
+        expect(Math.min(...edges.map(({ top }) => top))).toBeGreaterThan(
+          Number(label.getAttribute('y')),
+        );
+        expect(Math.max(...edges.map(({ bottom }) => bottom))).toBeLessThan(
+          pos.y + pos.height,
+        );
+      },
+    );
 
     it('premium-material renders number badge', () => {
       const props = makeProps({

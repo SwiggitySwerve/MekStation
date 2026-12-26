@@ -83,10 +83,13 @@ const ENHANCEMENT_FALLBACKS: Record<string, IMiscEquipment> = {
   },
 };
 
+/** The catalog id of the mount the editor creates for an enhancement. It
+ * creates none for a Partial Wing: the unit's own wing cells or listed mount
+ * stay as they are. */
 export function getEnhancementEquipmentId(
   enhancementType: MovementEnhancementType,
   techBase: TechBase,
-): string {
+): string | undefined {
   switch (enhancementType) {
     case MovementEnhancementType.MASC:
       return techBase === TechBase.CLAN ? 'clan-masc' : 'masc';
@@ -94,8 +97,8 @@ export function getEnhancementEquipmentId(
       return 'supercharger';
     case MovementEnhancementType.TSM:
       return TSM_EQUIPMENT_ID;
-    default:
-      return 'masc';
+    case MovementEnhancementType.PARTIAL_WING:
+      return undefined;
   }
 }
 
@@ -104,6 +107,7 @@ export function getEnhancementEquipment(
   techBase: TechBase,
 ): IMiscEquipment | undefined {
   const id = getEnhancementEquipmentId(enhancementType, techBase);
+  if (!id) return undefined;
 
   const loader = getEquipmentLoader();
   if (loader.getIsLoaded()) {
@@ -112,6 +116,41 @@ export function getEnhancementEquipment(
   }
 
   return ENHANCEMENT_FALLBACKS[id];
+}
+
+/** The calculator's figures for an enhancement; undefined for any other type. */
+function enhancementProperties(
+  enhancementType: MovementEnhancementType,
+  tonnage: number,
+  techBase: TechBase,
+  engineWeight?: number,
+) {
+  const calculator = getEquipmentCalculatorService();
+
+  switch (enhancementType) {
+    case MovementEnhancementType.MASC:
+      return calculator.calculateProperties(
+        techBase === TechBase.CLAN
+          ? VARIABLE_EQUIPMENT.MASC_CLAN
+          : VARIABLE_EQUIPMENT.MASC_IS,
+        { tonnage },
+      );
+    case MovementEnhancementType.SUPERCHARGER:
+      return calculator.calculateProperties(VARIABLE_EQUIPMENT.SUPERCHARGER, {
+        engineWeight,
+      });
+    case MovementEnhancementType.TSM:
+      return calculator.calculateProperties(VARIABLE_EQUIPMENT.TSM, {
+        tonnage,
+      });
+    case MovementEnhancementType.PARTIAL_WING:
+      return calculator.calculateProperties(VARIABLE_EQUIPMENT.PARTIAL_WING, {
+        tonnage,
+        techBase,
+      });
+    default:
+      return undefined;
+  }
 }
 
 /**
@@ -128,45 +167,10 @@ export function calculateEnhancementWeight(
   techBase: TechBase,
   engineWeight: number,
 ): number {
-  if (enhancementType === MovementEnhancementType.MASC) {
-    const equipId =
-      techBase === TechBase.CLAN
-        ? VARIABLE_EQUIPMENT.MASC_CLAN
-        : VARIABLE_EQUIPMENT.MASC_IS;
-    const result = getEquipmentCalculatorService().calculateProperties(
-      equipId,
-      {
-        tonnage,
-      },
-    );
-    return result.weight;
-  }
-
-  if (enhancementType === MovementEnhancementType.SUPERCHARGER) {
-    const result = getEquipmentCalculatorService().calculateProperties(
-      VARIABLE_EQUIPMENT.SUPERCHARGER,
-      { engineWeight },
-    );
-    return result.weight;
-  }
-
-  if (enhancementType === MovementEnhancementType.TSM) {
-    const result = getEquipmentCalculatorService().calculateProperties(
-      VARIABLE_EQUIPMENT.TSM,
-      { tonnage },
-    );
-    return result.weight;
-  }
-
-  if (enhancementType === MovementEnhancementType.PARTIAL_WING) {
-    const result = getEquipmentCalculatorService().calculateProperties(
-      VARIABLE_EQUIPMENT.PARTIAL_WING,
-      { tonnage, techBase },
-    );
-    return result.weight;
-  }
-
-  return 0;
+  return (
+    enhancementProperties(enhancementType, tonnage, techBase, engineWeight)
+      ?.weight ?? 0
+  );
 }
 
 /**
@@ -183,41 +187,13 @@ export function calculateEnhancementSlots(
   techBase: TechBase,
   _engineWeight: number,
 ): number {
-  if (enhancementType === MovementEnhancementType.MASC) {
-    const equipId =
-      techBase === TechBase.CLAN
-        ? VARIABLE_EQUIPMENT.MASC_CLAN
-        : VARIABLE_EQUIPMENT.MASC_IS;
-    const result = getEquipmentCalculatorService().calculateProperties(
-      equipId,
-      {
-        tonnage,
-      },
-    );
-    return Math.ceil(result.criticalSlots);
-  }
-
-  if (enhancementType === MovementEnhancementType.SUPERCHARGER) {
-    return 1;
-  }
-
-  if (enhancementType === MovementEnhancementType.TSM) {
-    const result = getEquipmentCalculatorService().calculateProperties(
-      VARIABLE_EQUIPMENT.TSM,
-      { tonnage },
-    );
-    return result.criticalSlots;
-  }
-
-  if (enhancementType === MovementEnhancementType.PARTIAL_WING) {
-    const result = getEquipmentCalculatorService().calculateProperties(
-      VARIABLE_EQUIPMENT.PARTIAL_WING,
-      { tonnage, techBase },
-    );
-    return result.criticalSlots;
-  }
-
-  return 0;
+  if (enhancementType === MovementEnhancementType.SUPERCHARGER) return 1;
+  const slots =
+    enhancementProperties(enhancementType, tonnage, techBase)?.criticalSlots ??
+    0;
+  return enhancementType === MovementEnhancementType.MASC
+    ? Math.ceil(slots)
+    : slots;
 }
 
 export function createEnhancementEquipmentList(

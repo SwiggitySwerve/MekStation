@@ -17,9 +17,9 @@ import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { JumpJetType } from '../movementCalculations';
-import { getRetainedCombatWeight } from '../retainedCombatWeight';
+import { getRetainedCombatWeightBreakdown } from '../retainedCombatWeight';
 import {
-  getRetainedEquipmentWeight,
+  getRetainedEquipmentWeightBreakdown,
   type RetainedEquipmentWeightInput,
 } from '../retainedEquipmentWeight';
 
@@ -57,8 +57,14 @@ function input(
     })),
   };
 }
+/** Total tons the live breakdown charges for retained combat systems. */
+const combatWeight = (input: RetainedEquipmentWeightInput) => {
+  const { miscEquipment, ammo } = getRetainedCombatWeightBreakdown(input);
+  return miscEquipment + ammo;
+};
+
 const weigh = (tonnage: number, ...cells: string[]) =>
-  getRetainedCombatWeight(input(tonnage, ...cells));
+  combatWeight(input(tonnage, ...cells));
 
 function liveMount() {
   return {
@@ -81,7 +87,7 @@ function liveMount() {
 it('counts only the unoccupied copy after one of two retained cells becomes editable', () => {
   const state = input(50, 'PPC Capacitor', 'PPC Capacitor');
   expect(
-    getRetainedEquipmentWeight(
+    getRetainedEquipmentWeightBreakdown(
       { ...state, equipment: [liveMount()] },
       0,
       JumpJetType.STANDARD,
@@ -102,7 +108,7 @@ it('does not charge a live spreadable item again through its remaining markers',
     weight: 3,
   };
   expect(
-    getRetainedEquipmentWeight(
+    getRetainedEquipmentWeightBreakdown(
       { ...state, equipment: [shield] },
       0,
       JumpJetType.STANDARD,
@@ -189,7 +195,8 @@ it.each([
   ['6-dark-age/standard/Quasimodo QSM-3D', 3],
   // Both bins of its four shared slots are mounted equipment, so none remain.
   ['6-dark-age/standard/Orca OC-1X', 0],
-  ['6-dark-age/standard/Minsk 2', 4],
+  // Its two Clan Mortar 4 bins are mounted equipment too.
+  ['6-dark-age/standard/Minsk 2', 2],
   ['5-civil-war/advanced/Avatar AV1-OH', 3],
   ['2-star-league/standard/Exterminator EXT-4C', 0],
 ] as const)('preserves retained combat system tons in %s', (file, expected) => {
@@ -213,7 +220,7 @@ it.each([
   );
   for (const state of [initial, reopened]) {
     expect(
-      getRetainedCombatWeight({
+      combatWeight({
         tonnage: state.tonnage,
         configuration: state.configuration,
         techBase: state.techBase,

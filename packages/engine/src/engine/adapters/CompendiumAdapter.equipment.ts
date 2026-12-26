@@ -4,10 +4,13 @@ import { z } from 'zod';
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IWeapon } from '@/simulation/ai/types';
+import type { IMineDispenser } from '@/types/gameplay';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
+import type { AlteredStructure } from '@/utils/gameplay/damage/structureTypes';
 import type { ConstructionFacts } from '@/utils/gameplay/gameState/constructionFields';
 
-import { MTF_LOCATION_CODES } from '@/services/conversion/MTFParser.mapping';
+import { MTF_LOCATION_CODES } from '@/services/conversion/MTFLocations';
+import { mapEngineType } from '@/services/units/unitLoaderService/componentMappers';
 import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
 import { hydrateCASEProtectionFromFullUnit } from '@/simulation/runner/UnitHydrationCase';
 import {
@@ -27,15 +30,40 @@ import {
   hydrateTargetingComputerEquipmentFromFullUnit,
   hydrateUnitQuirksFromFullUnit,
 } from '@/simulation/runner/UnitHydrationMovement';
+import { EngineType } from '@/types/construction/EngineType';
+import {
+  InternalStructureType,
+  mapDonorStructureType,
+} from '@/types/construction/InternalStructureType';
+import {
+  getLocationsForConfig,
+  MechConfiguration,
+} from '@/types/construction/MechConfigurationSystem';
+import { TechBase } from '@/types/enums/TechBase';
+import { CATALOG_TO_RUNNER_LOC } from '@/types/gameplay/CatalogCombatLocations';
 import { battleArmorEquipmentBlock } from '@/utils/construction/battlearmor/sourceEquipment';
+import { sidedEquipmentId } from '@/utils/construction/contractBVUnitAdapter';
+import { unlikeLegsModifier } from '@/utils/construction/frankenMek';
+import {
+  frankenDonorTypeName,
+  frankenLocationKey,
+} from '@/utils/construction/structureCalculations';
+import { resolveVehicleTechSide } from '@/utils/construction/vehicle/introYear';
 import { isEquipmentLocationCode } from '@/utils/equipment/equipmentLocations';
 import { isPpcWeapon } from '@/utils/gameplay/gameState/switchedEquipmentState';
+import { trooperLocation } from '@/utils/gameplay/infantry/smallUnitLocations';
+import {
+  isMineDispenserName,
+  LOADS_PER_DISPENSER,
+} from '@/utils/gameplay/minefields/mineDispensers';
 import { WEAPON_QUIRK_IDS } from '@/utils/gameplay/quirkModifiers/catalog';
 import { getWeaponCoolingHeatModifier } from '@/utils/gameplay/quirkModifiers/weaponQuirks';
+import { lightsByItself } from '@/utils/gameplay/searchlights';
 import { mountedWeaponQuirks } from '@/utils/serialization/designQuirks';
 import { parseNativeWeaponQuirkKey } from '@/utils/serialization/weaponQuirkParsing';
 
-import { recordField } from './CompendiumAdapter.fields';
+import { mountsGear, recordField } from './CompendiumAdapter.fields';
+import { isFullyAmphibious } from './CompendiumAdapter.waterGear';
 import { canonicalizeWeaponId } from './CompendiumAdapter.weaponData';
 
 /** The facts that say something: no `false`, `undefined` or empty list. */
@@ -51,24 +79,54 @@ function stated(facts: ConstructionFacts): ConstructionFacts {
 }
 
 /**
- * Whether the unit mounts gear of this name: a 'Mech names it in its slots, a
- * vehicle in its equipment.
+ * Improved Sensors on a Clan unit, or on a mixed one with a Clan chassis,
+ * reach a hex farther (MegaMek 48fcb2f64a1b Entity.java:6952-6956).
  */
-function mounts(fullUnit: IFullUnit, gear: string): boolean {
+function hasClanSensors(fullUnit: IFullUnit): boolean {
+  const { techBase, componentTechBases } = fullUnit as Record<string, unknown>;
+  const clan =
+    techBase === 'CLAN' ||
+    (techBase === 'MIXED' &&
+      recordField(componentTechBases)?.chassis === 'CLAN');
+  return (
+    clan && hydrateUnitQuirksFromFullUnit(fullUnit).includes('imp_sensors')
+  );
+}
+
+/**
+ * The unit's mine dispensers: a 'Mech names them in its slots, a vehicle and a
+ * squad, trooper by trooper, in its equipment.
+ */
+function mineDispensersOf(fullUnit: IFullUnit): readonly IMineDispenser[] {
   const { equipment, criticalSlots } = fullUnit as Record<string, unknown>;
-  const names = [
-    ...(Array.isArray(equipment) ? equipment : []).map(
-      (entry) => recordField(entry)?.id,
+  const mounts = [
+    ...(Array.isArray(equipment) ? equipment : []).map((entry) => {
+      const item = recordField(entry);
+      const block =
+        typeof item?.unitLocation === 'string'
+          ? battleArmorEquipmentBlock(item.unitLocation)
+          : undefined;
+      return [
+        block?.kind === 'trooper'
+          ? trooperLocation(block.index - 1)
+          : item?.location,
+        item?.id,
+      ];
+    }),
+    ...Object.entries(recordField(criticalSlots) ?? {}).flatMap(
+      ([location, slots]) =>
+        (Array.isArray(slots) ? slots : []).map((slot) => [location, slot]),
     ),
-    ...Object.values(recordField(criticalSlots) ?? {}).flat(),
   ];
-  return names.some(
-    (name) =>
-      typeof name === 'string' &&
-      name
-        .toLowerCase()
-        .replace(/[^a-z]/g, '')
-        .includes(gear),
+  return mounts.flatMap(([location, name]) =>
+    typeof name === 'string' && isMineDispenserName(name)
+      ? [
+          {
+            location: String(location).toLowerCase(),
+            loads: LOADS_PER_DISPENSER,
+          },
+        ]
+      : [],
   );
 }
 
@@ -76,13 +134,34 @@ function mounts(fullUnit: IFullUnit, gear: string): boolean {
 export function unitEquipment(fullUnit: IFullUnit): ConstructionFacts {
   return stated({
     activeProbes: hydrateActiveProbesFromFullUnit(fullUnit),
-    hasBlueShield: mounts(fullUnit, 'blueshield'),
-    hasRadicalHeatSinks: mounts(fullUnit, 'radicalheatsink'),
+    mineDispensers: mineDispensersOf(fullUnit),
+    hasBlueShield: mountsGear(fullUnit, 'blueshield'),
+    hasRadicalHeatSinks: mountsGear(fullUnit, 'radicalheatsink'),
+    hasSearchlight:
+      !lightsByItself(fullUnit.unitType) && mountsGear(fullUnit, 'searchlight'),
+    terrainGear: [
+      ...(mountsGear(fullUnit, 'bulldozer') ? ['bulldozer' as const] : []),
+      ...(mountsGear(fullUnit, 'bicycle') || mountsGear(fullUnit, 'monocycle')
+        ? ['cycle' as const]
+        : []),
+      ...(isFullyAmphibious(fullUnit) ? ['amphibious' as const] : []),
+    ],
     ecmSuites: hydrateECMSuitesFromFullUnit(fullUnit),
     targetingComputerEquipment:
       hydrateTargetingComputerEquipmentFromFullUnit(fullUnit),
     unitQuirks: hydrateUnitQuirksFromFullUnit(fullUnit),
+    clanSensors: hasClanSensors(fullUnit) ? true : undefined,
+    nonFusionEngine: hasNonFusionEngine(fullUnit) || undefined,
   });
+}
+
+/** Every other engine a unit file names burns fuel, splits atoms or is none. */
+function hasNonFusionEngine(fullUnit: IFullUnit): boolean {
+  const type = recordField((fullUnit as Record<string, unknown>).engine)?.type;
+  return (
+    typeof type === 'string' &&
+    /^(ice|fuel.?cell|fission|battery|none|steam|solar)/i.test(type)
+  );
 }
 
 /** The catalog says `structure: { type: 'INDUSTRIAL' }`. */
@@ -90,6 +169,78 @@ function hasIndustrialStructure(fullUnit: IFullUnit): boolean {
   const { structure } = fullUnit as Record<string, unknown>;
   const type = recordField(structure)?.type ?? structure;
   return typeof type === 'string' && /^industrial/i.test(type);
+}
+
+function mechConfigurationOf(fullUnit: IFullUnit): MechConfiguration {
+  const { configuration } = fullUnit as Record<string, unknown>;
+  return (
+    Object.values(MechConfiguration).find((value) => value === configuration) ??
+    MechConfiguration.BIPED
+  );
+}
+
+/** A FrankenMek's locations each have their donor's (Mek.java:1490-1515). */
+function structureTypes(
+  fullUnit: IFullUnit,
+): ConstructionFacts['structureTypeByLocation'] {
+  const { structure } = fullUnit as Record<string, unknown>;
+  const read = statedStructure.safeParse(
+    typeof structure === 'string' ? { type: structure } : structure,
+  );
+  if (!read.success) return undefined;
+  const byLocation: Record<string, AlteredStructure> = {};
+  for (const location of getLocationsForConfig(mechConfigurationOf(fullUnit))) {
+    const type =
+      ALTERED_STRUCTURE[
+        mapDonorStructureType(frankenDonorTypeName(read.data, location))
+      ];
+    const runnerLocation = CATALOG_TO_RUNNER_LOC[frankenLocationKey(location)];
+    if (type && runnerLocation) byLocation[runnerLocation] = type;
+  }
+  return Object.keys(byLocation).length > 0 ? byLocation : undefined;
+}
+
+const ALTERED_STRUCTURE: Partial<
+  Record<InternalStructureType, AlteredStructure>
+> = {
+  [InternalStructureType.COMPOSITE]: 'composite',
+  [InternalStructureType.REINFORCED]: 'reinforced',
+};
+
+/** What a FrankenMek's unlike legs add to its piloting rolls. */
+function unlikeLegs(fullUnit: IFullUnit): number | undefined {
+  const { structure } = fullUnit as Record<string, unknown>;
+  const stated = frankenStructure.safeParse(structure);
+  if (!stated.success) return undefined;
+  return (
+    unlikeLegsModifier(
+      stated.data,
+      fullUnit.tonnage,
+      mechConfigurationOf(fullUnit),
+    ) || undefined
+  );
+}
+
+const statedStructure = z.object({
+  type: z.string(),
+  typeByLocation: z.record(z.string(), z.string()).optional(),
+});
+
+const frankenStructure = statedStructure.extend({
+  locationTonnage: z.record(z.string(), z.number()),
+});
+
+/** Whether standing up builds no heat: see `standUpHeatCost`. */
+function standsWithoutHeat(fullUnit: IFullUnit): boolean {
+  const { engine } = fullUnit as Record<string, unknown>;
+  const type = mapEngineType(
+    String(recordField(engine)?.type),
+    TechBase.INNER_SPHERE,
+  );
+  return (
+    hasIndustrialStructure(fullUnit) &&
+    (type === EngineType.ICE || type === EngineType.FUEL_CELL)
+  );
 }
 
 const locationKey = (location: unknown): string =>
@@ -135,14 +286,24 @@ export function mekEquipment(
   fullUnit: IFullUnit,
   manifest: CriticalSlotManifest | undefined,
 ): ConstructionFacts {
+  const caseProtection = hydrateCASEProtectionFromFullUnit(fullUnit);
   return stated({
-    caseProtection: hydrateCASEProtectionFromFullUnit(fullUnit),
+    caseProtection,
+    // Set to fire only without CASE of any kind (Game.java:1548). An
+    // IndustrialMech has a seat only when it mounts one (Mek.java:4695-4703).
+    autoEject:
+      caseProtection === undefined &&
+      (!hasIndustrialStructure(fullUnit) ||
+        mountsGear(fullUnit, 'ejectionseat')),
     hasMASC: hydrateHasMASCFromFullUnit(fullUnit),
     hasStealthArmor: hydrateHasStealthArmorFromFullUnit(fullUnit),
     hasSupercharger: hydrateHasSuperchargerFromFullUnit(fullUnit),
     hasTSM: hydrateHasTSMFromFullUnit(fullUnit),
     hasIndustrialTSM: hydrateHasIndustrialTSMFromFullUnit(fullUnit),
     hasIndustrialStructure: hasIndustrialStructure(fullUnit),
+    standsWithoutHeat: standsWithoutHeat(fullUnit),
+    structureTypeByLocation: structureTypes(fullUnit),
+    unlikeLegsModifier: unlikeLegs(fullUnit),
     partialWingJumpBonus: hydratePartialWingJumpBonusFromFullUnit(fullUnit),
     weaponQuirks: weaponQuirksById(fullUnit, mekWeaponAt(manifest)),
     ...hydrateClawStateFromFullUnit(fullUnit),
@@ -216,7 +377,8 @@ function rowIsIn(
 /**
  * On a vehicle, aircraft or squad the slot counts the unit file's equipment of
  * that location, and the row there must be the named weapon (Entity.java
- * `assignWeaponQuirk`). Battle weapons are numbered per weapon in row order.
+ * `assignWeaponQuirk`). Battle weapons are numbered per weapon in row order; a
+ * vehicle's LRT or SRT goes by the id of its own side's launcher.
  * A quirk the family cannot use is left out. Only aerospace fighters and Small
  * Craft keep heat (Entity.java:6046-6047, ConvFighter.java:85). Stable Weapon
  * eases only a ground run (ComputeAbilityMods.java:87-89), which a VTOL, a
@@ -232,6 +394,9 @@ function rowWeaponQuirks(
     (UNIT_DEFINITION_FAMILIES[family].unitTypes as readonly string[]).includes(
       fullUnit.unitType,
     );
+  const { clan } = resolveVehicleTechSide({
+    techBase: fullUnit.techBase ?? '',
+  });
   const byId = weaponQuirksById(fullUnit, ({ location, slot, weapon }) => {
     const row = rows.filter((entry) =>
       rowIsIn(entry, location, types('battlearmor')),
@@ -245,8 +410,10 @@ function rowWeaponQuirks(
         (entry) =>
           !entry.isAmmo && canonicalizeWeaponId(entry.id) === canonical,
       ).length;
-    const id = `${fullUnit.id}-${canonical}-${nth}`;
-    return weapons.some((candidate) => candidate.id === id) ? id : undefined;
+    const sided = canonicalizeWeaponId(sidedEquipmentId(row.id, clan));
+    return [canonical, sided]
+      .map((name) => `${fullUnit.id}-${name}-${nth}`)
+      .find((id) => weapons.some((candidate) => candidate.id === id));
   });
   const keepsHeat =
     types('aerospace') && !/conventional/i.test(fullUnit.unitType);

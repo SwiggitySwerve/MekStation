@@ -21,8 +21,6 @@ import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   type AerospaceState,
   type IAerospaceArmorAllocation,
-  aerospaceEngineRatingForDesign,
-  aerospaceEngineTypeForEngine,
   aerospaceHeatSinkPool,
   createDefaultAerospaceState,
   createEmptyAerospaceArmorAllocation,
@@ -34,6 +32,10 @@ import {
 } from '@/utils/construction/aerospace/aerospacePaidArmorIdentity';
 import { makeSmallCraftCrew } from '@/utils/construction/aerospace/crewCalculations';
 import { mapAerospaceTransporterBays } from '@/utils/construction/aerospace/editorMassMappings';
+import {
+  aerospaceEngineRatingForDesign,
+  aerospaceEngineTypeForEngine,
+} from '@/utils/construction/aerospace/engineRating';
 import { reconcileFwsEditorFuel } from '@/utils/construction/aerospace/fixedWingSupportEditorFuel';
 import {
   INVALID_FWS_FUEL_POINTS,

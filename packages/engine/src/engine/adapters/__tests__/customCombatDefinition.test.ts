@@ -95,7 +95,7 @@ it('fires the arm weapons of a saved design to their own side', async () => {
 it.each([
   null,
   { ...saved, movement: undefined },
-  { ...saved, configuration: 'QuadVee' },
+  { ...saved, configuration: 'Hexapod' },
   { ...saved, unitType: 'OmniMech' },
   { ...saved, id: 'custom-other-id' },
 ])(

@@ -3,9 +3,7 @@ import type { IGuestProposal } from '@/types/campaign/CoopCampaign';
 
 import { formatCBills } from '@/types/campaign/Money';
 
-// =============================================================================
 // Context derivation — campaign context for the host review surface
-// =============================================================================
 
 /**
  * The faction standing relevant to a proposal — the employer faction's

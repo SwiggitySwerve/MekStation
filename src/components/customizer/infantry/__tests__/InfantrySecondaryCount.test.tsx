@@ -15,7 +15,8 @@ import { InfantrySpecialization } from '@/types/unit/PersonnelInterfaces';
 import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 
-import { InfantryBuildTab } from '../InfantryBuildTab';
+import { InfantryPlatoonTab } from '../InfantryPlatoonTab';
+import { InfantrySecondaryWeaponsTab } from '../InfantrySecondaryWeaponsTab';
 
 type Store = ReturnType<typeof createInfantryStore>;
 
@@ -47,7 +48,8 @@ function importedPlatoon(): Store {
 function renderTab(store: Store) {
   render(
     <InfantryStoreContext.Provider value={store}>
-      <InfantryBuildTab />
+      <InfantryPlatoonTab />
+      <InfantrySecondaryWeaponsTab />
     </InfantryStoreContext.Provider>,
   );
 }

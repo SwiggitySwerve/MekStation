@@ -2,6 +2,13 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { pathToFileURL } from 'url';
+import {
+  MessageChannel,
+  receiveMessageOnPort,
+  Worker,
+  type MessagePort,
+} from 'worker_threads';
 
 const repoRoot = process.cwd();
 const NODE = process.execPath;
@@ -10,7 +17,7 @@ const validatorPath = path.resolve(
   'scripts/qc/validate-ci-workflow.mjs',
 );
 const workflowPath = path.resolve(repoRoot, '.github/workflows/pr-checks.yml');
-const e2eTimeoutMinutes = 15;
+const e2eTimeoutMinutes = 25;
 
 /**
  * The per-PR browser gates live in the `e2e` shard matrix: each shard
@@ -25,7 +32,7 @@ const CHANGE_GATE_IF =
 // Drafts hold the shards until the PR is ready (Lint and Test accepts it), and
 // TESTS_ON in ci-changes.mjs turns every test job on or off (#3753).
 const DRAFT_HOLD_IF =
-  "needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'";
+  "needs.detect-changes.outputs.browser == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'";
 const GATE_COMMAND =
   'run: node scripts/playwright/run-ci-e2e.mjs test ' +
   'e2e/active-session-recovery.spec.ts ' +
@@ -37,7 +44,7 @@ const GATE_COMMAND =
   'e2e/customizer-mech-crew-roster.spec.ts ' +
   'e2e/gm-campaign-ledger-control-plane.spec.ts ' +
   '--project=chromium --retries=0 --trace=retain-on-failure ' +
-  '--workers=1 --shard=${{ matrix.shard }}/8 --output=test-results/gates';
+  '--workers=1 --shard=${{ matrix.shard }}/2 --output=test-results/gates';
 
 interface ValidatorManifest {
   status: string;
@@ -81,15 +88,6 @@ function mutateGateStep(block: string, mutate: (step: string) => string) {
   return block.slice(0, at) + mutate(block.slice(at));
 }
 
-function jobErrors(manifest: ValidatorManifest): ValidatorManifest['errors'] {
-  return manifest.errors.filter(
-    (entry) =>
-      entry.code === 'workflow-job-token-missing' ||
-      entry.code === 'workflow-job-missing' ||
-      entry.code === 'workflow-job-condition-invalid',
-  );
-}
-
 function makeTempDir(prefix: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
@@ -114,6 +112,47 @@ function runValidator(
   });
 }
 
+/**
+ * The validator in one worker thread, asked once per mutated workflow. Jest
+ * cannot load an ES module, and a new process for each case took most of this
+ * file's time. The tests above the browser gates run the command itself.
+ */
+const SERVE = `
+  const { workerData } = require('node:worker_threads');
+  const { answers, busy, module, packageJson } = workerData;
+  import(module).then(({ checkCiWorkflow }) => {
+    answers.on('message', (workflow) => {
+      let reply;
+      try {
+        reply = { manifest: checkCiWorkflow(workflow, packageJson) };
+      } catch (error) {
+        reply = { failure: String(error?.stack ?? error) };
+      }
+      answers.postMessage(reply);
+      Atomics.store(busy, 0, 0);
+      Atomics.notify(busy, 0);
+    });
+  });
+`;
+
+function startValidator() {
+  const busy = new Int32Array(new SharedArrayBuffer(4));
+  const { port1, port2 } = new MessageChannel();
+  const worker = new Worker(SERVE, {
+    eval: true,
+    workerData: {
+      answers: port2,
+      busy,
+      module: pathToFileURL(validatorPath).href,
+      packageJson: JSON.parse(
+        fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8'),
+      ),
+    },
+    transferList: [port2],
+  });
+  return { busy, port: port1 as MessagePort, worker };
+}
+
 describe('required CI jobs and checks', () => {
   let tempDir: string;
 
@@ -133,23 +172,6 @@ describe('required CI jobs and checks', () => {
     expect(result.stdout).toContain('protectedContexts=1');
     expect(result.stdout).toContain('errors=0');
     expect(result.stderr).toBe('');
-  });
-
-  it('emits automation-friendly JSON for the CI contract', () => {
-    const result = runValidator(['--json']);
-
-    expect(result.status).toBe(0);
-    const manifest = JSON.parse(result.stdout) as {
-      status: string;
-      protectedContexts: string[];
-      aggregatorNeeds: { expected: string[]; actual: string[] };
-    };
-
-    expect(manifest.status).toBe('pass');
-    expect(manifest.protectedContexts).toEqual(['Lint and Test']);
-    expect(manifest.aggregatorNeeds.actual).toEqual(
-      expect.arrayContaining(manifest.aggregatorNeeds.expected),
-    );
   });
 
   it('rejects an aggregator job that no longer reports the required check', () => {
@@ -207,14 +229,36 @@ describe('required CI jobs and checks', () => {
   });
 
   describe('per-PR browser regression gates', () => {
+    let validator: ReturnType<typeof startValidator>;
+
+    beforeAll(() => {
+      validator = startValidator();
+    });
+
+    afterAll(async () => {
+      validator.port.close();
+      await validator.worker.terminate();
+    });
+
     function runWithWorkflow(workflow: string): ValidatorManifest {
-      const mutatedPath = path.join(tempDir, 'pr-checks.yml');
-      writeText(mutatedPath, workflow);
-      const result = runValidator(['--json'], {
-        MEKSTATION_PR_WORKFLOW_PATH: mutatedPath,
-      });
-      return JSON.parse(result.stdout) as ValidatorManifest;
+      const { busy, port } = validator;
+      Atomics.store(busy, 0, 1);
+      port.postMessage(workflow);
+      Atomics.wait(busy, 0, 1, 20_000);
+      const reply = receiveMessageOnPort(port)?.message as
+        | { manifest?: ValidatorManifest; failure?: string }
+        | undefined;
+      if (!reply?.manifest)
+        throw new Error(reply?.failure ?? 'The validator gave no answer');
+      return reply.manifest;
     }
+
+    it('accepts the committed workflow', () => {
+      expect(runWithWorkflow(readWorkflow())).toMatchObject({
+        status: 'pass',
+        errors: [],
+      });
+    });
 
     function expectJobError(
       manifest: ValidatorManifest,
@@ -226,20 +270,6 @@ describe('required CI jobs and checks', () => {
         expect.objectContaining({ code, jobId }),
       );
     }
-
-    it('accepts the shipped e2e job', () => {
-      const manifest = runWithWorkflow(readWorkflow());
-
-      expect(jobErrors(manifest)).toEqual([]);
-      expect(manifest.workflowJobContracts).toEqual([
-        expect.objectContaining({
-          id: 'customizer-regressions-gate',
-          jobId: GATE_JOB,
-          present: true,
-        }),
-      ]);
-      expect(manifest.aggregatorNeeds.actual).toContain(GATE_JOB);
-    });
 
     it('rejects the gate command when it only exists outside the gate job', () => {
       const relocated = mutateJob(readWorkflow(), GATE_JOB, (block) =>
@@ -379,8 +409,8 @@ describe('required CI jobs and checks', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '    name: E2E (${{ matrix.shard }}/8)',
-            '    name: E2E Gate (${{ matrix.shard }}/8)',
+            '    name: E2E (${{ matrix.shard }}/2)',
+            '    name: E2E Gate (${{ matrix.shard }}/2)',
           ),
         'workflow-job-token-missing',
       ],
@@ -488,7 +518,7 @@ describe('required CI jobs and checks', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '        shard: [1, 2, 3, 4, 5, 6, 7, 8]',
+            '        shard: [1, 2]',
             '        shard: [1, 2, 3, 4, 5, 6, 7]',
           ),
         'workflow-job-condition-invalid',
@@ -498,8 +528,8 @@ describe('required CI jobs and checks', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '        shard: [1, 2, 3, 4, 5, 6, 7, 8]',
-            '        shard: [1, 2, 3, 4, 5, 6, 7, 8]\n        exclude:\n          - shard: 8',
+            '        shard: [1, 2]',
+            '        shard: [1, 2]\n        exclude:\n          - shard: 2',
           ),
         'workflow-job-condition-invalid',
       ],
@@ -582,8 +612,8 @@ describe('required CI jobs and checks', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '    name: E2E (${{ matrix.shard }}/8)',
-            '    continue-on-error: ${{ true }}\n    name: E2E (${{ matrix.shard }}/8)',
+            '    name: E2E (${{ matrix.shard }}/2)',
+            '    continue-on-error: ${{ true }}\n    name: E2E (${{ matrix.shard }}/2)',
           ),
       ],
       [
@@ -741,7 +771,7 @@ describe('required CI jobs and checks', () => {
         'runs one shard for every matrix leg',
         (block: string) =>
           mutateGateStep(block, (step) =>
-            step.replace(' --shard=${{ matrix.shard }}/8', ' --shard=1/8'),
+            step.replace(' --shard=${{ matrix.shard }}/2', ' --shard=1/2'),
           ),
       ],
     ] as const)('rejects a browser gate that %s', (_label, mutate) => {

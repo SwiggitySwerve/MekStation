@@ -4,6 +4,7 @@ import React from 'react';
 import { ComponentTechnologyCard } from '@/components/customizer/tabs/overview/ComponentTechnologyCard';
 import { createNewUnitStore, UnitStoreContext } from '@/stores/useUnitStore';
 import { TechBase } from '@/types/enums/TechBase';
+import { EquipmentCategory } from '@/types/equipment';
 
 function renderCard(
   props: Partial<React.ComponentProps<typeof ComponentTechnologyCard>> = {},
@@ -23,14 +24,6 @@ function renderCard(
 describe('ComponentTechnologyCard', () => {
   it('says where the values are set under the card title', () => {
     renderCard();
-
-    expect(
-      screen.getByTestId('overview-component-tech-help'),
-    ).toHaveTextContent('Set in Structure, Armor and Equipment.');
-  });
-
-  it('drops the tech base editor hint when read-only', () => {
-    renderCard({ readOnly: true });
 
     expect(
       screen.getByTestId('overview-component-tech-help'),
@@ -127,6 +120,44 @@ describe('ComponentTechnologyCard', () => {
       within(card.querySelector('dl') as HTMLElement).getByText(
         /^Standard Fusion \d+$/,
       ),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('ComponentTechnologyCard targeting computer', () => {
+  it('names the mounted targeting computer instead of None', () => {
+    const store = createNewUnitStore({
+      name: 'Computer',
+      tonnage: 50,
+      techBase: TechBase.INNER_SPHERE,
+    });
+    store.setState({
+      equipment: [
+        {
+          instanceId: 'tc',
+          equipmentId: 'targeting-computer',
+          name: 'Targeting Computer (IS)',
+          category: EquipmentCategory.ELECTRONICS,
+          weight: 1,
+          criticalSlots: 1,
+          heat: 0,
+          techBase: TechBase.INNER_SPHERE,
+          isRearMounted: false,
+          isRemovable: true,
+          isOmniPodMounted: false,
+        },
+      ],
+    });
+    render(
+      <UnitStoreContext.Provider value={store}>
+        <ComponentTechnologyCard readOnly={false} onNavigate={jest.fn()} />
+      </UnitStoreContext.Provider>,
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: /^Targeting Computer: Targeting Computer \(IS\)\. /,
+      }),
     ).toBeInTheDocument();
   });
 });

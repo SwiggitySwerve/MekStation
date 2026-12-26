@@ -19,19 +19,21 @@ import { entryAt } from '@/utils/indexed';
 import type { IUnitFall } from './unitFall';
 
 import { type D6Roller, rollD6 } from './diceTypes';
-import { rollCollision } from './fallOnUnit';
+import { pickFallTarget, rollCollision } from './fallOnUnit';
 import { createUnitDestroyedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
+import { breakWallsOfShoves } from './gameSessionForcedWall';
 import { appendShovedUnitFalls } from './gameSessionPhysicalFalls';
 import { appendDisplacedUnitChecks } from './gameSessionPhysicalPsrEvents';
 import { coordToKey, hexNeighbor } from './hexMath';
 import { appendDisplacementMines } from './minefields/sessionMines';
 import { fallDropBetween, fallWaterDepth } from './movement/fallDrop';
-import { gridForForcedMovement } from './movement/occupancy';
 import {
-  isMovementOccupant,
-  movementStackingDecision,
-} from './movement/stacking';
+  gridForForcedMovement,
+  unitsAfterDisplacements,
+  unitsThatMustLeave,
+} from './movement/occupancy';
+import { isMovementOccupant } from './movement/stacking';
 import { DFA_MISS_FALL_ROLL } from './physicalAttacks/constants';
 import { computeValidDisplacement } from './physicalAttacks/displacementOutcomeValidation';
 import { computeDisplacementWithDominoChain } from './physicalAttacks/displacementValidationCore';
@@ -88,12 +90,16 @@ export function planLanding(
       (facing) =>
         coordToKey(hexNeighbor(from, facing)) === coordToKey(input.at),
     ) ?? ((rollD6(d6Roller) - 1) as Facing);
-  const forced = gridForForcedMovement(grid, others);
+  const landed = (hex: IHexCoordinate) => ({
+    ...Object.fromEntries(others.map((unit) => [unit.id, unit])),
+    [unitId]: { ...faller, position: hex, prone: true },
+  });
   let fallOnUnit: IFallOnUnit | undefined;
   let fall: ILandingPlan['fall'];
   let aside: IPhysicalDisplacement | undefined;
-  const target = standingOn(at)[0];
-  if (height >= 2 && target) {
+  const target =
+    height >= 2 ? pickFallTarget(standingOn(at), d6Roller) : undefined;
+  if (target) {
     const collision = rollCollision(target, grid, d6Roller);
     fallOnUnit = {
       unitId,
@@ -107,7 +113,12 @@ export function planLanding(
       // It lands on its back.
       fall = { fallRoll: DFA_MISS_FALL_ROLL };
     } else {
-      const beside = computeValidDisplacement(forced, unitId, at, direction);
+      const beside = computeValidDisplacement(
+        gridForForcedMovement(grid, landed(at)),
+        unitId,
+        at,
+        direction,
+      );
       if (!beside) {
         return {
           at,
@@ -127,25 +138,31 @@ export function planLanding(
     }
   }
 
-  const prone = { unit: { ...faller, position: at, prone: true } };
-  const violator = standingOn(at).find(
-    (unit) =>
-      !movementStackingDecision(prone, [{ unit }], session.currentState)
-        .canEndGround,
+  let units: Readonly<Record<string, IUnitGameState>> = landed(at);
+  const leaving = unitsThatMustLeave(
+    gridForForcedMovement(grid, units),
+    unitId,
+    at,
   );
-  if (violator) {
-    const to = computeValidDisplacement(forced, violator.id, at, direction);
+  for (const violator of leaving) {
+    const forced = gridForForcedMovement(grid, units);
+    const to = computeValidDisplacement(forced, violator, at, direction);
     const chain =
       to &&
       computeDisplacementWithDominoChain({
         grid: forced,
-        unitId: violator.id,
+        unitId: violator,
         from: at,
         to,
         reason: 'push',
       });
-    if (!chain) destroyed.push(violator.id);
-    for (const [index, entry] of (chain ?? []).entries()) {
+    if (!chain) {
+      destroyed.push(violator);
+      const { [violator]: _lost, ...rest } = units;
+      units = rest;
+      continue;
+    }
+    for (const [index, entry] of chain.entries()) {
       if (index > 0) displaced.push(entry);
       else
         displaced.push({
@@ -153,6 +170,7 @@ export function planLanding(
           reason: fallOnUnit?.hit ? 'fallen_on' : 'domino',
         });
     }
+    units = unitsAfterDisplacements(units, chain);
   }
   return { at, displaced, fallOnUnit, fall, destroyed, aside };
 }
@@ -181,7 +199,7 @@ export function appendLandingLosses(
 
 /**
  * What the pushed units go through once the mover has landed: their rolls, the
- * fall of one shoved off a ledge and the mines they are pushed into.
+ * fall of one shoved off a ledge, the walls they break and the mines they are pushed into.
  */
 export function appendDisplacedAftermath(
   session: IGameSession,
@@ -209,6 +227,13 @@ export function appendDisplacedAftermath(
     fallsOnUnits: [],
     d6Roller,
     grid,
+  });
+  current = breakWallsOfShoves(current, {
+    displacements: displaced,
+    moverId,
+    grid,
+    d6Roller,
+    phase: GamePhase.Movement,
   });
   return appendDisplacementMines(current, {
     grid,

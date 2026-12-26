@@ -1,43 +1,21 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type {
-  IComponentDamageState,
-  IPendingPSR,
-  IUnitGameState,
-} from './pilotingSkillRolls.test-helpers';
+import type { IPendingPSR } from './pilotingSkillRolls.test-helpers';
 
 import {
-  ActuatorType,
-  DEFAULT_COMP_DAMAGE,
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
   PSRTrigger,
-  UNIT_QUIRK_IDS,
-  calculatePSRModifiers,
-  checkPhaseDamagePSR,
-  createBuildingCollapsePSR,
   createChargeMissPSR,
   createChargedPSR,
-  createDFAAttackerPSR,
   createDFAMissPSR,
   createDFATargetPSR,
   createDamagePSR,
-  createEngineHitPSR,
   createEnteringWaterPSR,
   createExitingWaterPSR,
   createFlankingAndTurningPSR,
-  createFootActuatorPSR,
-  createGyroPSR,
-  createHipActuatorPSR,
   createIcePSR,
   createKickMissPSR,
   createKickedPSR,
-  createLegDamagePSR,
-  createLowerLegActuatorPSR,
   createMASCFailurePSR,
-  createOutOfControlPSR,
   createPushedPSR,
   createRubblePSR,
   createRunningDamagedGyroPSR,
@@ -46,20 +24,12 @@ import {
   createShutdownPSR,
   createSkiddingPSR,
   createStandingUpPSR,
-  createStandUpAttempt,
   createSuperchargerFailurePSR,
   createSwampBogDownPSR,
-  createUpperLegActuatorPSR,
-  getMASCOrSuperchargerFailureTargetNumber,
-  isGyroDestroyed,
-  isLegLocation,
-  makeDiceSequence,
-  resolveAllPSRs,
-  resolvePSR,
 } from './pilotingSkillRolls.test-helpers';
 
 describe('Piloting Skill Rolls', () => {
-  describe('PSR Trigger Generators — all 28 triggers', () => {
+  describe('PSR Trigger Generators', () => {
     const triggerTests: Array<{
       fn: (id: string) => IPendingPSR;
       expectedSource: PSRTrigger;
@@ -68,38 +38,7 @@ describe('Piloting Skill Rolls', () => {
       {
         fn: createDamagePSR,
         expectedSource: PSRTrigger.PhaseDamage20Plus,
-        expectedMod: 0,
-      },
-      {
-        fn: createLegDamagePSR,
-        expectedSource: PSRTrigger.LegDamage,
-        expectedMod: 0,
-      },
-      {
-        fn: createHipActuatorPSR,
-        expectedSource: PSRTrigger.HipActuatorDestroyed,
-        expectedMod: 0,
-      },
-      { fn: createGyroPSR, expectedSource: PSRTrigger.GyroHit, expectedMod: 0 },
-      {
-        fn: createEngineHitPSR,
-        expectedSource: PSRTrigger.EngineHit,
-        expectedMod: 0,
-      },
-      {
-        fn: createUpperLegActuatorPSR,
-        expectedSource: PSRTrigger.UpperLegActuatorHit,
-        expectedMod: 0,
-      },
-      {
-        fn: createLowerLegActuatorPSR,
-        expectedSource: PSRTrigger.LowerLegActuatorHit,
-        expectedMod: 0,
-      },
-      {
-        fn: createFootActuatorPSR,
-        expectedSource: PSRTrigger.FootActuatorHit,
-        expectedMod: 0,
+        expectedMod: 1,
       },
       {
         fn: createKickedPSR,
@@ -197,16 +136,6 @@ describe('Piloting Skill Rolls', () => {
         expectedMod: 0,
       },
       {
-        fn: createOutOfControlPSR,
-        expectedSource: PSRTrigger.OutOfControl,
-        expectedMod: 0,
-      },
-      {
-        fn: createBuildingCollapsePSR,
-        expectedSource: PSRTrigger.BuildingCollapse,
-        expectedMod: 0,
-      },
-      {
         fn: createMASCFailurePSR,
         expectedSource: PSRTrigger.MASCFailure,
         expectedMod: 0,
@@ -229,8 +158,8 @@ describe('Piloting Skill Rolls', () => {
       },
     );
 
-    it('should have exactly 31 trigger types (30 catalog entries + standing up)', () => {
-      expect(triggerTests).toHaveLength(31);
+    it('should list all 22 trigger generators', () => {
+      expect(triggerTests).toHaveLength(22);
     });
 
     it.each([

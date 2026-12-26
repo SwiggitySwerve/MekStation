@@ -6,11 +6,12 @@ import { isRosterPilotDeparted } from '@/lib/campaign/personnel/statusRules';
 import { isOfficer } from '@/lib/campaign/ranks/rankService';
 import { campaignRankSystem } from '@/lib/campaign/ranks/rankSystems';
 import { monthlySalary } from '@/lib/finances/salaryService';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { Money } from '@/types/campaign/Money';
 
 import type { TurnoverModifierResult } from './modifiers/types';
 
+import { roll2d6 } from '../utils/campaignDice';
 import { TURNOVER_MODIFIER_REGISTRY } from './modifierRegistry';
 import {
   ageOn,
@@ -46,10 +47,6 @@ export interface TurnoverReport {
   readonly totalChecked: number;
   readonly totalDepartures: number;
   readonly totalPayout: Money;
-}
-
-export function roll2d6(random: RandomFn): number {
-  return Math.floor(random() * 6) + 1 + Math.floor(random() * 6) + 1;
 }
 
 /**
@@ -91,7 +88,6 @@ function payoutMonths(
  */
 function isEligibleForCheck(
   entry: ICampaignRosterEntry,
-  _pilot: IPilot | null,
   campaign: ICampaign,
 ): boolean {
   // Only active entries receive a turnover check
@@ -129,10 +125,7 @@ function calculateModifiers(
  *
  * Uses `entry.pilotId` and `entry.pilotName` directly.
  */
-function createSkippedResult(
-  entry: ICampaignRosterEntry,
-  _pilot: IPilot | null,
-): TurnoverCheckResult {
+function createSkippedResult(entry: ICampaignRosterEntry): TurnoverCheckResult {
   return {
     personId: entry.pilotId,
     personName: entry.pilotName,
@@ -174,12 +167,12 @@ export function checkTurnover(
   roster: readonly ICampaignRosterEntry[] = [entry],
   pilots: ReadonlyMap<string, IPilot> = new Map(),
 ): TurnoverCheckResult {
-  if (!isEligibleForCheck(entry, pilot, campaign)) {
-    return createSkippedResult(entry, pilot);
+  if (!isEligibleForCheck(entry, campaign)) {
+    return createSkippedResult(entry);
   }
   if (isInUnfinishedBattle(entry, campaign)) {
     roll2d6(random);
-    return createSkippedResult(entry, pilot);
+    return createSkippedResult(entry);
   }
 
   const modifiers = calculateModifiers(entry, pilot, campaign, roster, pilots);

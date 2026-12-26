@@ -2,7 +2,7 @@
  * In-process API router for the headless campaign fast-forward suites.
  *
  * Why: `materializeCampaignMissionEncounter` (and the fast-forward combat
- * runner it feeds, group 3 of `add-campaign-fast-forward-api`) drive
+ * runner it feeds) drive
  * campaign encounter materialization through the real `/api/forces` and
  * `/api/encounters` Pages Router handlers via an injectable `fetchImpl`.
  * Running those handlers behind a live Next.js server would break the
@@ -17,26 +17,6 @@
  * path — handler drift (a renamed route, a changed payload contract)
  * breaks the fast-forward suite loudly in jest instead of rotting
  * silently as an absorbed 404 (risk R1).
- *
- * Task 1.1 route inventory — every entry below corresponds to one of
- * `materializeCampaignMissionEncounter`'s five call shapes
- * (`materializeCampaignMissionEncounter.ts:94-285`) plus the fast-forward
- * combat runner's force read-back (design D2, group 3) and its encounter
- * session link + completion (S1b):
- *
- * | Method | Path                                | Handler module                                  |
- * |--------|-------------------------------------|--------------------------------------------------|
- * | POST   | /api/forces                         | src/pages/api/forces/index.ts                    |
- * | GET    | /api/forces/:id                     | src/pages/api/forces/[id].ts                     |
- * | PUT    | /api/forces/assignments/:id         | src/pages/api/forces/assignments/[id].ts         |
- * | POST   | /api/encounters                     | src/pages/api/encounters/index.ts                |
- * | GET    | /api/encounters/:id                 | src/pages/api/encounters/[id]/index.ts           |
- * | GET    | /api/encounters/:id/validate        | src/pages/api/encounters/[id]/validate.ts        |
- * | PATCH  | /api/encounters/:id                 | src/pages/api/encounters/[id]/index.ts           |
- * | PUT    | /api/encounters/:id/player-force    | src/pages/api/encounters/[id]/player-force.ts    |
- * | PUT    | /api/encounters/:id/opponent-force  | src/pages/api/encounters/[id]/opponent-force.ts  |
- * | POST   | /api/encounters/:id/session         | src/pages/api/encounters/[id]/session.ts         |
- * | PATCH  | /api/encounters/:id/session         | src/pages/api/encounters/[id]/session.ts         |
  *
  * Every request carries a loopback `Host`: these handlers run in this
  * process, so the session route's same-host guard sees the truth.
@@ -60,10 +40,6 @@ import forcesHandler from '@/pages/api/forces/index';
 import { installNodeCanonicalUnitStatsResolver } from '@/services/forces/ForceRepository.helpers.server';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
-// =============================================================================
-// Route table
-// =============================================================================
-
 /** The shape every Pages Router API handler exports as its default. */
 type ApiRouteHandler = (
   req: NextApiRequest,
@@ -86,8 +62,9 @@ function defineRoute(
   return { method, pattern, paramNames, handler };
 }
 
+import campaignBattleValueHandler from '@/api-routes/campaignBattleValueRoute';
 import campaignLaunchAuthorityHandler from '@/api-routes/campaignLaunchAuthorityRoute';
-// Static method+path -> real handler module table (design D3). Order does
+// Static method+path -> real handler module table. Order does
 // not matter for correctness — every pattern is anchored (`^…$`) and
 // method-scoped, so no two entries can both match the same request.
 import campaignHeadHandler from '@/api-routes/campaignLaunchHeadRoute';
@@ -104,6 +81,12 @@ const ROUTES: readonly RouteDefinition[] = [
     /^\/api\/campaigns\/([^/]+)\/launch-authority$/,
     ['id'],
     campaignLaunchAuthorityHandler,
+  ),
+  defineRoute(
+    'POST',
+    /^\/api\/campaigns\/([^/]+)\/battle-value$/,
+    ['id'],
+    campaignBattleValueHandler,
   ),
   defineRoute('POST', /^\/api\/forces$/, [], forcesHandler),
   defineRoute('GET', /^\/api\/forces\/([^/]+)$/, ['id'], forceByIdHandler),
@@ -188,10 +171,6 @@ function matchRoute(
   return undefined;
 }
 
-// =============================================================================
-// SQLite bootstrap
-// =============================================================================
-
 /**
  * Initialize the real SQLite service at `:memory:` plus the canonical
  * unit-stats resolver the force/encounter handlers need at request time.
@@ -205,10 +184,6 @@ export function initializeInProcessApiDatabase(): void {
   installNodeCanonicalUnitStatsResolver();
   getSQLiteService({ path: ':memory:' }).initialize();
 }
-
-// =============================================================================
-// Response shim
-// =============================================================================
 
 /**
  * Minimal `fetch` `Response` surface the materializer's `readApiJson`
@@ -236,10 +211,6 @@ function adaptMockResponse(res: MockResponseLike): MinimalFetchResponse {
     },
   };
 }
-
-// =============================================================================
-// Fetch shim
-// =============================================================================
 
 function resolvePathname(input: RequestInfo | URL): string {
   const raw =
@@ -271,7 +242,7 @@ function parseRequestBody(
 
 /**
  * Build a `fetch`-shaped adapter over the real `/api/forces` and
- * `/api/encounters` Pages Router handlers (design D3). Each call builds a
+ * `/api/encounters` Pages Router handlers. Each call builds a
  * `node-mocks-http` request/response pair, awaits the imported real
  * handler module, and adapts the result into the minimal `Response`
  * surface `readApiJson` consumes. Unmatched routes throw, naming the

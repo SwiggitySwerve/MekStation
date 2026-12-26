@@ -33,7 +33,6 @@ import {
   buildSubtypeCriticalProbeDesigns,
   criticalBehaviorLocalSetting,
   isCriticalSlotError,
-  probeAllCriticalBehaviorCells,
   probeCellShowCorrectCritical,
   type CriticalConsumerCellId,
   type ICriticalBehaviorProbeOptions,
@@ -153,29 +152,6 @@ describe('pinned Java citations, consumer completeness, and module hygiene', () 
       );
     }
   });
-
-  test('reuses shared modules cleanly with type-only settings import and zero fixture/catalog imports', () => {
-    const source = fs.readFileSync(
-      path.join(
-        process.cwd(),
-        'scripts/unit-parity/unit-construction-critical-behavior.ts',
-      ),
-      'utf8',
-    );
-    expect(source).toMatch(
-      /import\s+type\s+\{[^}]*ISettingContext[^}]*LocalSetting[^}]*\}\s+from\s+['"]\.\/unit-construction-settings['"]/,
-    );
-    expect(source).not.toMatch(
-      /import\s+(?!type\b)[^;]+from\s+['"]\.\/unit-construction-settings['"]/,
-    );
-    expect(source).toContain('./unit-construction-behavior-designs');
-    expect(source).toContain('CELL_DESIGN_SPECS');
-    expect(source).toContain('defaultCheckCatalog');
-    expect(source).toContain('evaluateProductionDesign');
-    expect(source).not.toMatch(/__tests__\/fixtures/);
-    expect(source).not.toMatch(/public\/data\/units/);
-    expect(source).not.toMatch(/unit-construction-settings-acceptance\.json/);
-  });
 });
 
 describe('real production validator probes for showCorrectCritical across all 3 consumer cells', () => {
@@ -215,18 +191,6 @@ describe('real production validator probes for showCorrectCritical across all 3 
         (o) => o.subtype,
       ),
     ).toEqual(['AeroSpaceFighter', 'ConvFighter']);
-  });
-
-  test('probeAllCriticalBehaviorCells deterministically covers all 3 consumer cells', () => {
-    const all = probeAllCriticalBehaviorCells();
-    expect(Object.keys(all).sort()).toEqual(
-      [...CRITICAL_CONSUMER_CELL_IDS].sort(),
-    );
-    expect(
-      Object.values(all).filter(
-        (res) => res.status === 'observed' && res.value === true,
-      ),
-    ).toHaveLength(3);
   });
 
   test('every atLimit and overLimit critical probe across all 4 subtypes stays within design tonnage and has zero failed equipment', () => {

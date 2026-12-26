@@ -159,7 +159,11 @@ export function LogRow({
         )}
         {detail && <> {detail}</>}
       </span>{' '}
-      {result && <span className="shrink-0 tabular-nums">{result}</span>}
+      {result && (
+        <span className="max-w-3/5 shrink-0 text-right tabular-nums">
+          {result}
+        </span>
+      )}
     </Row>
   );
 }

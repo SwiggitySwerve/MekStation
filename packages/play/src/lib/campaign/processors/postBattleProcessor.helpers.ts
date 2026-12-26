@@ -1,5 +1,6 @@
 ﻿import type { ICampaign, IContract, IMission } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { RefitDesignPart } from '@/types/campaign/Refit';
 import type {
   IDestroyedComponent,
   IUnitCombatState,
@@ -7,12 +8,11 @@ import type {
 } from '@/types/campaign/UnitCombatState';
 import type { IUnitCombatDelta } from '@/types/combat/CombatOutcome';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
-import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
-import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { isRosterPilotPresent } from '@/lib/campaign/personnel/statusRules';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import {
   hasContractLifecycleRule,
   isContractInert,
@@ -26,7 +26,6 @@ import {
   UnitFinalStatus,
 } from '@/types/combat/CombatOutcome';
 import { battleResultForSide } from '@/types/gameplay/BattleResult';
-import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
 import {
   getFrontCombatLocation,
   isRearCombatLocation,
@@ -38,27 +37,27 @@ import { logger } from '@/utils/logger';
 import { settleBattle } from '../contracts/contractBattles';
 import { recordContractResult } from '../contracts/contractCompletion';
 import { fatigueAfterBattle, fatigueOptions } from '../fatigue/fatigue';
+import { medicalBattleDamage } from '../medical/battleDamage';
 import {
   battleInjuries,
   DAYS_PER_WOUND,
   healInjuries,
 } from '../medical/healing';
 import { transitionMissionStatus } from '../missionStatusMachine';
-import { awardKillXP, awardScenarioXP } from '../progression/xpAwards';
+import { battleXP } from '../progression/xpAwards';
+import { damagedPartsAfterRefit } from '../refit/refitDamagedParts';
 import { recoverWreck } from '../repair/beyondRepair';
+import { withNewHits, withPartsLostIn } from '../repair/damagedParts';
 import { createDailyRandom } from '../utils/campaignRng';
 
-// =============================================================================
 // Pilot Application
-// =============================================================================
 
 /**
  * Map a pilot's tactical-side `PilotFinalStatus` onto the campaign-side
  * `CampaignPilotStatus`.
  *
  * Wounded with `wounds >= 5` escalates to `Critical` so the lossy
- * Critical→Wounded round-trip the legacy bridge introduced is fixed
- * (see PR4 of `wire-iperson-hard-cutover` regression test). Active
+ * Critical→Wounded round-trip the legacy bridge introduced is fixed. Active
  * returns null because we want to *preserve* the existing roster entry
  * status (the pilot may have been on extended recovery before the
  * battle and a clean Active flip would lose that context).
@@ -95,11 +94,11 @@ function pilotFinalToRosterStatus(
 /**
  * Apply a single unit delta's pilot effects.
  *
- * Per PR4 of `wire-iperson-hard-cutover`: returns a per-pilot patch the
+ * Returns a per-pilot patch the
  * caller commits via `applyPilotPatches`. The personnel Map is gone.
  *
- * XP: awardScenarioXP / awardKillXP ignore the vault pilot, so a roster
- * entry earns the same XP with or without one. The XP goes on the roster
+ * XP: `battleXP` ignores the vault pilot, so a roster entry earns the same XP
+ * with or without one. The XP goes on the roster
  * patch (`xp`, `campaignXpEarned`); nothing is written to the vault pilot.
  *
  * Per audit finding D-8 (2026-06-09, W3.4): the patch also increments
@@ -109,14 +108,16 @@ function pilotFinalToRosterStatus(
  * (`awards/categoryCheckers.ts`) can ever fire.
  *
  * Returns `null` when the pilot id can't be resolved to a roster entry —
- * non-fatal; the rest of the outcome continues processing.
+ * non-fatal; the rest of the outcome continues processing. Also for somebody
+ * who has died, gone missing or left since the launch: in MekHQ they are out
+ * of their unit by then (`Person.java:1871-1883`), so the battle gives them
+ * nothing and changes nothing about them.
  */
 export function applyPilotDelta(context: {
   readonly campaign: ICampaign;
   readonly matchId: string;
   readonly pilotId: string;
   readonly delta: IUnitCombatDelta;
-  readonly outcomeWonByPlayer: boolean;
   readonly entry: ICampaignRosterEntry | null;
   readonly pilot: IPilot | null;
   readonly killCount?: number;
@@ -126,7 +127,6 @@ export function applyPilotDelta(context: {
     matchId,
     pilotId,
     delta,
-    outcomeWonByPlayer,
     entry,
     pilot,
     killCount = 0,
@@ -138,68 +138,70 @@ export function applyPilotDelta(context: {
     return null;
   }
 
-  // 1. XP — scenario participation always, kill bonus when present.
-  // Neither award reads `pilot`: an entry without a vault pilot earns XP too.
-  let xpDelta = 0;
-  let campaignXpDelta = 0;
+  if (!isRosterPilotPresent(entry)) return null;
 
-  const scenarioEvent = awardScenarioXP(entry, pilot, campaign.options);
-  if (scenarioEvent) {
-    xpDelta += scenarioEvent.amount;
-    campaignXpDelta += scenarioEvent.amount;
-  }
-
-  // Kill XP only awarded to player-side survivors who fought (basic
-  // heuristic; richer kill attribution will land in Wave 5 wiring).
-  if (delta.side === GameSide.Player && outcomeWonByPlayer) {
-    const killEvent = awardKillXP(
-      entry,
-      pilot,
-      Math.max(0, killCount),
-      campaign.options,
-    );
-    if (killEvent) {
-      xpDelta += killEvent.amount;
-      campaignXpDelta += killEvent.amount;
-    }
-  }
+  // 1. XP (`battleXP`). It does not read `pilot`: an entry without a vault
+  // pilot earns XP too.
+  const xpDelta = battleXP(entry, campaign.options, {
+    killed: delta.pilotState.finalStatus === PilotFinalStatus.KIA,
+    kills: killCount,
+    neverArrived: delta.neverArrived,
+  });
 
   // 2. Wound counter — accumulates on top of any pre-battle wounds.
   const newWounds = Math.min(6, entry.wounds + delta.pilotState.wounds);
 
-  // 3. Status mapping (escalates to Critical when wounds >= 5).
+  // 3. Status mapping (escalates to Critical when wounds >= 5). A wound does
+  // not end a leave; death and going missing do
+  // (`ResolveScenarioTracker.java:2255-2273`).
   const mappedStatus = pilotFinalToRosterStatus(
     delta.pilotState.finalStatus,
     newWounds,
   );
-  const newStatus = mappedStatus ?? entry.status;
-
-  // 4. Each new wound is an injury. Every wound takes a week of rest, or
-  // under Advanced Medical the time of the longest injury.
   const isWounded =
     delta.pilotState.finalStatus === PilotFinalStatus.Wounded ||
     delta.pilotState.finalStatus === PilotFinalStatus.Unconscious;
+  const newStatus =
+    mappedStatus === null ||
+    (isWounded && entry.status === CampaignPilotStatus.OnLeave)
+      ? entry.status
+      : mappedStatus;
 
+  // 4. Under Standard Medical each new wound is an injury and takes a week of
+  // rest. Under the others the hits and the old injuries make the injuries,
+  // and the rest is the longest one's.
   const { useFatigue, fatigueRate } = fatigueOptions(campaign);
+  // Whoever comes back from the fight; the dead and the missing do not.
+  const fought =
+    isWounded || delta.pilotState.finalStatus === PilotFinalStatus.Active;
+  const gained = isWounded ? Math.max(0, newWounds - entry.wounds) : 0;
+  const abilities = pilot?.abilities?.map(({ abilityId }) => abilityId) ?? [];
+  const medical =
+    fought && (gained > 0 || entry.injuries?.length)
+      ? medicalBattleDamage(campaign, entry, matchId, gained, abilities)
+      : undefined;
 
   const patch: Partial<ICampaignRosterEntry> = {
-    ...(useFatigue && {
-      fatigue: fatigueAfterBattle(
-        entry,
-        fatigueRate,
-        Math.max(0, newWounds - entry.wounds),
-        newStatus === CampaignPilotStatus.KIA,
-      ),
-    }),
+    ...(useFatigue &&
+      !delta.neverArrived && {
+        fatigue: fatigueAfterBattle(
+          entry,
+          fatigueRate,
+          Math.max(0, newWounds - entry.wounds),
+          newStatus === CampaignPilotStatus.KIA,
+          abilities,
+        ),
+      }),
     wounds: newWounds,
     status: newStatus,
     xp: entry.xp + xpDelta,
-    campaignXpEarned: entry.campaignXpEarned + campaignXpDelta,
+    campaignXpEarned: entry.campaignXpEarned + xpDelta,
     // D-8: lifetime counters the auto-award checkers threshold against.
-    // Participation in an applied outcome is one mission; kills come from
+    // Participation in an applied outcome is one mission, which a unit still
+    // on the way did not take part in; kills come from
     // the after-action report's attribution for this unit.
     campaignKills: entry.campaignKills + Math.max(0, killCount),
-    campaignMissions: entry.campaignMissions + 1,
+    campaignMissions: entry.campaignMissions + (delta.neverArrived ? 0 : 1),
     recoveryTime: isWounded
       ? Math.max(
           entry.recoveryTime + (newWounds - entry.wounds) * DAYS_PER_WOUND,
@@ -207,7 +209,7 @@ export function applyPilotDelta(context: {
           entry.injuries?.length ? 0 : newWounds * DAYS_PER_WOUND,
         )
       : entry.recoveryTime,
-    ...(isWounded && newWounds > entry.wounds
+    ...(!medical && isWounded && newWounds > entry.wounds
       ? {
           injuries: [
             ...(entry.injuries ?? []),
@@ -221,34 +223,44 @@ export function applyPilotDelta(context: {
                 campaign.currentDate,
                 `injury:${matchId}:${pilotId}`,
               ),
-              medicalSystem: campaign.options.medicalSystem,
-              abilities: pilot?.abilities?.map(({ abilityId }) => abilityId),
             }),
           ],
         }
       : {}),
   };
 
-  if (
-    campaign.options.medicalSystem !== MedicalSystem.ADVANCED ||
-    !patch.injuries
-  )
-    return { patch, xpAwarded: xpDelta };
+  if (!medical) return { patch, xpAwarded: xpDelta };
+  const { injuries, killed } = medical;
+  // Fewer injuries than hits can come of them, and no wound is left without
+  // one unless it was already.
+  const wounds =
+    entry.wounds > (entry.injuries?.length ?? 0)
+      ? newWounds
+      : Math.min(newWounds, injuries.length);
   const { recoveryTime } = healInjuries(
-    {
-      injuries: patch.injuries,
-      recoveryTime: entry.recoveryTime,
-      wounds: newWounds,
-    },
+    { injuries, recoveryTime: entry.recoveryTime, wounds },
     0,
     true,
   );
-  return { patch: { ...patch, recoveryTime }, xpAwarded: xpDelta };
+  // An old injury can open again, or bring a new one, without a new wound.
+  const status =
+    newStatus === CampaignPilotStatus.Active &&
+    injuries.some(({ permanent }) => !permanent)
+      ? CampaignPilotStatus.Wounded
+      : newStatus;
+  return {
+    patch: {
+      ...patch,
+      injuries,
+      wounds,
+      recoveryTime,
+      status: killed ? CampaignPilotStatus.KIA : status,
+    },
+    xpAwarded: xpDelta,
+  };
 }
 
-// =============================================================================
 // Unit Combat-State Application
-// =============================================================================
 
 /** A delta location whose value was not a finite number and was not written. */
 export interface ISkippedNonFiniteLocation {
@@ -305,58 +317,6 @@ function finiteLocations(
 }
 
 /**
- * Systems a unit has one of, wherever they are hit. A vehicle's crew
- * positions count as well.
- */
-const WHOLE_UNIT_PARTS: ReadonlySet<string> = new Set([
-  'avionics',
-  'cockpit',
-  'commander',
-  'controlSurfaces',
-  'copilot',
-  'driver',
-  'engine',
-  'gyro',
-  'life_support',
-  MOTIVE_SYSTEM,
-  'sensor',
-]);
-
-/** Hits with the same key damage the same part, so one repair covers them. */
-function damagedPart(hit: CarriedCriticalHit): string {
-  if (hit.weaponId) return `weapon ${hit.weaponId}`;
-  if (WHOLE_UNIT_PARTS.has(hit.componentType)) return hit.componentType;
-  return `${hit.location} ${hit.slotIndex} ${hit.componentName}`;
-}
-
-/** The recorded parts plus this battle's hits, one entry for each part. */
-function withNewHits(
-  components: readonly IDestroyedComponent[],
-  hits: readonly CarriedCriticalHit[],
-  matchId: string,
-): IDestroyedComponent[] {
-  const next = [...components];
-  for (const hit of hits) {
-    const part = damagedPart(hit);
-    const index = next.findIndex(
-      ({ hits: taken }) => taken?.[0] && damagedPart(taken[0]) === part,
-    );
-    const held = next[index];
-    if (!held)
-      next.push({
-        location: hit.location,
-        slot: hit.slotIndex,
-        componentType: hit.componentType,
-        name: hit.componentName,
-        destroyedAt: matchId,
-        hits: [hit],
-      });
-    else next[index] = { ...held, hits: [...(held.hits ?? []), hit] };
-  }
-  return next;
-}
-
-/**
  * What is left once this battle's loss comes off the record. The loss is what
  * the unit started the battle with less what it ended with, so damage the
  * battle never knew about, or a repair made while it ran, is kept. A place
@@ -395,6 +355,8 @@ function lessBattleLoss(
  * destroyed but recovered may be repaired (`recoverWreck`).
  * `onSkippedLocation` hears about every armor/structure value that was not
  * a finite number and so was not written.
+ * `refits` are the designs of the refits since the battle was launched
+ * (`refitsToCarryHitsThrough`); the battle hit parts of the design before them.
  */
 export function applyUnitDelta(
   existing: IUnitCombatState | undefined,
@@ -404,6 +366,7 @@ export function applyUnitDelta(
   lostOnField = false,
   onSkippedLocation?: (skip: ISkippedNonFiniteLocation) => void,
   maxState?: IUnitMaxState,
+  refits: readonly (readonly RefitDesignPart[] | undefined)[] = [],
 ): IUnitCombatState {
   const armorRemaining = finiteLocations(
     delta.armorRemaining,
@@ -459,10 +422,30 @@ export function applyUnitDelta(
       destroyedAt: matchId,
     }));
 
+  const damaged = refits.reduce<readonly IDestroyedComponent[]>(
+    (parts, design, index) =>
+      damagedPartsAfterRefit(
+        parts,
+        design,
+        index === refits.length - 1 ? base.destroyedComponents : [],
+      ),
+    [...withNewHits([], hits, matchId), ...namedOnly],
+  );
+  const ammoMax = refits.length > 0 ? maxState?.maxAmmoPerBin : undefined;
+  const ammoRemaining = ammoMax
+    ? Object.fromEntries(
+        Object.entries(delta.ammoRemaining).filter(([bin]) => bin in ammoMax),
+      )
+    : delta.ammoRemaining;
+
+  // What was lost before this battle is as the record has it.
+  const newlyLost = lostNow.filter(
+    (place) => !base.destroyedLocations.includes(place),
+  );
   const knockedOut =
     delta.finalStatus === UnitFinalStatus.Destroyed || delta.destroyed;
   const { wreckRecovered } = base;
-  const next: IUnitCombatState = {
+  const merged: IUnitCombatState = {
     unitId: delta.unitId,
     currentArmorPerLocation: lessBattleLoss(
       base.currentArmorPerLocation,
@@ -478,20 +461,26 @@ export function applyUnitDelta(
       new Set<string>([...base.destroyedLocations, ...lostNow]),
     ),
     destroyedComponents: [
-      ...withNewHits(base.destroyedComponents, hits, matchId),
-      ...namedOnly,
+      ...withNewHits(
+        base.destroyedComponents,
+        damaged.flatMap((component) => component.hits ?? []),
+        matchId,
+      ),
+      ...damaged.filter((component) => !component.hits),
     ],
     heatEnd: delta.heatEnd,
     ammoRemaining: lessBattleLoss(
       base.ammoRemaining,
       started?.ammo,
-      delta.ammoRemaining,
+      ammoRemaining,
     ),
     combatReady: base.combatReady && !knockedOut && !lostOnField,
     lastCombatOutcomeId: matchId,
     lastUpdated: nowIso,
     ...(wreckRecovered && !lostOnField && { wreckRecovered }),
+    ...(lostOnField && { leftOnField: true }),
   };
+  const next = withPartsLostIn(merged, newlyLost, maxState, matchId);
   // A unit that already could not fight and is not a recovered wreck stays so.
   return knockedOut &&
     !lostOnField &&
@@ -522,9 +511,7 @@ export function isLostOnField(
   );
 }
 
-// =============================================================================
 // Contract Application
-// =============================================================================
 
 /** Contract progression and kill XP both use the recorded player's result. */
 export function playerWon(outcome: ICombatOutcome): boolean {
@@ -534,7 +521,7 @@ export function playerWon(outcome: ICombatOutcome): boolean {
 /**
  * Apply an outcome's contract effects. Returns the updated contract,
  * the previous status, and whether the status flip is terminal (so the
- * caller can publish a `ContractFulfilled` event). Returns null when
+ * caller can settle the contract). Returns null when
  * no contract was bound to the outcome / id was unresolvable.
  */
 export function applyContractDelta(
@@ -625,7 +612,7 @@ export function applyContractDelta(
   const updated = moved.mission;
   missions.set(updated.id, updated);
 
-  // Per `wire-encounter-to-campaign-round-trip` Wave 5 §9: a flip
+  // A flip
   // from a non-terminal status (Active / Pending) to any terminal one
   // (Success / Partial / Failed) signals contract fulfillment.
   // Status that didn't change at all does NOT publish — re-runs are

@@ -218,7 +218,6 @@ it.each([
   { destroyed: true },
   { hasRetreated: true },
   { hasEjected: true },
-  { isPassenger: true },
   { isMakingDFA: true },
   { isAirborne: true, unitType: 'Aerospace' },
 ])('does not block a hex for an inactive or airborne occupant %j', (patch) => {
@@ -272,38 +271,43 @@ it('still permits reaching the occupied search endpoint on a legacy scalar grid,
   ).toBe(false);
 });
 
-describe('new battles keep independent ground units in separate hexes', () => {
+describe('new battles let units share a hex up to the stacking limits', () => {
   it.each(['Vehicle', 'Infantry', 'ProtoMech'])(
-    'allows crossing a friendly %s, never a shared stop or landing',
+    'allows crossing, stopping with and landing on a friendly %s',
     (unitType) => {
       const grid = movementLane(true, other({ unitType }));
-      check(grid, near, false);
-      check(grid, near, false, MovementType.Jump);
+      check(grid, near, true);
+      check(grid, near, true, MovementType.Jump);
       check(grid, far, true);
       expect(findPath(grid, origin, far)).toEqual([origin, near, far]);
     },
   );
-  it('blocks landing or walking on an enemy tank but permits jumping over', () => {
+  it("refuses a third friend and a second friendly 'Mech", () => {
+    const tank = other({ unitType: 'Vehicle' });
+    const full = movementLane(true, tank, {
+      ...tank,
+      id: 'second-tank',
+    });
+    check(full, near, false);
+    check(full, near, false, MovementType.Jump);
+    const mek = movementLane(true, other({ unitType: 'BattleMech' }));
+    check(mek, near, false);
+    check(mek, near, false, MovementType.Jump);
+  });
+  it('stops with an enemy tank or jumps over it, but never walks through', () => {
     const grid = movementLane(
       true,
       other({ unitType: 'Vehicle', side: GameSide.Opponent }),
     );
-    check(grid, near, false);
-    check(grid, near, false, MovementType.Jump);
+    check(grid, near, true);
+    check(grid, near, true, MovementType.Jump);
     check(grid, far, false);
     check(grid, far, true, MovementType.Jump);
-  });
-  it('ignores passengers and destroyed units when considering a landing', () => {
-    for (const patch of [{ isPassenger: true }, { destroyed: true }]) {
-      const grid = movementLane(true, other({ unitType: 'Vehicle', ...patch }));
-      check(grid, near, true);
-      check(grid, near, true, MovementType.Jump);
-    }
   });
 });
 
 it('treats a return to a shared start as a new landing, without blocking a turn in place or an ordinary departure', () => {
-  const shared = other({ unitType: 'Vehicle', position: origin });
+  const shared = other({ unitType: 'BattleMech', position: origin });
   const grid = movementLane(true, shared);
   const request = {
     grid,

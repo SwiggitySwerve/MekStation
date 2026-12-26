@@ -11,6 +11,7 @@ import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { ISoloRecoveryStock } from '@/types/campaign/SoloRecovery';
+import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import { partIdFor } from '@/lib/campaign/partIdentity';
@@ -22,15 +23,21 @@ import {
   takeFromCounts,
 } from '@/lib/campaign/partsInventory';
 import { repairProgressProcessor } from '@/lib/campaign/processors/repairProgressProcessor';
-import { isBeyondRepair } from '@/lib/campaign/repair/beyondRepair';
+import { torsoToRebuildFirst } from '@/lib/campaign/repair/blownOffLimb';
+import { needsBesideSpares } from '@/lib/campaign/repair/partsNeeded';
+import { unitLocationDisplayLabel } from '@/lib/campaign/repair/repairLabels';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { supplyPrice } from '@/lib/campaign/repair/supplyPrice';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
+import { isBeyondRepair } from '@/lib/finances/beyondRepair';
+import { plural } from '@/utils/formatting/plural';
+import { isTrooperLocation } from '@/utils/gameplay/infantry/smallUnitLocations';
 
 import type { ISoloRecoveryWork } from './soloRecoveryWork';
 
 import {
   duplicateTicketIds,
+  placeName,
   unitTargets,
   type WorkKind,
   type ITarget,
@@ -76,11 +83,24 @@ export function soloWorkshopOrders(
               design,
               t.kind === 'ammo' ? 'reload' : 'repair',
               t.label,
-              [t],
+              [afterTorso(t, state)],
             ),
           );
     return [service, ...singles];
   });
+}
+
+/** The target, refused while the side torso its arm hangs on is destroyed. */
+function afterTorso(target: ITarget, state: IUnitCombatState): ITarget {
+  const [torso] = target.tickets.flatMap(
+    (ticket) => torsoToRebuildFirst(state, ticket) ?? [],
+  );
+  return torso && !target.blocked
+    ? {
+        ...target,
+        blocked: `${unitLocationDisplayLabel(torso)} has to be rebuilt first.`,
+      }
+    : target;
 }
 
 function quote(
@@ -194,20 +214,22 @@ function stockFor(
   design: IDesignTechnology,
 ): ISoloRecoveryStock[] {
   const needed = new Map<string, { kind: WorkKind; quantity: number }>();
-  for (const ticket of tickets) {
-    for (const part of ticket.partsRequired) {
-      if (part.matched || part.quantity <= 0) continue;
-      const entry = needed.get(part.partId) ?? {
-        kind: ticket.kind as WorkKind,
-        quantity: 0,
-      };
-      needed.set(part.partId, {
-        ...entry,
-        quantity: entry.quantity + part.quantity,
-      });
-    }
+  const held = countParts(campaign.partsInventory);
+  const onHand = new Map(held);
+  for (const { ticket, part } of needsBesideSpares(tickets, onHand)) {
+    const entry = needed.get(part.partId) ?? {
+      kind: ticket.kind as WorkKind,
+      quantity: 0,
+    };
+    needed.set(part.partId, {
+      ...entry,
+      quantity: entry.quantity + part.quantity,
+    });
   }
-  const onHand = new Map(countParts(campaign.partsInventory));
+  const spares = Array.from(held).flatMap(([partId, available]) => {
+    const use = available - (onHand.get(partId) ?? 0);
+    return use > 0 ? [{ partId, available, use, buy: 0, cost: 0 }] : [];
+  });
   const needs = [...needed].map(([partId, need]) => ({ partId, ...need }));
   const compatibleAmmo = campaign.options.compatibleAmmunition ?? false;
   // Two ticket names can mean one part; its stock is used once.
@@ -220,7 +242,7 @@ function stockFor(
     wanted.map(({ stocked, quantity }) => ({ partId: stocked, quantity })),
     compatibleAmmo,
   );
-  return wanted.map(({ partId, stocked, kind, quantity }, index) => {
+  const others = wanted.map(({ partId, stocked, kind, quantity }, index) => {
     const buy = short[index] ?? 0;
     const use = quantity - buy;
     // Compatible ammunition on hand counts as available to the bin.
@@ -230,13 +252,16 @@ function stockFor(
     const cost = supplyPrice(campaign.options, kind, partId, buy, design);
     return { partId, available, use, buy, cost };
   });
+  return [...spares, ...others];
 }
 
 function ticketDetail(ticket: IRepairTicket): string {
   switch (ticket.kind) {
     case 'armor':
-      return `Restore ${ticket.pointsToRestore} armor points on ${ticket.location}`;
+      return `Restore ${ticket.pointsToRestore} armor points on ${placeName(ticket)}`;
     case 'structure':
+      if (isTrooperLocation(ticket.location ?? ''))
+        return `Take in ${plural(ticket.pointsToRestore ?? 0, 'replacement trooper')}`;
       return `Restore ${ticket.pointsToRestore} structure points on ${ticket.location}`;
     case 'component':
       return ticket.partsRequired.length > 0

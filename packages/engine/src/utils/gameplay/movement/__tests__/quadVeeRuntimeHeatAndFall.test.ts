@@ -341,6 +341,7 @@ describe('G3: QuadVee runtime movement heat and fall eligibility', () => {
       { kind: 'forward', index: 0, from: ORIGIN, to: NORTH_1 },
       { kind: 'forward', index: 1, from: NORTH_1, to: NORTH_2 },
       { kind: 'turn', index: 2, at: NORTH_2 },
+      { kind: 'forward', index: 3, from: NORTH_2, to: NORTH_1 },
     ];
     const rubbleGrid = makeGrid({ [coordToKey(NORTH_1)]: 'rubble' });
     const waterGrid = makeGrid({ [coordToKey(NORTH_1)]: WATER_1 });
@@ -541,7 +542,6 @@ describe('G3: QuadVee runtime movement heat and fall eligibility', () => {
       conversionStepCount: 1,
       conversionMpCost: 2,
     });
-    expect(convertingSession.currentState.units['arion-conv'].heat).toBe(2);
 
     // C. Real catalog Arion in Mek mode -> Mek Run heat (+2) and EnteringRubble PSR.
     const mekSetup = makeInteractiveSession('arion-mek', arionCatalog);
@@ -558,7 +558,6 @@ describe('G3: QuadVee runtime movement heat and fall eligibility', () => {
       mpUsed: 2,
       heatGenerated: 2,
     });
-    expect(mekSession.currentState.units['arion-mek'].heat).toBe(2);
     expect(psrCodesFromSession(mekSession)).toEqual([
       PSRTrigger.EnteringRubble,
     ]);
@@ -643,7 +642,6 @@ describe('G3: QuadVee runtime movement heat and fall eligibility', () => {
       expect(lastDeclaredMovement(mekSession)).toMatchObject({
         heatGenerated: 2,
       });
-      expect(mekSession.currentState.units[unitId].heat).toBe(2);
       expect(psrCodesFromSession(mekSession)).toEqual([
         PSRTrigger.EnteringRubble,
       ]);

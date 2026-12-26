@@ -12,6 +12,11 @@
 
 import type { IUnitContract } from '@/types/contracts';
 
+import {
+  serializeTechBaseMode,
+  TechBaseMode,
+} from '@/types/construction/TechBaseConfiguration';
+import { TechBase } from '@/types/enums/TechBase';
 import { BAArmorType } from '@/types/unit/BattleArmorInterfaces';
 
 import {
@@ -26,15 +31,6 @@ export interface BattleArmorArmorSelectionInput {
   readonly sourceArmorTech?: number;
   readonly isModified?: boolean;
   readonly librarySource?: Pick<IUnitContract, 'armor'>;
-}
-
-export interface BattleArmorArmorSelectionOptions {
-  /**
-   * Normalize legacy new-draft numeric code `0` to `T_ARMOR_BA_STANDARD` (`28`).
-   * Mass projection requires `28..38` (`sourceArmor.ts`), whereas BLK export
-   * preserves raw native numeric codes (`0`, `1`, `28..38`).
-   */
-  readonly normalizeLegacyZeroToStandard?: boolean;
 }
 
 export interface BattleArmorArmorSelection {
@@ -85,19 +81,18 @@ function tryResolveLibrarySourceArmor(
 /**
  * Resolve BA `armor_type` code and whether armor diverged from its baseline,
  * guarding typed (`baArmorType`) vs legacy numeric (`armorType`) edits while
- * preserving intentional caller differences (raw numeric codes `0`/`1`/unknown
+ * preserving intentional caller differences (raw numeric codes `1`/unknown
  * vs editor defaults).
  */
 export function resolveBattleArmorArmorSelection(
   unit: BattleArmorArmorSelectionInput,
-  options: BattleArmorArmorSelectionOptions = {},
 ): BattleArmorArmorSelection {
   const numeric = unit.armorType;
   const typed = unit.baArmorType;
+  // A new draft holds 0, which is 'Mech standard armor in MegaMek
+  // (EquipmentType.java:85). A suit starts as 28 there (BattleArmor.java:369).
   const normalizeCode = (code: number): number =>
-    options.normalizeLegacyZeroToStandard && code === 0
-      ? BA_STANDARD_ARMOR_CODE
-      : code;
+    code === 0 ? BA_STANDARD_ARMOR_CODE : code;
 
   // Native IBattleArmor and numeric-only callers have no typed `baArmorType`.
   if (typed === undefined) {
@@ -129,30 +124,21 @@ export function resolveBattleArmorArmorSelection(
       };
     }
 
-    if (typedChanged && !numericChanged) {
-      const canonical = canonicalCodeForTypedArmor(typed);
-      if (canonical !== undefined) {
-        return { armorTypeCode: canonical, armorEdited: true };
-      }
-      return { armorTypeCode: normalizeCode(numeric), armorEdited: true };
-    }
-
-    if (numericChanged && !typedChanged) {
-      return { armorTypeCode: normalizeCode(numeric), armorEdited: true };
-    }
-
-    // Both fields changed relative to librarySource.
-    if (currentMatchesTyped) {
-      return { armorTypeCode: normalizeCode(numeric), armorEdited: true };
-    }
-    if (resolvedFromNumeric === undefined && typed === BAArmorType.STANDARD) {
-      return { armorTypeCode: normalizeCode(numeric), armorEdited: true };
-    }
-    const canonical = canonicalCodeForTypedArmor(typed);
-    if (canonical !== undefined) {
-      return { armorTypeCode: canonical, armorEdited: true };
-    }
-    return { armorTypeCode: normalizeCode(numeric), armorEdited: true };
+    // An edited typed armor wins, unless the edited numeric code agrees with it
+    // or is an unknown code beside plain Standard.
+    const keepNumeric =
+      !typedChanged ||
+      (numericChanged &&
+        (currentMatchesTyped ||
+          (resolvedFromNumeric === undefined &&
+            typed === BAArmorType.STANDARD)));
+    const canonical = keepNumeric
+      ? undefined
+      : canonicalCodeForTypedArmor(typed);
+    return {
+      armorTypeCode: canonical ?? normalizeCode(numeric),
+      armorEdited: true,
+    };
   }
 
   // Detached / draft state (no active librarySource baseline).
@@ -185,17 +171,37 @@ export function resolveBattleArmorArmorSelection(
   return { armorTypeCode: normalizeCode(numeric), armorEdited: false };
 }
 
+/** Whether the squad still has the tech base of the design it came from. */
+function keepsSourceTechBase(
+  unit: IBattleArmorSourceArmorInput,
+  source: Pick<IUnitContract, 'techBase'>,
+): boolean {
+  const mode =
+    unit.techBaseMode === TechBaseMode.MIXED
+      ? TechBaseMode.MIXED
+      : unit.techBase === TechBase.CLAN
+        ? TechBaseMode.CLAN
+        : TechBaseMode.INNER_SPHERE;
+  return source.techBase === serializeTechBaseMode(mode);
+}
+
+export interface IBattleArmorSourceArmorInput {
+  readonly techBase: TechBase;
+  readonly techBaseMode?: TechBaseMode;
+  readonly sourceArmorTech?: number;
+  readonly librarySource?: Pick<IUnitContract, 'armor' | 'techBase'>;
+}
+
 /**
  * Resolve persisted source armor tech level (`BLKFile.java:973,1950-1989`).
  * Never reuses stale `sourceArmorTech` or `librarySource.armor.sourceTechLevel`
  * after an armor change, while preserving opposite-side armor tech on unrelated
- * edits (active or detached).
+ * edits (active or detached). A draft from before `sourceArmorTech` reads it
+ * from the design it came from, unless its armor or tech base differs from
+ * that design. `isModified` cannot decide this: a save clears it.
  */
 export function resolveBattleArmorSourceArmorTech(
-  unit: Pick<
-    BattleArmorArmorSelectionInput,
-    'sourceArmorTech' | 'isModified' | 'librarySource'
-  >,
+  unit: IBattleArmorSourceArmorInput,
   armorEdited: boolean,
 ): number | undefined {
   if (armorEdited) {
@@ -204,11 +210,8 @@ export function resolveBattleArmorSourceArmorTech(
   if (unit.sourceArmorTech !== undefined) {
     return unit.sourceArmorTech;
   }
-  if (
-    !unit.isModified &&
-    unit.librarySource?.armor?.sourceTechLevel !== undefined
-  ) {
-    return unit.librarySource.armor.sourceTechLevel;
-  }
-  return undefined;
+  const source = unit.librarySource;
+  return source && keepsSourceTechBase(unit, source)
+    ? source.armor?.sourceTechLevel
+    : undefined;
 }

@@ -11,11 +11,10 @@ import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { getBaseEngineWeight } from '@/utils/construction/engineCalculations';
 import { ceilComponentTons } from '@/utils/physical/weightUtils';
 
+import { compactId } from './compactId';
 import { partialWingJumpBonus } from './partialWing';
 
-// =============================================================================
 // Effective MP computation
-// =============================================================================
 
 /**
  * Undamaged running MP from base Walk and an explicitly enabled booster.
@@ -69,16 +68,11 @@ export function hasProtoPartialWing(
   equipment: readonly { readonly equipmentId: string }[],
 ): boolean {
   return equipment.some((mount) =>
-    mount.equipmentId
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, '')
-      .includes('partialwing'),
+    compactId(mount.equipmentId).includes('partialwing'),
   );
 }
 
-// =============================================================================
 // Engine formulas
-// =============================================================================
 
 /** Normal ProtoMech engine mass below rating 40 (tons per rating point). */
 const PROTO_ENGINE_WEIGHT_FACTOR = 0.025;

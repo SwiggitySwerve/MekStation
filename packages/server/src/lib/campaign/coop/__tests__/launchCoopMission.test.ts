@@ -16,10 +16,7 @@ import type { IEncounter } from '@/types/encounter';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { launchCoopMission } from '@/lib/campaign/coop/launchCoopMission';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
-import {
-  admitCampaignLaunch,
-  readyCanonicalCatalog,
-} from '@/lib/campaign/readiness/canonicalCatalogAdmission';
+import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import {
   MissionReplySchema,
   openRouteFixture,
@@ -81,7 +78,7 @@ const BASE_ENCOUNTER: IEncounter = {
   },
   mapConfig: {
     radius: 8,
-    terrain: TerrainPreset.Clear,
+    terrain: TerrainPreset.LightWoods,
     playerDeploymentZone: 'south',
     opponentDeploymentZone: 'north',
   },
@@ -241,34 +238,6 @@ describe('launchCoopMission — routes through the existing launch path', () => 
       'u-g1',
     ]);
   });
-
-  it('routes a mixed deploy/command-hq launch with only the deploying force on the map', async () => {
-    const { service } = fakeService();
-    const result = await launchCoopMission(
-      BASE_ENCOUNTER,
-      [
-        {
-          playerId: 'host',
-          role: 'host',
-          force: makeForce('force-host', ['u-h1']),
-          participation: 'deploy',
-        },
-        {
-          playerId: 'guest',
-          role: 'guest',
-          force: makeForce('force-guest', ['u-g1']),
-          participation: 'command-hq',
-        },
-      ],
-      service,
-      launchAdmission(),
-    );
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.composition.deployingPlayerIds).toEqual(['host']);
-    expect(result.composition.commandHqPlayerIds).toEqual(['guest']);
-    expect(result.composition.coopSeats.map((s) => s.unitId)).toEqual(['u-h1']);
-  });
 });
 
 describe('launchCoopMission - authenticated shared mission creation', () => {
@@ -311,6 +280,7 @@ describe('launchCoopMission - authenticated shared mission creation', () => {
         { forceId: 'force-guest', choice: 'command-hq', unitIds: ['u-g1'] },
       ],
     });
+    expect(body.config.terrain).toBe(TerrainPreset.LightWoods);
     expect(body.coopCampaign).not.toHaveProperty('playerId');
     expect(body.coopCampaign).not.toHaveProperty('role');
     expect(body.unitBootstrap).toEqual([
@@ -318,6 +288,34 @@ describe('launchCoopMission - authenticated shared mission creation', () => {
       { unitId: 'u-h2', unitRef: 'hunchback-hbk-4g', side: 'player' },
     ]);
     expect(body.unitBootstrap[0]).not.toHaveProperty('ownerPlayerId');
+  });
+
+  it.each([
+    ['nothing', undefined, { fogOfWar: false }],
+    [
+      'what the game master chose',
+      { fogOfWar: true, fogDetail: 'identified' } as const,
+      { fogOfWar: true, fogDetail: 'identified' },
+    ],
+  ])('asks the server to hide %s', async (_name, hidden, sent) => {
+    const admission = launchAdmission();
+    await launchCoopMission(
+      BASE_ENCOUNTER,
+      hostDeploy(),
+      fakeService().service,
+      {
+        ...admission,
+        mission: { ...admission.mission!, hidden },
+      },
+    );
+    const [, init] = missionFetch.mock.calls[0] ?? [];
+    const { config } = JSON.parse(
+      String(init?.body),
+    ) as CreateCoopMissionMatchBody;
+    expect({
+      fogOfWar: config.fogOfWar,
+      ...('fogDetail' in config && { fogDetail: config.fogDetail }),
+    }).toEqual(sent);
   });
 
   it('refuses a stale-head 409 before creating a local encounter', async () => {
@@ -341,6 +339,24 @@ describe('launchCoopMission - authenticated shared mission creation', () => {
     });
     expect(created).toEqual([]);
     expect(launched).toEqual([]);
+  });
+
+  it("passes on the server's words about a design that is gone", async () => {
+    const error = 'Atlas cannot deploy: its saved design is gone.';
+    missionFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      json: async () => ({ code: 'COOP_MISSION_DESIGN_UNAVAILABLE', error }),
+    } as Response);
+
+    await expect(
+      launchCoopMission(
+        BASE_ENCOUNTER,
+        hostDeploy(),
+        fakeService().service,
+        launchAdmission(),
+      ),
+    ).resolves.toEqual({ ok: false, error });
   });
 
   it('retries an identical remote create after local partial failure without changing the shared mission id', async () => {
@@ -473,8 +489,10 @@ describe('launchCoopMission - authenticated shared mission creation', () => {
 
 describe('launchCoopMission browser HTTP default', () => {
   it('creates the shared match first, then links the encounter to it instead of a second session', async () => {
+    let linked = false;
     missionFetch.mockImplementation(async (input, init) => {
       const url = String(input);
+      if (url.endsWith('/hosted-link')) linked = true;
       if (url === '/api/multiplayer/matches')
         return {
           ok: true,
@@ -490,12 +508,8 @@ describe('launchCoopMission browser HTTP default', () => {
           encounter: {
             ...BASE_ENCOUNTER,
             id: 'http-encounter-1',
-            status:
-              init?.method === 'GET'
-                ? EncounterStatus.Launched
-                : EncounterStatus.Ready,
-            gameSessionId:
-              init?.method === 'GET' ? 'shared-mission-1' : undefined,
+            status: linked ? EncounterStatus.Launched : EncounterStatus.Ready,
+            gameSessionId: linked ? 'shared-mission-1' : undefined,
           },
         }),
       } as Response;
@@ -533,6 +547,8 @@ describe('launchCoopMission browser HTTP default', () => {
     ).toEqual([
       'POST /api/multiplayer/matches',
       'POST /api/encounters',
+      // The match may already have its encounter, so it is read first.
+      'GET /api/encounters/http-encounter-1',
       'PATCH /api/encounters/http-encounter-1',
       'PUT /api/encounters/http-encounter-1/player-force',
       'POST /api/encounters/http-encounter-1/hosted-link',
@@ -574,7 +590,7 @@ describe('launchCoopMission — blocked launch', () => {
     expect(launched).toEqual([]);
   });
 
-  it('launches a canonical selection and blocks custom, foreign and stale ones', async () => {
+  it('launches a canonical selection and blocks custom ones', async () => {
     const canonicalRun = fakeService();
     const blockedRun = fakeService();
     const canonical = await launchCoopMission(
@@ -591,20 +607,15 @@ describe('launchCoopMission — blocked launch', () => {
         selectedUnits: [unit('u-h1', 'locust-lct-1v', 'custom')],
       }),
     );
-    const foreign = admitCampaignLaunch({
-      snapshot: { ...LAUNCH_ID, campaignId: 'other', catalog: READY_CATALOG },
-      expected: LAUNCH_ID,
-      selectedUnits: [unit('u-h1')],
-    });
-    const stale = admitCampaignLaunch({
-      snapshot: { ...LAUNCH_ID, revision: 0, catalog: READY_CATALOG },
-      expected: LAUNCH_ID,
-      selectedUnits: [unit('u-h1')],
-    });
     const fetchImpl = jest.fn() as unknown as typeof fetch;
     await expect(
       materializeCampaignMissionEncounter({
-        campaign: { id: 'c1', name: 'Gray Dawn', missions: new Map() },
+        campaign: {
+          id: 'c1',
+          name: 'Gray Dawn',
+          currentDate: new Date('3025-01-03T00:00:00.000Z'),
+          missions: new Map(),
+        },
         missionId: 'm1',
         rosterUnits: [
           // oxfmt-ignore
@@ -620,8 +631,6 @@ describe('launchCoopMission — blocked launch', () => {
     expect(custom.ok).toBe(false);
     expect(blockedRun.launched).toEqual([]);
     expect(fetchImpl).not.toHaveBeenCalled();
-    expect(foreign.admitted).toBe(false);
-    expect(stale.admitted).toBe(false);
   });
 });
 

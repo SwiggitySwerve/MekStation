@@ -15,12 +15,18 @@ export const IMPLANT_PRICES = {
   // The ear (:458) gives it for less than the eye (:514).
   mm_implants: 600_000,
   enh_mm_implants: 17_000_000, // :528
+  // The plain ear (:444) gives it for less than the signal ear (:472).
+  cyber_imp_audio: 200_000,
+  cyber_imp_visual: 650_000, // :486
   cyber_imp_laser: 600_000, // :500
   // Infantry prosthetics. MekHQ's MASC leg (:1008) grants no ability.
   pl_enhanced: 50_000, // :710
   pl_ienhanced: 101_000, // :816
   pl_tail: 60_000, // :724
   pl_extra_limbs: 400_000, // :752
+  pl_glider: 90_000, // :790
+  pl_flight: 120_000, // :946
+  suicide_implants: 250, // :738
   gas_effuser_pheromone: 40_000, // :918
   gas_effuser_toxin: 10_000, // :1154
   // These three need all four limbs done: two arms and two legs.

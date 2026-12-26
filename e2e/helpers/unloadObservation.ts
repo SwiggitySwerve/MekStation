@@ -3,8 +3,11 @@ import type { BrowserContext, Request, Response } from '@playwright/test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 
+import type { RelayedWrite } from './loopbackRelay';
 import type { CampaignPollTrace, ContextCampaignWrite } from './unloadDelivery';
 import type { CampaignRecord } from './unloadFlushEvidence';
+
+import { sentText } from './sentBody';
 
 /** A same-origin GET the app worker handles itself; API GETs bypass it.
  * Kept here, not in campaignUnload.ts: unit tests load this module, and
@@ -71,7 +74,7 @@ export function captureContextCampaignWrites(
     const write: ContextCampaignWrite = {
       url: request.url(),
       method: request.method(),
-      postData: request.postData(),
+      postData: sentText(request),
       elapsedMs,
       serviceWorker,
       resourceType: request.resourceType(),
@@ -113,6 +116,33 @@ export function captureContextCampaignWrites(
       context.off('requestfailed', onFailed);
     },
   };
+}
+
+/**
+ * Every write that can have reached the server: what the relay passed on, and
+ * what the browser says a service worker sent, which stays a possible extra
+ * writer. The browser's report of the page's own writes is left out: since
+ * Playwright 1.66 it misses the keepalive write of a closing document.
+ */
+export function outsideWrites(
+  relayed: readonly RelayedWrite[],
+  reported: readonly ContextCampaignWrite[],
+  startedEpochMs: number,
+): ContextCampaignWrite[] {
+  return [
+    ...relayed.map(({ url, method, postData, atMs }) => ({
+      url,
+      method,
+      postData,
+      elapsedMs: performance.timeOrigin + atMs - startedEpochMs,
+      serviceWorker: null,
+      resourceType: 'relay',
+      status: null,
+      failure: null,
+      finishedMs: null,
+    })),
+    ...reported.filter((write) => write.serviceWorker !== null),
+  ];
 }
 
 /** Starts before the edit/reload is armed. Only the runner's APIRequestContext

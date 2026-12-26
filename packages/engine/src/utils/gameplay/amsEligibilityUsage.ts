@@ -17,27 +17,14 @@ import type {
 
 import { GameEventType } from '@/types/gameplay';
 
-const PLAYTEST_3_AMS_OPTIONAL_RULES: ReadonlySet<string> = new Set([
-  'playtest_3',
-  'playtest-3',
-  'playtest3',
-  'tacops_playtest_3',
-]);
-
-function hasPlaytest3AMSRule(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return (
-    optionalRules?.some((rule) =>
-      PLAYTEST_3_AMS_OPTIONAL_RULES.has(rule.toLowerCase()),
-    ) ?? false
-  );
-}
+import { usesCoreAntiMissile } from './coreRules';
+import { hasPlaytest3Rule } from './optionalRuleKeys';
 
 /**
  * Maximum reactive interceptions per weapon phase for one AMS mount:
  * - Authored `amsMultiUse: true`: unlimited (bounded by usable ammo).
- * - `PLAYTEST_3` (`getAMSMultiShot`): 2 shots (`MissileWeaponHandler.java:597-608`).
+ * - `PLAYTEST_3` or the Core house rule (`getAMSMultiShot`): 2 shots
+ *   (`MissileWeaponHandler.java:597-608`).
  * - Standard Total Warfare: 1 shot (`MissileWeaponHandler.java:592-595`).
  */
 export function amsMaxShotsPerPhase(
@@ -47,7 +34,7 @@ export function amsMaxShotsPerPhase(
   if (mount.amsMultiUse === true) {
     return Number.POSITIVE_INFINITY;
   }
-  if (hasPlaytest3AMSRule(optionalRules)) {
+  if (hasPlaytest3Rule(optionalRules) || usesCoreAntiMissile(optionalRules)) {
     return 2;
   }
   return 1;

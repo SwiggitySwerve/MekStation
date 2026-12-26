@@ -38,21 +38,12 @@ interface IDisplacementTerrainFeature {
   readonly level: number;
 }
 
-export interface IDfaDisplacementOutcome {
+export interface IDisplacementOutcome {
   readonly displacements: readonly IPhysicalDisplacement[];
+}
+
+export interface IDfaDisplacementOutcome extends IDisplacementOutcome {
   readonly impossibleDisplacementDestroyedUnitId?: string;
-}
-
-export interface IChargeDisplacementOutcome {
-  readonly displacements: readonly IPhysicalDisplacement[];
-}
-
-export interface IPushDisplacementOutcome {
-  readonly displacements: readonly IPhysicalDisplacement[];
-}
-
-export interface IBreakGrappleDisplacementOutcome {
-  readonly displacements: readonly IPhysicalDisplacement[];
 }
 
 interface IDisplacementLegalityOptions {
@@ -82,15 +73,6 @@ interface IDisplacementSourceUnit {
   readonly isAirborne?: boolean;
   readonly boardId?: string;
   readonly position: IHexCoordinate;
-}
-
-function normalizeDisplacementLegalityOptions(
-  optionsOrExcludeUnitId?: string | IDisplacementLegalityOptions,
-): IDisplacementLegalityOptions {
-  if (typeof optionsOrExcludeUnitId === 'string') {
-    return { excludeUnitId: optionsOrExcludeUnitId };
-  }
-  return optionsOrExcludeUnitId ?? {};
 }
 
 function normalizeTerrainToken(type: string): string {
@@ -187,10 +169,6 @@ function isAdjacent(a: IHexCoordinate, b: IHexCoordinate): boolean {
   return directionFromAdjacent(a, b) !== undefined;
 }
 
-function coordMatches(a: IHexCoordinate, b: IHexCoordinate): boolean {
-  return a.q === b.q && a.r === b.r;
-}
-
 function sameBoard(
   a: Pick<IDisplacementSourceUnit, 'boardId'>,
   b: Pick<IDisplacementSourceUnit, 'boardId'>,
@@ -202,14 +180,24 @@ function sameBoard(
   );
 }
 
-// A domino can only vacate one blocker. A pre-existing shared hex cannot
-// accept another unit until every blocker has left.
-function isStackedHex(grid: IHexGrid, coord: IHexCoordinate): boolean {
-  return (grid.displacementOccupants?.get(coordKey(coord))?.length ?? 0) > 1;
-}
+const NOBODY: ReadonlySet<string> = new Set();
 
-function occupantAt(grid: IHexGrid, coord: IHexCoordinate): string | null {
-  return grid.hexes.get(coordKey(coord))?.occupantId ?? null;
+/**
+ * The unit that has to leave `coord` for `unitId` to end there. A live grid
+ * asks the stacking limits, so units that may share a hex do not push each
+ * other (Compute.java:1025, TWGameManager.java:9785). An older grid knows one
+ * occupant a hex, and that one always leaves.
+ */
+function unitInTheWay(
+  grid: IHexGrid,
+  coord: IHexCoordinate,
+  unitId: string | undefined,
+  gone: ReadonlySet<string> = NOBODY,
+): string | null {
+  if (grid.stackingViolator && unitId !== undefined)
+    return grid.stackingViolator(unitId, coord, gone) ?? null;
+  const occupantId = grid.hexes.get(coordKey(coord))?.occupantId ?? null;
+  return occupantId === unitId ? null : occupantId;
 }
 
 export function isFriendlyOccupiedDestination(
@@ -217,11 +205,13 @@ export function isFriendlyOccupiedDestination(
   coord: IHexCoordinate,
   friendlyUnitIds: ReadonlySet<string>,
 ): boolean {
-  const occupantId = occupantAt(grid, coord);
-  return occupantId !== null && friendlyUnitIds.has(occupantId);
+  const only = grid.hexes.get(coordKey(coord))?.occupantId;
+  const occupants =
+    grid.displacementOccupants?.get(coordKey(coord)) ?? (only ? [only] : []);
+  return occupants.some((id) => friendlyUnitIds.has(id));
 }
 
-function directionFromAdjacent(
+export function directionFromAdjacent(
   source: IHexCoordinate,
   destination: IHexCoordinate,
 ): Facing | undefined {
@@ -262,7 +252,7 @@ function isLegalBlockerStepOutDecision(
   if (!finalStep) return false;
   if (
     !decision.context.legalStepOptions.some((option) =>
-      coordMatches(option.to, finalStep),
+      sameCoord(option.to, finalStep),
     )
   ) {
     return false;
@@ -271,8 +261,7 @@ function isLegalBlockerStepOutDecision(
   let previous = occupiedDestination;
   for (const step of decision.path) {
     if (!isAdjacent(previous, step)) return false;
-    const stepOccupantId = occupantAt(grid, step);
-    if (stepOccupantId && stepOccupantId !== blockingUnitId) return false;
+    if (unitInTheWay(grid, step, blockingUnitId)) return false;
     if (
       !isValidDisplacementInternal(
         grid,
@@ -370,7 +359,8 @@ export function isTargetInFrontArc(
 /**
  * Per Resolved Q3: a hex is a valid displacement destination when it's
  * in-bounds, does not climb beyond the BattleMech elevation-change cap, and
- * any blocking occupant can itself be displaced in the same direction. Mirrors
+ * a unit that breaks the stacking limits there can itself be displaced in the
+ * same direction. Mirrors
  * `Compute.isValidDisplacement` in MegaMek (off-map, recursive stacking, and
  * `getMaxElevationChange` checks).
  *
@@ -382,9 +372,8 @@ export function isTargetInFrontArc(
 export function isValidDisplacement(
   grid: IHexGrid,
   coord: IHexCoordinate,
-  optionsOrExcludeUnitId?: string | IDisplacementLegalityOptions,
+  options: IDisplacementLegalityOptions = {},
 ): boolean {
-  const options = normalizeDisplacementLegalityOptions(optionsOrExcludeUnitId);
   return isValidDisplacementInternal(grid, coord, options, new Set());
 }
 
@@ -412,19 +401,22 @@ function isValidDisplacementInternal(
     if (elevationChange > options.maxElevationChange) return false;
   }
 
-  if (isStackedHex(grid, coord)) return false;
-  if (!hex?.occupantId) return true;
-  // Same-unit-already-here case: allow.
-  const occupiedByDisplacedUnit =
-    options.excludeUnitId !== undefined &&
-    hex.occupantId === options.excludeUnitId;
-  if (occupiedByDisplacedUnit) return true;
-
-  const blockingUnitId = hex.occupantId;
+  const { excludeUnitId } = options;
+  const blockingUnitId = unitInTheWay(
+    grid,
+    coord,
+    excludeUnitId,
+    visitedOccupants,
+  );
+  if (!blockingUnitId) return true;
+  if (options.source === undefined || visitedOccupants.has(blockingUnitId)) {
+    return false;
+  }
+  const withoutBlocker = withVisitedOccupant(visitedOccupants, blockingUnitId);
+  // A push moves one unit out of the way, so the hex must then have room.
   if (
-    !blockingUnitId ||
-    options.source === undefined ||
-    visitedOccupants.has(blockingUnitId)
+    grid.stackingViolator &&
+    unitInTheWay(grid, coord, excludeUnitId, withoutBlocker)
   ) {
     return false;
   }
@@ -440,7 +432,7 @@ function isValidDisplacementInternal(
       source: coord,
       maxElevationChange: options.maxElevationChange,
     },
-    withVisitedOccupant(visitedOccupants, blockingUnitId),
+    withoutBlocker,
   );
 }
 
@@ -452,8 +444,13 @@ function computeDominoChainFromDestination(
   options: IDisplacementDominoResolutionOptions,
   visitedOccupants: ReadonlySet<string> = new Set(),
 ): readonly IPhysicalDisplacement[] | null {
-  const blockingUnitId = occupantAt(grid, destination);
-  if (!blockingUnitId || blockingUnitId === displacedUnitId) return [];
+  const blockingUnitId = unitInTheWay(
+    grid,
+    destination,
+    displacedUnitId,
+    visitedOccupants,
+  );
+  if (!blockingUnitId) return [];
   if (visitedOccupants.has(blockingUnitId)) return null;
 
   const stepOutDecision = options.blockerStepOutDecision;
@@ -523,7 +520,9 @@ function dominoChainForDisplacement(
 ): readonly IPhysicalDisplacement[] | null {
   const direction = directionFromAdjacent(source, destination);
   if (direction === undefined) {
-    return occupantAt(grid, destination) === null ? [] : null;
+    return unitInTheWay(grid, destination, displacedUnitId) === null
+      ? []
+      : null;
   }
   return computeDominoChainFromDestination(
     grid,
@@ -601,10 +600,7 @@ export function isLegalBreakGrappleDestination(
   source: IHexCoordinate,
   destination: IHexCoordinate,
 ): boolean {
-  const hex = grid.hexes.get(coordKey(destination));
-  if (hex?.occupantId && hex.occupantId !== unitId) {
-    return false;
-  }
+  if (unitInTheWay(grid, destination, unitId)) return false;
   return isValidDisplacement(grid, destination, {
     excludeUnitId: unitId,
     source,

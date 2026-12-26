@@ -22,7 +22,7 @@ import { SELL_UNITS_OFF } from '@/lib/campaign/markets/unitSale';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
-  renderCampaignCommandFeedback,
+  CampaignCommandBody,
   renderPendingCampaignPage,
   useCampaignLoadStatus,
   useCampaignPageShell,
@@ -77,13 +77,6 @@ export default function UnitMarketPage(): React.ReactElement {
     }
   };
 
-  const feedback = renderCampaignCommandFeedback({
-    actionError,
-    campaignId: campaign.id,
-    loadStatus,
-    onClearActionError: () => setActionError(null),
-  });
-
   return (
     <CampaignPageFrameFromShell shell={shell} frame={frame}>
       <div id="market-blocked-reason">
@@ -94,7 +87,12 @@ export default function UnitMarketPage(): React.ReactElement {
       <Notice tone="warning" className="mb-3" data-testid="unit-swindle">
         {swindle}
       </Notice>
-      {feedback ?? (
+      <CampaignCommandBody
+        actionError={actionError}
+        campaignId={campaign.id}
+        loadStatus={loadStatus}
+        onClearActionError={() => setActionError(null)}
+      >
         <UnitMarketPanel
           offers={offers}
           priceOf={(offer) => unitOfferCharge(campaign, offer)}
@@ -147,7 +145,7 @@ export default function UnitMarketPage(): React.ReactElement {
           onKeep={() => setSale(null)}
           campaignHref={`/gameplay/campaigns/${campaign.id}`}
         />
-      )}
+      </CampaignCommandBody>
     </CampaignPageFrameFromShell>
   );
 }

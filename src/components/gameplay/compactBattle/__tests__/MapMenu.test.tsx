@@ -19,28 +19,19 @@ import {
 import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
 import {
   resolveCampaignAction,
-  saveCampaignBattle,
-  recoverCampaignBattle,
   type ICampaignBattle,
 } from '@/lib/campaign/battle/campaignBattle';
 import { soloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
 import { toServerIntent } from '@/lib/multiplayer/gameIntentMap';
-import { useGameplayStore } from '@/stores/useGameplayStore';
-import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
-import {
-  GamePhase,
-  GameSide,
-  GameEventType,
-  MovementType,
-  Facing,
-} from '@/types/gameplay';
+import { GamePhase, GameSide, MovementType, Facing } from '@/types/gameplay';
+import { createMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
+import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { SoloBattleBoard } from '../../soloBattle/SoloBattleBoard';
 
 expect.extend(toHaveNoViolations);
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
-const original = { width: window.innerWidth, height: window.innerHeight };
 function size(width: number, height: number) {
   Object.defineProperty(window, 'innerWidth', {
     configurable: true,
@@ -56,7 +47,7 @@ function size(width: number, height: number) {
 // These tests press each step themselves.
 beforeEach(() => size(1380, 860));
 function reach(phase: GamePhase, actor = playerId) {
-  let battle = open({ sequencedTurns: true, damaged: false, mapRadius: 5 });
+  let battle = open({ sequencedTurns: true, damaged: false, mapRadius: 4 });
   for (let i = 0; i < 30; i++) {
     const active = campaignActivation(battle.session);
     if (battle.session.currentState.phase === phase && active === actor)
@@ -121,13 +112,39 @@ function hosted(battle: ICampaignBattle, side = GameSide.Player) {
 }
 const MODES = ['solo', 'hosted'] as const;
 
+/** The player's unit recorded in the enemy's hex. */
+function inFoesHex(battle: ICampaignBattle): ICampaignBattle {
+  const { session } = battle;
+  const { turn, units } = session.currentState;
+  return {
+    ...battle,
+    session: appendEvent(
+      session,
+      createMovementDeclaredEvent({
+        gameId: session.id,
+        sequence: session.events.length,
+        turn,
+        unitId: playerId,
+        from: units[playerId].position,
+        to: units[opponentId].position,
+        facing: Facing.South,
+        movementType: MovementType.Walk,
+        mpUsed: 1,
+        heatGenerated: 1,
+      }),
+    ),
+  };
+}
+
 /** The real board at the player's (or `actor`'s) activation in a phase. */
 function mount(
   mode: (typeof MODES)[number],
   phase: GamePhase,
   actor = playerId,
+  shared = false,
 ) {
-  const battle = reach(phase, actor);
+  const reached = reach(phase, actor);
+  const battle = shared ? inFoesHex(reached) : reached;
   const own = solo(battle);
   const peer = hosted(battle);
   const view = render(
@@ -412,6 +429,20 @@ describe('the open menu', () => {
       expect(screen.queryByRole('menu')).toBeNull();
       await waitFor(() => expect(grid()).toHaveFocus());
     });
+  });
+
+  it('reaches every unit of a shared hex from one menu', () => {
+    const { me } = mount('solo', GamePhase.Movement, playerId, true);
+    const menu = rightClick(me);
+    const other = within(menu).getByRole('menuitem', { name: /Also Here/ });
+    const first = menu.getAttribute('aria-label');
+    fireEvent.click(other);
+    const now = screen.getByRole('menu').getAttribute('aria-label');
+    expect(now).not.toBe(first);
+    expect(now).toContain(other.querySelector('span')!.textContent);
+    expect(screen.getAllByRole('menuitem')[0]).toHaveFocus();
+    fireEvent.click(screen.getByRole('menuitem', { name: /Also Here/ }));
+    expect(screen.getByRole('menu')).toHaveAttribute('aria-label', first);
   });
 
   it('opens from the keyboard on the hex grid', () => {

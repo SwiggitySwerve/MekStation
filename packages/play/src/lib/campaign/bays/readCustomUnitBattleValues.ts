@@ -1,8 +1,7 @@
 import type { AssignedDesignUnit } from '@/types/campaign/AssignedDesign';
 
-import { resolveQuickGameDefinitionBV } from '@/lib/battle-session/quickGameBV';
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
-import { readUnitDesign } from '@/lib/campaign/maxState/unitMaxStateResolver';
+import { readUnitDesign } from '@/lib/campaign/maxState/readUnitDesign';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { parseCustomCombatDefinition } from '@/services/units/customCombatDefinition';
@@ -29,7 +28,11 @@ async function battleValueOf(
       design,
       formatUnitReference(id, family),
     );
-    return definition ? resolveQuickGameDefinitionBV(definition) : undefined;
+    if (!definition) return undefined;
+    // Loaded on demand: only a roster with custom units needs it.
+    const { resolveQuickGameDefinitionBV } =
+      await import('@/lib/battle-session/quickGameBV');
+    return resolveQuickGameDefinitionBV(definition);
   } catch {
     return undefined;
   }

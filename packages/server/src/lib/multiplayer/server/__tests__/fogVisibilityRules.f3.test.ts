@@ -1,16 +1,13 @@
 /**
- * Phase 2 F3 server-host fog visibility producer tests:
- * verifies `ServerMatchHostEvents.withVisibilityAssignments` and
- * `ServerMatchHostReplay.withVisibilityAssignments` thread the host session's
- * `grid` and `optionalRules` into fog visibility filtering without weakening
- * B14 fog containment (`b14FogContainment.test.ts` remains untouched and green).
+ * Both visibility producers pass the session's `grid` and `optionalRules` to
+ * fog filtering.
  */
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { filterEventForPlayer } from '@/lib/multiplayer/server/fogOfWar';
-import { withVisibilityAssignments as withReplayVisibility } from '@/lib/multiplayer/server/ServerMatchHostReplay';
+import { withVisibilityAssignments } from '@/lib/multiplayer/server/ServerMatchHostReplay';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
@@ -29,8 +26,6 @@ import {
 } from '@/utils/gameplay/gameEvents';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { coordToKey } from '@/utils/gameplay/hexMath';
-
-import { withVisibilityAssignments as withBroadcastVisibility } from '../ServerMatchHostEvents';
 
 const PLAYER_A = 'pid_player_a';
 const PLAYER_B = 'pid_player_b';
@@ -121,8 +116,8 @@ function setupHostSessionAndMeta(options: {
   return { session, meta };
 }
 
-describe('ServerMatchHostEvents and ServerMatchHostReplay visibility producers', () => {
-  it('threads session grid and optionalRules ([] vs TAC_OPS_LOS1) into both live broadcast and replay fog filtering', () => {
+describe('match host visibility producer', () => {
+  it('threads session grid and optionalRules ([] vs TAC_OPS_LOS1) into both fog filtering', () => {
     const units: readonly IGameUnit[] = [
       {
         id: 'p1',
@@ -188,16 +183,14 @@ describe('ServerMatchHostEvents and ServerMatchHostReplay visibility producers',
       const state = session.getSession().currentState;
       const enemyLock = session.getSession().events.at(-1)!;
 
-      for (const produce of [withBroadcastVisibility, withReplayVisibility]) {
-        const visibilityState = produce(state, meta, session);
-        const filtered = filterEventForPlayer(
-          enemyLock,
-          PLAYER_A,
-          visibilityState,
-          { config: meta.config },
-        );
-        expect(filtered !== null).toBe(expectVisible);
-      }
+      const visibilityState = withVisibilityAssignments(state, meta, session);
+      const filtered = filterEventForPlayer(
+        enemyLock,
+        PLAYER_A,
+        visibilityState,
+        { config: meta.config },
+      );
+      expect(filtered !== null).toBe(expectVisible);
     }
   });
 
@@ -285,18 +278,16 @@ describe('ServerMatchHostEvents and ServerMatchHostReplay visibility producers',
     const dsLock = events.at(-2)!;
     const behindLock = events.at(-1)!;
 
-    for (const produce of [withBroadcastVisibility, withReplayVisibility]) {
-      const visibilityState = produce(state, meta, session);
-      expect(
-        filterEventForPlayer(dsLock, PLAYER_A, visibilityState, {
-          config: meta.config,
-        }),
-      ).toBe(dsLock);
-      expect(
-        filterEventForPlayer(behindLock, PLAYER_A, visibilityState, {
-          config: meta.config,
-        }),
-      ).toBeNull();
-    }
+    const visibilityState = withVisibilityAssignments(state, meta, session);
+    expect(
+      filterEventForPlayer(dsLock, PLAYER_A, visibilityState, {
+        config: meta.config,
+      }),
+    ).toBe(dsLock);
+    expect(
+      filterEventForPlayer(behindLock, PLAYER_A, visibilityState, {
+        config: meta.config,
+      }),
+    ).toBeNull();
   });
 });

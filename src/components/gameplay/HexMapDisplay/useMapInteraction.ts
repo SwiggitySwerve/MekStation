@@ -63,12 +63,7 @@ import {
   type CameraPoint,
   type ViewBox,
 } from './useMapInteraction.camera';
-import {
-  COMPACT_ZOOM_MAX,
-  FOCUS_BUMP_ZOOM,
-  ZOOM_MAX,
-  ZOOM_MIN,
-} from './useMapInteraction.constants';
+import { COMPACT_ZOOM_MAX, ZOOM_MAX } from './useMapInteraction.constants';
 import {
   useMapControlInsets,
   type IControlInsetOptions,
@@ -89,8 +84,6 @@ import {
   useMapLayerState,
   type IMapLayerInteractionState,
 } from './useMapLayerState';
-
-export { FOCUS_BUMP_ZOOM, ZOOM_MAX, ZOOM_MIN };
 
 export interface MapInteractionState
   extends IMapLayerInteractionState, MapInteractionHandlers {
@@ -234,6 +227,7 @@ export function useMapInteraction(
 
   const {
     clampPan,
+    pointerInPanUnits,
     moveLiveCamera,
     setCamera,
     setPan,
@@ -251,13 +245,13 @@ export function useMapInteraction(
     easeRafRef,
   });
   const handlers = useMapInteractionHandlers({
-    zoomLimit,
     preview,
     panRef: refs.panRef,
     zoomRef: refs.zoomRef,
     layerInteractionRef: refs.layerInteractionRef,
     dragRefs,
     clampPan,
+    pointerInPanUnits,
     zoomedCamera,
     moveLiveCamera,
   });
@@ -317,6 +311,10 @@ export function useMapInteraction(
   const fittedOnceRef = useRef(false);
   const lastFocus = useRef<string | null>(null);
   const defaultFitRef = useRef<IDefaultCameraFit | null>(null);
+  // applyFit and resetView read these when called. A function renewed with
+  // them keeps its whole render alive, and through it every one before.
+  const fitInputs = useRef({ defaultFrameKey, fitInsets, fittedCamera });
+  fitInputs.current = { defaultFrameKey, fitInsets, fittedCamera };
   const applyFit = useCallback(
     (
       target: CameraTarget,
@@ -325,8 +323,8 @@ export function useMapInteraction(
     ) => {
       defaultFitRef.current = {
         camera: target,
-        key: defaultFrameKey,
-        insets: fitInsets,
+        key: fitInputs.current.defaultFrameKey,
+        insets: fitInputs.current.fitInsets,
         projectionMode: layerInteractionRef.current.projectionMode,
         rotation,
         width: rect.width,
@@ -334,7 +332,7 @@ export function useMapInteraction(
       };
       setCamera(target);
     },
-    [setCamera, layerInteractionRef, defaultFrameKey, fitInsets],
+    [setCamera, layerInteractionRef],
   );
   // A camera the player moved turns about its subject. An untouched fit reframes.
   const headingTurn = useHeadingPivot(hexes, refs, easeRafRef, setCamera);
@@ -419,11 +417,11 @@ export function useMapInteraction(
 
   const resetView = useCallback(() => {
     const rect = viewportRect();
-    const fit = fittedCamera(0, true);
+    const fit = fitInputs.current.fittedCamera(0, true);
     fitHeading(fit?.rotation ?? 0);
     if (fit && rect) applyFit(fit.target, rect, fit.rotation);
     else setCamera({ pan: { x: 0, y: 0 }, zoom: 1 });
-  }, [applyFit, fittedCamera, fitHeading, setCamera, viewportRect]);
+  }, [applyFit, fitHeading, setCamera, viewportRect]);
 
   // Audit 2026-06-09 G (W5.1a): React 17+ registers its synthetic
   // wheel/touch listeners as PASSIVE at the root, so calling

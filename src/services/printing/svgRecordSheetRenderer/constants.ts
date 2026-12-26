@@ -180,8 +180,5 @@ export const TRIPOD_PIP_GROUP_IDS: Record<string, string> = {
 // Rear armor locations
 export const REAR_LOCATIONS = ['CT', 'LT', 'RT'];
 
-// Mech types that use pre-made pip files (DEPRECATED - all now use ArmorPipLayout)
-// Keeping for backward compatibility but now using dynamic generation for all types
-// Mech types that use pre-made pip SVG files from mm-data
-// These have pip layouts already computed in SVG form
+// Mech types whose pips are pre-drawn SVG files from mm-data
 export const PREMADE_PIP_TYPES: string[] = ['biped'];

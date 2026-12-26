@@ -8,7 +8,7 @@ const digest = (column: string): string =>
   `length(${column}) = 64 AND ${column} NOT GLOB '*[^0-9a-f]*'`;
 
 /**
- * Append-once action-audit provenance (authority-audit PR 4, design D3).
+ * Append-once action-audit provenance.
  *
  * ADDITIVE ONLY: one new table, no foreign keys into journal or
  * checkpoint tables, and no column/trigger changes on them. Audit never
@@ -28,7 +28,7 @@ const digest = (column: string): string =>
  * Failure rows cannot carry a committed range or a published receipt.
  *
  * Safe reason codes are a closed id-free set. Private free-text reasons
- * belong in PR 5's separate storage class (design D4), not this table.
+ * belong in the separate private-record storage class, not this table.
  *
  * This seam is the table plus repository plus proofs. Live intent/command
  * wiring is owned by later PRs.
@@ -36,7 +36,8 @@ const digest = (column: string): string =>
 const REJECT_REASONS =
   "'invalid-request', 'no-viewer', 'scope-escalation', 'wrong-session', 'command-rejected'";
 
-const identityUnchanged = [
+/** Also the text migration 28 stores again: changing it changes both. */
+export const actionAuditIdentityUnchanged = [
   'OLD.command_id = NEW.command_id',
   'OLD.campaign_session_id = NEW.campaign_session_id',
   'OLD.match_id IS NEW.match_id',
@@ -145,7 +146,7 @@ export const ACTION_AUDIT_MIGRATION = {
         AND OLD.published_receipt_id IS NULL
         AND NEW.published_receipt_id IS NOT NULL
         AND length(trim(NEW.published_receipt_id)) > 0
-        AND ${identityUnchanged}
+        AND ${actionAuditIdentityUnchanged}
       )
       BEGIN
         SELECT RAISE(ABORT, 'action_audit rows are append-once; only accepted may stamp published once');

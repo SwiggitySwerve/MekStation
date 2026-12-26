@@ -25,7 +25,6 @@ import { EventEmitter } from 'node:events';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
-import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
 import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 import {
   _resetCampaignHostRegistry,
@@ -89,7 +88,7 @@ async function joined(
     matchId: MATCH_ID,
     verifiedPlayerId: playerId,
     logger: { error: jest.fn(), log: jest.fn(), warn: jest.fn() },
-    replicaStore: null,
+    grantChannel: null,
   });
   socket.inbound({
     kind: 'CampaignJoin',
@@ -178,7 +177,6 @@ describe('U92 ApplyGmIntervention through the live co-op host', () => {
 
   afterEach(() => {
     _resetCampaignHostRegistry();
-    _resetActiveCoopHosts();
   });
 
   afterAll(async () => {

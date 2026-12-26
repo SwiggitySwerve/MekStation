@@ -11,11 +11,14 @@ import type {
   IMountedEquipmentInstance,
 } from '@/types/equipment/MountedEquipment';
 import type { Era } from '@/types/temporal/Era';
+import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 import type { UnitState } from '@/unit-editor/unitState';
+import type { JumpJetType } from '@/utils/construction/movementCalculations';
 import type { UnitData } from '@/utils/construction/validate-bv-types';
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
+import { mapDonorStructureType } from '@/types/construction/InternalStructureType';
 import {
   resolveUnitChassisTechBase,
   serializeComponentTechBases,
@@ -25,13 +28,16 @@ import {
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { calculateRatedWalkMP } from '@/utils/construction/engineCalculations';
 import { mountedCriticalName } from '@/utils/construction/equipmentBVCatalogData';
+import { mechJumpMP } from '@/utils/construction/frankenJump';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
+import { frankenDonorTypeName } from '@/utils/construction/structureCalculations';
 import {
   joinPairedSlotTexts,
   pairedSlotTexts,
 } from '@/utils/construction/superheavyAmmoPairs';
 import { deriveEffectiveConfiguration } from '@/utils/construction/validate-bv-calculator-setup';
 import { toMechLoc } from '@/utils/construction/validate-bv-normalizers';
+import { frameSlotToken } from '@/utils/equipment/frameSlots';
 
 import type {
   IEditableMech,
@@ -66,7 +72,9 @@ export function buildEditableArmorAllocation(
 
 export interface IEditableMechProjectionInput {
   readonly bvContext?: IMechBVContext;
+  /** The jets, as the editor counts them (`mechJumpMP`). */
   readonly jumpMP?: number;
+  readonly jumpJetType?: JumpJetType;
   readonly name: string;
   readonly chassis: string;
   readonly model: string;
@@ -78,12 +86,6 @@ export interface IEditableMechProjectionInput {
     IComponentTechBases,
     TechBaseComponent.CHASSIS
   >;
-  /**
-   * Explicit chassis provenance for a caller that has no `bvContext`. No editor read point supplies
-   * it any more: they all get `bvContext` from {@link buildEditableMechProjectionInput}, and the
-   * projection falls back to `bvContext.source`.
-   */
-  readonly chassisSource?: Pick<IRawSerializedUnit, 'componentTechBases'>;
   readonly engineType: IEditableMech['engineType'];
   readonly engineRating: number;
   readonly internalStructureType: IEditableMech['structureType'];
@@ -119,6 +121,7 @@ export type EditableMechProjectionInput = IEditableMechProjectionInput &
 const PROJECTION_INPUT_FIELDS = {
   bvContext: true,
   jumpMP: true,
+  jumpJetType: true,
   name: true,
   chassis: true,
   model: true,
@@ -127,7 +130,6 @@ const PROJECTION_INPUT_FIELDS = {
   techBase: true,
   techBaseMode: true,
   componentTechBases: true,
-  chassisSource: true,
   engineType: true,
   engineRating: true,
   internalStructureType: true,
@@ -175,7 +177,7 @@ export function projectEditableMech(
 ): IEditableMech {
   const sourceChassis = resolveUnitChassisTechBase(
     'battlemechs',
-    state.chassisSource ?? state.bvContext?.source ?? {},
+    state.bvContext?.source ?? {},
   );
   // The loader's binary IS fallback is not construction evidence. Only a
   // source-backed selection may replace the legacy BV owner's fallback.
@@ -186,7 +188,7 @@ export function projectEditableMech(
   return {
     id,
     bvContext: state.bvContext,
-    jumpMP: state.jumpMP,
+    jumpMP: state.jumpMP === undefined ? undefined : mechJumpMP(state),
     chassis: state.chassis || state.name.split(' ')[0] || 'Unknown',
     variant:
       state.model || state.name.split(' ').slice(1).join(' ') || 'Custom',
@@ -252,26 +254,69 @@ export interface IMechBVContext {
     };
   /**
    * Source cells the editor cannot manipulate but a save writes back
-   * unchanged. The loader sets it only when every unrecovered cell qualifies.
+   * unchanged. Armor and structure markers are here only when their number does
+   * not match the type, or in a draft from before they were mounts.
    */
   readonly sourceOnlySlots?: readonly ISourceOnlyCriticalSlot[];
 }
 
+/** The structure type of one location; a FrankenMek states its own there. */
+function structureTypeAt(
+  location: MechLocation,
+  type: IEditableMech['structureType'],
+  franken: ISerializedStructure | undefined,
+): IEditableMech['structureType'] {
+  return franken?.typeByLocation
+    ? mapDonorStructureType(frankenDonorTypeName(franken, location))
+    : type;
+}
+
 /**
- * A source armor or structure marker is gone once the live type of its kind
- * differs from the loaded baseline: changing that type replaces the old
- * markers. Other source-only cells are never removed by a type change.
+ * A source armor or structure marker is gone once the live type of its kind,
+ * in a FrankenMek that of its location, differs from the loaded baseline:
+ * changing that type replaces the old markers. Other source-only cells are
+ * never removed by a type change.
  */
 export function isSourceMarkerRemoved(
-  cell: Pick<ISourceOnlyCriticalSlot, 'kind'>,
-  types: IMechBVContext['types'],
-  armorType: IEditableMech['armorType'],
-  internalStructureType: IEditableMech['structureType'],
+  cell: Pick<ISourceOnlyCriticalSlot, 'kind' | 'location'>,
+  { types, source }: Pick<IMechBVContext, 'types' | 'source'>,
+  live: Pick<IEditableMech, 'armorType' | 'structureType' | 'frankenStructure'>,
 ): boolean {
-  if (cell.kind === 'armor-marker') return armorType !== types.armorType;
+  if (cell.kind === 'armor-marker') return live.armorType !== types.armorType;
   if (cell.kind === 'structure-marker')
-    return internalStructureType !== types.internalStructureType;
+    return (
+      structureTypeAt(
+        cell.location,
+        live.structureType,
+        live.frankenStructure,
+      ) !==
+      structureTypeAt(
+        cell.location,
+        types.internalStructureType,
+        source.structure,
+      )
+    );
   return false;
+}
+
+/** The source cells a save of this unit writes back; nothing may take them. */
+export function keptSourceCells(
+  state: Pick<
+    UnitState,
+    'armorType' | 'internalStructureType' | 'frankenStructure'
+  > & {
+    readonly bvContext?: IMechBVContext;
+  },
+): readonly ISourceOnlyCriticalSlot[] {
+  const context = state.bvContext;
+  return (context?.sourceOnlySlots ?? []).filter(
+    (cell) =>
+      !isSourceMarkerRemoved(cell, context!, {
+        armorType: state.armorType,
+        structureType: state.internalStructureType,
+        frankenStructure: state.frankenStructure,
+      }),
+  );
 }
 
 /**
@@ -392,12 +437,12 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
     );
   };
   // A changed armor or structure type drops its old source markers.
-  if (types)
-    for (const cell of context?.sourceOnlySlots ?? []) {
+  if (context)
+    for (const cell of context.sourceOnlySlots ?? []) {
       const cells = criticalSlots[critLocation(cell.location)];
       if (
         cells?.[cell.slot] === cell.text &&
-        isSourceMarkerRemoved(cell, types, mech.armorType, mech.structureType)
+        isSourceMarkerRemoved(cell, context, mech)
       )
         cells[cell.slot] = null;
     }
@@ -472,14 +517,19 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
   for (const item of mech.equipment) {
     if (kept.has(item)) continue;
     const loc = critLocation(item.location);
-    equipment.push({
-      id: item.equipmentId,
-      location: loc + (item.isRearMounted ? ' (R)' : ''),
-      category: item.category,
-    });
+    // A slot of the armor or structure type is a cell, never equipment.
+    const token = frameSlotToken(item.equipmentId);
+    if (!token)
+      equipment.push({
+        id: item.equipmentId,
+        location: loc + (item.isRearMounted ? ' (R)' : ''),
+        category: item.category,
+      });
+    else if (!item.slots?.length) continue;
     if (!loc) continue;
     const slots = (criticalSlots[loc] ??= []);
     const name =
+      token ??
       mountedCriticalName(
         item.name ?? item.equipmentId,
         item.equipmentId,

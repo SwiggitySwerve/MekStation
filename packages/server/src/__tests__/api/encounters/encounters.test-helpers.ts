@@ -216,50 +216,6 @@ describe('GET /api/encounters', () => {
     });
   });
 
-  it('should return empty list with empty rawForceIds when no encounters exist', async () => {
-    mockEncounterService.getAllEncounters.mockReturnValue([]);
-
-    const req = createMockRequest({ method: 'GET' });
-    const res = createMockResponse();
-
-    await encountersHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith({
-      encounters: [],
-      count: 0,
-      rawForceIds: {},
-    });
-  });
-
-  it('returns null rawForceIds for an encounter with no forces stored', async () => {
-    const encounter = createMockEncounter({ id: 'enc-empty' });
-    mockEncounterService.getAllEncounters.mockReturnValue([encounter]);
-    mockEncounterRepository.getAllEncountersWithRawIds.mockReturnValue([
-      {
-        encounter,
-        rawForceIds: { playerForceId: null, opponentForceId: null },
-      },
-    ]);
-
-    const req = createMockRequest({ method: 'GET' });
-    const res = createMockResponse();
-
-    await encountersHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(200);
-    const responseJson = res.json.mock.calls[0]?.[0] as {
-      rawForceIds: Record<
-        string,
-        { playerForceId: string | null; opponentForceId: string | null }
-      >;
-    };
-    expect(responseJson.rawForceIds['enc-empty']).toEqual({
-      playerForceId: null,
-      opponentForceId: null,
-    });
-  });
-
   it('should handle service errors', async () => {
     mockEncounterService.getAllEncounters.mockImplementation(() => {
       throw new Error('Database error');
@@ -921,26 +877,6 @@ describe('GET /api/encounters/[id]/validate', () => {
     expect(res.json).toHaveBeenCalledWith({ validation });
   });
 
-  it('should return validation result with errors', async () => {
-    const validation = {
-      valid: false,
-      errors: ['Player force not set', 'Opponent force not set'],
-      warnings: ['Map size is small for this scenario'],
-    };
-    mockEncounterService.validateEncounter.mockReturnValue(validation);
-
-    const req = createMockRequest({
-      method: 'GET',
-      query: { id: 'encounter-1' },
-    });
-    const res = createMockResponse();
-
-    await validateHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith({ validation });
-  });
-
   it('should reject validate with missing ID', async () => {
     const req = createMockRequest({
       method: 'GET',
@@ -1220,7 +1156,7 @@ describe('DELETE /api/encounters/[id]/player-force', () => {
     expect(mockEncounterService.updateEncounter).toHaveBeenCalledWith(
       'encounter-1',
       {
-        playerForceId: undefined,
+        playerForceId: null,
       },
     );
     expect(res.status).toHaveBeenCalledWith(200);

@@ -62,11 +62,12 @@ describe('conditions on a shot', () => {
   });
 
   it.each<[string, Conditions, number, number, number]>([
-    // name, conditions, laser, missiles, cannon
+    // name, conditions, laser, missiles, cannon. The target's searchlight is
+    // on, which takes up to 3 off every darkness but dusk.
     ['dusk', { light: 'dusk' }, 1, 1, 1],
-    ['a full moon', { light: 'full_moon' }, 2, 2, 2],
-    ['a moonless night', { light: 'moonless' }, 3, 3, 3],
-    ['pitch black', { light: 'pitch_black' }, 4, 4, 4],
+    ['a full moon', { light: 'full_moon' }, 0, 0, 0],
+    ['a moonless night', { light: 'moonless' }, 0, 0, 0],
+    ['pitch black', { light: 'pitch_black' }, 1, 1, 1],
     [
       'light rain, which troubles only infantry',
       { precipitation: 'light_rain' },

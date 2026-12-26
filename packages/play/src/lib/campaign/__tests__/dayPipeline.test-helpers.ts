@@ -5,13 +5,12 @@ import {
   type ICampaign,
   createDefaultCampaignOptions,
 } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums';
 import { Money } from '@/types/campaign/Money';
 import { logger } from '@/utils/logger';
 
-import { advanceDays } from '../dayAdvancement';
 import {
   campaignDayStores,
   useCampaignRosterStore,
@@ -32,8 +31,6 @@ import {
   type IDayProcessor,
   type IDayProcessorResult,
   type IDayEvent,
-  getDayPipeline,
-  _resetDayPipeline,
   isFirstOfMonth,
   isMonday,
   isFirstOfYear,
@@ -107,24 +104,6 @@ describe('DayPhase', () => {
     expect(DayPhase.FINANCES).toBeLessThan(DayPhase.EVENTS);
     expect(DayPhase.EVENTS).toBeLessThan(DayPhase.CLEANUP);
   });
-
-  it('should have 10 phases', () => {
-    const phases = Object.values(DayPhase).filter((v) => typeof v === 'number');
-    expect(phases).toHaveLength(10);
-  });
-
-  it('should be spaced by 100 for future insertion', () => {
-    expect(DayPhase.SETUP).toBe(0);
-    expect(DayPhase.PERSONNEL).toBe(100);
-    expect(DayPhase.FACILITIES).toBe(200);
-    expect(DayPhase.MARKETS).toBe(300);
-    expect(DayPhase.MISSIONS).toBe(400);
-    expect(DayPhase.UNITS).toBe(500);
-    expect(DayPhase.FORCES).toBe(600);
-    expect(DayPhase.FINANCES).toBe(700);
-    expect(DayPhase.EVENTS).toBe(800);
-    expect(DayPhase.CLEANUP).toBe(900);
-  });
 });
 
 // =============================================================================
@@ -139,14 +118,6 @@ describe('DayPipelineRegistry', () => {
   });
 
   describe('register', () => {
-    it('should add a processor', () => {
-      const processor = createNoopProcessor('test', DayPhase.PERSONNEL);
-      registry.register(processor);
-
-      expect(registry.getProcessors()).toHaveLength(1);
-      expect(registry.getProcessors()[0].id).toBe('test');
-    });
-
     it('should replace processor with same ID', () => {
       const processor1 = createNoopProcessor('test', DayPhase.PERSONNEL);
       const processor2 = createNoopProcessor('test', DayPhase.FINANCES);
@@ -179,42 +150,6 @@ describe('DayPipelineRegistry', () => {
       registry.unregister('nonexistent');
 
       expect(registry.getProcessors()).toHaveLength(1);
-    });
-  });
-
-  describe('getProcessors', () => {
-    it('should return processors sorted by phase', () => {
-      registry.register(createNoopProcessor('finances', DayPhase.FINANCES));
-      registry.register(createNoopProcessor('personnel', DayPhase.PERSONNEL));
-      registry.register(createNoopProcessor('setup', DayPhase.SETUP));
-
-      const processors = registry.getProcessors();
-      expect(processors[0].id).toBe('setup');
-      expect(processors[1].id).toBe('personnel');
-      expect(processors[2].id).toBe('finances');
-    });
-
-    it('should return empty array when no processors registered', () => {
-      expect(registry.getProcessors()).toHaveLength(0);
-    });
-  });
-
-  describe('getProcessorsByPhase', () => {
-    it('should return only processors for specified phase', () => {
-      registry.register(createNoopProcessor('a', DayPhase.PERSONNEL));
-      registry.register(createNoopProcessor('b', DayPhase.FINANCES));
-      registry.register(createNoopProcessor('c', DayPhase.PERSONNEL));
-
-      const personnelProcessors = registry.getProcessorsByPhase(
-        DayPhase.PERSONNEL,
-      );
-      expect(personnelProcessors).toHaveLength(2);
-      expect(personnelProcessors.map((p) => p.id)).toEqual(['a', 'c']);
-    });
-
-    it('should return empty array for phase with no processors', () => {
-      registry.register(createNoopProcessor('a', DayPhase.PERSONNEL));
-      expect(registry.getProcessorsByPhase(DayPhase.FINANCES)).toHaveLength(0);
     });
   });
 
@@ -405,57 +340,12 @@ describe('DayPipelineRegistry', () => {
       const result = registry.processDay(createTestCampaign());
       expect(result.failure).toBeUndefined();
     });
-
-    it('should handle empty registry', () => {
-      const campaign = createTestCampaign({
-        currentDate: new Date('3025-06-15T00:00:00Z'),
-      });
-
-      const result = registry.processDay(campaign);
-
-      expect(result.events).toHaveLength(0);
-      expect(result.processorsRun).toHaveLength(0);
-      expect(result.campaign.currentDate.getUTCDate()).toBe(16);
-    });
-
-    it('should set report date to the processed date (before advancement)', () => {
-      const campaign = createTestCampaign({
-        currentDate: new Date('3025-06-15T00:00:00Z'),
-      });
-
-      const result = registry.processDay(campaign);
-
-      expect(result.date.getUTCDate()).toBe(15);
-    });
   });
 });
 
 // =============================================================================
 // Singleton Tests
 // =============================================================================
-
-describe('getDayPipeline / _resetDayPipeline', () => {
-  afterEach(() => {
-    _resetDayPipeline();
-  });
-
-  it('should return the same instance on multiple calls', () => {
-    const a = getDayPipeline();
-    const b = getDayPipeline();
-    expect(a).toBe(b);
-  });
-
-  it('should return a fresh instance after reset', () => {
-    const a = getDayPipeline();
-    a.register(createNoopProcessor('test', DayPhase.SETUP));
-
-    _resetDayPipeline();
-
-    const b = getDayPipeline();
-    expect(b).not.toBe(a);
-    expect(b.getProcessors()).toHaveLength(0);
-  });
-});
 
 // =============================================================================
 // Date Helper Tests
@@ -490,92 +380,5 @@ describe('date helpers', () => {
     it('should return false for other days', () => {
       expect(isFirstOfYear(new Date('3025-06-01T00:00:00Z'))).toBe(false);
     });
-  });
-});
-
-// =============================================================================
-// advanceDays Tests
-// =============================================================================
-
-describe('advanceDays', () => {
-  it('should return N DayReports for N days', () => {
-    const campaign = createTestCampaign();
-    const reports = advanceDays(campaign, 7, campaignDayStores);
-
-    expect(reports).toHaveLength(7);
-  });
-
-  it('should chain campaign state between days', () => {
-    const campaign = createTestCampaign({
-      currentDate: new Date('3025-06-15T00:00:00Z'),
-    });
-
-    const reports = advanceDays(campaign, 3, campaignDayStores);
-
-    expect(reports[0].campaign.currentDate.getUTCDate()).toBe(16);
-    expect(reports[1].campaign.currentDate.getUTCDate()).toBe(17);
-    expect(reports[2].campaign.currentDate.getUTCDate()).toBe(18);
-  });
-
-  it('should advance recovery time and clear injuries when fully healed', () => {
-    // Per PR4 of `wire-iperson-hard-cutover`: roster store is the canonical
-    // personnel source. Seed a wounded pilot with no injuries (so
-    // recoveryTime alone gates the return-to-active flip) and walk
-    // advanceDays until newRecoveryTime hits 0.
-    useCampaignRosterStore.setState({
-      campaignId: 'campaign-001',
-      units: [],
-      pilots: [
-        {
-          pilotId: 'p1',
-          pilotName: 'p1',
-          status: CampaignPilotStatus.Wounded,
-          wounds: 0,
-          recoveryTime: 3,
-          xp: 0,
-          campaignXpEarned: 0,
-          campaignKills: 0,
-          campaignMissions: 0,
-          primaryRole: CampaignPersonnelRole.PILOT,
-          rankIndex: 0,
-          hireDate: new Date('3024-01-01'),
-          injuries: [],
-        },
-      ],
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-    });
-
-    const campaign = createTestCampaign({});
-    // 5 days is enough to drain recoveryTime=3 to 0.
-    const reports = advanceDays(campaign, 5, campaignDayStores);
-
-    const finalEntry = useCampaignRosterStore
-      .getState()
-      .pilots.find((p) => p.pilotId === 'p1');
-    expect(finalEntry).toBeDefined();
-    expect(finalEntry!.recoveryTime).toBe(0);
-    expect(finalEntry!.injuries).toEqual([]);
-    expect(finalEntry!.status).toBe(CampaignPilotStatus.Active);
-    void reports;
-  });
-
-  it('should not stop on negative balance', () => {
-    const campaign = createTestCampaign({
-      finances: { transactions: [], balance: new Money(10) },
-    });
-
-    const reports = advanceDays(campaign, 5, campaignDayStores);
-
-    expect(reports).toHaveLength(5);
-    expect(reports[4].campaign.finances.balance.isNegative()).toBe(true);
-  });
-
-  it('should return empty array for 0 days', () => {
-    const campaign = createTestCampaign();
-    const reports = advanceDays(campaign, 0, campaignDayStores);
-
-    expect(reports).toHaveLength(0);
   });
 });

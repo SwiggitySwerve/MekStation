@@ -11,6 +11,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // Historical loss lists are the independent placement expectations for a fresh save.
 import saveLosses from './fixtures/mech-crew-save-losses.json';
+import { storedEquipment } from './helpers/customizerStock';
 import {
   expectPrintWindowClosesAfterPrint,
   installPrintHarness,
@@ -27,6 +28,8 @@ interface ICase {
   readonly label: string;
   readonly chassis: string;
   readonly model: string;
+  /** Cells of the armor and structure type; other cells stay read-only. */
+  readonly typeSlots?: readonly string[];
   /** Set in the Structure tab before the crew is assigned. */
   readonly tonnage?: number;
   readonly seats: readonly ISeat[];
@@ -38,6 +41,7 @@ const cases: readonly ICase[] = [
     label: 'tripod with a blank gunner seat',
     chassis: 'Triskelion',
     model: 'TRK-4V',
+    typeSlots: ['IS Endo-Composite', 'Clan Ferro-Fibrous'],
     seats: [
       { role: 'Pilot', pilot: { name: 'Kerr Vance', gunnery: 3, piloting: 4 } },
       { role: 'Gunner' },
@@ -48,6 +52,7 @@ const cases: readonly ICase[] = [
     label: 'tripod edited to 105 tons gains a Tech Officer seat',
     chassis: 'Triskelion',
     model: 'TRK-4V',
+    typeSlots: ['IS Endo-Composite', 'Clan Ferro-Fibrous'],
     tonnage: 105,
     seats: [
       { role: 'Pilot', pilot: { name: 'Mina Doyle', gunnery: 4, piloting: 4 } },
@@ -135,13 +140,38 @@ async function section(page: Page, name: string) {
 }
 
 async function expectSourcePlacements(page: Page, unit: ICase) {
-  const expected = saveLosses.units[unit.sourceId].entries;
+  const { entries } = saveLosses.units[unit.sourceId];
+  // Slots of the armor and structure type are items at their own cells.
+  const placed = unit.typeSlots ?? [];
+  const place = (cell: { location?: string; slot?: number }) =>
+    `${cell.location}:${cell.slot}`;
+  await expect
+    .poll(async () =>
+      (await storedEquipment(page))
+        .filter(({ equipmentId }) =>
+          /^(armor|internal-structure)-slot-/.test(equipmentId),
+        )
+        .map(({ location, slots }) => place({ location, slot: slots?.[0] }))
+        .sort(),
+    )
+    .toEqual(
+      entries
+        .filter(({ text }) => placed.includes(text))
+        .map(place)
+        .sort(),
+    );
+  const expected = entries.filter(({ text }) => !placed.includes(text));
   const note = page.getByRole('note', {
-    name: 'Source placements kept read-only',
+    name: 'Slots kept from the original file',
   });
+  if (expected.length === 0) {
+    await expect(note).toHaveCount(0);
+    return;
+  }
+  await note.getByText(/as in the original file$/).click();
   // The saved grid can enumerate limbs in a different order from the catalog.
   const labels = expected.map(
-    ({ text, location, slot }) => `${text} — ${location} [${slot}]`,
+    ({ text, location, slot }) => `${text} — ${location}, slot ${slot + 1}`,
   );
   await expect
     .poll(async () =>
@@ -232,7 +262,7 @@ test.describe('Tripod and QuadVee crew seats', () => {
             .selectOption('Standard');
           await expect(
             page.getByRole('note', {
-              name: 'Source placements kept read-only',
+              name: 'Slots kept from the original file',
             }),
           ).toHaveCount(0);
           // At 4 MP the heavier frame would need a 420 engine, which leaves it

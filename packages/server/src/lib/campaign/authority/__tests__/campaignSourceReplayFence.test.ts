@@ -5,34 +5,7 @@
  * The rule: "Borrowed-handle campaign writes SHALL use CAS
  * and a `sourceReplayFence` that rejects later generic whole-envelope
  * overwrites". That fence sits beside the existing
- * `baseVersion` CAS in `CampaignPersistenceService.ts`. Before this slice the
- * borrowed-handle write landed by 6.2a-3 was an unconditional
- * `UPDATE campaigns SET payload = ?, version = ? WHERE id = ?`: it carried no
- * CAS predicate, recorded no watermark, and left a later whole-envelope PUT
- * free to clobber a materialization it had never seen as long as it happened
- * to hold the right `baseVersion`.
- *
- * Predicted red before the product edit:
- *  - (a) the committed row carries no `sourceReplayFence` at all;
- *  - (b) `materializeCampaignSourceRow` does not exist, so a replay of the
- *        SAME journal prefix has nothing to make it a no-op;
- *  - (b2) the same, with the STALE row version a real replay driver would
- *        hold. This row is what makes the fence-before-CAS ordering
- *        falsifiable rather than merely asserted: it is the only row whose
- *        version predicate is true when the fence block is reached, so
- *        swapping those two blocks turns it - and only it - red;
- *  - (c) a replay standing BEHIND the row's watermark has nothing to refuse
- *        it, so it would re-apply and regress the row;
- *  - (d) the write has no CAS predicate, so a rival whole-envelope PUT that
- *        already won is silently overwritten rather than conflicted;
- *  - (f) a whole-envelope PUT carrying the correct `baseVersion` but no
- *        fence overwrites the materialized row and drops the mission.
- * (e) passes before and after: the P0a prepared-transaction baseline capture
- * is 6.2a-3's, and this file pins it against the new write so the fence and
- * the baseline cannot drift apart. Its assertion is the discriminating one --
- * the captured `sourceRowVersion` is the PRE-materialization version, which
- * is only true if the capture happened inside the same transaction, before
- * the row moved.
+ * `baseVersion` CAS in `CampaignPersistenceService.ts`.
  *
  * Real SQLite on a temp file with a cold reopen, because every property here
  * is durable: a fence that lives only in process memory fences nothing.
@@ -180,7 +153,7 @@ describe('source materialization is fenced against replay and overwrite', () => 
         name: 'Grey Death Legion',
         factionId: 'mercenary',
         currentDate: '3025-01-03',
-        finances: { balance: 1_000_000 },
+        finances: { balance: 1_000_000, transactions: [] },
         ...body,
       },
       savedAt: NOW,

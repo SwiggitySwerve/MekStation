@@ -26,9 +26,7 @@ export const ALL_PROSTHETIC_SLOTS = [
   'extraneousPair2',
 ] as const;
 
-// ============================================================================
 // Motive Type (infantry-specific, more granular than SquadMotionType)
-// ============================================================================
 
 /**
  * Infantry motive type per TW platoon rules.
@@ -46,9 +44,7 @@ export enum InfantryMotive {
   MECHANIZED_VTOL = 'MechanizedVTOL',
 }
 
-// ============================================================================
 // Movement Points by Motive
-// ============================================================================
 
 /** Ground and jump MP pair for a platoon */
 export interface IInfantryMP {
@@ -66,9 +62,7 @@ export interface IInfantryMP {
  */
 export type InfantryMovementMode = 'ground' | 'jump' | 'vertical';
 
-// ============================================================================
 // Platoon Composition
-// ============================================================================
 
 /**
  * Platoon composition: squad count × troopers per squad.
@@ -82,9 +76,7 @@ export interface IPlatoonComposition {
   readonly troopersPerSquad: number;
 }
 
-// ============================================================================
 // Armor Kit
-// ============================================================================
 
 /**
  * Armor kit applied to a platoon.
@@ -104,9 +96,7 @@ export enum InfantryArmorKitType {
   NONE = 'None',
 }
 
-// ============================================================================
 // Weapon Table Entry
-// ============================================================================
 
 /**
  * A single entry from the infantry weapon table.
@@ -149,9 +139,7 @@ export interface IInfantryWeaponEntry {
   readonly secondaryRatio: number;
 }
 
-// ============================================================================
 // Field Gun
-// ============================================================================
 
 /**
  * Spec-name field gun shape.
@@ -187,9 +175,7 @@ export interface IInfantryFieldGun extends IFieldGun {
   readonly ammoRounds: number;
 }
 
-// ============================================================================
 // Field Gun Catalog Entry
-// ============================================================================
 
 /**
  * An entry in the approved field-gun list.
@@ -203,42 +189,15 @@ export interface IFieldGunCatalogEntry {
   readonly tonnage: number;
   /** Minimum crew required */
   readonly crewRequired: number;
-  /** Standard ammo bin count */
+  /** Rounds in one full bin; 0 for a gun without ammunition */
   readonly defaultAmmoRounds: number;
+  /** MegaMek's internal name of that bin (`AmmoType.java`, 48fcb2f64) */
+  readonly ammoName?: string;
 }
 
-// ============================================================================
 // Spec-name infantry construction shape
-// ============================================================================
 
-/**
- * Spec-name construction shape for conventional infantry.
- *
- * Existing runtime state keeps backwards-compatible names such as
- * `infantryMotive`, `fieldGuns`, and `hasAntiMechTraining`. This interface
- * gives spec consumers the requested names without replacing those established
- * store fields.
- */
-export interface IInfantryUnit {
-  /** Construction motive type; maps to store `infantryMotive` */
-  readonly motiveType: InfantryMotive;
-  /** Platoon composition: squads x troopers per squad */
-  readonly platoonComposition: IPlatoonComposition;
-  /** Construction armor kit */
-  readonly armorKit: InfantryArmorKitType;
-  /** Primary weapon table ID or display name */
-  readonly primaryWeapon: string;
-  /** Optional secondary weapon table ID or display name */
-  readonly secondaryWeapon?: string;
-  /** Optional single field gun; store state keeps this as `fieldGuns[0]` */
-  readonly fieldGun?: IFieldGun;
-  /** Anti-mech training flag; maps to store `hasAntiMechTraining` */
-  readonly antiMechTraining: boolean;
-}
-
-// ============================================================================
 // Anti-Mech Training
-// ============================================================================
 
 /**
  * Motives that are eligible for anti-mech training.
@@ -253,25 +212,14 @@ export const ANTI_MECH_ELIGIBLE_MOTIVES = new Set<InfantryMotive>([
   InfantryMotive.MECHANIZED_VTOL,
 ]);
 
-// ============================================================================
 // Sneak-suit eligible motives
-// ============================================================================
 
 /** Only Foot platoons may use sneak armor suits */
 export const SNEAK_ELIGIBLE_MOTIVES = new Set<InfantryMotive>([
   InfantryMotive.FOOT,
 ]);
 
-/** Sneak armor kit variants */
-export const SNEAK_ARMOR_KITS = new Set<InfantryArmorKitType>([
-  InfantryArmorKitType.SNEAK_CAMO,
-  InfantryArmorKitType.SNEAK_IR,
-  InfantryArmorKitType.SNEAK_ECM,
-]);
-
-// ============================================================================
 // Platoon Defaults per Motive
-// ============================================================================
 
 /**
  * Default platoon composition per TechManual tables for each motive type.
@@ -291,12 +239,12 @@ export const PLATOON_DEFAULTS: Record<InfantryMotive, IPlatoonComposition> = {
  */
 export const MOTIVE_MP: Record<InfantryMotive, IInfantryMP> = {
   [InfantryMotive.FOOT]: { groundMP: 1, jumpMP: 0 },
-  [InfantryMotive.JUMP]: { groundMP: 3, jumpMP: 3 },
+  [InfantryMotive.JUMP]: { groundMP: 1, jumpMP: 3 },
   [InfantryMotive.MOTORIZED]: { groundMP: 3, jumpMP: 0 },
   [InfantryMotive.MECHANIZED_TRACKED]: { groundMP: 3, jumpMP: 0 },
   [InfantryMotive.MECHANIZED_WHEELED]: { groundMP: 4, jumpMP: 0 },
   [InfantryMotive.MECHANIZED_HOVER]: { groundMP: 5, jumpMP: 0 },
-  [InfantryMotive.MECHANIZED_VTOL]: { groundMP: 6, jumpMP: 0 },
+  [InfantryMotive.MECHANIZED_VTOL]: { groundMP: 1, jumpMP: 5 },
 };
 
 /**

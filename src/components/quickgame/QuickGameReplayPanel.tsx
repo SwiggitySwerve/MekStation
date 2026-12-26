@@ -10,21 +10,21 @@
  * already has the selected recording.
  */
 
-import React, { useMemo } from 'react';
+import React from 'react';
 
 import { ReplayFooter } from '@/components/audit/replay/GameReplayPage.footer';
+import { ReplayVisualization } from '@/components/audit/replay/GameReplayPage.visualization';
 import { useReplayCurrentLine } from '@/components/audit/replay/useReplayCurrentLine';
-import { useReplayDesignNames } from '@/components/audit/replay/useReplayDesignNames';
-import { DamagePlayheadContext } from '@/components/gameplay/DamageFloater';
-import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
+import {
+  useNamedReplayMap,
+  useReplayDesignNames,
+} from '@/components/audit/replay/useReplayDesignNames';
 import { Card } from '@/components/ui';
 import {
-  useHexMapStateFromEvents,
   useReplayMovementAnimations,
   useSharedReplayPlayer,
 } from '@/hooks/replay';
 import { IGameEvent } from '@/types/gameplay';
-import { selectReplayEventsUpToSequence } from '@/utils/gameplay/replayEventCursor';
 
 // =============================================================================
 // Types
@@ -70,16 +70,7 @@ export function QuickGameReplayPanel({
   // Pure projection — re-derives on every `currentSequence` tick. The
   // hook is memoized internally so the projection only re-walks the
   // event log when `currentSequence` actually changes.
-  const hexMapState = useHexMapStateFromEvents(
-    namedEvents,
-    replay.currentSequence,
-  );
-  // Effects share the token projection's cursor. Passing the complete log
-  // mounts every future attack at once, even while replay is stopped at 0.
-  const visibleEvents = useMemo(
-    () => selectReplayEventsUpToSequence(namedEvents, replay.currentSequence),
-    [namedEvents, replay.currentSequence],
-  );
+  const hexMapState = useNamedReplayMap(namedEvents, replay.currentSequence);
 
   // Per `add-replay-step-and-effect-animations` (tactical-map-interface
   // delta — "Replay Movement Step Animation Playback"): drive the
@@ -108,29 +99,17 @@ export function QuickGameReplayPanel({
 
   return (
     <div className="flex flex-col" data-testid="quickgame-replay-panel">
-      {/* Hex-map area — fills available vertical space; falls back to a
-          minimum height so it stays visible inside the tabpanel even if
-          the panel sits in a flow-layout parent. */}
-      <div className="bg-surface-base/30 flex min-h-[480px] flex-1 items-center justify-center overflow-hidden">
+      {/* The map fills this box, so the box needs a height of its own. */}
+      <div className="bg-surface-base/30 flex h-[60dvh] min-h-80 items-center justify-center overflow-hidden">
         {hexMapState.tokens.length > 0 ? (
-          <DamagePlayheadContext.Provider
-            value={visibleEvents.at(-1)?.id ?? ''}
-          >
-            <HexMapDisplay
-              // Per `add-replay-step-and-effect-animations` D6: scope the
-              // animation queue's `mapId` to this surface so a co-mounted
-              // live-play queue can never block on (or be blocked by)
-              // replay animations. `<HexMapDisplay>` already mounts
-              // `<AttackEffectsLayer>` internally with this `mapId`, so
-              // weapon impact visuals fire in replay alongside movement.
-              mapId="quickgame-replay"
-              radius={hexMapState.mapRadius > 0 ? hexMapState.mapRadius : 9}
-              tokens={hexMapState.tokens}
-              hexTerrain={hexMapState.hexTerrain}
-              selectedHex={null}
-              events={visibleEvents}
-            />
-          </DamagePlayheadContext.Provider>
+          <ReplayVisualization
+            // Its own animation queue: a live battle on the same page must
+            // never wait for the replay.
+            mapId="quickgame-replay"
+            hexMapState={hexMapState}
+            replay={replay}
+            events={namedEvents}
+          />
         ) : (
           <div className="p-6 text-center">
             <p className="text-text-theme-secondary">
@@ -152,5 +131,3 @@ export function QuickGameReplayPanel({
     </div>
   );
 }
-
-export default QuickGameReplayPanel;

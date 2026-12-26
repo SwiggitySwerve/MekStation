@@ -5,6 +5,7 @@ import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignStartField } from '@/components/campaign/CampaignStartField';
 import { Input, Textarea } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { ALL_PRESETS, CampaignPreset } from '@/types/campaign/CampaignPreset';
 import {
   CAMPAIGN_TYPE_DESCRIPTIONS,
@@ -18,6 +19,8 @@ import type {
   PresetStepProps,
   ReviewStepProps,
 } from './CreateCampaignPage.types';
+
+import { HomeFactionField } from './HomeFactionField';
 
 const TYPE_ICONS: Record<CampaignType, AppIconName> = {
   [CampaignType.MERCENARY]: 'money',
@@ -116,6 +119,9 @@ function ChoiceStep({
 export function CampaignTypeStep({
   campaignType,
   onSelectType,
+  startDate,
+  homeFaction,
+  onHomeFactionChange,
 }: CampaignTypeStepProps): React.ReactElement {
   return (
     <ChoiceStep
@@ -134,6 +140,12 @@ export function CampaignTypeStep({
           />
         ))}
       </div>
+      <HomeFactionField
+        campaignType={campaignType}
+        startDate={startDate}
+        homeFaction={homeFaction}
+        onHomeFactionChange={onHomeFactionChange}
+      />
     </ChoiceStep>
   );
 }
@@ -172,6 +184,7 @@ export function ReviewStep({
   name,
   description,
   campaignType,
+  homeFaction,
   selectedPresetName,
   selectedPresetDescription,
   unitCount,
@@ -189,7 +202,8 @@ export function ReviewStep({
             label: 'Campaign Type',
             value: CAMPAIGN_TYPE_DISPLAY[campaignType],
           },
-          { label: 'Start Date', value: startDate },
+          ...(homeFaction ? [{ label: 'Faction', value: homeFaction }] : []),
+          { label: 'Start Date', value: formatCampaignDate(startDate) },
           { label: 'Preset', value: selectedPresetName ?? 'Custom' },
           {
             label: 'Roster',

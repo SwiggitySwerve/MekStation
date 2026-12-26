@@ -10,6 +10,7 @@ import {
 import { InitiativeDecision } from '@/components/gameplay/turnSequence/TurnReadout';
 import { Button, disabledButtonClasses } from '@/components/ui/Button';
 import {
+  hasPhysicalOrders,
   legalPhysicalOptions,
   physicalOptionsByTarget,
 } from '@/lib/battle-session/planning/physicalAttackOptions';
@@ -27,6 +28,7 @@ import {
   type GameSide,
   type IUnitToken,
 } from '@/types/gameplay';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { hasEjectionSystem } from '@/utils/gameplay/ejection';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
 import { isEarlyPhysical } from '@/utils/gameplay/physicalTiming';
@@ -140,16 +142,19 @@ export function NetworkedTurnOrders({
       )}
       {!passReason && earlyMelee}
       <UnitSystemOrders context={context} id={id} />
-      <Button
-        type="button"
-        size="sm"
-        aria-label="Pass activation"
-        aria-describedby={describedBy}
-        disabled={!enabled}
-        onClick={() => onSendIntent(passActivationIntent(authorPeerId, id))}
-      >
-        <PhoneLabel short="Pass" full="Pass activation" />
-      </Button>
+      {/* The flight orders carry their own pass, "Fly Straight On". */}
+      {!(state.phase === GamePhase.Movement && isInFlight(actor)) && (
+        <Button
+          type="button"
+          size="sm"
+          aria-label="Pass Activation"
+          aria-describedby={describedBy}
+          disabled={!enabled}
+          onClick={() => onSendIntent(passActivationIntent(authorPeerId, id))}
+        >
+          <PhoneLabel short="Pass" full="Pass Activation" />
+        </Button>
+      )}
       {!immersive && <EjectOrder context={context} id={id} />}
     </>
   );
@@ -228,7 +233,7 @@ function AttackOrder({
   const state = session.currentState;
   const melee = state.phase === GamePhase.PhysicalAttack;
   const visible = visibleUnitIds(tokens);
-  const options = melee
+  const options = hasPhysicalOrders(state.phase, state.units[id])
     ? physicalOptionsByTarget(
         session,
         new Map(
@@ -290,49 +295,46 @@ function AttackOrder({
         </OrderSelect>
       </span>
       {targetId &&
-        (melee ? (
-          legalPhysicalOptions(options[targetId]).map(
-            ({ attackType, limb }) => (
-              <Button
-                key={attackType + '-' + limb}
-                type="button"
-                aria-describedby={describedBy}
-                disabled={!enabled}
-                onClick={() =>
-                  onSendIntent(
-                    declarePhysicalIntent(authorPeerId, {
-                      attackerId: id,
-                      targetId,
-                      attackType,
-                      limb,
-                    }),
-                  )
-                }
-              >
-                {attackTypeLabel(attackType, limb)}
-              </Button>
-            ),
-          )
-        ) : (
+        legalPhysicalOptions(options[targetId]).map(({ attackType, limb }) => (
           <Button
+            key={attackType + '-' + limb}
             type="button"
             aria-describedby={describedBy}
-            data-testid="declare-attack-button"
-            aria-label={immersive ? 'Declare all available shots' : undefined}
             disabled={!enabled}
             onClick={() =>
               onSendIntent(
-                declareAttackIntent(authorPeerId, {
+                declarePhysicalIntent(authorPeerId, {
                   attackerId: id,
                   targetId,
-                  weaponIds: [ALL_AVAILABLE_WEAPONS],
+                  attackType,
+                  limb,
                 }),
               )
             }
           >
-            {immersive ? 'Declare all shots' : 'Declare all available shots'}
+            {attackTypeLabel(attackType, limb)}
           </Button>
         ))}
+      {targetId && !melee && (
+        <Button
+          type="button"
+          aria-describedby={describedBy}
+          data-testid="declare-attack-button"
+          aria-label={immersive ? 'Declare all available shots' : undefined}
+          disabled={!enabled}
+          onClick={() =>
+            onSendIntent(
+              declareAttackIntent(authorPeerId, {
+                attackerId: id,
+                targetId,
+                weaponIds: [ALL_AVAILABLE_WEAPONS],
+              }),
+            )
+          }
+        >
+          {immersive ? 'Declare all shots' : 'Declare all available shots'}
+        </Button>
+      )}
       {/* Immersive phase text already says when declared shots resolve. */}
       {targetId && !melee && !immersive && (
         <span className={hint}>{SHOTS_LOCK_GUIDANCE}</span>

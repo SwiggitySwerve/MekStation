@@ -12,9 +12,7 @@
 
 import { Money } from './Money';
 
-// =============================================================================
 // PaymentTerms Interface
-// =============================================================================
 
 /**
  * Financial terms for a mercenary contract.
@@ -56,10 +54,6 @@ export interface IPaymentTerms {
   /** Ongoing support payment (supplies, maintenance) */
   readonly supportPayment: Money;
 }
-
-// =============================================================================
-// Helper Functions
-// =============================================================================
 
 /**
  * Outcome type for payout calculation.
@@ -110,114 +104,7 @@ export function calculateTotalPayout(
     .add(terms.supportPayment);
 }
 
-/**
- * Calculates the estimated salvage value based on a total salvage amount.
- *
- * @param terms - The payment terms containing salvage percentage
- * @param totalSalvageValue - The total value of all salvage recovered
- * @returns The unit's share of salvage as Money
- *
- * @example
- * const share = calculateSalvageShare(terms, new Money(1000000));
- * // With 50% salvage rights: 500,000 C-bills
- */
-export function calculateSalvageShare(
-  terms: IPaymentTerms,
-  totalSalvageValue: Money,
-): Money {
-  return totalSalvageValue.multiply(terms.salvagePercent / 100);
-}
-
-/**
- * Calculates the maximum possible payout (success + max salvage estimate).
- *
- * @param terms - The payment terms
- * @returns Maximum payout assuming success outcome (excludes salvage)
- *
- * @example
- * const max = calculateMaxPayout(terms);
- */
-export function calculateMaxPayout(terms: IPaymentTerms): Money {
-  return calculateTotalPayout(terms, 'success');
-}
-
-/**
- * Calculates the minimum guaranteed payout (failure outcome).
- *
- * @param terms - The payment terms
- * @returns Minimum payout assuming failure outcome
- *
- * @example
- * const min = calculateMinPayout(terms);
- */
-export function calculateMinPayout(terms: IPaymentTerms): Money {
-  return calculateTotalPayout(terms, 'failure');
-}
-
-/**
- * Checks if the payment terms include any salvage rights.
- *
- * @param terms - The payment terms to check
- * @returns true if salvagePercent > 0
- */
-export function hasSalvageRights(terms: IPaymentTerms): boolean {
-  return terms.salvagePercent > 0;
-}
-
-/**
- * Checks if the payment terms include transport coverage.
- *
- * @param terms - The payment terms to check
- * @returns true if transportPayment is positive
- */
-export function hasTransportCoverage(terms: IPaymentTerms): boolean {
-  return terms.transportPayment.isPositive();
-}
-
-/**
- * Checks if the payment terms include support coverage.
- *
- * @param terms - The payment terms to check
- * @returns true if supportPayment is positive
- */
-export function hasSupportCoverage(terms: IPaymentTerms): boolean {
-  return terms.supportPayment.isPositive();
-}
-
-// =============================================================================
-// Type Guards
-// =============================================================================
-
-/**
- * Type guard to check if a value is an IPaymentTerms.
- *
- * @param value - The value to check
- * @returns true if the value is an IPaymentTerms
- *
- * @example
- * if (isPaymentTerms(obj)) {
- *   logger.debug(obj.basePayment.format());
- * }
- */
-export function isPaymentTerms(value: unknown): value is IPaymentTerms {
-  if (typeof value !== 'object' || value === null) return false;
-  const terms = value as IPaymentTerms;
-  return (
-    terms.basePayment instanceof Money &&
-    terms.successPayment instanceof Money &&
-    terms.partialPayment instanceof Money &&
-    terms.failurePayment instanceof Money &&
-    typeof terms.salvagePercent === 'number' &&
-    terms.salvagePercent >= 0 &&
-    terms.salvagePercent <= 100 &&
-    terms.transportPayment instanceof Money &&
-    terms.supportPayment instanceof Money
-  );
-}
-
-// =============================================================================
 // Factory Functions
-// =============================================================================
 
 /**
  * Creates default payment terms with zero values.

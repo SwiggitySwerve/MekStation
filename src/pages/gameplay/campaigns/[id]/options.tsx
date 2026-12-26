@@ -6,10 +6,11 @@ import type { CampaignOptionValue } from '@/types/campaign/options/workingOption
 
 import { CampaignOptionsPanel } from '@/components/campaign/command/CampaignOptionsPanel';
 import { CampaignPresetFileControls } from '@/components/campaign/command/CampaignPresetFileControls';
+import { HomeFactionPanel } from '@/components/campaign/command/HomeFactionPanel';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
-  renderCampaignCommandFeedback,
+  CampaignCommandBody,
   renderPendingCampaignPage,
   useCampaignLoadStatus,
   useCampaignPageShell,
@@ -18,6 +19,7 @@ import {
   changeCampaignOption,
   optionChangeRefusal,
   resetCampaignOptions,
+  setHomeFaction,
 } from '@/stores/campaign/campaignOptionActions';
 import { changePriceCell } from '@/stores/campaign/priceGroupActions';
 
@@ -41,14 +43,6 @@ export default function CampaignOptionsPage(): React.ReactElement {
     );
   const handleChange = (fieldId: string, value: CampaignOptionValue): void =>
     report(changeCampaignOption(fieldId, value));
-  const feedback = renderCampaignCommandFeedback({
-    actionError,
-    campaignId: campaign.id,
-    loadStatus,
-    onClearActionError: () => setActionError(null),
-  });
-  // A refused change is told above the options; a failed load replaces them.
-  const loaded = !feedback || actionError !== null;
 
   return (
     <CampaignPageFrameFromShell
@@ -56,14 +50,23 @@ export default function CampaignOptionsPage(): React.ReactElement {
       frame={{
         title: 'Campaign Options',
         subtitle:
-          'What the game charges, awards and checks. Changes are saved at once.',
+          'What the game charges, awards and checks. Changes are saved automatically.',
         currentPage: 'options',
       }}
     >
-      {feedback}
-      {loaded && (
+      <CampaignCommandBody
+        actionError={actionError}
+        campaignId={campaign.id}
+        loadStatus={loadStatus}
+        onClearActionError={() => setActionError(null)}
+      >
+        <HomeFactionPanel
+          campaign={campaign}
+          locked={optionChangeRefusal(campaign) !== undefined}
+          onSet={(faction) => void setHomeFaction(faction).then(report)}
+        />
         <CampaignOptionsPanel
-          options={campaign.options}
+          campaign={campaign}
           lockedReason={optionChangeRefusal(campaign)}
           onChange={handleChange}
           onChangeCell={(group, tech, cell) =>
@@ -71,13 +74,11 @@ export default function CampaignOptionsPage(): React.ReactElement {
           }
           onReset={(ids) => report(resetCampaignOptions(ids))}
         />
-      )}
-      {loaded && (
-        // The presets box has its own narrower limit; here it is as wide as the options.
+        {/* The presets box has its own narrower limit; here it is as wide as the options. */}
         <div className="[&>*]:!max-w-none">
           <CampaignPresetFileControls />
         </div>
-      )}
+      </CampaignCommandBody>
     </CampaignPageFrameFromShell>
   );
 }

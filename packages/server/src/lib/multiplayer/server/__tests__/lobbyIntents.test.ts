@@ -171,6 +171,47 @@ describe('ServerMatchHost lobby intents', () => {
     },
   );
 
+  it.each([
+    ['2v2', 'alpha-2', true],
+    ['2v2', 'alpha-2', false],
+    ['ffa-3', 'charlie-1', true],
+    ['ffa-3', 'charlie-1', false],
+    ['ffa-4', 'delta-1', true],
+  ] as const)(
+    'keeps a player of a %s on one side when %s moves, only while information is hidden (%s)',
+    async (layout, slotId, fogOfWar) => {
+      const { host, store, matchId } = await makeLobbyHost();
+      const { config } = await store.getMatchMeta(matchId);
+      const occupant = { playerId: 'pid_host', displayName: 'Host' };
+      await store.updateMatchMeta(matchId, {
+        layout,
+        config: { ...config, fogOfWar },
+        seats: defaultSeats(layout).map((seat) =>
+          seat.slotId === 'alpha-1' || seat.slotId === slotId
+            ? { ...seat, occupant }
+            : seat,
+        ),
+      });
+      const move = {
+        kind: 'ReassignSeat',
+        slotId,
+        toSide: 'Bravo',
+        toSeat: 1,
+      } as const;
+      const [frame] = await host.handleIntent(
+        intent(matchId, 'pid_host', move),
+      );
+      expect(frame).toMatchObject(
+        fogOfWar
+          ? {
+              kind: 'Error',
+              reason: 'With hidden information each player holds one side.',
+            }
+          : { kind: 'LobbyUpdated' },
+      );
+    },
+  );
+
   it('rejects ForfeitMatch on completed metadata without engine events', async () => {
     const { host, store, matchId } = await makeLobbyHost();
     await store.updateMatchMeta(matchId, { status: 'completed' });
@@ -465,27 +506,35 @@ describe('ServerMatchHost lobby intents', () => {
     });
   });
 
-  it('rejects host-only SetAiSlot from a non-host player', async () => {
-    const { host, matchId } = await makeLobbyHost();
-    const broadcasts = await host.handleIntent(
-      intent(matchId, 'pid_join', {
-        kind: 'SetAiSlot',
-        slotId: 'alpha-2',
-      }),
-    );
-    expect(broadcasts.length).toBe(1);
-    expect(broadcasts[0].kind).toBe('Error');
-    if (broadcasts[0].kind === 'Error') {
-      expect(broadcasts[0].code).toBe('AUTH_REJECTED');
-    }
-  });
-
   it("LaunchMatch rejects when seats aren't ready", async () => {
     const { host, matchId } = await makeLobbyHost();
     const broadcasts = await host.handleIntent(
       intent(matchId, 'pid_host', { kind: 'LaunchMatch' }),
     );
     expect(broadcasts.some((b) => b.kind === 'Error')).toBe(true);
+  });
+
+  it('keeps a host who left their seat in the match they launch', async () => {
+    const { host, store, matchId } = await makeLobbyHost();
+    await makeLaunchable(host, store, matchId);
+    const order = (payload: IIntent['intent']) =>
+      host.handleIntent(intent(matchId, 'pid_host', payload));
+    await order({ kind: 'LeaveSeat', slotId: 'alpha-1' });
+    await order({ kind: 'SetAiSlot', slotId: 'alpha-1' });
+
+    const seats = lastLobbyUpdate(await order({ kind: 'LaunchMatch' }));
+
+    expect(seats.filter(({ kind }) => kind === 'spectator')).toEqual([
+      expect.objectContaining({
+        occupant: expect.objectContaining({ playerId: 'pid_host' }),
+      }),
+    ]);
+    const meta = await store.getMatchMeta(matchId);
+    expect(meta.status).toBe('active');
+    expect(meta.sideAssignments.map(({ playerId }) => playerId)).toEqual([
+      'bravo-1',
+      'bravo-2',
+    ]);
   });
 
   it('LaunchMatch flips status to active when canLaunch is satisfied', async () => {

@@ -71,6 +71,10 @@ function addRuntimeImport(root: string, source: string): void {
 // Hydration prebuilds these entries (packages/server/src/lib/server/serverRuntimeBundles.js).
 function writeServerRuntimeEntries(root: string): void {
   writeFile(
+    path.join(root, 'packages/server/src/lib/server/soloStart.ts'),
+    'export const startWithoutMatchServer = (): boolean => true;',
+  );
+  writeFile(
     path.join(root, 'packages/server/src/lib/api/sameHostGuard.ts'),
     "export const SAME_HOST_REFUSAL_ERROR = 'fixture';",
   );
@@ -106,6 +110,15 @@ function prepareStandaloneFixture(root: string): void {
       "const socketPath = '/api/multiplayer/socket';",
     ].join('\n'),
   );
+  // The files server.js requires; hydration copies them as they are.
+  for (const name of [
+    'devClientMiddlewareManifest',
+    'reservedPorts',
+    'serverRuntimeBundles',
+    'socketCredential',
+  ])
+    writeFile(path.join(root, `packages/server/src/lib/server/${name}.js`));
+  writeFile(path.join(root, 'packages/server/src/lib/server/server.env'));
   writeFile(path.join(root, 'tsconfig.json'), '{}');
   writeFile(path.join(root, 'public/data/units/battlemechs/index.json'), '[]');
   writeFile(path.join(root, 'src/index.ts'), 'export {};');
@@ -384,7 +397,7 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     });
   });
 
-  it('hard-links public and src into the image and copies everything else', () => {
+  it('hard-links public into the image and copies everything else', () => {
     const tmpRoot = makeTempRoot();
     prepareStandaloneFixture(tmpRoot);
 
@@ -402,7 +415,6 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
       return source.ino === image.ino && source.dev === image.dev;
     };
     expect(sameFile('public/data/units/battlemechs/index.json')).toBe(true);
-    expect(sameFile('src/index.ts')).toBe(true);
     expect(sameFile('node_modules/ws/index.js')).toBe(false);
     const staticSource = fs.statSync(
       path.join(tmpRoot, '.next/static/chunks/app.js'),
@@ -425,9 +437,6 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
         'utf8',
       ),
     ).toBe('[]');
-    expect(fs.readFileSync(path.join(tmpRoot, 'src/index.ts'), 'utf8')).toBe(
-      'export {};',
-    );
   });
 
   it('prebuilds the TypeScript server.js loads into the image', () => {
@@ -439,6 +448,7 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     expect(result.status).toBe(0);
     const bundles = [
       path.join('.next', 'standalone', 'server-runtime', 'same-host-guard.cjs'),
+      path.join('.next', 'standalone', 'server-runtime', 'solo-start.cjs'),
       path.join(
         '.next',
         'standalone',
@@ -460,36 +470,46 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
       NODE,
       [
         '-e',
-        'const [g, r] = process.argv.slice(1).map((f) => require(f)); console.log(g.SAME_HOST_REFUSAL_ERROR, r.bootstrapMultiplayerServer());',
+        'const [g, , r] = process.argv.slice(1).map((f) => require(f)); console.log(g.SAME_HOST_REFUSAL_ERROR, r.bootstrapMultiplayerServer());',
         ...bundles.map((bundle) => path.join(root, bundle)),
       ],
       { cwd: path.join(root, '.next/standalone'), encoding: 'utf8' },
     );
     expect(probe.stderr).toBe('');
     expect(probe.stdout.trim()).toBe('fixture fixture');
-    // Generated into the image, not hard-linked from the checkout like src/.
+    // Generated into the image, not hard-linked from the checkout like public/.
     for (const bundle of bundles) {
       expect(fs.statSync(path.join(root, bundle)).nlink).toBe(1);
     }
   });
 
-  it('maps every prebuilt bundle source to its copy inside the image', () => {
+  it('names every prebuilt bundle source by its place in the image, not in the checkout', () => {
     // An installed desktop app has no checkout: stack traces must name the
-    // image's own source folders, not the directory hydration ran in.
+    // folders of the source tree, not the directory hydration ran in.
     const root = makeTempRoot();
     prepareStandaloneFixture(root);
 
     expect(runHydrator(root).status).toBe(0);
 
     const imageDir = fs.realpathSync(path.join(root, '.next/standalone'));
-    for (const output of ['same-host-guard.cjs', 'multiplayer-runtime.cjs']) {
+    for (const output of [
+      'same-host-guard.cjs',
+      'solo-start.cjs',
+      'multiplayer-runtime.cjs',
+    ]) {
       const bundle = path.join(imageDir, 'server-runtime', output);
-      const inlineMap = fs
+      const url = fs
         .readFileSync(bundle, 'utf8')
-        .match(/sourceMappingURL=data:application\/json;base64,(\S+)\s*$/);
-      expect(inlineMap).not.toBeNull();
+        .match(/sourceMappingURL=(\S+)\s*$/)?.[1];
+      // Inline, the match server's map stays in memory while the server runs.
+      if (output === 'multiplayer-runtime.cjs') {
+        expect(url).toBe('multiplayer-runtime.cjs.map');
+      }
+      const inlineMap = url?.match(/^data:application\/json;base64,(.+)$/)?.[1];
       const { sources } = JSON.parse(
-        Buffer.from(inlineMap?.[1] ?? '', 'base64').toString('utf8'),
+        inlineMap
+          ? Buffer.from(inlineMap, 'base64').toString('utf8')
+          : fs.readFileSync(path.join(path.dirname(bundle), url ?? ''), 'utf8'),
       ) as { sources: string[] };
       expect(sources.length).toBeGreaterThan(0);
       for (const source of sources) {
@@ -497,15 +517,17 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
         expect(path.relative(imageDir, resolved)).toMatch(
           /^(packages[\\/]\w+[\\/])?src[\\/]/,
         );
-        expect(fs.existsSync(resolved)).toBe(true);
+        expect(
+          fs.existsSync(path.join(root, path.relative(imageDir, resolved))),
+        ).toBe(true);
       }
     }
   });
 
   it('leaves no prebuilt bundle behind when a re-hydration fails partway', () => {
-    // A re-hydration that fails after it replaced server.js and src/ must not
-    // leave the previous bundles beside them: server.js would load the old
-    // code with no warning. Without bundles it warns and compiles src/.
+    // A re-hydration that fails after it replaced server.js must not leave the
+    // previous bundles beside it: server.js would load the old code with no
+    // warning. Without bundles it refuses to start.
     const root = makeTempRoot();
     prepareStandaloneFixture(root);
     expect(runHydrator(root).status).toBe(0);
@@ -515,7 +537,7 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
       path.join(root, 'packages/server/src/lib/server/customServerRuntime.ts'),
       "export const bootstrapMultiplayerServer = (): string => 'second';",
     );
-    // Copying the Next static assets, after src/, now fails.
+    // Copying the Next static assets now fails.
     fs.rmSync(path.join(root, '.next/static/chunks'), { recursive: true });
 
     const result = runHydrator(root);
@@ -524,15 +546,6 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     expect(JSON.parse(result.stderr).error).toBe(
       `Missing standalone Next static chunks: ${path.join('.next', 'standalone', '.next', 'static', 'chunks')}`,
     );
-    expect(
-      fs.readFileSync(
-        path.join(
-          root,
-          '.next/standalone/packages/server/src/lib/server/customServerRuntime.ts',
-        ),
-        'utf8',
-      ),
-    ).toContain("'second'");
     expect(fs.existsSync(bundleDir)).toBe(false);
   });
 
@@ -614,68 +627,44 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     ).toBe(true);
   });
 
-  it('copies every file src imports from outside src, transitively, into the standalone tree', () => {
-    // The multiplayer runtime's src has its copy inside .next/standalone, so
-    // a src import into scripts/ must exist there too. #2655's catalogLoader
-    // import of scripts/equipment-catalog/capital-bv.json was missing and every
-    // socket failed with runtime-unavailable (2026-11-04 nightly, 58 E2E failures).
-    const tmpRoot = makeTempRoot();
-    prepareStandaloneFixture(tmpRoot);
-    writeFile(
-      path.join(tmpRoot, 'src/utils/loader.ts'),
-      [
-        "import facts from '../../scripts/equipment-catalog/capital-bv.json';",
-        "import { helper } from '../../scripts/helpers/setup';",
-        "import catalog from '../../public/data/units/battlemechs/index.json';",
-        "import { z } from 'zod';",
-        'export { facts, helper, catalog, z };',
-      ].join('\n'),
-    );
-    writeFile(
-      path.join(tmpRoot, 'src/utils/__tests__/loader.test.ts'),
-      "import fixture from '../../../scripts/test-only/fixture.json';",
-    );
-    writeFile(
-      path.join(tmpRoot, 'scripts/equipment-catalog/capital-bv.json'),
-      '{"rows":[1]}',
-    );
-    writeFile(
-      path.join(tmpRoot, 'scripts/helpers/setup.ts'),
-      "export { default as helper } from './nested.json';",
-    );
-    writeFile(path.join(tmpRoot, 'scripts/helpers/nested.json'), '{"n":2}');
-    writeFile(path.join(tmpRoot, 'scripts/test-only/fixture.json'), '{}');
+  it('ships no source but what server.js requires, also when it runs again', () => {
+    const root = makeTempRoot();
+    prepareStandaloneFixture(root);
+    const standalone = path.join(root, '.next/standalone');
+    // Next traces both: nothing in an image loads TypeScript, but a data file
+    // is there because some code reads it, so it stays for the package check.
+    writeFile(path.join(standalone, 'src/pages/traced.tsx'), 'export {};');
+    writeFile(path.join(standalone, 'src/data/read-at-run-time.json'), '{}');
+    const sources = () =>
+      ['src', 'packages']
+        .flatMap((name) =>
+          fs
+            .readdirSync(path.join(standalone, name), {
+              recursive: true,
+              withFileTypes: true,
+            })
+            .filter((entry) => entry.isFile())
+            .map((entry) =>
+              path
+                .relative(standalone, path.join(entry.parentPath, entry.name))
+                .replaceAll(path.sep, '/'),
+            ),
+        )
+        .sort();
+    const expected = [
+      'packages/server/src/lib/server/devClientMiddlewareManifest.js',
+      'packages/server/src/lib/server/multiplayerHttpServer.js',
+      'packages/server/src/lib/server/reservedPorts.js',
+      'packages/server/src/lib/server/server.env',
+      'packages/server/src/lib/server/serverRuntimeBundles.js',
+      'packages/server/src/lib/server/socketCredential.js',
+      'src/data/read-at-run-time.json',
+    ];
 
-    const result = runHydrator(tmpRoot);
-
-    expect(result.status).toBe(0);
-    const standalone = path.join(tmpRoot, '.next/standalone');
-    for (const file of [
-      'scripts/equipment-catalog/capital-bv.json',
-      'scripts/helpers/setup.ts',
-      'scripts/helpers/nested.json',
-    ])
-      expect(fs.readFileSync(path.join(standalone, file), 'utf8')).toBe(
-        fs.readFileSync(path.join(tmpRoot, file), 'utf8'),
-      );
-    // Test imports are not runtime closure.
-    expect(
-      fs.existsSync(path.join(standalone, 'scripts/test-only/fixture.json')),
-    ).toBe(false);
-  });
-
-  it('fails before writing when a src import outside src does not exist', () => {
-    const tmpRoot = makeTempRoot();
-    prepareStandaloneFixture(tmpRoot);
-    writeFile(
-      path.join(tmpRoot, 'src/utils/loader.ts'),
-      "import facts from '../../scripts/missing.json';\nexport { facts };",
-    );
-
-    const result = runHydrator(tmpRoot);
-
-    expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain('scripts/missing.json');
+    expect(runHydrator(root).status).toBe(0);
+    expect(sources()).toEqual(expected);
+    expect(runHydrator(root).status).toBe(0);
+    expect(sources()).toEqual(expected);
   });
 
   it('rejects a require entry that falls back to the ancestor checkout', () => {
@@ -694,19 +683,6 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     expect(result.stderr).toContain(
       'Runtime package next resolved outside standalone output',
     );
-  });
-
-  it('does not ask electron-builder to package duplicated static assets', () => {
-    const builderConfig = fs.readFileSync(
-      path.join(repoRoot, 'electron-builder.yml'),
-      'utf8',
-    );
-
-    // Both file sets read the hydrated build output itself, not a copy of it.
-    expect(builderConfig).toContain("from: '../.next/standalone'");
-    expect(builderConfig).toContain("from: '../.next/standalone/node_modules'");
-    expect(builderConfig).not.toContain("from: '../.next/static'");
-    expect(builderConfig).not.toContain("to: 'next-standalone/.next/static'");
   });
 
   it('repairs an ESM-only trace and preserves nested package versions in an isolated image', () => {
@@ -969,7 +945,6 @@ describe('standalone deployment contents', () => {
       ),
     ).toBe('development documentation');
     expect(fs.existsSync(path.join(root, trace))).toBe(true);
-    expect(fs.existsSync(path.join(image, 'src/index.ts'))).toBe(true);
     expect(
       fs.existsSync(
         path.join(

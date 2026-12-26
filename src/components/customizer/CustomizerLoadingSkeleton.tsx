@@ -19,7 +19,6 @@ export function CustomizerLoadingSkeleton({
   className = '',
   family,
   tabs,
-  diagram,
   readOnly = false,
 }: {
   /** Announced to assistive technology, e.g. "Loading customizer". */
@@ -27,7 +26,6 @@ export function CustomizerLoadingSkeleton({
   className?: string;
   family?: string;
   tabs?: readonly { id: string; label: string }[];
-  diagram?: React.ReactNode;
   readOnly?: boolean;
 }): React.ReactElement {
   return (
@@ -70,45 +68,30 @@ export function CustomizerLoadingSkeleton({
           </>
         )}
       </div>
-      <div
-        className={`grid grid-cols-1 gap-4 ${diagram ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]' : 'lg:grid-cols-2'}`}
-      >
-        <div className={diagram ? 'grid min-w-0 gap-4' : 'contents'}>
-          {readOnly ? (
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {readOnly ? (
+          <SkeletonFormSection title="">
+            <SkeletonText />
+            <SkeletonText />
+            <SkeletonText />
+          </SkeletonFormSection>
+        ) : (
+          <>
             <SkeletonFormSection title="">
-              <SkeletonText />
-              <SkeletonText />
-              <SkeletonText />
+              <div className="space-y-3">
+                <SkeletonInput />
+                <SkeletonInput />
+                <SkeletonSelect />
+              </div>
             </SkeletonFormSection>
-          ) : (
-            <>
-              <SkeletonFormSection title="">
-                <div className="space-y-3">
-                  <SkeletonInput />
-                  <SkeletonInput />
-                  <SkeletonSelect />
-                </div>
-              </SkeletonFormSection>
-              <SkeletonFormSection title="">
-                <div className="space-y-3">
-                  <SkeletonSelect />
-                  <SkeletonInput />
-                  <SkeletonInput />
-                </div>
-              </SkeletonFormSection>
-            </>
-          )}
-        </div>
-        {diagram && (
-          <fieldset
-            disabled
-            inert
-            aria-hidden="true"
-            data-testid="loading-location-diagram"
-            className="pointer-events-none order-first min-w-0 lg:order-last"
-          >
-            {diagram}
-          </fieldset>
+            <SkeletonFormSection title="">
+              <div className="space-y-3">
+                <SkeletonSelect />
+                <SkeletonInput />
+                <SkeletonInput />
+              </div>
+            </SkeletonFormSection>
+          </>
         )}
       </div>
     </div>

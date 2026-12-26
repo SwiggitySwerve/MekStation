@@ -1,49 +1,49 @@
 import { useMemo, useState } from 'react';
 
-import type { IHexCoordinate, IMovementRangeHex } from '@/types/gameplay';
+import type { IHexCoordinate } from '@/types/gameplay';
+
+import { turnsWhileProne } from '@/lib/battle-session/planning/movementIntent';
+import { useGameplaySelector } from '@/stores/useGameplayStore';
 
 import type {
   GameplayLayoutProps,
   IGameplayMovementHover,
 } from './GameplayLayout.types';
 
-interface GameplayLayoutHover extends IGameplayMovementHover {
-  readonly hoveredHex: IHexCoordinate | null | undefined;
-  readonly onHexHover: ((hex: IHexCoordinate | null) => void) | undefined;
-}
+const NO_MOVEMENT: IGameplayMovementHover = {
+  movementRange: [],
+  hoverMovementInfo: undefined,
+  highlightPath: [],
+  hoverMpCost: undefined,
+  hoverUnreachable: false,
+};
 
-interface GameplayLayoutHoverProps {
-  readonly resolveMovementHover: GameplayLayoutProps['resolveMovementHover'];
-  readonly hoveredHex: IHexCoordinate | null | undefined;
+interface GameplayLayoutHover extends IGameplayMovementHover {
+  readonly hoveredHex: IHexCoordinate | null;
   readonly onHexHover: ((hex: IHexCoordinate | null) => void) | undefined;
-  readonly movementRange: readonly IMovementRangeHex[];
-  readonly hoverMovementInfo: IMovementRangeHex | undefined;
-  readonly highlightPath: readonly IHexCoordinate[];
-  readonly hoverMpCost: number | undefined;
-  readonly hoverUnreachable: boolean;
 }
 
 /**
- * Hover inputs for the layout (perf P2). With `resolveMovementHover` the
- * layout owns the hovered hex, so a hover re-renders the layout (map and
- * dock both draw it) but not the page above. Without it, the caller's hover
- * props pass through unchanged.
+ * Hover inputs for the layout (perf P2). The layout owns the hovered hex, so
+ * a hover re-renders the layout (map and dock both draw it) but not the page
+ * above. Without `resolveMovementHover` nothing is plotted and hovering does
+ * nothing. A unit ordered to turn while prone goes nowhere, so it gets no
+ * hexes to move to and no preview of a move under the pointer.
  */
-export function useGameplayLayoutHover({
-  resolveMovementHover,
-  ...props
-}: GameplayLayoutHoverProps): GameplayLayoutHover {
-  const [ownHoveredHex, setOwnHoveredHex] = useState<IHexCoordinate | null>(
-    null,
+export function useGameplayLayoutHover(
+  resolveMovementHover: GameplayLayoutProps['resolveMovementHover'],
+): GameplayLayoutHover {
+  const [hoveredHex, setHoveredHex] = useState<IHexCoordinate | null>(null);
+  const movement = useMemo(
+    () => resolveMovementHover?.(hoveredHex) ?? NO_MOVEMENT,
+    [resolveMovementHover, hoveredHex],
   );
-  const ownHover = useMemo(
-    () => resolveMovementHover?.(ownHoveredHex),
-    [resolveMovementHover, ownHoveredHex],
+  const stayingProne = useGameplaySelector((state) =>
+    turnsWhileProne(state.movementIntent),
   );
-  if (!ownHover) return props;
   return {
-    ...ownHover,
-    hoveredHex: ownHoveredHex,
-    onHexHover: setOwnHoveredHex,
+    ...(stayingProne ? NO_MOVEMENT : movement),
+    hoveredHex: resolveMovementHover ? hoveredHex : null,
+    onHexHover: resolveMovementHover ? setHoveredHex : undefined,
   };
 }

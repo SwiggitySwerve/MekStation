@@ -10,13 +10,15 @@ import type {
 } from '@/types/gameplay';
 
 import { RangeBracket } from '@/types/gameplay';
+import { plural } from '@/utils/formatting/plural';
+import { weaponsNow } from '@/utils/gameplay/aerospace/podWeapons';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
 import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { weaponsWithArrays } from '@/utils/gameplay/machineGunArrays';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
-import { proneFireBlockedReason } from '@/utils/gameplay/proneFire';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import { sessionCombatState } from '@/utils/gameplay/unitRosterTypes';
+import { volleyFireBlockedReason } from '@/utils/gameplay/volleyFire';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
 export interface IWeaponOption {
@@ -55,7 +57,7 @@ function readyNote(
     `${getTwoD6HitProbability(toHit, aptitude)}%`,
     ...(option.minimumRangePenalty ? ['Minimum range'] : []),
     ...(option.ammoRemaining !== undefined
-      ? [`${option.ammoRemaining} rounds`]
+      ? [plural(option.ammoRemaining, 'round')]
       : []),
   ].join(' · ');
 }
@@ -69,13 +71,17 @@ function readyNote(
 export function weaponOptions(
   session: IGameSession,
   grid: IHexGrid,
-  adapted: Pick<ISoloCombatProfile, 'id' | 'weapons'>,
+  built: Pick<ISoloCombatProfile, 'id' | 'weapons'>,
   targetId: string | null,
   /** What the player ticked, in order; every weapon when left out. */
-  chosenWeaponIds: readonly string[] = adapted.weapons.map(({ id }) => id),
+  chosenWeaponIds: readonly string[] = built.weapons.map(({ id }) => id),
 ): readonly IWeaponOption[] {
+  const attacker = session.currentState.units[built.id];
+  const adapted = {
+    id: built.id,
+    weapons: weaponsNow(built.weapons, attacker, grid),
+  };
   const options = unitWeaponOptions(session, grid, adapted, targetId);
-  const attacker = session.currentState.units[adapted.id];
   const available = new Set(
     options.filter((option) => option.available).map(({ id }) => id),
   );
@@ -89,7 +95,7 @@ export function weaponOptions(
     const reason =
       option.available &&
       weapon &&
-      proneFireBlockedReason(attacker, weapon, context);
+      volleyFireBlockedReason(attacker, weapon, context);
     return reason ? { ...option, available: false, note: reason } : option;
   });
 }
@@ -141,9 +147,11 @@ function unitWeaponOptions(
         note:
           legal.cause === 'capacitor_charging'
             ? 'Charging Capacitor'
-            : legal.reason === 'WeaponJammed'
-              ? 'Jammed'
-              : 'Destroyed',
+            : legal.cause === 'chain_whip_grapple'
+              ? 'Chain Whip Grip'
+              : legal.reason === 'WeaponJammed'
+                ? 'Jammed'
+                : 'Destroyed',
       };
     if (!target) return { ...base, note: 'Choose a target' };
     const option = projection?.weaponRangeOptions.find(

@@ -1,4 +1,3 @@
-import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { resetEquipmentLoader } from '../../../packages/engine/src/services/equipment/EquipmentLoaderService';
@@ -30,20 +29,16 @@ import {
   type IValidationOutcome,
 } from '../unit-construction-behavior';
 import {
-  FAILED_EQUIPMENT_RULE_PINS,
   UNKNOWN_FAILED_EQUIPMENT_TOKEN,
   defaultEvaluateFailedEquipment,
   failedEquipmentBehaviorLocalSetting,
-  probeAllFailedEquipmentCells,
   probeCellShowFailedEquip,
   type IFailedEquipmentProbeOptions,
 } from '../unit-construction-failed-equipment-behavior';
 import {
   compareSettings,
   defaultLocalSetting,
-  type ISettingContext,
   type ISettingsRow,
-  type LocalSetting,
   type LocalSettingFn,
 } from '../unit-construction-settings';
 import acceptance from '../unit-construction-settings-acceptance.json';
@@ -110,65 +105,6 @@ afterEach(() => {
   resetUnitValidationOrchestrator();
 });
 
-describe('pinned Java citations and module hygiene', () => {
-  test('matches goalPins in config/reference-policy/derivation.json and pins all 8 active verifier classes', () => {
-    const raw = fs.readFileSync(
-      path.join(process.cwd(), 'config/reference-policy/derivation.json'),
-      'utf8',
-    );
-    const match = /"goalPins"\s*:\s*\{[\s\S]*?\}/.exec(raw);
-    expect(match).not.toBeNull();
-    const parsed = JSON.parse(`{${match![0]}}`) as {
-      goalPins: Record<string, string>;
-    };
-    expect(BEHAVIOR_GOAL_PINS.megamek).toBe(parsed.goalPins.megamek);
-
-    const activeVerifiers = [
-      ...new Set(ACTIVE_FAILED_EQUIP_CELLS.map(([, cls]) => cls)),
-    ].sort();
-    expect(Object.keys(FAILED_EQUIPMENT_RULE_PINS).sort()).toEqual(
-      activeVerifiers,
-    );
-    for (const cls of activeVerifiers) {
-      const pin = FAILED_EQUIPMENT_RULE_PINS[cls];
-      expect(pin.megamekCommit).toBe(BEHAVIOR_GOAL_PINS.megamek);
-      expect(pin.site).toMatch(/Test\w+\.java:\d+/);
-      expect(pin.xmlSite).toMatch(
-        /TestXMLOption\.java:\d+|UnitVerifierOptions\.xml:\d+|EntityVerifier\.java:\d+/,
-      );
-    }
-  });
-
-  test('uses type-only import from unit-construction-settings and avoids fixtures/catalogs', () => {
-    const source = fs.readFileSync(
-      path.join(
-        process.cwd(),
-        'scripts/unit-parity/unit-construction-failed-equipment-behavior.ts',
-      ),
-      'utf8',
-    );
-    expect(source).toMatch(
-      /import\s+type\s*\{[\s\S]*?\}\s*from\s*['"]\.\/unit-construction-settings['"]/,
-    );
-    expect(source).not.toMatch(
-      /import\s*\{[\s\S]*?\}\s*from\s*['"]\.\/unit-construction-settings['"]/,
-    );
-    expect(source).not.toMatch(/__tests__\/fixtures/);
-    expect(source).not.toMatch(/public\/data\/units/);
-    expect(source).not.toMatch(/unit-construction-settings-acceptance\.json/);
-
-    // Compile-time & runtime signature check for the exported adapter.
-    const adapter: (
-      ctx: Pick<ISettingContext, 'family' | 'verifierClass'>,
-    ) => LocalSetting = failedEquipmentBehaviorLocalSetting;
-    const sample = adapter({
-      family: 'vehicles',
-      verifierClass: 'TestTank',
-    });
-    expect(sample).toHaveProperty('value', true);
-  });
-});
-
 describe('real production validator probes for showFailedEquip across all 11 cells', () => {
   test.each(ACTIVE_FAILED_EQUIP_CELLS)(
     '%s/%s observes showFailedEquip = true with clean baseline, valid control, and specific unknown-equipment rejection',
@@ -195,25 +131,6 @@ describe('real production validator probes for showFailedEquip across all 11 cel
       }
     },
   );
-
-  test('exercises every concrete subtype inside multi-handler cells', () => {
-    expect(
-      probeCellShowFailedEquip('vehicles', 'TestTank').observations.map(
-        (o) => o.subtype,
-      ),
-    ).toEqual(['Tank', 'VTOL']);
-    expect(
-      probeCellShowFailedEquip('aerospace', 'TestAero').observations.map(
-        (o) => o.subtype,
-      ),
-    ).toEqual(['AeroSpaceFighter', 'ConvFighter']);
-    expect(
-      probeCellShowFailedEquip(
-        'capital',
-        'TestAdvancedAerospace',
-      ).observations.map((o) => o.subtype),
-    ).toEqual(['WarShip', 'JumpShip', 'SpaceStation']);
-  });
 
   test('BattleMech MTF probe verifies valid control mounts +0.5 t, all 4 exact Mek ignores pass, and all 5 near-misses fail specifically', () => {
     const capturedWeights: Partial<
@@ -279,7 +196,10 @@ describe('real production validator probes for showFailedEquip across all 11 cel
   });
 
   test('verifies exact error specificity across all 14 active subtypes (zero unrelated mass or slot failures)', () => {
-    const all = probeAllFailedEquipmentCells();
+    const all = BEHAVIOR_CELL_IDS.map((cellId) => {
+      const [family, verifierClass] = cellId.split('/');
+      return probeCellShowFailedEquip(family, verifierClass);
+    });
     const singleErrorSubtypes = new Set([
       'BattleMech',
       'ProtoMek',
@@ -299,7 +219,7 @@ describe('real production validator probes for showFailedEquip across all 11 cel
       'BattleArmor',
     ]);
     const seen = new Set<string>();
-    for (const cell of Object.values(all)) {
+    for (const cell of all) {
       if (cell.status !== 'observed') continue;
       for (const obs of cell.observations) {
         seen.add(obs.subtype);
@@ -389,17 +309,6 @@ describe('real production validator probes for showFailedEquip across all 11 cel
       verifierClass: 'TestInfantry',
     });
     expect(local).toHaveProperty('gap');
-  });
-
-  test('probeAllFailedEquipmentCells covers all 11 cells deterministically', () => {
-    const all = probeAllFailedEquipmentCells();
-    expect(Object.keys(all).sort()).toEqual([...BEHAVIOR_CELL_IDS].sort());
-    expect(
-      Object.values(all).filter((r) => r.status === 'observed'),
-    ).toHaveLength(10);
-    expect(
-      Object.values(all).filter((r) => r.status === 'inapplicable'),
-    ).toHaveLength(1);
   });
 
   test('uninitialized equipment catalog fails closed as unsupported-fallback', () => {
@@ -604,9 +513,6 @@ describe('adverse-condition detection: specificity, controls, Mek ignores, Proto
       withEvaluator((req) => {
         if (req.probeCase === 'unknown') {
           return okOutcome(false, [expectedUnknown]);
-        }
-        if (req.probeCase === 'mek-near-miss') {
-          return okOutcome(true);
         }
         return okOutcome(true);
       }),

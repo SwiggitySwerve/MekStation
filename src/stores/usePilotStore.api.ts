@@ -5,10 +5,13 @@
  * shared `PilotStore` shape) so the main store can compose them as thin
  * pass-throughs while keeping per-file LOC under the lint budget.
  *
- * Mutations succeed only after their subsequent list reload succeeds, except
- * award saves (`savePilotAwardsLogic`), which do not reload.
+ * A change shows the pilot the server returns (`changePilot`); it does not load
+ * the list again.
  */
 
+import type { PilotWriteCampaign } from '@/lib/campaign/personnel/campaignPilotRecords';
+
+import { PilotErrorCode } from '@/services/pilots/PilotRepository.types';
 import {
   IPilot,
   IPilotIdentity,
@@ -19,20 +22,30 @@ import {
   PilotStatus,
   PilotType,
 } from '@/types/pilot';
+import { loadJson, readJson, sendRequest } from '@/utils/loadJson';
+import { generateUUID } from '@/utils/uuid';
 
 import type {
-  CreatePilotResponse,
-  DeletePilotResponse,
   ListPilotsResponse,
+  PilotChangeResponse,
   PilotGetFn,
   PilotSetFn,
-  UpdatePilotResponse,
 } from './usePilotStore.types';
 
+import { hearCampaignSave } from './campaign/campaignSaveAnnouncements';
+import { pilotWriteCampaign } from './campaign/campaignStoreAccessor';
+import {
+  inListOrder,
+  type IPilotChange,
+  type IPilotRead,
+  jsonRequest,
+  withVaultAwards,
+} from './pilotAnswers';
 import {
   keepUnsavedRecords,
   restoreUnsavedRecords,
 } from './unsavedPilotRecords';
+import { answerFrom, holds, sendOnce } from './utils/lostAnswer';
 
 /**
  * A pilot request not answered by then is aborted and fails like any other:
@@ -50,13 +63,23 @@ let lastApplied = 0;
 /** The latest list load sent; an older one resolves only after it. */
 let latestLoad: Promise<void> = Promise.resolve();
 
-/**
- * For each load in flight, the pilots whose awards may have changed on the
- * server while it was out, or that hold awards no save carries yet: an award
- * save was in flight or a grant unsaved when it was sent, or either started
- * since.
- */
-const loadsInFlight = new Set<Set<string>>();
+const readsInFlight = new Set<IPilotRead>();
+
+function startRead(list = false): IPilotRead {
+  const read = {
+    list,
+    awardsChanging: new Set(awardSaves.keys()),
+    changed: new Set<string>(),
+  };
+  readsInFlight.add(read);
+  return read;
+}
+
+const listLoading = (): boolean =>
+  Array.from(readsInFlight).some(({ list }) => list);
+
+const findPilot = (get: PilotGetFn, id: string): IPilot | undefined =>
+  get().pilots.find((pilot) => pilot.id === id);
 
 /**
  * Load every pilot from the REST endpoint and replace the in-memory list
@@ -73,9 +96,9 @@ const loadsInFlight = new Set<Set<string>>();
  *
  * A pilot whose award save may have landed after the server handled the
  * load, or whose vault holds a grant or battle record not yet saved, keeps the
- * vault's awards and battle records: the vault is their authoritative record,
- * and award PUTs carry nothing else. Records an earlier page could not save
- * are put back the same way, and sent again.
+ * vault's awards and battle records beside those of the list. Records an earlier page could not save
+ * are put back the same way, and sent again. A pilot changed since the load was
+ * sent stays as the change left it, unless the list holds a later state.
  */
 export function loadPilotsLogic(
   set: PilotSetFn,
@@ -86,38 +109,58 @@ export function loadPilotsLogic(
   return latestLoad;
 }
 
+/**
+ * Drop the pilots this page holds and load them again: a battle correction
+ * took battles and awards back from them. Until a list sent from now on
+ * arrives the vault is empty and not loaded, so no old records can be saved
+ * and a finished battle waits.
+ */
+export function loadPilotsAfresh(
+  set: PilotSetFn,
+  get: PilotGetFn,
+): Promise<void> {
+  lastApplied = loadsSent + 1;
+  set({ pilots: [], vaultLoaded: false });
+  return get().loadPilots();
+}
+
 async function applyPilotList(
   load: number,
   set: PilotSetFn,
   get: PilotGetFn,
 ): Promise<void> {
-  const awardsChanging = new Set(awardSaves.keys());
-  loadsInFlight.add(awardsChanging);
+  const read = startRead(true);
   set({ isLoading: true, error: null });
 
   try {
-    const response = await fetch('/api/pilots', {
-      signal: AbortSignal.timeout(PILOT_REQUEST_TIMEOUT_MS),
-    });
-    if (!response.ok) {
-      throw new Error(`Failed to load pilots: ${response.statusText}`);
-    }
-    const data = (await response.json()) as ListPilotsResponse;
+    const data = await loadJson<ListPilotsResponse>(
+      'The pilots could not be loaded',
+      '/api/pilots',
+      { signal: AbortSignal.timeout(PILOT_REQUEST_TIMEOUT_MS) },
+    );
     if (load < lastApplied) return latestLoad;
     lastApplied = load;
     const vault = new Map(get().pilots.map((p) => [p.id, p]));
-    const merged = data.pilots.map((p) => {
-      const kept = awardsChanging.has(p.id) ? vault.get(p.id) : undefined;
-      if (!kept) return p;
-      return {
-        ...p,
-        awards: kept.awards ?? p.awards,
-        battleRecords: kept.battleRecords ?? p.battleRecords,
-      };
-    });
-    const { pilots, restored } = restoreUnsavedRecords(merged, awardsChanging);
+    const { changed } = read;
+    const listed = new Set(data.pilots.map(({ id }) => id));
+    const merged = data.pilots
+      .filter(({ id }) => vault.has(id) || !changed.has(id))
+      .map((p) => {
+        const held = vault.get(p.id);
+        const newer =
+          held && changed.has(p.id) && held.updatedAt >= p.updatedAt ? held : p;
+        return withVaultAwards(newer, read, held);
+      });
+    const created = get().pilots.filter(
+      ({ id }) => changed.has(id) && !listed.has(id),
+    );
+    const { pilots, restored } = restoreUnsavedRecords(
+      changed.size > 0 ? inListOrder([...merged, ...created]) : merged,
+      read.awardsChanging,
+    );
     set({ pilots, vaultLoaded: true });
-    for (const id of restored) void savePilotAwardsLogic(id, set, get);
+    for (const [id, campaign] of restored)
+      void savePilotAwardsLogic(id, set, get, campaign);
     if (load !== loadsSent) return latestLoad;
     set({ isLoading: false });
   } catch (error) {
@@ -126,59 +169,206 @@ async function applyPilotList(
       error instanceof Error ? error.message : 'Failed to load pilots';
     set({ error: message, isLoading: false });
   } finally {
-    loadsInFlight.delete(awardsChanging);
+    readsInFlight.delete(read);
   }
 }
 
-/** Preserve server success in the error so a failed reload does not invite duplicates. */
-export async function reloadPilotsAfterMutation(
+/** Show a pilot as the server has them, or drop them when it has none (null). */
+function showPilot(
+  id: string,
+  answered: IPilot | null,
+  read: IPilotRead,
   set: PilotSetFn,
   get: PilotGetFn,
-): Promise<boolean> {
-  await get().loadPilots();
-  const { error } = get();
-  if (error === null) return true;
-  set({
-    error: `Pilot saved, but the list could not be refreshed. Reload to see it. ${error}`,
-    isLoading: false,
-  });
-  return false;
+): void {
+  for (const other of Array.from(readsInFlight)) other.changed.add(id);
+  const held = findPilot(get, id);
+  const others = get().pilots.filter((pilot) => pilot.id !== id);
+  const { pilots, restored } = restoreUnsavedRecords(
+    answered
+      ? inListOrder([...others, withVaultAwards(answered, read, held)])
+      : others,
+    read.awardsChanging,
+    false,
+  );
+  set({ pilots });
+  for (const [restoredId, campaign] of restored)
+    void savePilotAwardsLogic(restoredId, set, get, campaign);
 }
 
 /**
+ * Read one pilot again and show them; null when the server has none. Fails
+ * when the server does not answer. An answer that something overtook is not
+ * shown; the pilot is read once more.
+ */
+async function readPilotAgain(
+  id: string,
+  set: PilotSetFn,
+  get: PilotGetFn,
+): Promise<IPilot | null> {
+  const failed = 'The pilot could not be loaded';
+  for (;;) {
+    const before = findPilot(get, id);
+    const read = startRead();
+    try {
+      const response = await sendRequest(failed, pilotPath(id), {
+        signal: AbortSignal.timeout(PILOT_REQUEST_TIMEOUT_MS),
+      });
+      const pilot =
+        response.status === 404
+          ? null
+          : (await readJson<{ pilot: IPilot }>(failed, response)).pilot;
+      if (findPilot(get, id) !== before) continue;
+      showPilot(id, pilot, read, set, get);
+      return pilot;
+    } finally {
+      readsInFlight.delete(read);
+    }
+  }
+}
+
+const NOT_REFRESHED =
+  'Pilot saved, but the change could not be shown. Reload to see it.';
+
+/** Show a pilot whom another request (a campaign save) changed on the server. */
+export async function refreshPilotLogic(
+  id: string,
+  set: PilotSetFn,
+  get: PilotGetFn,
+): Promise<void> {
+  await readPilotAgain(id, set, get).catch(() => set({ error: NOT_REFRESHED }));
+}
+
+/**
+ * Send a change to one pilot and show the pilot the server returns. Fails only
+ * when nobody can say whether it was stored; never because something failed
+ * after it.
+ *
+ * When the answer is lost, the pilot is read again, as soon as the server
+ * answers, and `stored` tells whether the change is in it. The change itself
+ * is never sent twice.
+ *
+ * Nothing says in which order the server handled two requests that were out
+ * together. So when anything touched the pilot in the vault while this one was
+ * out, the later of the two states is shown and the pilot is read again.
+ *
+ * When the server does not know the pilot, they are read again, and leave the
+ * vault if they are gone.
+ *
+ * A change made before any list was loaded asks for the list without waiting:
+ * until it arrives `vaultLoaded` says the vault is not complete.
+ */
+export async function sendPilotChange(
+  { id, path, init, removes = false, stored }: IPilotChange,
+  set: PilotSetFn,
+  get: PilotGetFn,
+): Promise<PilotChangeResponse> {
+  const before = findPilot(get, id);
+  const read = startRead();
+  let lost = false;
+  const send = async () => {
+    const response = await fetch(path, init);
+    const answer = (await response.json()) as PilotChangeResponse;
+    return { answer, status: response.status };
+  };
+  const readBack = async () => {
+    const now = await readPilotAgain(id, set, get);
+    const answer: PilotChangeResponse = answerFrom(stored(now, before));
+    return { answer, status: 200 };
+  };
+  try {
+    const { answer, status } = await sendOnce(send, readBack, (error) => {
+      lost = true;
+      set({ error });
+    });
+    if (lost) set({ error: null });
+    const unknown =
+      status === 404 || answer.errorCode === PilotErrorCode.NotFound;
+    if (unknown) {
+      await readPilotAgain(id, set, get).catch(() => undefined);
+      if (!findPilot(get, id))
+        return { ...answer, error: 'This pilot has been deleted.' };
+    }
+    if (!answer.success) return answer;
+    // What was read back is shown already.
+    if (!lost)
+      await showAnswer(answer, before, read, { id, removes }, set, get);
+    if (!get().vaultLoaded && !listLoading()) void get().loadPilots();
+    return answer;
+  } finally {
+    readsInFlight.delete(read);
+  }
+}
+
+/** Show a stored change from its answer (see `sendPilotChange`). */
+async function showAnswer(
+  { id: answeredId, pilot }: PilotChangeResponse,
+  before: IPilot | undefined,
+  read: IPilotRead,
+  change: Pick<IPilotChange, 'id' | 'removes'>,
+  set: PilotSetFn,
+  get: PilotGetFn,
+): Promise<void> {
+  const id = answeredId ?? change.id;
+  if (change.removes) return showPilot(id, null, read, set, get);
+  const held = findPilot(get, id);
+  const overtaken = held !== before;
+  if (pilot && (!overtaken || (held && pilot.updatedAt > held.updatedAt)))
+    showPilot(id, pilot, read, set, get);
+  if (!pilot) await refreshPilotLogic(id, set, get);
+  else if (overtaken) await readPilotAgain(id, set, get).catch(() => undefined);
+}
+
+/**
+ * `sendPilotChange` for the store's own actions: null, with the store's error
+ * set, when the server did not confirm the change.
+ */
+export async function changePilot(
+  change: IPilotChange,
+  errorFallback: string,
+  set: PilotSetFn,
+  get: PilotGetFn,
+): Promise<PilotChangeResponse | null> {
+  set({ error: null });
+  try {
+    const answer = await sendPilotChange(change, set, get);
+    if (answer.success) return answer;
+    set({ error: answer.error || errorFallback });
+  } catch (error) {
+    set({ error: error instanceof Error ? error.message : errorFallback });
+  }
+  return null;
+}
+
+const pilotPath = (id: string): string => `/api/pilots/${id}`;
+
+/**
  * Shared POST-pilot helper. The three create flows (full / template /
- * random) only differ in the JSON body shape — DRYing them avoids three
- * near-identical try/catch ladders.
+ * random) only differ in the JSON body shape. The page names the new pilot,
+ * so it can ask for them when the answer is lost.
  */
 async function postCreatePilot(
-  body: unknown,
+  body: object,
   errorFallback: string,
   set: PilotSetFn,
   get: PilotGetFn,
 ): Promise<string | null> {
-  set({ isLoading: true, error: null });
-
-  try {
-    const response = await fetch('/api/pilots', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-
-    const data = (await response.json()) as CreatePilotResponse;
-
-    if (data.success && data.id) {
-      if (!(await reloadPilotsAfterMutation(set, get))) return null;
-      set({ selectedPilotId: data.id, isLoading: false });
-      return data.id;
-    }
-    set({ error: data.error || errorFallback, isLoading: false });
-    return null;
-  } catch (error) {
-    const message = error instanceof Error ? error.message : errorFallback;
-    set({ error: message, isLoading: false });
-    return null;
-  }
+  set({ isLoading: true });
+  const newId = `pilot-${generateUUID()}`;
+  const created = await changePilot(
+    {
+      id: newId,
+      path: '/api/pilots',
+      init: jsonRequest('POST', { ...body, id: newId }),
+      stored: (now) => now !== null,
+    },
+    errorFallback,
+    set,
+    get,
+  );
+  const id = created && (created.id ?? newId);
+  set({ isLoading: listLoading(), ...(id && { selectedPilotId: id }) });
+  return id;
 }
 
 export function createPilotLogic(
@@ -248,33 +438,43 @@ export function createStatblockLogic(statblock: IPilotStatblock): IPilot {
   };
 }
 
-/** PUT `updates` to the pilot. False, with the error set, unless the server stored them. */
+/**
+ * PUT the pilot's awards and battle records. 'failed', with the error set,
+ * when the server did not answer or could not store them; 'outdated' when the
+ * page is from before the campaign's last battle correction. The page then
+ * reads the campaign again.
+ */
 async function putPilot(
   id: string,
-  updates: Partial<IPilot>,
+  updates: Partial<IPilot> & { readonly campaign?: PilotWriteCampaign },
   set: PilotSetFn,
   signal?: AbortSignal,
-): Promise<boolean> {
+): Promise<'stored' | 'failed' | 'outdated'> {
   set({ error: null });
 
   try {
-    const response = await fetch(`/api/pilots/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(updates),
+    const response = await fetch(pilotPath(id), {
+      ...jsonRequest('PUT', updates),
       signal,
     });
 
-    const data = (await response.json()) as UpdatePilotResponse;
+    const data = (await response.json()) as PilotChangeResponse & {
+      readonly version?: number;
+    };
 
-    if (data.success) return true;
+    if (data.success) return 'stored';
+    if (response.status === 409 && updates.campaign) {
+      const { campaignId } = updates.campaign;
+      hearCampaignSave({ campaignId, version: data.version });
+      return 'outdated';
+    }
     set({ error: data.error || 'Failed to update pilot' });
-    return false;
+    return 'failed';
   } catch (error) {
     const message =
       error instanceof Error ? error.message : 'Failed to update pilot';
     set({ error: message });
-    return false;
+    return 'failed';
   }
 }
 
@@ -284,10 +484,18 @@ export async function updatePilotLogic(
   set: PilotSetFn,
   get: PilotGetFn,
 ): Promise<boolean> {
-  return (
-    (await putPilot(id, updates, set)) &&
-    (await reloadPilotsAfterMutation(set, get))
+  const changed = await changePilot(
+    {
+      id,
+      path: pilotPath(id),
+      init: jsonRequest('PUT', updates),
+      stored: (now) => holds(now, updates),
+    },
+    'Failed to update pilot',
+    set,
+    get,
   );
+  return changed !== null;
 }
 
 /**
@@ -305,14 +513,15 @@ interface IAwardChange {
 /** The pilots whose awards are changing; a list load keeps the vault's for them. */
 const awardSaves = new Map<string, IAwardChange>();
 
-/** The pilot's entry, added if new; every load still out keeps its awards. */
+/** The pilot's entry, added if new; every read still out keeps its awards. */
 function awardChange(id: string): IAwardChange {
   let change = awardSaves.get(id);
   if (!change) {
     change = { save: null, unsaved: false };
     awardSaves.set(id, change);
   }
-  for (const awardsChanging of loadsInFlight) awardsChanging.add(id);
+  for (const { awardsChanging } of Array.from(readsInFlight))
+    awardsChanging.add(id);
   return change;
 }
 
@@ -333,6 +542,14 @@ export function markUnsavedPilotAwards(ids: Iterable<string>): void {
   for (const id of ids) awardChange(id).unsaved = true;
 }
 
+/** Waits for the award saves that are out; false when one failed. */
+export async function pilotAwardsSaved(): Promise<boolean> {
+  const saves = await Promise.all(
+    Array.from(awardSaves.values(), ({ save }) => save ?? true),
+  );
+  return saves.every(Boolean);
+}
+
 /** The day that granted these pilots awards was rolled back. */
 export function clearUnsavedPilotAwards(ids: Iterable<string>): void {
   for (const id of ids) {
@@ -350,7 +567,7 @@ export function clearUnsavedPilotAwards(ids: Iterable<string>): void {
  */
 export function resetPilotRequestsForTests(): void {
   awardSaves.clear();
-  loadsInFlight.clear();
+  readsInFlight.clear();
   loadsSent += 1;
   lastApplied = loadsSent;
   latestLoad = Promise.resolve();
@@ -358,7 +575,7 @@ export function resetPilotRequestsForTests(): void {
 
 /**
  * Save the awards and battle records the vault holds for a pilot, without
- * reloading the list. The vault is their authoritative record; a reload
+ * reloading the list. The server adds them to those it has. A reload
  * answered before a sibling pilot's award save landed would replace it with a
  * list that lacks that award (row 2.3.20).
  *
@@ -370,27 +587,34 @@ export function resetPilotRequestsForTests(): void {
  * does not hold that pilot's later saves. False, without a request, when the
  * pilot is not in the vault. What it sends is also kept in the browser until
  * the server has it (unsavedPilotRecords).
+ *
+ * `campaign` is the one the records were written for, as this page knows it.
+ * The server refuses a page from before its last battle correction; what the
+ * page held is then dropped and the pilots are read again.
  */
 export function savePilotAwardsLogic(
   id: string,
   set: PilotSetFn,
   get: PilotGetFn,
+  campaign: PilotWriteCampaign | null = pilotWriteCampaign(),
 ): Promise<boolean> {
   const pilot = get().pilots.find((p) => p.id === id);
   const { awards, battleRecords } = pilot ?? {};
-  const records = { awards, battleRecords };
+  const records = { awards, battleRecords, ...(campaign && { campaign }) };
+  let outdated = false;
   const saved =
     awards || battleRecords ? keepUnsavedRecords(id, records) : null;
   const send = async (): Promise<boolean> => {
     if (!saved) return false;
-    const stored = await putPilot(
+    const answer = await putPilot(
       id,
       records,
       set,
       AbortSignal.timeout(PILOT_REQUEST_TIMEOUT_MS),
     );
-    if (stored) saved();
-    return stored;
+    if (answer !== 'failed') saved();
+    outdated = answer === 'outdated';
+    return answer === 'stored';
   };
   const change = awardChange(id);
   // This save carries what was unsaved; the pilot stays until it settles.
@@ -402,6 +626,8 @@ export function savePilotAwardsLogic(
     if (change.save !== save) return;
     change.save = null;
     forgetIfSettled(id, change);
+    // Not before: a load keeps what the page holds while a save is out.
+    if (outdated) void get().loadPilots();
   };
   void save.then(forget, forget);
   return save;
@@ -412,28 +638,18 @@ export async function deletePilotLogic(
   set: PilotSetFn,
   get: PilotGetFn,
 ): Promise<boolean> {
-  set({ error: null });
-
-  try {
-    const response = await fetch(`/api/pilots/${id}`, {
-      method: 'DELETE',
-    });
-
-    const data = (await response.json()) as DeletePilotResponse;
-
-    if (data.success) {
-      const { selectedPilotId } = get();
-      if (selectedPilotId === id) {
-        set({ selectedPilotId: null });
-      }
-      return await reloadPilotsAfterMutation(set, get);
-    }
-    set({ error: data.error || 'Failed to delete pilot' });
-    return false;
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : 'Failed to delete pilot';
-    set({ error: message });
-    return false;
-  }
+  const deleted = await changePilot(
+    {
+      id,
+      path: pilotPath(id),
+      init: { method: 'DELETE' },
+      removes: true,
+      stored: (now) => now === null,
+    },
+    'Failed to delete pilot',
+    set,
+    get,
+  );
+  if (deleted && get().selectedPilotId === id) set({ selectedPilotId: null });
+  return deleted !== null;
 }

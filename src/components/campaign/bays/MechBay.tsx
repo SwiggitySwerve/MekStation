@@ -23,11 +23,13 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { unitLocationDisplayLabel } from '@/components/campaign/campaignStatusLabels';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { UnitReadinessReasons } from '@/components/campaign/missionLaunchReadinessPanel';
 import { UnitStateBadges } from '@/components/campaign/RosterStateCards';
 import { RollText } from '@/components/gameplay/RollText';
 import { Badge, Button, buttonClasses, EmptyState } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { maintenanceDamageText } from '@/lib/campaign/maintenance/maintenanceDamageText';
 import {
   maintenanceDamagesOf,
@@ -37,7 +39,8 @@ import {
   getQualityDisplayName,
   getQualityLetter,
 } from '@/types/campaign/quality/PartQuality';
-import { isVehicleReference } from '@/types/unit/UnitIndex';
+import { isBattleMechReference } from '@/types/unit/UnitIndex';
+import { plural } from '@/utils/formatting/plural';
 
 // =============================================================================
 // Row
@@ -55,6 +58,8 @@ interface MechBayRowProps {
   readonly unitBattleValue?: number;
   readonly unresolvedSource?: boolean;
   readonly customBvAvailable?: boolean;
+  /** The catalog is not read yet, so a missing value says nothing. */
+  readonly loadingValues?: boolean;
   /** How well the unit is kept; absent while the campaign checks no maintenance. */
   readonly maintenance?: IUnitMaintenance;
   /** The campaign shows quality letters turned around. */
@@ -70,7 +75,7 @@ interface MechBayRowProps {
 
 function maintenanceText(kept: IUnitMaintenance, reversed?: boolean): string {
   const rugged = kept.cycleLength
-    ? ` Rugged: checked every ${kept.cycleLength} days.`
+    ? ` Rugged: checked every ${plural(kept.cycleLength, 'day')}.`
     : '';
   const quality = `Quality: ${getQualityDisplayName(kept.quality, reversed)}.${rugged}`;
   const check = kept.lastCheck;
@@ -84,7 +89,7 @@ function maintenanceText(kept: IUnitMaintenance, reversed?: boolean): string {
   const damage = damages.length
     ? `, ${maintenanceDamageText(damages, unitLocationDisplayLabel)}`
     : '';
-  return `${quality} Last check ${check.date}: rolled ${check.roll} against ${check.targetNumber}, ${outcome}${damage}${check.maintained ? '' : ', no technician had time'}.${quirks}`;
+  return `${quality} Last check ${formatCampaignDate(check.date)}: rolled ${check.roll} against ${check.targetNumber}, ${outcome}${damage}${check.maintained ? '' : ', no technician had time'}.${quirks}`;
 }
 
 /**
@@ -101,6 +106,7 @@ function MechBayRow({
   unitBattleValue,
   unresolvedSource = false,
   customBvAvailable = false,
+  loadingValues = false,
   maintenance,
   qualityNamesReversed,
   campaignId,
@@ -108,13 +114,16 @@ function MechBayRow({
 }: MechBayRowProps): React.ReactElement {
   const fixAction = readiness?.reasons.find((reason) => reason.actionHref);
   const customSource = unit.unitSource === 'custom' || unresolvedSource;
+  const unknown = loadingValues ? 'loading…' : 'not cataloged';
   const bvLabel = customSource
     ? customBvAvailable && unitBattleValue
       ? `${unitBattleValue.toLocaleString()} (available)`
-      : 'unavailable'
+      : loadingValues
+        ? unknown
+        : 'unavailable'
     : unitBattleValue
       ? unitBattleValue.toLocaleString()
-      : 'not cataloged';
+      : unknown;
   const blocking = readiness?.blockingRepairTicketCount ?? 0;
   return (
     <CampaignRow
@@ -137,14 +146,15 @@ function MechBayRow({
             word="Pilot"
             data-testid={`mech-bay-pilot-${unit.unitId}`}
           >
-            {readiness?.pilotName ?? unit.pilotId ?? 'Unassigned'}
+            {readiness?.pilotName ??
+              (unit.pilotId ? 'Unknown Pilot' : 'Unassigned')}
           </CampaignFact>
           <span
             className="flex flex-wrap items-center gap-x-4"
             data-testid={`mech-bay-loadout-${unit.unitId}`}
           >
             <CampaignFact icon="weight" word="Weight">
-              {unitTonnage ? `${unitTonnage} tons` : 'not cataloged'}
+              {unitTonnage ? `${unitTonnage} tons` : unknown}
             </CampaignFact>
             <span>BV: {bvLabel}</span>
             {ammoTicketCount > 0 && (
@@ -166,7 +176,7 @@ function MechBayRow({
       }
       actions={
         <>
-          {unresolvedSource ? (
+          {unresolvedSource && !loadingValues ? (
             <Badge
               variant="rose"
               data-testid={`mech-bay-unresolved-${unit.unitId}`}
@@ -180,14 +190,16 @@ function MechBayRow({
             statusTestId={`mech-bay-readiness-status-${unit.unitId}`}
           />
           {/* The refit editor opens BattleMechs only. */}
-          {onLaunchRefit && !isVehicleReference(unit.unitRef) ? (
-            <Button
-              variant="secondary"
-              onClick={() => onLaunchRefit(unit.unitId)}
-              data-testid={`mech-bay-refit-${unit.unitId}`}
-            >
-              Refit
-            </Button>
+          {onLaunchRefit && isBattleMechReference(unit.unitRef) ? (
+            <HostOnly>
+              <Button
+                variant="secondary"
+                onClick={() => onLaunchRefit(unit.unitId)}
+                data-testid={`mech-bay-refit-${unit.unitId}`}
+              >
+                Refit
+              </Button>
+            </HostOnly>
           ) : null}
           <Link
             prefetch={false}
@@ -249,6 +261,8 @@ export interface MechBayProps {
   readonly unitBattleValueById?: ReadonlyMap<string, number>;
   readonly unresolvedUnitIds?: ReadonlySet<string>;
   readonly customBvAvailableIds?: ReadonlySet<string>;
+  /** The page is still reading the catalog. */
+  readonly loadingValues?: boolean;
   /** The repair-bay line items from the campaign inventory. */
   readonly repairBay: readonly IRepairBayItem[];
   /** Campaign id — used for drill-down links. */
@@ -275,6 +289,7 @@ export function MechBay({
   unitBattleValueById,
   unresolvedUnitIds,
   customBvAvailableIds,
+  loadingValues,
   maintenanceByUnitId,
   qualityNamesReversed,
   repairBay,
@@ -317,27 +332,31 @@ export function MechBay({
   }
 
   return (
-    <ul className="space-y-2" data-testid="mech-bay-grid">
-      {units.map((unit) => (
-        <MechBayRow
-          key={unit.unitId}
-          unit={unit}
-          readiness={readinessByUnitId?.get(unit.unitId)}
-          ticketCount={ticketCountByUnit.get(unit.unitId) ?? 0}
-          ammoTicketCount={ammoTicketCountByUnit.get(unit.unitId) ?? 0}
-          unitTonnage={unitTonnageById?.get(unit.unitId)}
-          unitBattleValue={unitBattleValueById?.get(unit.unitId)}
-          unresolvedSource={unresolvedUnitIds?.has(unit.unitId)}
-          customBvAvailable={customBvAvailableIds?.has(unit.unitId)}
-          qualityNamesReversed={qualityNamesReversed}
-          maintenance={
-            maintenanceByUnitId &&
-            (maintenanceByUnitId[unit.unitId] ?? NEW_UNIT_MAINTENANCE)
-          }
-          campaignId={campaignId}
-          onLaunchRefit={onLaunchRefit}
-        />
-      ))}
-    </ul>
+    <>
+      <HostOnly to="refit units" />
+      <ul className="space-y-2" data-testid="mech-bay-grid">
+        {units.map((unit) => (
+          <MechBayRow
+            key={unit.unitId}
+            unit={unit}
+            readiness={readinessByUnitId?.get(unit.unitId)}
+            ticketCount={ticketCountByUnit.get(unit.unitId) ?? 0}
+            ammoTicketCount={ammoTicketCountByUnit.get(unit.unitId) ?? 0}
+            unitTonnage={unitTonnageById?.get(unit.unitId)}
+            unitBattleValue={unitBattleValueById?.get(unit.unitId)}
+            unresolvedSource={unresolvedUnitIds?.has(unit.unitId)}
+            customBvAvailable={customBvAvailableIds?.has(unit.unitId)}
+            loadingValues={loadingValues}
+            qualityNamesReversed={qualityNamesReversed}
+            maintenance={
+              maintenanceByUnitId &&
+              (maintenanceByUnitId[unit.unitId] ?? NEW_UNIT_MAINTENANCE)
+            }
+            campaignId={campaignId}
+            onLaunchRefit={onLaunchRefit}
+          />
+        ))}
+      </ul>
+    </>
   );
 }

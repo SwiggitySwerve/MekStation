@@ -13,9 +13,14 @@
 
 import React from 'react';
 
-import { repairKindShortLabel } from '@/components/campaign/campaignStatusLabels';
+import {
+  repairKindShortLabel,
+  repairWorkLabel,
+} from '@/components/campaign/campaignStatusLabels';
+import { type AppIconName } from '@/components/ui/AppIcon';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
+import { LogSign } from '@/components/ui/Log';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
 import {
   type IRepairTicket,
@@ -24,31 +29,60 @@ import {
 import { plural } from '@/utils/formatting/plural';
 
 export interface RepairPreviewPanelProps {
-  /** This battle's tickets; null while the campaign has not worked them out. */
+  /** This battle's tickets; null when they could not be worked out. */
   readonly tickets: readonly IRepairTicket[] | null;
 }
 
+interface IWorkGroup {
+  readonly kind: RepairTicketKind;
+  readonly label: string;
+  count: number;
+  hours: number;
+}
+
 /**
- * Group tickets by `kind`. Returns insertion-ordered entries so the
+ * Group tickets by what their work is called: the kind, with a platoon's or
+ * squad's replacements apart. Returns insertion-ordered entries so the
  * UI can iterate without sorting.
  */
-function groupByKind(
-  tickets: readonly IRepairTicket[],
-): ReadonlyArray<{ kind: RepairTicketKind; count: number; hours: number }> {
-  const map = new Map<
-    RepairTicketKind,
-    { kind: RepairTicketKind; count: number; hours: number }
-  >();
+function groupByWork(tickets: readonly IRepairTicket[]): readonly IWorkGroup[] {
+  const map = new Map<string, IWorkGroup>();
   for (const t of tickets) {
-    const existing = map.get(t.kind);
+    const label = repairWorkLabel(t, repairKindShortLabel);
+    const existing = map.get(label);
     if (existing) {
       existing.count += 1;
       existing.hours += t.expectedHours;
     } else {
-      map.set(t.kind, { kind: t.kind, count: 1, hours: t.expectedHours });
+      map.set(label, {
+        kind: t.kind,
+        label,
+        count: 1,
+        hours: t.expectedHours,
+      });
     }
   }
   return Array.from(map.values());
+}
+
+const KIND_ICONS: Readonly<Record<RepairTicketKind, AppIconName>> = {
+  armor: 'shield',
+  structure: 'structure',
+  component: 'equipment',
+  ammo: 'ammo',
+  'heat-recovery': 'flame',
+};
+
+/** The work as its icon; a kind saved without one keeps its word. */
+function WorkSign({
+  group: { kind, label },
+}: {
+  readonly group: IWorkGroup;
+}): React.ReactElement {
+  if (!Object.hasOwn(KIND_ICONS, kind)) return <>{label}</>;
+  // A platoon's or squad's replacements are people, not structure.
+  const icon = label === 'Replacements' ? 'add-person' : KIND_ICONS[kind];
+  return <LogSign icon={icon} word={label} title={label} />;
 }
 
 function kindBadgeVariant(
@@ -82,15 +116,15 @@ export function RepairPreviewPanel({
             data-testid="repair-empty"
           >
             {tickets
-              ? 'No repairs needed — all units returned in service.'
-              : 'Repairs are worked out when the campaign day advances.'}
+              ? 'This battle opens no repair jobs.'
+              : 'No repair figures are available for this battle.'}
           </p>
         </CardSection>
       </Card>
     );
   }
 
-  const groups = groupByKind(tickets);
+  const groups = groupByWork(tickets);
   const totalHours = tickets.reduce((sum, t) => sum + t.expectedHours, 0);
   const unmatchedParts = tickets.reduce(
     (sum, t) =>
@@ -111,7 +145,7 @@ export function RepairPreviewPanel({
           >
             <div>
               <div className="text-text-theme-secondary text-xs">
-                Tickets Queued
+                Repair Tickets
               </div>
               <div
                 className="text-text-theme-primary font-mono text-lg"
@@ -145,16 +179,21 @@ export function RepairPreviewPanel({
           <ul className="divide-border-theme-subtle">
             {groups.map((g) => (
               <li
-                key={g.kind}
+                key={g.label}
                 className="border-border-theme-subtle flex items-center justify-between border-b py-2 last:border-b-0"
                 data-testid={`repair-group-${g.kind}`}
               >
                 <div className="flex items-center gap-3">
                   <Badge variant={kindBadgeVariant(g.kind)} size="sm">
-                    {repairKindShortLabel(g.kind)}
+                    <WorkSign group={g} />
                   </Badge>
                   <span className="text-text-theme-secondary text-xs">
-                    {plural(g.count, 'ticket')}
+                    {g.count}{' '}
+                    <LogSign
+                      icon="repair"
+                      word={g.count === 1 ? 'ticket' : 'tickets'}
+                      title={g.count === 1 ? 'Ticket' : 'Tickets'}
+                    />
                   </span>
                 </div>
                 <div className="text-text-theme-primary font-mono text-sm">

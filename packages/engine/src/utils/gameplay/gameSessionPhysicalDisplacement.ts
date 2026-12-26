@@ -8,7 +8,10 @@ import type {
 import type { D6Roller } from './diceTypes';
 
 import { coordToKey } from './hexMath';
-import { gridForForcedMovement } from './movement/occupancy';
+import {
+  gridForForcedMovement,
+  unitsAfterDisplacements,
+} from './movement/occupancy';
 import {
   computeBreakGrappleDisplacementOutcome,
   computeChargeDisplacementOutcome,
@@ -32,9 +35,8 @@ interface IResolvedPhysicalDisplacementOutcome {
  * Sequenced matches pass `liveUnits`. The stored terrain grid keeps stale or
  * null occupant ids, so occupancy is rebuilt from the current positions at
  * every resolution, as MegaMek reads the live entities in the hex
- * (Compute.java:638 at 48fcb2f64). No displacement then ends with two
- * independent ground units in one hex. The automatic simulator passes them
- * too. Without `liveUnits`, legacy callers keep the supplied grid and their
+ * (Compute.java:638 at 48fcb2f64). No displacement then breaks the stacking
+ * limits. The automatic simulator passes them too. Without `liveUnits`, legacy callers keep the supplied grid and their
  * exact outcomes.
  */
 export function computeResolvedPhysicalDisplacementOutcome(options: {
@@ -59,12 +61,12 @@ export function computeResolvedPhysicalDisplacementOutcome(options: {
   const outcome = displacementOutcomeOnGrid(options, grid);
   return {
     ...outcome,
-    displacements: withoutSharedFollowThrough(
-      outcome,
-      options.attacker,
-      options.target.position,
-      grid.displacementOccupants,
-    ),
+    displacements: withFollowThrough(outcome, {
+      grid: options.grid,
+      units: options.liveUnits,
+      attackerId: options.attacker.id,
+      targetHex: options.target.position,
+    }),
   };
 }
 
@@ -157,41 +159,40 @@ function displacementOutcomeOnGrid(
 }
 
 /**
- * The attacker follows into the target's hex only when that hex empties.
- * A unit left there (a second unit stacked with the target) holds a
- * charging or pushing attacker in place. A missed DFA still falls, in its
- * own hex.
+ * The attacker follows into the target's hex. Whoever then breaks the
+ * stacking limits there is pushed on (TWGameManager.java:16338-16339,
+ * 17061-17070). With nowhere to push that unit, a charging or pushing
+ * attacker stays where it was, and a missed DFA falls in its own hex.
  */
-function withoutSharedFollowThrough(
+function withFollowThrough(
   outcome: IResolvedPhysicalDisplacementOutcome,
-  attacker: UnitState,
-  targetHex: IHexCoordinate,
-  occupants: ReadonlyMap<string, readonly string[]>,
+  battle: {
+    readonly grid: IHexGrid;
+    readonly units: UnitMap;
+    readonly attackerId: string;
+    readonly targetHex: IHexCoordinate;
+  },
 ): readonly IPhysicalDisplacement[] {
+  const { attackerId, targetHex, units } = battle;
   const key = coordToKey(targetHex);
-  const leaving = new Set(
-    outcome.displacements
-      .filter((displacement) => coordToKey(displacement.from) === key)
-      .map((displacement) => displacement.unitId),
+  const follows = outcome.displacements.find(
+    ({ to, unitId }) => unitId === attackerId && coordToKey(to) === key,
   );
-  const remains = (occupants.get(key) ?? []).some(
-    (id) =>
-      id !== attacker.id &&
-      id !== outcome.impossibleDisplacementDestroyedUnitId &&
-      !leaving.has(id),
+  if (!follows) return outcome.displacements;
+  const before = outcome.displacements.filter((entry) => entry !== follows);
+  const lost = outcome.impossibleDisplacementDestroyedUnitId;
+  const standing = Object.values(unitsAfterDisplacements(units, before)).filter(
+    ({ id }) => id !== lost,
   );
-  if (!remains) return outcome.displacements;
-  return outcome.displacements.flatMap((displacement) => {
-    if (
-      displacement.unitId !== attacker.id ||
-      coordToKey(displacement.to) !== key
-    ) {
-      return [displacement];
-    }
-    return displacement.reason === 'dfa_miss'
-      ? [{ ...displacement, to: displacement.from }]
-      : [];
+  const chain = computeDisplacementWithDominoChain({
+    ...follows,
+    grid: gridForForcedMovement(battle.grid, standing),
+    reason: follows.reason as 'push' | 'charge' | 'dfa' | 'dfa_miss',
   });
+  if (chain) return [...before, ...chain];
+  return follows.reason === 'dfa_miss'
+    ? [...before, { ...follows, to: follows.from }]
+    : before;
 }
 
 export function dfaMissDropsAttacker(

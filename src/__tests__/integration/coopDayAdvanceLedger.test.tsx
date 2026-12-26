@@ -30,7 +30,6 @@ import {
   replayed,
   useTempCampaignDatabase,
 } from '@/__tests__/api/campaigns/campaignJournalEffectsFixture';
-import { projectStateOntoCampaignStore } from '@/components/campaign/coop/campaignCoopSurfaceHelpers';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { foldCampaignFrame } from '@/lib/campaign/coop/campaignAuthoritativeFold';
 import { projectAuthoritativeStateOntoCampaign } from '@/lib/campaign/coop/campaignMirrorProjection';
@@ -45,6 +44,7 @@ import {
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { projectStateOntoCampaignStore } from '@/stores/campaign/coopCampaignProjection';
 import {
   __resetCampaignPersistenceCoordinationForTests,
   useCampaignPersistenceStore,
@@ -55,7 +55,7 @@ import {
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import {
   createGuestCoopSession,
   createHostCoopSession,
@@ -85,18 +85,13 @@ function activeCampaign(): ICampaign {
   return campaign;
 }
 
-function browserBalance(key: string): number {
-  const raw = localStorage.getItem(key);
-  if (!raw) throw new Error(`Browser record ${key} is missing`);
-  const value = JSON.parse(raw) as {
-    state: {
-      campaign?: { finances: { balance: number } };
-      finances?: { balance: number };
-    };
+function browserBalance(): number {
+  const raw = localStorage.getItem('campaign-store');
+  if (!raw) throw new Error('The browser holds no campaign');
+  const { state } = JSON.parse(raw) as {
+    state: { campaign: { finances: { balance: number } } };
   };
-  const finances = value.state.campaign?.finances ?? value.state.finances;
-  if (!finances) throw new Error(`Browser record ${key} has no finances`);
-  return finances.balance;
+  return state.campaign.finances.balance;
 }
 
 function seedSalary(id: string): void {
@@ -117,6 +112,7 @@ function seedSalary(id: string): void {
   };
   useCampaignRosterStore.setState({ campaignId: id, pilots: [entry] });
   usePilotStore.setState({
+    vaultLoaded: true,
     pilots: [
       {
         id: entry.pilotId,
@@ -268,39 +264,17 @@ describe('successful co-op host day advance and full-save financial checkpoint',
         ...campaign,
         coopSession: createGuestCoopSession(MATCH_ID, ROOM_CODE),
       };
+      const guestSaw: { day: string; balance: number }[] = [];
       const delivered: ICampaignEvent[] = [];
       const applied: boolean[] = [];
       let folding: Promise<void> = Promise.resolve();
       const handlers = new Set<CampaignSyncFrameHandler>();
-      const errors = new Set<(error: unknown) => void>();
-      const pending: Array<Promise<void>> = [];
       const transport: ICampaignSyncTransport = {
         campaignId: id,
         matchId: MATCH_ID,
         playerId: bearer.playerId,
         role: 'host',
-        sendHostIntent: (intent) => {
-          if (intent.kind === 'ReconcileBattle')
-            throw new Error('No co-op mission in this fixture');
-          pending.push(
-            entry.host
-              .applyHostIntent(intent)
-              .then((result) => {
-                if (!result.ok) throw new Error(result.reason);
-                handlers.forEach((handler) =>
-                  handler({
-                    kind: 'IntentAck',
-                    matchId: MATCH_ID,
-                    ts: new Date().toISOString(),
-                    intentId: intent.intentId,
-                  }),
-                );
-              })
-              .catch((error: unknown) => {
-                errors.forEach((handler) => handler(error));
-              }),
-          );
-        },
+        sendHostIntent: jest.fn(),
         sendProposal: jest.fn(),
         sendDecision: jest.fn(),
         sendParticipation: jest.fn(),
@@ -308,10 +282,7 @@ describe('successful co-op host day advance and full-save financial checkpoint',
           handlers.add(handler);
           return () => handlers.delete(handler);
         },
-        onError: (handler) => {
-          errors.add(handler);
-          return () => errors.delete(handler);
-        },
+        onError: () => () => undefined,
         close: jest.fn(),
         lastSeq: () => fold.current.lastSequence,
       };
@@ -352,13 +323,16 @@ describe('successful co-op host day advance and full-save financial checkpoint',
             next?.state,
           );
           if (projected) guest = projected;
+          guestSaw.push({
+            day: guest.currentDate.toISOString(),
+            balance: guest.finances.balance.amount,
+          });
         }, 'guest'),
       );
       // The queue is a synthetic compatibility seam, restored before the real
       // action captures its pre-day campaign. No mission is played here.
       store.setState({ campaign });
       const report = await store.getState().advanceDay();
-      await Promise.all(pending);
       await waitFor(() => expect(applied).toHaveLength(delivered.length));
       expect(report?.campaign.finances.balance.amount).toBe(expected);
       expect(entry.host.getState().balance).toBe(expected);
@@ -369,16 +343,18 @@ describe('successful co-op host day advance and full-save financial checkpoint',
       );
       expect(savedRecord(id).body.finances.balance).toBe(expected);
       expect((await replayed(id)).balance).toBe(expected);
-      expect(browserBalance('campaign-store')).toBe(expected);
-      expect(browserBalance(`campaign-${id}`)).toBe(expected);
+      expect(browserBalance()).toBe(expected);
       expect(
         activeCampaign().finances.transactions.map((tx) => tx.amount.amount),
       ).toEqual([transactionAmount]);
       expect(eventTypes(id)).toEqual([
         'CampaignSnapshotPublished',
-        'CampaignDayAdvanced',
         'CampaignSnapshotPublished',
+        'CampaignDayAdvanced',
       ]);
+      // The guest never held the new date with the old money.
+      const whole = { day: '3025-07-09T00:00:00.000Z', balance: expected };
+      expect(guestSaw).toEqual([whole, whole]);
       expect(applied.every(Boolean)).toBe(true);
 
       const spend = await entry.host.applyHostIntent(

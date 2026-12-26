@@ -45,7 +45,7 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     group: OptionGroupId.Medical,
     label: 'Medical System',
     description:
-      'Standard heals a wound in about a week, sooner with a doctor. Advanced injuries take weeks, a doctor treats each one once for better or worse, and neglect can stall them.',
+      'Standard heals a wound in about a week, sooner with a doctor. Advanced injuries take weeks, a doctor treats each one once for better or worse, and neglect can stall them. Alternate rolls for every injury every day with a doctor, on Mondays without, and a bad last roll leaves it permanent.',
     type: 'enum',
     enumValues: Object.values(MedicalSystem),
     defaultValue: defaults.medicalSystem,
@@ -58,6 +58,33 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
       'A doctor finds each injury harder to heal for every injury beyond two.',
     type: 'boolean',
     defaultValue: defaults.tougherHealing,
+  },
+  useToughness: {
+    key: 'useToughness',
+    group: OptionGroupId.Medical,
+    label: 'Toughness',
+    description:
+      'One person in 36 is tougher than others and one is frailer. It counts on every roll to stay awake in battle and on Alternate healing rolls, and the tough need fewer days for Advanced and Alternate injuries.',
+    type: 'boolean',
+    defaultValue: defaults.useToughness ?? false,
+  },
+  useTradeSkills: {
+    key: 'useTradeSkills',
+    group: OptionGroupId.Personnel,
+    label: 'Skills For Each Trade',
+    description:
+      'A trade somebody learns has its own Gunnery and Piloting: it starts at 8, costs less to learn and is trained by itself. Trades learned before keep their values until they are trained. While this is off, everybody uses the same skills in every trade, and the values stay stored.',
+    type: 'boolean',
+    defaultValue: defaults.useTradeSkills ?? true,
+  },
+  useSupportEdge: {
+    key: 'useSupportEdge',
+    group: OptionGroupId.Medical,
+    label: 'Edge For Doctors',
+    description:
+      'Doctors can buy Edge and use it to roll a treatment that went wrong again. Points they have bought are kept while this is off, and count again when it is on. Edge in battle has its own option, Use Edge.',
+    type: 'boolean',
+    defaultValue: defaults.useSupportEdge ?? false,
   },
   maxPatientsPerDoctor: {
     key: 'maxPatientsPerDoctor',
@@ -78,6 +105,26 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
       'An experienced doctor can treat more patients, a green one fewer.',
     type: 'boolean',
     defaultValue: defaults.doctorsUseAdministration,
+  },
+  useMASHTheatres: {
+    key: 'useMASHTheatres',
+    group: OptionGroupId.Medical,
+    label: 'Doctors Need MASH Theaters',
+    description:
+      'On contract and planetside, doctors treat only as many patients as the MASH theaters in your forces have beds for.',
+    type: 'boolean',
+    defaultValue: defaults.useMASHTheatres ?? false,
+  },
+  mashTheatreCapacity: {
+    key: 'mashTheatreCapacity',
+    group: OptionGroupId.Medical,
+    label: 'Beds Per MASH Theater',
+    description: 'Patients one MASH theater has beds for.',
+    type: 'number',
+    min: 1,
+    max: 1000,
+    step: 1,
+    defaultValue: defaults.mashTheatreCapacity ?? 25,
   },
   xpPerMission: {
     key: 'xpPerMission',

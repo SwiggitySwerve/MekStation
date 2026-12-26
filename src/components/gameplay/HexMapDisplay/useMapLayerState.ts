@@ -11,6 +11,8 @@ import { defaultMapLayers, setMapLayerVisibility } from '@/types/gameplay';
 
 import type { ITabletopProjection } from './tabletopProjection';
 
+import { normalizeRotationStep } from './projection';
+
 export interface IMapLayerInteractionState {
   readonly tabletop?: ITabletopProjection | null;
   projectionMode: MapProjectionMode;
@@ -36,10 +38,6 @@ export interface IMapLayerInteractionState {
   setShowFiringArcOverlay: React.Dispatch<React.SetStateAction<boolean>>;
   showLOSOverlay: boolean;
   setShowLOSOverlay: React.Dispatch<React.SetStateAction<boolean>>;
-}
-
-function normalizeRotationStep(step: number): MapIsometricRotationStep {
-  return (((step % 6) + 6) % 6) as MapIsometricRotationStep;
 }
 
 export function useMapLayerState(

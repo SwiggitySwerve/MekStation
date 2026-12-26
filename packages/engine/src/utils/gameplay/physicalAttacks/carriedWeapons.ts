@@ -13,6 +13,7 @@ import type {
 import {
   SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
   type PhysicalAttackLimb,
+  type PhysicalOrderLimb,
   type PhysicalAttackType,
 } from './types';
 
@@ -79,7 +80,7 @@ export function weaponLocationOfLimb(
 }
 
 export function isTorsoLimb(
-  limb: PhysicalAttackLimb | null | undefined,
+  limb: PhysicalOrderLimb | null | undefined,
 ): boolean {
   return (
     limb === 'leftTorso' || limb === 'rightTorso' || limb === 'centerTorso'
@@ -155,9 +156,13 @@ export function withVibrobladeSwitched(
 export function isPhysicalWeaponAttack(
   attackType: PhysicalAttackType,
 ): boolean {
+  // An improvised club swings by the hand weapons' rules (ClubAttackAction).
   return (
-    SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES as readonly PhysicalAttackType[]
-  ).includes(attackType);
+    attackType === 'club' ||
+    (
+      SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES as readonly PhysicalAttackType[]
+    ).includes(attackType)
+  );
 }
 
 /** Every weapon in the arms and every torso tool, the right arm's first. */

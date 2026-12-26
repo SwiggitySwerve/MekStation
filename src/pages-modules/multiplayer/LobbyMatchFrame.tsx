@@ -15,6 +15,7 @@ import { useBattleViewport } from '@/components/common/BattleViewport';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { SIGN_IN_EXPIRED, SIGN_IN_REFUSED } from '@/lib/multiplayer/client';
 import { getModeNotice } from '@/lib/multiplayer/modeAvailability';
 
 /** The head of every page around a hosted match, before the battle opens. */
@@ -52,6 +53,18 @@ export function MatchPageHeader({
       </div>
     </header>
   );
+}
+
+/**
+ * Above the password form when a match closed because of the sign-in;
+ * undefined when it closed for another reason or is open.
+ */
+export function signInEndedText(code: string | undefined): string | undefined {
+  if (code === SIGN_IN_EXPIRED)
+    return 'Your sign-in has expired. Enter your vault password to return.';
+  if (code === SIGN_IN_REFUSED)
+    return 'The server did not accept your sign-in. Enter your vault password to return.';
+  return undefined;
 }
 
 export function sessionErrorNotice(

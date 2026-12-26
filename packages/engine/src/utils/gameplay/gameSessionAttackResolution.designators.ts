@@ -6,6 +6,7 @@ import type {
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 /**
  * TAG and Narc in a session's attack resolution. MegaMek fires TAG in the
  * offboard phase, before the weapon phase (ComputeToHitIsImpossible.java:
@@ -25,11 +26,10 @@ import {
   isTagDesignatorWeapon,
   podAttachLocation,
 } from './designatorMarkers';
-import { calculateFiringArc } from './firingArc';
+import { calculateFiringArc, firingArcToString } from './firingArc';
 import { createAttackResolvedEvent } from './gameEvents';
 import { createEventBase } from './gameEvents/base';
 import { resolveBattleMechHitLocation } from './gameSessionAttackResolution.hitLocation';
-import { firingArcToString } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { loadedSemiGuided } from './indirectFireSemiGuided';
 import { semiGuidedTagResolutionToHit } from './toHit/semiGuidedTagModifiers';
@@ -60,7 +60,7 @@ export function markedToHitNumber(
     weapon.modifiers ?? payload.modifiers,
     {
       isSemiGuided: loadedSemiGuided(
-        entryAt(units, payload.attackerId).ammoState,
+        usableAmmo(entryAt(units, payload.attackerId)),
         {
           id: weaponId,
           name: weapon.weaponName,

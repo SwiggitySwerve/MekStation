@@ -2,18 +2,7 @@ import type { CombatLocation, IComponentDamageState } from '@/types/gameplay';
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 
-const TWO_OR_THREE_LEGS: readonly CombatLocation[] = [
-  'left_leg',
-  'right_leg',
-  'center_leg',
-];
-/** A four-legged 'Mech keeps its front legs in the arm locations. */
-const FOUR_LEGS: readonly CombatLocation[] = [
-  'left_leg',
-  'right_leg',
-  'left_arm',
-  'right_arm',
-];
+import { legLocations } from './legLocations';
 
 export type LegActuator =
   | ActuatorType.HIP
@@ -54,7 +43,7 @@ export function legDamage(
   fourLegged: boolean,
   cumulative = false,
 ): ILegDamage {
-  const legs = fourLegged ? FOUR_LEGS : TWO_OR_THREE_LEGS;
+  const legs = legLocations({ isQuad: fourLegged, isTripod: true });
   const isLost = (leg: CombatLocation) =>
     unit.destroyedLocations?.includes(leg) ?? false;
   return {

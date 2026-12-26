@@ -49,7 +49,10 @@ it('stops at the most seats the vehicle has room for', () => {
   const store = mount();
   // 5 + 20 t / 5 item slots
   fireEvent.change(seats(), { target: { value: '50' } });
+  // The limit is applied when the player leaves the field.
+  fireEvent.blur(seats());
   expect(store.getState().extraCrewSeats).toBe(9);
+  expect(seats()).toHaveValue(9);
   expect(
     screen.getByRole('button', { name: 'Increase Extra Crew Seats' }),
   ).toBeDisabled();

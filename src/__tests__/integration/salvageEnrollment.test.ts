@@ -15,7 +15,6 @@ import {
   storeCoopCampaignToken,
   readCoopCampaignToken,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
-import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
 import { aggregateSalvageCandidates } from '@/lib/campaign/salvage/salvageEngine';
 import {
   _resetCampaignHostRegistry,
@@ -165,7 +164,6 @@ afterEach(() => {
   useCampaignRosterStore.getState().reset();
   global.fetch = originalFetch;
   _resetCampaignHostRegistry();
-  _resetActiveCoopHosts();
 });
 
 async function seed(coop = false): Promise<ICampaign> {
@@ -421,10 +419,10 @@ it.each([false, true])(
         .forcesStore?.getState()
         .getForce(campaign.rootForceId)?.unitIds,
     ).toEqual(['existing-unit']);
-    const cache = JSON.parse(
-      window.localStorage.getItem(`campaign-${campaign.id}`)!,
-    );
-    expect(cache.state.unitCombatStates['enemy-atlas']).toBeUndefined();
+    const cache = JSON.parse(window.localStorage.getItem('campaign-store')!);
+    expect(
+      cache.state.campaign.unitCombatStates['enemy-atlas'],
+    ).toBeUndefined();
     expect(
       (await replayed(campaign.id)).rosterUnits['enemy-atlas'],
     ).toBeUndefined();

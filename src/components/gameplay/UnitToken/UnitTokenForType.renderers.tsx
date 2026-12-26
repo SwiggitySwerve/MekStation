@@ -9,13 +9,12 @@ import { PilotWoundFlash } from '@/components/gameplay/PilotWoundFlash';
 import { HEX_SIZE } from '@/constants/hexMap';
 import { TokenUnitType } from '@/types/gameplay';
 
-import type { IUnitEventState } from './tokenTypes';
-
 import { AerospaceToken } from './AerospaceToken';
 import { BattleArmorToken } from './BattleArmorToken';
 import { InfantryToken } from './InfantryToken';
 import { MechToken } from './MechToken';
 import { ProtoMechToken } from './ProtoMechToken';
+import { EMPTY_EVENT_STATE, type IUnitEventState } from './tokenTypes';
 import { VehicleToken } from './VehicleToken';
 
 /** Half-width of a token body; sizes the pilot-wound ring. */
@@ -28,22 +27,29 @@ const FEEDBACK_RING_RADIUS = HEX_SIZE * 0.7;
  * token of every unit type. All are pointer-events:none.
  */
 function TokenDamageFeedback({
+  wreck,
   eventState,
+  past,
 }: {
+  readonly wreck: boolean;
   readonly eventState: IUnitEventState;
+  readonly past: IUnitEventState;
 }): React.ReactElement {
   // On the tabletop the map's label layer puts a name tag above the unit.
   const tabletop = useTabletopProjection();
   return (
     <>
       <PilotWoundFlash
-        hitCount={eventState.pilotHitCount}
-        unconscious={eventState.unconscious}
+        // Nobody alive sits in a wreck, but a killed pilot can be why it is one.
+        hitCount={wreck ? 0 : eventState.pilotHitCount}
+        pastCount={past.pilotHitCount}
+        unconscious={!wreck && eventState.unconscious}
         killed={eventState.killed}
         tokenRadius={FEEDBACK_BODY_RADIUS}
       />
       <CritHitOverlay
         critCount={eventState.critCount}
+        pastCount={past.critCount}
         radius={FEEDBACK_RING_RADIUS}
       />
       <DamageFloater
@@ -54,15 +60,23 @@ function TokenDamageFeedback({
   );
 }
 
-/** The per-type token with the shared damage feedback over it. */
+/**
+ * The per-type token with the shared damage feedback over it. `past` is the
+ * state from the events already drawn when the token mounted.
+ */
 export function renderUnitTokenForType(
   renderToken: IUnitToken,
   eventState: IUnitEventState,
+  past: IUnitEventState = EMPTY_EVENT_STATE,
 ): React.ReactElement {
   return (
     <>
       {renderTokenBody(renderToken, eventState)}
-      <TokenDamageFeedback eventState={eventState} />
+      <TokenDamageFeedback
+        wreck={renderToken.isDestroyed || eventState.destroyed}
+        eventState={eventState}
+        past={past}
+      />
     </>
   );
 }

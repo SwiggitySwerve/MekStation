@@ -20,7 +20,7 @@ import {
 import ReplayLibraryPage from '../ReplayLibraryPage';
 
 jest.mock('next/router', () => ({
-  useRouter: () => ({ push: jest.fn() }),
+  useRouter: () => ({ query: {}, push: jest.fn() }),
 }));
 
 const BLOCKED: IReplayBlockedHistoryInfo = {
@@ -59,7 +59,7 @@ describe('ReplayBlockedHistoryPanel', () => {
     // Overflow summarized (8 shown of 10).
     expect(screen.getByText(/and 2 more/)).toBeInTheDocument();
     // Recovery guidance present.
-    expect(screen.getByText(/What you can do/)).toBeInTheDocument();
+    expect(screen.getByText(/What You Can Do/)).toBeInTheDocument();
     expect(screen.getByText(/Watch a different replay/)).toBeInTheDocument();
   });
 });

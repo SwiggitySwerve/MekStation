@@ -3,6 +3,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { makeAdvanceFixturePhase } from './advanceFixturePhase';
+import { fixQuickSkirmishOpponent } from './quickSkirmishOpponents';
 
 export async function startInteractiveQuickSkirmish(
   page: Page,
@@ -10,6 +11,7 @@ export async function startInteractiveQuickSkirmish(
   seed?: number,
   beforeLaunch?: (page: Page) => Promise<void>,
   battleModifiers?: number,
+  hiddenInformation?: string,
 ): Promise<void> {
   // The engine seed only selects combat dice. Scenario generation reads the
   // clock for terrain, forces and deployment. Keep both repeatable in tests.
@@ -28,7 +30,8 @@ export async function startInteractiveQuickSkirmish(
   if (await startQuickGame.isVisible()) await startQuickGame.click();
   await expect(selectUnits).toBeVisible({ timeout: 30_000 });
   for (const [index, name] of unitNames.entries()) {
-    await page.getByRole('button', { name }).click();
+    // Stock units come first. A copy saved by an earlier spec matches as well.
+    await page.getByRole('button', { name }).first().click();
     // A saved design loads asynchronously. Keep the chosen deployment order.
     await expect(
       page.getByRole('button', { name: 'Remove unit', exact: true }),
@@ -43,10 +46,15 @@ export async function startInteractiveQuickSkirmish(
     await page
       .getByLabel('Battle Modifiers', { exact: true })
       .fill(String(battleModifiers));
+  if (hiddenInformation !== undefined)
+    await page
+      .getByLabel('Hidden Information', { exact: true })
+      .selectOption(hiddenInformation);
   await page.getByTestId('generate-scenario-btn').click();
   await expect(page.getByTestId('interactive-skirmish-btn')).toBeEnabled({
     timeout: 20_000,
   });
+  await fixQuickSkirmishOpponent(page, battleModifiers === 0);
   await beforeLaunch?.(page);
   await page.getByTestId('interactive-skirmish-btn').click();
 
@@ -129,7 +137,7 @@ export async function beginPlayerMovement(page: Page) {
   if (shared) await expect(page.getByTestId('compact-orders')).toBeEnabled();
   else
     await expect(
-      page.getByRole('button', { name: 'Pass activation', exact: true }),
+      page.getByRole('button', { name: 'Pass Activation', exact: true }),
     ).toBeEnabled();
   return page.evaluate(() => {
     const session = window.__ZUSTAND_STORES__?.gameplay.getState().session;

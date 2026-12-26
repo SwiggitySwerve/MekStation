@@ -8,8 +8,11 @@
  * Pathfinding Algorithms
  */
 
-import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
-import type { UnitMovementType } from '@/utils/gameplay/movement/types';
+import type {
+  IHexCoordinate,
+  IHexGrid,
+  MovementTravelMode,
+} from '@/types/gameplay';
 
 import { isInBounds, isOccupied } from '@/utils/gameplay/hexGrid';
 import {
@@ -23,7 +26,7 @@ import {
   type IMovementCostContext,
   movementCostContextForStep,
 } from '@/utils/gameplay/movement/calculations';
-import { isPavementRoadBonusSurfaceFeature } from '@/utils/gameplay/movement/terrainRules';
+import { isPavementSurfaceFeature } from '@/utils/gameplay/movement/terrainRules';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 export interface IFindPathOptions {
@@ -35,7 +38,7 @@ export interface IFindPathRequest {
   readonly start: IHexCoordinate;
   readonly end: IHexCoordinate;
   readonly maxCost?: number;
-  readonly movementType?: UnitMovementType;
+  readonly movementType?: MovementTravelMode;
   readonly context?: IMovementCostContext;
   readonly options?: IFindPathOptions;
 }
@@ -47,7 +50,7 @@ type FindPathArgs =
       start: IHexCoordinate,
       end: IHexCoordinate,
       maxCost?: number,
-      movementType?: UnitMovementType,
+      movementType?: MovementTravelMode,
       context?: IMovementCostContext,
       options?: IFindPathOptions,
     ];
@@ -136,7 +139,7 @@ export function findPath(
 
       if (
         options.requirePavementRoadBonusSurface &&
-        !hexHasPavementRoadBonusSurface(grid, neighbor, movementType)
+        !hexHasPavementRoadBonusSurface(grid, neighbor)
       ) {
         continue;
       }
@@ -178,11 +181,10 @@ function normalizeFindPathRequest(args: FindPathArgs): IFindPathRequest {
 export function hexHasPavementRoadBonusSurface(
   grid: IHexGrid,
   coord: IHexCoordinate,
-  movementType: UnitMovementType,
 ): boolean {
   const hex = grid.hexes.get(coordToKey(coord));
   if (!hex) return false;
   return terrainFeaturesFromString(hex.terrain).some((feature) =>
-    isPavementRoadBonusSurfaceFeature(feature, movementType),
+    isPavementSurfaceFeature(feature),
   );
 }

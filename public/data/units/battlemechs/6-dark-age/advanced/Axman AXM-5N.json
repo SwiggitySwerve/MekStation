@@ -70,6 +70,11 @@
     {
       "id": "hag-20",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "hatchet",
+      "location": "RIGHT_ARM",
+      "slots": [7, 8, 9, 10, 11]
     }
   ],
   "criticalSlots": {

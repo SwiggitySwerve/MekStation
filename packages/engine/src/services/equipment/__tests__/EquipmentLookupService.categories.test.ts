@@ -72,9 +72,9 @@ it('resolves a Miscellaneous catalog item without expanding the mech browser', a
     category: EquipmentCategory.MISC_EQUIPMENT,
   });
   expect(
-    service.getByCategory(EquipmentCategory.MISC_EQUIPMENT),
+    service.query({ category: EquipmentCategory.MISC_EQUIPMENT }),
   ).toContainEqual(service.getById('trailer-hitch'));
-  expect(service.search('Trailer Hitch')).toContainEqual(
+  expect(service.query({ nameQuery: 'Trailer Hitch' })).toContainEqual(
     service.getById('trailer-hitch'),
   );
   expect(

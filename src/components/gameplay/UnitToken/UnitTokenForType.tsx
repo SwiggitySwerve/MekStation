@@ -18,14 +18,19 @@ import type { TacticalAnimation } from '@/stores/useAnimationQueue';
 import type { IGameEvent, IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
 import { useMovementTween } from '@/components/gameplay/animation/useMovementTween';
+import { usePastEvents } from '@/components/gameplay/effects/pastEvents';
+import { useElectedSpotters } from '@/components/gameplay/ElectedSpotters';
 import {
   isTokenVisibleToViewer,
   useWitnessedEvents,
   viewerKnownTokenPosition,
 } from '@/components/gameplay/fogVisibility';
+import { rotateMapPoint } from '@/components/gameplay/HexMapDisplay/projection';
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
-import { useTabletopProjection } from '@/components/gameplay/HexMapDisplay/TabletopContext';
-import { useElectedSpotters } from '@/components/gameplay/TacticalCommandShell';
+import {
+  useHexPlaces,
+  useTabletopProjection,
+} from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { MovementType } from '@/types/gameplay';
 
 import type { IsometricVisibilityRule } from './UnitTokenForType.effects';
@@ -36,7 +41,6 @@ import {
 } from './BattleArmorPassengerBadges';
 import {
   buildTokenWrapperProps,
-  createAnimationCleanup,
   createAnimationDoneHandler,
   createTokenClickHandler,
   createTokenDoubleClickHandler,
@@ -44,6 +48,7 @@ import {
   tokenTweenPath,
 } from './UnitTokenForType.metadata';
 import {
+  projectEvents,
   projectTokenEventState,
   projectTokenThermalState,
 } from './UnitTokenForType.projectors';
@@ -162,6 +167,20 @@ function KnownUnitToken({
       }),
     [token.unitId, events, witnessedEvents, visibleToViewer],
   );
+  const isPast = usePastEvents();
+  const pastState = useMemo(
+    () =>
+      projectEvents(
+        token.unitId,
+        witnessedEvents?.filter(({ id }) => isPast(id)),
+        // Only counted, never drawn: a unit now in fog keeps its count for
+        // when it comes back into view.
+        { visibleToViewer: true },
+      ),
+    // Only what was past when the token mounted or its battle opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isPast],
+  );
   const thermalVisualState = useMemo(
     () =>
       projectTokenThermalState(token.unitId, events, witnessedEvents, {
@@ -173,6 +192,7 @@ function KnownUnitToken({
   // and arc endpoint uses the lifted centre.
   const tabletopProjection = useTabletopProjection();
   const projectHex = tabletopProjection?.center ?? hexToPixel;
+  const place = useHexPlaces().get(token.unitId);
   const movementAnimationId = movementAnimation?.id;
   // An unseen contact's movement would trace its live route and heading.
   // The id still completes the queued animation; nothing is drawn.
@@ -195,7 +215,7 @@ function KnownUnitToken({
   });
 
   useEffect(
-    () => createAnimationCleanup(movementAnimationId),
+    () => createAnimationDoneHandler(movementAnimationId),
     [movementAnimationId],
   );
 
@@ -215,7 +235,7 @@ function KnownUnitToken({
   //
   // Hook MUST be called BEFORE the conditional BA-mounted early return
   // below so React's rules-of-hooks ordering invariant is preserved.
-  // `useElectedSpotters` returns [] when no TacticalCommandShell is in
+  // `useElectedSpotters` returns [] when no ElectedSpottersProvider is in
   // the ancestry — token degrades to no-ring when standalone.
   const shellSpotters = useElectedSpotters();
   const isSpotter =
@@ -231,9 +251,14 @@ function KnownUnitToken({
     return null;
   }
 
-  const { x, y } = shownAnimation
-    ? { x: tween.x, y: tween.y }
-    : projectHex(displayPosition);
+  // The places of a shared hex turn with the camera, not with the board.
+  const beside = rotateMapPoint(
+    (!shownAnimation && place) || { x: 0, y: 0 },
+    -(tabletopProjection?.rotationStep ?? 0),
+  );
+  const at = shownAnimation ? tween : projectHex(displayPosition);
+  const x = at.x + beside.x;
+  const y = at.y + beside.y;
   const projectedIsValidTarget =
     combatProjectionValidTarget ?? token.isValidTarget;
   const renderToken = renderTimeToken({
@@ -269,7 +294,7 @@ function KnownUnitToken({
     sourcePosition: token.position,
     x,
     y,
-    scale: tween.scale,
+    scale: shownAnimation || !place ? tween.scale : tween.scale * place.scale,
     onClick: handleClick,
     onDoubleClick: handleDoubleClick,
     fogOpacity,
@@ -309,8 +334,9 @@ function KnownUnitToken({
       projectedDestroyed={eventState.destroyed}
       tabletopProjection={tabletopProjection}
       projectHex={projectHex}
+      placeScale={shownAnimation ? undefined : place?.scale}
     >
-      {renderUnitTokenForType(renderToken, eventState)}
+      {renderUnitTokenForType(renderToken, eventState, pastState)}
     </UnitTokenWrapper>
   );
 }

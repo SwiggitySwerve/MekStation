@@ -26,8 +26,7 @@ import { isLargeSupportVehicle } from '@/utils/construction/vehicle/engine';
 import { getVehicleMountFlags } from '@/utils/construction/vehicle/equipmentMounts';
 import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 
-import { blkEngineName } from './blkEngineIdentity';
-import { formatEngineTypeCode } from './BlkExportServiceCore.formatters';
+import { blkEngineName, encodeBlkEngine } from './blkEngineIdentity';
 import { tag } from './BlkExportServiceCore.writers';
 
 export type ExportableVehicleUnit =
@@ -166,16 +165,19 @@ export function resolveVehicleInternalType(
   return undefined;
 }
 
-export function writeVehicleEngineTags(
+export function writeEngineTags(
   lines: string[],
-  unit: ExportableVehicleUnit,
+  unit: {
+    readonly engineType: number | VehicleEngineType;
+    readonly clanEngine?: boolean;
+  },
   isClanChassis: boolean,
 ): void {
   if (typeof unit.engineType === 'number') {
     // Validates the numeric code against blk-engine-codes.json.
     blkEngineName(unit.engineType);
     lines.push(tag('engine_type', String(unit.engineType)));
-    const clanEngine = 'clanEngine' in unit ? unit.clanEngine : undefined;
+    const { clanEngine } = unit;
     if (
       clanEngine !== undefined &&
       (unit.engineType === 2 || clanEngine !== isClanChassis)
@@ -185,8 +187,8 @@ export function writeVehicleEngineTags(
     return;
   }
 
-  const engineType = unit.engineType as VehicleEngineType;
-  lines.push(tag('engine_type', formatEngineTypeCode(engineType)));
+  const engineType = unit.engineType;
+  lines.push(tag('engine_type', encodeBlkEngine(engineType)));
   if (engineType === EngineType.XL_IS || engineType === EngineType.XL_CLAN) {
     lines.push(tag('clan_engine', String(engineType === EngineType.XL_CLAN)));
   }

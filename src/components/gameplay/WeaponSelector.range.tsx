@@ -1,25 +1,3 @@
-/**
- * WeaponSelector
- *
- * Per `add-combat-phase-ui-flows`: list of the attacker's weapons in
- * the Attack-phase action panel. Each row exposes a checkbox so the
- * player can multi-select which weapons to fire this round, plus
- * status badges for "Destroyed", "No ammo", and "Out of range".
- *
- * Selection is propagated up via `onToggle` so the parent (the action
- * panel wrapper) can call `useGameplayStore.togglePlannedWeapon`.
- *
- * Heat impact: the footer sums the heat cost of the currently
- * selected weapons so the player can sanity-check before opening the
- * forecast modal.
- *
- * Per `add-what-if-to-hit-preview` § 8: when the parent wires in the
- * `attacker` + `target` projections AND flips `previewEnabled = true`,
- * each row reveals three extra columns — Exp. Dmg, ± stddev, Crit % —
- * derived from `previewAttackOutcome`. Toggling the "Preview Damage"
- * header switch never fires events or mutates session state (zero-
- * commit guarantee — see preview.ts and the integration test).
- */
 import React from 'react';
 
 import type { RangeBracket } from '@/types/gameplay';
@@ -34,9 +12,8 @@ interface RangeBadgeProps {
   label: string;
   range: number;
   /**
-   * Per `add-attack-phase-ui` task 4.2: when `true`, the badge gets a
-   * high-contrast highlight so the player can spot the live range
-   * bracket without reading each value.
+   * When `true`, the badge gets a high-contrast highlight so the player can
+   * spot the live range bracket without reading each value.
    */
   active?: boolean;
 }
@@ -62,11 +39,10 @@ function RangeBadge({
   );
 }
 
-function bracketLabelForProjection(
-  rangeBracket: RangeBracket | null | undefined,
-): 'S' | 'M' | 'L' | 'E' | null | undefined {
-  if (rangeBracket === undefined) return undefined;
-  if (rangeBracket === null) return null;
+/** The badge letter of a range bracket; null when no badge is live. */
+function bracketLabel(
+  rangeBracket: RangeBracket,
+): 'S' | 'M' | 'L' | 'E' | null {
   if (rangeBracket === 'short') return 'S';
   if (rangeBracket === 'medium') return 'M';
   if (rangeBracket === 'long') return 'L';
@@ -78,4 +54,4 @@ function minimumRangePenaltyForWeapon(range: number, weapon: IWeapon): number {
   return getMinimumRangePenalty(range, weaponRangeProfile(weapon));
 }
 
-export { RangeBadge, bracketLabelForProjection, minimumRangePenaltyForWeapon };
+export { RangeBadge, bracketLabel, minimumRangePenaltyForWeapon };

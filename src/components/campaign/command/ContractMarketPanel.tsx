@@ -16,16 +16,28 @@
 import Link from 'next/link';
 import React from 'react';
 
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 
 import { CampaignRow } from '@/components/campaign/CampaignRow';
+import { OfferStart } from '@/components/campaign/ContractStart';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
+import { useStarMap } from '@/components/campaign/useStarMap';
 import { Badge, Button, buttonClasses, EmptyState } from '@/components/ui';
 import {
+  contractPlanet,
+  planetWords,
+} from '@/lib/campaign/contracts/contractPlanet';
+import {
+  contractPayTotals,
   contractSalvageShare,
   contractTermFacts,
 } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { contractInertReason } from '@/types/campaign/ContractLifecycleRules';
 import { plural } from '@/utils/formatting/plural';
+
+import { PlanetAirWarning } from './OfferPlanet';
 
 /** The id the page gives the line that says why the market is held. */
 const MARKET_BLOCKED_ID = 'market-blocked-reason';
@@ -54,13 +66,15 @@ function formatDuration(contract: IContract): string {
 interface OfferCardProps {
   /** The contract-market offer for this row. */
   readonly offer: IContract;
+  /** Where the company is, and whether salvage is paid in cash. */
+  readonly campaign?: ICampaign;
   /** Accept callback — invoked with the offer id. */
   readonly onAccept: (offerId: string) => void;
   /** Decline callback — invoked with the offer id. */
   readonly onDecline: (offerId: string) => void;
   /** Opens the negotiation of an offer; absent where nobody can bargain. */
   readonly onNegotiate?: (offerId: string) => void;
-  /** True while an action for this offer is in flight. */
+  /** True while an action for any offer is in flight: they run one by one. */
   readonly isBusy: boolean;
   readonly blockedReason?: string;
 }
@@ -98,12 +112,19 @@ function Term({
 /** One contract-market offer: its terms, with decline / negotiate / accept. */
 export function OfferCard({
   offer,
+  campaign,
   onAccept,
   onDecline,
   onNegotiate,
   isBusy,
   blockedReason,
 }: OfferCardProps): React.ReactElement {
+  const { map } = useStarMap();
+  const rosterUnits = useCampaignRosterStore((state) => state.units);
+  const planet =
+    typeof map !== 'string' && campaign
+      ? contractPlanet(offer, campaign.currentDate)
+      : undefined;
   // An offer this build cannot process cannot be accepted (S1b); it says why.
   const inertReason = contractInertReason(offer);
   const inertText =
@@ -118,7 +139,16 @@ export function OfferCard({
   const blockedBy = blockedReason ? MARKET_BLOCKED_ID : undefined;
   return (
     <CampaignRow
-      title={offer.name}
+      title={
+        <>
+          {offer.name}
+          {offer.followUpOf && (
+            <Badge variant="cyan" size="sm" className="ml-2">
+              Follow-Up
+            </Badge>
+          )}
+        </>
+      }
       data-testid={`offer-card-${offer.id}`}
       actions={
         <>
@@ -164,10 +194,26 @@ export function OfferCard({
         </>
       }
     >
+      {planet && (
+        <p
+          className="text-text-theme-secondary mt-1 text-[13px]"
+          data-testid={`offer-planet-${offer.id}`}
+        >
+          On {planet.name}: {planetWords(planet.conditions)}
+        </p>
+      )}
+      {campaign && inertReason === null && (
+        <OfferStart campaign={campaign} contract={offer} />
+      )}
       <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4 xl:grid-cols-[1.5fr_repeat(7,minmax(0,1fr))]">
         <Term label="Base Pay" testId={`offer-pay-${offer.id}`} strong>
           {offer.paymentTerms.basePayment.format()}
         </Term>
+        {contractPayTotals(offer).map(({ label, value }) => (
+          <Term key={label} label={label}>
+            {value}
+          </Term>
+        ))}
         <Term label="Duration" testId={`offer-duration-${offer.id}`}>
           {formatDuration(offer)}
         </Term>
@@ -178,7 +224,7 @@ export function OfferCard({
           {offer.targetId}
         </Term>
         <Term label="Salvage" testId={`offer-salvage-${offer.id}`}>
-          {contractSalvageShare(offer)}
+          {contractSalvageShare(offer, campaign)}
         </Term>
         {contractTermFacts(offer).map(({ label, value }) => (
           <Term key={label} label={label}>
@@ -186,6 +232,9 @@ export function OfferCard({
           </Term>
         ))}
       </dl>
+      {planet && (
+        <PlanetAirWarning conditions={planet.conditions} units={rosterUnits} />
+      )}
       {inertText && (
         <p id={inertId} className="mt-1 text-xs text-amber-400">
           {inertText}
@@ -202,6 +251,8 @@ export function OfferCard({
 export interface ContractMarketPanelProps {
   /** The visible contract-market offers (declined offers already filtered). */
   readonly offers: readonly IContract[];
+  /** Where the company is, and whether salvage is paid in cash. */
+  readonly campaign?: ICampaign;
   /** Accept callback — invoked with the offer id. */
   readonly onAccept: (offerId: string) => void;
   /** Decline callback — invoked with the offer id. */
@@ -224,6 +275,7 @@ export interface ContractMarketPanelProps {
  */
 export function ContractMarketPanel({
   offers,
+  campaign,
   onAccept,
   onDecline,
   onNegotiate,
@@ -236,16 +288,27 @@ export function ContractMarketPanel({
     return (
       <EmptyState
         title="The Contract Market Is Off"
-        message="Turn it on under Options, Contracts. New offers come on the first of the next month."
+        message={
+          <>
+            No offers come while it is off.
+            <HostOnly>
+              {' '}
+              Turn it on under Options, Contracts, and offers come on the first
+              of the next month.
+            </HostOnly>
+          </>
+        }
         action={
           campaignHref && (
-            <Link
-              prefetch={false}
-              href={`${campaignHref}/options`}
-              className={buttonClasses('primary')}
-            >
-              Open Options
-            </Link>
+            <HostOnly>
+              <Link
+                prefetch={false}
+                href={`${campaignHref}/options`}
+                className={buttonClasses('primary')}
+              >
+                Open Options
+              </Link>
+            </HostOnly>
           )
         }
         data-testid="command-empty"
@@ -256,16 +319,23 @@ export function ContractMarketPanel({
     return (
       <EmptyState
         title="No Contracts on the Market"
-        message="New offers come each month. Advance the campaign to the next month."
+        message={
+          <>
+            New offers come each month.
+            <HostOnly> Advance the campaign to the next month.</HostOnly>
+          </>
+        }
         action={
           campaignHref && (
-            <Link
-              prefetch={false}
-              href={campaignHref}
-              className={buttonClasses('primary')}
-            >
-              Go to the Dashboard
-            </Link>
+            <HostOnly>
+              <Link
+                prefetch={false}
+                href={campaignHref}
+                className={buttonClasses('primary')}
+              >
+                Go to the Dashboard
+              </Link>
+            </HostOnly>
           )
         }
         data-testid="command-empty"
@@ -279,10 +349,11 @@ export function ContractMarketPanel({
         <OfferCard
           key={offer.id}
           offer={offer}
+          campaign={campaign}
           onAccept={onAccept}
           onDecline={onDecline}
           onNegotiate={onNegotiate}
-          isBusy={busyOfferId === offer.id}
+          isBusy={!!busyOfferId}
           blockedReason={blockedReason}
         />
       ))}

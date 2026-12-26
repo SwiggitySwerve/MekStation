@@ -4,18 +4,16 @@
  */
 
 import {
+  type Facing,
   type IHexCoordinate,
   type IUnitPosition,
-  type Facing,
   FiringArc,
   type IArcResult,
 } from '@/types/gameplay';
 
 import { facingToAngle, hexAngle, hexEquals } from './hexMath';
 
-// =============================================================================
 // Arc Constants
-// =============================================================================
 
 /**
  * Arc boundaries in degrees, relative to facing.
@@ -28,9 +26,26 @@ const ARC_HALF_WIDTHS = {
   front: 60,
 };
 
-// =============================================================================
 // Arc Determination
-// =============================================================================
+
+/** Degrees from the facing to `target`, clockwise, from -180 to 180. */
+export function angleOffFacing(
+  { coord, facing }: Pick<IUnitPosition, 'coord' | 'facing'>,
+  target: IHexCoordinate,
+): number {
+  // Shared MegaMek-aligned hex geometry (hexMath.hexAngle): neighbor
+  // directions land on exact 60-degree increments, which the boundary
+  // comparisons below depend on.
+  return offFacing(hexAngle(coord, target), facing);
+}
+
+/** An absolute bearing as degrees off a facing, from -180 to 180. */
+function offFacing(bearing: number, facing: Facing): number {
+  let angle = bearing - facingToAngle(facing);
+  while (angle > 180) angle -= 360;
+  while (angle < -180) angle += 360;
+  return angle;
+}
 
 /**
  * Determine which arc a target is in relative to the attacker.
@@ -53,8 +68,7 @@ const ARC_HALF_WIDTHS = {
  *
  * Same-hex case: any attacker/target sharing a hex resolves to `Front` with
  * `angle: 0`. Upstream (`gameSessionAttackResolution.ts`) rejects the attack
- * with `AttackInvalid { SameHex }` before calling. This branch only matters
- * for non-combat visualization callers (`getArcHexes`).
+ * with `AttackInvalid { SameHex }` before calling.
  *
  * @param attacker Attacker's position with facing
  * @param target Target's coordinate
@@ -71,16 +85,8 @@ export function determineArc(
     };
   }
 
-  // Shared MegaMek-aligned hex geometry (hexMath.hexAngle): neighbor
-  // directions land on exact 60-degree increments, which the boundary
-  // comparisons below depend on.
   const absoluteAngle = hexAngle(attacker.coord, target);
-  const facingAngle = facingToAngle(attacker.facing);
-
-  let relativeAngle = absoluteAngle - facingAngle;
-  while (relativeAngle > 180) relativeAngle -= 360;
-  while (relativeAngle < -180) relativeAngle += 360;
-
+  const relativeAngle = offFacing(absoluteAngle, attacker.facing);
   const absRelative = Math.abs(relativeAngle);
 
   let arc: FiringArc;
@@ -116,76 +122,7 @@ export function firingArcProjectionLabel(
   }
 }
 
-/**
- * Get all hexes in a specific arc at a given range.
- * Note: This is approximate and useful for visualization, not exact arc checking.
- */
-export function getArcHexes(
-  center: IHexCoordinate,
-  facing: Facing,
-  arc: FiringArc,
-  maxRange: number,
-): readonly IHexCoordinate[] {
-  const position: IUnitPosition = {
-    unitId: 'temp',
-    coord: center,
-    facing,
-    prone: false,
-  };
-
-  const results: IHexCoordinate[] = [];
-
-  for (let q = -maxRange; q <= maxRange; q++) {
-    for (let r = -maxRange; r <= maxRange; r++) {
-      const target: IHexCoordinate = { q: center.q + q, r: center.r + r };
-
-      if (q === 0 && r === 0) continue;
-
-      const arcResult = determineArc(position, target);
-      if (arcResult.arc === arc) {
-        results.push(target);
-      }
-    }
-  }
-
-  return results;
-}
-
-/**
- * Get hexes in the front arc (3 directions from facing).
- */
-export function getFrontArcDirections(facing: Facing): readonly Facing[] {
-  return [
-    ((facing - 1 + 6) % 6) as Facing,
-    facing,
-    ((facing + 1) % 6) as Facing,
-  ];
-}
-
-/**
- * Get the immediate hex direction in the strict rear arc.
- */
-export function getRearArcDirections(facing: Facing): readonly Facing[] {
-  return [((facing + 3) % 6) as Facing];
-}
-
-/**
- * Get the left side arc boundary direction.
- */
-export function getLeftArcDirection(facing: Facing): Facing {
-  return ((facing - 2 + 6) % 6) as Facing;
-}
-
-/**
- * Get the right side arc boundary direction.
- */
-export function getRightArcDirection(facing: Facing): Facing {
-  return ((facing + 2) % 6) as Facing;
-}
-
-// =============================================================================
 // Weapon Arc Validation
-// =============================================================================
 
 /**
  * Check if a weapon can fire at a target based on its mounting arc.
@@ -198,46 +135,5 @@ export function canFireFromArc(
   weaponArc: FiringArc,
   targetArc: FiringArc,
 ): boolean {
-  if (weaponArc === FiringArc.Front) {
-    return targetArc === FiringArc.Front;
-  }
-
-  if (weaponArc === FiringArc.Rear) {
-    return targetArc === FiringArc.Rear;
-  }
-
-  if (weaponArc === FiringArc.Left) {
-    return targetArc === FiringArc.Left;
-  }
-
-  if (weaponArc === FiringArc.Right) {
-    return targetArc === FiringArc.Right;
-  }
-
-  return false;
-}
-
-/**
- * Get the hit location table modifier based on attack arc.
- * Front attacks use standard table, sides/rear use modified tables.
- */
-export function getArcHitModifier(arc: FiringArc): number {
-  switch (arc) {
-    case FiringArc.Front:
-      return 0;
-    case FiringArc.Left:
-    case FiringArc.Right:
-      return 0;
-    case FiringArc.Rear:
-      return 0;
-    default:
-      return 0;
-  }
-}
-
-/**
- * Determine if rear armor should be targeted based on attack arc.
- */
-export function targetsRearArmor(arc: FiringArc): boolean {
-  return arc === FiringArc.Rear;
+  return weaponArc === targetArc;
 }

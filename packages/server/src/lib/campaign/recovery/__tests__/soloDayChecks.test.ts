@@ -1,7 +1,7 @@
 /**
  * Days that pass on the Solo desk run the steps that roll dice. The quote
- * names them without a result; accepting it runs them once. A turnover
- * target of 13 makes every check fail, so departures do not depend on dice.
+ * names them without a result; accepting it runs them once. The campaign's
+ * seed is fixed, and with a turnover target of 13 somebody leaves.
  */
 import type { SoloMode } from '@/services/campaignPersistence/SoloCampaignStore';
 
@@ -9,12 +9,12 @@ import {
   readSoloSource,
   soloDatabase,
 } from '@/lib/campaign/authority/soloAuthority';
-import { enrollSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import {
   restart,
   withSoloDatabase,
 } from '@/lib/campaign/battle/__tests__/soloFixture';
 import {
+  enrollSeededCompany,
   freshAccess,
   orderRows,
   saveProgress,
@@ -22,6 +22,7 @@ import {
 } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
 import { soloOperationDesk } from '@/lib/campaign/battle/soloOperations';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { soloEnrollmentSchema } from '@/types/campaign/SoloEnrollment';
 
 import { recoverSoloCampaign } from '../../authority/soloRecovery';
 
@@ -37,7 +38,12 @@ const body = (access: Access) =>
  * A rest from 25 January to 8 February, over the monthly turnover check. */
 function enroll(mode: SoloMode, flag = true, allHurt = false) {
   const access = freshAccess();
-  enrollSoloWorkspace(access, twoUnitCompany(), mode);
+  enrollSeededCompany(
+    access,
+    mode,
+    soloEnrollmentSchema.parse(twoUnitCompany()),
+    { currentDate: '3025-01-25T00:00:00.000Z', rngSeed: 2 },
+  );
   const [, patient] = soloOperationDesk(access).pilots.map((p) => p.pilotId);
   saveProgress(access, (saved) => {
     const roster = saved.rosterProjection!;
@@ -87,12 +93,6 @@ function accept(access: Access, { desk, quote }: ReturnType<typeof restQuote>) {
 const facts = (access: Access) => ({
   desk: soloOperationDesk(access),
   body: body(access),
-});
-
-it('turns the checks on for a new solo campaign', () => {
-  const access = freshAccess();
-  enrollSoloWorkspace(access, twoUnitCompany(), 'snapshot');
-  expect(body(access).options.soloDayChecks).toBe(true);
 });
 
 describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {

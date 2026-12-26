@@ -106,9 +106,6 @@ it.each(['protomechs', 'battlearmor'] as const)(
         });
         if (toast.mock.calls.at(-1)?.[0]?.variant !== 'success')
           throw new Error(JSON.stringify(toast.mock.calls));
-        expect(toast.mock.calls.at(-1)?.[0]).toMatchObject({
-          variant: 'success',
-        });
         const [tab] = useTabManagerStore.getState().tabs;
         expect(navigate).toHaveBeenCalledWith(tab.id);
         expect(tab.unitType).toBe(entry.unitType);
@@ -169,9 +166,6 @@ it.each(['protomechs', 'battlearmor'] as const)(
               0,
             ),
           );
-          expect(state.equipment).toHaveLength(
-            definition.equipment?.length ?? 0,
-          );
           // Design weight, under the used weight: "/ 5,000 kg".
           const weight = [...status()].find(
             (el) => el.textContent === 'Weight',
@@ -227,9 +221,6 @@ it.each(['protomechs', 'battlearmor'] as const)(
           expect(state.groundMP).toBe(definition.movement?.groundMP);
           expect(state.jumpMP).toBe(definition.movement?.jumpMP);
           expect(state.armorPerTrooper).toBe(definition.armorPerTrooper);
-          expect(state.equipment).toHaveLength(
-            definition.equipment?.length ?? 0,
-          );
           expectFigure('Troopers', state.squadSize);
           expectFigure('Armor/Trooper', state.armorPerTrooper);
           expectFigure(

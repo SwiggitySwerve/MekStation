@@ -47,7 +47,6 @@ describe('campaign rejoin from a sequence', () => {
       registry,
       membership,
       grantChannel: null,
-      replicaStore: null,
     });
     socket.emit(
       'message',

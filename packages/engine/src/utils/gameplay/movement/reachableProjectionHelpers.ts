@@ -80,12 +80,15 @@ export function withPostureProjection(
 }
 
 export function formatReservedMovementCostReason(
+  cutShortMove: string | null,
+  mpSpentBefore: number,
   standingCost: number,
   pendingConversion: IPendingConversionMovementCost,
   pendingAltitudeControl: IPendingAltitudeControlMovementCost,
   postureAction: string,
 ): string {
   const parts: string[] = [];
+  if (cutShortMove) parts.push(`${cutShortMove} (${mpSpentBefore} MP)`);
   if (pendingConversion.mpCost > 0) {
     parts.push(formatPendingConversionCost(pendingConversion));
   }
@@ -98,33 +101,15 @@ export function formatReservedMovementCostReason(
   return parts.join(' and ');
 }
 
-export function formatReservedMovementAfterLabel(
-  standingCost: number,
-  pendingConversion: IPendingConversionMovementCost,
-  pendingAltitudeControl: IPendingAltitudeControlMovementCost,
-  postureAfterLabel: string,
-): string {
-  const parts: string[] = [];
-  if (pendingConversion.stepCount > 0 || pendingConversion.mpCost > 0) {
-    parts.push('conversion');
-  }
-  if (
-    pendingAltitudeControl.stepCount > 0 ||
-    pendingAltitudeControl.mpCost > 0
-  ) {
-    parts.push('altitude control');
-  }
-  if (standingCost > 0) parts.push(postureAfterLabel);
-  return parts.join(' and ');
-}
-
 export function formatReservedMovementNoun(
+  cutShortMove: string | null,
   standingCost: number,
   pendingConversion: IPendingConversionMovementCost,
   pendingAltitudeControl: IPendingAltitudeControlMovementCost,
   postureNoun: string,
 ): string {
   const parts: string[] = [];
+  if (cutShortMove) parts.push(cutShortMove);
   if (pendingConversion.stepCount > 0 || pendingConversion.mpCost > 0) {
     parts.push('conversion');
   }

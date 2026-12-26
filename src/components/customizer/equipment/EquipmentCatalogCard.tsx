@@ -1,15 +1,17 @@
 import React, { useId, useMemo } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { TechBaseBadge } from '@/components/ui/Badge';
+import { Badge, TechBaseBadge } from '@/components/ui/Badge';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import { wholeCBills } from '@/types/campaign/Money';
 import { IEquipmentItem } from '@/types/equipment';
 import { getEquipmentAccentClasses } from '@/utils/colors/equipmentColors';
+import { isBattleArmorRound } from '@/utils/equipment/ammunitionCompatibility';
 import {
   equipmentRowName,
   equipmentTechLabel,
 } from '@/utils/equipment/equipmentTechSide';
+import { catalogRoundNote } from '@/utils/equipment/roundBattleNote';
 import { getWeaponById } from '@/utils/equipment/weapons/utilities';
 import { formatTons } from '@/utils/formatting';
 import { formatTonnage } from '@/utils/physical/tonnage';
@@ -30,6 +32,8 @@ interface EquipmentCatalogCardProps {
   equipment: IEquipmentItem;
   /** Another technology has an item of this name, so the row says which it is. */
   techTwin?: boolean;
+  /** Another unit type has an item of this name, so the row says whose it is. */
+  troop?: string;
   expanded: boolean;
   readOnly: boolean;
   /** The at-limit notice's id, set only while the unit is at its limit. */
@@ -44,6 +48,7 @@ interface EquipmentCatalogCardProps {
 export function EquipmentCatalogCard({
   equipment,
   techTwin = false,
+  troop,
   expanded,
   readOnly,
   limitNoteId,
@@ -55,9 +60,13 @@ export function EquipmentCatalogCard({
 }: EquipmentCatalogCardProps): React.ReactElement {
   const detailId = useId();
   const weapon = useMemo(() => getWeaponById(equipment.id), [equipment.id]);
-  const shotsPerTon = getEquipmentLoader().getAmmunitionById(
-    equipment.id,
-  )?.shotsPerTon;
+  const round = getEquipmentLoader().getAmmunitionById(equipment.id);
+  const shotsPerTon = round?.shotsPerTon;
+  const roundNote = catalogRoundNote(round);
+  // A battle armor bin holds single shots, not a ton of them.
+  const capacity = isBattleArmorRound(equipment)
+    ? `${shotsPerTon} ${shotsPerTon === 1 ? 'shot' : 'shots'}`
+    : `${shotsPerTon} shots/t`;
   const range = weapon?.ranges
     ? `${weapon.ranges.short} / ${weapon.ranges.medium} / ${weapon.ranges.long}`
     : '—';
@@ -98,7 +107,10 @@ export function EquipmentCatalogCard({
   ];
   const statLines: StatField[][] =
     shotsPerTon !== undefined
-      ? [[plainField(`${shotsPerTon} shots/t`), ...sizeFields]]
+      ? [
+          [plainField(capacity), ...sizeFields],
+          ...(roundNote ? [[plainField(roundNote.label)]] : []),
+        ]
       : weapon
         ? [
             [
@@ -120,6 +132,7 @@ export function EquipmentCatalogCard({
   const rowName = equipmentRowName(
     equipment.name,
     techTwin ? equipment : undefined,
+    troop,
   );
   return (
     <li
@@ -150,10 +163,10 @@ export function EquipmentCatalogCard({
           <span className="min-w-0 flex-1">
             {/* The badge drops below a name that would otherwise be cut. */}
             <span
-              className={`${techTwin ? 'flex-wrap ' : ''}${workbenchStyles.catalogNameLine}`}
+              className={`${techTwin || troop ? 'flex-wrap ' : ''}${workbenchStyles.catalogNameLine}`}
             >
               <span
-                className="min-w-0 truncate text-base font-semibold text-inherit lg:text-sm"
+                className="min-w-0 py-0.5 text-base leading-5 font-semibold break-words text-inherit lg:truncate lg:py-0 lg:text-sm"
                 title={equipment.name}
               >
                 {equipment.name}
@@ -164,6 +177,13 @@ export function EquipmentCatalogCard({
                     techBase={equipment.techBase}
                     sharedTechBase={equipment.sharedTechBase}
                   />
+                </span>
+              )}
+              {troop && (
+                <span className="shrink-0">
+                  <Badge variant="slate" size="sm">
+                    {troop}
+                  </Badge>
                 </span>
               )}
               {/* Phones show no subtitle, so the count stays by the name. */}
@@ -178,7 +198,8 @@ export function EquipmentCatalogCard({
               className={`hidden lg:block ${workbenchStyles.catalogMeta}`}
             >
               {equipment.category}
-              {shotsPerTon !== undefined && ` · ${shotsPerTon} shots/t`}
+              {shotsPerTon !== undefined && ` · ${capacity}`}
+              {roundNote && ` · ${roundNote.label}`}
               {mountedCount > 0 && (
                 <>
                   {' · '}
@@ -266,6 +287,11 @@ export function EquipmentCatalogCard({
             />
             <Detail label="Battle Value" value={equipment.battleValue} />
           </dl>
+          {roundNote && (
+            <p className="text-text-theme-secondary col-span-full text-xs">
+              {roundNote.text}
+            </p>
+          )}
           {variable && (
             <p className="text-text-theme-secondary col-span-full text-xs">
               {equipment.variableEquipmentId

@@ -24,6 +24,7 @@ import {
 } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { toughnessScore } from '@/lib/campaign/personnel/toughness';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { _resetDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import handler from '@/pages/api/multiplayer/matches';
@@ -81,11 +82,21 @@ export interface IRosterSeed {
   readonly sourceVersion?: number;
   /** The pilot's campaign fatigue; any value turns the option on. */
   readonly fatigue?: number;
+  /** The pilot's Toughness score; any value turns the option on. */
+  readonly toughness?: number;
   /** The pilot is a recruit with this offer data and no record yet. */
   readonly recruit?: IPilotSkills & {
     readonly abilityIds?: readonly string[];
   };
+  /** Gives the unit limits, as an older save has them: a trade, no seats. */
+  readonly crewRole?: CampaignPersonnelRole;
+  /** The pilot has `crewRole` as a second trade, at these values; turns the option on. */
+  readonly tradeSkills?: Readonly<Record<string, number>>;
+  /** Offer data of the unit's further crew; their ids are `crew-<unit>-<n>`. */
+  readonly crew?: readonly IPilotSkills[];
 }
+
+const crewId = (unitId: string, index: number) => `crew-${unitId}-${index}`;
 
 export function libraryPayload(leftArm: number): Record<string, unknown> {
   return {
@@ -121,15 +132,52 @@ async function seedCampaign(
   host: readonly IRosterSeed[],
   guest: readonly IRosterSeed[],
 ): Promise<ICampaignAuthoritativeState> {
-  const base = buildPopulatedCampaign();
+  const populated = buildPopulatedCampaign();
+  const tough = [...host, ...guest].filter((u) => u.toughness !== undefined);
+  const base = {
+    ...populated,
+    id: campaignId,
+    options: { ...populated.options, useToughness: tough.length > 0 },
+  };
+  // The score comes from the campaign's seed, so look for a seed that gives it.
+  const seed = Array.from({ length: 5000 }, (_, rngSeed) => rngSeed).find(
+    (rngSeed) =>
+      tough.every(
+        ({ unitId, toughness }) =>
+          toughnessScore({ ...base, rngSeed }, `pilot-${unitId}`) === toughness,
+      ),
+  );
+  assert.ok(seed !== undefined);
   const template = Array.from(base.forces.values())[0];
   assert.ok(template);
   const campaign = {
     ...base,
-    id: campaignId,
+    ...(tough.length > 0 && { rngSeed: seed }),
     options: {
       ...base.options,
+      useTradeSkills: [...host, ...guest].some((u) => u.tradeSkills),
       useFatigue: [...host, ...guest].some((u) => u.fatigue !== undefined),
+    },
+    unitMaxStates: {
+      ...base.unitMaxStates,
+      ...Object.fromEntries(
+        [...host, ...guest].flatMap(({ unitId, crewRole }) =>
+          crewRole
+            ? [
+                [
+                  unitId,
+                  {
+                    unitId,
+                    maxArmorPerLocation: {},
+                    maxStructurePerLocation: {},
+                    maxAmmoPerBin: {},
+                    crewRole,
+                  },
+                ],
+              ]
+            : [],
+        ),
+      ),
     },
     rootForceId: 'force-host',
     forces: new Map([
@@ -161,25 +209,41 @@ async function seedCampaign(
         : { sourceVersion: unit.sourceVersion }),
       unitName: unit.unitId.replace('unit-', 'Mech '),
       pilotId: `pilot-${unit.unitId}`,
+      ...(unit.crew && {
+        crewIds: unit.crew.map((_, index) => crewId(unit.unitId, index)),
+      }),
       chassisVariant: 'Fixture',
       readiness: 'Ready',
     })),
-    pilots: units.map(({ unitId, recruit, fatigue }) => ({
-      pilotId: `pilot-${unitId}`,
-      ...(fatigue === undefined ? {} : { fatigue }),
-      ...(recruit ? { statblockData: { name: unitId, ...recruit } } : {}),
-      pilotName: unitId,
-      status: CampaignPilotStatus.Active,
-      primaryRole: CampaignPersonnelRole.PILOT,
-      rankIndex: 0,
-      wounds: 0,
-      recoveryTime: 0,
-      xp: 0,
-      campaignXpEarned: 0,
-      campaignKills: 0,
-      campaignMissions: 0,
-      hireDate: '3025-01-01T00:00:00.000Z',
-    })),
+    pilots: units
+      .flatMap(({ crew = [], ...unit }) => [
+        { ...unit, pilotId: `pilot-${unit.unitId}` },
+        ...crew.map((recruit, index) => ({
+          unitId: unit.unitId,
+          fatigue: undefined,
+          tradeSkills: undefined,
+          crewRole: undefined,
+          recruit,
+          pilotId: crewId(unit.unitId, index),
+        })),
+      ])
+      .map(({ unitId, recruit, fatigue, pilotId, tradeSkills, crewRole }) => ({
+        pilotId,
+        ...(tradeSkills && { tradeSkills, secondaryRole: crewRole }),
+        ...(fatigue === undefined ? {} : { fatigue }),
+        ...(recruit ? { statblockData: { name: unitId, ...recruit } } : {}),
+        pilotName: unitId,
+        status: CampaignPilotStatus.Active,
+        primaryRole: CampaignPersonnelRole.PILOT,
+        rankIndex: 0,
+        wounds: 0,
+        recoveryTime: 0,
+        xp: 0,
+        campaignXpEarned: 0,
+        campaignKills: 0,
+        campaignMissions: 0,
+        hireDate: '3025-01-01T00:00:00.000Z',
+      })),
     missions: [],
     activeMissionId: null,
     missionCount: 0,

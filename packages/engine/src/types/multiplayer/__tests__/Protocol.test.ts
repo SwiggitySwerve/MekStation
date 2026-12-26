@@ -23,9 +23,6 @@ import {
   intentHasForbiddenDiceField,
   ServerMessageSchema,
   SessionJoinSchema,
-  HEARTBEAT_INTERVAL_MS,
-  HEARTBEAT_TIMEOUT_MS,
-  RECONNECT_MAX_MS,
   isCampaignClientMessage,
   nowIso,
 } from '../Protocol';
@@ -630,6 +627,22 @@ describe('Protocol envelope schemas', () => {
       expect(() =>
         assertKnownCampaignSyncFrameKind('CampaignTimeTravel'),
       ).toThrow(/Unknown campaign-sync frame kind/);
+      // A heartbeat runs on the campaign channel but is no campaign frame.
+      expect(() => assertKnownCampaignSyncFrameKind('Heartbeat')).toThrow(
+        /Unknown campaign-sync frame kind/,
+      );
+    });
+
+    it('keeps a battle message off the campaign channel', () => {
+      const parsed = ClientMessageSchema.parse({
+        kind: 'SessionJoin',
+        matchId: 'match-campaign',
+        ts: nowIso(),
+        playerId: 'pid_guest',
+        token: 'opaque',
+      });
+
+      expect(isCampaignClientMessage(parsed)).toBe(false);
     });
   });
 
@@ -806,14 +819,6 @@ describe('Protocol envelope schemas', () => {
         code: 'NOPE',
       };
       expect(ErrorMessageSchema.safeParse(env).success).toBe(false);
-    });
-  });
-
-  describe('Constants', () => {
-    it('exposes heartbeat + reconnect tunables', () => {
-      expect(HEARTBEAT_INTERVAL_MS).toBe(20_000);
-      expect(HEARTBEAT_TIMEOUT_MS).toBe(60_000);
-      expect(RECONNECT_MAX_MS).toBe(30_000);
     });
   });
 });

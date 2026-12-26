@@ -6,6 +6,53 @@ import type { IFoggedContact } from './fogVisibility';
 
 export const FOGGED_CONTACT_LABEL = 'Last Known: Not in Line of Sight';
 
+interface IContactWords {
+  readonly status: string;
+  readonly place: string;
+  readonly unknown: string;
+}
+
+/** What the card says, by how much the viewer knows. */
+function contactWords({ inSight }: IFoggedContact): IContactWords {
+  if (!inSight)
+    return {
+      status: FOGGED_CONTACT_LABEL,
+      place: 'Last Known ',
+      unknown:
+        'Armor, heat, ammo and position stay hidden until the contact is back in sight.',
+    };
+  return inSight.identified
+    ? {
+        status: 'In Sight: Rough Condition',
+        place: '',
+        unknown: 'Exact armor, heat, ammo and pilot are not known.',
+      }
+    : {
+        status: 'In Sight: Not Identified',
+        place: '',
+        unknown: 'Design, armor, heat and ammo are not known.',
+      };
+}
+
+function ContactRow({
+  label,
+  testId,
+  children,
+}: {
+  readonly label: string;
+  readonly testId: string;
+  readonly children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <div className="flex items-center justify-between text-xs">
+      <span className="text-text-theme-muted">{label}</span>
+      <span className="text-amber-300" data-testid={testId}>
+        {children}
+      </span>
+    </div>
+  );
+}
+
 interface FoggedContactPanelProps {
   /** Public roster name; null when the intel policy withholds identity. */
   readonly name: string | null;
@@ -15,9 +62,9 @@ interface FoggedContactPanelProps {
 }
 
 /**
- * The side-panel view of an enemy fog hides from the viewer. It shows only
- * public identity and the ghost the map draws (last observed hex and
- * facing), never live state. Enemy red for identity and last-known amber
+ * The side-panel view of an enemy the viewer does not know fully: one fog
+ * hides, or one in sight that is not known exactly yet. It shows only what
+ * the viewer knows, never live state behind it. Enemy red for identity and last-known amber
  * for the status, as on the map's fog marker.
  */
 export function FoggedContactPanel({
@@ -25,17 +72,18 @@ export function FoggedContactPanel({
   designation,
   contact,
 }: FoggedContactPanelProps): React.ReactElement {
-  const { lastKnown } = contact;
+  const { lastKnown, seenOnTurn, told, inSight } = contact;
+  const words = contactWords(contact);
   return (
     <div className="flex flex-col gap-2 p-3" data-testid="fogged-contact-panel">
-      <div className="border-b border-red-200 pb-2">
+      <div className="border-b border-red-900 pb-2">
         <div
-          className="text-sm font-semibold text-red-900"
+          className="text-sm font-semibold text-red-300"
           data-testid="fogged-contact-name"
         >
           {name ?? 'Unknown Contact'}
         </div>
-        {designation !== null && (
+        {designation && (
           <div className="text-text-theme-muted text-xs">{designation}</div>
         )}
       </div>
@@ -43,33 +91,37 @@ export function FoggedContactPanel({
         className="self-start rounded border border-amber-500 bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800"
         data-testid="fogged-contact-status"
       >
-        {FOGGED_CONTACT_LABEL}
+        {words.status}
       </span>
       {lastKnown ? (
         <>
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-text-theme-muted">Last Known Hex</span>
-            <span className="text-amber-700" data-testid="fogged-contact-hex">
-              {lastKnown.position.q},{lastKnown.position.r}
-            </span>
-          </div>
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-text-theme-muted">Last Known Facing</span>
-            <span
-              className="text-amber-700"
-              data-testid="fogged-contact-facing"
-            >
-              {getFacingName(lastKnown.facing)}
-            </span>
-          </div>
+          <ContactRow label={`${words.place}Hex`} testId="fogged-contact-hex">
+            {lastKnown.position.q},{lastKnown.position.r}
+          </ContactRow>
+          <ContactRow
+            label={`${words.place}Facing`}
+            testId="fogged-contact-facing"
+          >
+            {getFacingName(lastKnown.facing)}
+          </ContactRow>
         </>
       ) : (
-        <div className="text-xs text-amber-700">No last known position.</div>
+        <div className="text-xs text-amber-300">No last known position.</div>
       )}
-      <p className="text-text-theme-secondary text-xs">
-        Armor, heat, ammo and position stay hidden until the contact is back in
-        sight.
-      </p>
+      {seenOnTurn !== undefined && (
+        <ContactRow
+          label={told ? 'Shown by the Game Master' : 'Last Seen'}
+          testId="fogged-contact-turn"
+        >
+          Turn {seenOnTurn}
+        </ContactRow>
+      )}
+      {typeof inSight?.armorPercent === 'number' && (
+        <ContactRow label="Armor" testId="fogged-contact-armor">
+          About {inSight.armorPercent}%
+        </ContactRow>
+      )}
+      <p className="text-text-theme-secondary text-xs">{words.unknown}</p>
     </div>
   );
 }

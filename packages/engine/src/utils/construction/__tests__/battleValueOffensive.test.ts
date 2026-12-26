@@ -13,10 +13,9 @@
  */
 
 import { EngineType } from '@/types/construction/EngineType';
+import { calculateAmmoBVPools } from '@/utils/construction/battleValueAmmo';
 
 import {
-  calculateAmmoBVWithExcessiveCap,
-  calculateOffensiveBV,
   calculateOffensiveBVWithHeatTracking,
   type OffensiveBVConfig,
 } from '../battleValueOffensive';
@@ -226,49 +225,34 @@ describe('calculateOffensiveBVWithHeatTracking — type modifier', () => {
   });
 });
 
-describe('calculateAmmoBVWithExcessiveCap', () => {
+describe('calculateAmmoBVPools total', () => {
   it('returns 0 when no ammo provided', () => {
-    expect(calculateAmmoBVWithExcessiveCap([], [])).toBe(0);
+    expect(calculateAmmoBVPools([], []).total).toBe(0);
   });
 
   it('caps ammo BV at the matching weapon BV (excessive ammo rule)', () => {
     // Weapon ac-10 with BV 100; ammo bv 200 (way too much)
     // Expected: ammoBV = min(200, 100) = 100
-    const total = calculateAmmoBVWithExcessiveCap(
+    const total = calculateAmmoBVPools(
       [{ id: 'isac10', bv: 100 }],
       [{ id: 'isac10ammo', bv: 200, weaponType: 'ac-10' }],
-    );
+    ).total;
     expect(total).toBe(100);
   });
 
   it('returns 0 for ammo with no matching weapon', () => {
-    const total = calculateAmmoBVWithExcessiveCap(
+    const total = calculateAmmoBVPools(
       [{ id: 'ml', bv: 46 }],
       [{ id: 'ammo-ac-10', bv: 30, weaponType: 'ac-10' }],
-    );
+    ).total;
     expect(total).toBe(0);
   });
 
   it('matches LRTorpedo ammo to LRM-equivalent LRT launcher BV', () => {
-    const total = calculateAmmoBVWithExcessiveCap(
+    const total = calculateAmmoBVPools(
       [{ id: 'lrt-10', bv: 108 }],
       [{ id: 'ammo-lrtorpedo-10', bv: 11, weaponType: 'lrtorpedo-10' }],
-    );
+    ).total;
     expect(total).toBe(11);
-  });
-});
-
-describe('calculateOffensiveBV (legacy, no heat tracking)', () => {
-  it('returns 0 for empty weapons', () => {
-    expect(calculateOffensiveBV([])).toBe(0);
-  });
-
-  it('halves rear-mounted weapon BV in legacy path', () => {
-    const result = calculateOffensiveBV([
-      { id: 'medium-laser', rear: true },
-      { id: 'medium-laser' },
-    ]);
-    // Catalog lookup: medium-laser BV = 46 → 23 + 46 = 69
-    expect(result).toBe(69);
   });
 });

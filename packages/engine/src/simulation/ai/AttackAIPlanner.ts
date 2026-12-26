@@ -3,7 +3,6 @@ import {
   isAmmoDependent,
   selectedAmmoWeaponType,
 } from '@/utils/gameplay/ammoTracking/weapons';
-import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 import { itemAt } from '@/utils/indexed';
 
@@ -12,6 +11,7 @@ import type { IAIUnitState, IWeapon } from './types';
 
 import { computeAmmoRunway } from './AIAmmoRunway';
 import { maximumWeaponRange } from './AILoadedWeapon';
+import { callsForCluster } from './AIRoundsByTarget';
 import {
   canHit,
   estimateAIAttackToHit,
@@ -30,11 +30,8 @@ import {
 import { scoreTarget } from './AttackAITargetScoring';
 import {
   type IAttackPlanningOptions,
-  targetArcFromAttacker,
-  weaponCanCoverArc,
   selectPlannableWeapons,
   orderWeaponsByEfficiency,
-  bracketRankFor,
 } from './AttackAIWeaponSelection';
 
 export class AttackAI {
@@ -52,13 +49,19 @@ export class AttackAI {
         .map((weapon) => maximumWeaponRange(attacker, weapon)),
     );
 
-    if (maxWeaponRange === 0 || maxWeaponRange === -Infinity) {
+    // A reach of 0 counts: pop-up mines work in the own hex.
+    if (maxWeaponRange === -Infinity) {
       return [];
     }
 
     return allUnits.filter((target) => {
       if (target.unitId === attacker.unitId) return false;
       if (target.destroyed) return false;
+      if (
+        attacker.chainWhipPartnerId !== undefined &&
+        target.unitId !== attacker.chainWhipPartnerId
+      )
+        return false;
 
       const distance = weaponAttackDistance(attacker, target);
       return distance <= maxWeaponRange;
@@ -66,17 +69,10 @@ export class AttackAI {
   }
 
   /**
-   * Per `improve-bot-basic-combat-competence` task 2.5: pick the
-   * highest-score target via `scoreTarget`. Uses `random` only for
-   * tie-breaking. Pre-task this was a uniform random pick — the new
-   * pipeline preferentially fires on the most threatening / killable
-   * target.
+   * Pick the highest-score target via `scoreTarget`, so the bot fires on the
+   * most threatening / killable target. Uses `random` only for tie-breaking.
    *
-   * `attacker` is now required to compute the score; existing callers
-   * with only `targets + random` still get the deterministic-tiebreak
-   * behavior via the optional-attacker overload.
-   *
-   * Per `add-ai-resource-planning` (A2): `resource` threads the tier's
+   * `resource` threads the tier's
    * resource block into `scoreTarget` so the crit-seeking term is applied.
    * Omitted (or with a zero `critSeekingWeight`) the score is the legacy
    * threat-only value — every existing caller is unaffected.
@@ -84,24 +80,17 @@ export class AttackAI {
   selectTarget(
     targets: readonly IAIUnitState[],
     random: SeededRandom,
-    attacker?: IAIUnitState,
+    attacker: IAIUnitState,
     resource?: IAITierResourceParameters,
     options?: IAITargetEstimateOptions,
   ): IAIUnitState | null {
     if (targets.length === 0) {
       return null;
     }
-    if (!attacker) {
-      // Legacy uniform-random behavior preserved for tests / callers
-      // that don't yet supply the attacker.
-      const index = random.nextInt(targets.length);
-      return itemAt(targets, index);
-    }
     // Threat-scored pick: highest score wins; ties broken by random.
     // ALWAYS call `random.nextInt` (even when tied.length === 1) so the
-    // bot consumes a constant number of randoms per call, matching the
-    // legacy path's draw rate. This keeps downstream event sequences
-    // deterministic across runs that share a seed (regression: the
+    // bot consumes a constant number of randoms per call. This keeps downstream
+    // event sequences deterministic across runs that share a seed (regression: the
     // SimulationRunner determinism tests were flaky when the random
     // consumption depended on whether a tie existed).
     const engageableTargets = options?.enforceWeaponPlanningLegality
@@ -156,7 +145,7 @@ export class AttackAI {
   }
 
   /**
-   * Per `add-ai-resource-planning` (A2): the resource-aware fire-list
+   * The resource-aware fire-list
    * planner. Wraps `selectWeapons` with the three A2 priority modulators —
    * ammo-runway conservation, weapon-mode selection — and reports the
    * per-weapon mode so the caller can record it on the declared attack.
@@ -213,8 +202,7 @@ export class AttackAI {
     > = {
       distance,
       pilot,
-      targetStructure: target.structureState,
-      targetEvading: target.isEvading,
+      callsForCluster: () => callsForCluster(target),
     };
     // Each weapon takes its heat from what the ones before it left. Without a
     // budget from the caller no mode is refused for its heat.
@@ -295,7 +283,7 @@ export class AttackAI {
 }
 
 /**
- * Per `add-ai-resource-planning` (A2): one entry in a resource-planned fire
+ * One entry in a resource-planned fire
  * list — the weapon, its selected firing mode, and its ammo runway. Returned
  * by `AttackAI.planFireList`.
  */
@@ -324,15 +312,3 @@ function defaultShotsPerTurn(weapon: IWeapon): number {
   }
   return isAmmoDependent(weapon) ? 1 : 0;
 }
-
-/**
- * Per-change test hook: re-export internal helpers so unit tests can
- * assert on them without standing up a full `AttackAI` instance.
- * Not part of the public surface.
- */
-export const __testing__ = {
-  targetArcFromAttacker,
-  weaponCanCoverArc,
-  bracketRankFor,
-  calculateFiringArc, // re-exported for convenience
-};

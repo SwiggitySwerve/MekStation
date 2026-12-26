@@ -49,10 +49,7 @@ import {
   AerospaceSubType,
 } from '@/types/unit/AerospaceInterfaces';
 import { makeSmallCraftCrew } from '@/utils/construction/aerospace/crewCalculations';
-import {
-  computeAerospaceEditorMass,
-  type AerospaceEditorSourceOnlyFacts,
-} from '@/utils/construction/aerospace/editorMass';
+import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
 import { resolveAerospaceSourceArmor } from '@/utils/construction/aerospace/sourceArmor';
 import { serializeCustomAerospaceState } from '@/utils/serialization/CustomUnitSerializer';
 import { aerospaceSupportSaveFields } from '@/utils/serialization/CustomUnitSerializer.aerospace';
@@ -91,39 +88,6 @@ async function importBlkAerospace(
     throw new Error(`Expected aerospace definition for ${suffix}`);
   }
   return imported.data.definition;
-}
-
-/**
- * Derive editor-mass source facts strictly from the typed AerospaceState itself
- * (no external side-channel or original-definition snapshot).
- */
-function stateMassOptions(state: AerospaceState): {
-  readonly sourceOnly: AerospaceEditorSourceOnlyFacts;
-} {
-  return {
-    sourceOnly: {
-      ...(state.armorTechRating !== undefined
-        ? { armorTechRating: state.armorTechRating }
-        : {}),
-      ...(state.baseChassisFireConWeight !== undefined
-        ? { baseChassisFireConWeight: state.baseChassisFireConWeight }
-        : {}),
-      ...(state.transporters !== undefined
-        ? { transporters: state.transporters }
-        : {}),
-      ...(state.lifeBoats !== undefined ? { lifeBoat: state.lifeBoats } : {}),
-      ...(state.escapePods !== undefined
-        ? { escapePod: state.escapePods }
-        : {}),
-      ...(state.originalBuildYear !== undefined
-        ? { originalBuildYear: state.originalBuildYear }
-        : {}),
-      ...(state.designType !== undefined
-        ? { designType: state.designType }
-        : {}),
-      ...(state.vstol !== undefined ? { vstol: state.vstol } : {}),
-    },
-  };
 }
 
 function saveAndReopen(
@@ -224,10 +188,7 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
         transporters: ['cargobay:59.5:1:1::-1:0'],
       });
 
-      const origMass = computeAerospaceEditorMass(
-        original,
-        stateMassOptions(original),
-      );
+      const origMass = computeAerospaceEditorMass(original);
       expect(origMass.available).toBe(true);
       if (!origMass.available) return;
       expect(origMass.terms.getWeightArmor).toBe(6);
@@ -244,10 +205,7 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
       store.getState().addEquipment(makeMediumLaser(), AerospaceLocation.NOSE);
       const edited = store.getState();
 
-      const editedMass = computeAerospaceEditorMass(
-        edited,
-        stateMassOptions(edited),
-      );
+      const editedMass = computeAerospaceEditorMass(edited);
       expect(editedMass.available).toBe(true);
       if (!editedMass.available) return;
       expect(editedMass.terms.getWeightArmor).toBe(6);
@@ -274,7 +232,7 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
       });
       expect(dup.equipment).toHaveLength(edited.equipment.length);
       expect(dup.transporters).not.toBe(edited.transporters);
-      const dupMass = computeAerospaceEditorMass(dup, stateMassOptions(dup));
+      const dupMass = computeAerospaceEditorMass(dup);
       expect(dupMass.available).toBe(true);
       if (!dupMass.available) return;
       expect(dupMass.used).toBe(editedMass.used);
@@ -304,10 +262,7 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
       expect(reopened.armorAllocation[AerospaceLocation.NOSE]).toBe(44);
       expect(reopened.equipment).toHaveLength(edited.equipment.length);
 
-      const reopenedMass = computeAerospaceEditorMass(
-        reopened,
-        stateMassOptions(reopened),
-      );
+      const reopenedMass = computeAerospaceEditorMass(reopened);
       expect(reopenedMass.available).toBe(true);
       if (!reopenedMass.available) return;
       expect(reopenedMass.used).toBe(editedMass.used);
@@ -408,7 +363,7 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
   });
 
   describe('Source armor type/tech where typed across ASF, Mixed-tech, Primitive, and Patchwork', () => {
-    it('maps IS Ferro-Aluminum (Ahab AHB-443b) to typed FERRO_FIBROUS_IS with exact 90.0t live mass without sourceOnly, and tracks armor/payload edits', () => {
+    it('maps IS Ferro-Aluminum (Ahab AHB-443b) to typed FERRO_FIBROUS_IS with exact 90.0t live mass, and tracks armor/payload edits', () => {
       const def = loadCatalogDefinition('Ahab AHB-443b.json');
       const original = mapAerospaceDefinitionToState(def);
 
@@ -677,10 +632,7 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
         transporters: baseDef.transporters,
       });
 
-      const origMass = computeAerospaceEditorMass(
-        original,
-        stateMassOptions(original),
-      );
+      const origMass = computeAerospaceEditorMass(original);
       expect(origMass.available).toBe(true);
       if (!origMass.available) return;
       // Astrolux base is 200t (65t engine); adding 2 lifeboats + 3 escape pods (+35t, TestSmallCraft.java:430)
@@ -711,10 +663,7 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
         designType: 0,
         transporters: original.transporters,
       });
-      const reopenedMass = computeAerospaceEditorMass(
-        reopened,
-        stateMassOptions(reopened),
-      );
+      const reopenedMass = computeAerospaceEditorMass(reopened);
       expect(reopenedMass.available).toBe(true);
       if (!reopenedMass.available) return;
       expect(reopenedMass.used).toBe(origMass.used);
@@ -772,10 +721,7 @@ describe('aerospace state seams: mapper, duplicate, custom save/reload, and mass
       // BLKConvFighterFile.java:118: 50t * 5T = 250
       expect(cfOrig.safeThrust).toBe(5);
       expect(cfOrig.engineRating).toBe(250);
-      const cfMass = computeAerospaceEditorMass(
-        cfOrig,
-        stateMassOptions(cfOrig),
-      );
+      const cfMass = computeAerospaceEditorMass(cfOrig);
       expect(cfMass.available).toBe(true);
       if (!cfMass.available) return;
       expect(cfMass.terms.getWeightMisc).toBe(2.5);

@@ -11,6 +11,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 import type {
+  IConsciousnessRolledPayload,
   IGameEvent,
   IPilotHitPayload,
   IUnitDestroyedPayload,
@@ -20,6 +21,7 @@ import type {
 import { GameEventType } from '@/types/gameplay';
 
 import { isPilotKilled, isPilotUnconscious } from './damageFeedback';
+import { retold } from './effects/pastEvents';
 import { formatEvent } from './EventLogDisplay.formatters';
 import { isTokenVisibleToViewer } from './fogVisibility';
 import { deriveLabelNames } from './tabletop/labelNames';
@@ -37,6 +39,8 @@ function spokenRank(event: IGameEvent): number | null {
       if (isPilotKilled(payload)) return 1;
       return isPilotUnconscious(payload) ? 4 : null;
     }
+    case GameEventType.ConsciousnessRolled:
+      return (event.payload as IConsciousnessRolledPayload).awake ? null : 4;
     case GameEventType.AmmoExplosion:
       return 2;
     case GameEventType.LocationDestroyed:
@@ -99,6 +103,7 @@ interface IAnnouncerMemory {
   readonly sessionId: string;
   readonly live: boolean;
   readonly heard: Set<string>;
+  events: readonly IGameEvent[];
   visible: readonly IUnitToken[];
 }
 
@@ -129,6 +134,7 @@ export function BattleEventAnnouncer({
         sessionId,
         live,
         heard: new Set(events.map((event) => event.id)),
+        events,
         visible,
       };
       setMessage((current) =>
@@ -136,6 +142,8 @@ export function BattleEventAnnouncer({
       );
       return;
     }
+    retold(before.events, events)?.past.forEach((id) => before.heard.add(id));
+    before.events = events;
     const fresh = events.filter((event) => !before.heard.has(event.id));
     fresh.forEach((event) => before.heard.add(event.id));
     const text = spokenMessage(fresh, visible, before.visible);

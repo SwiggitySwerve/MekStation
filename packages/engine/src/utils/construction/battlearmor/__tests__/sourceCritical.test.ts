@@ -2,10 +2,10 @@ import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { BattleArmorUnitHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
 
 import {
-  getBattleArmorMountSlotCapacities,
   validateBattleArmorSourceCriticals,
   validateBattleArmorUnitCriticals,
 } from '../sourceCritical';
+import { getBattleArmorMountSlotCapacities } from '../sourceCriticalRules';
 import { validateBattleArmorSource } from '../validation';
 
 // Pinned MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 & mm-data 50f7efef0c9f775b0258f8283525ed4f906e1985.
@@ -1017,8 +1017,8 @@ describe('Battle Armor source critical-slot and unallocated-equipment validation
   });
 
   describe('validateBattleArmorSource IBattleArmor wiring & explicit gaps', () => {
-    it('replaces the NIU-only stub on IBattleArmor without false positives on turret Quads', () => {
-      // Unallocated non-NIU weapon on BLK-parsed IBattleArmor is now rejected!
+    it('rejects an unallocated weapon on IBattleArmor and accepts turret Quads', () => {
+      // A weapon that is not an NIU and has no location is rejected.
       const badElemDoc = parseBlk({
         type: 'Clan Level 2',
         motion_type: 'Jump',

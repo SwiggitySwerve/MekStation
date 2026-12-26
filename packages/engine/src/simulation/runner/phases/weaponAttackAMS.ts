@@ -6,10 +6,10 @@ import type {
 } from '@/types/gameplay';
 
 import { isEnergyWeapon } from '@/utils/gameplay/ammoTracking';
+import { usableBins } from '@/utils/gameplay/ammoTracking/usableBins';
 import {
   getEligibleReactiveAMSMounts,
   resolveAMSAmmoWeaponType,
-  usableAMSAmmoState,
 } from '@/utils/gameplay/amsEligibility';
 import {
   assignAMSToMissileHits,
@@ -34,7 +34,6 @@ import { weaponTypeFromMountId } from './weaponAttackHelpers';
 export interface IReactiveAMSRunnerOptions {
   readonly incomingAttackArc?: FiringArc;
   readonly targetWeapons?: readonly IWeapon[];
-  readonly targetWeaponRoster?: readonly IWeapon[];
   readonly targetAmmoState?: Record<string, IAmmoSlotState>;
   readonly targetState?: IUnitGameState;
   readonly unavailableAMSWeaponIds?: readonly string[];
@@ -43,7 +42,7 @@ export interface IReactiveAMSRunnerOptions {
 }
 
 export interface IResolvedAMSInterception {
-  readonly resolution: 'cluster-table' | 'single-missile';
+  readonly resolution: 'cluster-table' | 'single-missile' | 'attack-value';
   readonly amsWeaponId: string;
   readonly ammoWeaponType: string;
   readonly incomingProjectiles: number;
@@ -145,10 +144,6 @@ function findOperationalAMS(
 ): IWeapon | undefined {
   const eligibleAMS = getEligibleReactiveAMSMounts({
     mounts: options.targetWeapons,
-    roster:
-      options.targetWeaponRoster && options.targetWeaponRoster.length > 0
-        ? options.targetWeaponRoster
-        : undefined,
     targetState: options.targetState,
     targetAmmoState: options.targetAmmoState,
     incomingAttackArc: options.incomingAttackArc,
@@ -175,7 +170,7 @@ function resolvedAMSAmmoWeaponType(
   if (isEnergyWeapon(amsWeapon.name)) {
     return weaponTypeFromMountId(amsWeapon.id);
   }
-  const usableAmmo = usableAMSAmmoState(
+  const usableAmmo = usableBins(
     options.targetAmmoState ?? options.targetState?.ammoState,
     options.targetState,
   );
@@ -253,6 +248,43 @@ export function resolveSingleMissileAMSInterception(
     ammoConsumed: isEnergyWeapon(amsWeapon.name) ? 0 : 1,
     roll: [roll],
   };
+}
+
+/** A point of the attack value for each pip (MissileWeaponHandler.java:923-931). */
+function resolveAttackValueAMSInterception(
+  damage: number,
+  options: IReactiveAMSRunnerOptions & { readonly d6Roller: () => number },
+): IResolvedAMSInterception | undefined {
+  const amsWeapon = findOperationalAMS(options);
+  if (amsWeapon === undefined) return undefined;
+  const roll = options.d6Roller();
+  const projectilesRemaining = Math.max(0, damage - roll);
+  return {
+    resolution: 'attack-value',
+    amsWeaponId: amsWeapon.id,
+    ammoWeaponType: resolvedAMSAmmoWeaponType(amsWeapon, options),
+    incomingProjectiles: damage,
+    projectilesIntercepted: damage - projectilesRemaining,
+    projectilesRemaining,
+    ammoConsumed: isEnergyWeapon(amsWeapon.name) ? 0 : 1,
+    roll: [roll],
+  };
+}
+
+/** What an anti-missile system leaves of `damage`, an attack value of the air. */
+export function resolveAttackValueAMS(
+  weapon: IWeapon,
+  damage: number,
+  options: IReactiveAMSRunnerOptions & { readonly d6Roller: () => number },
+): {
+  readonly damage: number;
+  readonly amsInterception?: IResolvedAMSInterception;
+} {
+  if (!isAMSInterceptable(weapon.id, weapon.name)) return { damage };
+  const amsInterception = resolveAttackValueAMSInterception(damage, options);
+  return amsInterception
+    ? { damage: amsInterception.projectilesRemaining, amsInterception }
+    : { damage };
 }
 
 export function resolveSingleMissileAMSWeaponHit(

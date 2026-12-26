@@ -1,13 +1,15 @@
 /**
  * Contract Processor — daily contract lifecycle management.
  *
- * Three responsibilities:
- *   1. Expire contracts whose `endDate` has passed (legacy behaviour
- *      from Phase 2; preserved via `processContracts`).
+ * Four responsibilities:
+ *   1. Expire contracts whose `endDate` has passed (legacy behaviour;
+ *      preserved via `processContracts`).
  *   2. Pay readable, unposted entries in the legacy fulfillment queue.
  *      Current battle outcomes already post their payments at apply time.
  *   3. Pay the installments of staged contracts and settle them at their end
  *      date (`advanceContract`).
+ *   4. Move the start of a contract the company has not reached
+ *      (`moveUnreachedStarts`).
  *
  * The processor reads two campaign-extension fields:
  *   - `pendingFulfilledContractIds`: legacy queue, possibly with repeats.
@@ -15,20 +17,27 @@
  *     closed, so re-emitted bus events don't double-pay.
  *
  * A contract that ends here also moves faction standing
- * (`applyContractStanding` counts each contract once).
+ * (`applyContractStanding` counts each contract once) and can lead to a
+ * follow-up offer (`offerFollowUp`).
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { Transaction } from '@/types/campaign/Transaction';
-import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { isContract, type IMission } from '@/types/campaign/Mission';
 import { logger } from '@/utils/logger';
 
+import type {
+  ICampaignWithBattleState,
+  IPostBattleCampaignExtensions,
+} from './planBattleOutcome';
+
+import { processContracts } from '../contractProcessing';
 import { advanceContract } from '../contracts/advanceContract';
-import { processContracts } from '../dayAdvancement';
+import { moveUnreachedStarts } from '../contracts/contractArrival';
+import { offerFollowUp } from '../contracts/followUpContract';
 import {
   type IDayProcessor,
   type IDayProcessorResult,
@@ -39,24 +48,11 @@ import {
   applyContractStanding,
   standingChangeEvents,
 } from '../factionStanding/contractStanding';
+import { salvageRepayment } from '../salvage/salvageRepayment';
 import { asEventDataRecord } from '../utils/processorHelpers';
 import { applyContractClosure } from './contractClosure';
 
-// =============================================================================
-// Extension Surface
-// =============================================================================
-
-interface IFulfillmentExtensions {
-  readonly pendingBattleOutcomes?: readonly ICombatOutcome[];
-  readonly pendingFulfilledContractIds?: readonly string[];
-  readonly processedFulfilledContractIds?: readonly string[];
-}
-
-type ICampaignWithFulfillment = ICampaign & IFulfillmentExtensions;
-
-// =============================================================================
 // Day Processor
-// =============================================================================
 
 export const contractProcessor: IDayProcessor = {
   id: 'contracts',
@@ -64,11 +60,9 @@ export const contractProcessor: IDayProcessor = {
   displayName: 'Contract Processing',
 
   process(campaign: ICampaign): IDayProcessorResult {
-    const extended = campaign as ICampaignWithFulfillment;
+    const extended = campaign as ICampaignWithBattleState;
 
-    // -----------------------------------------------------------------
     // Step 1 — legacy expiration (endDate → SUCCESS).
-    // -----------------------------------------------------------------
     const expirationResult = processContracts(extended);
     const workingMissions: Map<string, IMission> = expirationResult.missions;
 
@@ -79,9 +73,7 @@ export const contractProcessor: IDayProcessor = {
       data: asEventDataRecord(evt),
     }));
 
-    // -----------------------------------------------------------------
-    // Step 2 — Wave 5 §9 fulfillment closure.
-    // -----------------------------------------------------------------
+    // Step 2 — fulfillment closure.
     const pending = extended.pendingFulfilledContractIds ?? [];
     const alreadyClosed = new Set(extended.processedFulfilledContractIds ?? []);
 
@@ -117,9 +109,7 @@ export const contractProcessor: IDayProcessor = {
       closedThisRun.push(contractId);
     }
 
-    // -----------------------------------------------------------------
     // Step 3 — staged contracts: installments, then settlement.
-    // -----------------------------------------------------------------
     const queued = extended.pendingBattleOutcomes ?? [];
     for (const [id, mission] of Array.from(workingMissions)) {
       if (!isContract(mission) || isContractInert(mission)) continue;
@@ -136,11 +126,33 @@ export const contractProcessor: IDayProcessor = {
           payment,
         ));
       events.push(...day.events);
+      // Salvage kept beyond the share is repaid at the final payment.
+      const repaid =
+        !mission.lifecycle?.settlement && day.contract.lifecycle?.settlement
+          ? salvageRepayment(campaign, day.contract)
+          : undefined;
+      if (repaid) {
+        ({ balance, transactions } = recordTransaction(
+          { balance, transactions },
+          repaid,
+        ));
+        events.push({
+          type: 'salvage_repaid',
+          description: `${repaid.description}: ${repaid.amount.format()}`,
+          severity: 'warning',
+          data: { contractId: id, payoutAmount: repaid.amount.amount },
+        });
+      }
     }
 
-    // -----------------------------------------------------------------
+    // Step 4 — contracts the company is not at.
+    const starts = moveUnreachedStarts({
+      ...campaign,
+      missions: workingMissions,
+    });
+    events.push(...starts.events);
+
     // Build the updated campaign object.
-    // -----------------------------------------------------------------
     const remainingPending = pending.filter((id) => !alreadyClosed.has(id));
     const nextProcessedFulfilled = [
       ...(extended.processedFulfilledContractIds ?? []),
@@ -149,7 +161,7 @@ export const contractProcessor: IDayProcessor = {
 
     const updatedCampaign: ICampaign = {
       ...campaign,
-      missions: workingMissions,
+      missions: new Map(starts.missions),
       finances: {
         ...campaign.finances,
         balance,
@@ -166,7 +178,7 @@ export const contractProcessor: IDayProcessor = {
       ...({
         pendingFulfilledContractIds: remainingPending,
         processedFulfilledContractIds: nextProcessedFulfilled,
-      } satisfies IFulfillmentExtensions),
+      } satisfies IPostBattleCampaignExtensions),
     } as ICampaign;
 
     // Contracts that ended today, by date, by settlement or from the queue.
@@ -177,6 +189,9 @@ export const contractProcessor: IDayProcessor = {
       const before = campaign.missions.get(id)?.status;
       if (mission.status === before && !closedThisRun.includes(id)) continue;
       ended = applyContractStanding(ended, mission, campaign.currentDate);
+      const followUp = offerFollowUp(ended, mission);
+      ended = followUp.campaign;
+      events.push(...followUp.events);
       endedIds.push(id);
     }
     events.push(

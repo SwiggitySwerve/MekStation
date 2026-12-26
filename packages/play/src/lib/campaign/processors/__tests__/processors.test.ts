@@ -1,12 +1,13 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IForce } from '@/types/campaign/Force';
 import type { ILoan } from '@/types/campaign/Loan';
+import type { IInjury } from '@/types/campaign/Person';
 
 import {
   type ICampaign,
   createDefaultCampaignOptions,
 } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import {
   MissionStatus,
@@ -18,7 +19,6 @@ import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { type IMission, createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
-import { createInjury } from '@/types/campaign/Person';
 
 import {
   campaignDayStores,
@@ -109,17 +109,11 @@ function createTestCampaign(overrides?: Partial<ICampaign>): ICampaign {
 describe('healingProcessor', () => {
   afterEach(() => clearStores());
 
-  it('should have correct id, phase, and displayName', () => {
-    expect(healingProcessor.id).toBe('healing');
-    expect(healingProcessor.phase).toBe(DayPhase.PERSONNEL);
-    expect(healingProcessor.displayName).toBe('Personnel Healing');
-  });
-
   it('should return healing events for wounded personnel', () => {
     // Guarantee the 2d6 medicine roll always succeeds (TN = 7, roll = 12).
     const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0.99);
 
-    const injury = createInjury({
+    const injury: IInjury = {
       id: 'inj-1',
       type: 'Broken Arm',
       location: 'Left Arm',
@@ -127,7 +121,7 @@ describe('healingProcessor', () => {
       daysToHeal: 1,
       permanent: false,
       acquired: new Date('3025-01-01'),
-    });
+    };
 
     // Populate roster store so healingProcessor sees the Wounded entry.
     // A DOCTOR entry must also be present — without one, getBestAvailableDoctor
@@ -174,12 +168,6 @@ describe('healingProcessor', () => {
 });
 
 describe('contractProcessor', () => {
-  it('should have correct id, phase, and displayName', () => {
-    expect(contractProcessor.id).toBe('contracts');
-    expect(contractProcessor.phase).toBe(DayPhase.MISSIONS);
-    expect(contractProcessor.displayName).toBe('Contract Processing');
-  });
-
   it('should return events for expired contracts', () => {
     const missions = new Map<string, IMission>();
     missions.set(
@@ -310,12 +298,6 @@ describe('contractProcessor', () => {
 describe('dailyCostsProcessor', () => {
   afterEach(() => clearStores());
 
-  it('should have correct id, phase, and displayName', () => {
-    expect(dailyCostsProcessor.id).toBe('dailyCosts');
-    expect(dailyCostsProcessor.phase).toBe(DayPhase.FINANCES);
-    expect(dailyCostsProcessor.displayName).toBe('Daily Costs');
-  });
-
   it('should return cost events when there are costs', () => {
     // "cost events" test relies on unit maintenance from forces (not personnel
     // salary), so store setup is not required here — unit cost path reads
@@ -396,6 +378,7 @@ describe('registerBuiltinProcessors', () => {
         'repair-progress',
         'dailyCosts',
         'financial',
+        'financialYear',
         'restock',
         'acquisition',
         'random-events',
@@ -404,6 +387,7 @@ describe('registerBuiltinProcessors', () => {
         'faction-standing',
         'scenario-encounter-bridge',
         'inventory-projection',
+        'lapsed-commanders',
         'refit',
         'morale',
         'aging',
@@ -418,7 +402,7 @@ describe('registerBuiltinProcessors', () => {
     registerBuiltinProcessors(campaignDayStores);
 
     const processors = getDayPipeline().getProcessors();
-    expect(processors).toHaveLength(30);
+    expect(processors).toHaveLength(32);
   });
 
   it('should register processors in correct phase order', () => {
@@ -441,7 +425,7 @@ describe('registerBuiltinProcessors', () => {
     // adds repair-progress (UNITS=500). Expected order:
     //   PERSONNEL × 5, MARKETS × 3, post-battle, salvage, repair,
     //   contracts, contract-morale (MISSIONS+10), contract-events, maintenance,
-    //   repair-progress, refit (UNITS), service (FORCES), FINANCES × 3,
+    //   repair-progress, refit (UNITS), service (FORCES), FINANCES × 4,
     //   EVENTS × 7, EVENTS+10, CLEANUP.
     expect(processors[0].phase).toBe(DayPhase.PERSONNEL);
     expect(processors[1].phase).toBe(DayPhase.PERSONNEL);
@@ -463,16 +447,17 @@ describe('registerBuiltinProcessors', () => {
     expect(processors[16].phase).toBe(DayPhase.UNITS);
     expect(processors[17].id).toBe('service');
     expect(processors[18].phase).toBe(DayPhase.FINANCES);
-    expect(processors[19].phase).toBe(DayPhase.FINANCES);
+    expect(processors[19].id).toBe('financialYear');
     expect(processors[20].phase).toBe(DayPhase.FINANCES);
-    expect(processors[21].phase).toBe(DayPhase.EVENTS);
+    expect(processors[21].phase).toBe(DayPhase.FINANCES);
     expect(processors[22].phase).toBe(DayPhase.EVENTS);
     expect(processors[23].phase).toBe(DayPhase.EVENTS);
     expect(processors[24].phase).toBe(DayPhase.EVENTS);
     expect(processors[25].phase).toBe(DayPhase.EVENTS);
     expect(processors[26].phase).toBe(DayPhase.EVENTS);
     expect(processors[27].phase).toBe(DayPhase.EVENTS);
-    expect(processors[28].phase).toBe(DayPhase.EVENTS + 10);
-    expect(processors[29].phase).toBe(DayPhase.CLEANUP);
+    expect(processors[28].phase).toBe(DayPhase.EVENTS);
+    expect(processors[29].phase).toBe(DayPhase.EVENTS + 10);
+    expect(processors[30].phase).toBe(DayPhase.CLEANUP);
   });
 });

@@ -1,6 +1,6 @@
 import type { InteractiveSession } from '@/engine/GameEngine';
 import type {
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -13,16 +13,20 @@ import {
   GameSide,
   IGameSession,
   IGameplayUIState,
+  type IHexCoordinate,
   MovementType,
   type IAttackIntentState,
   type MovementEnhancementActivationKind,
+  type IUnitOrderChoice,
   type UnitOrder,
 } from '@/types/gameplay';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
+import { isComputerPlayed } from '@/utils/gameplay/computerPlayed';
 import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
+import { ejectionEvents } from '@/utils/gameplay/ejection';
 import { orderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
-import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
   appendEvent,
@@ -60,18 +64,19 @@ import {
 } from './useGameplayStore.phaseGuard';
 import { usePhysicalAttackPlanStore } from './useGameplayStore.physicalAttackPlan';
 
-export interface IGameplayActionPayload {
+export interface IGameplayActionPayload extends IUnitOrderChoice {
   readonly firstMover?: GameSide;
   readonly direction?: 'left' | 'right';
   readonly secondaryFacing?: Facing;
   readonly unitId?: string;
   readonly targetUnitId?: string;
   readonly attackType?: PhysicalAttackType;
-  readonly limb?: PhysicalAttackLimb;
+  readonly limb?: PhysicalOrderLimb;
   readonly weaponId?: string;
   readonly on?: boolean;
   readonly order?: UnitOrder;
   readonly peerId?: string | null;
+  readonly hex?: IHexCoordinate | null;
 }
 
 interface GameplayActionContext {
@@ -119,6 +124,7 @@ const GAMEPLAY_ACTION_HANDLERS: Readonly<
   'switch-equipment': handleSwitchEquipmentAction,
   'unit-order': handleUnitOrderAction,
   'choose-c3-network': handleChooseC3Network,
+  'choose-arrival-hex': handleChooseArrivalHex,
   'request-spot': handleRequestSpotAction,
   'begin-round': handleBeginRoundAction,
   'choose-order': handleTurnChoice,
@@ -193,17 +199,9 @@ function handleEjectAction(context: GameplayActionContext): void {
 
   clearSelectedUnit(
     context,
-    appendEvent(
-      session,
-      createUnitEjectedEvent(
-        session.id,
-        session.events.length,
-        session.currentState.turn,
-        session.currentState.phase,
-        selectedUnitId,
-        'player_declared',
-      ),
-    ),
+    ejectionEvents(session, selectedUnitId, {
+      reason: 'player_declared',
+    }).reduce(appendEvent, session),
   );
 }
 
@@ -352,21 +350,32 @@ function handleChooseC3Network(context: GameplayActionContext): void {
   setSessionFromInteractive(context);
 }
 
+function handleChooseArrivalHex(context: GameplayActionContext): void {
+  const { interactiveSession: host, payload } = context;
+  if (!host || !payload?.unitId || payload.hex === undefined) return;
+  host.chooseArrivalHex(payload.unitId, payload.hex);
+  setSessionFromInteractive(context);
+}
+
 function handleUnitOrderAction(context: GameplayActionContext): void {
   const { session, interactiveSession: host, payload } = context;
   const unitId = getActivePhaseUnitId(session);
-  const order = payload?.order;
-  if (!unitId || !order || !mayGiveUnitOrder(session, unitId, order)) return;
+  const { order, troopers, charge } = payload ?? {};
+  const choice = { troopers, charge };
+  if (!unitId || !order || !mayGiveUnitOrder(session, unitId, order, choice))
+    return;
   if (!host) {
     // A flying shutdown rolls for its forced landing, so it needs dice.
     const dice = {
       d6Roller: defaultD6Roller,
       grid: createRecoveredGridFromSession(session),
     };
-    context.set({ session: giveUnitOrder(session, unitId, order, dice) });
+    context.set({
+      session: giveUnitOrder(session, unitId, order, dice, choice),
+    });
     return;
   }
-  host.giveUnitOrder(unitId, order);
+  host.giveUnitOrder(unitId, order, choice);
   setSessionFromInteractive(context);
   if (getActivePhaseUnitId(host.getSession()) === unitId) return;
   // The order ended the unit's activation.
@@ -501,7 +510,8 @@ function handleTurnChoice(context: GameplayActionContext): void {
     if (
       !id ||
       payload?.unitId !== id ||
-      current.currentState.units[id].side !== GameSide.Player
+      current.currentState.units[id].side !== GameSide.Player ||
+      isComputerPlayed(current, id)
     )
       return;
     host.passActivation(id);
@@ -531,6 +541,8 @@ function handleLockAction(context: GameplayActionContext): void {
   const { session, ui, phase } = context;
   const unitId = ui.selectedUnitId;
   if (!unitId || phase !== GamePhase.Movement) return;
+  // An aircraft cannot stand still: it takes flight orders or passes.
+  if (isInFlight(session.currentState.units[unitId])) return;
 
   context.set({ session: lockMovement(session, unitId) });
 }

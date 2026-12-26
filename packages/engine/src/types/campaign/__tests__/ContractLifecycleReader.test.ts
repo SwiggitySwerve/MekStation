@@ -6,14 +6,13 @@ import {
   SHIPPED_LIFECYCLE_READER,
   contractInertReason,
   isContractInert,
-  parseLifecycleReaderHeader,
   readLifecycleReaderHeader,
   requiredLifecycleReaderVersion,
 } from '../ContractLifecycleRules';
 
 describe('contract lifecycle reader floor (S1b)', () => {
   it('never writes rules this build cannot read', () => {
-    expect(LIFECYCLE_RULES_READER_MAX).toBe(2);
+    expect(LIFECYCLE_RULES_READER_MAX).toBe(3);
     expect(SHIPPED_LIFECYCLE_READER).toBe(1);
     expect(CURRENT_LIFECYCLE_RULES_WRITER).toBeLessThanOrEqual(
       LIFECYCLE_RULES_READER_MAX,
@@ -42,7 +41,6 @@ describe('contract lifecycle reader floor (S1b)', () => {
     ['2, 2', 1, false],
     [['2', '2'], 1, false],
   ])('reads header %p as level %p (declared %p)', (raw, level, declared) => {
-    expect(parseLifecycleReaderHeader(raw)).toBe(level);
     expect(readLifecycleReaderHeader(raw)).toEqual({ level, declared });
   });
 
@@ -64,10 +62,11 @@ describe('contract lifecycle reader floor (S1b)', () => {
 
   it('judges a contract inert against the reader, never the validator', () => {
     expect(isContractInert({ lifecycleRulesVersion: 2 })).toBe(false);
-    expect(contractInertReason({ lifecycleRulesVersion: 3 })).toBe(
+    expect(isContractInert({ lifecycleRulesVersion: 3 })).toBe(false);
+    expect(contractInertReason({ lifecycleRulesVersion: 4 })).toBe(
       'newer-rules',
     );
-    expect(isContractInert({ lifecycleRulesVersion: 3 })).toBe(true);
+    expect(isContractInert({ lifecycleRulesVersion: 4 })).toBe(true);
     for (const legacy of [undefined, 1]) {
       expect(isContractInert({ lifecycleRulesVersion: legacy })).toBe(false);
       expect(contractInertReason({ lifecycleRulesVersion: legacy })).toBeNull();

@@ -13,7 +13,6 @@ import type {
   HeatPhaseUnitContext,
 } from '../gameSessionHeat.types';
 
-import { buildDefaultCriticalSlotManifest } from '../criticalHitResolution';
 import { type DiceRoller } from '../diceTypes';
 import {
   createHeatGeneratedEvent,
@@ -87,17 +86,17 @@ function makeShutdownSession(
 
   session = appendEvent(
     session,
-    createShutdownCheckEvent(
-      session.id,
-      session.events.length,
-      currentTurn,
-      currentPhase,
-      UNIT_ID,
-      initialHeat,
-      6,
-      4,
-      true,
-    ),
+    createShutdownCheckEvent({
+      gameId: session.id,
+      sequence: session.events.length,
+      turn: currentTurn,
+      phase: currentPhase,
+      unitId: UNIT_ID,
+      heatLevel: initialHeat,
+      targetNumber: 6,
+      roll: 4,
+      shutdownOccurred: true,
+    }),
   );
 
   if (initialHeat > 0) {
@@ -154,7 +153,6 @@ function makeUnitContext(
 
 const DISABLED_CRITICAL_CONTEXT: HeatCriticalContext = {
   enabled: false,
-  getOrSeedCriticalManifest: () => buildDefaultCriticalSlotManifest(),
   heatCriticalD6Roller: () => 4,
   maxTechCriticalLocationRoller: () => 0,
 };

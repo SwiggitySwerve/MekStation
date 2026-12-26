@@ -23,15 +23,14 @@ import {
   rollGroundedDropshipHit,
 } from './aerospace/groundedDropshipHit';
 import { groundedDropshipTarget } from './aerospace/groundedDropshipTarget';
+import { calledFacing } from './calledShots';
 import { type D6Roller, type DiceRoller, roll2d6 } from './diceTypes';
+import { firingArcToString } from './firingArc';
 import {
   emitAerospaceAttackHit,
   emitAerospaceDamage,
 } from './gameSessionAerospaceAttackResolution';
-import {
-  buildUnitDestroyedEventOnce,
-  firingArcToString,
-} from './gameSessionAttackResolutionHelpers';
+import { buildUnitDestroyedEventOnce } from './gameSessionAttackResolutionHelpers';
 import { emitProtoMechAttackHit } from './gameSessionProtoMechAttackResolution';
 import {
   emitPlatoonAttackHit,
@@ -54,6 +53,10 @@ export interface INativeAttackHit {
   readonly weaponData: IWeaponAttackData;
   readonly attackRollTotal: number;
   readonly toHitNumber: number;
+  /** What a glancing blow adds to the critical rolls. */
+  readonly glancingModifier?: number;
+  /** A later group of a shot whose first group has hit already. */
+  readonly laterHit?: boolean;
   readonly attackDirection: VehicleAttackDirection;
   readonly ammoBinId?: string | null;
   readonly diceRoller: DiceRoller;
@@ -62,6 +65,15 @@ export interface INativeAttackHit {
   readonly physical?: boolean;
   /** A gas cloud, which open ground does not double on a platoon. */
   readonly gas?: boolean;
+  /** Inside a vehicle: no open ground, but the air counts. */
+  readonly aboard?: boolean;
+  /**
+   * A blast, which harms a platoon twice as much and every trooper of a squad.
+   * It finds a platoon in the open always, or as the ground has it.
+   */
+  readonly areaEffect?: 'open' | 'terrain';
+  /** The location struck makes a vehicle roll nothing for its motive system. */
+  readonly sparesMotive?: boolean;
   /** A lance blow, which may pierce the armor it leaves. */
   readonly lance?: boolean;
   /** A melee blow that takes off the rotor of a VTOL it hits. */
@@ -78,7 +90,10 @@ export interface INativeAttackHit {
 export interface INativeHitEventWriter {
   readonly gameId: string;
   readonly turn: number;
+  readonly phase: GamePhase;
   readonly nextSequence: number;
+  /** The battle before this damage. */
+  readonly history: readonly IGameEvent[];
   readonly emit: (event: IGameEvent) => void;
 }
 
@@ -103,6 +118,8 @@ export function buildNativeDamageBatch(
   const output: INativeHitEventWriter = {
     gameId,
     turn,
+    phase: input.phase,
+    history,
     get nextSequence() {
       return history.length + events.length;
     },
@@ -156,7 +173,8 @@ export function resolveGroundedDropshipCoverHit(input: {
           sourceUnitId: attackerId,
           state: target.state,
           arc: hit.arc,
-          isTAC: hit.isTAC,
+          location: { direction: hit.direction, total: hit.roll.total },
+          unit: ship,
           damage,
           diceRoller: d6Roller,
         },
@@ -190,7 +208,7 @@ export function resolveNativeAttackHitEvents(
   }
   if (combat?.kind === 'proto') {
     return buildNativeDamageBatch(input, (output) =>
-      emitProtoMechAttackHit(input, combat.state, output, input.history),
+      emitProtoMechAttackHit(input, combat.state, output),
     );
   }
   if (combat?.kind === 'aero') {
@@ -206,6 +224,7 @@ export function resolveNativeAttackHitEvents(
       }
       shipHit = rollGroundedDropshipHit({
         ...ship,
+        facing: calledFacing(ship.facing, input.weaponData.calledShotDirection),
         attackerPosition: input.attackerPosition,
         d6Roller: input.d6Roller,
       });
@@ -246,8 +265,11 @@ export function resolveNativeMeleeHitEvents(input: {
   readonly grid?: IHexGrid;
   readonly lance?: boolean;
   readonly gas?: boolean;
+  readonly aboard?: boolean;
   readonly fromFront?: boolean;
+  readonly areaEffect?: INativeAttackHit['areaEffect'];
   readonly destroysRotor?: boolean;
+  readonly sparesMotive?: boolean;
   /** The physical phase when left out. */
   readonly phase?: GamePhase;
 }): readonly IGameEvent[] | null {

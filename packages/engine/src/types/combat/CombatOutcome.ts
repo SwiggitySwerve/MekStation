@@ -8,10 +8,8 @@
  * roster updates) needs to advance state without re-deriving from the raw
  * event log.
  *
- * The shape composes the existing `IPostBattleReport` (Phase 1) under
- * `report` rather than duplicating its fields, so the UI's after-action
- * screen keeps working unchanged. New campaign-specific data lives on
- * the outer outcome and on the per-unit `IUnitCombatDelta` array.
+ * The after-action report sits under `report`; campaign-specific data lives
+ * on the outer outcome and on the per-unit `IUnitCombatDelta` array.
  */
 
 import type { BattleUnitManifest } from '@/types/campaign/BattleUnitManifest';
@@ -21,9 +19,12 @@ import type {
   CampaignCondition,
   CarriedCriticalHit,
 } from '@/types/gameplay/CampaignCondition';
+import type { IBombLoad } from '@/types/gameplay/GameSessionHexAttackEvents';
 import type { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 import type { UnitExitReason } from '@/utils/gameplay/unitOperability';
+
+import type { CrewSeatStatus, PerCrewSeat } from '../pilot/MechCrewType';
 
 /**
  * Schema version literal — bump on any breaking change to `ICombatOutcome`
@@ -38,8 +39,8 @@ export const COMBAT_OUTCOME_VERSION: CombatOutcomeVersion = 1;
 
 /**
  * Reason a tactical session ended. Mirrors the union used on
- * `IGameEndedPayload.reason` plus an explicit `WITHDRAWAL` value so
- * Phase 3 retreat resolution maps cleanly onto the campaign layer.
+ * `IGameEndedPayload.reason` plus an explicit `WITHDRAWAL` value so a
+ * retreat maps cleanly onto the campaign layer.
  */
 export enum CombatEndReason {
   Destruction = 'destruction',
@@ -94,25 +95,21 @@ export interface IUnitCombatDelta {
   /** Historical custom-design version, only when recorded with this outcome. */
   readonly sourceVersion?: number;
   /**
-   * Pilot linkage — the session unit's `IGameUnit.pilotRef` (vault pilot
-   * id), populated at derivation by `unitToDelta`. Additive per
-   * `add-campaign-fast-forward-api` design D9 ("Sanctioned production
-   * fix: engine-derived outcome pilot attribution"): `unitId` is a
-   * session-scoped composite (`${side}-${slot}-${unitRef}`,
-   * `preBattleSessionBuilder.ts:buildSessionUnitId`) and was never a
-   * roster pilot id — post-battle application previously resolved
-   * roster entries by `unitId` anyway, which only worked when a fixture
-   * hand-rigged `unitId === pilotId`. `pilotRef` lets
-   * `applyOutcomeDeltas` (`postBattleProcessor.ts`) resolve the REAL
-   * pilot linkage, falling back to `unitId` when absent (persisted
-   * outcomes, hand-built fixtures predating this field) — see
-   * `campaign-combat-loop`'s "Engine-Derived Outcome Pilot Attribution"
-   * requirement. `undefined`/`null` for outcomes derived before this
-   * field existed, or for units with no assigned pilot (opponents/NPCs).
+   * Vault pilot id of the session unit's pilot. `unitId` is a session-scoped
+   * composite (`preBattleSessionBuilder.ts:buildSessionUnitId`), not a pilot
+   * id. Absent on older outcomes and on units with no assigned pilot, where
+   * readers fall back to `unitId`.
    */
   readonly pilotRef?: string | null;
   /** Side the unit fought on. */
   readonly side: GameSide;
+  /** An ally the computer played (`IGameUnit.playedBy`), not the company's. */
+  readonly playedBy?: 'computer';
+  /**
+   * A ground vehicle or VTOL, whose people roll to survive its loss. Omitted
+   * for every other unit and on outcomes from before it was recorded.
+   */
+  readonly isVehicle?: true;
   /** True if the unit was destroyed during the session. */
   readonly destroyed: boolean;
   /**
@@ -124,13 +121,22 @@ export interface IUnitCombatDelta {
    * which falls back to the outcome's `report.log`.
    */
   readonly exitReason?: UnitExitReason;
+  /**
+   * The battle ended before this unit reached it, so the unit fought nobody
+   * and nobody can take it. Omitted for a unit that was on the map.
+   */
+  readonly neverArrived?: true;
   /** Coarse status used by salvage / repair routing. */
   readonly finalStatus: UnitFinalStatus;
   /** Armor remaining per location at end of combat. */
   readonly armorRemaining: Readonly<Record<string, number>>;
-  /** Internal structure remaining per location at end of combat. */
+  /**
+   * Internal structure remaining per location at end of combat. A limb that was
+   * blown off whole keeps its armor and structure here, though it is on
+   * `destroyedLocations`; results from before that say 0.
+   */
   readonly internalsRemaining: Readonly<Record<string, number>>;
-  /** Locations whose internals reached zero. */
+  /** Locations destroyed or blown off. */
   readonly destroyedLocations: readonly string[];
   /** Component IDs / names destroyed by criticals (engine, gyro, weapons, ...). */
   readonly destroyedComponents: readonly string[];
@@ -141,6 +147,11 @@ export interface IUnitCombatDelta {
   readonly openingCondition?: CampaignCondition;
   /** Lasting critical hits taken in this battle, in order. Omitted when none. */
   readonly criticalHits?: readonly CarriedCriticalHit[];
+  /**
+   * Bombs this aircraft took from the campaign's stores and did not bring back:
+   * dropped, or aboard when it was lost. Omitted when none.
+   */
+  readonly bombsUsed?: IBombLoad;
   /** Heat reading at session end (post heat phase). */
   readonly heatEnd: number;
   /** Ammo bin remaining-rounds, keyed by binId. */
@@ -148,7 +159,7 @@ export interface IUnitCombatDelta {
   /**
    * Pilot state snapshot used by the campaign roster pipeline. `killed`
    * and `finalStatus: KIA` mean the pilot reached 6 hits or the unit was
-   * destroyed by a pilot kill or a destroyed head, never after ejecting
+   * destroyed by a crew or pilot kill or a destroyed head, never after ejecting
    * (`isPilotKilled` in `packages/engine/src/lib/battle-session/outcome/combatOutcome.ts`).
    */
   readonly pilotState: {
@@ -156,13 +167,23 @@ export interface IUnitCombatDelta {
     readonly wounds: number;
     readonly killed: boolean;
     readonly finalStatus: PilotFinalStatus;
+    /**
+     * Each seat of a 'Mech crewed by several people, once one was not awake.
+     * A `dead` seat died alone; `killed` is the whole crew.
+     */
+    readonly crewSeats?: PerCrewSeat<CrewSeatStatus>;
   };
+  /**
+   * `pilotState` as the battle left it, once a game master corrected the
+   * pilot's hits or the driver of a lost vehicle rolled to survive. Both are
+   * the pilot's alone, so the rest of the crew read this. Omitted otherwise.
+   */
+  readonly crewState?: IUnitCombatDelta['pilotState'];
 }
 
 /**
- * Top-level combat outcome. Composes the existing Phase 1
- * `IPostBattleReport` under `report` and adds the per-unit deltas plus
- * scenario / contract linkage that Phase 3 wiring (Wave 5) populates.
+ * Top-level combat outcome. Composes the `IPostBattleReport` under
+ * `report` and adds the per-unit deltas plus scenario / contract linkage.
  */
 export interface ICombatOutcome {
   /** Stamped to `COMBAT_OUTCOME_VERSION` at derivation time. */
@@ -171,18 +192,16 @@ export interface ICombatOutcome {
   readonly matchId: string;
   /**
    * Campaign contract this match resolved, when available. Null when
-   * the session was a one-off skirmish or before Wave 5 wiring populates
-   * it.
+   * the session was a one-off skirmish.
    */
   readonly contractId: string | null;
   /**
-   * Scenario instance this match represents, when available. Null until
-   * Wave 5 wiring populates it.
+   * Scenario instance this match represents, when available, else null.
    */
   readonly scenarioId: string | null;
   /** End reason normalized to the `CombatEndReason` enum. */
   readonly endReason: CombatEndReason;
-  /** Composed Phase 1 after-action report (UI-compatible). */
+  /** Composed after-action report (UI-compatible). */
   readonly report: IPostBattleReport;
   /** Per-unit campaign-facing deltas. */
   readonly unitDeltas: readonly IUnitCombatDelta[];
@@ -201,6 +220,12 @@ export interface ICombatOutcome {
    * outcomes, which are valued from the battle value estimate.
    */
   readonly opponentNewPrices?: Readonly<Record<string, IUnitNewPrice>>;
+  /**
+   * Set when the browser's stored event log could not be read: `report.log` is
+   * empty because the log is missing, not because nothing happened. This is the
+   * stored text, kept as it was (`waitingLogs.ts`).
+   */
+  readonly unreadableLog?: string;
 }
 
 /**

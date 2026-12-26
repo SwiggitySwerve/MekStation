@@ -1,5 +1,5 @@
 /**
- * Replica-side idempotent apply for grant delivery items (design D7).
+ * Replica-side idempotent apply for grant delivery items.
  *
  * Apply-once by per-grant deliverySequence. Re-delivery of an already
  * applied sequence is a no-op. A gap or a collision (same sequence,

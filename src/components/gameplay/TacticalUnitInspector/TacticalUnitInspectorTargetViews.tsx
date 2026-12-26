@@ -1,14 +1,10 @@
 import React from 'react';
 
-import { Badge } from '@/components/ui/Badge';
-
-import type {
-  TargetProjection,
-  StatusBadgeSpec,
-} from './TacticalUnitInspectorViewPrimitives';
+import type { TargetProjection } from './TacticalUnitInspectorViewPrimitives';
 
 import {
   InfoRow,
+  StatusFlags,
   heatStatusColor,
 } from './TacticalUnitInspectorViewPrimitives';
 
@@ -106,52 +102,48 @@ function TargetStatusFlags({
   projection,
 }: {
   readonly projection: TargetProjection;
-}): React.ReactElement | null {
-  const badges: StatusBadgeSpec[] = [
-    {
-      show: projection.destroyed,
-      label: 'Destroyed',
-      variant: 'red',
-    },
-    {
-      show: projection.shutdown !== null && projection.shutdown,
-      label: 'Shutdown',
-      variant: 'slate',
-    },
-    {
-      show: projection.prone,
-      label: 'Prone',
-      variant: 'yellow',
-    },
-  ];
-  const visibleBadges = badges.filter((badge) => badge.show);
-  if (visibleBadges.length === 0) return null;
-
+}): React.ReactElement {
   return (
-    <div className="flex flex-wrap gap-1" data-testid="inspector-status-flags">
-      {visibleBadges.map((badge) => (
-        <Badge key={badge.label} size="sm" variant={badge.variant}>
-          {badge.label}
-        </Badge>
-      ))}
-    </div>
+    <StatusFlags
+      badges={[
+        {
+          show: projection.destroyed,
+          label: 'Destroyed',
+          variant: 'red',
+        },
+        {
+          show: projection.shutdown !== null && projection.shutdown,
+          label: 'Shutdown',
+          variant: 'slate',
+        },
+        {
+          show: projection.prone,
+          label: 'Prone',
+          variant: 'yellow',
+        },
+      ]}
+    />
   );
 }
 
 export function TargetView({
   projection,
   smallUnit,
-  swarmLines = [],
+  statusLines = [],
+  shockSigns,
 }: {
   readonly projection: TargetProjection;
   /** A platoon's or squad's troopers, shown to exact intel only. */
   readonly smallUnit?: React.ReactNode;
   /** Who it swarms or is swarmed by; the board shows both, at any intel. */
-  readonly swarmLines?: readonly string[];
+  readonly statusLines?: readonly string[];
+  /** What a taser still does to it, if the viewer may know. */
+  readonly shockSigns?: React.ReactNode;
 }): React.ReactElement {
   return (
     <div className="flex flex-col gap-2 p-3" data-testid="inspector-target">
       <TargetHeader projection={projection} />
+      {shockSigns}
       <DamageBandRow projection={projection} />
       {smallUnit ? (
         projection.isExact && smallUnit
@@ -159,9 +151,9 @@ export function TargetView({
         <TargetExactFields projection={projection} />
       )}
       <TargetStatusFlags projection={projection} />
-      {swarmLines.length > 0 && (
+      {statusLines.length > 0 && (
         <p className="text-xs font-medium" data-testid="inspector-swarm">
-          {swarmLines.join(' · ')}
+          {statusLines.join(' · ')}
         </p>
       )}
     </div>

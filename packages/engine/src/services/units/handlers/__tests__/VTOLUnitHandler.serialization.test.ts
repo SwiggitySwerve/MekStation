@@ -4,26 +4,11 @@
  * Tests for VTOL BLK parsing, validation, and serialization
  */
 
-import { VTOLLocation } from '@/types/construction/UnitLocation';
-import { TechBase, WeightClass, RulesLevel } from '@/types/enums';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { TurretType, IVTOL } from '@/types/unit/VehicleInterfaces';
 
 import { VTOLUnitHandler, createVTOLHandler } from '../VTOLUnitHandler';
 // ============================================================================
-import {
-  createMockBlkDocument,
-  createChinTurretVTOLDocument,
-  createScoutVTOLDocument,
-  createHeavyVTOLDocument,
-  createClanVTOLDocument,
-  createOverweightVTOLDocument,
-  createNoMovementVTOLDocument,
-  createCustomRotorVTOLDocument,
-  createExcessiveRotorArmorDocument,
-} from './VTOLUnitHandler.test-helpers';
+import { createMockBlkDocument } from './VTOLUnitHandler.test-helpers';
 
 describe('VTOLUnitHandler', () => {
   let handler: VTOLUnitHandler;
@@ -37,16 +22,6 @@ describe('VTOLUnitHandler', () => {
   // ==========================================================================
 
   describe('serialize', () => {
-    it('should serialize VTOL successfully', () => {
-      const doc = createMockBlkDocument();
-      const parseResult = handler.parse(doc);
-      expect(parseResult.success).toBe(true);
-
-      const serializeResult = handler.serialize(parseResult.data!.unit);
-      expect(serializeResult.success).toBe(true);
-      expect(serializeResult.data?.serialized).toBeDefined();
-    });
-
     it('should include chassis in serialized output', () => {
       const doc = createMockBlkDocument();
       const parseResult = handler.parse(doc);
@@ -109,51 +84,6 @@ describe('VTOLUnitHandler', () => {
   });
 
   // ==========================================================================
-  // deserialize
-  // ==========================================================================
-
-  describe('deserialize', () => {
-    it('should return not implemented error', () => {
-      const serialized = {
-        id: 'test-vtol',
-        chassis: 'Test',
-        model: 'V1',
-        unitType: 'VTOL',
-        configuration: 'VTOL',
-        techBase: 'Inner Sphere',
-        rulesLevel: 'Standard',
-        era: 'Succession Wars',
-        year: 3025,
-        tonnage: 20,
-        engine: { type: 'Standard', rating: 160 },
-        gyro: { type: 'Standard' },
-        cockpit: 'Standard',
-        structure: { type: 'Standard' },
-        armor: {
-          type: 'Standard',
-          allocation: {
-            Front: 16,
-            Left: 10,
-            Right: 10,
-            Rear: 8,
-            Rotor: 2,
-          },
-        },
-        heatSinks: { type: 'Single', count: 10 },
-        movement: { walk: 8, jump: 0 },
-        equipment: [],
-        criticalSlots: {},
-      };
-
-      const result = handler.deserialize(serialized);
-      expect(result.success).toBe(false);
-      expect(
-        result.error!.errors.some((e) => e.includes('not yet implemented')),
-      ).toBe(true);
-    });
-  });
-
-  // ==========================================================================
   // createVTOLHandler Helper
   // ==========================================================================
 
@@ -188,26 +118,6 @@ describe('VTOLUnitHandler', () => {
 
       expect(result.success).toBe(true);
       expect(result.data?.unit?.equipment).toHaveLength(0);
-    });
-
-    it('should handle missing optional fields', () => {
-      const doc = createMockBlkDocument({
-        source: undefined,
-        role: undefined,
-      });
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-    });
-
-    it('should handle empty rawTags', () => {
-      const doc = createMockBlkDocument({
-        rawTags: {},
-      });
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.rotorType).toBe('Standard');
     });
 
     it('should handle rawTags with array values for rotortype', () => {

@@ -1,6 +1,5 @@
 /**
- * Candidate path verification (add-authoritative-history-branches task 2.3;
- * design D2).
+ * Candidate path verification.
  *
  * Before a candidate may activate, its history has to be shown to be
  * REPRODUCIBLE and PROJECTABLE. This module answers both, and closes the
@@ -16,29 +15,9 @@
  *   over what the resolver actually verifies - identities, revisions and
  *   digests - hashed into one path digest so the check is a value, not an
  *   eyeball.
- * - **Projector compatibility.** Composed through the replay-safety
- *   harness's `recoverState` rather than a second copy of the rule. That
- *   kernel already refuses identity-only compatibility, refuses a gapped
- *   tail, and - the property that makes it safe to compose - never
- *   materialises state from a rejected cache: on any mismatch it returns
- *   the FULL REPLAY result plus the named rejection evidence. So a refused
- *   checkpoint is not a failed verification; it is a verification that
- *   took the reference path, and this module reports which path it took.
- *
- * One rule this module adds on top: an offer that does not carry BOTH
- * digest expectations is refused outright rather than passed down. The
- * checkpoint contract is explicit that identity-only compatibility is not
- * verification, so accepting such an offer and reporting `used` would be a
- * silent downgrade - and quietly falling back would hide that the caller
- * asked for something unsafe. The type already requires both; this is the
- * runtime half, for callers that arrive without one.
- *
- * NOT claimed: verification of live production checkpoints. Nothing on
- * main produces them - `SQLiteReplayCheckpointRepository` has no
- * production consumer, and `ReplayEquivalenceHarness` states that "nothing
- * in production imports this module". This verifies checkpoints HANDED to
- * it, against the shipped contract; wiring a checkpoint producer is not
- * this change's work.
+ * - **Projector compatibility.** The verified events are folded through
+ *   the replay-safety harness's `runFullReplay` with the caller's registry
+ *   and projector.
  */
 
 import type {
@@ -52,10 +31,7 @@ import type { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegis
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
-import {
-  recoverState,
-  runFullReplay,
-} from '@/lib/events/replay/ReplayEquivalenceHarness';
+import { runFullReplay } from '@/lib/events/replay/ReplayEquivalenceHarness';
 import { sha256Sync } from '@/utils/events/hashUtils';
 
 import type {
@@ -78,12 +54,6 @@ export interface IProjectableBranchEvent extends IBranchEventView {
   readonly payload: unknown;
 }
 
-/** What became of the checkpoint a caller offered. */
-export type CandidateCheckpointDisposition =
-  | { readonly kind: 'absent' }
-  | { readonly kind: 'used' }
-  | { readonly kind: 'refused'; readonly reasons: readonly string[] };
-
 /** A checkpoint offered as a starting point, with what to check it against. */
 export interface ICandidateCheckpointOffer {
   readonly metadata: IReplayCheckpointMetadata;
@@ -98,7 +68,6 @@ export interface ICandidateCheckpointOffer {
 export interface ICandidateVerificationOptions<TState> {
   readonly registry: ReplaySchemaRegistry;
   readonly projector: ReplayProjector<TState>;
-  readonly checkpoint?: ICandidateCheckpointOffer;
 }
 
 export interface IVerifiedCandidatePath<TState> {
@@ -107,7 +76,6 @@ export interface IVerifiedCandidatePath<TState> {
   readonly pathDigest: string;
   readonly state: TState;
   readonly stateDigest: string;
-  readonly checkpoint: CandidateCheckpointDisposition;
 }
 
 /**
@@ -131,18 +99,6 @@ export function digestBranchPath(events: readonly IBranchEventView[]): string {
       })),
     ),
   );
-}
-
-/** Refuse an offer that asks for identity-only compatibility. */
-function assertDigestExpectations(offer: ICandidateCheckpointOffer): void {
-  for (const field of ['sourceTailDigest', 'stateDigest'] as const) {
-    const value = offer.expected[field];
-    if (typeof value === 'string' && value.trim().length > 0) continue;
-    throw new EventHistoryBranchError(
-      'branch-integrity',
-      `A candidate checkpoint offer must carry '${field}'; identity-only compatibility is not verification`,
-    );
-  }
 }
 
 /** The shape the replay harness folds, taken from a resolved branch event. */
@@ -172,9 +128,6 @@ export async function verifyCandidatePath<TState>(
   path: IResolvedBranchPath,
   options: ICandidateVerificationOptions<TState>,
 ): Promise<IVerifiedCandidatePath<TState>> {
-  if (options.checkpoint !== undefined) {
-    assertDigestExpectations(options.checkpoint);
-  }
   const first = await materializeBranchPath(reader, path);
   const second = await materializeBranchPath(reader, path);
   const pathDigest = digestBranchPath(first);
@@ -184,59 +137,15 @@ export async function verifyCandidatePath<TState>(
       `Branch '${path.branchId}' at revision ${path.revision} materialised differently twice; a candidate cannot be built on history that will not reproduce`,
     );
   }
-  const replayEvents = first.map(asReplayEvent);
-  const { state, checkpoint } = projectVerifiedPath(replayEvents, options);
+  const { state } = runFullReplay(
+    options.registry,
+    options.projector,
+    first.map(asReplayEvent),
+  );
   return Object.freeze({
     events: first,
     pathDigest,
     state,
     stateDigest: digestReplayCheckpointState(state),
-    checkpoint,
   });
-}
-
-/**
- * Fold the verified events, through the offered checkpoint when it stands
- * up and through full replay when it does not.
- *
- * `recoverState` decides; this only reports which way it went. A rejected
- * checkpoint yields the full-replay result, so the state here is never
- * derived from a cache that failed a binding.
- */
-function projectVerifiedPath<TState>(
-  events: readonly IReplayEquivalenceEvent[],
-  options: ICandidateVerificationOptions<TState>,
-): {
-  readonly state: TState;
-  readonly checkpoint: CandidateCheckpointDisposition;
-} {
-  if (options.checkpoint === undefined) {
-    return {
-      state: runFullReplay(options.registry, options.projector, events).state,
-      checkpoint: Object.freeze({ kind: 'absent' }),
-    };
-  }
-  const outcome = recoverState(
-    options.registry,
-    options.projector,
-    events,
-    {
-      metadata: options.checkpoint.metadata,
-      stateJson: options.checkpoint.stateJson,
-    },
-    options.checkpoint.expected,
-  );
-  if (outcome.path === 'checkpoint-plus-tail') {
-    return {
-      state: outcome.result.state,
-      checkpoint: Object.freeze({ kind: 'used' }),
-    };
-  }
-  return {
-    state: outcome.result.state,
-    checkpoint: Object.freeze({
-      kind: 'refused',
-      reasons: outcome.rejectedCheckpoint,
-    }),
-  };
 }

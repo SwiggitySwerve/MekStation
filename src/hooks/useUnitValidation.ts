@@ -5,7 +5,7 @@
  * Connects the UnitValidationOrchestrator to the React UI layer.
  */
 
-import { useMemo, useEffect, useRef } from 'react';
+import { useMemo } from 'react';
 
 import {
   initializeUnitValidationRules,
@@ -47,24 +47,6 @@ export interface UnitValidationState {
   isValidating: boolean;
 }
 
-/**
- * Default state when validation hasn't run yet
- */
-const DEFAULT_STATE: UnitValidationState = {
-  status: 'valid',
-  errorCount: 0,
-  warningCount: 0,
-  infoCount: 0,
-  isValid: true,
-  hasCriticalErrors: false,
-  result: null,
-  isLoading: true,
-  isValidating: false,
-};
-
-/**
- * Map IUnitValidationResult to ValidationStatus
- */
 function mapToValidationStatus(
   result: IUnitValidationResult,
 ): ValidationStatus {
@@ -86,8 +68,6 @@ function mapToValidationStatus(
 export interface UseUnitValidationOptions extends IUnitValidationOptions {
   /** Debounce delay in ms (default: 300) */
   debounceMs?: number;
-  /** Disable validation (returns default state) */
-  disabled?: boolean;
 }
 
 /**
@@ -104,25 +84,13 @@ export interface UseUnitValidationOptions extends IUnitValidationOptions {
 export function useUnitValidation(
   options?: UseUnitValidationOptions,
 ): UnitValidationState {
-  const hasInitialized = useRef(false);
   const debounceMs = options?.debounceMs ?? 300;
 
   const validatableUnit = useMechValidationInput();
 
-  // Initialize validation rules on first mount
-  useEffect(() => {
-    if (!hasInitialized.current && !areRulesInitialized()) {
-      initializeUnitValidationRules();
-      hasInitialized.current = true;
-    }
-  }, []);
-
-  // Create a snapshot of all validation dependencies
   const validationSnapshot = useMemo(
     () => ({
       validatableUnit,
-      // Include validation options
-      disabled: options?.disabled,
       campaignYear: options?.campaignYear,
       validationYear: options?.validationYear,
       campaignPartLimits: options?.campaignPartLimits,
@@ -130,14 +98,9 @@ export function useUnitValidation(
       skipRules: options?.skipRules,
       maxErrors: options?.maxErrors,
       categories: options?.categories,
-      unitCategories: options?.unitCategories,
-      strictMode: options?.strictMode,
-      includeWarnings: options?.includeWarnings,
-      includeInfos: options?.includeInfos,
     }),
     [
       validatableUnit,
-      options?.disabled,
       options?.campaignYear,
       options?.validationYear,
       options?.campaignPartLimits,
@@ -145,10 +108,6 @@ export function useUnitValidation(
       options?.skipRules,
       options?.maxErrors,
       options?.categories,
-      options?.unitCategories,
-      options?.strictMode,
-      options?.includeWarnings,
-      options?.includeInfos,
     ],
   );
 
@@ -167,20 +126,12 @@ export function useUnitValidation(
   // shows a stale "settled" value for one commit after an input changes.
   const isValidating = validationSnapshot !== debouncedSnapshot;
 
-  // Build validatable unit object and run validation (using debounced snapshot)
   const validationState = useMemo<UnitValidationState>(() => {
-    // Return default state if disabled
-    if (debouncedSnapshot.disabled) {
-      return { ...DEFAULT_STATE, isValidating: false };
-    }
-
-    // Ensure rules are initialized
     if (!areRulesInitialized()) {
       initializeUnitValidationRules();
     }
 
     try {
-      // Run validation
       const result = validateUnit(debouncedSnapshot.validatableUnit, {
         campaignYear: debouncedSnapshot.campaignYear,
         validationYear: debouncedSnapshot.validationYear,
@@ -189,13 +140,8 @@ export function useUnitValidation(
         skipRules: debouncedSnapshot.skipRules,
         maxErrors: debouncedSnapshot.maxErrors,
         categories: debouncedSnapshot.categories,
-        unitCategories: debouncedSnapshot.unitCategories,
-        strictMode: debouncedSnapshot.strictMode ?? true,
-        includeWarnings: debouncedSnapshot.includeWarnings ?? true,
-        includeInfos: debouncedSnapshot.includeInfos ?? true,
       });
 
-      // Count critical errors separately
       let criticalCount = 0;
       let errorCount = 0;
 
@@ -236,46 +182,8 @@ export function useUnitValidation(
     }
   }, [debouncedSnapshot]);
 
-  // Return validation state with current isValidating flag
   return {
     ...validationState,
     isValidating,
   };
-}
-
-// =============================================================================
-// Backwards Compatibility Layer
-// =============================================================================
-
-/**
- * Severity levels for validation issues (backwards compatible)
- * @deprecated Use UnitValidationSeverity from UnitValidationInterfaces instead
- */
-enum ValidationSeverity {
-  ERROR = 'error',
-  WARNING = 'warning',
-  INFO = 'info',
-}
-
-/**
- * A single validation issue (backwards compatible)
- */
-export interface ValidationIssue {
-  id: string;
-  severity: ValidationSeverity;
-  message: string;
-  details?: string;
-  fix?: string;
-}
-
-/**
- * Validation result with issues array (backwards compatible)
- */
-export interface ValidationResult {
-  isValid: boolean;
-  hasWarnings: boolean;
-  errorCount: number;
-  warningCount: number;
-  infoCount: number;
-  issues: ValidationIssue[];
 }

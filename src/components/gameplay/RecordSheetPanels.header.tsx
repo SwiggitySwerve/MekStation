@@ -1,18 +1,20 @@
 /**
  * Identity header of the friendly gameplay record sheet: unit name, side
- * badge, destroyed state and the designation · chassis · tonnage line.
+ * badge, destroyed state and the designation line.
  */
 import React from 'react';
 
 import { GameSide } from '@/types/gameplay';
 
+import { useBattleSides } from './battleSidesContext';
 import {
   SHEET_DAMAGE_CHIP,
   SHEET_NUMBER,
   SHEET_TONE,
 } from './RecordSheetPanels.styles';
+import { EXTRA_SIDE_LOOKS, isExtraSide, sideName } from './sideLook';
 
-// Kebab-slug form used to detect when a designation/chassis field is just
+// Kebab-slug form used to detect when the designation is just
 // the unit name again in slug or verbatim form (re-audit VD-08: the rail
 // header printed the unit's identity three times, once as a raw catalog
 // slug). Real designations ('AS7-D' next to 'Atlas AS7-D') still render.
@@ -28,51 +30,14 @@ export function RecordSheetHeader({
   designation,
   destroyed,
   side,
-  tonnage,
-  chassis,
 }: {
   readonly unitName: string;
   readonly designation: string;
   readonly destroyed: boolean;
   readonly side: GameSide | undefined;
-  readonly tonnage: number | undefined;
-  readonly chassis: string | undefined;
 }): React.ReactElement {
   const designationDuplicatesName =
     toIdentitySlug(designation) === toIdentitySlug(unitName);
-  const chassisDuplicatesName =
-    chassis !== undefined &&
-    toIdentitySlug(chassis) === toIdentitySlug(unitName);
-  const metaItems: React.ReactElement[] = [];
-  if (!designationDuplicatesName) {
-    metaItems.push(
-      <span
-        key="designation"
-        className={SHEET_NUMBER}
-        data-testid="record-sheet-designation"
-      >
-        {designation}
-      </span>,
-    );
-  }
-  if (chassis && !chassisDuplicatesName) {
-    metaItems.push(
-      <span key="chassis" data-testid="record-sheet-chassis">
-        {chassis}
-      </span>,
-    );
-  }
-  if (tonnage !== undefined) {
-    metaItems.push(
-      <span
-        key="tonnage"
-        className={SHEET_NUMBER}
-        data-testid="record-sheet-tonnage"
-      >
-        {tonnage} tons
-      </span>,
-    );
-  }
   return (
     <header className={`border-b pb-2.5 ${SHEET_TONE.border}`}>
       <div className="flex items-start gap-2">
@@ -96,45 +61,48 @@ export function RecordSheetHeader({
           </div>
         )}
       </div>
-      {metaItems.length > 0 && (
+      {!designationDuplicatesName && (
         <div
           className={`mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs ${SHEET_TONE.muted}`}
         >
-          {metaItems.map((item, index) => (
-            <React.Fragment key={item.key}>
-              {index > 0 && (
-                <span aria-hidden="true" className="opacity-50">
-                  ·
-                </span>
-              )}
-              {item}
-            </React.Fragment>
-          ))}
+          <span className={SHEET_NUMBER} data-testid="record-sheet-designation">
+            {designation}
+          </span>
         </div>
       )}
     </header>
   );
 }
 
+/** Badge, wash and dot classes; a third side or later follows its own hue. */
+function sideBadgeClasses(side: GameSide): readonly [string, string] {
+  if (isExtraSide(side))
+    return [
+      `${EXTRA_SIDE_LOOKS[side].varClass} border-(--side-color)/40 bg-(--side-color)/10 text-(--side-color)`,
+      'bg-(--side-color)',
+    ];
+  return side === GameSide.Player
+    ? [
+        'border-tactical-allied/40 bg-tactical-allied/10 text-tactical-allied',
+        'bg-tactical-allied',
+      ]
+    : [
+        'border-tactical-opposing/40 bg-tactical-opposing/10 text-tactical-opposing',
+        'bg-tactical-opposing',
+      ];
+}
+
 function SideBadge({ side }: { readonly side: GameSide }): React.ReactElement {
-  const isPlayer = side === GameSide.Player;
+  const sides = useBattleSides();
+  const [badge, dot] = sideBadgeClasses(side);
   return (
     <span
-      className={`flex items-center gap-1 rounded-full border px-2 py-px text-[10px] font-semibold tracking-wider uppercase ${
-        isPlayer
-          ? 'border-tactical-allied/40 bg-tactical-allied/10 text-tactical-allied'
-          : 'border-tactical-opposing/40 bg-tactical-opposing/10 text-tactical-opposing'
-      }`}
+      className={`flex items-center gap-1 rounded-full border px-2 py-px text-[10px] font-semibold tracking-wider uppercase ${badge}`}
       data-testid="record-sheet-side-badge"
-      data-side={isPlayer ? 'player' : 'opponent'}
+      data-side={side}
     >
-      <span
-        aria-hidden="true"
-        className={`h-1.5 w-1.5 rounded-full ${
-          isPlayer ? 'bg-tactical-allied' : 'bg-tactical-opposing'
-        }`}
-      />
-      {isPlayer ? 'Player' : 'Opponent'}
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+      {sideName(side, sides)}
     </span>
   );
 }

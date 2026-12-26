@@ -1,9 +1,9 @@
 /**
- * SPAList — flex-wrapped list of `<SPABadge>` pills.
+ * SPAList — `<SPABadge>` pills grouped by category.
  *
  * Used by:
  *   - The pilot detail page's read-only Special Abilities summary
- *     (expanded variant, optional header + grouping by category)
+ *     (expanded variant)
  *
  * Empty state: when the resolved badge count is zero, the list renders
  * nothing — no empty container, no "No abilities" line. Surfaces that
@@ -30,8 +30,7 @@ import { SPA_CATEGORY_LABELS } from './SPAPicker/types';
 // =============================================================================
 
 /** Minimal ability shape the list can render — accepts both `IPilotAbilityRef`
- *  and a bare `{ abilityId }` so unit-card data (which only carries id strings)
- *  can pass an adapted array. */
+ *  and a bare `{ abilityId }`. */
 export interface ISPAListEntry {
   readonly abilityId: string;
   readonly designation?: IPilotAbilityRef['designation'];
@@ -45,10 +44,6 @@ export interface SPAListProps {
   variant?: SPABadgeVariant;
   /** When true (default), badges expose a hover/focus tooltip. */
   withTooltip?: boolean;
-  /** When true, group badges under a category header instead of a flat row. */
-  groupByCategory?: boolean;
-  /** Wrapper class. */
-  className?: string;
   /** ARIA label for the list container. */
   ariaLabel?: string;
 }
@@ -82,47 +77,20 @@ function resolveEntries(
 // =============================================================================
 
 /**
- * Render the list. When `groupByCategory` is set we emit a small header
- * per category (mirrors the pilot sheet spec); otherwise it's a flat
- * wrap-friendly row used by the unit card.
+ * Render the list, with a small header per category.
  */
 export function SPAList({
   abilities,
   variant = 'compact',
   withTooltip = true,
-  groupByCategory = false,
-  className = '',
   ariaLabel = 'Special Pilot Abilities',
 }: SPAListProps): React.ReactElement | null {
-  // Resolution is the hot path — memoise on the abilities reference so
-  // the unit card's render loop doesn't repeat catalog lookups.
+  // Memoised on the abilities reference so re-renders don't repeat lookups.
   const resolved = useMemo(() => resolveEntries(abilities), [abilities]);
 
   if (resolved.length === 0) return null;
 
-  if (!groupByCategory) {
-    return (
-      <ul
-        aria-label={ariaLabel}
-        className={`flex flex-wrap items-center gap-1.5 ${className}`}
-      >
-        {resolved.map(({ entry }) => (
-          <li key={entry.abilityId}>
-            <SPABadge
-              spaId={entry.abilityId}
-              designation={entry.designation}
-              xpSpent={entry.xpSpent}
-              variant={variant}
-              withTooltip={withTooltip}
-            />
-          </li>
-        ))}
-      </ul>
-    );
-  }
-
-  // Grouped layout — bucket by category in catalog order so the pilot
-  // sheet renders Gunnery → Piloting → Defensive → ... consistently.
+  // Bucket by category, in the order the categories first appear.
   const grouped = new Map<string, ResolvedEntry[]>();
   for (const r of resolved) {
     const bucket = grouped.get(r.spa.category) ?? [];
@@ -131,7 +99,7 @@ export function SPAList({
   }
 
   return (
-    <div aria-label={ariaLabel} className={`flex flex-col gap-3 ${className}`}>
+    <div aria-label={ariaLabel} className="flex flex-col gap-3">
       {Array.from(grouped.entries()).map(([category, entries]) => (
         <section
           key={category}

@@ -1,5 +1,5 @@
 /**
- * Durable campaign-session membership store (umbrella task 6.1).
+ * Durable campaign-session membership store.
  *
  * The socket layer decides admission per connection today. This is the
  * record that outlives the connection, so membership survives a restart
@@ -27,11 +27,11 @@ import type {
   BindParticipantResult,
 } from '@/lib/events/storeCapabilityPorts';
 
+import { TACTICAL_SEAT_LIMIT } from '@/lib/events/storeCapabilityPorts';
 import { isSqliteUniqueConstraintError } from '@/services/persistence/sqliteConstraintErrors';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
-/** Tactical seats available per session (the program's "exactly two"). */
-export const TACTICAL_SEAT_LIMIT = 2;
+export { TACTICAL_SEAT_LIMIT };
 
 interface IRow {
   readonly campaign_id: string;
@@ -265,8 +265,26 @@ export function listActiveCampaignSessionParticipants(
   ).map(toMembership);
 }
 
+/** Every player seat this participant was given on a campaign, revoked too. */
+export function listCampaignPlayerSeats(
+  campaignId: string,
+  participantId: string,
+): readonly ICampaignSessionMembership[] {
+  return (
+    getSQLiteService()
+      .getDatabase()
+      .prepare(
+        `SELECT * FROM campaign_session_participant
+         WHERE campaign_id = ? AND participant_id = ? AND seat = 'player'`,
+      )
+      .all(campaignId, participantId) as IRow[]
+  ).map(toMembership);
+}
+
 /**
- * Revokes a membership. Idempotent, and never deletes.
+ * Revokes a membership. Idempotent, and never deletes. A seat given after
+ * `revokedAt` stays: a campaign's record also holds the removals of its
+ * earlier sessions, and a player invited to a new one keeps that seat.
  *
  * Returns whether this call performed the revocation, so a caller can
  * tell "I revoked them" from "they were already out" without reading the
@@ -284,13 +302,14 @@ export function revokeCampaignSessionParticipant(input: {
       `UPDATE campaign_session_participant
          SET revoked_at = ?
        WHERE campaign_id = ? AND session_id = ? AND participant_id = ?
-         AND revoked_at IS NULL`,
+         AND revoked_at IS NULL AND bound_at <= ?`,
     )
     .run(
       input.revokedAt,
       input.campaignId,
       input.sessionId,
       input.participantId,
+      input.revokedAt,
     );
   return result.changes > 0;
 }
@@ -301,9 +320,8 @@ export function revokeCampaignSessionParticipant(input: {
  * A missing row and an active row are both "not revoked". The
  * campaign socket needs that distinction: activeCampaignSessionMembership
  * reports a revoked member as absent, so a newcomer and a revoked
- * member look identical through that lens. This query used to live
- * inline in campaignSessionMembershipPort; it lives here so that port
- * stops opening SQLite itself.
+ * member look identical through that lens. This query lives
+ * here so that campaignSessionMembershipPort does not open SQLite itself.
  */
 export function isRevokedCampaignSessionParticipant(
   campaignId: string,

@@ -1,14 +1,13 @@
 /** Stock picker identity, tonnage, search and pagination.
  */
 import type { IUnitIndexEntry } from '@/services/core/types';
+import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
 
+import { isSkirmishFamily } from '@/types/unit/CombatUnitFamily';
 import { formatUnitReference } from '@/types/unit/UnitIndex';
 import { isVehicleUnitType } from '@/utils/construction/vehicle/weightClass';
 import { infantryKind } from '@/utils/gameplay/infantry/identity';
-import {
-  isSkirmishFamily,
-  type ISkirmishUnitSelection,
-} from '@/utils/gameplay/preBattleSessionBuilder';
+import { unitNameIncludes } from '@/utils/unit/composeUnitName';
 import { mapWeightClass } from '@/utils/unit/unitClassNames';
 
 import { modelBody } from './miniatureAssets/catalog';
@@ -32,8 +31,9 @@ function matchesTonnageFilter(
   entry: IUnitIndexEntry,
   filter: TonnageFilter,
 ): boolean {
-  // The filter is hidden for platoons and squads, so an old choice is ignored.
-  if (infantryKind({ unitType: entry.family })) return true;
+  // The filter is hidden for these families, so an old choice is ignored.
+  if (entry.family === 'protomechs' || infantryKind({ unitType: entry.family }))
+    return true;
   if (filter === 'all' || !isVehicleUnitType(entry.unitType)) {
     return TONNAGE_FILTERS[filter](entry.tonnage);
   }
@@ -113,10 +113,5 @@ export function filterCatalog({
 }
 
 function matchesSearch(entry: IUnitIndexEntry, query: string): boolean {
-  if (!query) return true;
-  return (
-    entry.name.toLowerCase().includes(query) ||
-    entry.chassis.toLowerCase().includes(query) ||
-    entry.variant.toLowerCase().includes(query)
-  );
+  return unitNameIncludes(entry, query);
 }

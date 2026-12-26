@@ -3,24 +3,9 @@ import {
   GamePhase,
   GameSide,
   Facing,
-  MovementType,
-  LockState,
   type IGameEvent,
-  IGameState,
   type IGameUnit,
   type IUnitGameState,
-  IComponentDamageState,
-  ICriticalHitResolvedPayload,
-  IDamageAppliedPayload,
-  IPSRTriggeredPayload,
-  IPSRResolvedPayload,
-  IUnitFellPayload,
-  IUnitStuckPayload,
-  INeuralInterfaceStateChangedPayload,
-  IShutdownCheckPayload,
-  IStartupAttemptPayload,
-  IAmmoConsumedPayload,
-  PSRTrigger,
 } from '@/types/gameplay';
 
 import {
@@ -103,36 +88,6 @@ describe('Phase 4: IUnitGameState Extension', () => {
       expect(state.ammoState).toEqual({});
       expect(state.pendingPSRs).toEqual([]);
       expect(state.weaponsFiredThisTurn).toEqual([]);
-    });
-
-    it('old game state without new fields loads without errors', () => {
-      const legacyUnitState: IUnitGameState = {
-        id: 'unit-1',
-        side: GameSide.Player,
-        position: { q: 0, r: 0 },
-        facing: Facing.North,
-        heat: 5,
-        movementThisTurn: MovementType.Walk,
-        hexesMovedThisTurn: 3,
-        armor: { center_torso: 30, left_arm: 10 },
-        structure: { center_torso: 20, left_arm: 8 },
-        destroyedLocations: [],
-        destroyedEquipment: [],
-        ammo: { srm6: 15 },
-        pilotWounds: 1,
-        pilotConscious: true,
-        destroyed: false,
-        lockState: LockState.Pending,
-      };
-
-      // Access new fields with defaults via ?? operator (the pattern used in reducers)
-      expect(legacyUnitState.componentDamage ?? null).toBeNull();
-      expect(legacyUnitState.prone ?? false).toBe(false);
-      expect(legacyUnitState.shutdown ?? false).toBe(false);
-      expect(legacyUnitState.infernoBurning ?? false).toBe(false);
-      expect(legacyUnitState.ammoState ?? {}).toEqual({});
-      expect(legacyUnitState.pendingPSRs ?? []).toEqual([]);
-      expect(legacyUnitState.weaponsFiredThisTurn ?? []).toEqual([]);
     });
 
     it('unknown event types return state unchanged', () => {

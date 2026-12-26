@@ -14,6 +14,7 @@ import type {
   ICombatRangeHex,
   IWeaponStatus,
 } from '../../packages/engine/src/types/gameplay';
+import type { SessionFork } from './engine-harness.play';
 
 import { unitStateToToken } from '../../packages/engine/src/lib/battle-session/unitStateToToken';
 import { gateReplaySurfaceHistory } from '../../packages/engine/src/lib/events/replay/ReplaySurfaceGate';
@@ -33,6 +34,7 @@ import { gridWithUnitOccupants } from '../../packages/engine/src/utils/gameplay/
 import { findPath } from '../../packages/engine/src/utils/gameplay/movement/pathfinding';
 import { deriveReachableHexes } from '../../packages/engine/src/utils/gameplay/movement/reachable';
 import { getRangeBracket } from '../../packages/engine/src/utils/gameplay/range';
+import { createGridFromTerrainPreset } from '../../packages/engine/src/utils/gameplay/sessionTerrain';
 import {
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,
@@ -48,7 +50,6 @@ import {
   type ICallTarget,
   type IResultRow,
 } from './engine-harness.measure';
-import { gridFor, type SessionFork } from './engine-harness.play';
 
 export const CALL_TARGETS = {
   findPath: {
@@ -716,7 +717,7 @@ export async function measureReachableMicro(
   countCallsEnabled: boolean,
 ): Promise<void> {
   for (const terrain of [TerrainPreset.Clear, TerrainPreset.HeavyWoods]) {
-    const grid = gridFor(radius, terrain);
+    const grid = createGridFromTerrainPreset(radius, terrain);
     const unit: IUnitGameState = {
       ...template,
       position: { q: 0, r: 0 },
@@ -778,7 +779,7 @@ export function measurePathMicro(
   samples: number,
 ): void {
   for (const terrain of [TerrainPreset.Clear, TerrainPreset.HeavyWoods]) {
-    const grid = gridFor(radius, terrain);
+    const grid = createGridFromTerrainPreset(radius, terrain);
     for (const length of [5, 15, 30]) {
       const start = { q: -15, r: 0 };
       const end = { q: -15 + length, r: 0 };

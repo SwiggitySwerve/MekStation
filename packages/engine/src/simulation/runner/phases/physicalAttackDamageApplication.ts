@@ -8,18 +8,20 @@ import {
   type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import {
   buildDefaultCriticalSlotManifest,
   type CriticalHitEvent,
   type CriticalSlotManifest,
 } from '@/utils/gameplay/criticalHitResolution';
+import { lostThisPhase } from '@/utils/gameplay/criticalHitResolution/phaseLosses';
 import {
   phaseDamageField,
   phaseDamageOf,
   resolveDamage,
   resolveInternalDamage,
 } from '@/utils/gameplay/damage';
-import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
+import { mountJamRoll } from '@/utils/gameplay/directionalTorsoMounts';
 import {
   applyPhysicalEquipmentCriticalEvents,
   physicalEquipmentLifecycleEventsFromManifest,
@@ -31,13 +33,14 @@ import {
   applyDamageResultToState,
   buildDamageState,
 } from '../SimulationRunnerState';
+import { rollMountJam } from './mountJam';
 import { emitNeuralFeedbackPilotEvent } from './neuralFeedbackEvents';
-import { emitPhysicalCriticalEvents } from './physicalAttackCriticalEvents';
 import { appendUnitDestroyedEvent, createGameEvent } from './utils';
 import {
   applyCritAmmoExplosions,
   applyDumpingAmmoExplosions,
 } from './weaponAttackAmmoExplosions';
+import { emitCritEvents } from './weaponAttackCriticalEvents';
 import { applyCriticalPSRTriggers } from './weaponAttackPsrTriggers';
 
 interface IApplyPhysicalDamageOptions {
@@ -62,7 +65,7 @@ interface IApplyPhysicalDamageOptions {
 
 type PhysicalDamageResult = ReturnType<typeof resolveDamage>;
 
-export function getOrSeedPhysicalCriticalManifest(
+function getOrSeedPhysicalCriticalManifest(
   manifestsByUnit: Map<string, CriticalSlotManifest> | undefined,
   unitId: string,
 ): CriticalSlotManifest | undefined {
@@ -84,6 +87,7 @@ function resolvePhysicalDamageResult(
 ): PhysicalDamageResult {
   const damageState = buildDamageState(
     options.unitBefore,
+    options.state.phase,
     options.sourceUnitId === options.unitId || !options.sourceUnitId
       ? undefined
       : options.state.units[options.sourceUnitId]?.position,
@@ -103,6 +107,13 @@ function resolvePhysicalDamageResult(
               buildDefaultComponentDamageState(),
             optionalRules: options.optionalRules,
             criticalHitModifier: options.criticalHitModifier,
+            gyroType: options.unitBefore.gyroType,
+            lostThisPhase: lostThisPhase(
+              options.events,
+              options.unitId,
+              options.state.turn,
+              GamePhase.PhysicalAttack,
+            ),
           },
         },
     options.hitLocation,
@@ -166,6 +177,7 @@ function emitPhysicalDamageAppliedEvents(options: {
   sourceUnitId?: string;
   damageResult: PhysicalDamageResult;
   edge?: IHitLocationEdgeSpend;
+  jam?: ReturnType<typeof mountJamRoll>;
 }): void {
   for (const [
     index,
@@ -189,36 +201,12 @@ function emitPhysicalDamageAppliedEvents(options: {
           ...(options.sourceUnitId !== undefined
             ? { sourceUnitId: options.sourceUnitId }
             : {}),
-          ...(index === 0 ? options.edge : {}),
+          ...(index === 0 ? { ...options.edge, ...options.jam } : {}),
         },
         options.sourceUnitId ?? options.unitId,
       ),
     );
   }
-}
-
-function emitPhysicalCriticalEventsForDamage(options: {
-  events: IGameEvent[];
-  gameId: string;
-  turn: number;
-  sourceUnitId?: string;
-  targetId: string;
-  criticalEvents: readonly CriticalHitEvent[];
-  targetPilotingSkill?: number;
-}): void {
-  if (options.criticalEvents.length === 0) return;
-
-  emitPhysicalCriticalEvents({
-    events: options.events,
-    gameId: options.gameId,
-    turn: options.turn,
-    ...(options.sourceUnitId !== undefined
-      ? { attackerId: options.sourceUnitId }
-      : {}),
-    targetId: options.targetId,
-    critEvents: options.criticalEvents,
-    targetPilotingSkill: options.targetPilotingSkill,
-  });
 }
 
 function emitPhysicalUnitDestroyedEvent(options: {
@@ -325,15 +313,28 @@ export function applyPhysicalDamage(
     damageCriticalEvents: damageResult.criticalEvents,
   });
 
-  emitPhysicalDamageAppliedEvents({ ...options, nextState, damageResult });
-  emitPhysicalCriticalEventsForDamage({
+  const mount = rollMountJam(
+    nextState,
+    options.unitId,
+    damageResult.result.locationDamages[0],
+    options.d6Roller,
+  );
+  nextState = mount.state;
+  emitPhysicalDamageAppliedEvents({
+    ...options,
+    nextState,
+    damageResult,
+    jam: mount.jam,
+  });
+  emitCritEvents({
     events: options.events,
     gameId: options.gameId,
     turn: nextState.turn,
-    sourceUnitId: options.sourceUnitId,
+    attackerId: options.sourceUnitId ?? options.unitId,
     targetId: options.unitId,
-    criticalEvents,
+    critEvents: criticalEvents,
     targetPilotingSkill: unitBefore.piloting,
+    phase: GamePhase.PhysicalAttack,
   });
   nextState = applyPhysicalAmmoExplosions({
     ...options,

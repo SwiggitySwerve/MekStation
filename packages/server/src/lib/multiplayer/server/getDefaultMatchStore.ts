@@ -1,7 +1,7 @@
 /**
  * getDefaultMatchStore — environment-aware `IMatchStore` selection.
  *
- * Per `harden-multiplayer-transport` design D1: the production code
+ * The production code
  * paths (`MatchHostRegistry`, the REST routes, the WebSocket upgrade
  * handler) depend only on `IMatchStore`. This factory picks the
  * concrete implementation:
@@ -23,8 +23,11 @@
 
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
+
 import { DurableMatchStore } from './DurableMatchStore';
 import { InMemoryMatchStore } from './InMemoryMatchStore';
+import { shouldUseDurableStore } from './matchDatabaseFile';
 
 const MATCH_STORE_SINGLETON_KEY = Symbol.for(
   'mekstation.multiplayer.matchStore',
@@ -39,23 +42,14 @@ function getGlobalMatchStoreRegistry(): GlobalMatchStoreRegistry {
 }
 
 /**
- * True when the running process should use the durable SQLite store.
- *
- * Resolution order:
- *   1. `MULTIPLAYER_STORE` env var — explicit override
- *      (`durable` | `memory`). Lets a deploy or a stress test force a
- *      backend regardless of `NODE_ENV`.
- *   2. `NODE_ENV === 'production'` → durable; anything else → memory.
- *
- * Test runs (`NODE_ENV === 'test'`) always get the in-memory store
- * unless `MULTIPLAYER_STORE=durable` is set explicitly — the durable
- * store's own contract suite sets it per-test via direct construction.
+ * Open the main database of the calling copy of the server modules, when
+ * matches are kept on disk. Next's API graph and the socket runtime each have
+ * their own `SQLiteService`, and code that finds it closed reads "no data": a
+ * battle would refuse every command. So whoever takes a shared store or
+ * registry opens its own first. Once open, this does nothing.
  */
-export function shouldUseDurableStore(): boolean {
-  const override = process.env.MULTIPLAYER_STORE?.toLowerCase();
-  if (override === 'durable') return true;
-  if (override === 'memory') return false;
-  return process.env.NODE_ENV === 'production';
+export function openDatabaseOfDurableMatches(): void {
+  if (shouldUseDurableStore()) getSQLiteService().initialize();
 }
 
 /**
@@ -64,12 +58,17 @@ export function shouldUseDurableStore(): boolean {
  * production and the in-memory fallback in dev/test.
  */
 export function getDefaultMatchStore(): IMatchStore {
+  openDatabaseOfDurableMatches();
   const registry = getGlobalMatchStoreRegistry();
   let store = registry[MATCH_STORE_SINGLETON_KEY];
   if (!store) {
-    store = shouldUseDurableStore()
-      ? new DurableMatchStore()
-      : new InMemoryMatchStore();
+    if (shouldUseDurableStore()) {
+      const durable = new DurableMatchStore();
+      process.once('exit', durable.close);
+      store = durable;
+    } else {
+      store = new InMemoryMatchStore();
+    }
     registry[MATCH_STORE_SINGLETON_KEY] = store;
   }
   return store;

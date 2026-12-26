@@ -21,8 +21,10 @@ import { marauderJointCuts } from './marauderJointCuts';
 import { mediumArmCuts } from './mediumArmCuts';
 import { mediumLegCuts } from './mediumLegCuts';
 import { orionCuts } from './orionCuts';
+import { phoenixHawkCuts } from './phoenixHawkCuts';
 import { refinedHipCuts } from './refinedHipCuts';
 import { refinedShoulderCuts } from './refinedShoulderCuts';
+import { valkyrieCuts } from './valkyrieCuts';
 import { waistTrimCuts } from './waistTrimCuts';
 import { warhammerLegCuts } from './warhammerLegCuts';
 import { warhammerShoulderCuts } from './warhammerShoulderCuts';
@@ -68,9 +70,11 @@ export function finalizeLimbCuts(
     orionCuts,
     jagermechTorsoCuts,
     jagermechWaistTrim,
+    griffinCuts,
+    phoenixHawkCuts,
+    valkyrieCuts,
     dervishTorsoCuts,
     cyclopsCuts,
-    griffinCuts,
   ])
     cuts = adjust(table.chassisId, surfaces, cuts);
   if (cuts === original) return { table, sectionIssues, adjustedCuts };

@@ -1,0 +1,753 @@
+/**
+ * A hosted match with hidden information, by two players and a watcher in
+ * their own browsers, and one a game master runs. Each player chooses a unit
+ * in the lobby. What each browser receives is read off its socket and its
+ * requests: nothing may name an enemy design before a unit of that side has
+ * found it.
+ *
+ * @tags @game @multiplayer
+ */
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Browser,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
+
+import { chooseUnit } from './helpers/createMatch';
+import {
+  advancePhase,
+  deferToOtherSeat,
+  passActivations,
+} from './helpers/gmTwoPlayerTurns';
+import { plotGroundRoute } from './helpers/interactiveQuickSkirmish';
+import { showEventLogToggle } from './helpers/sharedBattle';
+
+const PASSWORD = 'HiddenMatch123!';
+const HEADERS = {
+  'x-playwright-e2e-run-id': process.env.PLAYWRIGHT_E2E_RUN_ID ?? '',
+};
+const MINE = 'player-1';
+const THEIRS = 'opponent-1';
+
+interface ISeat {
+  readonly page: Page;
+  /** Everything the match socket sent this browser, in order. */
+  readonly received: string[];
+  /** Every answer about matches this browser got to a request. */
+  readonly answers: string[];
+}
+
+async function openSeat(browser: Browser): Promise<ISeat> {
+  const context = await browser.newContext({
+    hasTouch: true,
+    viewport: { width: 1440, height: 900 },
+  });
+  const page = await context.newPage();
+  const received: string[] = [];
+  page.on('websocket', (socket) => {
+    if (new URL(socket.url()).pathname.endsWith('/api/multiplayer/socket'))
+      socket.on('framereceived', ({ payload }) =>
+        received.push(payload.toString()),
+      );
+  });
+  const answers: string[] = [];
+  page.on('response', (response) => {
+    if (/\/api\/(multiplayer|matches)\b/.test(response.url()))
+      response.text().then(
+        (text) => answers.push(`${response.url()} ${text}`),
+        // A page that moves on drops its answers.
+        () => undefined,
+      );
+  });
+  return { page, received, answers };
+}
+
+async function identity(
+  request: APIRequestContext,
+  displayName: string,
+): Promise<string> {
+  const response = await request.post('/api/e2e/vault-identity', {
+    headers: HEADERS,
+    data: { displayName, password: PASSWORD },
+  });
+  expect(response.status(), await response.text()).toBe(201);
+  return ((await response.json()) as { readonly id: string }).id;
+}
+
+async function ready(page: Page, slot: string): Promise<void> {
+  await page.getByRole('button', { name: 'Ready', exact: true }).click();
+  await expect(
+    page.locator(`[data-slot-id="${slot}"]`).getByText('Ready', {
+      exact: true,
+    }),
+  ).toBeVisible({ timeout: 15_000 });
+}
+
+/** Plots the walk that ends nearest the middle row, toward the enemy. */
+async function walkForward(page: Page): Promise<void> {
+  const cells = page.locator(
+    '[data-reachable="true"][data-movement-option-costs*="walk:"]',
+  );
+  await expect(cells.first()).toBeAttached({ timeout: 15_000 });
+  const nearest = await cells.evaluateAll((nodes) =>
+    nodes
+      .filter((node) =>
+        /walk:reachable/.test(
+          node.getAttribute('data-movement-option-states') ?? '',
+        ),
+      )
+      .map((node) => node.getAttribute('data-testid') ?? '')
+      .sort(
+        (a, b) =>
+          Math.abs(Number(/-?\d+$/.exec(a.replace(/^hex-/, ''))?.[0])) -
+          Math.abs(Number(/-?\d+$/.exec(b.replace(/^hex-/, ''))?.[0])),
+      )
+      .at(0),
+  );
+  await plotGroundRoute(page, 'mouse', nearest);
+  const walk = page.getByTestId('budget-option-walk');
+  if (!(await walk.isVisible()))
+    await page.getByTestId('compact-orders').click();
+  await walk.click();
+  await expect(walk).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('movement-lock-in-btn').click();
+}
+
+/** Everything about the match this browser was told, by whatever way. */
+const told = ({ received, answers }: ISeat): string =>
+  [...received, ...answers].join('\n');
+
+/** The frames of the battle itself, without the lobby around it. */
+const battle = ({ received }: ISeat): string =>
+  received.filter((text) => text.includes('fog_view_updated')).join('\n');
+
+/** The page as a phone and as a desktop show it; it stays at desktop size. */
+async function pictures(
+  info: TestInfo,
+  page: Page,
+  name: string,
+): Promise<void> {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.screenshot({
+      animations: 'disabled',
+      path: info.outputPath(`${name}-${width}.png`),
+    });
+  }
+}
+
+interface IBattleMessage {
+  readonly event?: {
+    readonly payload?: {
+      readonly events?: readonly {
+        readonly type: string;
+        readonly payload: unknown;
+      }[];
+    };
+  };
+}
+
+/** What this browser was told of corrections, in order. */
+const corrections = ({ received }: ISeat): readonly unknown[] =>
+  received
+    .filter((text) => text.includes('fog_view_updated'))
+    .flatMap(
+      (text) =>
+        (JSON.parse(text) as IBattleMessage).event?.payload?.events ?? [],
+    )
+    .filter(({ type }) => type === 'gm_correction_applied')
+    .map(({ payload }) => payload);
+
+/** Creates the match and returns its room code; the picture is optional. */
+async function hostMatch(
+  page: Page,
+  displayName: string,
+  beforeCreate?: () => Promise<void>,
+): Promise<string> {
+  await page.goto('/multiplayer');
+  await page.getByLabel('Vault Password').fill(PASSWORD);
+  await page.getByLabel('Display name').fill(displayName);
+  await page.getByLabel('Map radius').fill('8');
+  await page.getByLabel('Turn limit').fill('5');
+  await page.getByLabel('Hidden Information').selectOption('identified');
+  await beforeCreate?.();
+  await page.getByRole('button', { name: 'Create Match' }).click();
+  await page.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
+    timeout: 90_000,
+  });
+  return new URL(page.url()).pathname.split('/').at(-1)!;
+}
+
+async function joinMatch(page: Page, roomCode: string): Promise<void> {
+  await page.goto('/multiplayer');
+  await page.getByLabel('Vault Password').fill(PASSWORD);
+  await page.getByLabel('Room code').fill(roomCode);
+  await page.getByRole('button', { name: 'Join match' }).click();
+  await page.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
+    timeout: 30_000,
+  });
+}
+
+const unit = (page: Page, id: string) => page.getByTestId(`unit-token-${id}`);
+
+test('each side and a watcher learn of the enemy only by finding it', async ({
+  browser,
+  request,
+}, info) => {
+  test.setTimeout(240_000);
+  const host = await openSeat(browser);
+  const guest = await openSeat(browser);
+  const watcher = await openSeat(browser);
+  const identities: string[] = [];
+  const shot = (page: Page, name: string) =>
+    page.screenshot({
+      animations: 'disabled',
+      path: info.outputPath(`${name}.png`),
+    });
+  const both = async (page: Page, name: string) => {
+    await shot(page, `${name}-1440`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot(page, `${name}-390`);
+    await page.setViewportSize({ width: 1440, height: 900 });
+  };
+  try {
+    identities.push(await identity(request, 'Hidden Host'));
+    const roomCode = await hostMatch(host.page, 'Hidden Host', async () => {
+      await shot(host.page, 'create-match-1440');
+      await host.page.setViewportSize({ width: 390, height: 844 });
+      await host.page.getByLabel('Hidden Information').scrollIntoViewIfNeeded();
+      await shot(host.page, 'create-match-390');
+      await host.page.setViewportSize({ width: 1440, height: 900 });
+    });
+
+    identities.push(await identity(request, 'Hidden Guest'));
+    await joinMatch(guest.page, roomCode);
+    await expect(
+      guest.page.getByRole('button', { name: 'Ready', exact: true }),
+    ).toBeDisabled();
+    await both(guest.page, 'lobby-before');
+    await guest.page
+      .getByRole('button', { name: 'Bravo 1 Unit: Choose Unit' })
+      .click();
+    await both(guest.page, 'lobby-picker');
+    await guest.page.keyboard.press('Escape');
+    await chooseUnit(host.page, 'Alpha 1', 'Warhammer WHM-6R');
+    await chooseUnit(guest.page, 'Bravo 1', 'BattleMaster BLR-1G');
+    for (const [seat, enemy] of [
+      [host, 'bravo-1'],
+      [guest, 'alpha-1'],
+    ] as const)
+      await expect(
+        seat.page.locator(`[data-slot-id="${enemy}"]`),
+      ).toContainText('Unit Chosen');
+    await ready(host.page, 'alpha-1');
+    await ready(guest.page, 'bravo-1');
+    await both(host.page, 'lobby-host');
+    await both(guest.page, 'lobby-guest');
+
+    // A reload brings back the own choice and nobody else's.
+    await guest.page.reload();
+    await expect(
+      guest.page.getByRole('button', {
+        name: 'Bravo 1 Unit: BattleMaster BLR-1G',
+      }),
+    ).toBeVisible({ timeout: 30_000 });
+    expect(told(host)).toMatch(/warhammer/i);
+    expect(told(host)).not.toMatch(/battlemaster/i);
+    expect(told(guest)).toMatch(/battlemaster/i);
+    expect(told(guest)).not.toMatch(/warhammer/i);
+    await host.page.getByRole('button', { name: 'Launch match' }).click();
+
+    await expect(unit(host.page, MINE)).toBeVisible({ timeout: 30_000 });
+    await expect(unit(guest.page, THEIRS)).toBeVisible({ timeout: 30_000 });
+    await expect(unit(host.page, THEIRS)).toHaveCount(0);
+    await expect(unit(guest.page, MINE)).toHaveCount(0);
+    await shot(host.page, 'start-1440');
+
+    identities.push(await identity(request, 'Hidden Watcher'));
+    await watcher.page.goto('/multiplayer');
+    await watcher.page.getByLabel('Vault Password').fill(PASSWORD);
+    await watcher.page.getByRole('button', { name: 'Sign In' }).click();
+    await watcher.page
+      .getByRole('link', { name: 'Watch Hidden Host vs Hidden Guest' })
+      .first()
+      .click();
+    await expect(watcher.page.getByTestId('spectator-indicator')).toBeVisible({
+      timeout: 30_000,
+    });
+    for (const id of [MINE, THEIRS])
+      await expect(unit(watcher.page, id)).toHaveCount(0);
+
+    // Nobody has met: nothing names what the other side brought.
+    expect(battle(guest)).toMatch(/battlemaster/i);
+    expect(told(guest)).not.toMatch(/warhammer/i);
+    expect(battle(host)).toMatch(/warhammer/i);
+    expect(battle(host)).not.toMatch(/opponent-1/i);
+    expect(told(host)).not.toMatch(/battlemaster/i);
+    expect(told(watcher)).not.toMatch(
+      /warhammer|battlemaster|opponent-1|player-1/i,
+    );
+
+    await advancePhase(host.page, guest.page);
+    const { winner, first } = await deferToOtherSeat(host.page, guest.page);
+    // Fourteen hexes apart, and sensors reach ten.
+    for (const page of [first, winner]) await walkForward(page);
+    for (const { page } of [host, guest, watcher])
+      for (const id of [MINE, THEIRS])
+        await expect(unit(page, id)).toBeVisible({ timeout: 15_000 });
+
+    // A contact: something is there, and no more.
+    expect(told(guest)).not.toMatch(/warhammer/i);
+    expect(told(host)).not.toMatch(/battlemaster/i);
+    await unit(guest.page, MINE).click();
+    await shot(guest.page, 'contact-1440');
+
+    // The phase ends with the unit in sight: its design is known now.
+    await passActivations(host.page, guest.page);
+    await advancePhase(host.page, guest.page);
+    await expect
+      .poll(() => battle(guest), { timeout: 15_000 })
+      .toMatch(/warhammer/i);
+    await shot(guest.page, 'identified-1440');
+    await shot(watcher.page, 'watcher-1440');
+    for (const [seat, name] of [
+      [guest, 'identified-390'],
+      [watcher, 'watcher-390'],
+    ] as const) {
+      await seat.page.setViewportSize({ width: 390, height: 844 });
+      await shot(seat.page, name);
+    }
+
+    // A reload gives the same picture back.
+    await guest.page.reload();
+    await expect(unit(guest.page, MINE)).toBeVisible({ timeout: 30_000 });
+  } finally {
+    await Promise.all(
+      [host, guest, watcher].map(({ page }) => page.context().close()),
+    );
+    if (identities.length > 0)
+      await request.delete('/api/e2e/vault-identity', {
+        headers: HEADERS,
+        data: { ids: identities },
+      });
+  }
+});
+
+test('a host without a seat runs the battle and reveals a unit by hand', async ({
+  browser,
+  request,
+}, info) => {
+  test.setTimeout(180_000);
+  const master = await openSeat(browser);
+  const guest = await openSeat(browser);
+  const identities: string[] = [];
+  const shot = (page: Page, name: string) =>
+    page.screenshot({
+      animations: 'disabled',
+      path: info.outputPath(`${name}.png`),
+    });
+  try {
+    identities.push(await identity(request, 'Game Master'));
+    const roomCode = await hostMatch(master.page, 'Game Master');
+    identities.push(await identity(request, 'Hidden Player'));
+    await joinMatch(guest.page, roomCode);
+    await chooseUnit(guest.page, 'Bravo 1', 'BattleMaster BLR-1G');
+    await ready(guest.page, 'bravo-1');
+
+    await master.page.getByRole('button', { name: 'Leave Seat' }).click();
+    await master.page.getByRole('button', { name: /^Set AI: Alpha/ }).click();
+    await expect(master.page.getByText(/You have no seat/)).toBeVisible();
+    await chooseUnit(master.page, 'Alpha 1', 'Warhammer WHM-6R');
+    expect(told(master)).not.toMatch(/battlemaster/i);
+    await shot(master.page, 'game-master-lobby-1440');
+    await master.page.getByRole('button', { name: 'Launch match' }).click();
+
+    for (const id of [MINE, THEIRS])
+      await expect(unit(master.page, id)).toBeVisible({ timeout: 30_000 });
+    await expect(unit(guest.page, THEIRS)).toBeVisible({ timeout: 30_000 });
+    await expect(unit(guest.page, MINE)).toHaveCount(0);
+    expect(battle(guest)).not.toMatch(/player-1/i);
+    expect(told(guest)).not.toMatch(/warhammer/i);
+
+    await master.page
+      .getByRole('button', { name: /Reveal or Correct/ })
+      .click();
+    const row = master.page.getByTestId(`reveal-opponent-${MINE}`);
+    await expect(row).toContainText('Not Found');
+    await row.locator('summary').click();
+    await shot(master.page, 'reveal-1440');
+    await master.page.setViewportSize({ width: 390, height: 844 });
+    await shot(master.page, 'reveal-390');
+    await master.page.setViewportSize({ width: 1440, height: 900 });
+    await row.getByRole('button', { name: 'Rough Condition' }).click();
+
+    await expect(row).toContainText('Rough Condition', { timeout: 15_000 });
+    await expect(row).toContainText('Seen on Turn');
+    await expect(unit(guest.page, MINE)).toBeVisible({ timeout: 15_000 });
+    expect(battle(guest)).toMatch(/warhammer/i);
+    await guest.page.getByRole('button', { name: 'Reset map view' }).click();
+    // The map says whose word the place is.
+    const mark = guest.page.getByTestId(`told-contact-${MINE}`);
+    await expect(mark).toBeVisible();
+    await expect(unit(master.page, MINE)).toBeVisible();
+    await expect(master.page.getByTestId(`told-contact-${MINE}`)).toHaveCount(
+      0,
+    );
+    await shot(guest.page, 'revealed-1440');
+    await guest.page.setViewportSize({ width: 390, height: 844 });
+    await expect(mark).toBeVisible();
+    await shot(guest.page, 'revealed-390');
+    await guest.page.setViewportSize({ width: 1440, height: 900 });
+
+    // After a reload the game master still runs the battle and sees it all.
+    await master.page.reload();
+    for (const id of [MINE, THEIRS])
+      await expect(unit(master.page, id)).toBeVisible({ timeout: 30_000 });
+    await expect(
+      master.page.getByRole('button', { name: /Reveal or Correct/ }),
+    ).toBeVisible();
+  } finally {
+    await Promise.all(
+      [master, guest].map(({ page }) => page.context().close()),
+    );
+    if (identities.length > 0)
+      await request.delete('/api/e2e/vault-identity', {
+        headers: HEADERS,
+        data: { ids: identities },
+      });
+  }
+});
+
+test('three sides hide from each other, and the game master tells one', async ({
+  browser,
+  request,
+}, info) => {
+  test.setTimeout(240_000);
+  const master = await openSeat(browser);
+  const alpha = await openSeat(browser);
+  const bravo = await openSeat(browser);
+  const charlie = await openSeat(browser);
+  const players = [
+    { seat: alpha, slot: 'Alpha 1', id: MINE, design: 'Warhammer WHM-6R' },
+    { seat: bravo, slot: 'Bravo 1', id: THEIRS, design: 'BattleMaster BLR-1G' },
+    {
+      seat: charlie,
+      slot: 'Charlie 1',
+      id: 'side-3-1',
+      design: 'Archer ARC-2R',
+    },
+  ];
+  const nameOf = ({ design }: (typeof players)[number]) =>
+    new RegExp(design.split(' ')[0]!, 'i');
+  const identities: string[] = [];
+  const both = (page: Page, name: string) => pictures(info, page, name);
+  try {
+    identities.push(await identity(request, 'Game Master'));
+    const roomCode = await hostMatch(master.page, 'Game Master', async () => {
+      await master.page.getByLabel('Team Size').selectOption('ffa-3');
+      await both(master.page, 'three-create');
+    });
+    // The first seat is the host's until they leave it.
+    for (const { seat, slot } of [players[1]!, players[2]!, players[0]!]) {
+      if (slot === 'Alpha 1')
+        await master.page.getByRole('button', { name: 'Leave Seat' }).click();
+      identities.push(await identity(request, `Player ${slot}`));
+      await joinMatch(seat.page, roomCode);
+      // Seats go to whoever connects first, so the next one waits.
+      await expect(
+        seat.page.getByRole('button', { name: `${slot} Unit: ` }),
+      ).toBeVisible({ timeout: 30_000 });
+    }
+    for (const { seat, slot, design } of players) {
+      await chooseUnit(seat.page, slot, design);
+      await ready(seat.page, slot.toLowerCase().replace(' ', '-'));
+    }
+    await master.page.getByRole('button', { name: 'Launch match' }).click();
+
+    for (const { seat, id } of players) {
+      await expect(unit(seat.page, id)).toBeVisible({ timeout: 30_000 });
+      await expect(unit(master.page, id)).toBeVisible({ timeout: 30_000 });
+      await expect(
+        seat.page.locator('[data-testid^="unit-token-"]'),
+      ).toHaveCount(1);
+    }
+    for (const player of players)
+      for (const other of players)
+        if (other !== player) {
+          expect(told(player.seat)).not.toMatch(nameOf(other));
+          expect(battle(player.seat)).not.toContain(other.id);
+        }
+    await both(charlie.page, 'three-start');
+
+    // Charlie is told of Alpha's unit. Bravo is not, nor is Alpha.
+    await master.page
+      .getByRole('button', { name: /Reveal or Correct/ })
+      .click();
+    const row = master.page.getByTestId(`reveal-side-3-${MINE}`);
+    await row.locator('summary').click();
+    await both(master.page, 'three-reveal');
+    await row.getByRole('button', { name: 'Rough Condition' }).click();
+    await expect(unit(charlie.page, MINE)).toBeVisible({ timeout: 15_000 });
+    expect(battle(charlie)).toMatch(/warhammer/i);
+    expect(told(bravo)).not.toMatch(/warhammer/i);
+    expect(battle(bravo)).not.toContain(MINE);
+    await expect(
+      master.page.getByTestId(`reveal-opponent-${MINE}`),
+    ).toContainText('Not Found');
+    const notice = charlie.page.getByTestId('reveal-notice');
+    await expect(notice).toContainText('shows you a unit: Warhammer');
+    await expect(bravo.page.getByTestId('reveal-notice')).toHaveCount(0);
+    await both(charlie.page, 'three-told');
+    await notice.getByRole('button', { name: 'Show on Map' }).click();
+    await expect(notice).toHaveCount(0);
+    await both(charlie.page, 'three-shown');
+  } finally {
+    await Promise.all(
+      [master, alpha, bravo, charlie].map(({ page }) => page.context().close()),
+    );
+    if (identities.length > 0)
+      await request.delete('/api/e2e/vault-identity', {
+        headers: HEADERS,
+        data: { ids: identities },
+      });
+  }
+});
+
+test('a host who only watches corrects a value, and each side reads what it may know', async ({
+  browser,
+  request,
+}, info) => {
+  test.setTimeout(240_000);
+  const master = await openSeat(browser);
+  const alpha = await openSeat(browser);
+  const bravo = await openSeat(browser);
+  const seats = [master, alpha, bravo];
+  const identities: string[] = [];
+  const both = (page: Page, name: string) => pictures(info, page, name);
+  const form = master.page.getByTestId('networked-gm-correction');
+  const status = form.getByTestId('gm-correction-status');
+  /** A new phase closes the panel. */
+  const openForm = async () => {
+    await master.page
+      .getByRole('button', { name: /Reveal or Correct/ })
+      .click();
+    await form.getByText('Correct a Value').click();
+  };
+  const correctHeat = async (id: string, heat: number) => {
+    await form.getByLabel('Unit', { exact: true }).selectOption(id);
+    await form.getByLabel('Heat', { exact: true }).fill(String(heat));
+    await form.getByTestId('gm-correction-apply').click();
+  };
+  /** The newest correction in a player's log; an icon says that it is heat. */
+  const logged = async (page: Page) => {
+    await (await showEventLogToggle(page)).click();
+    return page
+      .getByTestId('event-log-content')
+      .getByRole('listitem')
+      .filter({ hasText: '(GM)' })
+      .first();
+  };
+  try {
+    identities.push(await identity(request, 'Game Master'));
+    const roomCode = await hostMatch(master.page, 'Game Master');
+    // The first seat is the host's until they leave it.
+    identities.push(await identity(request, 'Player Bravo'));
+    await joinMatch(bravo.page, roomCode);
+    await chooseUnit(bravo.page, 'Bravo 1', 'BattleMaster BLR-1G');
+    await ready(bravo.page, 'bravo-1');
+    await master.page.getByRole('button', { name: 'Leave Seat' }).click();
+    identities.push(await identity(request, 'Player Alpha'));
+    await joinMatch(alpha.page, roomCode);
+    await chooseUnit(alpha.page, 'Alpha 1', 'Warhammer WHM-6R');
+    await ready(alpha.page, 'alpha-1');
+    await master.page.getByRole('button', { name: 'Launch match' }).click();
+    await expect(unit(alpha.page, MINE)).toBeVisible({ timeout: 30_000 });
+    await expect(unit(bravo.page, THEIRS)).toBeVisible({ timeout: 30_000 });
+
+    await openForm();
+    const kind = form.getByLabel('Correction');
+    await kind.selectOption({ label: 'Initiative' });
+    await expect(form).toContainText('Every side is told this at once.');
+    await kind.selectOption({ label: 'Heat or Ammo' });
+
+    // Out of sight: the other side is not told that anything happened.
+    // The values are low, because a hot unit could not walk afterwards.
+    await correctHeat(THEIRS, 3);
+    await expect
+      .poll(() => corrections(bravo), { timeout: 15_000 })
+      .toEqual([{ family: 'heat', unitId: THEIRS, heat: 3 }]);
+    await expect(status).toHaveText(
+      'Corrected. Each side is told only what it may know.',
+    );
+    await both(master.page, 'correct');
+    await correctHeat(MINE, 4);
+    await expect
+      .poll(() => corrections(alpha), { timeout: 15_000 })
+      .toEqual([{ family: 'heat', unitId: MINE, heat: 4 }]);
+    expect(corrections(bravo)).toHaveLength(1);
+    expect(battle(alpha)).not.toContain(THEIRS);
+    expect(battle(bravo)).not.toContain(MINE);
+
+    await advancePhase(alpha.page, bravo.page);
+    const { winner, first } = await deferToOtherSeat(alpha.page, bravo.page);
+    for (const page of [first, winner]) await walkForward(page);
+    await expect(unit(alpha.page, THEIRS)).toBeVisible({ timeout: 15_000 });
+    await expect(unit(bravo.page, MINE)).toBeVisible({ timeout: 15_000 });
+
+    await openForm();
+    await kind.selectOption({ label: 'Heat or Ammo' });
+
+    // Bravo is told everything of Alpha's unit; Alpha only sees Bravo's.
+    const row = master.page.getByTestId(`reveal-opponent-${MINE}`);
+    await row.locator('summary').click();
+    await row.getByRole('button', { name: 'Everything' }).click();
+    await expect(row).toContainText('Bravo knows everything about this unit.', {
+      timeout: 15_000,
+    });
+    await correctHeat(MINE, 23);
+    for (const seat of [alpha, bravo])
+      await expect
+        .poll(() => corrections(seat).at(-1), { timeout: 15_000 })
+        .toEqual({ family: 'heat', unitId: MINE, heat: 23 });
+    await correctHeat(THEIRS, 24);
+    await expect
+      .poll(() => corrections(bravo).at(-1), { timeout: 15_000 })
+      .toEqual({ family: 'heat', unitId: THEIRS, heat: 24 });
+    await expect
+      .poll(() => corrections(alpha).at(-1), { timeout: 15_000 })
+      .toEqual({ family: 'heat', unitId: THEIRS });
+    expect(battle(alpha)).not.toMatch(/"heat":24\b/);
+
+    await expect(await logged(bravo.page)).toContainText(
+      'BattleMaster Heat 24 (GM)',
+    );
+    await expect(await logged(alpha.page)).toContainText('Heat corrected (GM)');
+    await both(alpha.page, 'corrected-for-the-other-side');
+
+    // Taking a side's last unit away ends the battle, and hides nothing more.
+    await kind.selectOption({ label: 'Rescue a Unit' });
+    await form.getByLabel('Unit', { exact: true }).selectOption(THEIRS);
+    await expect(form).toContainText(
+      'This ends the battle: no other side has a unit left. Everybody then sees everything that was hidden.',
+    );
+    await both(master.page, 'rescue');
+    await form.getByTestId('gm-correction-apply').click();
+    await expect(form).toHaveCount(0, { timeout: 15_000 });
+    await expect
+      .poll(() => battle(alpha), { timeout: 15_000 })
+      .toMatch(/"heat":24\b/);
+    for (const [seat, name] of [
+      [master, 'ended-master'],
+      [alpha, 'ended-player'],
+    ] as const)
+      await both(seat.page, name);
+  } finally {
+    await Promise.all(seats.map(({ page }) => page.context().close()));
+    if (identities.length > 0)
+      await request.delete('/api/e2e/vault-identity', {
+        headers: HEADERS,
+        data: { ids: identities },
+      });
+  }
+});
+
+test('a host who only watches goes back, and each side sees what it had seen then', async ({
+  browser,
+  request,
+}, info) => {
+  test.setTimeout(240_000);
+  const master = await openSeat(browser);
+  const alpha = await openSeat(browser);
+  const bravo = await openSeat(browser);
+  const seats = [master, alpha, bravo];
+  const identities: string[] = [];
+  const both = (page: Page, name: string) => pictures(info, page, name);
+  const dialog = master.page.getByRole('dialog', {
+    name: 'Rewind This Battle?',
+  });
+  const point = dialog.getByLabel('Go Back To');
+  /** A new phase closes the panel. */
+  const openRewind = async () => {
+    await master.page
+      .getByRole('button', { name: /Reveal or Correct/ })
+      .click();
+    await master.page.getByRole('button', { name: 'Rewind Battle…' }).click();
+    await expect(dialog.getByTestId('gm-rewind-confirm')).toBeEnabled({
+      timeout: 15_000,
+    });
+  };
+  try {
+    identities.push(await identity(request, 'Game Master'));
+    const roomCode = await hostMatch(master.page, 'Game Master');
+    // The first seat is the host's until they leave it.
+    identities.push(await identity(request, 'Player Bravo'));
+    await joinMatch(bravo.page, roomCode);
+    await chooseUnit(bravo.page, 'Bravo 1', 'BattleMaster BLR-1G');
+    await ready(bravo.page, 'bravo-1');
+    await master.page.getByRole('button', { name: 'Leave Seat' }).click();
+    identities.push(await identity(request, 'Player Alpha'));
+    await joinMatch(alpha.page, roomCode);
+    await chooseUnit(alpha.page, 'Alpha 1', 'Warhammer WHM-6R');
+    await ready(alpha.page, 'alpha-1');
+    await master.page.getByRole('button', { name: 'Launch match' }).click();
+    await expect(unit(alpha.page, MINE)).toBeVisible({ timeout: 30_000 });
+    await expect(unit(bravo.page, THEIRS)).toBeVisible({ timeout: 30_000 });
+
+    await advancePhase(alpha.page, bravo.page);
+    const { winner, first } = await deferToOtherSeat(alpha.page, bravo.page);
+
+    // Nobody has found anybody, so there is nothing to warn of.
+    await openRewind();
+    await expect(dialog.getByTestId('gm-rewind-learned')).toHaveCount(0);
+    const before = await point.inputValue();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await master.page.keyboard.press('Escape');
+
+    for (const page of [first, winner]) await walkForward(page);
+    await expect(unit(alpha.page, THEIRS)).toBeVisible({ timeout: 15_000 });
+    await expect(unit(bravo.page, MINE)).toBeVisible({ timeout: 15_000 });
+
+    await openRewind();
+    await point.selectOption(before);
+    const warning = dialog.getByTestId('gm-rewind-learned');
+    await expect(warning).toContainText('AlphaFound 1 unit: BattleMaster.');
+    await expect(warning).toContainText('BravoFound 1 unit: Warhammer.');
+    await both(master.page, 'rewind-warning');
+    const confirm = dialog.getByTestId('gm-rewind-confirm');
+    await master.page.setViewportSize({ width: 390, height: 844 });
+    await expect(confirm).toBeInViewport({ ratio: 1 });
+    await master.page.setViewportSize({ width: 1440, height: 900 });
+    await confirm.click();
+    await expect(dialog).toContainText('The battle was taken back.', {
+      timeout: 30_000,
+    });
+    await dialog.getByRole('button', { name: 'Close' }).click();
+
+    for (const { page } of [alpha, bravo])
+      await expect(
+        page.getByText('The game master went back to Turn 1, Initiative.'),
+      ).toBeVisible({ timeout: 15_000 });
+    await both(alpha.page, 'rewind-told');
+    await expect(unit(alpha.page, THEIRS)).toHaveCount(0);
+    await expect(unit(bravo.page, MINE)).toHaveCount(0);
+    await expect(unit(alpha.page, MINE)).toBeVisible();
+    for (const id of [MINE, THEIRS])
+      await expect(unit(master.page, id)).toBeVisible();
+
+    // The battle goes on from there, and finding each other counts again.
+    const again = await deferToOtherSeat(alpha.page, bravo.page);
+    for (const page of [again.first, again.winner]) await walkForward(page);
+    await expect(unit(alpha.page, THEIRS)).toBeVisible({ timeout: 15_000 });
+    await expect(unit(bravo.page, MINE)).toBeVisible({ timeout: 15_000 });
+  } finally {
+    await Promise.all(seats.map(({ page }) => page.context().close()));
+    if (identities.length > 0)
+      await request.delete('/api/e2e/vault-identity', {
+        headers: HEADERS,
+        data: { ids: identities },
+      });
+  }
+});

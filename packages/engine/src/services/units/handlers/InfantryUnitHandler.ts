@@ -6,7 +6,6 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 
 import {
   parseBlkLineList,
@@ -44,10 +43,7 @@ import { mapSourceSpecialization } from '@/utils/construction/infantry/libraryMa
 import { resolveInfantryOffenseSource } from '@/utils/construction/infantry/platoonComposition';
 import { validateInfantrySource } from '@/utils/construction/infantry/validation';
 
-import {
-  AbstractUnitTypeHandler,
-  createFailureResult,
-} from './AbstractUnitTypeHandler';
+import { AbstractUnitTypeHandler } from './AbstractUnitTypeHandler';
 import {
   type UnitFieldParseMessages,
   type UnitValidationMessages,
@@ -58,10 +54,6 @@ import {
   getRawTagString,
   withConstructionDiagnostics,
 } from './unitHandlerShared';
-
-// ============================================================================
-// Constants
-// ============================================================================
 
 /**
  * Legacy mock-document motion aliases outside MegaMek's declared motion table.
@@ -83,9 +75,7 @@ const ARMOR_KIT_MAP: Record<string, InfantryArmorKit> = {
   environmental: InfantryArmorKit.ENVIRONMENTAL,
 };
 
-// ============================================================================
 // Infantry Unit Handler
-// ============================================================================
 
 /**
  * Handler for conventional Infantry units
@@ -167,7 +157,7 @@ export class InfantryUnitHandler extends AbstractUnitTypeHandler<IInfantry> {
       document.armor?.[0] || (armorKit === InfantryArmorKit.NONE ? 0 : 1);
 
     // Specialization (from raw tags)
-    const rawTags = document.rawTags || {};
+    const rawTags = document.rawTags;
     const specialization = this.parseSpecialization(rawTags);
     let protection: Partial<IInfantry> = {};
     try {
@@ -319,7 +309,6 @@ export class InfantryUnitHandler extends AbstractUnitTypeHandler<IInfantry> {
         unitType: UnitType.INFANTRY,
         weightClass: WeightClass.LIGHT,
         tonnage: commonFields.tonnage || 0.1,
-        totalWeight: commonFields.tonnage || 0.1,
       }),
       ...typeSpecificFields,
     } as IInfantry;
@@ -336,15 +325,6 @@ export class InfantryUnitHandler extends AbstractUnitTypeHandler<IInfantry> {
       configuration: unit.motionType,
       rulesLevel: String(unit.rulesLevel),
     };
-  }
-
-  /**
-   * Deserialize from standard format
-   */
-  deserialize(_serialized: ISerializedUnit): IUnitParseResult<IInfantry> {
-    return createFailureResult([
-      'Infantry deserialization not yet implemented',
-    ]);
   }
 
   /**

@@ -129,7 +129,11 @@ async function checkSoloHistory(page: Page, layout: 'desktop' | 'phone') {
   await expect(drawer.getByTestId('event-log-search-count')).toHaveText(
     '1 of 1',
   );
-  await expect(drawer.locator('mark').first()).toBeInViewport();
+  // The found word is drawn as the icon of its row.
+  await expect(drawer.locator('mark')).toHaveText('Forces deployed');
+  await expect(
+    drawer.getByTitle('Forces deployed', { exact: true }),
+  ).toBeInViewport();
   await page.screenshot({
     path: test.info().outputPath('solo-history-' + layout + '.png'),
     animations: 'disabled',
@@ -395,11 +399,11 @@ async function checkDesktopBoardFits(page: Page) {
   await expect(page.getByTestId('compact-targeting')).toBeFocused();
   await page.getByTestId('reset-view-btn').click({ trial: true });
   const labels = map.getByTestId('tabletop-label');
-  // Both campaigns select the stock Locust as their opponent. Its pilot
-  // remains in the full name while its design chooses the miniature.
+  // Both campaigns select the stock Locust as their opponent. It goes by its
+  // design, which also chooses the miniature, and never by its pilot.
   await expect(
     labels.filter({ has: page.getByTestId('tabletop-label-side-opposing') }),
-  ).toHaveAttribute('aria-label', /^Locust LCT-1V \(.+\), opposing, facing /);
+  ).toHaveAttribute('aria-label', /^Locust LCT-1V, opposing, facing /);
   await expect(
     map
       .locator('[data-testid="tabletop-mech"][data-profile="strider"]')

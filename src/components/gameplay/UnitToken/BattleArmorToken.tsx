@@ -19,7 +19,6 @@ import React from 'react';
 import type { IBattleArmorToken } from '@/types/gameplay';
 
 import { HEX_SIZE, HEX_COLORS } from '@/constants/hexMap';
-import { GameSide } from '@/types/gameplay';
 
 import type { ITokenSharedProps } from './tokenTypes';
 
@@ -28,6 +27,7 @@ import {
   TOKEN_BODY_OUTLINE_COLOR,
   TokenDesignationLabel,
   selectionTargetRingColor,
+  tokenSideBodyColor,
 } from './tokenVisuals';
 
 // BA tokens are deliberately smaller than mech tokens.
@@ -74,15 +74,11 @@ export const BattleArmorToken = React.memo(function BattleArmorToken({
 }: BattleArmorTokenProps): React.ReactElement {
   const isDestroyed = token.isDestroyed || eventState.destroyed;
   // trooperCount is wired from IBattleArmorCombatState surviving troopers
-  // via the unitStateToToken adapter (per `wire-combat-behavior-dispatch`,
-  // Council #1 PR7).
+  // via the unitStateToToken adapter.
   const count = Math.max(1, Math.min(6, token.trooperCount));
   const positions = trooperPositions(count);
 
-  const dotColor =
-    token.side === GameSide.Player
-      ? HEX_COLORS.playerToken
-      : HEX_COLORS.opponentToken;
+  const dotColor = tokenSideBodyColor(token.side, false);
   const ringColor = selectionTargetRingColor(token);
 
   if (mountedBadge) {
@@ -128,7 +124,7 @@ export const BattleArmorToken = React.memo(function BattleArmorToken({
 
   return (
     <>
-      {/* Selection ring — smaller radius than mech ring (spec §Selection Scaling) */}
+      {/* Selection ring — smaller radius than mech ring */}
       <circle
         r={BA_RING_RADIUS}
         fill="none"

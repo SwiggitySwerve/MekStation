@@ -7,6 +7,10 @@ import type { IGameUnit } from '@/types/gameplay';
 import { calculateCombatStats } from '@/lib/battle-session/GameOutcomeCalculator';
 import { Facing, GameEventType, GameSide } from '@/types/gameplay';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
+import { roll2d6 } from '@/utils/gameplay/diceTypes';
+import { resolveAttack } from '@/utils/gameplay/gameSession';
 import {
   SAMPLE_AERO_INIT,
   SAMPLE_GROUNDED_DROPSHIP,
@@ -18,7 +22,6 @@ import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { declareAuthoritativeAIAttack } from '../aiAttackDeclaration';
 import { applyInteractiveSessionAttack } from '../InteractiveSession.actions.attack';
-import { deriveCommittedAttackProjection } from '../InteractiveSession.actions.attackProjection';
 import {
   buildWeaponAttackSession,
   makeGrid,
@@ -34,12 +37,18 @@ import {
   inputFor,
   resolveBoth,
   payloads,
+  queue,
   expectRebuild,
 } from './rangedAttackAgreementFixtures';
 
 const origin = { q: 0, r: 0 };
 const target = { q: 4, r: 0 };
 const center = { q: 2, r: 1 };
+/**
+ * Five points pass the threshold of the ship's thin armor (Aero.java:1728): the
+ * critical roll that follows comes to 2 and strikes nothing.
+ */
+const NO_CRITICAL = [1, 1];
 const hill = makeGrid(
   8,
   [origin, target].map((coord) => ({ coord, elevation: 9 })),
@@ -109,7 +118,7 @@ describe('direct fire at a grounded DropShip', () => {
   ] as const)(
     'uses the same ship chart for an explicitly targeted %s',
     (motionType, extra, location) => {
-      const dice = [4, 5, 3, 4, ...extra];
+      const dice = [4, 5, 3, 4, ...extra, ...NO_CRITICAL];
       const { live, events, runner, die } = resolveBoth(
         targetBattle({ motionType }),
         dice,
@@ -130,6 +139,52 @@ describe('direct fire at a grounded DropShip', () => {
       expect(die).toHaveBeenCalledTimes(dice.length);
       expect(runner.d6Roller).toHaveBeenCalledTimes(dice.length);
       expectRebuild(live.events, live, 'e1');
+    },
+  );
+
+  // From ahead and to the left, a called Left judges the ship turned one
+  // hexside left (ComputeSideTable.java:131-137).
+  it.each([
+    [AerospaceMotionType.AERODYNE, [], 'Nose'],
+    [AerospaceMotionType.SPHEROID, [3], 'RightSide'],
+  ] as const)(
+    'takes a called Left on a %s from the turned side',
+    (motionType, extra, location) => {
+      const base = targetBattle({ motionType });
+      const session = {
+        ...base,
+        config: { ...base.config, optionalRules: [CALLED_SHOTS] },
+      };
+      const calledShots = { [laser.id]: 'left' } as const;
+      const declared = applyInteractiveSessionAttack({
+        ...inputFor(session),
+        calledShots,
+      });
+      const event = newEvents(session, declared).find(
+        (e) => e.type === GameEventType.AttackDeclared,
+      )!;
+      const dice = [4, 5, 3, 4, ...extra, ...NO_CRITICAL];
+      const die = queue(dice);
+      const live = resolveAttack(
+        declared,
+        event,
+        () => roll2d6(die),
+        die,
+        inputFor(session).weaponsByUnit,
+        makeGrid(8),
+      );
+      const proposal = plan(laser);
+      const runner = simulate(
+        session,
+        laser,
+        { ...proposal, payload: { ...proposal.payload, calledShots } },
+        queue(dice),
+      );
+      for (const log of [newEvents(declared, live), runner.events]) {
+        expect(payloads(log, GameEventType.DamageApplied)).toEqual([
+          expect.objectContaining({ unitId: 'e1', location }),
+        ]);
+      }
     },
   );
 
@@ -187,7 +242,7 @@ describe('grounded DropShip intercepting direct fire at a standing Mech', () => 
   it('charges horizontal cover on the secondary hex in all declarations and estimates', () => {
     const session = battle();
     const input = inputFor(session, [laser], hill);
-    const projected = deriveCommittedAttackProjection({
+    const projected = projectCommittedAttack({
       input,
       weaponAttacks: buildWeaponAttacks(input.weaponIds, [laser]),
       targetHex: target,
@@ -215,7 +270,7 @@ describe('grounded DropShip intercepting direct fire at a standing Mech', () => 
     'applies one hit using the %s center and side roll %j',
     (motionType, extra, location, armorRemaining) => {
       const session = battle({ motionType });
-      const dice = [4, 5, 2, 3, 3, 4, ...extra];
+      const dice = [4, 5, 2, 3, 3, 4, ...extra, ...NO_CRITICAL];
       const { live, events, runner, die } = resolveBoth(
         session,
         dice,
@@ -263,11 +318,17 @@ describe('grounded DropShip intercepting direct fire at a standing Mech', () => 
     const declared = applyInteractiveSessionAttack(
       inputFor(session, [laser], hill),
     );
-    const { die, engine } = resolveRecoveredPhase(
-      declared,
-      [4, 5, 2, 3, 3, 4, 6],
-    );
-    expect(die).toHaveBeenCalledTimes(7);
+    const { die, engine } = resolveRecoveredPhase(declared, [
+      4,
+      5,
+      2,
+      3,
+      3,
+      4,
+      6,
+      ...NO_CRITICAL,
+    ]);
+    expect(die).toHaveBeenCalledTimes(9);
     expect(
       payloads(engine.getSession().events, GameEventType.DamageApplied),
     ).toEqual([
@@ -288,7 +349,7 @@ describe('grounded DropShip intercepting direct fire at a standing Mech', () => 
     );
     const { events, runner } = resolveBoth(
       battle({}, board, { q: 1, r: 1 }, to),
-      [4, 5, 2, 3, 3, 4],
+      [4, 5, 2, 3, 3, 4, ...NO_CRITICAL],
       [laser],
       board,
     );
@@ -306,7 +367,25 @@ describe('grounded DropShip intercepting direct fire at a standing Mech', () => 
       makeMediumLaser('second', { damage: 20 }),
       makeMediumLaser('third'),
     ];
-    const dice = [4, 5, 2, 3, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 1, 4, 5, 2, 3];
+    const dice = [
+      4,
+      5,
+      2,
+      3,
+      3,
+      4,
+      ...NO_CRITICAL,
+      4,
+      5,
+      2,
+      3,
+      3,
+      4,
+      4,
+      5,
+      2,
+      3,
+    ];
     const { events, live, runner, die } = resolveBoth(
       session,
       dice,

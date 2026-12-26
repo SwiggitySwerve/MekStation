@@ -3,9 +3,6 @@
  * editor mass fidelity tests.
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import {
@@ -13,24 +10,8 @@ import {
   type AerospaceDefinition,
 } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
-import { UnitContract } from '@/types/contracts';
 
 const parser = new BlkParserService();
-
-export function loadCatalogState(fileName: string) {
-  const parsed = UnitContract.parse(
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/units/aerospace', fileName),
-        'utf8',
-      ),
-    ),
-  );
-  if (!isDefinitionForFamily('aerospace', parsed)) {
-    throw new Error(`Expected aerospace definition for ${fileName}`);
-  }
-  return mapAerospaceDefinitionToState(parsed);
-}
 
 export async function importAerospaceBlk(content: string) {
   const imported = await importBLKDefinition(content);

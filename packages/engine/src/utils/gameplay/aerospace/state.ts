@@ -7,11 +7,17 @@
  * this struct is owned by the combat engine.
  */
 
-import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
+import type {
+  BombingKind,
+  Facing,
+  IBombLoad,
+  IHexCoordinate,
+} from '@/types/gameplay';
 
-// ============================================================================
+import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
+import { bombPoints } from './bombs';
+
 // Arc → armor map
-// ============================================================================
 
 /**
  * Armor remaining per firing arc.
@@ -35,9 +41,7 @@ export type AerospaceAirborneState =
   | 'airborne'
   | 'landing';
 
-// ============================================================================
 // Attack direction (inbound attack relative to target facing)
-// ============================================================================
 
 /**
  * Attack direction used when choosing an aerospace hit-location table.
@@ -51,9 +55,41 @@ export enum AerospaceAttackDirection {
   REAR = 'rear',
 }
 
-// ============================================================================
 // Combat state
-// ============================================================================
+
+/** How an aircraft goes off the map: to come back, or for good. */
+export type FlightExit = 'return' | 'for-good';
+
+/** What the last flight left behind. The path is that of the current turn. */
+export interface IFlightState {
+  /** The hexes flown over this turn, the start first; empty before the move. */
+  readonly path: readonly IHexCoordinate[];
+  /** The facing with which each hex of `path` was left. */
+  readonly facings: readonly Facing[];
+  /** Hexes flown straight since the last turn, over earlier rounds as well. */
+  readonly straightHexes: number;
+  readonly thrust: number;
+  /** The most thrust spent without entering a new hex. */
+  readonly thrustInOneHex: number;
+  readonly overThrust?: true;
+  /** Altitudes lost by flying down this turn. */
+  readonly descent: number;
+  /** It crossed the edge and is off the map from the next turn. */
+  readonly exit?: FlightExit;
+  /** The unit on the ground it struck this turn. */
+  readonly struck?: string;
+  /** The altitude of that strike has been paid. */
+  readonly pulledUp?: true;
+  /**
+   * It strafes in place of a strike. `terrain` is the woods and smoke it fires
+   * through at altitude 1, known only while the run is declared.
+   */
+  readonly strafing?: { readonly terrain: number };
+  /** It drops bombs in place of a strike. */
+  readonly bombed?: BombingKind;
+  /** A bomb left its bomb bay this turn. */
+  readonly bayOpened?: true;
+}
 
 /**
  * Aerospace combat state carried for the duration of a battle.
@@ -76,6 +112,21 @@ export interface IAerospaceCombatState {
   readonly heatSinks: number;
   /** Fuel points remaining. */
   fuelRemaining: number;
+  /** Set where fuel counts: 0.5 burns half (`fuel.ts`). */
+  readonly fuelRate?: 1 | 0.5;
+  /** Bombs it may be loaded with before its first flight; absent for none. */
+  readonly bombCapacity?: number;
+  /** Bombs its cargo bays hold with the Internal Bomb Bay quirk. */
+  readonly bayCapacity?: number;
+  /**
+   * Bombs left in the campaign's stores, which its side shares. Absent where
+   * bombs are not counted.
+   */
+  readonly bombStock?: IBombLoad;
+  /** Bombs aboard, but for those in its bay. Absent until it is loaded. */
+  readonly bombs?: IBombLoad;
+  /** Bombs in its bomb bay, which cost no thrust. */
+  readonly bayBombs?: IBombLoad;
   /** Running count of failed control rolls this battle. */
   controlRollsFailed: number;
   /** Set by a failed control roll until a recovery roll passes. */
@@ -90,6 +141,13 @@ export interface IAerospaceCombatState {
    * they were counted.
    */
   engineHits?: number;
+  /** Sensor and fire control hits taken; absent until the first. */
+  sensorHits?: number;
+  fcsHits?: number;
+  /** The landing gear is damaged; absent in old recordings. */
+  gearHit?: true;
+  /** Hits on a small craft's maneuvering thrusters; absent until the first. */
+  thrusterHits?: number;
   /** True while the unit has flown off the board. */
   offMap: boolean;
   /**
@@ -99,8 +157,10 @@ export interface IAerospaceCombatState {
   offMapReturnTurn: number;
   /** True when fuel has been exhausted and the unit must leave / has left. */
   fuelDepleted: boolean;
-  /** Avionics damaged? Adds +1 to every future to-hit roll. */
+  /** Avionics hit at least once. */
   avionicsDamaged: boolean;
+  /** Avionics hits taken; absent until the first and in old recordings. */
+  avionicsHits?: number;
   /** Crew stunned? Skips next attack phase if true. */
   crewStunned: boolean;
   /** True once SI has been reduced to 0 or the catastrophic crit fired. */
@@ -111,10 +171,9 @@ export interface IAerospaceCombatState {
   readonly baseMaxThrust: number;
   /**
    * Current altitude band (0 = landed; positive integers = airborne in
-   * standard altitude bands per BattleTech aerospace rules). Per
-   * `wire-combat-behavior-dispatch` (Council #1), this field is the canonical
-   * altitude source consumed by `unitStateToToken`. The factory defaults to
-   * `1` (airborne) — matching the prior render-time fallback in
+   * standard altitude bands per BattleTech aerospace rules). This field is the
+   * canonical altitude source consumed by `unitStateToToken`. The factory
+   * defaults to `1` (airborne) — matching the prior render-time fallback in
    * `AerospaceToken`; velocity is projected alongside altitude by the same
    * adapter.
    */
@@ -127,13 +186,49 @@ export interface IAerospaceCombatState {
   airborneState: AerospaceAirborneState;
   /** Opposing aerospace unit this unit is dogfighting, when any. */
   dogfightWith?: string;
+  /** A small craft that hovers instead of flying forwards. */
+  readonly spheroid?: true;
+  /** A conventional fighter that can take off and land straight up. */
+  readonly vstol?: true;
+  /** A support aircraft that needs a short runway only. */
+  readonly stol?: true;
+  /** It flew in this battle and is on the ground again. */
+  cameDown?: true;
+  /** Absent until the first flight, and in battles recorded without flight. */
+  flight?: IFlightState;
+  /** Off the map and due: its next move brings it back in. */
+  returning?: true;
 }
 
-/** The hit that puts the engine, and with it the aircraft, out (Aero.java:2012). */
+/**
+ * The hit that puts the engine, and with it the aircraft, out (Aero.java:2012,
+ * SmallCraft.java:809).
+ */
 export const MAX_ENGINE_HITS = 3;
+export const SMALL_CRAFT_MAX_ENGINE_HITS = 6;
+
+/** Whether the engine has taken its last hit. */
+export function engineIsGone(
+  state: Pick<IAerospaceCombatState, 'armorByArc' | 'engineHits'>,
+): boolean {
+  return (
+    (state.engineHits ?? 0) >=
+    (hasSides(state) ? SMALL_CRAFT_MAX_ENGINE_HITS : MAX_ENGINE_HITS)
+  );
+}
+
+/** What avionics hits add to a control or landing roll (Aero.java:1496-1507). */
+export function avionicsPenalty(
+  state: Pick<IAerospaceCombatState, 'avionicsDamaged' | 'avionicsHits'>,
+): number {
+  const hits = state.avionicsHits ?? (state.avionicsDamaged ? 1 : 0);
+  return hits >= 3 ? 5 : hits;
+}
 
 /** Small craft and DropShips have sides where fighters have wings. */
-function hasSides(state: Pick<IAerospaceCombatState, 'armorByArc'>): boolean {
+export function hasSides(
+  state: Pick<IAerospaceCombatState, 'armorByArc'>,
+): boolean {
   return state.armorByArc.leftSide !== undefined;
 }
 
@@ -146,7 +241,7 @@ export function thrustAfterEngineHits(
   thrust: number,
 ): number {
   const hits = state.engineHits ?? 0;
-  if (hits >= MAX_ENGINE_HITS) return 0;
+  if (engineIsGone(state)) return 0;
   return Math.max(0, thrust - hits * (hasSides(state) ? 1 : 2));
 }
 
@@ -157,42 +252,48 @@ export function aircraftEngineHeat(
   return hasSides(state) ? 0 : 2 * (state.engineHits ?? 0);
 }
 
-/** Safe thrust after engine hits and this turn's penalties (floor 0). */
+/** Bomb points that cost an aircraft one thrust (AeroSpaceFighter.java:66-68). */
+export const BOMBS_PER_THRUST = 5;
+
+/** Safe thrust after engine hits, bombs outside the bay and this turn's penalties (floor 0). */
 export function effectiveSafeThrust(
   state: Pick<
     IAerospaceCombatState,
-    'armorByArc' | 'baseSafeThrust' | 'engineHits' | 'thrustPenalty'
+    'armorByArc' | 'baseSafeThrust' | 'bombs' | 'engineHits' | 'thrustPenalty'
   >,
 ): number {
   return Math.max(
     0,
-    thrustAfterEngineHits(state, state.baseSafeThrust) - state.thrustPenalty,
+    thrustAfterEngineHits(state, state.baseSafeThrust) -
+      Math.ceil(
+        (state.bombs ? bombPoints(state.bombs) : 0) / BOMBS_PER_THRUST,
+      ) -
+      state.thrustPenalty,
   );
 }
 
-// ============================================================================
 // Arc lookup helpers
-// ============================================================================
 
 /** The key an arc's armor is kept under: `LeftWing` is `leftWing`. */
 export function arcArmorKey(
   arc: Exclude<AerospaceArc, AerospaceArc.FUSELAGE>,
-): string {
-  return arc.charAt(0).toLowerCase() + arc.slice(1);
+): keyof IAerospaceArcArmor {
+  return (arc.charAt(0).toLowerCase() +
+    arc.slice(1)) as keyof IAerospaceArcArmor;
 }
 
-const arcArmorReaders: Record<
-  AerospaceArc,
-  (armor: IAerospaceArcArmor) => number
-> = {
-  [AerospaceArc.NOSE]: (armor) => armor.nose,
-  [AerospaceArc.LEFT_WING]: (armor) => armor.leftWing ?? 0,
-  [AerospaceArc.RIGHT_WING]: (armor) => armor.rightWing ?? 0,
-  [AerospaceArc.LEFT_SIDE]: (armor) => armor.leftSide ?? 0,
-  [AerospaceArc.RIGHT_SIDE]: (armor) => armor.rightSide ?? 0,
-  [AerospaceArc.AFT]: (armor) => armor.aft,
-  [AerospaceArc.FUSELAGE]: () => 0,
-};
+const ARC_ARMOR_KEYS: ReadonlySet<string> = new Set(
+  Object.values(AerospaceArc)
+    .filter((arc) => arc !== AerospaceArc.FUSELAGE)
+    .map(arcArmorKey),
+);
+
+/** Whether a location of a battle's armor record is an aircraft's arc. */
+export function isArcArmorKey(
+  location: string,
+): location is keyof IAerospaceArcArmor {
+  return ARC_ARMOR_KEYS.has(location);
+}
 
 /**
  * Read armor for a given arc from the combat state.
@@ -203,28 +304,9 @@ export function getArcArmor(
   state: IAerospaceCombatState,
   arc: AerospaceArc,
 ): number {
-  return arcArmorReaders[arc]?.(state.armorByArc) ?? 0;
+  if (arc === AerospaceArc.FUSELAGE) return 0;
+  return state.armorByArc[arcArmorKey(arc)] ?? 0;
 }
-
-const arcArmorWriters: Partial<
-  Record<
-    AerospaceArc,
-    (armor: IAerospaceArcArmor, value: number) => IAerospaceArcArmor
-  >
-> = {
-  [AerospaceArc.NOSE]: (armor, value) => ({ ...armor, nose: value }),
-  [AerospaceArc.LEFT_WING]: (armor, value) => ({ ...armor, leftWing: value }),
-  [AerospaceArc.RIGHT_WING]: (armor, value) => ({
-    ...armor,
-    rightWing: value,
-  }),
-  [AerospaceArc.LEFT_SIDE]: (armor, value) => ({ ...armor, leftSide: value }),
-  [AerospaceArc.RIGHT_SIDE]: (armor, value) => ({
-    ...armor,
-    rightSide: value,
-  }),
-  [AerospaceArc.AFT]: (armor, value) => ({ ...armor, aft: value }),
-};
 
 /**
  * Return a new arc-armor map with `value` written to `arc`.
@@ -234,12 +316,11 @@ export function setArcArmor(
   arc: AerospaceArc,
   value: number,
 ): IAerospaceArcArmor {
-  return arcArmorWriters[arc]?.(armor, value) ?? armor;
+  if (arc === AerospaceArc.FUSELAGE) return armor;
+  return { ...armor, [arcArmorKey(arc)]: value };
 }
 
-// ============================================================================
 // State construction
-// ============================================================================
 
 /**
  * Build a fresh combat state for an aerospace unit at battle start.
@@ -264,6 +345,12 @@ export function createAerospaceCombatState(params: {
   readonly airborneState?: AerospaceAirborneState;
   /** Dogfight opponent if the scenario starts mid-dogfight. */
   readonly dogfightWith?: string;
+  readonly spheroid?: true;
+  readonly vstol?: true;
+  readonly stol?: true;
+  readonly bombCapacity?: number;
+  readonly bayCapacity?: number;
+  readonly bombStock?: IBombLoad;
 }): IAerospaceCombatState {
   const altitude = params.altitude ?? 1;
   const currentVelocity = params.currentVelocity ?? 0;
@@ -290,18 +377,15 @@ export function createAerospaceCombatState(params: {
     airborneState:
       params.airborneState ?? (altitude === 0 ? 'grounded' : 'airborne'),
     dogfightWith: params.dogfightWith,
+    ...(params.spheroid ? { spheroid: true as const } : {}),
+    ...(params.vstol ? { vstol: true as const } : {}),
+    ...(params.stol ? { stol: true as const } : {}),
+    ...(params.bombCapacity ? { bombCapacity: params.bombCapacity } : {}),
+    ...(params.bayCapacity ? { bayCapacity: params.bayCapacity } : {}),
+    ...((params.bombCapacity || params.bayCapacity) && params.bombStock
+      ? { bombStock: params.bombStock }
+      : {}),
     baseSafeThrust: params.safeThrust,
     baseMaxThrust: params.maxThrust,
   };
-}
-
-/**
- * Clamp `currentSI` so it never exceeds `maxSI` (repair events, future).
- * Returns a new state object.
- */
-export function clampSI(state: IAerospaceCombatState): IAerospaceCombatState {
-  if (state.currentSI <= state.maxSI) {
-    return state;
-  }
-  return { ...state, currentSI: state.maxSI };
 }

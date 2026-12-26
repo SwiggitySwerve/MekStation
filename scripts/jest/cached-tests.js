@@ -19,7 +19,7 @@
  *     @swc/core, or if a file does not parse, nothing is dropped,
  *   - the "data inputs" it can read: if any closure file uses fs read APIs,
  *     the digest of every repo directory the closure names (public/data/,
- *     docs/, ...), or of the WHOLE repo when it names none; a file
+ *     docs/, ...) outside its comments, or of the WHOLE repo when it names none; a file
  *     using __dirname adds its own directory, widened to the ancestor reached by
  *     the `..` segments in the file,
  *   - the whole repo when the closure spawns child processes or has a dynamic
@@ -30,16 +30,21 @@
  *     only ever called, in the same file, with string literals. Plus NODE_ENV, TZ,
  *     JEST_*,
  *   - package*.json, tsconfig.json, jest.config.js, config/jest/, .env*,
- *     every __mocks__ file, the full Node version and platform. Two parts of
+ *     every __mocks__ file, the full Node version and platform. Three parts of
  *     these are left out because they cannot change a result: package.json's
  *     `scripts` (a test reaches them only by naming package.json, which makes
  *     the whole file a data input of its key, or by spawning a process, which
- *     keys the whole repo) and config/jest/test-durations.json (shard and order
- *     weights),
+ *     keys the whole repo), config/jest/test-durations.json (shard and order
+ *     weights), and the other files' entries in the jest-dom skip list: the
+ *     setup asks that list only about the running test, so the key holds whether
+ *     this file is on it. A test that reaches the list any other way keys all of it,
  *   - the selected projects and the Jest options that are keyed (--ci), in the
  *     order given. Only --ci and a few neutral options (--maxWorkers=N,
  *     --cacheDirectory=..., --json, --outputFile=..., --silent, --coverage, ...)
  *     may be passed through; any other option puts the run in 'off' mode.
+ * next.config.ts is not among them: jest.config.js loads it through next/jest, but
+ * no setting of it reaches a project (scripts/ci/jest-next-config.test.mjs), and one
+ * that does not load fails the run before any file is skipped.
  * Files ignored by git (.env.local, fetched or generated data) are hashed too,
  * except build output, dependency directories and the files a test run itself
  * writes (GENERATED_OUTPUTS: data/, tsconfig.tsbuildinfo, ...); a symlink inside a data
@@ -58,7 +63,8 @@
  * is always uncached and keeps the cache seeded. A push to main skips hits too. `off` (any
  * pass-through option that can change a result or pull in extra files, such as
  * --testTimeout or --setupFilesAfterEnv) runs everything and neither reads nor
- * writes the cache. Passes are recorded only from a jest run that exited 0.
+ * writes the cache. Passes are recorded from a jest run that exited 0, and from
+ * a failed one whose report fully explains the failure (failureIsExplained).
  *
  *   node scripts/jest/cached-tests.js [--project unit]... [--shard 2/6]
  *     [--verify-hits 3] [--cache-dir .jest-result-cache] [--uncached]
@@ -91,13 +97,23 @@ const GLOBAL_FILES = [
   'package-lock.json',
   'tsconfig.json',
   'jest.config.js',
-  'next.config.ts',
   'scripts/lib/package-roots.cjs', // jest.config.js reads the `@/` roots here
 ];
 const GLOBAL_PREFIXES = ['config/jest/'];
 // Under GLOBAL_PREFIXES but not a test input: the sequencer's weights only decide
 // which shard runs a file and in what order (see the KEY note above).
 const GLOBAL_EXCLUDED = new Set(['config/jest/test-durations.json']);
+/** Whether a change of this file empties the cache: it is in every test's key. */
+const inEveryKey = (file) =>
+  GLOBAL_FILES.includes(file) ||
+  (GLOBAL_PREFIXES.some((prefix) => file.startsWith(prefix)) &&
+    !GLOBAL_EXCLUDED.has(file) &&
+    file !== SKIP_LIST);
+// The jest-dom skip list and the one setup file that reads it, for the path of the
+// running test only. Keyed per file (see the KEY note above): most pull requests
+// that add a test edit the list, and each such edit used to run every test again.
+const SKIP_LIST = 'config/jest/no-jest-dom-tests.json';
+const SKIP_LIST_READER = 'config/jest/jest-dom-skip.js';
 // Written by createStore into every result-store directory.
 const STORE_MARKER = '.cached-tests-store';
 const FIXED_ENV = ['NODE_ENV', 'TZ'];
@@ -107,6 +123,7 @@ const IGNORED_NOISE_SEGMENTS = new Set([
   'node_modules',
   '.next',
   'coverage',
+  '.jest-cache', // compiled source, each entry named by the content it came from
   '.jest-result-cache',
   'playwright-report',
   'test-results',
@@ -819,7 +836,7 @@ function analyzeSource(text, rel, nameMatchers) {
   const tokens = new Set();
   if (usesFs || FS_EXISTS.test(code)) {
     for (const [matcher, prefix] of nameMatchers) {
-      if (matcher.test(text)) tokens.add(prefix);
+      if (matcher.test(code)) tokens.add(prefix);
     }
     if (OWN_DIR.test(code)) {
       // A path built from __dirname can climb out of the directory: widen to the
@@ -873,6 +890,101 @@ function analyzeSource(text, rel, nameMatchers) {
 }
 
 // ---------------------------------------------------------------------------
+// Saved analyses
+// ---------------------------------------------------------------------------
+
+const ANALYSIS_FILE = 'analysis.json';
+
+/** The digest buildFileIndex gives a tracked file with these bytes. */
+const gitBlobDigest = (bytes) =>
+  `git:${crypto.createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex')}`;
+
+/**
+ * What every result of analyzeSource depends on besides the file itself: this
+ * script, the parser's version and the repo's top-level names. null when the parser
+ * cannot be named; then nothing is saved or reused.
+ */
+function analysisVersion(nameMatchers) {
+  try {
+    return sha(
+      JSON.stringify([
+        sha(fs.readFileSync(__filename)),
+        require('@swc/core/package.json').version,
+        process.versions.node,
+        nameMatchers.map(([matcher, prefix]) => [String(matcher), prefix]),
+      ]),
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Keeps analyzeSource's result per file content in `dir`, so a run parses only
+ * the files that changed since the restored cache was saved. An entry holds for one
+ * path and one digest; a missing, damaged or older file only means parsing again.
+ * `fresh` ignores what is saved, so the daily uncached run replaces it.
+ */
+function createAnalysisStore(dir, index, { fresh = false } = {}) {
+  const file = path.join(dir, ANALYSIS_FILE);
+  const used = {};
+  let saved = {};
+  let version = null;
+  let added = 0;
+  return {
+    open(nameMatchers) {
+      version = analysisVersion(nameMatchers);
+      if (fresh) return;
+      try {
+        const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
+        if (version && stored.version === version) saved = stored.files;
+      } catch {
+        // none yet: everything is parsed
+      }
+    },
+    get(rel) {
+      const digest = index.get(rel);
+      const entry = Object.hasOwn(saved, rel) ? saved[rel] : undefined;
+      if (!digest || entry?.digest !== digest) return undefined;
+      used[rel] = entry;
+      const { info } = entry;
+      return {
+        ...info,
+        codeSpecs: new Set(info.codeSpecs),
+        envNames: new Set(info.envNames),
+        tokens: new Set(info.tokens),
+      };
+    },
+    /** `bytes` are what was analyzed: a file edited since the index was built is not kept, nor a symlink, whose digest is that of the link. */
+    put(rel, info, bytes) {
+      const digest = index.get(rel);
+      if (!digest || (digest !== gitBlobDigest(bytes) && digest !== sha(bytes)))
+        return;
+      added += 1;
+      used[rel] = {
+        digest,
+        info: {
+          ...info,
+          codeSpecs: [...info.codeSpecs],
+          envNames: [...info.envNames],
+          tokens: [...info.tokens],
+        },
+      };
+    },
+    /** Write what this run used, if it parsed anything. Without the parser the analysis is coarser: not kept. */
+    save() {
+      if (!version || added === 0 || swcParseSync === null) return;
+      try {
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(file, JSON.stringify({ version, files: used }));
+      } catch {
+        // the next run parses again
+      }
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Keyer
 // ---------------------------------------------------------------------------
 
@@ -882,16 +994,37 @@ function createKeyer({
   env = process.env,
   nodeVersion = process.versions.node,
   execOptions = [],
+  analyses,
 }) {
   const digests = createDigests(index);
   // Repo top-level names count as "named data" evidence for fs-reading code.
   const nameMatchers = buildNameMatchers(index);
+  analyses?.open(nameMatchers);
   const namedDirs = new Set(
     nameMatchers.map(([, prefix]) => prefix.replace(/\/$/, '')),
   );
   const analysisCache = new Map();
   const links = new Map(); // rel -> link(rel), as of index.version `linkedAt`
   let linkedAt;
+  // rel -> its `["path","digest"]` in a key, as of the same index.version
+  const entries = new Map();
+  const rank = new Map(digests.sorted.map(([rel], i) => [rel, i]));
+
+  /** The closure's files in path order. Ranks compare faster than paths; a file the index lacks has none. */
+  function inPathOrder(closure) {
+    const files = [...closure];
+    const ranks = files.map((rel) => rank.get(rel));
+    return ranks.includes(undefined)
+      ? files.sort()
+      : Array.from(Uint32Array.from(ranks).sort(), (i) => digests.sorted[i][0]);
+  }
+
+  function keyEntry(rel) {
+    let entry = entries.get(rel);
+    if (entry === undefined)
+      entries.set(rel, (entry = JSON.stringify([rel, digestOf(rel)])));
+    return entry;
+  }
   const isFile = (rel) => index.has(rel);
   const digestOf = (rel) => index.get(rel) ?? hashFile(root, rel);
 
@@ -899,11 +1032,12 @@ function createKeyer({
     if (!analysisCache.has(rel)) {
       let info = null;
       if (SOURCE_EXTENSIONS.test(rel)) {
-        info = analyzeSource(
-          fs.readFileSync(path.join(root, rel), 'utf8'),
-          rel,
-          nameMatchers,
-        );
+        info = analyses?.get(rel);
+        if (!info) {
+          const bytes = fs.readFileSync(path.join(root, rel));
+          info = analyzeSource(bytes.toString('utf8'), rel, nameMatchers);
+          analyses?.put(rel, info, bytes);
+        }
       }
       analysisCache.set(rel, info);
     }
@@ -981,12 +1115,11 @@ function createKeyer({
   }
 
   // Many test closures share a file, so each is linked once. Any change to the
-  // index (a competing extension added, an import removed) drops every link; an
-  // index that does not count its changes is linked anew every time.
+  // index (a competing extension added, an import removed) drops every link.
   function link(rel) {
-    if (index.version === undefined) return linkFile(rel);
     if (index.version !== linkedAt) {
       links.clear();
+      entries.clear();
       linkedAt = index.version;
     }
     let linked = links.get(rel);
@@ -1006,10 +1139,27 @@ function createKeyer({
       return index.get(rel);
     }
   };
+  // The files on the skip list, or null when it is not a readable array: then the
+  // whole list stays in every key.
+  const skipListed = (() => {
+    try {
+      const list = JSON.parse(
+        fs.readFileSync(path.join(root, SKIP_LIST), 'utf8'),
+      );
+      return Array.isArray(list) ? new Set(list) : null;
+    } catch {
+      return null;
+    }
+  })();
   const globalPrefixDigest = (prefix) =>
     sha(
       digests.sorted
-        .filter(([f]) => f.startsWith(prefix) && !GLOBAL_EXCLUDED.has(f))
+        .filter(
+          ([f]) =>
+            f.startsWith(prefix) &&
+            !GLOBAL_EXCLUDED.has(f) &&
+            !(skipListed && f === SKIP_LIST),
+        )
         .map(([f, digest]) => `${f}\0${digest}\n`)
         .join(''),
     );
@@ -1032,7 +1182,7 @@ function createKeyer({
     /** @returns {{ key: string } | { unkeyable: string }} */
     keyFor(testRel) {
       const closure = new Set();
-      const queue = [testRel, ...SETUP_ROOTS.filter(isFile)];
+      const queue = [testRel];
       const snapshot = `${path.posix.dirname(testRel)}/__snapshots__/${path.posix.basename(testRel)}.snap`;
       if (isFile(snapshot)) queue.push(snapshot);
       const domains = new Set();
@@ -1040,7 +1190,15 @@ function createKeyer({
       const why = [];
       const fsFiles = [];
 
-      while (queue.length > 0) {
+      // The test's own imports first, then the setup files: what only the setup
+      // reaches is known to be used the way the setup uses it.
+      let inSetup = false;
+      while (queue.length > 0 || !inSetup) {
+        if (queue.length === 0) {
+          inSetup = true;
+          queue.push(...SETUP_ROOTS.filter(isFile));
+          continue;
+        }
         const rel = queue.pop();
         if (closure.has(rel)) continue;
         closure.add(rel);
@@ -1051,7 +1209,11 @@ function createKeyer({
         for (const reason of linked.why) why.push(reason);
         if (linked.readsFs) fsFiles.push(rel);
         for (const token of linked.tokens) domains.add(token);
-        for (const target of linked.targets) queue.push(target);
+        const asksAboutThisTest =
+          inSetup && skipListed && rel === SKIP_LIST_READER;
+        for (const target of linked.targets) {
+          if (!(asksAboutThisTest && target === SKIP_LIST)) queue.push(target);
+        }
       }
       if (fsFiles.length > 0 && domains.size === 0) {
         why.push(`fs reads but no named directory in ${fsFiles[0]}`);
@@ -1071,17 +1233,21 @@ function createKeyer({
         .filter((name, i, all) => all.indexOf(name) === i)
         .sort()
         .map((name) => [name, env[name] ?? null]);
-      const files = [...closure].sort();
+      const files = inPathOrder(closure);
+      // One JSON object, its long closure list joined from the shared entries.
+      const head = JSON.stringify({
+        global: globalDigest,
+        test: testRel,
+        skipsJestDom: skipListed?.has(testRel) ?? null,
+      });
+      const tail = JSON.stringify({
+        domains: [...domains].sort().map((d) => [d, digests.prefix(d)]),
+        repo: repoWide ? digests.prefix('') : null,
+        env: envEntries,
+      });
       return {
         key: sha(
-          JSON.stringify({
-            global: globalDigest,
-            test: testRel,
-            closure: files.map((f) => [f, digestOf(f)]),
-            domains: [...domains].sort().map((d) => [d, digests.prefix(d)]),
-            repo: repoWide ? digests.prefix('') : null,
-            env: envEntries,
-          }),
+          `${head.slice(0, -1)},"closure":[${files.map(keyEntry).join(',')}],${tail.slice(1)}`,
         ),
         repoWide,
         why,
@@ -1110,13 +1276,6 @@ function createStore(dir) {
     // unwritable: put() fails open later, and the dir holds no entries
   }
   const entryPath = (key) => path.join(dir, key.slice(0, 2), `${key}.json`);
-  const writeEntry = (key, entry) => {
-    fs.mkdirSync(path.dirname(entryPath(key)), { recursive: true });
-    fs.writeFileSync(
-      entryPath(key),
-      JSON.stringify({ ...entry, key, version: KEY_VERSION }),
-    );
-  };
   return {
     get(key) {
       try {
@@ -1127,7 +1286,11 @@ function createStore(dir) {
       }
     },
     put(key, entry) {
-      writeEntry(key, entry);
+      fs.mkdirSync(path.dirname(entryPath(key)), { recursive: true });
+      fs.writeFileSync(
+        entryPath(key),
+        JSON.stringify({ ...entry, key, version: KEY_VERSION }),
+      );
     },
     touch(key) {
       const now = new Date();
@@ -1180,7 +1343,8 @@ function verifyOrder(files, seed) {
 }
 
 /**
- * @param execute async (files) => ({ exitCode, results: Map<repoPath, 'passed'|'failed'> })
+ * @param execute async (files) => ({ exitCode, results: Map<repoPath, 'passed'|'failed'>,
+ *   explained?: failureIsExplained of a run that exited non-zero })
  * @param mode 'use' skips hits; 'record' runs everything but still records passes
  */
 async function runCached({
@@ -1218,20 +1382,24 @@ async function runCached({
     stale: [],
     exitCode: 0,
   };
+  const passed = new Set(hits);
 
   if (misses.length > 0) {
     const run = await execute(misses.map((k) => k.file));
     report.exitCode = run.exitCode;
-    // Record passes only from a run that exited 0: Jest can report a suite as
-    // passed and still exit 1 (obsolete snapshot under --ci, coverage threshold,
-    // open handles), and a pass from such a run must never be reused.
-    if (run.exitCode === 0 && mode !== 'off') {
+    // Jest can report a suite as passed and still exit 1 (obsolete snapshot under
+    // --ci, coverage threshold, open handles), and a pass from such a run must never
+    // be reused. A run that failed only because other tests failed keeps its passes:
+    // without them the push with the fix ran the whole job again.
+    if ((run.exitCode === 0 || run.explained) && mode !== 'off') {
       for (const k of misses) {
-        if (k.key && run.results.get(k.file) === 'passed')
+        if (k.key && run.results.get(k.file) === 'passed') {
           store.put(k.key, {
             file: k.file,
             passedAt: new Date().toISOString(),
           });
+          passed.add(k);
+        }
       }
     }
     if (run.exitCode !== 0) return report; // a real failure: do not spend time verifying
@@ -1257,6 +1425,11 @@ async function runCached({
     if (report.stale.length > 0 || rerun.exitCode !== 0)
       report.exitCode = rerun.exitCode || 1;
   }
+  // For main, when it skips the tests this run passed (keep-jest-results.mjs).
+  if (report.exitCode === 0)
+    report.passes = keyed
+      .filter((k) => passed.has(k))
+      .map(({ file, key }) => ({ file, key }));
   return report;
 }
 
@@ -1321,6 +1494,35 @@ function batchFiles(files, fixedArgs, limit = ARGV_LIMIT) {
   return batches;
 }
 
+/**
+ * Whether failed tests are the only reason for this run's exit code 1, so that its
+ * other files did pass. Refused:
+ *   - a suite that did not load or a crashed worker, an obsolete or removed snapshot,
+ *     an interrupted run, and coverage, whose threshold the report does not show;
+ *   - a run that may have used Jest's own process. There a test that loads a module
+ *     after its file ended sets the exit code while the report calls the file passed;
+ *     in a worker that is lost, for a green run too. Jest uses workers for more
+ *     than 20 files and more than one worker (runJest's testSchedulerHelper).
+ */
+function failureIsExplained({ status, report, files, args }) {
+  const workers = Number(
+    args.findLast((arg) => /^--maxWorkers=\d+$/.test(arg))?.split('=')[1] ?? 0,
+  );
+  const { snapshot } = report;
+  return (
+    status === 1 &&
+    files.length > 20 &&
+    workers > 1 &&
+    !args.some((arg) => /^(?:-i|--runInBand|--coverage.*)$/.test(arg)) &&
+    report.numFailedTestSuites > 0 &&
+    report.numRuntimeErrorTestSuites === 0 &&
+    report.wasInterrupted === false &&
+    !report.runExecError &&
+    snapshot?.unchecked === 0 &&
+    snapshot.filesRemoved === 0
+  );
+}
+
 function createJestExecutor({
   root,
   baseArgs,
@@ -1345,6 +1547,7 @@ function createJestExecutor({
     ];
     const results = new Map();
     let exitCode = 0;
+    let explained = true; // every batch that failed is
     try {
       // A failing batch does not stop the rest: one Jest run reports every file too.
       for (const batch of batchFiles(files, fixed, limit)) {
@@ -1357,8 +1560,15 @@ function createJestExecutor({
             `[test:cached] could not start jest: ${result.error.message}`,
           );
         exitCode = exitCode || (result.status ?? 1);
+        let batchExplained = result.status === 0;
         try {
           const report = JSON.parse(fs.readFileSync(out, 'utf8'));
+          batchExplained ||= failureIsExplained({
+            status: result.status,
+            report,
+            files: batch,
+            args: withoutShard,
+          });
           for (const test of report.testResults) {
             results.set(
               toPosix(path.relative(root, test.name)),
@@ -1374,12 +1584,13 @@ function createJestExecutor({
         } catch {
           // no readable report: nothing is recorded, exit code still decides
         }
+        explained &&= batchExplained;
         fs.rmSync(out, { force: true }); // a stale report must not stand in for the next batch
       }
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
-    return { exitCode, results };
+    return { exitCode, results, explained };
   };
 }
 
@@ -1467,14 +1678,23 @@ async function main(argv) {
     );
   }
   let report;
+  let analyses;
   try {
     const cacheRel =
       toPosix(path.relative(root, path.resolve(root, values['cache-dir']))) +
       '/';
+    const index = buildFileIndex(root, cacheRel);
+    if (mode !== 'off')
+      analyses = createAnalysisStore(
+        path.resolve(root, values['cache-dir']),
+        index,
+        { fresh: mode === 'record' },
+      );
     const keyer = createKeyer({
       root,
-      index: buildFileIndex(root, cacheRel),
+      index,
       execOptions: cacheExecOptions({ projects: values.project, passthrough }),
+      analyses,
     });
     report = await runCached({
       files,
@@ -1494,6 +1714,7 @@ async function main(argv) {
     const run = await createJestExecutor({ root, baseArgs })(files);
     return run.exitCode;
   }
+  analyses?.save();
   store.prune(Number(values['prune-days']));
   report.elapsedMs = Date.now() - started;
   report.testFiles = files;
@@ -1530,9 +1751,11 @@ module.exports = {
   analyzeSource,
   batchFiles,
   buildFileIndex,
+  createAnalysisStore,
   createJestExecutor,
   createKeyer,
   createStore,
+  inEveryKey,
   jestArgs,
   listTests,
   runCached,

@@ -12,6 +12,7 @@ import {
   getAgeModifier,
   getBaseTargetModifier,
   getClanOriginModifier,
+  getEnemyOriginModifier,
   getFactionLoyaltyModifier,
   getFatigueModifier,
   getFounderModifier,
@@ -49,6 +50,10 @@ interface TurnoverModifierDefinition {
   ) => number;
 }
 
+/** MekHQ's one switch for all of `getFactionModifiers` (`:589`). */
+const factionReasonsCount = ({ options }: ICampaign) =>
+  options.useFactionModifiers !== false;
+
 export const TURNOVER_MODIFIER_REGISTRY: readonly TurnoverModifierDefinition[] =
   [
     {
@@ -59,32 +64,30 @@ export const TURNOVER_MODIFIER_REGISTRY: readonly TurnoverModifierDefinition[] =
     {
       id: 'founder',
       displayName: 'Founder',
-      evaluate: (entry, pilot) => getFounderModifier(entry, pilot),
+      evaluate: getFounderModifier,
     },
     {
       id: 'serviceContract',
       displayName: 'Service Contract',
-      evaluate: (entry, pilot, campaign) =>
-        getServiceContractModifier(entry, pilot, campaign),
+      evaluate: getServiceContractModifier,
     },
     {
       id: 'skillDesirability',
       displayName: 'Skill Desirability',
-      evaluate: (entry, pilot, campaign) =>
-        getSkillDesirabilityModifier(entry, pilot, campaign),
+      evaluate: getSkillDesirabilityModifier,
     },
     {
       id: 'recentPromotion',
       displayName: 'Recent Promotion',
-      evaluate: (entry, pilot, campaign) =>
-        getRecentPromotionModifier(entry, pilot, campaign),
+      // MekHQ's switch for this is USE_TIME_IN_RANK (`:474`).
+      appliesTo: ({ options }) => options.useRecentPromotionModifier !== false,
+      evaluate: getRecentPromotionModifier,
     },
     {
       id: 'fatigue',
       displayName: 'Fatigue',
       appliesTo: (campaign) => fatigueOptions(campaign).useFatigue,
-      evaluate: (entry, pilot, campaign) =>
-        getFatigueModifier(entry, pilot, campaign),
+      evaluate: getFatigueModifier,
     },
     {
       id: 'hrStrain',
@@ -124,53 +127,63 @@ export const TURNOVER_MODIFIER_REGISTRY: readonly TurnoverModifierDefinition[] =
     {
       id: 'loyalty',
       displayName: 'Loyalty',
-      evaluate: (entry) => getLoyaltyModifier(entry),
+      evaluate: getLoyaltyModifier,
     },
     {
       id: 'factionCampaign',
       displayName: 'Pirate Band',
+      appliesTo: factionReasonsCount,
       evaluate: (_entry, _pilot, campaign) => getPirateModifier(campaign),
     },
     {
       id: 'factionLoyalty',
       displayName: 'Faction Loyalty',
+      appliesTo: factionReasonsCount,
       evaluate: (entry, _pilot, campaign) =>
         getFactionLoyaltyModifier(entry, campaign),
     },
     {
       id: 'pirateOrigin',
       displayName: 'Pirate Origin',
+      appliesTo: factionReasonsCount,
       evaluate: (entry, _pilot, campaign) =>
         getPirateOriginModifier(entry, campaign),
     },
     {
       id: 'mercenaryOrigin',
       displayName: 'Mercenary Origin',
+      appliesTo: factionReasonsCount,
       evaluate: (entry, _pilot, campaign) =>
         getMercenaryOriginModifier(entry, campaign),
     },
     {
       id: 'clanOrigin',
       displayName: 'Clan Origin',
+      appliesTo: factionReasonsCount,
       evaluate: (entry, _pilot, campaign) =>
         getClanOriginModifier(entry, campaign),
     },
     {
+      id: 'factionEnemy',
+      displayName: 'At War With Their Faction',
+      appliesTo: factionReasonsCount,
+      evaluate: (entry, _pilot, campaign) =>
+        getEnemyOriginModifier(entry, campaign),
+    },
+    {
       id: 'age',
       displayName: 'Age',
-      evaluate: (entry, pilot, campaign) =>
-        getAgeModifier(entry, pilot, campaign),
+      evaluate: getAgeModifier,
     },
     {
       id: 'injuries',
       displayName: 'Injuries',
-      evaluate: (entry, pilot) => getInjuryModifier(entry, pilot),
+      evaluate: getInjuryModifier,
     },
     {
       id: 'officer',
       displayName: 'Officer Status',
-      evaluate: (entry, pilot, campaign) =>
-        getOfficerModifier(entry, pilot, campaign),
+      evaluate: getOfficerModifier,
     },
     {
       id: 'tacticalGenius',

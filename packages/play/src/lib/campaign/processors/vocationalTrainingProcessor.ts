@@ -9,7 +9,7 @@
  * Based on MekHQ CampaignNewDayManager.java:1882-1915
  *
  * NPC behavior: SKIP — pilot===null means NPC with no vault identity;
- * vault-only per Council #2 NPC domain matrix (progression domain).
+ * vault-only (progression domain).
  *
  * @module campaign/processors/vocationalTrainingProcessor
  */
@@ -20,9 +20,13 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { calculateAge } from '@/lib/campaign/events/eventProbability';
 import { birthDateOf } from '@/lib/campaign/progression/aging';
-import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
+import { roll2d6 } from '@/lib/campaign/utils/campaignDice';
+import {
+  createDailyRandom,
+  type RandomFn,
+} from '@/lib/campaign/utils/campaignRng';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
@@ -32,30 +36,12 @@ import {
   type IDayProcessorResult,
   DayPhase,
   type IDayEvent,
-  getDayPipeline,
 } from '../dayPipeline';
-
-type RandomFn = () => number;
-
-// =============================================================================
-// Helper Functions
-// =============================================================================
-
-/**
- * Rolls 2d6 using injectable random function.
- * Each die is rolled independently: Math.floor(random()*6)+1
- */
-function roll2d6(random: RandomFn): number {
-  const die1 = Math.floor(random() * 6) + 1;
-  const die2 = Math.floor(random() * 6) + 1;
-  return die1 + die2;
-}
 
 /**
  * Checks if a roster entry is eligible for vocational training.
  *
- * NPC behavior: SKIP if pilot===null (progression domain, vault-only per
- * Council #2 NPC domain matrix).
+ * NPC behavior: SKIP if pilot===null (progression domain, vault-only).
  *
  * Must be: ACTIVE, not a DEPENDENT, at least 13 when a birth date is known,
  * pilot must be resolved (non-null).
@@ -90,20 +76,15 @@ function isEligibleForVocational(
 /**
  * Apply vocational training results to the roster store.
  *
- * Per PR4 of `wire-iperson-hard-cutover`: writes XP + timer updates as
+ * Writes XP + timer updates as
  * roster patches via `applyPilotPatches`. The personnel Map is gone.
  */
 function applyVocationalResults(
-  campaign: ICampaign,
   events: IDayEvent[],
   timerUpdates: ReadonlyMap<string, number>,
   rosterEntries: readonly ICampaignRosterEntry[],
   stores: ICampaignDayStores,
-): ICampaign {
-  if (events.length === 0 && timerUpdates.size === 0) {
-    return campaign;
-  }
-
+): void {
   // Build map of personId -> XP amount to award from events
   const xpAwards = new Map<string, number>();
   for (const event of events) {
@@ -134,17 +115,13 @@ function applyVocationalResults(
   if (patches.size > 0) {
     stores.roster.getState().applyPilotPatches(patches);
   }
-
-  return campaign;
 }
 
-// =============================================================================
 // Main Processor Function
-// =============================================================================
 
 /**
  * Processes vocational training for all eligible personnel.
- * Per PR4 of `wire-iperson-hard-cutover`: reads entries from
+ * Reads entries from
  * `stores.roster` (canonical source) and commits XP + timer
  * updates as roster patches via `applyPilotPatches`.
  */
@@ -174,7 +151,7 @@ export function processVocationalTraining(
       continue;
     }
 
-    // Read timer from roster entry (PR1.5 added traits to ICampaignRosterEntry).
+    // Read timer from roster entry.
     const timer = (entry.traits?.vocationalXPTimer ?? 0) + 1;
 
     if (timer >= checkFrequency) {
@@ -203,20 +180,12 @@ export function processVocationalTraining(
     }
   }
 
-  const updatedCampaign = applyVocationalResults(
-    campaign,
-    events,
-    timerUpdates,
-    rosterEntries,
-    stores,
-  );
+  applyVocationalResults(events, timerUpdates, rosterEntries, stores);
 
-  return { updatedCampaign, events };
+  return { updatedCampaign: campaign, events };
 }
 
-// =============================================================================
 // Day Processor Implementation
-// =============================================================================
 
 export function createVocationalTrainingProcessor(
   stores: ICampaignDayStores,
@@ -237,13 +206,4 @@ export function createVocationalTrainingProcessor(
       return { events, campaign: updatedCampaign };
     },
   };
-}
-
-/**
- * Registers the vocational training processor in the day pipeline.
- */
-export function registerVocationalTrainingProcessor(
-  stores: ICampaignDayStores,
-): void {
-  getDayPipeline().register(createVocationalTrainingProcessor(stores));
 }

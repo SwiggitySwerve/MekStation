@@ -65,6 +65,8 @@ function resolveOptionalBV(
 }
 
 interface ForceDetailRefreshDeps {
+  /** A saved change is in the store already; after any other, load the list. */
+  readonly saved: boolean;
   readonly forceId: string | null;
   readonly loadForces: () => Promise<void>;
   readonly getForce: (id: string) => IForce | undefined;
@@ -97,11 +99,16 @@ export function buildUnitMap(
   return map;
 }
 
-/** The Battle Value of every catalog unit, as the unit database shows it. */
-export async function fetchBattleValues(): Promise<
-  Readonly<Record<string, number>>
-> {
-  const response = await fetch('/api/catalog?family=all&bvOnly=true');
+type BattleValues = Readonly<Record<string, number>>;
+
+async function readBattleValues(
+  family: UnitFamily | 'all',
+  name?: string,
+): Promise<BattleValues> {
+  const search = name ? `&search=${encodeURIComponent(name)}` : '';
+  const response = await fetch(
+    `/api/catalog?family=${family}&bvOnly=true${search}`,
+  );
   const body = (await response.json()) as {
     success?: boolean;
     data?: Record<string, number>;
@@ -110,6 +117,29 @@ export async function fetchBattleValues(): Promise<
     throw new Error(`Battle Values request failed (${response.status})`);
   }
   return body.data;
+}
+
+/** The Battle Value of every catalog unit, as the unit database shows it. */
+export const fetchBattleValues = (): Promise<BattleValues> =>
+  readBattleValues('all');
+
+/**
+ * The Battle Values of these units alone. The answer to a name can hold other
+ * units; one that cannot be read is left out.
+ */
+export async function fetchBattleValuesOf(
+  units: ReadonlyMap<string, { readonly name: string }>,
+): Promise<BattleValues> {
+  const values: Record<string, number> = {};
+  await Promise.all(
+    Array.from(units, async ([reference, { name }]) => {
+      const { family = 'battlemechs' } = parseUnitReference(reference);
+      const found = await readBattleValues(family, name).catch(() => null);
+      const bv = found?.[reference];
+      if (bv !== undefined) values[reference] = bv;
+    }),
+  );
+  return values;
 }
 
 /** The units with the Battle Values by reference; a value of their own stays. */
@@ -157,6 +187,7 @@ export function buildAvailableUnits(
       ...(unit.unitType ? { unitType: unit.unitType } : {}),
       name: unit.name,
       chassis: unit.chassis,
+      ...(unit.clanName ? { clanName: unit.clanName } : {}),
       model: unit.variant,
       tonnage: unit.tonnage,
       ...(bv !== undefined ? { bv } : {}),
@@ -167,6 +198,7 @@ export function buildAvailableUnits(
 }
 
 export async function refreshForceDetail({
+  saved,
   forceId,
   loadForces,
   getForce,
@@ -175,7 +207,7 @@ export async function refreshForceDetail({
   setValidation,
 }: ForceDetailRefreshDeps): Promise<void> {
   if (!forceId) return;
-  await loadForces();
+  if (!saved) await loadForces();
   setForce(getForce(forceId) ?? null);
   setValidation(await validateForce(forceId));
 }
@@ -225,7 +257,6 @@ export async function saveForceDetails(params: {
     id: string,
     updates: { name: string; description?: string; affiliation?: string },
   ) => Promise<boolean>;
-  readonly loadForces: () => Promise<void>;
   readonly getForce: (id: string) => IForce | undefined;
   readonly setForce: (force: IForce | null) => void;
   readonly setIsSaving: (isSaving: boolean) => void;
@@ -239,7 +270,6 @@ export async function saveForceDetails(params: {
     forceId,
     updates,
     updateForce,
-    loadForces,
     getForce,
     setForce,
     setIsSaving,
@@ -255,7 +285,6 @@ export async function saveForceDetails(params: {
   if (success) {
     showToast({ message: 'Force details updated', variant: 'success' });
     setIsEditModalOpen(false);
-    await loadForces();
     setForce(getForce(forceId) ?? null);
   } else {
     showToast({ message: 'Failed to update force', variant: 'error' });
@@ -264,12 +293,12 @@ export async function saveForceDetails(params: {
 
 export async function handleAssignmentResult(
   action: () => Promise<boolean>,
-  refresh: () => Promise<void>,
+  refresh: (saved: boolean) => Promise<void>,
   showToast: (toast: { message: string; variant: 'success' | 'error' }) => void,
   messages: { success: string; error: string },
 ): Promise<void> {
   const success = await action();
-  await refresh();
+  await refresh(success);
   showToast({
     message: success ? messages.success : messages.error,
     variant: success ? 'success' : 'error',

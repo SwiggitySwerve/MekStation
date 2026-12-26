@@ -3,7 +3,6 @@ import {
   javaCatalogAdditions,
   javaCatalogAdditionById,
 } from '@/__tests__/helpers/equipmentJavaAdditions.test-helpers';
-import { normalizeEquipmentId as normalizeMTFId } from '@/services/conversion/MTFParser.mapping';
 
 import { baseInput } from '../battlearmor/__tests__/battleArmorBV.test.helpers';
 import { calculateBAOffensiveBV } from '../battlearmor/battleArmorBV';
@@ -66,7 +65,6 @@ it.each(collisions)(
       expect(resolveEquipmentBV(name).battleValue).toBe(weaponBV);
       expect(getEquipmentEntry(name)?.battleValue).toBe(weaponBV);
       expect(normalizeEquipmentId(name)).toBe(id);
-      expect(normalizeMTFId(name)).toBe(id);
     }
     // Isolate identity contexts with a pre-valued bin, not invented native mass.
     const input = baseInput({
@@ -86,8 +84,16 @@ it.each(collisions)(
 
 it('resolves every ammunition record including IDs shared with weapons', () => {
   const entries = AMMUNITION_CATALOG_FILES.flatMap((file) => file.items ?? []);
+  // 30 semi-guided LRM, MML, Thunderbolt and anti-armor SRM records are
+  // hand-written, and so are the eleven loads of bomb points, 21 special
+  // artillery and mortar rounds, 42 LRM and SRM rounds of one launcher size
+  // and 2 Clan light machine gun bins.
   expect(entries).toHaveLength(
     289 +
+      30 +
+      11 +
+      21 +
+      44 +
       javaCatalogAdditions.filter((row) => row.kind === 'ammunition').length,
   );
   for (const entry of entries) {
@@ -210,7 +216,6 @@ it('keeps the critical-slot validator fallback contextual', () => {
     lo: 'probe ammo',
     loc: 'RT',
     ml: null,
-    unitTechBase: 'CLAN',
   });
   expect(scan.ammo).toEqual([
     { id: 'Probe Ammo', bv: 13, weaponType: customAmmo.id, location: 'RT' },
@@ -223,7 +228,6 @@ it('keeps the critical-slot validator fallback contextual', () => {
     lo: 'probe ammo',
     loc: 'RT',
     ml: null,
-    unitTechBase: 'CLAN',
   });
   expect(withoutAmmo.ammo).toEqual([]);
 });

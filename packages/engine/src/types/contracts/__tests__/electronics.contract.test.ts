@@ -3,8 +3,7 @@
  *
  * Round-trip tests for the electronics contract (PR-A2 of the
  * cross-language schema bridge). Covers active-probe / C3 / ECM /
- * other catalogue files plus a negative control. Same `knownDriftIds`
- * pattern as the weapon test — empty after PR-A2 corpus alignment.
+ * other catalogue files plus a negative control.
  */
 
 import fs from 'node:fs';
@@ -37,10 +36,10 @@ function loadElecFile(fileName: string): IRawElecFile {
 }
 
 const FIXTURES = [
-  { file: 'active-probe.json', label: 'Active Probe', knownDriftIds: [] },
-  { file: 'c3.json', label: 'C3 System', knownDriftIds: [] },
-  { file: 'ecm.json', label: 'ECM', knownDriftIds: [] },
-  { file: 'other.json', label: 'Other', knownDriftIds: [] },
+  { file: 'active-probe.json', label: 'Active Probe' },
+  { file: 'c3.json', label: 'C3 System' },
+  { file: 'ecm.json', label: 'ECM' },
+  { file: 'other.json', label: 'Other' },
 ] as const;
 
 describe('ElectronicsContract round-trip', () => {
@@ -53,31 +52,17 @@ describe('ElectronicsContract round-trip', () => {
         expect(file.items.length).toBeGreaterThan(0);
       });
 
-      it('parses every non-drifting electronics item through ElectronicsContract', () => {
-        const knownDriftSet = new Set<string>(fixture.knownDriftIds);
+      it('parses every electronics item through ElectronicsContract', () => {
         const failures: { index: number; id: unknown; issues: unknown }[] = [];
-        const unexpectedlyPassedDrift: unknown[] = [];
 
         file.items.forEach((item, index) => {
           const id = (item as { id?: unknown })?.id;
-          const isKnownDrift = typeof id === 'string' && knownDriftSet.has(id);
           const result = ElectronicsContract.safeParse(item);
-
-          if (isKnownDrift) {
-            if (result.success) unexpectedlyPassedDrift.push(id);
-            return;
-          }
           if (!result.success) {
             failures.push({ index, id, issues: result.error.issues });
           }
         });
 
-        if (unexpectedlyPassedDrift.length > 0) {
-          throw new Error(
-            `Items in \`knownDriftIds\` for ${fixture.file} now parse cleanly. ` +
-              `Remove them from \`knownDriftIds\`: ${unexpectedlyPassedDrift.join(', ')}`,
-          );
-        }
         if (failures.length > 0) {
           throw new Error(
             `ElectronicsContract.safeParse failed for ${failures.length} item(s) in ${fixture.file}:\n` +

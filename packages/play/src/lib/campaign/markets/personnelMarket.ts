@@ -15,11 +15,14 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { IPersonnelMarketOffer } from '@/types/campaign/markets/marketTypes';
 
+import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import {
   createDailyRandom,
   resolveCampaignSeed,
 } from '@/lib/campaign/utils/campaignRng';
+import { RECRUIT_SALARY_MONTHS } from '@/lib/finances/salaryRoles';
 import { monthlySalary } from '@/lib/finances/salaryService';
+import { CampaignType } from '@/types/campaign/CampaignType';
 import {
   CampaignPersonnelRole,
   getRoleCategory,
@@ -34,16 +37,8 @@ import { itemAt } from '@/utils/indexed';
 import { recruitTrainingCost } from '../progression/skillTrainingCost';
 import { recruitRosterEntry } from './hiredRecruit';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 /** Injectable random function for testability. */
 export type RandomFn = () => number;
-
-// =============================================================================
-// Constants
-// =============================================================================
 
 /** Shared by creation, local first-open recovery and the daily processor. */
 export const PERSONNEL_MARKET_STREAM_ID = 'personnel-market';
@@ -56,6 +51,53 @@ const COMBAT_ROLES: readonly CampaignPersonnelRole[] = Object.freeze([
   CampaignPersonnelRole.BATTLE_ARMOUR,
   CampaignPersonnelRole.SOLDIER,
 ]);
+
+/** How many applicants are of a combat trade. */
+const COMBAT_SHARE = 0.6;
+
+/** Ground crews on an average day: 2 applicants, one combat trade of these. */
+const GROUND_CREWS_A_DAY = (2 * COMBAT_SHARE) / COMBAT_ROLES.length;
+
+/**
+ * Trades that apply now and then, each beside ground vehicle crews as in
+ * MekHQ's market tables, by the weights NewPersonnelMarket.java:1188 (MekHQ
+ * e7adc2c6f) picks from: mm-data 50f7efef data/universe/markets/personnelMarket,
+ * innerSphereMarketMekHQ.yaml:32, 60 and 116 over :109 and
+ * clanMarketMekHQ.yaml:32 and 109 over :102. The Clan table has no
+ * conventional aircraft pilot.
+ */
+const RARE_TRADES = [
+  {
+    key: 'vtol',
+    role: CampaignPersonnelRole.VEHICLE_CREW_VTOL,
+    innerSphere: 222 / 1888,
+    clan: 114 / 943,
+  },
+  {
+    key: 'conventional-aircraft',
+    role: CampaignPersonnelRole.CONVENTIONAL_AIRCRAFT_PILOT,
+    innerSphere: 741 / 1888,
+    clan: 0,
+  },
+  {
+    key: 'vessel',
+    role: CampaignPersonnelRole.VESSEL_PILOT,
+    innerSphere: 117 / 1888,
+    clan: 117 / 943,
+  },
+  {
+    key: 'vessel-gunner',
+    role: CampaignPersonnelRole.VESSEL_GUNNER,
+    innerSphere: 195 / 1888,
+    clan: 195 / 943,
+  },
+  {
+    key: 'vessel-crew',
+    role: CampaignPersonnelRole.VESSEL_CREW,
+    innerSphere: 74 / 1888,
+    clan: 74 / 943,
+  },
+] as const;
 
 /** Support roles available on the personnel market. */
 const SUPPORT_ROLES: readonly CampaignPersonnelRole[] = Object.freeze([
@@ -113,9 +155,6 @@ const SKILL_BY_EXPERIENCE: Record<MarketExperienceLevel, number> = {
   [MarketExperienceLevel.ELITE]: 2,
 };
 
-/** Months of salary a recruit costs (MekHQ RecruitmentCosts.java). */
-const SALARY_MONTHS = 2;
-
 /** Base hire cost by role category. */
 const BASE_COST: Record<RoleCategory, number> = {
   combat: 50000,
@@ -131,10 +170,6 @@ const EXPERIENCE_COST_MULTIPLIER: Record<MarketExperienceLevel, number> = {
   [MarketExperienceLevel.ELITE]: 4.0,
 };
 
-// =============================================================================
-// Core Functions
-// =============================================================================
-
 /** Returns expiration days for a given experience level. */
 export function getExpirationDays(experience: MarketExperienceLevel): number {
   return EXPIRATION_DAYS[experience];
@@ -145,9 +180,9 @@ export function calculateDailyRecruits(random: RandomFn): number {
   return Math.floor(random() * 3) + 1;
 }
 
-/** Selects a random role: 60% combat, 40% support. */
+/** Selects a random role: 60% combat, 40% support. `RARE_TRADES` come apart. */
 export function selectRandomRole(random: RandomFn): CampaignPersonnelRole {
-  if (random() < 0.6) {
+  if (random() < COMBAT_SHARE) {
     const index = Math.floor(random() * COMBAT_ROLES.length);
     return itemAt(COMBAT_ROLES, index);
   }
@@ -183,9 +218,9 @@ export function calculateHireCost(
   role: CampaignPersonnelRole,
   experience: MarketExperienceLevel,
 ): number {
-  const category = getRoleCategory(role);
-  const base = BASE_COST[category] ?? BASE_COST.civilian;
-  return base * EXPERIENCE_COST_MULTIPLIER[experience];
+  return (
+    BASE_COST[getRoleCategory(role)] * EXPERIENCE_COST_MULTIPLIER[experience]
+  );
 }
 
 /**
@@ -206,7 +241,7 @@ export function offerHireCost(
   if (options.hirePriceRule === 'salary') {
     const hired = recruitRosterEntry(offer, hireDate);
     return Math.round(
-      SALARY_MONTHS *
+      RECRUIT_SALARY_MONTHS *
         monthlySalary(hired, null, {
           ...options,
           useRoleBasedSalaries: true,
@@ -234,15 +269,57 @@ export function addDays(dateStr: string, days: number): string {
   return itemAt(date.toISOString().split('T'), 0);
 }
 
-// =============================================================================
-// Market Operations
-// =============================================================================
-
 function isPersonnelMarketEnabled(campaign: ICampaign): boolean {
   return (
     (campaign.options.personnelMarketStyle ?? PersonnelMarketStyle.DISABLED) !==
     PersonnelMarketStyle.DISABLED
   );
+}
+
+/** One applicant for `role`: experience, then name, from the given dice. */
+function applicant(
+  campaign: ICampaign,
+  id: string,
+  role: CampaignPersonnelRole,
+  random: RandomFn,
+): IPersonnelMarketOffer {
+  const currentDate = itemAt(campaign.currentDate.toISOString().split('T'), 0);
+  const experience = selectExperienceLevel(random);
+  const recruit = {
+    id,
+    name: generateRandomName(random),
+    role,
+    experienceLevel: experience,
+    skills: generateDefaultSkills(role, experience),
+  };
+  return {
+    ...recruit,
+    hireCost: offerHireCost(campaign.options, recruit, campaign.currentDate),
+    expirationDate: addDays(currentDate, getExpirationDays(experience)),
+  };
+}
+
+/**
+ * The day's applicants of `RARE_TRADES`, at most one each. Every trade rolls
+ * from dice of its own, so it changes no other applicant.
+ */
+function rareApplicants(
+  campaign: ICampaign,
+  marketId: string,
+  multiplier: number,
+): IPersonnelMarketOffer[] {
+  const table =
+    campaign.campaignType === CampaignType.CLAN ? 'clan' : 'innerSphere';
+  return RARE_TRADES.flatMap(({ key, role, [table]: share }) => {
+    const random = createDailyRandom(
+      campaign,
+      campaign.currentDate,
+      `${PERSONNEL_MARKET_STREAM_ID}-${key}`,
+    );
+    return random() < GROUND_CREWS_A_DAY * share * multiplier
+      ? [applicant(campaign, `${marketId}-${key}`, role, random)]
+      : [];
+  });
 }
 
 /** Generates personnel offers for a single day. */
@@ -254,33 +331,22 @@ export function generatePersonnelForDay(
     return [];
   }
 
-  const count = calculateDailyRecruits(random);
+  // NewPersonnelMarket.java:1251-1258; never below a tenth (:110).
+  const multiplier = Math.max(
+    0.1,
+    campaign.options.personnelMarketApplicantMultiplier ?? 1,
+  );
+  const count = Math.round(calculateDailyRecruits(random) * multiplier);
   const currentDate = itemAt(campaign.currentDate.toISOString().split('T'), 0);
   const marketId = `pmo-${campaign.id}-${resolveCampaignSeed(campaign)}-${currentDate}`;
   const offers: IPersonnelMarketOffer[] = [];
 
   for (let i = 0; i < count; i++) {
     const role = selectRandomRole(random);
-    const experience = selectExperienceLevel(random);
-    const skills = generateDefaultSkills(role, experience);
-    const name = generateRandomName(random);
-    const expirationDate = addDays(currentDate, getExpirationDays(experience));
-    const recruit = {
-      id: `${marketId}-${i}`,
-      name,
-      role,
-      experienceLevel: experience,
-      skills,
-    };
-
-    offers.push({
-      ...recruit,
-      hireCost: offerHireCost(campaign.options, recruit, campaign.currentDate),
-      expirationDate,
-    });
+    offers.push(applicant(campaign, `${marketId}-${i}`, role, random));
   }
 
-  return offers;
+  return [...offers, ...rareApplicants(campaign, marketId, multiplier)];
 }
 
 /**
@@ -297,15 +363,16 @@ export function initializePersonnelMarket(
     !isPersonnelMarketEnabled(campaign)
   )
     return campaign;
+  // The day before's applicants: the first day adds its own to them.
+  const eve = {
+    ...campaign,
+    currentDate: addCampaignDays(campaign.currentDate, -1),
+  };
   return {
     ...campaign,
     personnelMarket: generatePersonnelForDay(
-      campaign,
-      createDailyRandom(
-        campaign,
-        campaign.currentDate,
-        PERSONNEL_MARKET_STREAM_ID,
-      ),
+      eve,
+      createDailyRandom(eve, eve.currentDate, PERSONNEL_MARKET_STREAM_ID),
     ),
   };
 }
@@ -316,16 +383,4 @@ export function removeExpiredOffers(
   currentDate: string,
 ): IPersonnelMarketOffer[] {
   return offers.filter((offer) => offer.expirationDate >= currentDate);
-}
-
-/** Finds and returns an offer by ID for hiring. */
-export function hirePerson(
-  offerId: string,
-  offers: readonly IPersonnelMarketOffer[],
-): { hired: IPersonnelMarketOffer | null; reason?: string } {
-  const offer = offers.find((o) => o.id === offerId);
-  if (!offer) {
-    return { hired: null, reason: 'Offer not found' };
-  }
-  return { hired: offer };
 }

@@ -17,25 +17,44 @@ import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import type { ICampaignDayStores } from '../campaignDayStores';
 
 import {
+  CLOSURE_PAYMENT,
+  INSTALLMENT_PAYMENT,
+  SETTLEMENT_PAYMENT,
+} from '../contracts/contractPaymentIds';
+import {
   DayPhase,
   PERSONNEL_NEWS,
   type IDayEvent,
   type IDayProcessor,
 } from '../dayPipeline';
 import { buildPilotLookup } from '../utils/pilotLookup';
+import { isFinalPayment } from './serviceProcessor';
 
 const CONTRACT_INCOME = [
-  'tx-contract-installment-',
-  'tx-contract-settlement-',
-  'tx-contract-close-',
+  INSTALLMENT_PAYMENT,
+  SETTLEMENT_PAYMENT,
+  CLOSURE_PAYMENT,
 ];
 
 const calendarDay = (date: Date) => date.toISOString().slice(0, 10);
 
+/** One sentence about the shares of a payment, with what names that payment. */
 const news = (
+  campaign: ICampaign,
+  paymentId: string,
   description: string,
   severity: IDayEvent['severity'],
-): IDayEvent => ({ type: PERSONNEL_NEWS, description, severity });
+): IDayEvent => {
+  const ended = Array.from(campaign.missions.keys()).find((id) =>
+    isFinalPayment(paymentId, id),
+  );
+  return {
+    type: PERSONNEL_NEWS,
+    description,
+    severity,
+    data: { paymentId, ...(ended && { contractId: ended }) },
+  };
+};
 
 /** The shares held by everyone on the roster. */
 function sharesHeld(campaign: ICampaign, stores: ICampaignDayStores): number {
@@ -93,6 +112,8 @@ export function createProfitShareProcessor(
         if (amount.compareTo(finances.balance) > 0) {
           events.push(
             news(
+              campaign,
+              income.id,
               `Profit shares of ${amount.format()} were not paid: there is not enough money.`,
               'warning',
             ),
@@ -106,7 +127,14 @@ export function createProfitShareProcessor(
           date: campaign.currentDate,
           description: `Profit shares (${percent}%): ${income.description}`,
         });
-        events.push(news(`Profit shares paid: ${amount.format()}.`, 'info'));
+        events.push(
+          news(
+            campaign,
+            income.id,
+            `Profit shares paid: ${amount.format()}.`,
+            'info',
+          ),
+        );
       }
 
       return {

@@ -13,13 +13,12 @@ import type { IEquipmentItem } from '@/types/equipment';
 
 import {
   EngineType,
+  NON_FUSION_ENGINE_TYPES,
   type VehicleEngineType,
 } from '@/types/construction/EngineType';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { formatTonnage, toTonnageHundredths } from '@/utils/physical/tonnage';
 import { ceilComponentTons, isValidWeight } from '@/utils/physical/weightUtils';
-
-import { NON_FUSION_ENGINE_TYPES } from './engine';
 
 // TestTank.java:748-749 at 48fcb2f6 excludes the VehicleFlamerWeapon class.
 // ISVehicleFlamer.java:52, ISHeavyFlamer.java:54, CLHeavyFlamer.java:54.
@@ -29,9 +28,7 @@ const VEHICLE_FLAMER_IDS = new Set([
   'clheavyflamer-registry',
 ]);
 
-// =============================================================================
 // Power Amplifier Weight
-// =============================================================================
 
 /**
  * Compute power amplifier weight required for a given total energy-weapon weight.
@@ -92,9 +89,7 @@ export function isPowerAmplifierEnergyWeapon(
   );
 }
 
-// =============================================================================
 // Validation
-// =============================================================================
 
 export interface PowerAmpValidationResult {
   isValid: boolean;
@@ -125,36 +120,25 @@ export function validatePowerAmplifiers(
 
   const errors: Array<{ ruleId: string; message: string }> = [];
 
-  if (required) {
-    if (
-      !isValidWeight(totalEnergyWeaponWeight) ||
-      !isValidWeight(declaredPowerAmpWeight)
-    ) {
-      errors.push({
-        ruleId: 'VAL-VEHICLE-POWER-AMP',
-        message:
-          `Power amplifiers required for ${engineType} engine with ${formatTonnage(totalEnergyWeaponWeight)}t of energy weapons — ` +
-          `need ${formatTonnage(computedWeight)}t, found ${formatTonnage(declaredPowerAmpWeight)}t`,
-      });
-    } else if (totalEnergyWeaponWeight > 0) {
-      // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 TestTank.java:744-760
-      // defines amplifier tonnage; MekStation local policy overrides comparison
-      // and presentation precision to integer hundredths (0.01 t).
-      const declared = toTonnageHundredths(declaredPowerAmpWeight);
-      const expected = toTonnageHundredths(computedWeight);
-      if (
-        declared === undefined ||
+  // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 TestTank.java:744-760
+  // defines amplifier tonnage; MekStation local policy overrides comparison
+  // and presentation precision to integer hundredths (0.01 t).
+  const declared = toTonnageHundredths(declaredPowerAmpWeight);
+  const expected = toTonnageHundredths(computedWeight);
+  const short =
+    !isValidWeight(totalEnergyWeaponWeight) ||
+    !isValidWeight(declaredPowerAmpWeight) ||
+    (totalEnergyWeaponWeight > 0 &&
+      (declared === undefined ||
         expected === undefined ||
-        declared < expected
-      ) {
-        errors.push({
-          ruleId: 'VAL-VEHICLE-POWER-AMP',
-          message:
-            `Power amplifiers required for ${engineType} engine with ${formatTonnage(totalEnergyWeaponWeight)}t of energy weapons — ` +
-            `need ${formatTonnage(computedWeight)}t, found ${formatTonnage(declaredPowerAmpWeight)}t`,
-        });
-      }
-    }
+        declared < expected));
+  if (required && short) {
+    errors.push({
+      ruleId: 'VAL-VEHICLE-POWER-AMP',
+      message:
+        `Power amplifiers required for ${engineType} engine with ${formatTonnage(totalEnergyWeaponWeight)}t of energy weapons — ` +
+        `need ${formatTonnage(computedWeight)}t, found ${formatTonnage(declaredPowerAmpWeight)}t`,
+    });
   }
 
   return {

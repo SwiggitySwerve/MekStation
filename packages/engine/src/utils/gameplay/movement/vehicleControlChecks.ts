@@ -3,6 +3,8 @@
  * against (MegaMek 48fcb2f64 MovePathHandler.java:3621-3790,
  * Entity.java:9459-9534 and 14083-14122). Rolls nothing.
  */
+import type { MovementTravelMode } from '@/types/gameplay';
+
 import {
   type Facing,
   type IHexCoordinate,
@@ -14,6 +16,7 @@ import {
   type IUnitGameState,
   type IVehicleCombatState,
   MovementType,
+  PSRTrigger,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -24,10 +27,8 @@ import {
   createSkiddingPSR,
 } from '@/utils/gameplay/pilotingSkillRolls';
 
-import type { UnitMovementType } from './types';
-
 import { hasSPA } from '../spaModifiers';
-import { vehicleDamageDrivingModifier } from '../vehicleAirborneCrash';
+import { vehicleDrivingModifier } from '../vehicleDrivingModifier';
 import { oppositeFacing } from './backwardMove';
 import { movementModeForPath } from './mode';
 import { calculateMovementBeforeSkidModifier } from './skidPsr';
@@ -35,7 +36,7 @@ import {
   hasTerrainFeature,
   terrainAt,
   terrainFeaturesFromTag,
-  terrainPilotingModifier,
+  vehicleTerrainModifier,
 } from './terrainFeatureQueries';
 import { type IPlannedMovementTerrainEffect } from './terrainPsrTriggers';
 import { isPavementSurfaceFeature } from './terrainRules';
@@ -90,7 +91,7 @@ export function vehicleControlGear(
   };
 }
 
-const DRIVEN_MODES: Partial<Record<GroundMotionType, UnitMovementType>> = {
+const DRIVEN_MODES: Partial<Record<GroundMotionType, MovementTravelMode>> = {
   [GroundMotionType.TRACKED]: 'tracked',
   [GroundMotionType.WHEELED]: 'wheeled',
   [GroundMotionType.HOVER]: 'hover',
@@ -113,14 +114,30 @@ export function withVehicleControlChecks(
     step: control.step,
     control,
   }));
-  return [...controls, ...planned].sort((a, b) => a.step.index - b.step.index);
+  const vehicle = drivenVehicle(input.unit);
+  // Backing over a level and breaking a wall are driving rolls like the others.
+  const driven = planned.map((entry): IPlannedMovementTerrainEffect => {
+    const { effect, step } = entry;
+    if (
+      !vehicle ||
+      !step.from ||
+      effect.kind !== 'psr' ||
+      (effect.psr.reasonCode !== PSRTrigger.BackwardLevelChange &&
+        effect.psr.reasonCode !== PSRTrigger.EnteringBuilding)
+    ) {
+      return entry;
+    }
+    const psr = vehiclePsr({ input, vehicle }, step.from, effect.psr);
+    return { step, effect: { kind: 'psr', psr } };
+  });
+  return [...controls, ...driven].sort((a, b) => a.step.index - b.step.index);
 }
 
 /** The vehicle state of a unit that drives or flies; undefined for others. */
 export function drivenVehicle(
   unit: IUnitGameState,
 ):
-  | { readonly state: IVehicleCombatState; readonly mode: UnitMovementType }
+  | { readonly state: IVehicleCombatState; readonly mode: MovementTravelMode }
   | undefined {
   if (unit.combatState?.kind !== 'vehicle') return undefined;
   const { state } = unit.combatState;
@@ -215,7 +232,13 @@ function turnChecks(
   const skids = drives && (onIce || (running && paved));
   if (skids) {
     const terrain =
-      paved && isPavement(grid, step.to) ? 0 : ownTerrainModifier(grid, at);
+      paved && isPavement(grid, step.to)
+        ? 0
+        : vehicleTerrainModifier(
+            terrainFeaturesFromTag(terrainAt(grid, at)),
+            false,
+            input.unit.abilities,
+          );
     checks.push({
       ...shared,
       kind: 'skid',
@@ -283,26 +306,17 @@ function controlledSlipCheck(
   ];
 }
 
-/** The ground's own modifier; a vehicle takes 2 for swamp (Terrain.java:342-348). */
-function ownTerrainModifier(grid: IHexGrid, at: IHexCoordinate): number {
-  const features = terrainFeaturesFromTag(terrainAt(grid, at));
-  return (
-    terrainPilotingModifier(features) +
-    (hasTerrainFeature(features, TerrainType.Swamp) ? 1 : 0)
-  );
-}
-
 /**
- * Add what a vehicle's driving roll takes to the roll's own modifier: motive
- * and crew hits (Tank.java:1484-1502), thin snow under wheels and Power
- * Reverse (Entity.java:8966). The roll adds quirks, abilities and weather.
+ * Add what a vehicle's driving roll takes to the roll's own modifier: hits and
+ * VDNI (`vehicleDrivingModifier`), thin snow under wheels and Power Reverse
+ * (Entity.java:8966). The roll adds quirks, other abilities and weather.
  */
 function vehiclePsr(
-  { input, vehicle }: IStepContext,
+  { input, vehicle }: Pick<IStepContext, 'input' | 'vehicle'>,
   at: IHexCoordinate,
   psr: IPendingPSR,
 ): IPendingPSR {
-  const crewAndMotive = vehicleDamageDrivingModifier({
+  const crewAndMotive = vehicleDrivingModifier({
     unit: input.unit,
     vehicle: vehicle.state,
   });

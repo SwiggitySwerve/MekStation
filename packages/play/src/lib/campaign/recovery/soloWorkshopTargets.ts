@@ -12,8 +12,13 @@ import type {
 } from '@/types/campaign/UnitCombatState';
 
 import { ratedEngine } from '@/lib/unit-cost/ratedEngine';
+import {
+  isTrooperLocation,
+  trooperLocationName,
+} from '@/utils/gameplay/infantry/smallUnitLocations';
 import { itemAt } from '@/utils/indexed';
 
+import { reattachesLimb } from '../repair/blownOffLimb';
 import {
   buildTicketsFromUnitState,
   estimateRepairHours,
@@ -39,12 +44,18 @@ function key(ticket: IRepairTicket): string {
   ]);
 }
 
+/** A platoon or trooper in words; any other location as it is recorded. */
+export const placeName = ({ location = '' }: IRepairTicket): string =>
+  trooperLocationName(location) ?? location;
+
 function label(ticket: IRepairTicket, kind: WorkKind): string {
   switch (kind) {
     case 'armor':
-      return `Armor ${ticket.location}`;
+      return `Armor ${placeName(ticket)}`;
     case 'structure':
-      return `Structure ${ticket.location}`;
+      return isTrooperLocation(ticket.location ?? '')
+        ? `Replace ${placeName(ticket)}`
+        : `Structure ${ticket.location}`;
     case 'component':
       return `${ticket.componentName} ${ticket.location}`;
     case 'ammo':
@@ -86,7 +97,8 @@ function targetBlocker(
   const { kind, tickets, label: name } = group;
   if (tickets.some((t) => !t.ticketId || duplicateIds.has(t.ticketId)))
     return 'The repair queue has a missing or duplicate ticket number.';
-  if (kind === 'component') {
+  // A limb to put back on is a lost location, not a damaged component.
+  if (kind === 'component' && !tickets.every(reattachesLimb)) {
     const remaining = tickets.reduce(
       withoutReplacedComponent,
       state.destroyedComponents,

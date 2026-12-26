@@ -34,7 +34,7 @@ describe('buildPsrUnitModifierInputs', () => {
       unitType: 'IndustrialMech',
     } as unknown as IUnitGameState;
 
-    expect(buildPsrUnitModifierInputs(state, unit)).toEqual({
+    expect(buildPsrUnitModifierInputs(state, null, unit)).toEqual({
       unitQuirks: ['state-quirk'],
       pilotAbilities: ['state-ability'],
       neuralInterfaceActive: true,
@@ -50,7 +50,7 @@ describe('buildPsrUnitModifierInputs', () => {
   it('uses the session unit, then empty lists and not-quad, when the state is silent', () => {
     const state = {} as IUnitGameState;
 
-    expect(buildPsrUnitModifierInputs(state, unit)).toEqual({
+    expect(buildPsrUnitModifierInputs(state, null, unit)).toEqual({
       unitQuirks: ['unit-quirk'],
       pilotAbilities: ['unit-ability'],
       neuralInterfaceActive: undefined,
@@ -62,7 +62,7 @@ describe('buildPsrUnitModifierInputs', () => {
       unitType: 'BattleMech',
     });
     expect(
-      buildPsrUnitModifierInputs(state, { id: 'bare' } as IGameUnit),
+      buildPsrUnitModifierInputs(state, null, { id: 'bare' } as IGameUnit),
     ).toMatchObject({ unitQuirks: [], pilotAbilities: [], isQuadMek: false });
   });
 });

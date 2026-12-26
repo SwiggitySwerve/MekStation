@@ -9,11 +9,11 @@
 
 import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
 
+import type { RandomFn } from '../contractRandomHelpers';
+
 import {
   calculateContractLength,
   contractLengthToDays,
-  getContractLengthRange,
-  type RandomFn,
 } from '../contractLength';
 
 /**
@@ -44,13 +44,6 @@ describe('contractLength', () => {
       it('should return maximum length when random returns 0.999', () => {
         const result = calculateContractLength(type, () => 0.999);
         expect(result).toBe(22);
-      });
-
-      it('should return value in valid range', () => {
-        const random = createSeededRandom(42);
-        const result = calculateContractLength(type, random);
-        expect(result).toBeGreaterThanOrEqual(14);
-        expect(result).toBeLessThanOrEqual(22);
       });
     });
 
@@ -146,24 +139,29 @@ describe('contractLength', () => {
       });
     });
 
-    describe('Deterministic behavior', () => {
-      it('should always return min when random is 0', () => {
-        const allTypes = Object.values(AtBContractType);
-        allTypes.forEach((type) => {
-          const result = calculateContractLength(type, () => 0);
-          const range = getContractLengthRange(type);
-          expect(result).toBe(range.min);
-        });
-      });
-
-      it('should always return max when random is 0.999', () => {
-        const allTypes = Object.values(AtBContractType);
-        allTypes.forEach((type) => {
-          const result = calculateContractLength(type, () => 0.999);
-          const range = getContractLengthRange(type);
-          expect(result).toBe(range.max);
-        });
-      });
+    it.each([
+      [AtBContractType.GARRISON_DUTY, 14, 22],
+      [AtBContractType.DIVERSIONARY_RAID, 2, 3],
+      [AtBContractType.GUERRILLA_WARFARE, 18, 29],
+      [AtBContractType.CADRE_DUTY, 9, 14],
+      [AtBContractType.RIOT_DUTY, 3, 4],
+      [AtBContractType.SECURITY_DUTY, 5, 7],
+      [AtBContractType.RETAINER, 9, 14],
+      [AtBContractType.OBJECTIVE_RAID, 2, 3],
+      [AtBContractType.RECON_RAID, 2, 3],
+      [AtBContractType.EXTRACTION_RAID, 2, 3],
+      [AtBContractType.ASSASSINATION, 2, 3],
+      [AtBContractType.OBSERVATION_RAID, 2, 3],
+      [AtBContractType.ESPIONAGE, 9, 14],
+      [AtBContractType.SABOTAGE, 18, 29],
+      [AtBContractType.TERRORISM, 2, 3],
+      [AtBContractType.PLANETARY_ASSAULT, 7, 11],
+      [AtBContractType.RELIEF_DUTY, 7, 11],
+      [AtBContractType.PIRATE_HUNTING, 5, 7],
+      [AtBContractType.MOLE_HUNTING, 5, 7],
+    ])('gives %s from %i to %i months', (type, min, max) => {
+      expect(calculateContractLength(type, () => 0)).toBe(min);
+      expect(calculateContractLength(type, () => 0.999)).toBe(max);
     });
   });
 
@@ -186,112 +184,6 @@ describe('contractLength', () => {
 
     it('should handle fractional months', () => {
       expect(contractLengthToDays(1.5)).toBe(45);
-    });
-  });
-
-  describe('getContractLengthRange', () => {
-    it('should return correct range for Garrison Duty', () => {
-      const range = getContractLengthRange(AtBContractType.GARRISON_DUTY);
-      expect(range).toEqual({ min: 14, max: 22 });
-    });
-
-    it('should return correct range for Diversionary Raid', () => {
-      const range = getContractLengthRange(AtBContractType.DIVERSIONARY_RAID);
-      expect(range).toEqual({ min: 2, max: 3 });
-    });
-
-    it('should return correct range for Guerrilla Warfare', () => {
-      const range = getContractLengthRange(AtBContractType.GUERRILLA_WARFARE);
-      expect(range).toEqual({ min: 18, max: 29 });
-    });
-
-    it('should return correct range for Cadre Duty', () => {
-      const range = getContractLengthRange(AtBContractType.CADRE_DUTY);
-      expect(range).toEqual({ min: 9, max: 14 });
-    });
-
-    it('should return correct range for Riot Duty', () => {
-      const range = getContractLengthRange(AtBContractType.RIOT_DUTY);
-      expect(range).toEqual({ min: 3, max: 4 });
-    });
-
-    it('should return correct range for Security Duty', () => {
-      const range = getContractLengthRange(AtBContractType.SECURITY_DUTY);
-      expect(range).toEqual({ min: 5, max: 7 });
-    });
-
-    it('should return correct range for Retainer', () => {
-      const range = getContractLengthRange(AtBContractType.RETAINER);
-      expect(range).toEqual({ min: 9, max: 14 });
-    });
-
-    it('should return correct range for Objective Raid', () => {
-      const range = getContractLengthRange(AtBContractType.OBJECTIVE_RAID);
-      expect(range).toEqual({ min: 2, max: 3 });
-    });
-
-    it('should return correct range for Recon Raid', () => {
-      const range = getContractLengthRange(AtBContractType.RECON_RAID);
-      expect(range).toEqual({ min: 2, max: 3 });
-    });
-
-    it('should return correct range for Extraction Raid', () => {
-      const range = getContractLengthRange(AtBContractType.EXTRACTION_RAID);
-      expect(range).toEqual({ min: 2, max: 3 });
-    });
-
-    it('should return correct range for Assassination', () => {
-      const range = getContractLengthRange(AtBContractType.ASSASSINATION);
-      expect(range).toEqual({ min: 2, max: 3 });
-    });
-
-    it('should return correct range for Observation Raid', () => {
-      const range = getContractLengthRange(AtBContractType.OBSERVATION_RAID);
-      expect(range).toEqual({ min: 2, max: 3 });
-    });
-
-    it('should return correct range for Espionage', () => {
-      const range = getContractLengthRange(AtBContractType.ESPIONAGE);
-      expect(range).toEqual({ min: 9, max: 14 });
-    });
-
-    it('should return correct range for Sabotage', () => {
-      const range = getContractLengthRange(AtBContractType.SABOTAGE);
-      expect(range).toEqual({ min: 18, max: 29 });
-    });
-
-    it('should return correct range for Terrorism', () => {
-      const range = getContractLengthRange(AtBContractType.TERRORISM);
-      expect(range).toEqual({ min: 2, max: 3 });
-    });
-
-    it('should return correct range for Planetary Assault', () => {
-      const range = getContractLengthRange(AtBContractType.PLANETARY_ASSAULT);
-      expect(range).toEqual({ min: 7, max: 11 });
-    });
-
-    it('should return correct range for Relief Duty', () => {
-      const range = getContractLengthRange(AtBContractType.RELIEF_DUTY);
-      expect(range).toEqual({ min: 7, max: 11 });
-    });
-
-    it('should return correct range for Pirate Hunting', () => {
-      const range = getContractLengthRange(AtBContractType.PIRATE_HUNTING);
-      expect(range).toEqual({ min: 5, max: 7 });
-    });
-
-    it('should return correct range for Mole Hunting', () => {
-      const range = getContractLengthRange(AtBContractType.MOLE_HUNTING);
-      expect(range).toEqual({ min: 5, max: 7 });
-    });
-
-    it('should return valid ranges for all 19 types', () => {
-      const allTypes = Object.values(AtBContractType);
-      allTypes.forEach((type) => {
-        const range = getContractLengthRange(type);
-        expect(range.min).toBeGreaterThan(0);
-        expect(range.max).toBeGreaterThanOrEqual(range.min);
-      });
     });
   });
 });

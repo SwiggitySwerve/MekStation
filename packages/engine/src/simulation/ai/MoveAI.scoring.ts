@@ -4,15 +4,17 @@ import type {
   IMovementCapability,
 } from '@/types/gameplay';
 
-import { FiringArc, MovementType } from '@/types/gameplay';
+import { FiringArc, MovementType, TerrainType } from '@/types/gameplay';
 import { hasAmmoForAI } from '@/utils/gameplay/ammoTracking/weapons';
 import { determineArc } from '@/utils/gameplay/firingArcs';
 import { normalizeFacing } from '@/utils/gameplay/gameSessionTorsoTwist';
+import { isBurning } from '@/utils/gameplay/hexFire';
 import { getHex } from '@/utils/gameplay/hexGrid';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import { canFireInSameHex } from '@/utils/gameplay/infantry/ranged';
-import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { terrainTagOffersCover } from '@/utils/gameplay/terrainCover';
+import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
+import { weaponMountCoversTargetArc } from '@/utils/gameplay/weaponMountArcs';
 import { weaponUsesSecondaryFacing } from '@/utils/gameplay/weaponMountFiringArc';
 
 import type { IElectronicWarfareContext } from './AIElectronicWarfareAdvisor';
@@ -28,11 +30,10 @@ import type { IVisionContext } from './AIVisionAdvisor';
 import type { IAIUnitState, IMove } from './types';
 
 import { adviseDestination as adviseEcmDestination } from './AIElectronicWarfareAdvisor';
+import { plannedLineOfSight } from './AILineOfSight';
+import { missionGoalScore } from './AIMissionGoal';
 import { adviseDestination as adviseVisionDestination } from './AIVisionAdvisor';
-import {
-  attackerArcContextFromAIUnit,
-  weaponCanCoverArc,
-} from './AttackAIWeaponSelection';
+import { attackerArcContextFromAIUnit } from './AttackAIWeaponSelection';
 import { RangeEstimates } from './MoveAI.range';
 
 export interface IScoreMoveContext {
@@ -69,8 +70,11 @@ function destinationOffersCover(
   return terrainTagOffersCover(hex.terrain);
 }
 
-/** With no enemy in sight the unit heads for the middle of the map to look. */
 const MAP_CENTER: IHexCoordinate = { q: 0, r: 0 };
+
+/** Where a unit heads with no enemy in sight: without a hint, to the middle. */
+export const lookingFor = ({ searchHex }: IAIUnitState): IHexCoordinate =>
+  searchHex ?? MAP_CENTER;
 
 /** What a shot that needs a torso twist is worth next to one straight ahead. */
 const TWISTED_SHOT = 0.9;
@@ -107,7 +111,7 @@ export function weaponBearingShares(unit: IAIUnitState): IBearingShares {
           .filter(
             (weapon) =>
               weaponUsesSecondaryFacing(context, weapon) === turns &&
-              weaponCanCoverArc(weapon, arc),
+              weaponMountCoversTargetArc(weapon, arc),
           )
           .reduce((sum, weapon) => sum + weapon.damage, 0) / total;
   const shares = (turns: boolean): ArcShares => ({
@@ -127,7 +131,9 @@ export function weaponBearingShares(unit: IAIUnitState): IBearingShares {
 }
 
 export function scoreMove(move: IMove, ctx: IScoreMoveContext): number {
-  return scoreDestination(move, ctx) + scoreFacing(move, ctx);
+  return (
+    scoreDestination(move, ctx) + scoreFacing(move, ctx) - (move.wayCost ?? 0)
+  );
 }
 
 /**
@@ -141,12 +147,12 @@ export function scoreFacing(move: IMove, ctx: IScoreMoveContext): number {
     highestThreatTarget && !highestThreatTarget.destroyed
       ? highestThreatTarget.position
       : allUnits.length === 0
-        ? MAP_CENTER
+        ? lookingFor(attacker)
         : undefined;
   if (!aim) return 0;
   const { fixed, torso, sameHex } =
     ctx.bearingShares ?? weaponBearingShares(attacker);
-  if (aim !== MAP_CENTER && hexDistance(move.destination, aim) === 0)
+  if (allUnits.length > 0 && hexDistance(move.destination, aim) === 0)
     return 500 * sameHex;
   const arcAt = (turn: number): FiringArc =>
     determineArc(
@@ -180,25 +186,41 @@ export function scoreDestination(move: IMove, ctx: IScoreMoveContext): number {
     (u) => !u.destroyed && u.unitId !== attacker.unitId,
   );
   const anyEnemyHasLOS = livingEnemies.some(
-    (enemy) => calculateLOS(enemy.position, move.destination, grid).hasLOS,
+    (enemy) =>
+      plannedLineOfSight(enemy, attacker, grid, move.destination).hasLOS,
   );
   if (anyEnemyHasLOS) score += 1000;
 
   score +=
     livingEnemies.length > 0
-      ? (ctx.rangeEstimates ?? new RangeEstimates(attacker)).score(
-          move.destination,
-          livingEnemies,
-        )
-      : -100 * hexDistance(move.destination, MAP_CENTER);
+      ? (ctx.rangeEstimates ?? new RangeEstimates(attacker, grid))
+          .endingAt(move.destination)
+          .score(move.destination, livingEnemies)
+      : -100 * hexDistance(move.destination, lookingFor(attacker));
 
   score -= move.heatGenerated;
+  score += fireScore(move, ctx);
   score += terrainAwareScore(move, ctx);
   score += cohesionScore(move, ctx);
   score += objectiveScore(move, ctx);
+  score += missionGoalScore(attacker.missionGoal, move.destination);
   score += advancedScore(move, ctx);
 
   return score;
+}
+
+/** Worse than any place out of the fire that the unit can shoot from. */
+const BURNS_UP = 2000;
+/** Five points of heat: worth a step aside, not a lost shot. */
+const HOT_FEET = 250;
+
+/** What ending the move in a burning hex costs (hexFire.RULES.md). */
+function fireScore(move: IMove, { attacker, grid }: IScoreMoveContext): number {
+  const terrain = getHex(grid, move.destination)?.terrain;
+  if (!terrain?.includes(TerrainType.Fire)) return 0;
+  if (!isBurning(terrainFeaturesFromString(terrain))) return 0;
+  if (attacker.canBurn) return -BURNS_UP;
+  return attacker.tracksHeat === false ? 0 : -HOT_FEET;
 }
 
 function advancedScore(move: IMove, ctx: IScoreMoveContext): number {
@@ -296,7 +318,7 @@ function cohesionScore(move: IMove, ctx: IScoreMoveContext): number {
   );
   const destInEnemyLOS = livingEnemies.some((enemy) => {
     if (lancemates.some((m) => m.unitId === enemy.unitId)) return false;
-    return calculateLOS(enemy.position, move.destination, grid).hasLOS;
+    return plannedLineOfSight(enemy, attacker, grid, move.destination).hasLOS;
   });
   if (destInEnemyLOS) {
     const hasNearbyLancemate = lancemates.some(
@@ -329,10 +351,11 @@ function terrainAwareScore(move: IMove, ctx: IScoreMoveContext): number {
     highestThreatTarget &&
     !highestThreatTarget.destroyed
   ) {
-    const threatLOS = calculateLOS(
-      highestThreatTarget.position,
-      move.destination,
+    const threatLOS = plannedLineOfSight(
+      highestThreatTarget,
+      ctx.attacker,
       grid,
+      move.destination,
     );
     if (!threatLOS.hasLOS) delta += tierMovement.losDenialWeight;
   }

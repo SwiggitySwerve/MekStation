@@ -25,21 +25,6 @@ function fetchReturning(response: Response | (() => Promise<never>)) {
 }
 
 describe('readCampaignLaunchHead', () => {
-  it('falls back to snapshot authority on an older response with no readiness fields', async () => {
-    const result = await readCampaignLaunchHead(
-      'campaign-1',
-      fetchReturning(
-        jsonResponse({
-          kind: 'head',
-          branchId: 'root',
-          revision: 1,
-          effectiveGeneration: 0,
-        }),
-      ),
-    );
-    expect(result).toHaveProperty('readinessAuthority', { kind: 'snapshot' });
-  });
-
   it('preserves validated journal unit statuses', async () => {
     const authority = { kind: 'journal', units: { 'unit-1': 'destroyed' } };
     const result = await readCampaignLaunchHead(

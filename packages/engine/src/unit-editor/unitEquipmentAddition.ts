@@ -10,8 +10,9 @@ import {
   type IMountedEquipmentInstance,
 } from '@/types/equipment/MountedEquipment';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
-import { sizeRoboticControl } from '@/utils/construction/roboticControl';
+import { fitSpreadItem } from '@/utils/construction/slotOperations/spreadAllocation';
 import { targetingComputerBasis } from '@/utils/construction/targetingComputerMass';
+import { sizeByUnitTonnage } from '@/utils/construction/unitTonnageMount';
 import { TARGETING_COMPUTER_IDS } from '@/utils/equipment/equipmentConstants';
 import {
   calculateTargetingComputerWeight,
@@ -21,14 +22,26 @@ import {
 type CalculationContext = Pick<UnitState, 'tonnage' | 'equipment'> &
   Partial<Pick<UnitState, 'configuration'>>;
 
+/** The item at the weight and slot count that this unit gives it. */
 export function createCalculatedEquipment(
+  item: IEquipmentItem,
+  instanceId: string,
+  state: CalculationContext,
+): IMountedEquipmentInstance {
+  return fitSpreadItem(
+    sizeForUnit(item, instanceId, state),
+    state.configuration ?? MechConfiguration.BIPED,
+  );
+}
+
+function sizeForUnit(
   item: IEquipmentItem,
   instanceId: string,
   state: CalculationContext,
 ): IMountedEquipmentInstance {
   const mounted = createMountedEquipment(item, instanceId);
   if (!item.variableEquipmentId)
-    return sizeRoboticControl(mounted, state.tonnage);
+    return sizeByUnitTonnage(mounted, state.tonnage);
   if (
     item.variableEquipmentId === VARIABLE_EQUIPMENT.TARGETING_COMPUTER_IS ||
     item.variableEquipmentId === VARIABLE_EQUIPMENT.TARGETING_COMPUTER_CLAN

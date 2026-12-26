@@ -9,6 +9,7 @@ import {
   type IScenarioTemplate,
   ScenarioObjectiveType,
 } from '../../types/scenario';
+import { CONTROL_POINTS_TEMPLATE } from './controlPointsTemplate';
 
 /**
  * Standup Fight scenario - classic head-to-head battle.
@@ -409,16 +410,8 @@ export const SCENARIO_TEMPLATES: readonly [
   CONVOY_ESCORT_TEMPLATE,
   RECON_TEMPLATE,
   BREAKTHROUGH_TEMPLATE,
+  CONTROL_POINTS_TEMPLATE,
 ];
-
-/**
- * Get a scenario template by ID.
- */
-export function getScenarioTemplateById(
-  id: string,
-): IScenarioTemplate | undefined {
-  return SCENARIO_TEMPLATES.find((t) => t.id === id);
-}
 
 /**
  * Get scenario templates by objective type.

@@ -47,19 +47,19 @@ describe('shared Mech running arithmetic', () => {
     expect(getMaxJumpMP(-1, JumpJetType.IMPROVED)).toBe(-1);
   });
 
-  it('preserves the legacy enhancement preview until the behavior-change PR', () => {
+  it('previews the run MP of each enhancement', () => {
     expect(
       calculateMaxRunMPWithModifiers(5, {
         runMultiplierBonus: 1,
         flatMPBonus: 0,
       }),
-    ).toBe(12);
+    ).toBe(13);
     expect(
       calculateMaxRunMPWithModifiers(5, {
         runMultiplierBonus: 0,
         flatMPBonus: 1,
       }),
-    ).toBe(8);
+    ).toBe(9);
     expect(
       calculateMaxRunMPWithModifiers(5, {
         runMultiplierBonus: 0,

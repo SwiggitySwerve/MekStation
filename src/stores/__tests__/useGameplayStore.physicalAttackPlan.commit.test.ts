@@ -63,6 +63,8 @@ describe('commitPhysicalAttack refusal (sequenced v4)', () => {
       interactiveSession: host,
       attackerId: 'p1',
       attackerPiloting: 5,
+      attackerTonnage: 65,
+      targetTonnage: 65,
     });
 
     expect(result).toBeNull();
@@ -103,6 +105,8 @@ describe('commitPhysicalAttack refusal (sequenced v4)', () => {
       interactiveSession: fake,
       attackerId: 'p1',
       attackerPiloting: 5,
+      attackerTonnage: 65,
+      targetTonnage: 65,
     });
 
     expect(fake.applyPhysicalAttack).toHaveBeenCalledTimes(1);
@@ -144,8 +148,8 @@ describe('physical panel commit refusal feedback', () => {
       physicalAttackPlan: draft,
       interactiveSession: host,
       attackerTonnage: 50,
+      targetTonnage: 65,
       commitPhysicalAttack: store.commitPhysicalAttack,
-      meleeTargets: [target],
       selectedMeleeTarget: target,
     });
 
@@ -224,8 +228,8 @@ describe('physical commit that only locks the attacker', () => {
       physicalAttackPlan: draft,
       interactiveSession: fake,
       attackerTonnage: 50,
+      targetTonnage: 65,
       commitPhysicalAttack: store.commitPhysicalAttack,
-      meleeTargets: [target],
       selectedMeleeTarget: target,
     });
 

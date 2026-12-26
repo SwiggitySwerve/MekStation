@@ -10,34 +10,20 @@ import {
   type CategoryColorDefinition,
 } from './equipmentColors.types';
 
-// =============================================================================
 // Ammunition Sub-Types
-// =============================================================================
 
 export type AmmoSubType = 'missile' | 'ballistic' | 'generic';
 
 /** Missile ammo - the missile teal; slots add stripes to tell it from launchers */
 export const MISSILE_AMMO_COLORS: CategoryColorDefinition = {
+  ...EQUIPMENT_CATEGORY_COLORS[EquipmentCategory.MISSILE_WEAPON],
   label: 'Missile Ammo',
-  badgeVariant: 'teal',
-  slotBg: 'bg-teal-700',
-  slotBorder: 'border-teal-400',
-  slotText: 'text-white',
-  slotHoverBg: 'hover:bg-teal-600',
-  indicatorBg: 'bg-teal-500',
-  accentBorder: 'border-l-teal-500',
 };
 
 /** Ballistic ammo - the ballistic red; slots add stripes to tell it from guns */
 export const BALLISTIC_AMMO_COLORS: CategoryColorDefinition = {
+  ...EQUIPMENT_CATEGORY_COLORS[EquipmentCategory.BALLISTIC_WEAPON],
   label: 'Ballistic Ammo',
-  badgeVariant: 'red',
-  slotBg: 'bg-red-700',
-  slotBorder: 'border-red-400',
-  slotText: 'text-white',
-  slotHoverBg: 'hover:bg-red-600',
-  indicatorBg: 'bg-red-500',
-  accentBorder: 'border-l-red-500',
 };
 
 /** Patterns to detect missile ammo by name */

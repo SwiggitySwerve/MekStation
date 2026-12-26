@@ -1,6 +1,5 @@
 import type {
   IGameState,
-  IGameUnit,
   IHexCoordinate,
   IHexGrid,
   IndirectFireBasis,
@@ -8,11 +7,10 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 import type { ILOSInterveningTerrainEffect } from '@/utils/gameplay/lineOfSight';
-import type { IWeaponEquipmentFlags } from '@/utils/gameplay/specialWeaponMechanics';
 
 import type { ICombatLineOfSightContext } from './combatProjection.los';
 
-import { isIndirectFireCapable } from './indirectFire';
+import { isIndirectFireCapable, isMortar } from './indirectFire';
 import { resolveRepresentedIndirectFire } from './indirectFireResolution';
 
 export interface IIndirectFireProjection {
@@ -61,6 +59,8 @@ function formatIndirectFireReason({
   if (basis === 'semi-guided-tag') {
     return 'Semi-guided indirect fire via TAG (no indirect penalty)';
   }
+  if (basis === 'blind')
+    return `Indirect fire without a spotter (+${toHitPenalty})`;
   return `Indirect fire via ${basis.toUpperCase()} beacon (+${toHitPenalty})`;
 }
 
@@ -75,9 +75,6 @@ export function deriveIndirectFireProjection({
   grid,
   optionalRules,
   losContext,
-  pilotSpasByUnitId,
-  rosterUnits,
-  semiGuidedEquipment,
 }: {
   readonly attacker: IUnitToken;
   readonly attackingUnitIds?: ReadonlySet<string>;
@@ -89,33 +86,35 @@ export function deriveIndirectFireProjection({
   readonly grid: IHexGrid;
   readonly optionalRules?: readonly string[];
   readonly losContext?: ICombatLineOfSightContext;
-  readonly pilotSpasByUnitId?: Readonly<Record<string, readonly string[]>>;
-  readonly rosterUnits?: readonly Pick<IGameUnit, 'id' | 'unitType'>[];
-  readonly semiGuidedEquipment?: IWeaponEquipmentFlags;
 }): IIndirectFireProjection | undefined {
   if (!directLosBlocked || !combatState) return undefined;
 
-  const indirectWeapon = indirectWeapons.find((weapon) =>
+  const capable = indirectWeapons.filter((weapon) =>
     isIndirectFireCapable(weapon.id, weapon.name),
   );
-  if (!indirectWeapon) return undefined;
-
-  const { result, spotterLosResult } = resolveRepresentedIndirectFire({
-    attackerId: attacker.unitId,
-    attackingUnitIds,
-    weaponId: indirectWeapon.id,
-    weaponName: indirectWeapon.name,
-    targetHex,
-    gameState: combatState,
-    grid,
-    targetEntityId: targetUnitId,
-    pilotSpasByUnitId,
-    optionalRules,
-    rosterUnits,
-    losContext,
-    directLosBlocked: true,
-    semiGuidedEquipment,
-  });
+  // The volley shares one line. A mortar's own is no use to a launcher, so it
+  // counts only when the launchers have none.
+  const lineOf = (weapon: Pick<IWeaponStatus, 'id' | 'name'>) =>
+    resolveRepresentedIndirectFire({
+      attackerId: attacker.unitId,
+      attackingUnitIds,
+      weaponId: weapon.id,
+      weaponName: weapon.name,
+      targetHex,
+      gameState: combatState,
+      grid,
+      targetEntityId: targetUnitId,
+      optionalRules,
+      losContext,
+      directLosBlocked: true,
+    });
+  const launcher = capable.find(({ id, name }) => !isMortar(id, name));
+  const mortar = capable.find(({ id, name }) => isMortar(id, name));
+  const launched = launcher && lineOf(launcher);
+  const line =
+    launched?.result.permitted || !mortar ? launched : lineOf(mortar);
+  if (!line) return undefined;
+  const { result, spotterLosResult } = line;
 
   if (!result.permitted || !result.isIndirect || !result.basis) {
     return undefined;

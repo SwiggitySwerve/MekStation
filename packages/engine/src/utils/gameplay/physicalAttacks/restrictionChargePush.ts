@@ -5,12 +5,12 @@ import type { IPhysicalAttackInput, IPhysicalAttackRestriction } from './types';
 import { firedMovementAttackRestriction } from './chargeAndFire';
 import { physicalElevationRestriction } from './elevation';
 import {
-  bothArmsCarryingCargo,
   chargeAttackerCapabilityRestriction,
   chargeAttackerMovementRestriction,
   chargeTargetClassRestriction,
   chargeTargetStateRestriction,
-} from './restrictionActionValidationHelpers';
+} from './restrictionChargeValidationHelpers';
+import { bothArmsCarryingCargo } from './restrictionLimbValidationHelpers';
 import {
   DEFAULT_STANDING_MEK_HEIGHT,
   PUSH_BLOCKED_TARGET_OBJECT_TYPES,
@@ -98,7 +98,7 @@ export function canDFA(
 }
 
 /**
- * Per `implement-physical-attack-phase` task 3.7: charge requires the
+ * Charge requires the
  * attacker to have run this turn.
  */
 export function canCharge(
@@ -125,7 +125,7 @@ export function canCharge(
 }
 
 /**
- * Per `implement-physical-attack-phase` task 8.5: a push cannot be
+ * A push cannot be
  * declared when the target's displacement hex is blocked or off-map.
  */
 function pushAttackerCapabilityRestriction(
@@ -284,7 +284,9 @@ function pushPostureAndActionRestriction(
   if (input.pushDestinationValid === false) {
     return blocked('Push destination blocked', 'DestinationBlocked');
   }
-  if (input.pushTargetDirectlyAhead === false) {
+  // Nothing in the attacker's own hex is ahead of its feet
+  // (PushAttackAction.java:245-248).
+  if (input.pushTargetDirectlyAhead === false || input.targetDistance === 0) {
     return blocked(
       'Push target must be directly ahead of attacker facing',
       'TargetNotDirectlyAhead',

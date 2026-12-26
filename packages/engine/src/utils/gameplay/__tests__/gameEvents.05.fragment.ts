@@ -4,76 +4,14 @@
  * Comprehensive tests for game event factory functions and serialization utilities.
  */
 
-import {
-  GameEventType,
-  GamePhase,
-  GameSide,
-  type IGameConfig,
-  type IGameUnit,
-  Facing,
-  MovementType,
-  type IToHitModifier,
-} from '@/types/gameplay';
+import { GameEventType, GamePhase } from '@/types/gameplay';
 
 import {
-  generateEventId,
-  createGameCreatedEvent,
-  createGameStartedEvent,
-  createGameEndedEvent,
-  createPhaseChangedEvent,
-  createInitiativeOrderSetEvent,
-  createInitiativeRolledEvent,
-  createMovementEnhancementActivatedEvent,
-  createGoProneMovementDeclaredEvent,
-  createMovementDeclaredEvent,
-  createMovementLockedEvent,
-  createAttackDeclaredEvent,
-  createAttacksRevealedEvent,
-  createAttackResolvedEvent,
-  createDamageAppliedEvent,
   createHeatGeneratedEvent,
   createHeatDissipatedEvent,
   createPilotHitEvent,
   createUnitDestroyedEvent,
-  serializeEvent,
-  deserializeEvent,
-  serializeEvents,
-  deserializeEvents,
 } from '../gameEvents';
-
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-function createTestConfig(overrides: Partial<IGameConfig> = {}): IGameConfig {
-  return {
-    mapRadius: 10,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-    ...overrides,
-  };
-}
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Test Mech',
-    side: GameSide.Player,
-    unitRef: 'atlas-as7-d',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
-}
-
-function createTestModifiers(): readonly IToHitModifier[] {
-  return [
-    { name: 'Range', value: 2, source: 'range_calculator' },
-    { name: 'Target Movement', value: 1, source: 'target_movement' },
-  ];
-}
 
 // =============================================================================
 // generateEventId Tests
@@ -348,7 +286,3 @@ describe('Status Event Factories', () => {
     });
   });
 });
-
-// =============================================================================
-// Serialization Tests
-// =============================================================================

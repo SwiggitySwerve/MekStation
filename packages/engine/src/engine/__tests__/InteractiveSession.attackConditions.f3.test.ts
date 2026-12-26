@@ -3,7 +3,7 @@
  * LOS, PLAYTEST_3 C3 spotter LOS) and `environmentalConditions` (light,
  * precipitation, fog, energy blowing sand, missile wind, Environmental
  * Specialist SPA) across `classifyLOS`, `deriveCombatRangeHexes`,
- * `deriveSharedCombatRangeHexes`, `deriveCommittedAttackProjection`, and
+ * `deriveSharedCombatRangeHexes`, `projectCommittedAttack`, and
  * authoritative per-weapon `AttackDeclared`.
  *
  * Pinned MegaMek reference (`config/reference-policy/derivation.json`
@@ -42,6 +42,7 @@ import {
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { deriveSharedCombatRangeHexes } from '@/utils/gameplay/combatProjection.shared';
 import {
   createEnvironmentalConditions,
@@ -67,18 +68,12 @@ import {
   buildWeaponAttacks,
   inferWeaponCategory,
 } from '@/utils/gameplay/weaponAttackBuilder';
-import {
-  classifyLOS,
-  createLOSClassifier,
-} from '@/utils/overlays/losClassifier';
+import { classifyLOS } from '@/utils/overlays/losClassifier';
 
 import type { IApplyAttackInput } from '../InteractiveSession.actions.attackTypes';
 
 import { declareInteractiveSessionAttackGroup } from '../InteractiveSession.actions.attack';
-import {
-  deriveCommittedAttackProjection,
-  enrichAttackDeclaredEventFromProjection,
-} from '../InteractiveSession.actions.attackProjection';
+import { enrichAttackDeclaredEventFromProjection } from '../InteractiveSession.actions.attackProjection';
 import {
   LEGACY_VEHICLE,
   makeVehicleInit,
@@ -354,7 +349,7 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
       [MEDIUM_LASER],
       'a1',
     );
-    const projection = deriveCommittedAttackProjection({
+    const projection = projectCommittedAttack({
       input,
       weaponAttacks,
       targetHex,
@@ -404,7 +399,7 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
         targetId: 't1',
         weaponIds: ['lrm-10-1'],
       };
-      const projection = deriveCommittedAttackProjection({
+      const projection = projectCommittedAttack({
         input,
         targetHex: { q: 4, r: 0 },
         weaponAttacks: buildWeaponAttacks(input.weaponIds, [LRM_10], 'a1'),
@@ -434,7 +429,7 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
     },
   );
   describe('TacOps LOS1 optional rule (direct & indirect LOS)', () => {
-    it('classifies mid-path woods via optionalRules in classifyLOS and createLOSClassifier while preserving omitted-options default', () => {
+    it('classifies mid-path woods via optionalRules in classifyLOS while preserving omitted-options default', () => {
       // Shooter at (0,0) elev 1 (height 2) -> target at (4,0) elev 0 (height 1).
       // Intervening LightWoods at (2,0) elev 0 has height 2, non-adjacent to both.
       // Diagram LOS: losHeight = 1.5 <= 2 -> partial (+1).
@@ -466,22 +461,15 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
         1,
       );
 
-      // createLOSClassifier respects optionalRules in cached lookups
-      const standardClassifier = createLOSClassifier(grid, {
-        optionalRules: [],
-      });
-      const tacOpsClassifier = createLOSClassifier(grid, {
-        optionalRules: ['tac_ops_los1'],
-      });
-      expect(standardClassifier({ q: 0, r: 0 }, { q: 4, r: 0 }).state).toBe(
-        'clear',
-      );
-      expect(tacOpsClassifier({ q: 0, r: 0 }, { q: 4, r: 0 }).state).toBe(
-        'partial',
-      );
+      // The short rule key turns diagram LOS on as well
+      expect(
+        classifyLOS({ q: 0, r: 0 }, { q: 4, r: 0 }, grid, {
+          optionalRules: ['tac_ops_los1'],
+        }).state,
+      ).toBe('partial');
     });
 
-    it('keeps deriveCombatRangeHexes, deriveCommittedAttackProjection, and AttackDeclared aligned for standard TW vs TacOps LOS1', () => {
+    it('keeps deriveCombatRangeHexes, projectCommittedAttack, and AttackDeclared aligned for standard TW vs TacOps LOS1', () => {
       const grid = makeBaseGrid([
         makeHex(0, 0, TerrainType.Clear, 1),
         makeHex(2, 0, TerrainType.LightWoods, 0),
@@ -504,7 +492,7 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
         grid,
         targetHex: { q: 4, r: 0 },
       };
-      const standardProjection = deriveCommittedAttackProjection({
+      const standardProjection = projectCommittedAttack({
         input: standardInput,
         weaponAttacks: buildWeaponAttacks(['lrm-10-1'], [LRM_10], 'a1'),
         targetHex: { q: 4, r: 0 },
@@ -536,7 +524,7 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
         grid,
         targetHex: { q: 4, r: 0 },
       };
-      const tacOpsProjection = deriveCommittedAttackProjection({
+      const tacOpsProjection = projectCommittedAttack({
         input: tacOpsInput,
         weaponAttacks: buildWeaponAttacks(['lrm-10-1'], [LRM_10], 'a1'),
         targetHex: { q: 4, r: 0 },
@@ -579,15 +567,12 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
         spotterPos: { q: 0, r: 1 },
         targetPos: { q: 5, r: 1 },
       });
-      const standardProjection = deriveCommittedAttackProjection({
+      const standardProjection = projectCommittedAttack({
         input: {
           session: standardSession,
-          weaponsByUnit,
           attackerId: 'a1',
           targetId: 't1',
-          weaponIds: ['lrm-10-1'],
           grid,
-          targetHex: { q: 5, r: 1 },
         },
         weaponAttacks: buildWeaponAttacks(['lrm-10-1'], [LRM_10], 'a1'),
         targetHex: { q: 5, r: 1 },
@@ -604,15 +589,12 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
         spotterPos: { q: 0, r: 1 },
         targetPos: { q: 5, r: 1 },
       });
-      const tacOpsProjection = deriveCommittedAttackProjection({
+      const tacOpsProjection = projectCommittedAttack({
         input: {
           session: tacOpsSession,
-          weaponsByUnit,
           attackerId: 'a1',
           targetId: 't1',
-          weaponIds: ['lrm-10-1'],
           grid,
-          targetHex: { q: 5, r: 1 },
         },
         weaponAttacks: buildWeaponAttacks(['lrm-10-1'], [LRM_10], 'a1'),
         targetHex: { q: 5, r: 1 },
@@ -689,7 +671,7 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
         grid: tw.grid,
         targetHex: { q: 6, r: 0 },
       };
-      const twProjection = deriveCommittedAttackProjection({
+      const twProjection = projectCommittedAttack({
         input: twInput,
         weaponAttacks: buildWeaponAttacks(['ml-1'], [MEDIUM_LASER], 'a1'),
         targetHex: { q: 6, r: 0 },
@@ -714,7 +696,7 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
         grid: pt3.grid,
         targetHex: { q: 6, r: 0 },
       };
-      const pt3Projection = deriveCommittedAttackProjection({
+      const pt3Projection = projectCommittedAttack({
         input: pt3Input,
         weaponAttacks: buildWeaponAttacks(['ml-1'], [MEDIUM_LASER], 'a1'),
         targetHex: { q: 6, r: 0 },
@@ -755,7 +737,7 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
         targetHex: { q: 2, r: 0 },
       };
 
-      const committedProjection = deriveCommittedAttackProjection({
+      const committedProjection = projectCommittedAttack({
         input,
         weaponAttacks: buildWeaponAttacks(
           ['ml-1', 'lrm-10-1', 'ac5-1'],
@@ -868,6 +850,7 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
           t1: {
             ...baseLightSession.currentState.units.t1,
             isIlluminated: false,
+            searchlight: 'off' as const,
           },
         },
       };
@@ -1042,7 +1025,11 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
     it.each([LEGACY_VEHICLE, UnitType.VEHICLE])(
       'preserves F3 non-Mek cover denial and Gunnery Specialist weaponCategory alongside environmentalConditions for %s',
       (unitType) => {
-        const grid = makeBaseGrid([makeHex(1, 0, TerrainType.Clear, 1)]);
+        // The hill reaches the vehicle's top; a 'Mech there would have cover.
+        const grid = makeBaseGrid([
+          makeHex(1, 0, TerrainType.Clear, 1),
+          makeHex(2, 0, TerrainType.Clear, 1),
+        ]);
         const session = buildWeaponAttackSession({
           optionalRules: [],
           environmentalConditions: createEnvironmentalConditions({

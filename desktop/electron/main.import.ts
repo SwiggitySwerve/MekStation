@@ -6,7 +6,7 @@
  * written and the app restarts. The next start moves the files before anything
  * opens them (`resumeImport`), and a bare page writes the browser storage
  * before the app's own screens load. A failure at any step puts the old data
- * back.
+ * back. The other windows are closed before anything is written.
  */
 import { app, BrowserWindow, dialog } from 'electron';
 import * as fs from 'fs/promises';
@@ -20,11 +20,13 @@ import type {
 
 import { exportUserData, IExportDatabases } from '../services/local/dataExport';
 import {
+  assertRoomForPageData,
   countStored,
   IDatabaseVersions,
   MAIN_DB,
   MATCHES_DB,
   STAGED_BROWSER_DATA,
+  STAGED_FILES,
   STAGED_SETTINGS,
   stageImport,
 } from '../services/local/dataImport';
@@ -33,11 +35,18 @@ import {
   IImportJournal,
   planSwap,
   readJournal,
+  SOLO_SIGN_INS,
   STAGING_DIR,
   swapBack,
   swapIn,
   writeJournal,
 } from '../services/local/dataSwap';
+import { failureText, readFilePart } from '../services/local/pageDataFile';
+import {
+  countOwnableCampaigns,
+  ISoloCookie,
+  soloCookies,
+} from '../services/local/soloOwnership';
 import { DEFAULT_DESKTOP_SETTINGS } from '../types/BaseTypes';
 
 const BACKUPS_DIR = 'import-backups';
@@ -55,16 +64,22 @@ export interface IDataImportContext {
   readonly appVersion: string;
   /** Null while the server that owns the databases is not running. */
   readonly databases: () => Promise<IExportDatabases | null>;
-  readonly getMainWindow: () => BrowserWindow | null;
+  /** Where the app's pages come from; its cookies belong there. */
+  readonly appOrigin: string;
+  /** Closes every other window and returns what lets new ones open again. */
+  readonly holdOtherWindows: (keep: BrowserWindow) => () => void;
   readonly getSettings: () => IDesktopSettings | null;
   readonly applySettings: (
     settings: Partial<IDesktopSettings>,
   ) => Promise<void>;
+  readonly setCookies: (cookies: readonly ISoloCookie[]) => Promise<void>;
   /** Why the server cannot open databases of these versions, or null. */
   readonly versionRefusal: (
     versions: IDatabaseVersions,
   ) => Promise<string | null>;
   readonly userDataPath: string;
+  /** Free bytes on the disk that holds a folder; measured when left out. */
+  readonly freeBytes?: (folder: string) => Promise<number>;
 }
 
 /** Restarts the app, so that files can be moved while nothing has them open. */
@@ -89,7 +104,8 @@ export async function serverVersionRefusal(
 
 export class DataImport {
   private busy = false;
-  private inspected = false;
+  /** The window that was shown the checked file; only it may confirm. */
+  private inspected: BrowserWindow | null = null;
 
   constructor(
     private readonly context: IDataImportContext,
@@ -97,12 +113,11 @@ export class DataImport {
   ) {}
 
   /** Lets the player pick a file, checks it and says what both sides hold. */
-  async inspect(): Promise<IImportInspection> {
+  async inspect(window: BrowserWindow | null): Promise<IImportInspection> {
     return this.once(async () => {
-      this.inspected = false;
+      this.inspected = null;
       const { userDataPath } = this.context;
-      const window = this.context.getMainWindow();
-      await this.replaceableDatabases();
+      const { main } = await this.replaceableDatabases();
       if (!window) throw new Error(STARTING);
       const { canceled, filePaths } = await dialog.showOpenDialog(window, {
         title: 'Import Data',
@@ -113,52 +128,82 @@ export class DataImport {
       const staged = await stageImport(filePaths[0], this.staging, {
         versionRefusal: this.context.versionRefusal,
       });
-      this.inspected = true;
+      this.inspected = window;
       return {
         status: 'ready',
         fileName: path.basename(filePaths[0]),
         appVersion: staged.appVersion,
         exportedAt: staged.exportedAt,
-        browserData: staged.browserData,
+        pageDataSize: staged.browserDataSize,
         incoming: staged.counts,
         current: await countStored(userDataPath),
+        soloCampaigns: await this.ownableCampaigns(main),
       } as const;
     });
   }
 
+  /** The next bytes of the checked file's page data, or of the pending one. */
+  async readPageData(
+    at: unknown,
+    window: BrowserWindow | null,
+  ): Promise<Uint8Array> {
+    const inspected = window !== null && this.inspected === window;
+    const file =
+      (await pendingPageDataFile(this.context.userDataPath)) ??
+      (inspected ? path.join(this.staging, STAGED_BROWSER_DATA) : null);
+    if (file === null || typeof at !== 'number' || !Number.isSafeInteger(at)) {
+      throw new Error('There is no page data to read.');
+    }
+    return readFilePart(file, at);
+  }
+
   /**
-   * The player said to replace everything. `browserData` is the page's
-   * current storage, for the backup and for undoing.
+   * The player said to replace everything. The file holds the page's current
+   * storage, for the backup and for undoing.
    */
-  async apply(browserData: unknown): Promise<IImportStartResult> {
+  async apply(
+    browserDataFile: string | null,
+    window: BrowserWindow | null,
+  ): Promise<IImportStartResult> {
     return this.once(async () => {
       const { appVersion, userDataPath } = this.context;
       const settings = this.context.getSettings();
       const databases = await this.replaceableDatabases();
-      if (!this.inspected) throw new Error('Choose the file to import again.');
-      if (typeof browserData !== 'string' || !settings) {
+      if (!window || this.inspected !== window) {
+        throw new Error('Choose the file to import again.');
+      }
+      if (browserDataFile === null || !settings) {
         throw new Error('The page data could not be read.');
       }
 
-      const folder = path.join(userDataPath, BACKUPS_DIR);
-      await fs.mkdir(folder, { recursive: true, mode: 0o700 });
-      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const backup = path.join(folder, `before-import-${stamp}.zip`);
-      await exportUserData(
-        { appVersion, browserData, databases, settings, userDataPath },
-        backup,
-        { ownBackup: true },
-      );
-      await fs.writeFile(
-        path.join(this.staging, OLD_BROWSER_DATA),
-        browserData,
-      );
-      await writeJournal(userDataPath, {
-        state: 'apply',
-        items: await planSwap(userDataPath),
-        previous: `previous-data-${stamp}`,
-        backup,
-      });
+      // No other window may write once the backup is taken. The page that asked
+      // can still save as it closes; that goes to the data set aside.
+      const release = this.context.holdOtherWindows(window);
+      try {
+        const folder = path.join(userDataPath, BACKUPS_DIR);
+        await fs.mkdir(folder, { recursive: true, mode: 0o700 });
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        const backup = path.join(folder, `before-import-${stamp}.zip`);
+        await exportUserData(
+          { appVersion, browserDataFile, databases, settings, userDataPath },
+          backup,
+          { ownBackup: true },
+        );
+        await fs.rename(
+          browserDataFile,
+          path.join(this.staging, OLD_BROWSER_DATA),
+        );
+        await assertRoomForPageData(this.staging, this.context.freeBytes);
+        await writeJournal(userDataPath, {
+          state: 'apply',
+          items: await planSwap(userDataPath),
+          previous: `previous-data-${stamp}`,
+          backup,
+        });
+      } catch (error) {
+        release();
+        throw error;
+      }
       this.restart();
       return { status: 'restarting' } as const;
     });
@@ -167,13 +212,14 @@ export class DataImport {
   /** Drops a checked file that the player decided not to import. */
   async cancel(): Promise<void> {
     if (this.busy || (await readJournal(this.context.userDataPath))) return;
-    this.inspected = false;
+    this.inspected = null;
     await fs.rm(this.staging, { recursive: true, force: true });
   }
 
-  /** The browser storage the restore page has to write, or null. */
-  async pendingPageData(): Promise<string | null> {
-    return pendingPageData(this.context.userDataPath);
+  /** How much browser storage the restore page has to write, or null. */
+  async pendingPageData(): Promise<number | null> {
+    const file = await pendingPageDataFile(this.context.userDataPath);
+    return file === null ? null : (await fs.stat(file)).size;
   }
 
   /** The restore page is done; `error` says why it could not write. */
@@ -182,8 +228,9 @@ export class DataImport {
     const journal = await readJournal(userDataPath);
     const failure = typeof error === 'string' ? error : null;
     if (journal?.state === 'page-data') {
-      if (failure !== null) {
-        await undoImport(userDataPath, failure);
+      const problem = failure ?? (await this.signInToSoloCampaigns());
+      if (problem !== null) {
+        await undoImport(userDataPath, problem);
         this.restart();
         return;
       }
@@ -210,6 +257,39 @@ export class DataImport {
 
   private get staging(): string {
     return path.join(this.context.userDataPath, STAGING_DIR);
+  }
+
+  /** Solo campaigns in the checked file that this computer will own. */
+  private async ownableCampaigns(current: string): Promise<number> {
+    const staged = path.join(this.staging, STAGED_FILES, MAIN_DB);
+    const exists = (file: string) =>
+      fs.access(file).then(
+        () => true,
+        () => false,
+      );
+    if (!(await exists(staged))) return 0;
+    return countOwnableCampaigns(
+      staged,
+      (await exists(current)) ? current : null,
+    );
+  }
+
+  /**
+   * Hands this app the sign-ins of the solo campaigns the import took, or
+   * says why it could not. They stay in the staging folder until it is
+   * cleared, so a crash before that repeats this step.
+   */
+  private async signInToSoloCampaigns(): Promise<string | null> {
+    try {
+      const cookies = await soloCookies(
+        path.join(this.staging, SOLO_SIGN_INS),
+        this.context.appOrigin,
+      );
+      if (cookies.length > 0) await this.context.setCookies(cookies);
+      return null;
+    } catch (error) {
+      return `This computer could not sign in to the solo campaigns: ${String(error)}`;
+    }
   }
 
   private async applyStagedSettings(): Promise<void> {
@@ -250,10 +330,8 @@ export class DataImport {
 
   private async once<T>(
     step: () => Promise<T>,
-  ): Promise<T | { status: 'failed'; error: string }> {
-    if (this.busy) {
-      return { status: 'failed', error: 'An import is already running.' };
-    }
+  ): Promise<T | { status: 'busy' } | { status: 'failed'; error: string }> {
+    if (this.busy) return { status: 'busy' };
     this.busy = true;
     try {
       return await step();
@@ -261,7 +339,7 @@ export class DataImport {
       console.error('Data import failed:', error);
       return {
         status: 'failed',
-        error: error instanceof Error ? error.message : String(error),
+        error: failureText(error),
       };
     } finally {
       this.busy = false;
@@ -319,7 +397,8 @@ export async function undoImport(
   return true;
 }
 
-export async function pendingPageData(
+/** The browser storage the restore page still has to write, or null. */
+export async function pendingPageDataFile(
   userDataPath: string,
 ): Promise<string | null> {
   const state = (await readJournal(userDataPath))?.state;
@@ -329,9 +408,7 @@ export async function pendingPageData(
       : state === 'old-page-data'
         ? OLD_BROWSER_DATA
         : null;
-  return file
-    ? fs.readFile(path.join(userDataPath, STAGING_DIR, file), 'utf8')
-    : null;
+  return file ? path.join(userDataPath, STAGING_DIR, file) : null;
 }
 
 function reportFailedImport({ error, backup }: IImportJournal): void {

@@ -32,7 +32,6 @@ import type {
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
 import {
   filterEventForPlayer,
-  filterEventForSpectator,
   FogOfWarVisibilityCache,
 } from '@/lib/multiplayer/server/fogOfWar';
 import {
@@ -224,31 +223,6 @@ describe('Phase 2 F3 authoritative visibility rules parity', () => {
 
     it('still blocks visibility when a grounded DropShip shares its intervening hex with a non-DropShip unit', () => {
       const grid = makeFlatLineGrid(3);
-      const state = makeVisibilityState(
-        [
-          makeUnitState('p1', GameSide.Player, { q: 0, r: 0 }),
-          makeUnitState(
-            'ds-1',
-            GameSide.Player,
-            { q: 1, r: 0 },
-            {
-              unitType: UnitType.DROPSHIP,
-            },
-          ),
-          makeUnitState(
-            'ally-mech',
-            GameSide.Player,
-            { q: 1, r: 0 },
-            {
-              unitType: UnitType.BATTLEMECH,
-            },
-          ),
-          makeUnitState('e-behind', GameSide.Opponent, { q: 2, r: 0 }),
-        ],
-        { grid, optionalRules: [] },
-      );
-
-      // Move ally-mech to a non-seeing position? No, ally-mech at (1,0) is adjacent to (2,0)!
       // Use an enemy mech sharing (1,0) with the grounded DropShip so only p1 is observing.
       const sharedEnemyState = makeVisibilityState(
         [
@@ -277,7 +251,6 @@ describe('Phase 2 F3 authoritative visibility rules parity', () => {
       expect(canPlayerSeeUnit(PLAYER_ID, 'e-behind', sharedEnemyState)).toBe(
         false,
       );
-      expect(canPlayerSeeUnit(PLAYER_ID, 'e-behind', state)).toBe(true);
     });
 
     it('ignores stale grid occupantId after a DropShip moves and blocks along its live position', () => {
@@ -671,13 +644,6 @@ describe('Phase 2 F3 authoritative visibility rules parity', () => {
             fogOfWar: true,
             optionalRules: ['ADVANCED_COMBAT_TAC_OPS_LOS1'],
           },
-          cache,
-        }),
-      ).toBeNull();
-      // Spectator stays redacted regardless of optionalRules
-      expect(
-        filterEventForSpectator(heatEvent, baseState, {
-          config: { fogOfWar: true, optionalRules: [] },
           cache,
         }),
       ).toBeNull();

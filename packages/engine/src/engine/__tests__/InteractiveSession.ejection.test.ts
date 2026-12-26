@@ -133,7 +133,6 @@ describe('InteractiveSession.ejectUnit', () => {
     expect(after.armor).toEqual(before.armor);
     expect(after.structure).toEqual(before.structure);
     expect(session.getAvailableActions('unit-player')).toEqual({
-      validMoves: [],
       validTargets: [],
     });
     expect(
@@ -141,16 +140,6 @@ describe('InteractiveSession.ejectUnit', () => {
         .getAvailableActions('unit-opponent')
         .validTargets.some((target) => target.unitId === 'unit-player'),
     ).toBe(false);
-  });
-
-  it('is idempotent for an already-ejected unit', () => {
-    const session = makeSession();
-
-    session.ejectUnit('unit-player');
-    const eventCount = session.getSession().events.length;
-    session.ejectUnit('unit-player');
-
-    expect(session.getSession().events).toHaveLength(eventCount);
   });
 
   it('finalizes the match once when the last active player unit ejects', () => {

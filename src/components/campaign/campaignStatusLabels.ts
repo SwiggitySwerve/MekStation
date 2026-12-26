@@ -8,29 +8,27 @@ import type {
   RepairTicketKind,
   RepairTicketStatus,
 } from '@/types/campaign/RepairTicket';
-import type { CombatLocation } from '@/types/gameplay/CombatLocationTypes';
 
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { getLocationDisplayName } from '@/utils/gameplay/hitLocation';
+
+export {
+  REPAIR_KIND_LABEL,
+  repairKindDisplayLabel,
+  repairWorkLabel,
+  unitLocationDisplayLabel,
+} from '@/lib/campaign/repair/repairLabels';
 
 export const PILOT_STATUS_LABEL: Readonly<Record<CampaignPilotStatus, string>> =
   {
     [CampaignPilotStatus.Active]: 'Active',
     [CampaignPilotStatus.Wounded]: 'Wounded',
     [CampaignPilotStatus.Critical]: 'Critical',
+    [CampaignPilotStatus.OnLeave]: 'On Leave',
     [CampaignPilotStatus.MIA]: 'MIA',
     [CampaignPilotStatus.KIA]: 'KIA',
     [CampaignPilotStatus.Retired]: 'Retired',
     [CampaignPilotStatus.Deserted]: 'Deserted',
   };
-
-export const REPAIR_KIND_LABEL: Readonly<Record<RepairTicketKind, string>> = {
-  armor: 'Armor',
-  structure: 'Structure',
-  component: 'Component',
-  ammo: 'Ammunition',
-  'heat-recovery': 'Heat Recovery',
-};
 
 /**
  * Compact kind badges in the post-battle repair preview. Deliberately
@@ -57,11 +55,6 @@ export function pilotStatusDisplayLabel(status: CampaignPilotStatus): string {
   return PILOT_STATUS_LABEL[status] ?? status;
 }
 
-/** Unknown saved values fall back to the raw value. */
-export function repairKindDisplayLabel(kind: RepairTicketKind): string {
-  return REPAIR_KIND_LABEL[kind] ?? kind;
-}
-
 /** Unknown kinds keep the preview's capitalised raw value. */
 export function repairKindShortLabel(kind: RepairTicketKind): string {
   return (
@@ -73,24 +66,4 @@ export function repairKindShortLabel(kind: RepairTicketKind): string {
 /** Unknown saved values fall back to the raw value. */
 export function repairStatusDisplayLabel(status: RepairTicketStatus): string {
   return REPAIR_STATUS_LABEL[status] ?? status;
-}
-
-/** An aircraft's armored arcs and its one structure, as they are saved. */
-const AIRCRAFT_LOCATION_LABEL: Readonly<Record<string, string>> = {
-  nose: 'Nose',
-  leftWing: 'Left Wing',
-  rightWing: 'Right Wing',
-  leftSide: 'Left Side',
-  rightSide: 'Right Side',
-  aft: 'Aft',
-  si: 'Structural Integrity',
-};
-
-/** Saved keys are combat locations; vehicles save the name itself. */
-export function unitLocationDisplayLabel(location: string): string {
-  return (
-    getLocationDisplayName(location as CombatLocation) ??
-    AIRCRAFT_LOCATION_LABEL[location] ??
-    location
-  );
 }

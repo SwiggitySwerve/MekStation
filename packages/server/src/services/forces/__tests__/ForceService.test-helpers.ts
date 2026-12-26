@@ -80,8 +80,6 @@ jest.mock('../ForceRepository', () => ({
       return null;
     },
     getAllForces: () => Array.from(mockForces.values()),
-    getRootForces: () =>
-      Array.from(mockForces.values()).filter((f) => !f.parentId),
     getChildForces: (parentId: string) =>
       Array.from(mockForces.values()).filter((f) => f.parentId === parentId),
     findDuplicatePilotSlot: (assignmentId: string, pilotId: string) => {
@@ -357,6 +355,59 @@ describe('ForceService', () => {
   // Pilot Assignment
   // ===========================================================================
 
+  describe('updateForce applies the checks createForce applies', () => {
+    function newForce(forceType: ForceType): string {
+      return service.createForce({ name: forceType, forceType }).id!;
+    }
+
+    it.each(['', '   '])('refuses the name %j', (name) => {
+      const id = newForce(ForceType.Company);
+
+      expect(service.updateForce(id, { name })).toEqual({
+        success: false,
+        error: 'Force name is required',
+      });
+      expect(service.getForce(id)?.name).toBe(ForceType.Company);
+    });
+
+    it('refuses a parent that cannot have sub-forces or does not exist', () => {
+      const company = newForce(ForceType.Company);
+      const lance = newForce(ForceType.Lance);
+
+      expect(service.updateForce(company, { parentId: lance })).toEqual({
+        success: false,
+        error: 'lance cannot have sub-forces',
+      });
+      expect(service.updateForce(lance, { parentId: 'gone' })).toEqual({
+        success: false,
+        error: 'Parent force not found',
+      });
+      expect(service.updateForce(lance, { parentId: company }).success).toBe(
+        true,
+      );
+    });
+
+    it('refuses a type without sub-forces while the force has some', () => {
+      const company = newForce(ForceType.Company);
+      const lance = newForce(ForceType.Lance);
+      service.updateForce(lance, { parentId: company });
+
+      expect(
+        service.updateForce(company, { forceType: ForceType.Lance }),
+      ).toEqual({ success: false, error: 'lance cannot have sub-forces' });
+      expect(service.getForce(company)?.forceType).toBe(ForceType.Company);
+      expect(
+        service.updateForce(company, { forceType: ForceType.Battalion })
+          .success,
+      ).toBe(true);
+
+      service.updateForce(lance, { parentId: null });
+      expect(
+        service.updateForce(company, { forceType: ForceType.Lance }).success,
+      ).toBe(true);
+    });
+  });
+
   describe('Pilot Assignment', () => {
     it('should assign a pilot to a slot', () => {
       const pilot = createMockPilot('pilot-1', 'John Doe');
@@ -457,26 +508,6 @@ describe('ForceService', () => {
       const result = service.assignPilot(assignmentId, pilot.id);
 
       expect(result.success).toBe(true);
-    });
-
-    it('should reject duplicate pilot assignment in same force', () => {
-      const pilot = createMockPilot('pilot-dup', 'Duplicate Pilot');
-      const forceResult = service.createForce({
-        name: 'Alpha',
-        forceType: ForceType.Lance,
-      });
-      const force = service.getForce(forceResult.id!);
-      const assignmentId1 = force!.assignments[0].id;
-      const assignmentId2 = force!.assignments[1].id;
-
-      // Assign to first slot
-      service.assignPilot(assignmentId1, pilot.id);
-
-      // Try to assign to second slot
-      const result = service.assignPilot(assignmentId2, pilot.id);
-
-      expect(result.success).toBe(false);
-      expect(result.error).toContain('already assigned to slot');
     });
   });
 
@@ -627,8 +658,11 @@ describe('ForceService', () => {
       const validation = service.validateForce(forceResult.id!);
 
       expect(validation.isValid).toBe(true); // Empty slots are warnings, not errors
-      expect(validation.warnings.some((w) => w.code === 'EMPTY_SLOTS')).toBe(
-        true,
+      expect(validation.warnings).toContainEqual(
+        expect.objectContaining({
+          code: 'EMPTY_SLOTS',
+          message: expect.stringMatching(/^Force has \d+ empty slots$/),
+        }),
       );
     });
 

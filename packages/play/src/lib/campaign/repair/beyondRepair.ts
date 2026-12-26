@@ -7,9 +7,7 @@ import type {
   IUnitMaxState,
 } from '@/types/campaign/UnitCombatState';
 
-import { frameLost, isBeyondRepair } from '@/lib/finances/beyondRepair';
-
-export { isBeyondRepair };
+import { frameLost } from '@/lib/finances/beyondRepair';
 
 /** A lost location, a destroyed part or missing structure. Armor is not. */
 function isBroken(state: IUnitCombatState, maxState?: IUnitMaxState): boolean {

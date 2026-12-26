@@ -181,5 +181,8 @@
   },
   "mulId": 9575,
   "role": "Sniper",
-  "source": "RG33"
+  "source": "RG33",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
+  "clanName": "Hel"
 }

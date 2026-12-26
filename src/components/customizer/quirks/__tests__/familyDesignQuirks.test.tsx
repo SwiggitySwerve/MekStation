@@ -205,12 +205,11 @@ describe.each(FAMILIES)('$family design quirks', ({ open, file, quirks }) => {
     expect(emptied.quirks).toBeUndefined();
     expect(emptied.weaponQuirks).toEqual(source().weaponQuirks);
     expect(open(emptied).store.getState().quirks).toBeUndefined();
-    expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
+    // Only the weapon quirks are left to remove.
+    for (const button of screen.getAllByRole('button', { name: /^Remove / }))
+      expect(button).toHaveAccessibleName(/ from /);
     expect(screen.getByRole('list', { name: 'Weapon quirks' })).toBeVisible();
-    expect(screen.getByText(/on this design count in battle/)).toBeVisible();
-    expect(
-      screen.queryByRole('combobox', { name: /Weapon/ }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Weapon' })).toBeVisible();
   });
 
   it('shows the quirks without controls when the editor is read-only', () => {
@@ -247,11 +246,16 @@ describe.each(FAMILIES)('$family design quirks', ({ open, file, quirks }) => {
     design.register();
     const copy = design.duplicate().getState();
     expect(copy.quirks).toEqual([...quirks, 'rugged_1']);
-    expect(copy.weaponQuirks).toEqual(source().weaponQuirks);
+    // Each placed weapon quirk is on its mount; a save keys it as the file did.
+    expect(design.save(copy as never).weaponQuirks).toEqual(
+      source().weaponQuirks,
+    );
 
     const draft = design.reopenDraft().getState();
     expect(draft.quirks).toEqual([...quirks, 'rugged_1']);
-    expect(draft.weaponQuirks).toEqual(source().weaponQuirks);
+    expect(design.save(draft as never).weaponQuirks).toEqual(
+      source().weaponQuirks,
+    );
 
     act(() => design.store.getState().removeQuirk(quirks.length));
     expect(getEditorLibraryFingerprint(design.editor())).toBe(
@@ -307,7 +311,10 @@ describe('the quirks offered', () => {
         'battle_computer',
         'difficult_maintain',
         'easy_maintain',
+        'obsolete',
         'poor_performance',
+        'poor_work',
+        'prototype',
         'sensor_ghosts',
       ].sort(),
     );
@@ -321,6 +328,7 @@ describe('the quirks offered', () => {
     'difficult_maintain',
     'easy_maintain',
     'no_eject',
+    'obsolete',
     'poor_performance',
     'rugged_1',
     'rugged_2',

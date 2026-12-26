@@ -14,6 +14,7 @@ import {
   GlobalLoadoutTray,
   LoadoutEquipmentItem,
 } from '@/components/customizer/equipment/GlobalLoadoutTray';
+import { GlobalLoadoutTrayContextMenu } from '@/components/customizer/equipment/GlobalLoadoutTrayContextMenu';
 import { MechLocation } from '@/types/construction';
 import { EquipmentCategory } from '@/types/equipment';
 
@@ -129,18 +130,6 @@ describe('GlobalLoadoutTray', () => {
     expect(screen.getByText('1 item')).toBeInTheDocument();
   });
 
-  it('should have clickable section headers', async () => {
-    const user = userEvent.setup();
-    render(<GlobalLoadoutTray {...defaultProps} />);
-
-    // Click on the "Unallocated" section header button
-    const sectionButton = screen.getByRole('button', { name: /^Unassigned/i });
-    await user.click(sectionButton);
-
-    // Verify the section header was found and clicked (no error = success)
-    expect(sectionButton).toBeInTheDocument();
-  });
-
   it('should call onSelectEquipment when equipment is clicked', async () => {
     const user = userEvent.setup();
     render(<GlobalLoadoutTray {...defaultProps} />);
@@ -208,18 +197,6 @@ describe('GlobalLoadoutTray', () => {
 
     expect(screen.getByText('Allocated Laser')).toBeInTheDocument();
     expect(screen.getByText(/RT/i)).toBeInTheDocument();
-  });
-
-  it('should display unallocated equipment in unallocated section', () => {
-    const unallocated = createEquipment({
-      instanceId: 'unallocated-1',
-      name: 'Unallocated Laser',
-      isAllocated: false,
-    });
-
-    render(<GlobalLoadoutTray {...defaultProps} equipment={[unallocated]} />);
-
-    expect(screen.getByText('Unallocated Laser')).toBeInTheDocument();
   });
 
   it('should highlight selected equipment', () => {
@@ -688,5 +665,34 @@ describe('GlobalLoadoutTray', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(defaultProps.onRemoveAllEquipment).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('GlobalLoadoutTray context menu header', () => {
+  it.each([
+    [1, '(1 slot)'],
+    [3, '(3 slots)'],
+  ])('writes the slot count of %i as one word', (criticalSlots, text) => {
+    const { container } = render(
+      <GlobalLoadoutTrayContextMenu
+        x={0}
+        y={0}
+        item={{
+          instanceId: 'a',
+          equipmentId: 'ac-10',
+          name: 'Autocannon',
+          category: EquipmentCategory.BALLISTIC_WEAPON,
+          weight: 8,
+          criticalSlots,
+          isAllocated: false,
+          isRemovable: true,
+        }}
+        availableLocations={[]}
+        onQuickAssign={jest.fn()}
+        onUnassign={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+    expect(container).toHaveTextContent(`Autocannon ${text}`);
   });
 });

@@ -7,11 +7,12 @@ import {
   formatAuditEventType,
   formatAuditTimestamp,
 } from '@/components/audit/auditEventFormatters';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { ActionMenu } from '@/components/ui/ActionMenu';
+import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
+import { LogSign } from '@/components/ui/Log';
 import { KindSign, LOG_KINDS, type LogKind } from '@/components/ui/LogKind';
 import { GameSide, ReplaySource } from '@/types/gameplay';
-import { plural } from '@/utils/formatting/plural';
 
 export type SourceFilter = 'all' | ReplaySource;
 
@@ -23,9 +24,17 @@ export interface IReplayLibraryListResponse {
 const SOURCE_LABELS: Readonly<Record<ReplaySource, string>> = {
   [ReplaySource.Swarm]: 'Swarm',
   [ReplaySource.Quick]: 'Quick',
-  [ReplaySource.PvP]: 'PvP',
+  [ReplaySource.PvP]: 'Multiplayer',
   [ReplaySource.Campaign]: 'Campaign',
   [ReplaySource.Encounter]: 'Encounter',
+};
+
+/** A row shows its mode as an icon; a swarm run has none and keeps its word. */
+const SOURCE_ICONS: Partial<Record<ReplaySource, AppIconName>> = {
+  [ReplaySource.Quick]: 'quick',
+  [ReplaySource.PvP]: 'players',
+  [ReplaySource.Campaign]: 'campaign',
+  [ReplaySource.Encounter]: 'encounter',
 };
 
 /**
@@ -55,6 +64,7 @@ export function sourceTabs(
       ReplaySource.Quick,
       ReplaySource.Campaign,
       ReplaySource.Encounter,
+      ReplaySource.PvP,
     ].map((source) =>
       tab(
         source,
@@ -73,7 +83,10 @@ export function replayTitle(entry: IReplayManifestEntry): string {
     case ReplaySource.Swarm:
       return entry.configName || 'Swarm Run';
     case ReplaySource.PvP:
-      return entry.opponentName ? `Against ${entry.opponentName}` : 'PvP Match';
+      if (!entry.opponentName) return 'Multiplayer Match';
+      return entry.playerName
+        ? `${entry.playerName} vs ${entry.opponentName}`
+        : `Against ${entry.opponentName}`;
     case ReplaySource.Campaign:
       return 'Campaign Battle';
     case ReplaySource.Quick:
@@ -81,12 +94,32 @@ export function replayTitle(entry: IReplayManifestEntry): string {
   }
 }
 
-/** The result as the player saw it; a swarm run has no player. */
-function resultOf({ replaySource, winner }: IReplayManifestEntry): {
+/** The winning side of a match between players, by its players' names. */
+function matchWinner(
+  entry: Extract<IReplayManifestEntry, { replaySource: ReplaySource.PvP }>,
+): string {
+  if (entry.winnerName) return entry.winnerName;
+  const won = entry.winner === GameSide.Player;
+  return (
+    (won ? entry.playerName : entry.opponentName) ||
+    `${won ? 'Player' : 'Opponent'} side`
+  );
+}
+
+/**
+ * The result as the player saw it. A swarm run has no player, so it names the
+ * winning side. A match between players may be watched from either side; its
+ * winner is named in the details line.
+ */
+function resultOf(entry: IReplayManifestEntry): {
   readonly kind: LogKind;
   readonly word?: string;
 } {
-  if (!winner) return { kind: 'draw', word: 'No winner' };
+  const { replaySource, winner } = entry;
+  const named =
+    entry.replaySource === ReplaySource.PvP && entry.winnerName !== undefined;
+  if (!winner && !named) return { kind: 'draw', word: 'No Winner' };
+  if (entry.replaySource === ReplaySource.PvP) return { kind: 'battle' };
   const won = winner === GameSide.Player;
   return {
     kind: won ? 'victory' : 'defeat',
@@ -143,28 +176,35 @@ function ReplayDetails({
     case ReplaySource.Campaign:
       return (
         <span data-testid="replay-meta-campaign">
-          Difficulty{' '}
+          <KindSign kind="difficulty" />{' '}
           <span data-testid="replay-difficulty">
             {formatAuditEventType(entry.difficulty)}
           </span>
         </span>
       );
     case ReplaySource.PvP:
-      return null;
+      return entry.winner || entry.winnerName !== undefined ? (
+        <span data-testid="replay-meta-pvp">
+          {matchWinner(entry)} <KindSign kind="victory" word="wins" />
+        </span>
+      ) : null;
   }
 }
 
-/** One battle: how it ended, its name, who fought, when, and Watch. */
+/** One battle: how it ended, its name, who fought, when, Watch and Delete. */
 export function ReplayRow({
   entry,
   onWatch,
+  onDelete,
 }: {
   readonly entry: IReplayManifestEntry;
   readonly onWatch: (entry: IReplayManifestEntry) => void;
+  readonly onDelete: (entry: IReplayManifestEntry) => void;
 }): React.ReactElement {
   const { kind, word = LOG_KINDS[kind].word } = resultOf(entry);
   const title = replayTitle(entry);
   const source = SOURCE_LABELS[libraryTab(entry)];
+  const sourceIcon = SOURCE_ICONS[libraryTab(entry)];
   return (
     <li
       className="border-border-theme-subtle flex items-center gap-3 border-b py-2"
@@ -186,7 +226,11 @@ export function ReplayRow({
               className="text-text-theme-secondary text-xs"
               data-testid="replay-source"
             >
-              {source}
+              {sourceIcon ? (
+                <LogSign icon={sourceIcon} word={source} title={source} />
+              ) : (
+                source
+              )}
             </span>
           )}
         </div>
@@ -198,11 +242,22 @@ export function ReplayRow({
             {formatAuditTimestamp(entry.createdAt)}
           </span>{' '}
           ·{' '}
-          <span data-testid="replay-turns">{plural(entry.turns, 'turn')}</span>{' '}
-          · BV{' '}
-          <span data-testid="replay-bv-total">
-            {entry.bvTotal?.toLocaleString('en-US') ?? 'not recorded'}
+          <span data-testid="replay-turns">
+            {entry.turns}{' '}
+            <KindSign
+              kind="turns"
+              word={entry.turns === 1 ? 'turn' : 'turns'}
+            />
           </span>
+          {entry.bvTotal !== null && (
+            <>
+              {' '}
+              · BV{' '}
+              <span data-testid="replay-bv-total">
+                {entry.bvTotal.toLocaleString('en-US')}
+              </span>
+            </>
+          )}
         </p>
       </div>
       <Button
@@ -213,6 +268,12 @@ export function ReplayRow({
       >
         Watch
       </Button>
+      <ActionMenu
+        label={`More Actions for ${title}`}
+        items={[
+          { label: 'Delete', danger: true, onSelect: () => onDelete(entry) },
+        ]}
+      />
     </li>
   );
 }

@@ -289,21 +289,6 @@ export function SaveUnitDialog({
     setIsConfirmingLoss(false);
   };
 
-  // Handle save as new (different name to avoid conflict)
-  const handleSaveAsNew = () => {
-    if (!validationResult?.suggestedName) return;
-
-    // Parse suggested name back into chassis/variant
-    // Suggested name format is "Chassis Variant"
-    const suggested = validationResult.suggestedName;
-    const spaceIndex = suggested.indexOf(' ');
-    if (spaceIndex > 0) {
-      const suggestedVariant = suggested.substring(spaceIndex + 1);
-      setVariant(suggestedVariant);
-      validateName(chassis, suggestedVariant);
-    }
-  };
-
   // Auto-suggest unique name
   const handleAutoSuggest = async () => {
     try {
@@ -396,10 +381,8 @@ export function SaveUnitDialog({
             canSave={canClickSave}
             isSaving={isSaving}
             handleSave={handleSave}
-            handleSaveAsNew={handleSaveAsNew}
             onCancel={onCancel}
             status={status}
-            validationResult={validationResult}
           />
         )
       }

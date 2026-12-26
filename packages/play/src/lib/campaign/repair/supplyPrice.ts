@@ -5,32 +5,47 @@
  *
  * A component costs its equipment catalog price, and a round its share of its
  * bin's price. Armor, structure and frame parts are priced from the unit they
- * are for (`systemPartCost.ts`). What neither prices, and any such part ordered
- * for no unit, takes a flat stand-in rate, which `isStandInPrice` tells.
+ * are for (`systemPartCost.ts`), and a replacement trooper as a recruit, who
+ * for a squad comes on top of his suit. What neither catalog nor unit prices,
+ * and any such part ordered for no unit, takes a flat stand-in rate, which `isStandInPrice` tells.
  * Prices come from the catalog files built into the app, so the browser and the
  * server agree. Labor is free and parts already in stores cost nothing.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
-import type { RepairTicketKind } from '@/types/campaign/RepairTicket';
+import type {
+  IRepairTicket,
+  RepairTicketKind,
+} from '@/types/campaign/RepairTicket';
 import type { IUnitNewPrice } from '@/types/campaign/UnitCombatState';
 
 import { partPriceMultiplier } from '@/lib/finances/equipmentPrice';
+import {
+  getBaseSalaryForRole,
+  RECRUIT_SALARY_MONTHS,
+} from '@/lib/finances/salaryRoles';
 import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
+import { ratedActuatorPrice } from '@/lib/unit-cost/ratedActuator';
 import { ratedEnginePrice } from '@/lib/unit-cost/ratedEngine';
+import {
+  isSuit,
+  isSuitArmor,
+  REPLACEMENT_TROOPER,
+} from '@/lib/unit-cost/smallUnitParts';
+import { isArmorPoints, spareSystemPrice } from '@/lib/unit-cost/spareSystem';
 import {
   systemPartCost,
   type IPartDesign,
 } from '@/lib/unit-cost/systemPartCost';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import {
   AMMUNITION_CATALOG_FILES,
   ELECTRONICS_CATALOG_FILES,
   MISCELLANEOUS_CATALOG_FILES,
   WEAPON_CATALOG_FILES,
-} from '@/utils/construction/equipmentBV/catalogData';
+} from '@/utils/construction/equipmentBVCatalogData';
 
-import { BIN_PART } from '../compatibleAmmunition';
-import { partIdFor } from '../partIdentity';
+import { BIN_PART, partIdFor } from '../partIdentity';
 import { isActiveRepairTicket } from './repairTicketLifecycle';
 
 /** Stand-in C-bills per point, round or component where nothing prices it. */
@@ -49,16 +64,51 @@ const CATALOG_ITEMS = [
   ...WEAPON_CATALOG_FILES,
 ].flatMap((file) => (file.items ?? []) as unknown as IBin[]);
 
+/** The catalog's "per ton" fields are those of one bin, whatever it weighs. */
 interface IBin {
   readonly id: string;
+  readonly weight?: number;
   readonly shotsPerTon?: number;
 }
 
-const SHOTS_PER_BIN = new Map(
-  CATALOG_ITEMS.flatMap(({ id, shotsPerTon }) =>
-    shotsPerTon ? [[id, shotsPerTon] as const] : [],
+const BINS = new Map(
+  CATALOG_ITEMS.flatMap((bin) =>
+    bin.shotsPerTon ? [[bin.id, bin] as const] : [],
   ),
 );
+
+/** C-bills for one bin of this ammunition and the rounds in it. */
+function binOf(ammoId: string) {
+  const price = catalogPrice(ammoId, 'ammunition');
+  const { shotsPerTon: rounds, weight = 1 } = BINS.get(ammoId) ?? {};
+  return price && rounds ? { price, rounds, weight } : undefined;
+}
+
+export interface IAmmunitionLoad {
+  readonly price: number;
+  readonly rounds: number;
+  readonly roundsPerBin: number;
+}
+
+/**
+ * What `tons` of this ammunition cost and hold, before the campaign's price
+ * settings. MegaMek 48fcb2f64 prices a bin, also one of half a ton
+ * (AmmoType.java:6649-6671), and MekHQ e7adc2c6f its rounds as their share
+ * (AmmoStorage.java:148-175).
+ */
+export function ammunitionLoad(
+  ammoId: string,
+  tons: number,
+): IAmmunitionLoad | undefined {
+  const bin = binOf(ammoId);
+  if (!bin) return undefined;
+  const bins = tons / bin.weight;
+  return {
+    price: bin.price * bins,
+    rounds: Math.round(bin.rounds * bins),
+    roundsPerBin: bin.rounds,
+  };
+}
 
 export type SupplyKind = keyof typeof SUPPLY_RATES;
 
@@ -68,8 +118,18 @@ export type SupplyKind = keyof typeof SUPPLY_RATES;
  */
 export function supplyKindOf(part: string): SupplyKind {
   const partId = partIdFor(part);
-  if (partId === partIdFor('standard-armor-pt')) return 'armor';
-  if (partId.startsWith('internal-structure-')) return 'structure';
+  if (
+    partId === partIdFor('standard-armor-pt') ||
+    isArmorPoints(partId) ||
+    isSuitArmor(partId)
+  )
+    return 'armor';
+  if (
+    partId.startsWith('internal-structure-') ||
+    partId === REPLACEMENT_TROOPER ||
+    isSuit(partId)
+  )
+    return 'structure';
   return /(?:^|-)ammo(?:-|$)/.test(partId) ? 'ammo' : 'component';
 }
 
@@ -81,15 +141,18 @@ function knownPrice(
 ): number | undefined {
   const partId = partIdFor(part);
   if (kind === 'ammo') {
-    const bin = BIN_PART.exec(partId)?.[1] ?? '';
-    const price = catalogPrice(bin, 'ammunition');
-    const shots = SHOTS_PER_BIN.get(bin);
-    return price && shots ? price / shots : undefined;
+    const bin = binOf(BIN_PART.exec(partId)?.[1] ?? '');
+    return bin && bin.price / bin.rounds;
   }
-  // A rated engine is priced by its own name, with or without a unit.
+  if (isArmorPoints(partId)) return spareSystemPrice(partId);
+  // An engine, gyro, cockpit, frame or actuator of known weight is priced by
+  // its own name.
   const listed =
     kind === 'component'
-      ? (catalogPrice(partId, 'equipment') ?? ratedEnginePrice(partId))
+      ? (catalogPrice(partId, 'equipment') ??
+        ratedEnginePrice(partId) ??
+        ratedActuatorPrice(partId) ??
+        spareSystemPrice(partId))
       : undefined;
   return listed || (design && systemPartCost(partId, design));
 }
@@ -112,16 +175,28 @@ export function isStandInPrice(part: string, design?: IPartDesign): boolean {
 }
 
 /**
- * Whole C-bills for `quantity` of one part. `design` is the unit the part is
- * for; an order for stores has none, so only the part's own technology raises
- * the price and a part priced by the unit takes its stand-in.
+ * What unnamed recruits of one trade cost: two months of its salary each, as
+ * MekHQ e7adc2c6f prices a recruit (RecruitmentCosts.java:42), and nothing
+ * where the campaign does not pay for hiring. Like a recruit's price it reads
+ * the salary table even where the campaign pays everyone alike.
  */
-export function supplyPrice(
+function recruitsPrice(
+  options: ICampaignOptions,
+  role: CampaignPersonnelRole,
+  quantity: number,
+): number {
+  if (options.payForRecruitment === false) return 0;
+  const salary = getBaseSalaryForRole(role, options);
+  return Math.round(quantity * RECRUIT_SALARY_MONTHS * salary);
+}
+
+/** `supplyPrice` of a part itself, without anyone who comes with it. */
+function goodsPrice(
   options: ICampaignOptions,
   kind: SupplyKind,
   partId: string,
   quantity: number,
-  design: IPartDesign = {},
+  design: IPartDesign,
   listed?: number,
 ): number {
   const pays =
@@ -137,8 +212,34 @@ export function supplyPrice(
 }
 
 /**
- * What the campaign pays for `quantity` of a part ordered for stores. Without
- * the `design` of a unit, a part priced by the unit takes its stand-in.
+ * Whole C-bills for `quantity` of one part. `design` is the unit the part is
+ * for; an order for stores has none, so only the part's own technology raises
+ * the price and a part priced by the unit takes its stand-in. A battle suit
+ * also pays for the recruit who wears it, as MekHQ hires one for each dead
+ * trooper (Unit.java:6546-6554).
+ */
+export function supplyPrice(
+  options: ICampaignOptions,
+  kind: SupplyKind,
+  partId: string,
+  quantity: number,
+  design: IPartDesign = {},
+  listed?: number,
+): number {
+  const id = partIdFor(partId);
+  if (id === REPLACEMENT_TROOPER)
+    return recruitsPrice(options, CampaignPersonnelRole.SOLDIER, quantity);
+  const goods = goodsPrice(options, kind, partId, quantity, design, listed);
+  return isSuit(id)
+    ? goods +
+        recruitsPrice(options, CampaignPersonnelRole.BATTLE_ARMOUR, quantity)
+    : goods;
+}
+
+/**
+ * What `quantity` of a part in stores is worth as an order, which a sale pays
+ * from. A suit is sold without the recruit who came with it. Without the
+ * `design` of a unit, a part priced by the unit takes its stand-in.
  */
 export function orderedPartPrice(
   options: ICampaignOptions,
@@ -148,7 +249,9 @@ export function orderedPartPrice(
 ): number {
   const partId = partIdFor(part);
   const kind = supplyKindOf(partId);
-  return supplyPrice(options, kind, partId, quantity, design);
+  return isSuit(partId)
+    ? goodsPrice(options, kind, partId, quantity, design ?? {})
+    : supplyPrice(options, kind, partId, quantity, design);
 }
 
 type Orderer = Pick<ICampaign, 'options'> &
@@ -162,27 +265,12 @@ export interface IUnitPartOrder {
   readonly refusal?: string;
 }
 
-/**
- * An order names no unit, so a part priced by the unit takes the dearest price
- * among the units whose open repairs need it, and is refused when no open
- * repair does. An empty answer is the ordinary price (`orderedPartPrice`): for
- * a part that needs no unit, a campaign that pays nothing for repairs, a save
- * without part prices, and a needed part its unit cannot price either, which
- * the repair buys at the same stand-in.
- */
-export function unitPartOrder(
-  { options, repairQueue, unitMaxStates }: Orderer,
-  part: string,
-): IUnitPartOrder {
-  const partId = partIdFor(part);
-  if (
-    !options.payForRepairs ||
-    supplyKindOf(partId) === 'ammo' ||
-    !isStandInPrice(partId) ||
-    !Object.values(unitMaxStates ?? {}).some((one) => one.newPrice?.partPrices)
-  )
-    return {};
-  const needing = (repairQueue ?? []).filter(
+/** The open repairs that lack this part. */
+export const needingTickets = (
+  { repairQueue }: Orderer,
+  partId: string,
+): readonly IRepairTicket[] =>
+  (repairQueue ?? []).filter(
     (ticket) =>
       isActiveRepairTicket(ticket) &&
       ticket.partsRequired.some(
@@ -192,6 +280,48 @@ export function unitPartOrder(
           partIdFor(need.partId) === partId,
       ),
   );
+
+/**
+ * The tons an actuator is for that is ordered without them, as tickets of older
+ * saves ask for one (MekHQ e7adc2c6f MekActuator.java:130-133): those of the unit
+ * that prices it or, where the campaign pays nothing, of the heaviest that needs
+ * it.
+ */
+export function forUnitOf(
+  campaign: Orderer,
+  part: string,
+): { readonly unitTonnage?: number } {
+  const partId = partIdFor(part);
+  if (!/-actuator$/.test(partId)) return {};
+  const tons = needingTickets(campaign, partId).map(
+    ({ unitId }) => campaign.unitMaxStates?.[unitId]?.newPrice?.upkeep?.tons,
+  );
+  const unitTonnage =
+    unitPartOrder(campaign, partId).unit?.upkeep?.tons ??
+    Math.max(0, ...tons.map((one) => one ?? 0));
+  return unitTonnage > 0 ? { unitTonnage } : {};
+}
+
+/**
+ * An order names no unit, so a part priced by the unit takes the dearest price
+ * among the units whose open repairs need it, and is refused when no open
+ * repair does. An empty answer is the ordinary price (`orderedPartPrice`): for
+ * a part that needs no unit, a campaign that pays nothing for repairs, a save
+ * without part prices, and a needed part its unit cannot price either, which
+ * the repair buys at the same stand-in.
+ */
+export function unitPartOrder(campaign: Orderer, part: string): IUnitPartOrder {
+  const { options, unitMaxStates } = campaign;
+  const partId = partIdFor(part);
+  if (
+    !options.payForRepairs ||
+    partId === REPLACEMENT_TROOPER ||
+    supplyKindOf(partId) === 'ammo' ||
+    !isStandInPrice(partId) ||
+    !Object.values(unitMaxStates ?? {}).some((one) => one.newPrice?.partPrices)
+  )
+    return {};
+  const needing = needingTickets(campaign, partId);
   if (needing.length === 0)
     return {
       refusal:
@@ -207,12 +337,17 @@ export function unitPartOrder(
   return priced.toSorted((a, b) => cost(b) - cost(a))[0] ?? {};
 }
 
-/** Whole C-bills for a refit, from the fixed estimate of its order. */
+/**
+ * Whole C-bills for a refit, from the fixed estimate of its order.
+ * `planetShare` is what a planet's cost reduction leaves to pay
+ * (planetaryCostShare); 1 is all.
+ */
 export function refitPrice(
   options: ICampaignOptions,
   estimatedCost: number,
+  planetShare: number,
 ): number {
   return options.payForRepairs
-    ? Math.round(estimatedCost * options.repairCostMultiplier)
+    ? Math.round(estimatedCost * options.repairCostMultiplier * planetShare)
     : 0;
 }

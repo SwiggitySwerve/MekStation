@@ -18,6 +18,7 @@ import * as path from 'node:path';
 import {
   WS_CREDENTIAL_PREFIX,
   WS_PROTOCOL_VERSION,
+  WS_SIGN_IN_REFUSED,
 } from '../socketCredentialProtocol';
 
 const repoRoot = path.resolve(__dirname, '../../../../../..');
@@ -47,6 +48,12 @@ describe('server credential mirror', () => {
     );
     expect(serverSource).toContain(
       `const WS_CREDENTIAL_PREFIX = '${WS_CREDENTIAL_PREFIX}';`,
+    );
+  });
+
+  it('closes a refused sign-in with the code the client reads', () => {
+    expect(serverSource).toContain(
+      `const WS_SIGN_IN_REFUSED = ${WS_SIGN_IN_REFUSED};`,
     );
   });
 

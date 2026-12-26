@@ -5,7 +5,7 @@ import {
   GmCampaignPlayerLedgerView,
 } from '@/components/campaign/gm';
 import { toast } from '@/components/shared/Toast';
-import { resolveCampaignAuthorityFromSession } from '@/lib/campaign/campaignAuthority';
+import { canUseCampaignGmControls } from '@/lib/campaign/campaignAuthority';
 import {
   gmFundsInterventionIntent,
   sendCoopGmIntervention,
@@ -33,7 +33,7 @@ const GM_LEDGER_LOADING = {
  * refusal is toasted with nothing written and handed back to the control
  * plane as its answer. A time jump is played by the campaign store like any
  * other days. Every other approval is written to the campaign store (marked
- * dirty on a solo campaign).
+ * dirty on a solo campaign); a save the co-op server refuses is answered too.
  */
 export default function GmLedgerPage(): React.ReactElement {
   const shell = useCampaignPageShell('GM Ledger');
@@ -43,21 +43,23 @@ export default function GmLedgerPage(): React.ReactElement {
   if (pendingPage) return pendingPage;
 
   const campaign = getLoadedCampaign(shell);
-  const authority = resolveCampaignAuthorityFromSession(
+  const canUseGmControls = canUseCampaignGmControls(
     campaign.coopSession,
     hostsSession,
   );
   const frame = {
     title: 'GM Ledger',
-    subtitle: authority.canUseGmControls
-      ? `${campaign.name} — correct funds, repairs, salvage or time`
+    subtitle: canUseGmControls
+      ? `${campaign.name} — correct funds, repairs, salvage, time or a battle`
       : `${campaign.name} — corrections the GM has made`,
     currentPage: 'gm-ledger',
+    // The game master's own link is opened by the page frame.
+    coopRouteId: canUseGmControls ? undefined : 'gm-ledger',
   } as const;
 
   return (
     <CampaignPageFrameFromShell shell={shell} frame={frame}>
-      {authority.canUseGmControls ? (
+      {canUseGmControls ? (
         <GmCampaignInterventionControlPlane
           campaign={campaign}
           onApplyCampaignUpdate={async (updates) => {
@@ -87,9 +89,12 @@ export default function GmLedgerPage(): React.ReactElement {
                 });
               }
             } else {
-              await Promise.resolve(
-                shell.store.getState().updateCampaign(updates),
-              );
+              const saved = await shell.store
+                .getState()
+                .updateCampaign(updates);
+              if (saved?.committed === false) {
+                refusal = saved.reason ?? 'The correction was not saved.';
+              }
               if (!campaign.coopSession) {
                 useCampaignPersistenceStore.getState().markDirty();
               }

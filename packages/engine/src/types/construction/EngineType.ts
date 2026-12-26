@@ -74,8 +74,6 @@ export interface EngineDefinition {
    * engines). Read it through getEngineSideTorsoSlots.
    */
   readonly sideTorsoSlots: number;
-  /** Can support fusion-powered equipment */
-  readonly isFusion: boolean;
   /** Supports integral heat sinks */
   readonly supportsIntegralHeatSinks: boolean;
   /** Introduction year */
@@ -94,7 +92,6 @@ export const ENGINE_DEFINITIONS: readonly EngineDefinition[] = [
     weightMultiplier: 1.0,
     ctSlots: 6,
     sideTorsoSlots: 0,
-    isFusion: true,
     supportsIntegralHeatSinks: true,
     introductionYear: 2020,
   },
@@ -106,7 +103,6 @@ export const ENGINE_DEFINITIONS: readonly EngineDefinition[] = [
     weightMultiplier: 0.5,
     ctSlots: 6,
     sideTorsoSlots: 3,
-    isFusion: true,
     supportsIntegralHeatSinks: true,
     introductionYear: 2579,
   },
@@ -118,7 +114,6 @@ export const ENGINE_DEFINITIONS: readonly EngineDefinition[] = [
     weightMultiplier: 0.5,
     ctSlots: 6,
     sideTorsoSlots: 2,
-    isFusion: true,
     supportsIntegralHeatSinks: true,
     introductionYear: 2824,
   },
@@ -130,7 +125,6 @@ export const ENGINE_DEFINITIONS: readonly EngineDefinition[] = [
     weightMultiplier: 0.75,
     ctSlots: 6,
     sideTorsoSlots: 2,
-    isFusion: true,
     supportsIntegralHeatSinks: true,
     introductionYear: 3062,
   },
@@ -143,7 +137,6 @@ export const ENGINE_DEFINITIONS: readonly EngineDefinition[] = [
     weightMultiplier: 1 / 3,
     ctSlots: 6,
     sideTorsoSlots: 6,
-    isFusion: true,
     supportsIntegralHeatSinks: true,
     introductionYear: 3055,
   },
@@ -155,7 +148,6 @@ export const ENGINE_DEFINITIONS: readonly EngineDefinition[] = [
     weightMultiplier: 1 / 3,
     ctSlots: 6,
     sideTorsoSlots: 4,
-    isFusion: true,
     supportsIntegralHeatSinks: true,
     introductionYear: 3055,
   },
@@ -167,7 +159,6 @@ export const ENGINE_DEFINITIONS: readonly EngineDefinition[] = [
     weightMultiplier: 1.5,
     ctSlots: 3,
     sideTorsoSlots: 0,
-    isFusion: true,
     supportsIntegralHeatSinks: true,
     introductionYear: 3068,
   },
@@ -179,7 +170,6 @@ export const ENGINE_DEFINITIONS: readonly EngineDefinition[] = [
     weightMultiplier: 2.0,
     ctSlots: 6,
     sideTorsoSlots: 0,
-    isFusion: false,
     supportsIntegralHeatSinks: false,
     introductionYear: 1950,
   },
@@ -191,7 +181,6 @@ export const ENGINE_DEFINITIONS: readonly EngineDefinition[] = [
     weightMultiplier: 1.2,
     ctSlots: 6,
     sideTorsoSlots: 0,
-    isFusion: false,
     supportsIntegralHeatSinks: false,
     introductionYear: 2470,
   },
@@ -203,7 +192,6 @@ export const ENGINE_DEFINITIONS: readonly EngineDefinition[] = [
     weightMultiplier: 1.75,
     ctSlots: 6,
     sideTorsoSlots: 0,
-    isFusion: false,
     supportsIntegralHeatSinks: false,
     introductionYear: 2470,
   },
@@ -248,16 +236,6 @@ export function resolveXXLEngineSide(
   return engineTechBase === TechBase.CLAN
     ? EngineType.XXL_CLAN
     : EngineType.XXL;
-}
-
-/**
- * Get all engine definitions for a tech base
- */
-export function getEnginesForTechBase(techBase: TechBase): EngineDefinition[] {
-  return ENGINE_DEFINITIONS.filter(
-    (def) =>
-      def.techBase === techBase || def.techBase === TechBase.INNER_SPHERE,
-  );
 }
 
 interface JavaEngineDates {
@@ -367,4 +345,39 @@ export function javaEngineIntroduction(
       ? dates.clan
       : dates.is;
   return year === undefined ? undefined : { name, year };
+}
+
+/** How a BLK file names a 'Mech's engine; an XL or XXL name states its side apart. */
+const BLK_NAMES: Readonly<Record<EngineType, string>> = {
+  [EngineType.STANDARD]: 'FUSION',
+  [EngineType.XL_IS]: 'XL',
+  [EngineType.XL_CLAN]: 'XL',
+  [EngineType.LIGHT]: 'LIGHT',
+  [EngineType.XXL]: 'XXL',
+  [EngineType.XXL_CLAN]: 'XXL',
+  [EngineType.COMPACT]: 'COMPACT',
+  [EngineType.ICE]: 'ICE',
+  [EngineType.FUEL_CELL]: 'FUEL_CELL',
+  [EngineType.FISSION]: 'FISSION',
+};
+
+/**
+ * The year a 'Mech's engine is introduced, by its rating: an engine above 400
+ * has dates of its own. Undefined when the unit's side has no date for it.
+ */
+export function getMechEngineIntroductionYear(
+  type: EngineType,
+  rating: number,
+  clanUnit: boolean,
+  mixed: boolean,
+): number | undefined {
+  const clanEngine =
+    type === EngineType.XL_CLAN || type === EngineType.XXL_CLAN;
+  return javaEngineIntroduction(
+    BLK_NAMES[type],
+    rating,
+    clanEngine,
+    clanUnit,
+    mixed,
+  )?.year;
 }

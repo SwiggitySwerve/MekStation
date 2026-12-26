@@ -1,7 +1,7 @@
 /**
  * Multi-unit threat aggregation for AI lance coordination.
  *
- * Per `add-ai-coordination-tactics` design D1: where the per-unit bot scores
+ * Where the per-unit bot scores
  * a target from one attacker's view, this module aggregates threat across the
  * *whole* friendly lance. For every enemy it sums that enemy's threat against
  * each friendly unit — producing a single ranked threat list the whole lance
@@ -16,7 +16,7 @@
  * friendly lance unit gives the enemy's aggregate threat against the lance.
  *
  * The aggregation is a pure, deterministic function of the unit set and is
- * independent of the order of either input list (design D1) — entries are
+ * independent of the order of either input list — entries are
  * ranked by aggregate threat descending, ties broken by canonical
  * lexicographic `enemyId` order. No `SeededRandom` is consumed.
  */
@@ -26,7 +26,7 @@ import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 import type { IAITargetEstimateOptions } from './AITargetToHitEstimate';
 import type { IAIUnitState } from './types';
 
-import { maximumWeaponRange } from './AILoadedWeapon';
+import { longestWeaponRange } from './AILoadedWeapon';
 import { scoreTarget } from './AttackAI';
 
 /**
@@ -52,22 +52,16 @@ export interface IThreatEntry {
  * the friendly unit's longest live-weapon range.
  *
  * Mirrors the reach gate in `AttackAI.getValidTargets` so `engageableBy`
- * agrees with the per-unit valid-target set. A unit with no live weapons (or
- * only zero-range weapons) can engage nothing.
+ * agrees with the per-unit valid-target set. A unit with no live weapons
+ * can engage nothing.
  */
 function canEngage(friendly: IAIUnitState, enemy: IAIUnitState): boolean {
   if (friendly.destroyed || enemy.destroyed) return false;
   if (friendly.unitId === enemy.unitId) return false;
 
-  let maxRange = 0;
-  for (const weapon of friendly.weapons) {
-    if (weapon.destroyed) continue;
-    const range = maximumWeaponRange(friendly, weapon);
-    if (range > maxRange) maxRange = range;
-  }
-  if (maxRange <= 0) return false;
+  if (friendly.weapons.every(({ destroyed }) => destroyed)) return false;
 
-  return weaponAttackDistance(friendly, enemy) <= maxRange;
+  return weaponAttackDistance(friendly, enemy) <= longestWeaponRange(friendly);
 }
 
 /**

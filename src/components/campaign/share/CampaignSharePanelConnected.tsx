@@ -1,17 +1,16 @@
 /**
- * Connected campaign share panel (task 2.2).
+ * Connected campaign share panel.
  *
- * Fetches the campaign's grants and its stored D2 authority, then hands
+ * Fetches the campaign's grants and its stored authority, then hands
  * both to the presentational panel and wires revoke back to the API.
  *
- * Authority comes from the persistence store's save metadata, which is
- * copied straight off the SERVER record - never inferred from local
- * state, since "this is a shared copy" is a stored fact and guessing it
- * is exactly what D2 exists to remove. Until a record has been read or
- * written this session that metadata is null, and the panel says
- * nothing of it: assuming `source` for even a moment would flash share
- * controls onto a replica, and it also means a dashboard that never
- * touched the server issues no request at all.
+ * Authority comes from the persistence store's save metadata, which is copied
+ * straight off the SERVER record - never inferred from local state, since "this
+ * is a shared copy" is a stored fact that must not be guessed. Until a record
+ * has been read or written this session that metadata is null, and the panel
+ * says nothing of it: assuming `source` for even a moment would flash share
+ * controls onto a replica, and it also means a dashboard that never touched the
+ * server issues no request at all.
  *
  * Grants are fetched only for a source whose local player could be the
  * campaign's GM. The endpoint answers TWO questions before it returns a
@@ -20,7 +19,7 @@
  * browsers read the SAME record, so `source` is true for the guest too;
  * narrowing on the local co-op role is what keeps a guest from issuing a
  * guaranteed-refused request whose answer the panel already knows. A
- * replica is excluded by the authority alone, as before.
+ * replica is excluded by the authority alone.
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
@@ -28,6 +27,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
 import type { CoopSessionMode } from '@/types/campaign/CoopSession';
 
+import { useCoopParticipants } from '@/components/campaign/coop/useCoopParticipants';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
@@ -57,9 +57,8 @@ export interface CampaignSharePanelConnectedProps {
 
 /**
  * Reads the campaign's grants. A refusal yields an empty set rather than
- * an error surface: the panel already explains the replica case from the
- * authority alone, and a caller-gate refusal is now prevented upstream
- * rather than absorbed here.
+ * an error surface: the panel explains the replica case from the
+ * authority alone, and a guest does not request the list.
  */
 /**
  * The bearer header for this campaign's share endpoint, or an empty set
@@ -121,6 +120,13 @@ export function CampaignSharePanelConnected(
   // on a fact about ITSELF. Only the local role separates the two.
   const mayListGrants = isSource && coopMode !== 'guest';
 
+  const { list } = useCoopParticipants(
+    isSource && coopMode === 'host' ? (matchId ?? undefined) : undefined,
+  );
+  const playersInSession = list?.participants
+    .filter((member) => !member.isGameMaster)
+    .map((member) => member.participantId);
+
   const load = useCallback(async (): Promise<void> => {
     if (!mayListGrants) {
       setGrants([]);
@@ -134,16 +140,19 @@ export function CampaignSharePanelConnected(
   }, [load]);
 
   const onRevoke = useCallback(
-    (grantId: string): void => {
-      void (async () => {
-        await fetch(
+    async (grantId: string): Promise<boolean> => {
+      try {
+        const response = await fetch(
           `/api/campaigns/${encodeURIComponent(campaignId)}/grants?grantId=${encodeURIComponent(grantId)}`,
           { method: 'DELETE', headers: shareAuthHeaders(matchId) },
         );
         // Re-read rather than mutating locally: the server owns whether
         // the revoke actually landed.
         await load();
-      })();
+        return response.ok;
+      } catch {
+        return false;
+      }
     },
     [campaignId, load, matchId],
   );
@@ -154,6 +163,7 @@ export function CampaignSharePanelConnected(
       grants={grants}
       legacyUnadopted={legacyUnadopted}
       onRevoke={onRevoke}
+      playersInSession={playersInSession}
     >
       {children}
     </CampaignSharePanel>

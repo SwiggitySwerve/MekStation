@@ -11,6 +11,7 @@ import { entryAt } from '@/utils/indexed';
 import type { IWorkingOption } from './workingOption';
 
 import { OPTION_META } from '../CampaignOptionGroup';
+import { paysForFood, paysForHousing } from './foodAndHousing';
 
 type Condition = Required<Pick<IWorkingOption, 'needs'>>;
 type Test = (options: ICampaignOptions) => boolean;
@@ -44,6 +45,12 @@ const inOrder = (...steps: readonly Condition[]): Condition => ({
   },
 });
 
+/** The books are closed at some time, and somebody is told. */
+export const booksClose = when(
+  (o) => !['forever', 'calendar'].includes(o.financialYear ?? 'calendar'),
+  `Set ${label('financialYear')} to a length first.`,
+  'financialYear',
+);
 export const salaries = turnedOn((o) => o.payForSalaries, 'payForSalaries');
 export const maintained = turnedOn(
   (o) => o.payForMaintenance,
@@ -74,10 +81,26 @@ export const paysParts = when(
   'payForAmmunition',
 );
 export const paysRefits = turnedOn((o) => o.payForRepairs, 'payForRepairs');
+const cheaperPlanets = turnedOn(
+  (o) => o.usePlanetaryCostReductions === true,
+  'usePlanetaryCostReductions',
+);
+export const cheaperRefits = inOrder(paysRefits, cheaperPlanets);
+export const cheaperUpkeep = inOrder(maintained, cheaperPlanets);
 export const restocks = turnedOn((o) => !!o.restockParts, 'restockParts');
 export const searches = turnedOn(
   (o) => o.useAcquisitionSystem === true,
   'useAcquisitionSystem',
+);
+/** Whether a part can be had depends on the year. */
+export const yearsCount = inOrder(
+  searches,
+  when(
+    (o) => o.limitByYear || o.noExtinctParts === true,
+    `Turn on ${label('limitByYear')} or ${label('noExtinctParts')} first.`,
+    'limitByYear',
+    'noExtinctParts',
+  ),
 );
 export const planetCounts = inOrder(
   searches,
@@ -129,11 +152,24 @@ export const contractsOffered = turnedOn(
   (o) => o.contractMarketMethod === 'atb_monthly',
   'contractMarketMethod',
 );
-/** Unit prices count: chosen, or as a part of the running costs' base. */
+/** Pay by unit type takes the place of the basis. */
+export const paidByBasis = inOrder(
+  contractsOffered,
+  when(
+    (o) => o.contractPayByUnitType !== true,
+    `Turn off ${label('contractPayByUnitType')} first.`,
+    'contractPayByUnitType',
+  ),
+);
+/**
+ * Unit values count: set ones by type, unit prices chosen, or unit prices as a
+ * part of the running costs' base.
+ */
 export const paidByEquipment = inOrder(
   contractsOffered,
   when(
     (o) =>
+      o.contractPayByUnitType === true ||
       o.contractPayBasis === 'equipment' ||
       (o.contractPayBasis === 'payroll' && o.peacetimeCosts === true),
     `Set ${label('contractPayBasis')} to unit prices first.`,
@@ -144,7 +180,9 @@ export const contractPayBySomething = inOrder(
   contractsOffered,
   when(
     (o) =>
-      o.contractPayBasis === 'equipment' || o.contractPayBasis === 'payroll',
+      o.contractPayByUnitType === true ||
+      o.contractPayBasis === 'equipment' ||
+      o.contractPayBasis === 'payroll',
     `Set ${label('contractPayBasis')} to unit prices or payroll first.`,
     'contractPayBasis',
   ),
@@ -155,7 +193,12 @@ export const standing = turnedOn(
 );
 export const housed = inOrder(
   paidByRole,
-  turnedOn((o) => o.useFoodAndHousing, 'useFoodAndHousing'),
+  when(
+    (o) => paysForFood(o) || paysForHousing(o),
+    `Turn on ${label('payForFood')} or ${label('payForHousing')} first.`,
+    'payForFood',
+    'payForHousing',
+  ),
   standing,
 );
 export const clanHarder = inOrder(
@@ -169,6 +212,10 @@ export const clanHarderButFound = inOrder(
     `Turn off ${label('noClanPartsFromInnerSphere')} first.`,
     'noClanPartsFromInnerSphere',
   ),
+);
+export const recruitsOffered = turnedOn(
+  (o) => (o.personnelMarketStyle ?? 'disabled') !== 'disabled',
+  'personnelMarketStyle',
 );
 export const unitsOffered = turnedOn(
   (o) => o.unitMarketMethod === 'atb_monthly',
@@ -187,15 +234,36 @@ export const trains = aboveZero((o) => o.vocationalXP !== 0, 'vocationalXP');
 export const worksForXP = aboveZero((o) => o.taskXP !== 0, 'taskXP');
 export const officeXP = aboveZero((o) => !!o.adminXP, 'adminXP');
 export const tires = turnedOn((o) => o.useFatigue === true, 'useFatigue');
+export const theatres = turnedOn(
+  (o) => o.useMASHTheatres === true,
+  'useMASHTheatres',
+);
 export const standardMedicine = when(
-  (o) => o.medicalSystem !== MedicalSystem.ADVANCED,
+  (o) =>
+    o.medicalSystem !== MedicalSystem.ADVANCED &&
+    o.medicalSystem !== MedicalSystem.ALTERNATE,
   `Set ${label('medicalSystem')} to Standard first.`,
+  'medicalSystem',
+);
+/** What Alternate Medical does not read: its injuries heal by the roll. */
+export const restHeals = when(
+  (o) => o.medicalSystem !== MedicalSystem.ALTERNATE,
+  `Set ${label('medicalSystem')} to Standard or Advanced first.`,
   'medicalSystem',
 );
 export const weeklyBattles = turnedOn(
   (o) => o.useAtBScenarios === true,
   'useAtBScenarios',
 );
+/** The enemy brings vehicles; until then every lance is all 'Mechs. */
+export const enemyVehicles = when(
+  (o) => (o.enemyMixedLances ?? 0) + (o.enemyVehicleLances ?? 0) > 0,
+  `Set ${label('enemyMixedLances')} or ${label('enemyVehicleLances')} above 0 first.`,
+  'enemyMixedLances',
+  'enemyVehicleLances',
+);
+/** A force is stood down from the weekly battles, by people who tire. */
+export const standsDown = inOrder(tires, weeklyBattles);
 export const prisoners = turnedOn(
   (o) => o.usePrisonerEvents !== false,
   'usePrisonerEvents',

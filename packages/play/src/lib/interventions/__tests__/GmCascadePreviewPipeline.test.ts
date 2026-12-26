@@ -17,7 +17,6 @@ import {
 import { ActionLedger } from '../ActionLedger';
 import {
   approveGmCascadePreview,
-  cancelGmCascadePreview,
   createGmCascadePreview,
   prepareGmCascadeApproval,
   recordGmCascadeApproval,
@@ -100,9 +99,7 @@ function makeLedger(): InterventionLedger<TestState> {
       return {
         domain: command.domain,
         kind: command.kind,
-        status: command.payload?.conflict
-          ? 'requires-manual-takeover'
-          : 'ready',
+        status: command.payload?.conflict ? 'blocked' : 'ready',
         actorId: command.actorId,
         targetRefs: command.targetRefs,
         causedBy: command.causedBy,
@@ -126,7 +123,6 @@ function makeLedger(): InterventionLedger<TestState> {
                 code: 'manual-review',
                 message: 'GM must choose conflict handling.',
                 affectedRefs: command.targetRefs,
-                requiresManualTakeover: true,
               },
             ]
           : [],
@@ -145,12 +141,6 @@ function makeLedger(): InterventionLedger<TestState> {
           },
         ],
       };
-    },
-    projectPublic(record): IGmPublicEffect {
-      return record.publicEffect;
-    },
-    projectPrivate(record): IGmPrivateMetadata {
-      return record.privateMetadata;
     },
   };
 
@@ -265,7 +255,7 @@ describe('GM cascade preview pipeline', () => {
     ).toMatchObject({
       status: 'blocked',
       appended: false,
-      reason: expect.stringContaining('freshness'),
+      reason: 'Something has changed since. Open this correction again.',
     });
     expect(ledger.getRecords()).toEqual([]);
   });
@@ -350,22 +340,10 @@ describe('GM cascade preview pipeline', () => {
     );
   });
 
-  it('appends approved GM interventions to the shared action ledger after normal actions', () => {
+  it('appends approved GM interventions to the shared action ledger', () => {
     const ledger = makeLedger();
     const actionLedger = new ActionLedger();
     const state = makeState();
-    actionLedger.appendNormalAction({
-      id: 'player-attack-1',
-      actorId: 'player-1',
-      domain: 'combat',
-      action: 'declare-attack',
-      targetRefs: ['unit:atlas-1'],
-      publicEffect: {
-        summary: 'Player attack resolved.',
-        changedStateRefs: ['unit:atlas-1'],
-      },
-      createdAt: '2026-06-20T00:00:00.000Z',
-    });
     const preview = createGmCascadePreview({
       ledger,
       command: makeCommand({ supersedes: ['player-attack-1'] }),
@@ -386,7 +364,7 @@ describe('GM cascade preview pipeline', () => {
     expect(result.status).toBe('approved');
     expect(result.actionLedgerRecord).toMatchObject({
       id: 'action:gm-int-action-ledger',
-      sequence: 2,
+      sequence: 1,
       recordKind: 'gm-intervention',
       interventionRecordId: 'gm-int-action-ledger',
       previewId: 'gm-int-action-ledger',
@@ -401,7 +379,6 @@ describe('GM cascade preview pipeline', () => {
     const gmProjection = actionLedger.projectForGm();
 
     expect(playerProjection.map((record) => record.id)).toEqual([
-      'player-attack-1',
       'action:gm-int-action-ledger',
     ]);
     expect(JSON.stringify(playerProjection)).not.toContain(
@@ -482,7 +459,7 @@ describe('GM cascade preview pipeline', () => {
 
     expect(again).toMatchObject({ status: 'blocked', appended: false, state });
     expect(again.status === 'blocked' && again.reason).toContain(
-      'already recorded',
+      'already been applied',
     );
     expect(ledger.getRecords()).toHaveLength(1);
     expect(actionLedger.getRecords()).toHaveLength(1);
@@ -518,28 +495,7 @@ describe('GM cascade preview pipeline', () => {
     expect(actionLedger.getRecords()).toHaveLength(1);
   });
 
-  it('cancels a preview without appending or changing derived state', () => {
-    const ledger = makeLedger();
-    const state = makeState();
-    const preview = createGmCascadePreview({
-      ledger,
-      command: makeCommand(),
-      state,
-      authority: gmAuthority,
-      interventionId: 'gm-int-cancelled',
-    });
-
-    const result = cancelGmCascadePreview(preview, state);
-
-    expect(result).toEqual({
-      status: 'cancelled',
-      state,
-      appended: false,
-    });
-    expect(ledger.getRecords()).toEqual([]);
-  });
-
-  it('requires manual takeover for unresolved conflicts and blocks approval', () => {
+  it('refuses the approval of a blocked preview', () => {
     const ledger = makeLedger();
     const actionLedger = new ActionLedger();
     const state = makeState();
@@ -558,11 +514,8 @@ describe('GM cascade preview pipeline', () => {
       state,
     });
 
-    expect(preview.status).toBe('requires-manual-takeover');
-    expect(preview.conflicts[0]).toMatchObject({
-      code: 'manual-review',
-      requiresManualTakeover: true,
-    });
+    expect(preview.status).toBe('blocked');
+    expect(preview.conflicts[0]).toMatchObject({ code: 'manual-review' });
     expect(result).toMatchObject({
       status: 'blocked',
       state,
@@ -631,7 +584,7 @@ describe('GM cascade preview pipeline', () => {
       appended: false,
       state,
     });
-    expect(result.reason).toContain('combat');
+    expect(result.reason).toContain('has changed since');
     expect(ledger.getRecords()).toEqual([]);
     expect(actionLedger.getRecords()).toEqual([]);
   });

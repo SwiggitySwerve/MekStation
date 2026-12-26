@@ -15,6 +15,11 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
 
 import {
+  type IActiveMatch,
+  readActiveMatches,
+  readFirstAndLastEvent,
+} from './matchLogActive';
+import {
   acknowledgeOutcomePublicationInDatabase,
   readOutcomePublication,
   validateOutcomePublicationIntent,
@@ -238,6 +243,16 @@ export class MatchLogStorage {
     });
   };
 
+  /** The matches stored as active, the last played first. */
+  getActiveMatches = async (): Promise<readonly IActiveMatch[]> =>
+    readActiveMatches(await this.openDatabase());
+
+  /** A match's first and last event; null when it has none. */
+  getFirstAndLastEvent = async (
+    matchId: string,
+  ): Promise<readonly [IGameEvent, IGameEvent] | null> =>
+    readFirstAndLastEvent(await this.openDatabase(), matchId);
+
   upsertMatchMetadata = async (
     metadata: IMatchMetadataUpsert,
   ): Promise<IMatchMetadataRecord> => {
@@ -425,9 +440,6 @@ export class MatchLogStorage {
     if (this.indexedDBOverride) {
       return this.indexedDBOverride;
     }
-    if (typeof globalThis === 'undefined') {
-      return null;
-    }
     return globalThis.indexedDB ?? null;
   }
 }
@@ -445,27 +457,4 @@ export function flushMatchLogWrites(): Promise<void> {
 
 export function getEventsForMatch(matchId: string): Promise<IGameEvent[]> {
   return defaultMatchLogStorage.getEventsForMatch(matchId);
-}
-
-export function getLastSequence(matchId: string): Promise<number | null> {
-  return defaultMatchLogStorage.getLastSequence(matchId);
-}
-
-export function upsertMatchMetadata(
-  metadata: IMatchMetadataUpsert,
-): Promise<IMatchMetadataRecord> {
-  return defaultMatchLogStorage.upsertMatchMetadata(metadata);
-}
-
-export function getMatchMetadata(
-  matchId: string,
-): Promise<IMatchMetadataRecord | undefined> {
-  return defaultMatchLogStorage.getMatchMetadata(matchId);
-}
-
-export function markMatchCompleted(
-  matchId: string,
-  completedAt?: string,
-): Promise<IMatchMetadataRecord> {
-  return defaultMatchLogStorage.markMatchCompleted(matchId, completedAt);
 }

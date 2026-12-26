@@ -25,46 +25,13 @@ export type CampaignOutcomeConsequenceResult =
   | ICampaignOutcomeVersionConflict
   | { readonly kind: 'rejected'; readonly reason: string };
 
-interface ICampaignOutcomeInboxHost {
-  readonly campaignId: string;
+type OutcomeInboxHost = ICampaignBatchCommitHost & {
   readonly hostPlayerId: string;
   readonly eventStore: ICampaignEventStore;
-  readonly getState: () => ICampaignAuthoritativeState;
-  readonly setState: (state: ICampaignAuthoritativeState) => void;
-  readonly nextSequence: () => Promise<number>;
-  readonly reconstructState: () => Promise<ICampaignAuthoritativeState>;
-  readonly markDivergence: () => void;
-  readonly publish: (event: ICampaignEvent) => void;
-}
-
-/**
- * Adapt the batch-commit context to this module's vocabulary.
- *
- * The two describe the same host with different field names; building
- * the second by hand duplicated seven closures over the same state, and
- * a divergence between them would be invisible until one path wrote
- * state the other could not see.
- */
-export function outcomeInboxHostFrom(
-  base: ICampaignBatchCommitHost,
-  hostPlayerId: string,
-  eventStore: ICampaignEventStore,
-): ICampaignOutcomeInboxHost {
-  return {
-    campaignId: base.campaignId,
-    hostPlayerId,
-    eventStore,
-    getState: base.readState,
-    setState: base.writeState,
-    nextSequence: base.nextSequence,
-    reconstructState: base.rebuildState,
-    markDivergence: base.markDivergence,
-    publish: base.publish,
-  };
-}
+};
 
 export async function commitCampaignOutcomeConsequences(
-  host: ICampaignOutcomeInboxHost,
+  host: OutcomeInboxHost,
   consequences: ICoopBattleConsequences,
 ): Promise<CampaignOutcomeConsequenceResult> {
   const appendCombatOutcomeBatch = host.eventStore.appendCombatOutcomeBatch;
@@ -74,6 +41,16 @@ export async function commitCampaignOutcomeConsequences(
   if (consequences.campaignId !== host.campaignId) {
     return { kind: 'rejected', reason: 'campaign-mismatch' };
   }
+
+  const outcomeVersion = consequences.outcomeVersion ?? 1;
+  const commandId = `campaign-outcome:${host.campaignId}:${consequences.matchId}:${outcomeVersion}`;
+  // A redelivery is answered from the log: its debit is already in the
+  // balance, so judging it again could refuse it as unaffordable.
+  const accepted = await host.eventStore.getCommandReceipt?.(
+    host.campaignId,
+    commandId,
+  );
+  if (accepted) return { kind: 'duplicate', events: [] };
 
   const derived = deriveCombatOutcomeConsequences(host, consequences);
   if (derived.kind === 'rejected') return derived;
@@ -88,13 +65,12 @@ export async function commitCampaignOutcomeConsequences(
       sequence: base + index,
     } as ICampaignEvent),
   );
-  const expected = applyAll(host.getState(), sequenced);
+  const expected = applyAll(host.readState(), sequenced);
   const expectedDigest = computeCampaignStateDigest(expected);
-  const outcomeVersion = consequences.outcomeVersion ?? 1;
   const appended = await appendCombatOutcomeBatch(host.campaignId, {
     outcomeId: consequences.matchId,
     outcomeVersion,
-    commandId: `campaign-outcome:${host.campaignId}:${consequences.matchId}:${outcomeVersion}`,
+    commandId,
     events: sequenced,
     expectedPostStateDigest: expectedDigest,
   });
@@ -104,18 +80,18 @@ export async function commitCampaignOutcomeConsequences(
     throw new CampaignEventSequenceCollisionError(host.campaignId, base);
   }
 
-  const applied = applyAll(host.getState(), sequenced);
+  const applied = applyAll(host.readState(), sequenced);
   const appliedDigest = computeCampaignStateDigest(applied);
   if (appliedDigest !== expectedDigest) {
     host.markDivergence();
-    host.setState(await host.reconstructState());
+    host.writeState(await host.rebuildState());
     throw new CampaignProjectionDivergenceError(
       host.campaignId,
       expectedDigest,
       appliedDigest,
     );
   }
-  host.setState(applied);
+  host.writeState(applied);
   sequenced.forEach(host.publish);
   return { kind: 'committed', events: sequenced };
 }
@@ -139,11 +115,8 @@ function applyAll(
  * included), or as sent when the ledger lacks it. A refused debit rejects
  * the whole outcome.
  */
-function deriveCombatOutcomeConsequences(
-  host: Pick<
-    ICampaignOutcomeInboxHost,
-    'campaignId' | 'hostPlayerId' | 'getState'
-  >,
+export function deriveCombatOutcomeConsequences(
+  host: Pick<OutcomeInboxHost, 'campaignId' | 'hostPlayerId' | 'readState'>,
   consequences: ICoopBattleConsequences,
 ):
   | {
@@ -152,7 +125,7 @@ function deriveCombatOutcomeConsequences(
     }
   | { readonly kind: 'rejected'; readonly reason: string } {
   const events: UnsequencedCampaignEvent[] = [];
-  const state = host.getState();
+  const state = host.readState();
   const ts = nowIso();
   if (consequences.fundsDelta < 0) {
     const result = validateCampaignIntent(
@@ -198,8 +171,7 @@ function deriveCombatOutcomeConsequences(
       payload: {
         // Every roster change of a battle is a status change: a destroyed
         // unit stays on the roster with status destroyed, available for
-        // salvage or repair decisions, and is never removed (owner decision
-        // OD-u35g-coop-outcome-rewrites-record).
+        // salvage or repair decisions, and is never removed.
         change: 'repaired',
         // The unit after the change: a unit the ledger holds keeps its own
         // fields (catalog ref, source, designation) and takes the new

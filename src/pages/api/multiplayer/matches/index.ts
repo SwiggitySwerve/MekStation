@@ -17,6 +17,7 @@ import type {
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
 import { refuseCoopStartOnLifecycleCampaign } from '@/api-routes/campaignCoopLifecycleBlock';
+import { matchSocketUrl } from '@/api-routes/multiplayerMatchReplies';
 import { refuseNewerMatchData } from '@/api-routes/refuseNewerMatchData';
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 import {
@@ -37,14 +38,18 @@ import { campaignCreationCheckpointPorts } from '@/lib/campaign/authority/campai
 import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { concealedRoster } from '@/lib/multiplayer/server/concealedRoster';
 import { CoopMissionRefusal } from '@/lib/multiplayer/server/coopMissionAdmission';
 import {
   createCoopMissionMatch,
   isCoopMissionBody,
 } from '@/lib/multiplayer/server/coopMissionCreate';
+import { rollCoopReinforcements } from '@/lib/multiplayer/server/coopReinforcementRoll';
+import { matchMetaFor } from '@/lib/multiplayer/server/fogMatchMeta';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import { setAiSlot } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
+import { getMatchHostRegistry } from '@/lib/multiplayer/server/MatchHostRegistry';
 import { createMatchWithRoomCodeRetry } from '@/lib/multiplayer/server/matchRoomCodes';
 import {
   admitMatchUnits,
@@ -52,7 +57,9 @@ import {
   MatchUnitsRefusedError,
 } from '@/lib/multiplayer/server/matchUnitAdmission';
 import { buildDefaultMatchUnitBootstrap } from '@/lib/multiplayer/server/matchUnitBootstrap';
+import { sideAssignmentsOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import { generateRoomCode } from '@/lib/p2p/roomCodes';
+import { isCustomCombatReference } from '@/types/contracts/CustomCombatSnapshot';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import {
   defaultSeats,
@@ -60,6 +67,7 @@ import {
   type IMatchSeat,
   type SeatKind,
 } from '@/types/multiplayer/Lobby';
+import { importedBoardError } from '@/utils/gameplay/importedBoard';
 import { logger } from '@/utils/logger';
 
 interface ICreateMatchResponse {
@@ -81,15 +89,6 @@ interface IErrorResponse {
 const HOST_LOBBY_MATCH_LIMIT = 5;
 const LOBBY_MATCH_TTL_MS = 24 * 60 * 60 * 1000;
 
-function buildWsUrl(req: NextApiRequest, matchId: string): string {
-  const host = req.headers.host ?? 'localhost:3600';
-  const proto =
-    (req.headers['x-forwarded-proto'] as string | undefined) === 'https'
-      ? 'wss'
-      : 'ws';
-  return `${proto}://${host}/api/multiplayer/socket?matchId=${encodeURIComponent(matchId)}`;
-}
-
 function isExpiredLobbyMatch(createdAt: string, nowMs: number): boolean {
   const createdAtMs = Date.parse(createdAt);
   return (
@@ -100,8 +99,8 @@ function isExpiredLobbyMatch(createdAt: string, nowMs: number): boolean {
 async function enforceHostLobbyCapacity(
   store: ReturnType<typeof getDefaultMatchStore>,
   hostPlayerId: string,
-  nowMs = Date.now(),
 ): Promise<{ ok: true } | { ok: false; activeLobbyCount: number }> {
+  const nowMs = Date.now();
   const lobbies = await store.listMatches({ status: 'lobby' });
   let activeLobbyCount = 0;
 
@@ -210,18 +209,35 @@ function buildLobbyPresentation(
     displayName: body.displayName ?? hostPlayerId,
   };
   const target = seats.find((s) => s.kind === hostSeatKind && !s.occupant);
-  const occupiedSeats = target
-    ? seats.map((s) =>
-        s.slotId === target.slotId
-          ? {
-              ...s,
-              occupant: hostRef,
-              ready: hostSeatKind === 'spectator',
-            }
-          : s,
-      )
-    : seats;
-  return { roomCode: generateRoomCode(), seats: occupiedSeats };
+  const own = body.hostSlots ?? (target ? [target.slotId] : []);
+  const occupiedSeats = seats.map((s) =>
+    own.includes(s.slotId)
+      ? { ...s, occupant: hostRef, ready: hostSeatKind === 'spectator' }
+      : s,
+  );
+  return {
+    roomCode: generateRoomCode(),
+    seats: startsAtOnce(body, occupiedSeats)
+      ? occupiedSeats.map((s) => ({ ...s, ready: true }))
+      : occupiedSeats,
+  };
+}
+
+/**
+ * Whether nobody is left to invite: the host named the seats played at their
+ * computer and the computer plays the rest. Such a match needs no lobby.
+ */
+function startsAtOnce(
+  { hostSlots, config }: CreateMultiplayerMatchBody,
+  seats: readonly IMatchSeat[] | undefined,
+): boolean {
+  return (
+    hostSlots !== undefined &&
+    hostSlots.length > 0 &&
+    config.fogOfWar !== true &&
+    seats !== undefined &&
+    seats.every(({ kind, occupant }) => kind === 'ai' || occupant !== null)
+  );
 }
 
 function buildMatchMeta(
@@ -238,6 +254,9 @@ function buildMatchMeta(
     playerIds,
     sideAssignments:
       body.sideAssignments ??
+      (body.hostSlots && presentation.seats
+        ? sideAssignmentsOfSeats(presentation.seats, unitBootstrap)
+        : undefined) ??
       playerIds.map((pid, idx) => ({
         playerId: pid,
         side: idx === 0 ? 'player' : 'opponent',
@@ -299,6 +318,12 @@ async function handler(
   applySecurityHeaders(res);
   if (rejectUnexpectedMethod(req, res, ['POST'])) return;
 
+  const board: unknown = req.body?.config?.board;
+  const boardError = board ? importedBoardError(board) : undefined;
+  if (boardError) {
+    res.status(400).json({ error: boardError });
+    return;
+  }
   const body =
     req.body?.coopCampaign?.missionId !== undefined
       ? parseBody(CreateCoopMissionMatchBodySchema, req, res)
@@ -331,12 +356,18 @@ async function handler(
   const store = getDefaultMatchStore();
   if (isCoopMissionBody(body)) {
     try {
+      const rolled = await rollCoopReinforcements(body, hostPlayerId);
+      if (rolled.length > 0) {
+        // The players read the results; the host's next request starts the battle.
+        (res as NextApiResponse).status(200).json({ rolled });
+        return;
+      }
       const meta = await createCoopMissionMatch(body, hostPlayerId);
       res.status(201).json({
         matchId: meta.matchId,
         missionMatchId: meta.matchId,
-        wsUrl: buildWsUrl(req, meta.matchId),
-        meta,
+        wsUrl: matchSocketUrl(req, meta.matchId),
+        meta: matchMetaFor(meta, hostPlayerId),
       });
     } catch (error) {
       if (error instanceof CoopMissionRefusal) {
@@ -353,11 +384,22 @@ async function handler(
     }
     return;
   }
+  // With hidden information the players choose their own units in the lobby.
+  const choosesInLobby =
+    body.config.fogOfWar === true && body.layout && !body.coopCampaign;
   let units: IMatchMeta['unitBootstrap'];
   try {
-    units = body.unitBootstrap
-      ? await admitMatchUnits(body.unitBootstrap)
-      : buildDefaultMatchUnitBootstrap(body.layout, body.config.mapRadius);
+    if (!choosesInLobby)
+      units = body.unitBootstrap
+        ? await admitMatchUnits(
+            body.unitBootstrap,
+            body.config.environmentalConditions,
+          )
+        : buildDefaultMatchUnitBootstrap(body.layout, body.config.mapRadius);
+    // Only after admission, so a refusal names the id the client sent.
+    if (body.config.fogOfWar && units) {
+      units = concealedRoster(units);
+    }
   } catch (error) {
     if (!(error instanceof MatchUnitsRefusedError)) throw error;
     res.status(400).json({
@@ -376,6 +418,23 @@ async function handler(
 
   try {
     meta = await createMatchWithRoomCodeRetry(store, meta);
+    // A saved design is read when the battle's opening is stored, so it opens
+    // now: a later edit or delete of the design does not reach this match.
+    const starts = startsAtOnce(body, meta.seats);
+    if (
+      starts ||
+      units?.some(({ unitRef }) => isCustomCombatReference(unitRef))
+    ) {
+      if (!(await getMatchHostRegistry().getOrCreate(meta.matchId)))
+        throw new Error('The battle could not be opened');
+    }
+    // As a launch from the lobby: the code stops being an invitation, and the
+    // client goes on using it to find its way back to this match.
+    if (starts)
+      await store.updateMatchMeta(meta.matchId, {
+        status: 'active',
+        roomCode: null,
+      });
     if (body.coopCampaign) {
       if (!meta.roomCode) {
         throw new Error('Co-op campaign registration requires a room code');
@@ -407,7 +466,7 @@ async function handler(
 
   res.status(201).json({
     matchId: meta.matchId,
-    wsUrl: buildWsUrl(req, meta.matchId),
+    wsUrl: matchSocketUrl(req, meta.matchId),
     roomCode: meta.roomCode,
     meta,
   });

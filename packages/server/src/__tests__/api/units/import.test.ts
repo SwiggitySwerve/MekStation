@@ -157,7 +157,12 @@ describe('/api/units/import', () => {
       );
     });
 
-    it('still rejects a BattleMech with an empty model and no variant', async () => {
+    it('accepts a BattleMech whose model is explicitly blank', async () => {
+      mockUnitRepository.nameExists.mockReturnValue(false);
+      mockUnitRepository.create.mockReturnValue({
+        success: true,
+        data: { id: 'custom-1' },
+      });
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',
         body: atlas({ model: '', variant: undefined }),
@@ -165,12 +170,13 @@ describe('/api/units/import', () => {
 
       await handler(req, res);
 
-      expect(res._getStatusCode()).toBe(400);
-      expect(parseImportResponse(res).error?.validationErrors).toContain(
-        'Missing field: variant or model',
+      expect(res._getStatusCode()).toBe(201);
+      expect(mockUnitRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          chassis: 'Atlas',
+          data: expect.objectContaining({ model: '' }),
+        }),
       );
-      expect(mockUnitRepository.nameExists).not.toHaveBeenCalled();
-      expect(mockUnitRepository.create).not.toHaveBeenCalled();
     });
 
     it('should accept variant field', async () => {
@@ -285,32 +291,6 @@ describe('/api/units/import', () => {
   });
 
   describe('Envelope format', () => {
-    it('should handle envelope format with formatVersion', async () => {
-      mockUnitRepository.nameExists.mockReturnValue(false);
-      mockUnitRepository.create.mockReturnValue({
-        success: true,
-        data: { id: 'custom-1' },
-      });
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {
-          formatVersion: '1.0.0',
-          unit: atlas(),
-        },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(201);
-      expect(mockUnitRepository.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          chassis: 'Atlas',
-          variant: 'AS7-D',
-        }),
-      );
-    });
-
     it('should reject unsupported format version', async () => {
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',

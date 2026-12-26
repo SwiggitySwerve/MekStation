@@ -10,9 +10,12 @@ import {
   consumeShotAmmo,
   firesWithoutAmmo,
 } from '@/utils/gameplay/ammoTracking';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { platoonAmmunition } from '@/utils/gameplay/ammoTracking/weapons';
 import { roundsPerShot } from '@/utils/gameplay/clusterWeapons';
 import { phaseDamageField, type resolveDamage } from '@/utils/gameplay/damage';
+import { mountJamRoll } from '@/utils/gameplay/directionalTorsoMounts';
+import { cascadedArmFor } from '@/utils/gameplay/gameSessionAttackResolution.ammoExplosions';
 import { canFall } from '@/utils/gameplay/movement/terrainPsrTriggers';
 import { checkPhaseDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
 import { entryAt } from '@/utils/indexed';
@@ -25,14 +28,6 @@ import {
   createGameEvent,
 } from './utils';
 import { weaponTypeFromMountId } from './weaponAttackHelpers';
-
-/**
- * Canonical `UnitDestroyed` cause taxonomy. Extracted as a named alias
- * so the resolution phase and its helpers share one definition instead
- * of repeating the shared union at every call site (it appears in
- * both `emitCritEvents` and `applyCritAmmoExplosions` today).
- */
-export type DestructionCause = UnitDestroyedCause;
 
 /**
  * The shape returned by `resolveDamage`. Aliased via `ReturnType` so the
@@ -97,13 +92,12 @@ export function emitCoveredLegMiss(options: {
 }
 
 /**
- * Per `add-combat-fidelity-suite` Phase 4 (`combat-resolution` delta —
- * Ammo Consumption and Explosion Events): when a non-energy weapon fires,
- * decrement its ammo bin and emit `AmmoConsumed`. Energy weapons (laser /
- * PPC / flamer with no bin) are skipped via `firesWithoutAmmo`; source-backed plasma
+ * Ammo Consumption and Explosion Events: when a non-energy weapon fires,
+ * decrement its ammo bin and emit `AmmoConsumed`. Energy weapons (laser / PPC /
+ * flamer with no bin) are skipped via `firesWithoutAmmo`; source-backed plasma
  * AmmoWeapon families remain ammo-fed despite their energy flag. When the unit
- * has no `ammoState` populated (synthetic test fixtures, legacy session)
- * the consumption is silently skipped — pre-P4 behaviour preserved.
+ * has no `ammoState` populated (synthetic test fixtures, legacy session) the
+ * consumption is silently skipped.
  *
  * Extracted from `resolveWeaponHit` so the ammo-consumption branch reads
  * as one cohesive step. Returns the (possibly updated) game state; the
@@ -124,7 +118,7 @@ export function consumeWeaponAmmo(options: {
   if (options.ammoSpent) return currentState;
 
   const attackerForAmmo = entryAt(currentState.units, attackerId);
-  const ammoStateBefore = attackerForAmmo.ammoState;
+  const ammoStateBefore = usableAmmo(attackerForAmmo);
   const personal = platoonAmmunition(attackerForAmmo, weapon);
   if (personal === 'personal') return currentState;
   if (
@@ -148,7 +142,10 @@ export function consumeWeaponAmmo(options: {
           ...currentState.units,
           [attackerId]: {
             ...entryAt(currentState.units, attackerId),
-            ammoState: updatedAmmoState,
+            ammoState: {
+              ...entryAt(currentState.units, attackerId).ammoState,
+              [event.binId]: entryAt(updatedAmmoState, event.binId),
+            },
           },
         },
       };
@@ -213,6 +210,7 @@ export function emitDamageChainEvents(options: {
   targetId: string;
   damageResult: DamageResolution;
   newlyDestroyed: readonly string[];
+  jam?: ReturnType<typeof mountJamRoll>;
 }): void {
   const {
     events,
@@ -222,6 +220,7 @@ export function emitDamageChainEvents(options: {
     targetId,
     damageResult,
     newlyDestroyed,
+    jam,
   } = options;
 
   const locationDamages = damageResult.result.locationDamages;
@@ -244,26 +243,15 @@ export function emitDamageChainEvents(options: {
           structureRemaining: locDmg.structureRemaining,
           locationDestroyed: locDmg.destroyed,
           sourceUnitId: attackerId,
+          ...(isTransferStep ? {} : jam),
         },
         attackerId,
       ),
     );
 
     if (locDmg.destroyed) {
-      // Detect the side-torso → arm cascade off the post-damage state
-      // diff. Only side torsos can cascade an arm.
-      let cascadedArm: string | undefined;
-      if (
-        locDmg.location === 'left_torso' &&
-        newlyDestroyed.includes('left_arm')
-      ) {
-        cascadedArm = 'left_arm';
-      } else if (
-        locDmg.location === 'right_torso' &&
-        newlyDestroyed.includes('right_arm')
-      ) {
-        cascadedArm = 'right_arm';
-      }
+      // Only side torsos cascade an arm, read off the post-damage state diff.
+      const cascadedArm = cascadedArmFor(locDmg.location, newlyDestroyed);
 
       events.push(
         createGameEvent(
@@ -365,6 +353,8 @@ export function emitHeadHitPilotEvent(options: {
             consciousnessCheckRequired:
               pilotDamageResult.consciousnessCheckRequired,
             consciousnessCheckPassed: pilotDamageResult.conscious,
+            knockedOutRoles: pilotDamageResult.knockedOutRoles,
+            pilotExtraHits: pilotDamageResult.pilotExtraHits,
             edgeReroll: pilotDamageResult.edgeReroll,
             edgeSuperseded: pilotDamageResult.edgeSuperseded,
             edgeTrigger: pilotDamageResult.edgeTrigger,
@@ -397,7 +387,7 @@ export function emitUnitDestroyedEvent(options: {
   targetIsDestroyed: boolean;
   damageResult: DamageResolution;
   critUnitDestroyed: boolean;
-  critDestructionCause: DestructionCause | undefined;
+  critDestructionCause: UnitDestroyedCause | undefined;
 }): void {
   const {
     events,
@@ -414,7 +404,7 @@ export function emitUnitDestroyedEvent(options: {
 
   if (targetIsDestroyed && !targetWasDestroyed) {
     const fallbackCause = damageResult.result.destructionCause ?? 'damage';
-    const cause: DestructionCause =
+    const cause: UnitDestroyedCause =
       critUnitDestroyed && critDestructionCause
         ? critDestructionCause
         : fallbackCause;

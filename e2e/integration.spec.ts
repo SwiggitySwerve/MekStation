@@ -142,7 +142,7 @@ test.describe('Game Session Flow @integration @game', () => {
     // The transport steps through the recording and can jump to its end.
     const sequence = page.getByText(/^Seq #\d+$/);
     await expect(sequence).toHaveText('Seq #0', { timeout: 10_000 });
-    const scrubber = page.getByRole('slider', { name: 'Timeline scrubber' });
+    const scrubber = page.getByRole('slider', { name: 'Timeline Scrubber' });
     const position = async () =>
       Number(await scrubber.getAttribute('aria-valuenow'));
     const start = await position();
@@ -176,13 +176,8 @@ test.describe('Compendium Integration @integration @compendium', () => {
 
     // Units link
     const unitsLink = page.locator('a[href*="/compendium/units"]').first();
-    const count = await unitsLink.count();
-
-    if (count > 0) {
-      await unitsLink.click();
-      await waitForHydration(page);
-      await expect(page).toHaveURL(/units/);
-    }
+    await unitsLink.click();
+    await expect(page).toHaveURL(/units/);
   });
 });
 

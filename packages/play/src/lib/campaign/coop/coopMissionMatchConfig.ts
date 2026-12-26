@@ -1,23 +1,36 @@
 import type { IEnvironmentalConditions } from '@/types/gameplay';
+import type { EncounterMission } from '@/types/scenario/BattleMission';
 import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
-import { VictoryConditionType, type IEncounter } from '@/types/encounter';
+import {
+  CUSTOM_OBJECTIVE_MAX_LENGTH,
+  TerrainPreset,
+  VictoryConditionType,
+  type IEncounter,
+  type IImportedBoard,
+} from '@/types/encounter';
 import { DEFAULT_CRIPPLE_THRESHOLD } from '@/utils/gameplay/objectives/crippleCondition';
-
-/** Most units one co-op mission match holds, the enemy included. */
-export const COOP_MISSION_UNIT_LIMIT = 24;
 
 /** Turn limit a co-op mission match uses when no victory condition names one. */
 const COOP_MISSION_DEFAULT_TURN_LIMIT = 20;
 
 export interface ICoopMissionMatchConfig {
   readonly mapRadius: number;
+  /** The terrain preset; absent: open ground, or the `board`. */
+  readonly terrain?: TerrainPreset;
+  /** Another map of that terrain; absent: the usual one. */
+  readonly mapNumber?: number;
+  readonly board?: IImportedBoard;
   readonly turnLimit: number;
   readonly optionalRules: readonly string[];
   /** Set when the encounter uses the Cripple victory condition. */
   readonly crippleThreshold?: number;
   /** Set when the encounter uses the Force Enemy Retreat condition. */
   readonly forceRetreat?: true;
+  /** The Custom Objective condition's description; absent: none. */
+  readonly customObjective?: string;
+  /** The Mission condition; absent: none. */
+  readonly mission?: EncounterMission;
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly minefields?: IMinefieldSetting;
 }
@@ -36,8 +49,21 @@ export function coopMissionMatchConfig(
   const cripple = encounter.victoryConditions.find(
     ({ type }) => type === VictoryConditionType.Cripple,
   );
+  const custom = encounter.victoryConditions.find(
+    ({ type }) => type === VictoryConditionType.Custom,
+  );
+  const mission = encounter.victoryConditions.find(
+    ({ type }) => type === VictoryConditionType.Mission,
+  )?.mission;
+  const { terrain, mapNumber, board } = encounter.mapConfig;
   return {
     mapRadius: encounter.mapConfig.radius,
+    ...(board
+      ? { board }
+      : terrain !== TerrainPreset.Clear && {
+          terrain,
+          ...(mapNumber && { mapNumber }),
+        }),
     turnLimit:
       encounter.victoryConditions.find(
         (condition) => condition.turnLimit !== undefined,
@@ -49,11 +75,67 @@ export function coopMissionMatchConfig(
     ...(encounter.victoryConditions.some(
       ({ type }) => type === VictoryConditionType.Retreat,
     ) && { forceRetreat: true }),
+    ...(mission && { mission }),
+    // A description saved longer than the editor takes is cut, not refused.
+    ...(custom && {
+      customObjective: (custom.description ?? '').slice(
+        0,
+        CUSTOM_OBJECTIVE_MAX_LENGTH,
+      ),
+    }),
     ...(encounter.mapConfig.conditions && {
       environmentalConditions: encounter.mapConfig.conditions,
     }),
     ...(encounter.mapConfig.minefields && {
       minefields: encounter.mapConfig.minefields,
     }),
+  };
+}
+
+/**
+ * The inverse of `coopMissionMatchConfig`: `encounter` with the settings a
+ * stored match was created from, so `coopMissionMatchConfig` of the result
+ * equals that config. Deployment zones are not part of a match and stay as
+ * `encounter` has them.
+ */
+export function coopMissionEncounterSettings(
+  config: Omit<ICoopMissionMatchConfig, 'optionalRules'> & {
+    readonly optionalRules?: readonly string[];
+  },
+  encounter: IEncounter,
+): IEncounter {
+  const defaultLimit = config.turnLimit === COOP_MISSION_DEFAULT_TURN_LIMIT;
+  return {
+    ...encounter,
+    mapConfig: {
+      ...encounter.mapConfig,
+      radius: config.mapRadius,
+      terrain: config.terrain ?? TerrainPreset.Clear,
+      mapNumber: config.mapNumber,
+      board: config.board ?? null,
+      conditions: config.environmentalConditions,
+      minefields: config.minefields,
+    },
+    victoryConditions: [
+      ...(config.crippleThreshold === undefined
+        ? []
+        : [
+            {
+              type: VictoryConditionType.Cripple,
+              threshold: config.crippleThreshold,
+            },
+          ]),
+      ...(config.forceRetreat ? [{ type: VictoryConditionType.Retreat }] : []),
+      // No condition reads back as the default turn limit.
+      ...(defaultLimit
+        ? []
+        : [
+            {
+              type: VictoryConditionType.TurnLimit,
+              turnLimit: config.turnLimit,
+            },
+          ]),
+    ],
+    optionalRules: [...(config.optionalRules ?? [])],
   };
 }

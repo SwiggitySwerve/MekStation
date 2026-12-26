@@ -46,11 +46,9 @@ type EquipmentMutationPatch<TEquipment> = {
 };
 
 type EquipmentStoreSet<TEquipment> = (
-  partial:
-    | EquipmentMutationPatch<TEquipment>
-    | ((
-        state: EquipmentListState<TEquipment>,
-      ) => EquipmentMutationPatch<TEquipment>),
+  change: (
+    state: EquipmentListState<TEquipment>,
+  ) => EquipmentMutationPatch<TEquipment>,
 ) => void;
 
 export function addGeneratedMountedEquipment<TEquipment>(

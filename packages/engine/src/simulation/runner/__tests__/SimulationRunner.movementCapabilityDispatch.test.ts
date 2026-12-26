@@ -102,6 +102,7 @@ function runSingleTurnMove(options: {
 } {
   const capturedCapabilities: IMovementCapability[] = [];
   const aiPlayer = {
+    evaluateRetreat: () => null,
     playMovementPhase: (
       unit: IAIUnitState,
       _grid: unknown,
@@ -211,6 +212,7 @@ describe('SimulationRunner top-level runMovementPhase capability dispatch', () =
         jumpMP: 0,
         unitHeight: 1,
         unitHeightProfile: { kind: 'quadvee', standingHeight: 1 },
+        standUpCapability: { standUpLegProfile: 'quad' },
       },
     ]);
     expect(fiveHexWalk.turn1Invalid).toHaveLength(0);
@@ -218,7 +220,7 @@ describe('SimulationRunner top-level runMovementPhase capability dispatch', () =
     expect(fiveHexWalk.turn1Declared[0].mpUsed).toBe(5);
     expect(fiveHexWalk.turn1Declared[0].heatGenerated).toBe(1);
 
-    // Ordinary lateral shift requires unitHeightProfile: { kind: 'quadvee' } since Arion omits isQuad.
+    // Four legs shift sideways without an ability.
     const ordinaryLateral = runSingleTurnMove({
       hydration: makeHydration(arion),
       chooseMove: (unit) => ({
@@ -277,6 +279,10 @@ describe('SimulationRunner top-level runMovementPhase capability dispatch', () =
         jumpMP: 0,
         unitHeight: 0,
         unitHeightProfile: { kind: 'quadvee', standingHeight: 1 },
+        standUpCapability: { standUpLegProfile: 'quad' },
+        sprintMP: 9,
+        legDamageWalkMP: 0,
+        waterCapability: { sealedDrive: true },
       },
     ]);
     expect(turn1Invalid).toHaveLength(0);

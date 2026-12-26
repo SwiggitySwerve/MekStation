@@ -14,15 +14,17 @@ import type {
   MapIsometricRotationStep,
 } from '@/types/gameplay';
 
-import { HEX_COLORS } from '@/constants/hexMap';
+import { HEX_COLORS, HEX_SIZE } from '@/constants/hexMap';
 import { TERRAIN_COLORS } from '@/constants/terrain';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { TerrainType, TokenUnitType } from '@/types/gameplay';
+import { foliageLevel } from '@/utils/gameplay/foliage';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { getPrimaryTerrainFeature } from '@/utils/gameplay/terrainMovementCost';
 import { TERRAIN_ART_BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
 
 import { fogContactFromToken, isTokenVisibleToViewer } from '../fogVisibility';
+import { hexPlaces, hexStackKey, hexStacks } from '../HexMapDisplay/hexStack';
 import { generateHexesInRadius } from '../HexMapDisplay/renderHelpers';
 import { resolveTerrainStack } from '../terrain/TerrainArtLayer.model';
 import {
@@ -60,7 +62,7 @@ export interface IBoardHex3D {
   readonly terrainType: TerrainType;
   /** Water surface height when the hex holds water, else null. */
   readonly waterSurfaceY: number | null;
-  /** Number of tree cones to scatter (woods only). */
+  /** Number of tree cones to scatter (woods and jungle). */
   readonly treeCount: number;
 }
 
@@ -105,11 +107,8 @@ export function terrainColour(terrain: IHexTerrain | undefined): string {
   return shadeHex(base, -0.06 * (terrain?.elevation ?? 0));
 }
 
-function treeCountFor(type: TerrainType): number {
-  if (type === TerrainType.HeavyWoods) return 6;
-  if (type === TerrainType.LightWoods) return 3;
-  return 0;
-}
+/** Three trees for each level of woods or jungle. */
+const TREES_PER_LEVEL = 3;
 
 /**
  * Every hex inside the board radius, plus any terrain hex outside it, with
@@ -154,7 +153,7 @@ export function buildBoard3D(
       colour: terrainColour(terrain),
       terrainType,
       waterSurfaceY: isWater ? elevation * LEVEL_HEIGHT : null,
-      treeCount: treeCountFor(terrainType),
+      treeCount: feature ? foliageLevel(feature) * TREES_PER_LEVEL : 0,
     });
   });
 
@@ -341,16 +340,27 @@ export function buildTokens3D(
   validTargetUnitIds?: ReadonlySet<string>,
 ): readonly IToken3D[] {
   const placed: IToken3D[] = [];
+  const places = hexPlaces(hexStacks(hexStackKey(tokens)));
+  /** The unit at its own place in a hex that it shares. */
+  const settle = (unit: IToken3D): IToken3D => {
+    const place = places.get(unit.unitId);
+    if (!place) return unit;
+    const world = {
+      x: unit.world.x + place.x / HEX_SIZE,
+      z: unit.world.z + place.y / HEX_SIZE,
+    };
+    return { ...unit, world, scale: unit.scale * place.scale };
+  };
   for (const token of tokens) {
     if (!isTokenVisibleToViewer(token)) {
       const contact = withheldContact3D(token, board);
-      if (contact) placed.push(contact);
+      if (contact) placed.push(settle(contact));
       continue;
     }
     const hex = token.position;
     const weightClass =
       token.unitType === TokenUnitType.Mech ? token.weightClass : undefined;
-    placed.push({
+    const unit: IToken3D = {
       unitId: token.unitId,
       name: token.name,
       hex,
@@ -372,7 +382,8 @@ export function buildTokens3D(
       isSelected: token.isSelected,
       isActive: token.isActiveUnit === true && !token.isDestroyed,
       dimmed: false,
-    });
+    };
+    placed.push(settle(unit));
   }
   return placed;
 }

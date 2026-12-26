@@ -13,6 +13,7 @@ import { GamePhase, GameSide } from '@/types/gameplay';
 
 import type { TacticalTurnRailProps } from '../TacticalTurnRail.types';
 
+import { deriveLabelNames } from '../../tabletop/labelNames';
 import { TacticalTurnRail } from '../TacticalTurnRail';
 import { shortUnitLabels } from '../TacticalTurnRail.labels';
 
@@ -84,13 +85,36 @@ describe('shortUnitLabels', () => {
     const units = [
       { id: 'a', name: 'Atlas AS7-D (Pilot 2)' },
       { id: 'b', name: 'Locust LCT-1V (Raider 1)' },
+      {
+        id: 'c',
+        name: 'Vulture Prime (Kim Lee)',
+        designName: 'Vulture Prime',
+      },
     ];
     for (const mode of ['rail', 'pill'] as const) {
       expect([...shortUnitLabels(units, mode).values()]).toEqual([
         'Atlas',
         'Locust',
+        'Vulture',
       ]);
     }
+  });
+  it('numbers equal designs like the map does', () => {
+    const own = ['unit-1', 'unit-2', 'unit-10'].map((id) => ({
+      id,
+      name: `Hunchback HBK-4G (Pilot ${id})`,
+      side: GameSide.Player,
+    }));
+    const map = deriveLabelNames(
+      own.map(({ id, ...unit }) => ({ ...unit, unitId: id, designation: id })),
+    );
+    const pill = shortUnitLabels(own, 'pill');
+    expect(own.map(({ id }) => pill.get(id))).toEqual([
+      'Hunchback 1',
+      'Hunchback 3',
+      'Hunchback 2',
+    ]);
+    for (const { id } of own) expect(pill.get(id)).toBe(map.get(id)?.full);
   });
   it('keeps the chassis in the wider unit pill and the compact code on the rail', () => {
     const units = [
@@ -178,15 +202,6 @@ describe('shortUnitLabels with multiword chassis', () => {
     });
   });
 
-  it('keeps a short multiword chassis whole instead of its first word', () => {
-    const labels = shortUnitLabels([
-      { id: 'cat', name: 'Mad Cat Prime' },
-      { id: 'loc', name: 'Locust LCT-1V' },
-    ]);
-    expect(labels.get('cat')).toBe('Mad Cat');
-    expect(labels.get('loc')).toBe('Locust');
-  });
-
   it('falls back to the model code when a multiword chassis exceeds the cell', () => {
     const labels = shortUnitLabels([
       { id: 'hawk', name: 'Shadow Hawk SHD-2H' },
@@ -201,15 +216,31 @@ describe('shortUnitLabels with multiword chassis', () => {
       expect(name.length).toBeLessThanOrEqual(9);
   });
 
-  it('keeps the distinguishing word when two chassis share a first word', () => {
-    const labels = shortUnitLabels([
-      { id: 'cat', name: 'Mad Cat Prime' },
-      { id: 'dog', name: 'Mad Dog Prime' },
+  it('cuts a long name without a model code at a word', () => {
+    const squad = { id: 's', name: 'Elemental Squad' };
+    for (const surface of ['rail', 'pill'] as const)
+      expect(shortUnitLabels([squad], surface).get('s')).toBe('Elemental');
+    const two = [squad, { id: 't', name: 'Elemental Point' }];
+    expect([...shortUnitLabels(two, 'pill').values()]).toEqual([
+      'Elemental 1',
+      'Elemental 2',
     ]);
-    expect(Object.fromEntries(labels)).toEqual({
-      cat: 'Mad Cat',
-      dog: 'Mad Dog',
-    });
+  });
+
+  it('starts with the name when its brackets hold several words', () => {
+    const platoon = { id: 'p', name: 'Foot Platoon (AFFS) (Sappers 2315+)' };
+    expect(shortUnitLabels([platoon], 'pill').get('p')).toBe('Foot Platoon');
+    expect(shortUnitLabels([platoon]).get('p')).toBe('Foot');
+  });
+
+  it.each([
+    ['Clan Field Gunners (LBX10)', 'Clan', 'Clan Field'],
+    ['Phalanx Battle Armor (B)(Sqd4)', 'Phalanx', 'Phalanx'],
+    ['Foot (Rifle 3047+ Early)', 'Foot', 'Foot'],
+  ])('ends %s before its brackets', (name, rail, pill) => {
+    const units = [{ id: 'p', name }];
+    expect(shortUnitLabels(units).get('p')).toBe(rail);
+    expect(shortUnitLabels(units, 'pill').get('p')).toBe(pill);
   });
 
   it('distinguishes repeated multiword chassis by model code', () => {
@@ -297,22 +328,13 @@ describe('TacticalTurnRail compact unit grid', () => {
     expect(visibleText(token('a2'))).toBe('AS7-K');
     expect(visibleText(token('o1'))).toBe('Marauder');
     expect(visibleText(token('a3'))).toBe('Centurion');
+    expect(visibleText(token('o2'))).toBe('Locust');
     expect(token('a1')).toHaveAccessibleName('Atlas AS7-D — Active');
     expect(token('a2')).toHaveAccessibleName('Atlas AS7-K — Moved');
     expect(token('o1')).toHaveAccessibleName('Marauder MAD-3R — Pending');
     expect(token('a3')).toHaveAccessibleName('Centurion CN9-A — Eliminated');
     expect(token('a1')).toHaveAttribute('title', 'Atlas AS7-D — Active');
   });
-
-  it.each(['Moved', 'Done', 'Ready', 'Pending', 'Active', 'Standby'])(
-    'never shows the status word %s on a cell',
-    (word) => {
-      render(<TacticalTurnRail {...props()} />);
-      for (const id of ['a1', 'a2', 'a3', 'o1', 'o2']) {
-        expect(visibleText(token(id))).not.toContain(word);
-      }
-    },
-  );
 
   it('fills available units and hollows acted units with a checked square', () => {
     render(<TacticalTurnRail {...props()} />);
@@ -456,6 +478,69 @@ describe('TacticalTurnRail compact unit grid', () => {
     expect(screen.queryByTestId('rail-force-opposing-more-after')).toBeNull();
   });
 
+  it('measures the columns again for a unit that joins, not for every new state', () => {
+    let measured = 0;
+    // Two-row columns of 88px, as many as the unit cells need, in 230px.
+    const width = jest
+      .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        measured += 1;
+        return Math.ceil(this.children.length / 2) * 88;
+      });
+    const shown = jest
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockReturnValue(230);
+    const bounds = jest
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.getAttribute('role') !== 'listitem')
+          return { left: 0, right: 230 } as DOMRect;
+        const index = Array.from(this.parentElement!.children).indexOf(this);
+        const left = Math.floor(index / 2) * 88;
+        return { left, right: left + 84 } as DOMRect;
+      });
+    const rail = (count: number, patch: Partial<IUnitGameState> = {}) => {
+      const units = Array.from({ length: count }, (_, i) =>
+        unit(`c${i}`, `Chassis${i} M-${i}`, GameSide.Player),
+      );
+      return (
+        <TacticalTurnRail
+          {...props({
+            gameUnits: units,
+            unitStates: Object.fromEntries(
+              units.map((u) => [u.id, state(u.id, u.side, patch)]),
+            ),
+            projection: {
+              ...props().projection,
+              activeUnitId: null,
+              initiativeOrder: units.map((u) => u.id),
+              unresolvedUnits: units.map((u) => u.id),
+            },
+          })}
+        />
+      );
+    };
+    const cue = () => screen.queryByTestId('rail-force-allied-more-after');
+    try {
+      const { rerender } = render(rail(4));
+      expect(cue()).toBeNull();
+
+      measured = 0;
+      rerender(rail(4, { prone: true }));
+      expect(screen.getByTestId('rail-unit-c0-prone')).toBeInTheDocument();
+      expect(measured).toBe(0);
+
+      rerender(rail(6));
+      expect(cue()).toHaveTextContent('+2');
+      rerender(rail(8));
+      expect(cue()).toHaveTextContent('+4');
+      rerender(rail(4));
+      expect(cue()).toBeNull();
+    } finally {
+      for (const spy of [width, shown, bounds]) spy.mockRestore();
+    }
+  });
+
   it('never lets a tap on an edge cue select the unit hidden beneath it', () => {
     const onUnitSelect = jest.fn();
     const many = Array.from({ length: 8 }, (_, i) =>
@@ -525,53 +610,5 @@ describe('TacticalTurnRail compact unit grid', () => {
     fireEvent.click(list, { clientX: 5, clientY: 12 });
     expect(list.scrollLeft).toBe(0);
     expect(onUnitSelect).not.toHaveBeenCalled();
-  });
-
-  // jsdom has no layout; these pin the CSS contract that keeps many units
-  // inside a fixed-height header: two-row column flow, horizontal scroll,
-  // fixed cell size and room for the focus ring inside the scroller.
-  it('lays many units into a fixed two-row grid that scrolls sideways', () => {
-    const many = Array.from({ length: 24 }, (_, i) =>
-      unit(
-        `m${i}`,
-        `Mech${i} MDL-${i}`,
-        i % 2 ? GameSide.Opponent : GameSide.Player,
-      ),
-    );
-    const manyStates = Object.fromEntries(
-      many.map((u) => [u.id, state(u.id, u.side)]),
-    );
-    render(
-      <TacticalTurnRail
-        {...props({
-          gameUnits: many,
-          unitStates: manyStates,
-          selectedUnitId: null,
-          projection: {
-            ...props().projection,
-            activeUnitId: null,
-            initiativeOrder: many.map((u) => u.id),
-            unresolvedUnits: many.map((u) => u.id),
-          },
-        })}
-      />,
-    );
-    const list = screen.getByTestId('rail-force-allied-list');
-    expect(list).toHaveClass(
-      'grid',
-      'grid-flow-col',
-      'grid-rows-2',
-      'auto-cols-[5.25rem]',
-      'overflow-x-auto',
-      'p-[3px]',
-    );
-    expect(within(list).getAllByRole('listitem')).toHaveLength(12);
-    expect(token('m0')).toHaveClass('h-6', 'w-full');
-    expect(screen.getByTestId('tactical-turn-rail')).toHaveClass(
-      'lg:h-[4.25rem]',
-    );
-    expect(screen.getByTestId('rail-token-strip')).toHaveClass(
-      'sm:grid-cols-2',
-    );
   });
 });

@@ -1,12 +1,14 @@
 /**
  * What a unit's design costs new, from the bundled equipment price list. It
  * needs no load step, so the browser and the server read the same price.
- * 'Mechs and combat vehicles have a price.
+ * `calculateUnitCost` says which kinds of unit have one.
  */
 import type { IUnitNewPrice } from '@/types/campaign/UnitCombatState';
 
 import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
 import { ratedEngineName } from '@/lib/unit-cost/ratedEngine';
+import { SUIT_ARMOR, suitPartName } from '@/lib/unit-cost/smallUnitParts';
+import { spareNames } from '@/lib/unit-cost/spareSystem';
 import { calculateUnitCost } from '@/lib/unit-cost/unitCost';
 import { unitPriceGroup } from '@/types/campaign/options/priceGroups';
 import { logger } from '@/utils/logger';
@@ -43,7 +45,10 @@ const SYSTEM_PARTS = [
 ];
 
 /** The price of one of each part that this design, and only a design, prices. */
-function unitPartPrices(design: object): Record<string, number> {
+function unitPartPrices(
+  design: object,
+  suitPart: string | undefined,
+): Record<string, number> {
   const { criticalSlots } = design as {
     readonly criticalSlots?: Readonly<Record<string, readonly unknown[]>>;
   };
@@ -51,7 +56,13 @@ function unitPartPrices(design: object): Record<string, number> {
     .flat()
     .filter((slot): slot is string => typeof slot === 'string');
   return Object.fromEntries(
-    Array.from(new Set([...SYSTEM_PARTS, ...slots]))
+    Array.from(
+      new Set([
+        ...SYSTEM_PARTS,
+        ...(suitPart ? [suitPart, SUIT_ARMOR] : []),
+        ...slots,
+      ]),
+    )
       .filter((part) => isStandInPrice(part) && !isStandInPrice(part, design))
       .map((part) => [
         partIdFor(part),
@@ -74,15 +85,18 @@ export function unitNewPrice(design: unknown): IUnitNewPrice | undefined {
   try {
     const total = calculateUnitCost(design, catalogPrice)?.total;
     if (!total || !Number.isFinite(total) || total < 0) return;
-    const partPrices = unitPartPrices(design);
     const priceGroup = unitPriceGroup(design);
-    const enginePart = priceGroup.startsWith('mech')
-      ? ratedEngineName(design)
-      : undefined;
+    const suitPart =
+      priceGroup === 'battleArmor' ? suitPartName(design) : undefined;
+    const partPrices = unitPartPrices(design, suitPart);
+    const mech = priceGroup.startsWith('mech');
+    const enginePart = mech ? ratedEngineName(design) : undefined;
     const upkeep = unitUpkeepFacts(design);
     return {
       cBills: total,
       ...(enginePart && { enginePart }),
+      ...(mech && { spares: spareNames(design) }),
+      ...(suitPart && { suitPart }),
       ...(upkeep && { upkeep }),
       ...(Object.keys(partPrices).length > 0 && { partPrices }),
       priceGroup,

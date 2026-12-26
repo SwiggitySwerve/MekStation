@@ -1,14 +1,18 @@
+import type { IBattleModifier } from '@/types/scenario';
+
+import { GameSide } from '@/types/gameplay';
 import { ModifierEffect, ScenarioObjectiveType } from '@/types/scenario';
+import {
+  SUPPORT_RULES,
+  SUPPORT_SHELLS,
+} from '@/utils/gameplay/artillery/artillerySupport';
 import { MINEFIELD_CHOICES } from '@/utils/gameplay/minefields/minefieldSetting';
 
-import { defineBattleModifier } from './modifierDefinition';
+const BATTERY = `${SUPPORT_SHELLS} shells, one a turn. A unit calls each one in on a hex; it lands after the next turn's movement and does 15 damage there and 5 next to it.`;
 
-export const MINEFIELD = defineBattleModifier({
+export const MINEFIELD: IBattleModifier = {
   id: 'minefield',
   name: 'Minefield',
-  descriptionParts: [
-    'Eight hidden minefields lie between the forces. A unit of either side that enters one sets it off on 9 or more and takes 10 damage.',
-  ],
   effect: ModifierEffect.Negative,
   applicability: {
     weight: 12,
@@ -27,14 +31,13 @@ export const MINEFIELD = defineBattleModifier({
     minefields: MINEFIELD_CHOICES[0].setting,
   },
   tags: ['hazard', 'mines', 'difficulty'],
-});
+  description:
+    'Eight hidden minefields lie between the forces. A unit of either side that enters one sets it off on 9 or more and takes 10 damage.',
+};
 
-export const ARTILLERY_SUPPORT = defineBattleModifier({
+export const ARTILLERY_SUPPORT: IBattleModifier = {
   id: 'artillery_support',
   name: 'Artillery Support',
-  descriptionParts: [
-    'You have access to off-map artillery support. Once per game, call in a barrage dealing 15 damage to a 3-hex radius.',
-  ],
   effect: ModifierEffect.Positive,
   applicability: {
     weight: 8,
@@ -46,22 +49,16 @@ export const ARTILLERY_SUPPORT = defineBattleModifier({
   },
   implementation: {
     type: 'equipment_effect',
-    parameters: {
-      uses: 1,
-      damage: 15,
-      radius: 3,
-      callTime: 2,
-    },
+    parameters: { shells: SUPPORT_SHELLS },
+    optionalRules: [SUPPORT_RULES[GameSide.Player]],
   },
   tags: ['support', 'artillery', 'help'],
-});
+  description: `A Thumper battery off the map fires for you: ${BATTERY}`,
+};
 
-export const ENEMY_ARTILLERY = defineBattleModifier({
+export const ENEMY_ARTILLERY: IBattleModifier = {
   id: 'enemy_artillery',
   name: 'Enemy Artillery',
-  descriptionParts: [
-    'The enemy has artillery support. Every 3 turns, a random player unit is targeted with a 10-damage strike.',
-  ],
   effect: ModifierEffect.Negative,
   applicability: {
     weight: 10,
@@ -73,11 +70,9 @@ export const ENEMY_ARTILLERY = defineBattleModifier({
   },
   implementation: {
     type: 'equipment_effect',
-    parameters: {
-      frequency: 3,
-      damage: 10,
-      targetSelection: 'random',
-    },
+    parameters: { shells: SUPPORT_SHELLS },
+    optionalRules: [SUPPORT_RULES[GameSide.Opponent]],
   },
   tags: ['hazard', 'artillery', 'difficulty'],
-});
+  description: `A Thumper battery off the map fires for the enemy: ${BATTERY}`,
+};

@@ -12,11 +12,11 @@
  */
 
 import type {
-  IGameState,
   IMovementCapability,
   IMovementStackingDecision,
   IUnitGameState,
 } from '@/types/gameplay';
+import type { IUnitSightLevel } from '@/utils/gameplay/lineOfSight.types';
 
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { isSuperHeavy } from '@/utils/construction/constructionRules/tonnage';
@@ -24,7 +24,7 @@ import { isLargeSupportVehicle } from '@/utils/construction/vehicle/engine';
 import { getSurvivingTroopers } from '@/utils/gameplay/battlearmor/state';
 import { deriveTargetIsAirborne } from '@/utils/gameplay/combatAirborne';
 import { isPlatoonDestroyed } from '@/utils/gameplay/infantry/state';
-import { isDropShipUnit } from '@/utils/gameplay/lineOfSight.terrain';
+import { isDropShipUnit } from '@/utils/gameplay/unitFootprint';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import {
   isLamUnitType,
@@ -34,6 +34,7 @@ import {
   normalizedKey,
 } from '@/utils/unit/mekUnitTypeTokens';
 
+import { normalizeNonNegativeInteger } from './altitudeControlAccounting';
 import {
   resolveRuntimeMovementCapability,
   runtimeMovementAltitudeControlContext,
@@ -42,8 +43,10 @@ import {
   isExplicitQuadVeeVehicleMode,
   normalizedConversionMode,
 } from './runtimeConversionMode';
+import { squadAltitude } from './squadFlight';
 import {
   GROUND_MOTION_BY_KEY,
+  NAVAL_MOTIONS,
   SURFACE_MOTIONS,
   TYPE_BUCKET_BY_KEY,
 } from './stackingTables';
@@ -68,7 +71,7 @@ const ALL_ALLOWED: IMovementStackingDecision = Object.freeze({
   canLeaveStart: true,
 });
 
-interface IResolvedUnit {
+interface IResolvedUnit extends IUnitSightLevel {
   readonly unit: IUnitGameState;
   readonly isMek: boolean;
   readonly isLamFighter: boolean;
@@ -78,17 +81,11 @@ interface IResolvedUnit {
   readonly isLargeSupportTank: boolean;
   readonly isLargeSupport: boolean;
   readonly elev: number;
-  readonly height: number;
   readonly stackingLow: number;
   readonly stackingHigh: number;
   readonly enemyLow: number;
   readonly enemyHigh: number;
 }
-
-const nonNegInt = (value: number | undefined): number =>
-  value === undefined || !Number.isFinite(value)
-    ? 0
-    : Math.max(0, Math.floor(value));
 
 const isFiniteNumber = (value: number | undefined): value is number =>
   value !== undefined && Number.isFinite(value);
@@ -137,7 +134,6 @@ export function isMovementOccupant(unit: IUnitGameState): boolean {
   return (
     getUnitOperability(unit).onField &&
     isCombatStateActive(unit) &&
-    unit.isPassenger !== true &&
     unit.isMakingDFA !== true &&
     !isAirborneAeroOrSpace(unit)
   );
@@ -261,10 +257,12 @@ function resolveUnit(
   if (isMek && unit.prone === true) height = 0;
   else if (unit.infantryMounted === false) height = 0;
   else if (isFiniteNumber(unit.infantryMountHeight))
-    height = nonNegInt(unit.infantryMountHeight);
-  else if (isFiniteNumber(unit.unitHeight)) height = nonNegInt(unit.unitHeight);
+    height = normalizeNonNegativeInteger(unit.infantryMountHeight);
+  else if (isFiniteNumber(unit.unitHeight))
+    height = normalizeNonNegativeInteger(unit.unitHeight);
   else if (lamMode === 'airmek' || isLamFighter || isQuadVeeVehicle) height = 0;
-  else if (isFiniteNumber(cap?.unitHeight)) height = nonNegInt(cap.unitHeight);
+  else if (isFiniteNumber(cap?.unitHeight))
+    height = normalizeNonNegativeInteger(cap.unitHeight);
   else if (isDropship) {
     height = motionKey.includes('spheroid')
       ? DROPSHIP_SPHEROID_HEIGHT
@@ -284,16 +282,22 @@ function resolveUnit(
       ? undefined
       : runtimeMovementAltitudeControlContext(unit);
   const ridesSurface =
-    (groundMotion !== undefined && SURFACE_MOTIONS.has(groundMotion)) ||
+    SURFACE_MOTIONS.has(groundMotion) ||
     isVtol ||
     lamMode === 'airmek' ||
+    unit.terrainGear?.includes('amphibious') === true ||
     cap?.waterCapability?.fullyAmphibious === true;
-  // Levels are counted from the hex surface, so a submerged unit is below 0.
-  const elev = altCtx
-    ? nonNegInt(altCtx.altitudeControlAltitude)
-    : ridesSurface
-      ? 0
-      : 0 - waterDepth;
+  // Levels are counted from the hex surface, so a submerged unit is below 0,
+  // and a squad that flies is at its recorded altitude.
+  const flown = squadAltitude(unit) ?? 0;
+  const heldLevel = altCtx
+    ? normalizeNonNegativeInteger(altCtx.altitudeControlAltitude)
+    : flown > 0
+      ? flown
+      : ridesSurface
+        ? 0
+        : undefined;
+  const elev = heldLevel ?? 0 - waterDepth;
   const inBuilding =
     typeof unit.occupiedBuildingId === 'string' &&
     unit.occupiedBuildingId.trim().length > 0;
@@ -307,6 +311,9 @@ function resolveUnit(
     isDropship,
     isLargeSupportTank,
     isLargeSupport: isLargeSupportTank || isDropship || isSuperHeavyMek,
+    heldLevel,
+    hovers: groundMotion === GroundMotionType.HOVER,
+    naval: NAVAL_MOTIONS.has(groundMotion),
     elev,
     height,
     stackingLow: elev,
@@ -316,11 +323,31 @@ function resolveUnit(
   };
 }
 
-function hasStackingViolation(
+/**
+ * Where a unit's top is for a line of sight (`Entity.relHeight`,
+ * Entity.java:3320). Undefined for an aircraft in flight.
+ */
+export function unitSightLevel(
+  unit: IUnitGameState,
+): IUnitSightLevel | undefined {
+  if (isAirborneAeroOrSpace(unit)) return undefined;
+  const { heldLevel, height, hovers, naval } = resolveUnit({ unit }, 0);
+  return { heldLevel, height, hovers, naval };
+}
+
+/** A support vehicle so large that units get on and off from beside it. */
+export const isLargeSupportTank = (unit: IUnitGameState): boolean =>
+  resolveUnit({ unit }, 0).isLargeSupportTank;
+
+/**
+ * The unit that makes the hex one too many for `mover`, as
+ * `Compute.stackingViolation` returns it. Of two friends already there it
+ * names the last, where MegaMek rolls a die for one of them.
+ */
+function violatorAmong(
   mover: IResolvedUnit,
   others: readonly IResolvedUnit[],
-  rules?: Pick<IGameState, 'sequencedTurns'>,
-): boolean {
+): string | undefined {
   let totalUnits = 1;
   let friendlyOthers = 0;
 
@@ -335,13 +362,6 @@ function hasStackingViolation(
     ) {
       continue;
     }
-    // Sequenced matches deliberately disallow the mixed-unit stops permitted
-    // by Compute.java:686-727 (48fcb2f64). Overflight and transit are separate.
-    // Infantry may still stop with an enemy, or no squad could reach the legs
-    // it attacks (Compute.java:6126-6218); the limits below then apply.
-    const infantryMeetsEnemy =
-      mover.isInfantry && other.unit.side !== mover.unit.side;
-    if (rules?.sequencedTurns && !infantryMeetsEnemy) return true;
     if (mover.isStackingMek && other.isStackingMek) {
       const grappledExempt =
         mover.isMek &&
@@ -350,35 +370,26 @@ function hasStackingViolation(
         !other.isLamFighter &&
         other.unit.grappledUnitId === mover.unit.id &&
         !isChainWhipGrappled(other.unit);
-      if (!grappledExempt) return true;
+      if (!grappledExempt) return other.unit.id;
     }
-    if (mover.isLargeSupport && !other.isInfantry) return true;
-    if (other.isLargeSupport && !mover.isInfantry) return true;
+    if (mover.isLargeSupport && !other.isInfantry) return other.unit.id;
+    if (other.isLargeSupport && !mover.isInfantry) return other.unit.id;
     totalUnits += 1;
-    if (totalUnits > MAX_TOTAL_UNITS_PER_HEX) return true;
+    if (totalUnits > MAX_TOTAL_UNITS_PER_HEX) return other.unit.id;
     if (other.unit.side === mover.unit.side) {
       friendlyOthers += 1;
-      if (friendlyOthers >= MAX_FRIENDLY_UNITS_PER_HEX) return true;
+      if (friendlyOthers >= MAX_FRIENDLY_UNITS_PER_HEX) return other.unit.id;
     }
   }
-  return false;
+  return undefined;
 }
 
-/**
- * Evaluate normal ground-board movement and jump-landing stacking/pass-through
- * legality for `mover` against all `occupants` on one candidate hex (including
- * `mover` when present). `waterDepth` is the depth of water a unit on the
- * bottom of that hex stands in (0 on dry ground, ice and bridges).
- */
-export function movementStackingDecision(
+/** The occupants that count for `mover`, itself and its rider apart. */
+function countedOthers(
   mover: IMovementStackingUnit,
   occupants: readonly IMovementStackingUnit[],
-  rules?: Pick<IGameState, 'sequencedTurns'>,
-  waterDepth = 0,
-): IMovementStackingDecision {
-  if (isAirborneAeroOrSpace(mover.unit)) return ALL_ALLOWED;
-
-  const moverResolved = resolveUnit(mover, waterDepth);
+  waterDepth: number,
+): readonly IResolvedUnit[] {
   // A swarming squad travels with its host, so it blocks no hex for it.
   const seenIds = new Set<string>([mover.unit.id]);
   const rider = mover.unit.swarmedByUnitId;
@@ -392,9 +403,44 @@ export function movementStackingDecision(
     if (!isSameBoard(mover.unit, candidate.unit)) continue;
     others.push(resolveUnit(candidate, waterDepth));
   }
+  return others;
+}
+
+/**
+ * The unit that must leave when `mover` ends in a hex with `occupants`, or
+ * undefined when they may all stand there. Whoever pushes, falls or slides
+ * into a hex asks this (TWGameManager.java:4674, 9513, 9785, 17061).
+ */
+export function stackingViolator(
+  mover: IMovementStackingUnit,
+  occupants: readonly IMovementStackingUnit[],
+  waterDepth = 0,
+): string | undefined {
+  if (isAirborneAeroOrSpace(mover.unit)) return undefined;
+  return violatorAmong(
+    resolveUnit(mover, waterDepth),
+    countedOthers(mover, occupants, waterDepth),
+  );
+}
+
+/**
+ * Evaluate normal ground-board movement and jump-landing stacking/pass-through
+ * legality for `mover` against all `occupants` on one candidate hex (including
+ * `mover` when present). `waterDepth` is the depth of water a unit on the
+ * bottom of that hex stands in (0 on dry ground, ice and bridges).
+ */
+export function movementStackingDecision(
+  mover: IMovementStackingUnit,
+  occupants: readonly IMovementStackingUnit[],
+  waterDepth = 0,
+): IMovementStackingDecision {
+  if (isAirborneAeroOrSpace(mover.unit)) return ALL_ALLOWED;
+
+  const moverResolved = resolveUnit(mover, waterDepth);
+  const others = countedOthers(mover, occupants, waterDepth);
   if (others.length === 0) return ALL_ALLOWED;
 
-  const stackingViolation = hasStackingViolation(moverResolved, others, rules);
+  const stackingViolation = violatorAmong(moverResolved, others) !== undefined;
   let blockedByEnemyMekEntry = false;
   let blockedByEnemyExit = false;
   let blockedByLargeSupportExit = false;

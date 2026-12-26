@@ -15,10 +15,11 @@ import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { isContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
+import { plural } from '@/utils/formatting/plural';
 
 import type { ICampaignDayStores } from './campaignDayStores';
 
-import { addCampaignDays } from './campaignCalendar';
+import { addCampaignDays, formatCampaignDate } from './campaignCalendar';
 import {
   campaignDay,
   costOfMissing,
@@ -27,6 +28,7 @@ import {
 } from './contracts/contractBattles';
 import { isFirstOfMonth } from './dayPipeline';
 import { isPrisonerEventDay } from './events/prisoner/prisonerEventProcessor';
+import { openCaptiveOffer } from './prisoners/captives';
 import { openPrisonerDecision } from './prisoners/decisions';
 import { createDailyCostsProcessor } from './processors/dailyCostsProcessor';
 import { createFinancialProcessor } from './processors/financialProcessor';
@@ -74,9 +76,6 @@ export function battlesAwaitingAnswer(
   });
 }
 
-const counted = (count: number, noun: string): string =>
-  `${count} ${noun}${count === 1 ? '' : 's'}`;
-
 function battleWarnings(
   campaign: ICampaign,
   days: number,
@@ -101,8 +100,8 @@ function battleWarnings(
           id: `battle-due-${contract.id}`,
           text:
             missed.length === 1
-              ? `${contract.name}: the battle that must be fought by ${firstMissed.dueOn} would be missed. ${costOfMissing(missed)}`
-              : `${contract.name}: ${missed.length} battles would be missed, the first due by ${firstMissed.dueOn}. ${costOfMissing(missed)}`,
+              ? `${contract.name}: the battle that must be fought by ${formatCampaignDate(firstMissed.dueOn)} would be missed. ${costOfMissing(missed)}`
+              : `${contract.name}: ${missed.length} battles would be missed, the first due by ${formatCampaignDate(firstMissed.dueOn)}. ${costOfMissing(missed)}`,
           ...link,
         });
       const end = contract.endDate ? new Date(contract.endDate) : undefined;
@@ -110,7 +109,7 @@ function battleWarnings(
       if (end && end <= lastPassing && stranded > 0)
         warnings.push({
           id: `contract-ending-${contract.id}`,
-          text: `${contract.name} ends on ${campaignDay(end)} with ${counted(stranded, 'battle')} still open. A battle cannot be fought after the contract ends.`,
+          text: `${contract.name} ends on ${formatCampaignDate(end)} with ${plural(stranded, 'battle')} still open. A battle cannot be fought after the contract ends.`,
           ...link,
         });
       return warnings;
@@ -139,6 +138,31 @@ export const battlesLostUnseen = (
   askedAbout: ReadonlySet<string>,
 ): readonly IDayWarning[] =>
   battleWarnings(campaign, 1, queuedOutcomes, askedAbout);
+
+/**
+ * Whether `after` waits for an answer of the player that `before` did not: to
+ * a battle, a ransom offer or a prisoner matter.
+ */
+export function opensMatter(before: ICampaign, after: ICampaign): boolean {
+  const known = openBattleIds(before, []);
+  const isNew = (now?: string, then?: string): boolean =>
+    now !== undefined && now !== then;
+  return (
+    [...openBattleIds(after, [])].some((id) => !known.has(id)) ||
+    isNew(
+      after.prisonerRansomOffer?.offeredOn,
+      before.prisonerRansomOffer?.offeredOn,
+    ) ||
+    isNew(
+      after.capturedRansomOffer?.offeredOn,
+      before.capturedRansomOffer?.offeredOn,
+    ) ||
+    isNew(
+      after.prisonerCustody?.decision?.openedOn,
+      before.prisonerCustody?.decision?.openedOn,
+    )
+  );
+}
 
 /** The bills of the coming days, from the processors that will charge them. */
 function moneyWarnings(
@@ -183,13 +207,14 @@ function ransomWarnings(
     href: `/gameplay/campaigns/${campaign.id}/personnel`,
     linkLabel: 'Open Personnel',
   });
-  const { prisonerRansomOffer: theirs, capturedRansomOffer: ours } = campaign;
+  const theirs = campaign.prisonerRansomOffer;
+  const ours = openCaptiveOffer(campaign);
   return [
     ...(theirs && lapses(theirs.offeredOn)
       ? [
           warning(
             'ransom-offer',
-            `The ransom offer of ${new Money(theirs.amount).format()} for ${counted(theirs.prisonerIds.length, 'prisoner')} lapses.`,
+            `The ransom offer of ${new Money(theirs.amount).format()} for ${plural(theirs.prisonerIds.length, 'prisoner')} lapses.`,
           ),
         ]
       : []),
@@ -197,7 +222,7 @@ function ransomWarnings(
       ? [
           warning(
             'captive-ransom-offer',
-            `The enemy's offer to return ${counted(ours.pilotIds.length, 'captured pilot')} for ${new Money(ours.amount).format()} lapses.`,
+            `The enemy's offer to return ${plural(ours.pilotIds.length, 'captured pilot')} for ${new Money(ours.amount).format()} lapses.`,
           ),
         ]
       : []),
@@ -249,7 +274,7 @@ export function dayAdvanceWarnings(
       ? [
           {
             id: 'battle-results',
-            text: `${counted(waiting.length, 'battle result')} not yet applied to the campaign. Advancing applies ${waiting.length === 1 ? 'it' : 'them'}, so review first if you want to check.`,
+            text: `${plural(waiting.length, 'battle result')} not yet applied to the campaign. Advancing applies ${waiting.length === 1 ? 'it' : 'them'}, so review first if you want to check.`,
             href: `/gameplay/games/${firstWaiting.matchId}/review`,
             linkLabel: 'Review Result',
           },

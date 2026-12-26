@@ -12,7 +12,6 @@ import {
   replayCampaignSourceContracts,
 } from '@/lib/campaign/authority/campaignSourcePrivateEnvelope';
 import { buildScopedCampaignSnapshot } from '@/lib/campaign/delivery/buildScopedCampaignSnapshot';
-import { foldCampaignGrantDeliveryItems } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
 import { appendCampaignCommandBatch } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
@@ -30,9 +29,7 @@ import {
   openCampaignDeliveryHarness,
 } from '../../delivery/__tests__/grantProjectionHarness';
 import {
-  buildRoomCodeGuestHydration,
   composeRoomCodeGuestState,
-  grantCursorFromReplicaCursor,
   genesisStateFromHostLog,
   roomCodeGuestClientSnapshotEvent,
 } from '../roomCodeGuestHydration';
@@ -135,67 +132,6 @@ describe('composeRoomCodeGuestState', () => {
       1_000_000,
     );
   });
-
-  it('folds in-scope incrementals onto genesis', () => {
-    const items: readonly ICampaignGrantDeliveryItem[] = [
-      {
-        deliverySequence: 1,
-        event: {
-          type: 'CampaignDayAdvanced',
-          campaignId: CAMPAIGN_ID,
-          ts: TS,
-          authorPlayerId: 'pid_host',
-          scope: 'campaign',
-          payload: { newDay: 4 },
-        },
-      },
-    ];
-    const state = composeRoomCodeGuestState(
-      CAMPAIGN_ID,
-      [genesis(500_000)],
-      items,
-    );
-    expect(state.balance).toBe(500_000);
-    expect(state.day).toBe(4);
-  });
-
-  it('maps replica cursor 1 back to projector afterSequence 0', () => {
-    expect(
-      grantCursorFromReplicaCursor({
-        deliveryEpochId: 'epoch-a',
-        afterSequence: 1,
-      }),
-    ).toEqual({ deliveryEpochId: 'epoch-a', afterSequence: 0 });
-  });
-
-  it('folds replica hydration items to the composed guest state', () => {
-    const items: readonly ICampaignGrantDeliveryItem[] = [
-      {
-        deliverySequence: 1,
-        event: {
-          type: 'CampaignDayAdvanced',
-          campaignId: CAMPAIGN_ID,
-          ts: TS,
-          authorPlayerId: 'pid_host',
-          scope: 'campaign',
-          payload: { newDay: 4 },
-        },
-      },
-    ];
-    const hydration = buildRoomCodeGuestHydration(
-      CAMPAIGN_ID,
-      [genesis(500_000)],
-      items,
-      'epoch-a',
-      TS,
-      'pid_host',
-    );
-    expect(
-      foldCampaignGrantDeliveryItems(CAMPAIGN_ID, hydration.replicaItems),
-    ).toEqual(hydration.state);
-    expect(hydration.state.day).toBe(4);
-    expect(hydration.state.balance).toBe(500_000);
-  });
 });
 /**
  * Source-only leak row for the ROOM-CODE hydration surface (design D12,
@@ -205,9 +141,9 @@ describe('composeRoomCodeGuestState', () => {
  * that re-folds those items and republishes a campaign-scope
  * `CampaignSnapshotPublished` -- inherits that same boundary rather than
  * owning one of its own. It runs the real path
- * `handleRoomCodeGuestJoin.hydrateFirstJoin` runs:
+ * `handleRoomCodeGuestJoin` runs:
  * `buildScopedCampaignSnapshot` over a real SQLite journal, then
- * `buildRoomCodeGuestHydration` over the page it returns.
+ * `composeRoomCodeGuestState` over the page it returns.
  */
 describe('room-code guest hydration source-only private envelope', () => {
   let harness: Awaited<ReturnType<typeof openCampaignDeliveryHarness>>;
@@ -337,37 +273,34 @@ describe('room-code guest hydration source-only private envelope', () => {
     expect(built.kind).toBe('snapshot');
     if (built.kind !== 'snapshot') return;
 
-    const hydration = buildRoomCodeGuestHydration(
+    const state = composeRoomCodeGuestState(
       LEAK_CAMPAIGN_ID,
       [leakGenesis()],
       built.page.items,
-      built.page.deliveryEpochId,
-      EVENT_TS,
-      'pid_host',
     );
     const clientSnapshot = roomCodeGuestClientSnapshotEvent({
       campaignId: LEAK_CAMPAIGN_ID,
       matchId: 'match-room-code',
-      state: hydration.state,
+      state,
       ts: EVENT_TS,
       authorPlayerId: 'pid_host',
-      revision: hydration.projectorHead,
+      revision: 0,
     });
 
     // POSITIVE shape assertion, not a missing-key check: the hydrated
     // ledger entry must be EXACTLY the three-field compact contract.
     // `toEqual` fails on any extra key, so a private field folded in
     // through the projection cannot pass by being merely unnamed here.
-    expect(hydration.state.contracts).toEqual({
+    expect(state.contracts).toEqual({
       'offer-taken': { ...COMPACT_CONTRACT },
     });
-    // The replica item the guest actually receives, whole.
-    const accepted = hydration.replicaItems.filter(function (item) {
+    // The projected item the state is folded from, whole.
+    const accepted = built.page.items.filter(function (item) {
       return item.event.type === 'ContractAccepted';
     });
     expect(accepted).toHaveLength(1);
     expect(accepted[0]).toEqual({
-      deliverySequence: 2,
+      deliverySequence: 1,
       event: {
         type: 'ContractAccepted',
         campaignId: LEAK_CAMPAIGN_ID,
@@ -378,11 +311,11 @@ describe('room-code guest hydration source-only private envelope', () => {
       },
     });
 
-    // Byte scan across every surface the guest sees: the replica backfill
-    // page, the recomposed snapshot state, and the client snapshot frame.
+    // Byte scan across every surface: the projected page, the
+    // recomposed snapshot state, and the client snapshot frame.
     const surfaces: readonly string[] = [
-      JSON.stringify(hydration.replicaItems),
-      JSON.stringify(hydration.state),
+      JSON.stringify(built.page.items),
+      JSON.stringify(state),
       JSON.stringify(clientSnapshot),
     ];
     for (const wire of surfaces) {

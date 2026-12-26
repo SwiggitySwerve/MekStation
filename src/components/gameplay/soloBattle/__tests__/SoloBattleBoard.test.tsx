@@ -8,6 +8,7 @@ import '@testing-library/jest-dom';
 import type { IGameSession } from '@/types/gameplay';
 import type { IAttackDeclaredPayload } from '@/types/gameplay/GameSessionAttackEvents';
 
+import { physicalOptionsByTarget } from '@/lib/battle-session/planning/physicalAttackOptions';
 import {
   open,
   opponentId,
@@ -20,6 +21,7 @@ import {
 } from '@/lib/campaign/battle/campaignBattle';
 import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import {
+  Facing,
   FiringArc,
   GameEventType,
   GamePhase,
@@ -27,16 +29,14 @@ import {
   GameStatus,
   MovementType,
 } from '@/types/gameplay';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { createPhaseChangedEvent } from '@/utils/gameplay/gameEvents';
 import { hexDistance } from '@/utils/gameplay/hexMath';
+import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
+import { unitNames } from '../../soloUnitDisplay';
 import { SoloBattleBoard } from '../SoloBattleBoard';
-import {
-  unitNames,
-  physicalOptionsByTarget,
-  soloBattleGrid,
-} from '../soloBattleBoard.model';
 
 type Stop = (battle: ICampaignBattle) => boolean;
 
@@ -95,7 +95,7 @@ function adjacentPhysicalSession(battle: ICampaignBattle): IGameSession {
   const { session } = battle;
   const units = session.currentState.units;
   const enemy = units[opponentId];
-  const position = { q: enemy.position.q, r: enemy.position.r - 1 };
+  const position = { q: enemy.position.q + 1, r: enemy.position.r - 1 };
   return {
     ...session,
     currentState: {
@@ -106,8 +106,8 @@ function adjacentPhysicalSession(battle: ICampaignBattle): IGameSession {
         [playerId]: {
           ...units[playerId],
           position,
-          facing: 3,
-          secondaryFacing: 3,
+          facing: Facing.Southwest,
+          secondaryFacing: Facing.Southwest,
         },
       },
     },
@@ -121,7 +121,7 @@ let playerPhysical: ICampaignBattle;
 let opponentMovement: ICampaignBattle;
 
 beforeAll(() => {
-  initial = open({ damaged: false, mapRadius: 9 });
+  initial = open({ damaged: false, mapRadius: 5 });
   playerMovement = drive(initial, activation(GamePhase.Movement, playerId));
   opponentMovement = drive(initial, activation(GamePhase.Movement, opponentId));
   playerWeapons = drive(initial, activation(GamePhase.WeaponAttack, playerId));
@@ -139,9 +139,12 @@ describe('alternating solo battles', () => {
   it.each([GameSide.Player, GameSide.Opponent])(
     'sends only the winning %s side’s order command',
     (winner) => {
-      const rolled = resolveCampaignAction(open({ sequencedTurns: true }), {
-        kind: 'AdvancePhase',
-      });
+      const rolled = resolveCampaignAction(
+        open({ sequencedTurns: true, mapRadius: 5 }),
+        {
+          kind: 'AdvancePhase',
+        },
+      );
       const session = {
         ...rolled.session,
         currentState: {
@@ -211,7 +214,7 @@ describe('alternating solo battles', () => {
           [opponentId, 20],
         ]),
         playerId,
-        soloBattleGrid(source),
+        createRecoveredGridFromSession(source),
       );
       return options[opponentId].map((o) => o.attackType);
     };
@@ -337,6 +340,33 @@ describe('SoloBattleBoard', () => {
       facing: 2,
       movementType: MovementType.Run,
     });
+  });
+
+  it('plans the move when the unit standing in a reachable hex is clicked', () => {
+    const { session } = playerMovement;
+    const { units } = session.currentState;
+    const from = units[playerId].position;
+    const hex = { q: from.q, r: from.r - 1 };
+    renderBoard(playerMovement, {
+      session: {
+        ...session,
+        currentState: {
+          ...session.currentState,
+          units: {
+            ...units,
+            [playerId]: { ...units[playerId], facing: 0 },
+            [opponentId]: {
+              ...units[opponentId],
+              unitType: UnitType.VEHICLE,
+              position: hex,
+            },
+          },
+        },
+      },
+    });
+    const destination = screen.getByRole('combobox', { name: 'Destination' });
+    fireEvent.click(screen.getByTestId(`unit-token-${opponentId}`));
+    expect(destination).toHaveValue(`${hex.q},${hex.r}`);
   });
 
   it('prices the chosen final facing as the server charges it before Move Unit', () => {
@@ -560,7 +590,7 @@ describe('SoloBattleBoard', () => {
     expect(
       screen.queryByRole('button', { name: 'Declare Physical Attack' }),
     ).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Pass activation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
     expect(onAction).toHaveBeenCalledTimes(1);
     expect(onAction).toHaveBeenCalledWith({ kind: 'Pass', unitId: playerId });
   });
@@ -857,7 +887,7 @@ describe('SoloBattleBoard', () => {
     for (const kick of kicks)
       expect(kick.closest('label')).toHaveTextContent('16 dmg');
     for (const punch of punches)
-      expect(punch.closest('label')).toHaveTextContent('8 dmg');
+      expect(punch.closest('label')).toHaveTextContent(' 8 dmg');
   });
 
   it('opens a live battle at the top of its scrolling page without taking focus, then never moves on actions, re-renders or focused orders', () => {

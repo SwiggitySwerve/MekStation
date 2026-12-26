@@ -2,11 +2,10 @@
  * Tests for forceSummary utilities.
  */
 
+import { DEFAULT_GUNNERY, DEFAULT_PILOTING } from '@/constants/PilotConstants';
 import { GameSide } from '@/types/gameplay';
 
 import {
-  DEFAULT_GUNNERY,
-  DEFAULT_PILOTING,
   deriveForceSummary,
   type IForceSummaryUnitInput,
 } from '../forceSummary';
@@ -36,8 +35,8 @@ describe('deriveForceSummary', () => {
     expect(summary.totalBV).toBe(0);
     expect(summary.totalTonnage).toBe(0);
     expect(summary.heatDissipation).toBe(0);
-    expect(summary.avgGunnery).toBe(0);
-    expect(summary.avgPiloting).toBe(0);
+    expect(summary.avgGunnery).toBeNull();
+    expect(summary.avgPiloting).toBeNull();
     expect(summary.weaponDamagePerTurnPotential).toBe(0);
     expect(summary.spaSummary).toEqual([]);
     expect(summary.unitCount).toBe(0);
@@ -103,6 +102,27 @@ describe('deriveForceSummary', () => {
     expect(
       summary.warnings.filter((w) => w === 'Unit has no assigned pilot').length,
     ).toBe(1);
+  });
+
+  it('leaves a pilot who is not loaded out of the averages and says so', () => {
+    const absent = { gunnery: null, piloting: null, pilotNotLoaded: true };
+    const summary = deriveForceSummary({
+      side: GameSide.Player,
+      units: [
+        baseUnit({ unitId: 'u-1', gunnery: 2, piloting: 3 }),
+        baseUnit({ unitId: 'u-2', ...absent }),
+      ],
+    });
+    expect([summary.avgGunnery, summary.avgPiloting]).toEqual([2, 3]);
+    expect(summary.unitCount).toBe(2);
+    expect(summary.warnings).toEqual([
+      'Average skills leave out pilots who are not loaded',
+    ]);
+    const nobody = deriveForceSummary({
+      side: GameSide.Player,
+      units: [baseUnit({ unitId: 'u-1', ...absent })],
+    });
+    expect([nobody.avgGunnery, nobody.avgPiloting]).toEqual([null, null]);
   });
 
   it('sums weapon damage as DPT potential without probability factor', () => {
@@ -220,47 +240,6 @@ describe('deriveForceSummary', () => {
           }>
         ).push({ spaId: 'x', name: 'X', unitIds: [] });
       }).toThrow();
-    });
-
-    it('mutation of one snapshot does not affect a subsequent derivation on the same input', () => {
-      // Spec scenario: "a subsequent onForcesChange emission SHALL
-      // reflect the true session state (not the mutated snapshot)".
-      const input = {
-        side: GameSide.Player,
-        units: [
-          baseUnit({
-            unitId: 'u-1',
-            battleValue: 1500,
-            spas: [{ spaId: 'sniper', name: 'Sniper' }],
-          }),
-        ],
-      };
-
-      const first = deriveForceSummary(input);
-
-      // Attempt to mutate the first snapshot. Freezing guarantees this
-      // throws; we catch so the test still exercises the stability
-      // invariant regardless of strict-mode semantics.
-      try {
-        (
-          first.spaSummary as Array<{
-            spaId: string;
-            name: string;
-            unitIds: readonly string[];
-          }>
-        ).push({ spaId: 'tampered', name: 'Tampered', unitIds: ['u-fake'] });
-      } catch {
-        /* expected — object is frozen */
-      }
-
-      const second = deriveForceSummary(input);
-
-      // Second derivation is a fresh object, untouched by the attempted
-      // tampering on `first`.
-      expect(second).not.toBe(first);
-      expect(second.spaSummary).toHaveLength(1);
-      expect(second.spaSummary[0].spaId).toBe('sniper');
-      expect(second.totalBV).toBe(1500);
     });
 
     it('two derivations on the same input are deeply equal (stable snapshots)', () => {

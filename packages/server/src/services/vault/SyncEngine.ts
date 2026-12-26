@@ -7,7 +7,6 @@
 
 import type {
   ContentApplyFn,
-  ContentDataFn,
   ContentHashFn,
   ItemNameFn,
 } from '@/services/vault/SyncEngine.types';
@@ -41,10 +40,6 @@ import {
   getChangeLogRepository,
 } from './ChangeLogRepository';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 /**
  * Reconciliation result
  */
@@ -54,14 +49,7 @@ export interface IReconciliationResult {
   skipped: IChangeLogEntry[];
 }
 
-// Re-exported from SyncEngine.types so existing consumers that import these
-// callback types from `@/services/vault/SyncEngine` (or via the vault barrel
-// index) keep working unchanged.
-export type { ContentHashFn, ContentDataFn };
-
-// =============================================================================
-// Service
-// =============================================================================
+export type { ContentHashFn };
 
 /**
  * Sync Engine for managing vault synchronization
@@ -70,7 +58,6 @@ export class SyncEngine {
   private changeLog: ChangeLogRepository;
   private syncStates: Map<string, ISyncState> = new Map();
   private contentHashFn?: ContentHashFn;
-  private contentDataFn?: ContentDataFn;
   private itemNameFn?: ItemNameFn;
   private contentApplyFn?: ContentApplyFn;
 
@@ -83,13 +70,6 @@ export class SyncEngine {
    */
   readonly setContentHashFn = (fn: ContentHashFn): void => {
     this.contentHashFn = fn;
-  };
-
-  /**
-   * Set content data function for getting content data
-   */
-  readonly setContentDataFn = (fn: ContentDataFn): void => {
-    this.contentDataFn = fn;
   };
 
   /**
@@ -108,10 +88,6 @@ export class SyncEngine {
   readonly setContentApplyFn = (fn: ContentApplyFn): void => {
     this.contentApplyFn = fn;
   };
-
-  // ===========================================================================
-  // Change Tracking
-  // ===========================================================================
 
   /**
    * Record a local change
@@ -155,16 +131,9 @@ export class SyncEngine {
     return this.changeLog.getUnsynced();
   };
 
-  /**
-   * Get current version
-   */
   readonly getCurrentVersion = async (): Promise<number> => {
     return this.changeLog.getCurrentVersion();
   };
-
-  // ===========================================================================
-  // Reconciliation
-  // ===========================================================================
 
   /**
    * Apply changes received from a peer
@@ -212,7 +181,6 @@ export class SyncEngine {
       }
     }
 
-    // Update sync state for this peer
     if (changes.length > 0) {
       const maxVersion = Math.max(...changes.map((c) => c.version));
       this.updateSyncState(peerId, maxVersion);
@@ -311,13 +279,6 @@ export class SyncEngine {
     }
   }
 
-  // ===========================================================================
-  // Conflict Resolution
-  // ===========================================================================
-
-  /**
-   * Get pending conflicts
-   */
   readonly getPendingConflicts = async (): Promise<ISyncConflict[]> => {
     const rows = await this.changeLog.getPendingConflicts();
     return mapPendingConflicts(rows);
@@ -360,20 +321,10 @@ export class SyncEngine {
     });
   };
 
-  // ===========================================================================
-  // Sync State Management
-  // ===========================================================================
-
-  /**
-   * Get sync state for a peer
-   */
   readonly getSyncState = (peerId: string): ISyncState | undefined => {
     return this.syncStates.get(peerId);
   };
 
-  /**
-   * Update sync state for a peer
-   */
   private updateSyncState(peerId: string, lastVersion: number): void {
     const existing = this.syncStates.get(peerId) || {
       peerId,
@@ -391,9 +342,6 @@ export class SyncEngine {
     });
   }
 
-  /**
-   * Set sync status for a peer
-   */
   readonly setSyncStatus = (
     peerId: string,
     status: 'idle' | 'syncing' | 'error',
@@ -423,23 +371,13 @@ export class SyncEngine {
     await this.changeLog.markSynced(changeIds);
   };
 
-  /**
-   * Get all sync states
-   */
   readonly getAllSyncStates = (): ISyncState[] => {
     return Array.from(this.syncStates.values());
   };
 
-  /**
-   * Reset sync state for a peer
-   */
   readonly resetSyncState = (peerId: string): void => {
     this.syncStates.delete(peerId);
   };
-
-  // ===========================================================================
-  // Folder-Level Sync
-  // ===========================================================================
 
   /**
    * Record a folder change (when folder is created/updated/deleted)
@@ -558,10 +496,6 @@ export class SyncEngine {
     };
   };
 }
-
-// =============================================================================
-// Singleton
-// =============================================================================
 
 const syncEngineFactory: SingletonFactory<SyncEngine> = createSingleton(
   (): SyncEngine => new SyncEngine(),

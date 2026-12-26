@@ -13,13 +13,12 @@ import { TechBase } from '@/types/enums/TechBase';
 import { createEmptySelectionMemory } from '@/unit-editor/unitState';
 import {
   getValidatedSelectionUpdates,
-  getValidEngineTypes,
   getSelectionWithMemory,
   getFullyValidatedSelections,
-  isHeatSinkTypeValid,
   type ComponentSelections,
 } from '@/utils/techBaseValidation';
 import { isComponentAllowedForTechMode } from '@/utils/techBaseValidation.compatibility';
+import { COMPONENT_VALIDATORS } from '@/utils/techBaseValidation.types';
 
 describe.each([
   { is: false, clan: false, mixed: false },
@@ -169,8 +168,12 @@ describe('techBaseValidation', () => {
 
   describe('component filtering helpers', () => {
     it('should filter engine types by tech base per TechManual availability', () => {
-      const innerSphereEngines = getValidEngineTypes(TechBase.INNER_SPHERE);
-      const clanEngines = getValidEngineTypes(TechBase.CLAN);
+      const innerSphereEngines = COMPONENT_VALIDATORS.engine.getValidTypes(
+        TechBase.INNER_SPHERE,
+      );
+      const clanEngines = COMPONENT_VALIDATORS.engine.getValidTypes(
+        TechBase.CLAN,
+      );
 
       expect(innerSphereEngines).toEqual([
         EngineType.STANDARD,
@@ -192,11 +195,17 @@ describe('techBaseValidation', () => {
     });
 
     it('should enforce heat sink tech base restrictions', () => {
-      expect(isHeatSinkTypeValid(HeatSinkType.DOUBLE_CLAN, TechBase.CLAN)).toBe(
-        true,
-      );
       expect(
-        isHeatSinkTypeValid(HeatSinkType.DOUBLE_CLAN, TechBase.INNER_SPHERE),
+        COMPONENT_VALIDATORS.heatSink.isValid(
+          HeatSinkType.DOUBLE_CLAN,
+          TechBase.CLAN,
+        ),
+      ).toBe(true);
+      expect(
+        COMPONENT_VALIDATORS.heatSink.isValid(
+          HeatSinkType.DOUBLE_CLAN,
+          TechBase.INNER_SPHERE,
+        ),
       ).toBe(false);
     });
   });

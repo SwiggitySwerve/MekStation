@@ -9,7 +9,6 @@ describe('LocationArmorEditor', () => {
   const defaultProps = {
     location: MechLocation.HEAD,
     data: { location: MechLocation.HEAD, current: 9, maximum: 9 },
-    tonnage: 50,
     onChange: jest.fn(),
     onClose: jest.fn(),
   };
@@ -68,26 +67,6 @@ describe('LocationArmorEditor', () => {
     await user.click(closeButton);
 
     expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('should show front and rear inputs for torso locations', () => {
-    render(
-      <LocationArmorEditor
-        {...defaultProps}
-        location={MechLocation.CENTER_TORSO}
-        data={{
-          location: MechLocation.CENTER_TORSO,
-          current: 20,
-          maximum: 46,
-          rear: 5,
-          rearMaximum: 26,
-        }}
-      />,
-    );
-
-    // Use getAllByText since there are multiple "Front" and "Rear" elements (label and legend)
-    expect(screen.getAllByText(/Front/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/Rear/i).length).toBeGreaterThanOrEqual(1);
   });
 
   it('should not show rear input for non-torso locations', () => {
@@ -195,25 +174,6 @@ describe('LocationArmorEditor', () => {
 
     const armorInput = screen.getByRole('spinbutton');
     expect(armorInput).toBeDisabled();
-  });
-
-  it('should show total summary for torso locations', () => {
-    render(
-      <LocationArmorEditor
-        {...defaultProps}
-        location={MechLocation.CENTER_TORSO}
-        data={{
-          location: MechLocation.CENTER_TORSO,
-          current: 20,
-          maximum: 46,
-          rear: 5,
-          rearMaximum: 26,
-        }}
-      />,
-    );
-
-    // Total should be 25 (20 front + 5 rear)
-    expect(screen.getByText('25')).toBeInTheDocument();
   });
 
   it('labels torso sliders plainly and shows one total', () => {

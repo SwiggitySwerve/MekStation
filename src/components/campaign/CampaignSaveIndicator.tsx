@@ -8,8 +8,10 @@ import { CAMPAIGN_SAVE_CARD_ID, describeSaveState } from './campaignSaveStatus';
 /** Shared navigation status; the dashboard card owns recovery actions. */
 export function CampaignSaveIndicator({
   campaignId,
+  className = 'min-h-11 px-3',
 }: {
   campaignId: string;
+  className?: string;
 }): React.ReactElement {
   const heldCampaignId = useCampaignPersistenceStore((s) => s.campaignId);
   const saveState = useCampaignPersistenceStore((s) => s.saveState);
@@ -36,7 +38,7 @@ export function CampaignSaveIndicator({
         <Link
           prefetch={false}
           href={`/gameplay/campaigns/${campaignId}#${CAMPAIGN_SAVE_CARD_ID}`}
-          className="text-text-theme-secondary focus-visible:ring-accent flex min-h-11 items-center gap-2 rounded px-3 text-sm focus-visible:ring-2 focus-visible:outline-none"
+          className={`text-text-theme-secondary focus-visible:ring-accent flex items-center gap-2 rounded text-sm focus-visible:ring-2 focus-visible:outline-none ${className}`}
           aria-label={`Campaign save: ${status.label}. ${status.unsentDetail ?? ''} View save details.`}
         >
           <Badge variant={status.variant} size="sm">

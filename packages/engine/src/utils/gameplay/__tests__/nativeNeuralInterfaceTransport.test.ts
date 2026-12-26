@@ -167,23 +167,6 @@ it('keeps hardware unknown when the producer supplies no equipment inventory', (
   ).not.toHaveProperty('hasDNICockpitMod');
 });
 
-it('forwards native inputs through PSR normalization without converting compatibility state', () => {
-  const options = {
-    neuralInterfaceMode: 'Full Tracking',
-    hasDNICockpitMod: true,
-    neuralInterfaceActive: false,
-  };
-  expect(
-    modifiers.normalizeResolutionOptions(
-      options,
-      ['bvdni'],
-      false,
-      undefined,
-      5,
-    ),
-  ).toMatchObject(options);
-});
-
 it('delivers recorded mode and hardware through the session batch and single-PSR boundary', () => {
   const session = createGameSession(
     { ...config, neuralInterfaceMode: 'Full Tracking' },

@@ -9,10 +9,10 @@ import fixedWingFixtures from '@/services/units/handlers/__tests__/fixtures/fixe
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import {
-  loadCatalogState,
   importAerospaceBlk,
   parseBlkOrThrow,
 } from '@/utils/construction/aerospace/__tests__/editorMass.liveFidelity.test-helpers';
+import { loadCatalogState } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
 import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
 import { computeAerospaceConstructionMass } from '@/utils/construction/aerospace/sourceMass';
 
@@ -41,7 +41,7 @@ describe('aerospace live-state, explicit-zero, sparse, bay-edit, and BLK fidelit
       expect(reimported.armorType).toBe(ArmorTypeEnum.FERRO_FIBROUS_IS);
     });
 
-    it('round-trips Omni FWS baseChassisFireConWeight without sourceOnly across editor mass and BLK export', async () => {
+    it('round-trips Omni FWS baseChassisFireConWeight across editor mass and BLK export', async () => {
       const zugvogelRow = fixedWingFixtures.rows.find((row) =>
         row.path.endsWith('Zugvogel Omni Support Aircraft Prime.blk'),
       );

@@ -1,6 +1,5 @@
 /**
- * Combat movement, locks, and facing baseline schema pack (replay-safety
- * PR 5).
+ * Combat movement, locks, and facing baseline schema pack.
  *
  * Strict concrete v1 payload schemas for the six movement discriminants
  * the frozen schema-pack-inventory row assigns to this pack:
@@ -23,11 +22,13 @@
 import { z } from 'zod';
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
+import { bombLoadShape } from '@/types/gameplay/GameSessionHexAttackEvents';
 import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
+import { baselinePack, combatBaselineSchemaId } from './baselinePack';
 import {
   hexCoordinateSchema,
   movementConversionModeSchema,
@@ -51,8 +52,11 @@ export type CombatMovementEventType =
   | GameEventType.C3NetworkChosen
   | GameEventType.EquipmentSwitched
   | GameEventType.BlueShieldChecked
+  | GameEventType.SearchlightChecked
+  | GameEventType.GhostTargetRolled
   | GameEventType.RadicalHeatSinksChecked
-  | GameEventType.CoolingFlawChecked;
+  | GameEventType.CoolingFlawChecked
+  | GameEventType.AircraftCrashed;
 
 const finiteNumber = z.number().finite();
 const finiteInt = z.number().int().finite();
@@ -65,9 +69,39 @@ const movementAnimationModeSchema = z.enum(['walk', 'run', 'jump']);
 
 const standUpModeSchema = z.enum(['normal', 'careful']);
 
-// =============================================================================
+/** What an aircraft flew. Absent on every other move. */
+const flownSchema = z
+  .object({
+    velocity: finiteInt,
+    altitude: finiteInt,
+    facings: z.array(facingSchema),
+    straightHexes: finiteInt,
+    thrustInOneHex: finiteInt,
+    overThrust: z.literal(true).optional(),
+    fuel: finiteInt.optional(),
+    exit: z.enum(['return', 'for-good']).optional(),
+    entered: z.literal(true).optional(),
+    bombs: z.object(bombLoadShape(finiteInt)).strict().optional(),
+    bayBombs: z.object(bombLoadShape(finiteInt)).strict().optional(),
+  })
+  .strict();
+
+const takeOffSchema = z
+  .object({
+    kind: z.enum(['runway', 'vertical']),
+    failed: z.literal(true).optional(),
+    gearHit: z.literal(true).optional(),
+  })
+  .strict();
+
+const landingSchema = z
+  .object({
+    kind: z.enum(['runway', 'vertical']),
+    gearHit: z.literal(true).optional(),
+  })
+  .strict();
+
 // IMovementStep discriminated union (12 kinds)
-// =============================================================================
 
 const forwardStepSchema = z
   .object({
@@ -213,9 +247,7 @@ const movementStepSchema = z.discriminatedUnion('kind', [
   shakeOffSwarmStepSchema,
 ]);
 
-// =============================================================================
 // Payload schemas
-// =============================================================================
 
 const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
   [GameEventType.MovementDeclared]: z
@@ -235,6 +267,7 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       standUpAttempt: z.boolean().optional(),
       standUpSucceeded: z.boolean().optional(),
       standUpMode: standUpModeSchema.optional(),
+      stayProne: z.literal(true).optional(),
       hullDownExitAttempt: z.boolean().optional(),
       afterFall: z.literal(true).optional(),
       hullDownEntryAttempt: z.boolean().optional(),
@@ -248,6 +281,9 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       turningMpCost: finiteNumber.optional(),
       netDisplacement: finiteNumber.optional(),
       steps: z.array(movementStepSchema).optional(),
+      flight: flownSchema.optional(),
+      takeOff: takeOffSchema.optional(),
+      landing: landingSchema.optional(),
     })
     .strict(),
   [GameEventType.MovementInvalid]: z
@@ -279,11 +315,23 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
   [GameEventType.MovementInterrupted]: z
     .object({
       unitId: z.string(),
-      cause: z.enum(['fall', 'skid', 'sideslip', 'bog-down']),
+      cause: z.enum([
+        'fall',
+        'skid',
+        'sideslip',
+        'bog-down',
+        'backing',
+        'destroyed',
+        'mine',
+        'probe',
+      ]),
       at: hexCoordinateSchema,
       facing: facingSchema,
       hexesMoved: finiteInt,
       mpSpent: finiteInt.optional(),
+      movementType: movementTypeSchema.optional(),
+      heatChange: finiteNumber.optional(),
+      roadBonusLost: z.literal(true).optional(),
       path: z.array(hexCoordinateSchema),
       displaced: z.array(physicalDisplacementSchema).optional(),
       fallOnUnit: fallOnUnitSchema.optional(),
@@ -331,7 +379,18 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
     .object({ unitId: z.string(), on: z.boolean() })
     .strict(),
   [GameEventType.UnitOrderGiven]: z
-    .object({ unitId: z.string(), order: z.enum(UNIT_ORDERS) })
+    .object({
+      unitId: z.string(),
+      order: z.enum(UNIT_ORDERS),
+      troopers: z.number().int().positive().optional(),
+      charge: z
+        .object({
+          hex: hexCoordinateSchema,
+          damage: z.number().int().positive(),
+        })
+        .strict()
+        .optional(),
+    })
     .strict(),
   [GameEventType.C3NetworkChosen]: z
     .object({ unitId: z.string(), peerId: z.string().nullable() })
@@ -341,6 +400,34 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       unitId: z.string(),
       on: z.boolean(),
       weaponId: z.string().optional(),
+      litUnitIds: z.array(z.string()).optional(),
+    })
+    .strict(),
+  [GameEventType.SearchlightChecked]: z
+    .object({
+      unitId: z.string(),
+      location: z.string(),
+      roll: finiteInt,
+      destroyed: z.boolean(),
+    })
+    .strict(),
+  [GameEventType.GhostTargetRolled]: z
+    .object({
+      unitId: z.string(),
+      gear: z.string(),
+      targetId: z.string(),
+      protects: z.boolean(),
+      targetNumber: finiteInt.optional(),
+      roll: finiteInt.optional(),
+      result: z.enum([
+        'success',
+        'failed',
+        'immune',
+        'capped',
+        'suppressed',
+        'lapsed',
+      ]),
+      jamsItself: z.literal(true).optional(),
     })
     .strict(),
   [GameEventType.BlueShieldChecked]: z
@@ -369,6 +456,24 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       active: z.boolean(),
     })
     .strict(),
+  [GameEventType.AircraftCrashed]: z
+    .object({
+      unitId: z.string(),
+      position: hexCoordinateSchema,
+      landing: z
+        .object({
+          targetNumber: finiteInt,
+          roll: finiteInt,
+          passed: z.boolean(),
+        })
+        .strict()
+        .optional(),
+      damage: finiteInt,
+      displacements: z.array(physicalDisplacementSchema).optional(),
+      lost: z.enum(['water', 'off-map']).optional(),
+      gearHit: z.literal(true).optional(),
+    })
+    .strict(),
   [GameEventType.FacingChanged]: z
     .object({
       unitId: z.string(),
@@ -392,24 +497,4 @@ export const COMBAT_MOVEMENT_EVENT_TYPES: readonly GameEventType[] =
  * into a `ReplaySchemaRegistry`.
  */
 export const COMBAT_MOVEMENT_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =
-  Object.freeze(
-    (
-      Object.entries(COMBAT_MOVEMENT_PAYLOAD_SCHEMAS) as readonly [
-        GameEventType,
-        z.ZodType,
-      ][]
-    ).map(([eventType, schema]) =>
-      Object.freeze({
-        eventType,
-        targetSchemaVersion: 1,
-        schemas: [
-          {
-            schemaVersion: 1,
-            schemaId: `combat.${eventType}.v1`,
-            parse: (payload: unknown) => schema.parse(payload),
-          },
-        ],
-        transitions: [],
-      }),
-    ),
-  );
+  baselinePack(COMBAT_MOVEMENT_PAYLOAD_SCHEMAS, combatBaselineSchemaId);

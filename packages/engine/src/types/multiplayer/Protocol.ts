@@ -1,8 +1,7 @@
 /**
  * Multiplayer Transport Protocol
  *
- * Wave 1 of Phase 4 (multiplayer foundation). Defines the wire-level
- * envelopes exchanged between the WebSocket server (`ServerMatchHost`)
+ * Defines the wire-level envelopes exchanged between the WebSocket server (`ServerMatchHost`)
  * and any client (`packages/play/src/lib/multiplayer/client.ts`). Every message is
  * JSON-encoded and validated through the zod schemas exported below.
  *
@@ -14,8 +13,7 @@
  *   - `kind`, `matchId`, and `ts` (ISO timestamp) are present on EVERY
  *     envelope so any router/observability layer can correlate without
  *     parsing the payload.
- *   - The unions are *open for extension* (Wave 3b will add lobby
- *     intents, Wave 4 will add reconnect-resume framing). Adding a new
+ *   - The unions are *open for extension*. Adding a new
  *     variant is a non-breaking change for older clients only if the
  *     server keeps emitting the variants the older client already knows.
  */
@@ -28,14 +26,24 @@ import {
   rosterUnitSchema,
 } from '@/types/campaign/campaignSyncSchemas';
 import { sharedRulesIntentSchema } from '@/types/campaign/SharedBattleRules';
+import { TerrainPreset } from '@/types/encounter';
+import { mapNumberSchema } from '@/types/gameplay/BattleLimits';
 import {
   AIMED_LOCATIONS,
   CALLED_SHOTS_DIRECTIONS,
 } from '@/types/gameplay/CombatLocationTypes';
-import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
+import { FOG_DETAILS } from '@/types/gameplay/FogView';
+import { PHYSICAL_ORDER_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
-import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
+import { bombLoadShape } from '@/types/gameplay/GameSessionHexAttackEvents';
+import { ARTILLERY_ROUNDS } from '@/types/gameplay/GameSessionHexAttackEvents';
+import {
+  MOVEMENT_STATE_ORDERS,
+  UNIT_ORDERS,
+} from '@/types/gameplay/GameSessionMovementEvents';
+import { gmCorrectionOrderSchema } from '@/types/gameplay/GmCorrectionSchema';
 import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
+import { encounterMissionSchema } from '@/utils/gameplay/objectives/missionCondition';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
@@ -47,6 +55,7 @@ import {
 } from './CampaignGrantProtocol';
 import { MatchSeatSchema } from './Lobby';
 import { MATCH_STATUSES } from './MatchStatus';
+import { UnitPickSchema } from './UnitPick';
 
 export {
   CampaignGrantDeliverySchema,
@@ -54,10 +63,6 @@ export {
   CampaignGrantRebaselineSchema,
   CampaignGrantSnapshotSchema,
 } from './CampaignGrantProtocol';
-
-// =============================================================================
-// Shared envelope fragments
-// =============================================================================
 
 /**
  * Every envelope carries `kind`, `matchId`, and `ts`. The base schema is
@@ -69,16 +74,12 @@ const tsSchema = z.string().min(1); // ISO-8601 timestamp; we don't validate for
 // Opaque per viewer and immutable branch. Never an authority revision.
 const streamGenerationSchema = z.string().regex(/^[0-9a-f]{32}$/);
 
-// =============================================================================
-// Client -> Server messages
-// =============================================================================
-
 /**
  * SessionJoin — first message a client sends after the WebSocket opens.
  * Server uses it to authenticate the player against the match's
  * participants list and to start replay streaming.
  *
- * `lastSeq` is optional in Wave 1 and used by Wave 4 (reconnect): if
+ * `lastSeq` is optional and used on reconnect: if
  * provided, the server streams events strictly AFTER `lastSeq`. If
  * omitted, the server streams from sequence 0.
  */
@@ -92,7 +93,7 @@ export const SessionJoinSchema = z.object({
   streamGeneration: streamGenerationSchema.optional(),
   /** Absent old tabs support only historical producer-rules version 1. */
   replayFidelityReaderMaxVersion: z.number().int().positive().optional(),
-  /** The rules this client was built with; absent in builds before them. */
+  /** The rules this client was built with. A server refuses one without. */
   rulesFingerprint: z.string().min(1).optional(),
   lastSeq: z.number().int().nonnegative().optional(),
   /**
@@ -153,16 +154,9 @@ const DeliveryAckSchema = z.object({
  * Intent — a player's request to mutate the engine. The server validates
  * (out-of-phase, wrong side, unknown unit, etc.) and either applies +
  * broadcasts the resulting events or replies with an `Error` envelope.
- *
- * Wave 1 supports `Move`, `Stand`, `GoProne`, `ActivateMovementEnhancement`,
- * `TorsoTwist`, `ClearTurretJam`,
- * `ClearWeaponJam`, `SwitchStealthArmor`, `SwitchEquipment`, `UnitOrder`, `Attack`, `HexAttack`,
- * `Physical`,
- * `Pass`, `AdvancePhase`, `Eject`, `Withdraw`, `RequestSpot`, `Concede`.
- * Lobby intents (`OccupySeat`, `LeaveSeat`, `Ready`, `LaunchMatch`) land in Wave 3b and slot in here as additional
- * discriminants.
  */
 const orderHex = z.object({ q: z.number().int(), r: z.number().int() });
+const bombLoad = z.object(bombLoadShape(z.number().int().min(0).max(100)));
 export const MoveIntentSchema = z.object({
   kind: z.literal('Move'),
   unitId: z.string().min(1),
@@ -176,6 +170,16 @@ export const MoveIntentSchema = z.object({
   backwardHexes: z.array(z.number().int().min(1)).max(100).optional(),
   /** A swarmed vehicle's driver shakes the squad off with this move. */
   shakeOffSwarm: z.literal(true).optional(),
+  /** Infantry that gets on or off the vehicle where the move ends. */
+  cargo: z
+    .object({
+      kind: z.enum(['load', 'unload']),
+      unitIds: z.array(z.string().min(1)).min(1).max(20),
+    })
+    .strict()
+    .optional(),
+  /** A prone unit turns in its hex and does not get up. */
+  stayProne: z.literal(true).optional(),
   hullDownEntryAttempt: z.boolean().optional(),
 });
 
@@ -187,6 +191,13 @@ const StandIntentSchema = z.object({
 const GoProneIntentSchema = z.object({
   kind: z.literal('GoProne'),
   unitId: z.string().min(1),
+});
+
+/** Climb or descend one level. The server works out the altitude and cost. */
+export const ChangeAltitudeIntentSchema = z.object({
+  kind: z.literal('ChangeAltitude'),
+  unitId: z.string().min(1),
+  direction: z.enum(['up', 'down']),
 });
 
 export const ActivateMovementEnhancementIntentSchema = z.object({
@@ -221,13 +232,62 @@ export const SwitchStealthArmorIntentSchema = z.object({
 export const UnitOrderIntentSchema = z.object({
   kind: z.literal('UnitOrder'),
   unitId: z.string().min(1),
-  order: z.enum(UNIT_ORDERS),
+  order: z.enum([...UNIT_ORDERS, ...MOVEMENT_STATE_ORDERS]),
+  /** With `detonate`: how many troopers go; all if absent. */
+  troopers: z.number().int().positive().optional(),
+  /** With `detonate-charges`: the one that explodes; all if absent. */
+  charge: z
+    .object({ hex: orderHex, damage: z.number().int().positive() })
+    .optional(),
+});
+
+/** The flight, take-off or landing orders of an aircraft (`IAircraftOrders`). */
+export const FlyIntentSchema = z.object({
+  kind: z.literal('Fly'),
+  unitId: z.string().min(1),
+  orders: z
+    .object({
+      velocity: z.number().int().min(0).max(100),
+      altitude: z.number().int().min(0).max(10),
+      turns: z
+        .array(
+          z
+            .object({
+              afterHexes: z.number().int().min(0).max(100),
+              direction: z.enum(['left', 'right']),
+            })
+            .strict(),
+        )
+        .max(100)
+        .readonly(),
+      hexes: z.number().int().min(0).max(100).optional(),
+      entry: z
+        .object({
+          position: orderHex.strict(),
+          facing: z.number().int().min(0).max(5),
+        })
+        .strict()
+        .optional(),
+      leaveForGood: z.literal(true).optional(),
+      bombs: bombLoad.strict().optional(),
+      bayBombs: bombLoad.strict().optional(),
+      takeOff: z.enum(['runway', 'vertical']).optional(),
+      landing: z.enum(['runway', 'vertical']).optional(),
+    })
+    .strict(),
 });
 
 export const C3NetworkIntentSchema = z.object({
   kind: z.literal('ChooseC3Network'),
   unitId: z.string().min(1),
   peerId: z.string().min(1).nullable(),
+});
+
+/** Where a unit still on its way is to arrive; null leaves it to the rule. */
+export const ArrivalHexIntentSchema = z.object({
+  kind: z.literal('ChooseArrivalHex'),
+  unitId: z.string().min(1),
+  hex: orderHex.strict().nullable(),
 });
 
 export const SwitchEquipmentIntentSchema = z.object({
@@ -263,13 +323,52 @@ export const AttackIntentSchema = attackGroup.extend({
 });
 export type IAttackIntent = z.infer<typeof AttackIntentSchema>;
 
-/** Fire at the woods or the building in a hex; the unit fires at nothing else. */
+/** Fire at the woods, the ice or the building in a hex or to light it, artillery at the hex, or the bomb of a flying squad on its own. */
 export const HexAttackIntentSchema = z.object({
   kind: z.literal('HexAttack'),
   attackerId: z.string().min(1),
   hex: orderHex.strict(),
-  targetKind: z.enum(['woods', 'building']),
+  targetKind: z.enum([
+    'woods',
+    'ice',
+    'building',
+    'ignite',
+    'artillery',
+    'micro-bomb',
+  ]),
   weaponIds: z.array(z.string().min(1)).min(1),
+  /** Artillery fires rounds that follow a TAG mark. */
+  homing: z.literal(true).optional(),
+  /** Artillery fires this special round. */
+  round: z.enum(ARTILLERY_ROUNDS).optional(),
+  /** The enemy such a round follows if several are marked. */
+  homingTargetId: z.string().min(1).optional(),
+  /** Artillery bursts at this enemy, which flies over the hex. */
+  flakTargetId: z.string().min(1).optional(),
+  /** The unit's other weapons still get a target of their own. */
+  keepsFiring: z.literal(true).optional(),
+  /** Turn the torso or main turret, and a front turret, before firing. */
+  secondaryFacing: TorsoTwistIntentSchema.shape.secondaryFacing.optional(),
+  frontTurretFacing: TorsoTwistIntentSchema.shape.secondaryFacing.optional(),
+});
+
+/** Fire energy weapons at everyone in hexes the aircraft flew over in a line. */
+export const StrafeIntentSchema = z.object({
+  kind: z.literal('Strafe'),
+  attackerId: z.string().min(1),
+  hexes: z.array(orderHex.strict()).min(1).max(5),
+  weaponIds: z.array(z.string().min(1)).min(1),
+});
+
+/** Drop bombs on hexes the aircraft flew over; it fires at nothing else. */
+export const BombIntentSchema = z.object({
+  kind: z.literal('Bomb'),
+  attackerId: z.string().min(1),
+  bombing: z.enum(['dive-bomb', 'altitude-bomb']),
+  drops: z
+    .array(bombLoad.extend({ hex: orderHex.strict() }).strict())
+    .min(1)
+    .max(100),
 });
 
 export const PhysicalIntentSchema = z.object({
@@ -277,7 +376,7 @@ export const PhysicalIntentSchema = z.object({
   attackerId: z.string().min(1),
   targetId: z.string().min(1),
   attackType: z.enum(SUPPORTED_PHYSICAL_ATTACK_TYPES),
-  limb: z.enum(PHYSICAL_ATTACK_LIMBS).optional(),
+  limb: z.enum(PHYSICAL_ORDER_LIMBS).optional(),
   /** Swung with both hands (Zweihander). */
   twoHandedZweihander: z.literal(true).optional(),
 });
@@ -306,29 +405,53 @@ export type IAdvancePhaseIntent = z.infer<typeof AdvancePhaseIntentSchema>;
 
 export const ConcedeIntentSchema = z.object({
   kind: z.literal('Concede'),
-  side: z.enum(['player', 'opponent']),
+  // Typed by its values: callers write the wire word, 'player'.
+  side: z.enum(GameSide) as z.ZodType<`${GameSide}`>,
 });
 
-const EjectIntentSchema = z.object({
+/** GmCorrection: host only. Sets a value in the battle, on either side. */
+export const GmCorrectionIntentSchema = z.object({
+  kind: z.literal('GmCorrection'),
+  correction: gmCorrectionOrderSchema,
+});
+
+/** A custom objective's result (`objectives/customVictory.ts`). */
+export const DeclareResultIntentSchema = z.object({
+  kind: z.literal('DeclareResult'),
+  /** The side answering. Absent: a game master's ruling, or one person alone. */
+  side: z.enum(['player', 'opponent']).optional(),
+  /** Null refuses the other side's claim or takes back one's own. */
+  winner: z.enum(['player', 'opponent', 'draw']).nullable(),
+});
+
+export const EjectIntentSchema = z.object({
   kind: z.literal('Eject'),
   unitId: z.string().min(1),
 });
 
-const WithdrawIntentSchema = z.object({
+export const WithdrawIntentSchema = z.object({
   kind: z.literal('Withdraw'),
   unitId: z.string().min(1),
   edge: z.enum(['north', 'south', 'east', 'west']),
 });
 
-// ---------------------------------------------------------------------------
-// Wave 3b lobby intents
-// ---------------------------------------------------------------------------
+/**
+ * The game master of a match with hidden information tells the other side
+ * where a unit is and how much they know of it. Only a host who holds no side
+ * may send it.
+ */
+const RevealUnitIntentSchema = z.object({
+  kind: z.literal('RevealUnit'),
+  unitId: z.string().min(1),
+  detail: z.enum(FOG_DETAILS),
+  toSide: z.enum(GameSide).optional(),
+});
 
 /**
  * Lobby intents drive seat occupancy / readiness / launch. They share
  * the same `Intent` envelope as engine intents — the server's intent
- * dispatcher routes by `kind` to either the engine handler (Wave 1) or
- * the lobby handler (Wave 3b).
+ * dispatcher routes by `kind` to either the engine handler or
+ * the lobby handler.
  *
  * Authorization: `ReassignSeat`, `SetAiSlot`, `SetHumanSlot`, and
  * `LaunchMatch` are host-only and the host check happens in the
@@ -370,13 +493,20 @@ const SetReadyIntentSchema = z.object({
   ready: z.boolean(),
 });
 
+/**
+ * With hidden information: the unit of the sender's own seat, or of a computer
+ * seat when the sender is the host and plays no side. Only the sender is ever
+ * told what it was.
+ */
+const PickUnitIntentSchema = z.object({
+  kind: z.literal('PickUnit'),
+  slotId: z.string().min(1),
+  unit: UnitPickSchema,
+});
+
 const LaunchMatchIntentSchema = z.object({
   kind: z.literal('LaunchMatch'),
 });
-
-// ---------------------------------------------------------------------------
-// Wave 4 reconnection lobby intents
-// ---------------------------------------------------------------------------
 
 /**
  * MarkSeatAi — host-only intent to convert a `pending` (disconnected)
@@ -425,6 +555,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   MoveIntentSchema,
   StandIntentSchema,
   GoProneIntentSchema,
+  ChangeAltitudeIntentSchema,
   ActivateMovementEnhancementIntentSchema,
   TorsoTwistIntentSchema,
   ClearTurretJamIntentSchema,
@@ -432,22 +563,30 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   SwitchStealthArmorIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
+  FlyIntentSchema,
   C3NetworkIntentSchema,
+  ArrivalHexIntentSchema,
   AttackIntentSchema,
   HexAttackIntentSchema,
+  StrafeIntentSchema,
+  BombIntentSchema,
   PhysicalIntentSchema,
   RequestSpotIntentSchema,
   AdvancePhaseIntentSchema,
   PassIntentSchema,
   ConcedeIntentSchema,
+  GmCorrectionIntentSchema,
+  DeclareResultIntentSchema,
   EjectIntentSchema,
   WithdrawIntentSchema,
+  RevealUnitIntentSchema,
   OccupySeatIntentSchema,
   LeaveSeatIntentSchema,
   ReassignSeatIntentSchema,
   SetAiSlotIntentSchema,
   SetHumanSlotIntentSchema,
   SetReadyIntentSchema,
+  PickUnitIntentSchema,
   LaunchMatchIntentSchema,
   MarkSeatAiIntentSchema,
   TakeOverIntentSchema,
@@ -493,7 +632,7 @@ export function intentHasForbiddenDiceField(payload: unknown): boolean {
 /**
  * A deliberate order gets a new id. A retry keeps the id and viewer head.
  * Journal-backed hosts recognize exact retries by their durable receipts.
- * Legacy hosts retain the D7 duplicate refusal. The schema admits older
+ * Legacy hosts refuse duplicate ids. The schema admits older
  * clients without these fields only where the host requires no viewer head.
  */
 export const IntentSchema = z.object({
@@ -514,7 +653,9 @@ export const IntentSchema = z.object({
 export type IIntent = z.infer<typeof IntentSchema>;
 
 /**
- * Client and server send independent keepalives every 20 seconds.
+ * Client and server send independent keepalives every 20 seconds. The client
+ * also sends each of the server's back with its `ts`, once it has handled all
+ * that came before it.
  * A caught-up client also uses an inbound heartbeat to retry confirmed
  * orders whose journal publication is pending.
  */
@@ -523,10 +664,6 @@ const HeartbeatSchema = z.object({
   matchId: matchIdSchema,
   ts: tsSchema,
 });
-
-// ---------------------------------------------------------------------------
-// Co-op campaign-sync frames
-// ---------------------------------------------------------------------------
 
 const CampaignSyncRoleSchema = z.enum(['host', 'guest']);
 const CampaignParticipationChoiceSchema = z.enum(['deploy', 'command-hq']);
@@ -623,6 +760,39 @@ export type ICampaignParticipationPayload = z.infer<
   typeof CampaignParticipationPayloadSchema
 >;
 
+const percentSchema = z.number().int().min(0).max(100);
+
+/** What the host chose for the battle, for the others to read. */
+const missionHostChoicesShape = {
+  /** The words for the ground; a board name has up to 100. */
+  ground: z.string().min(1).max(120).optional(),
+  /**
+   * The battle other forces arrive later in, and how many have rolled. The rest
+   * depends on who commands: a guest cannot read the pilots that decide it.
+   */
+  later: z
+    .object({
+      battleId: z.string().min(1),
+      rolled: z.number().int().nonnegative(),
+      /** Turns the commander's Strategy takes off. */
+      sooner: z.number().int().nonnegative(),
+      /** How each force's roll can end, by force. */
+      chances: z.record(
+        z.string().min(1),
+        z.object({
+          onTime: percentSchema,
+          late: percentSchema,
+          caught: percentSchema,
+          turnedBack: percentSchema,
+        }),
+      ),
+    })
+    .optional(),
+};
+export type MissionHostChoices = z.infer<
+  z.ZodObject<typeof missionHostChoicesShape>
+>;
+
 export const CampaignParticipationSchema = z.object({
   kind: z.literal('CampaignParticipation'),
   matchId: matchIdSchema,
@@ -632,6 +802,8 @@ export const CampaignParticipationSchema = z.object({
   forPlayerId: z.string().min(1).optional(),
   /** Sent on opening the page: keeps the pick that already stands. */
   asDefault: z.boolean().optional(),
+  // These count only from the host, with their own pick.
+  ...missionHostChoicesShape,
   participation: CampaignParticipationPayloadSchema,
 });
 
@@ -689,18 +861,7 @@ export const ClientMessageSchema = z.discriminatedUnion('kind', [
 export type IClientMessage = z.infer<typeof ClientMessageSchema>;
 export type ICampaignClientMessage = Extract<
   IClientMessage,
-  {
-    kind:
-      | 'Heartbeat'
-      | 'CampaignJoin'
-      | 'CampaignGrantJoin'
-      | 'CampaignGrantAck'
-      | 'CampaignProposal'
-      | 'CampaignDecision'
-      | 'CampaignHostIntent'
-      | 'CampaignParticipation'
-      | 'CampaignAck';
-  }
+  { kind: 'Heartbeat' | CampaignSyncClientKind }
 >;
 
 export function isCampaignClientMessage(
@@ -708,29 +869,26 @@ export function isCampaignClientMessage(
 ): message is ICampaignClientMessage {
   return (
     message.kind === 'Heartbeat' ||
-    message.kind === 'CampaignJoin' ||
-    message.kind === 'CampaignGrantJoin' ||
-    message.kind === 'CampaignGrantAck' ||
-    message.kind === 'CampaignProposal' ||
-    message.kind === 'CampaignDecision' ||
-    message.kind === 'CampaignHostIntent' ||
-    message.kind === 'CampaignParticipation' ||
-    message.kind === 'CampaignAck'
+    CampaignSyncClientKindSchema.safeParse(message.kind).success
   );
 }
 
-// =============================================================================
-// Server -> Client messages
-// =============================================================================
+/**
+ * Where the last rewind of a battle led: the turn and phase it goes on from,
+ * and when the game master went back, which also tells two rewinds apart. The
+ * same for every viewer, so it says nothing about hidden units.
+ */
+const WentBackToSchema = z.object({
+  turn: z.number().int().nonnegative(),
+  phase: z.enum(GamePhase),
+  at: tsSchema,
+});
+export type IWentBackTo = z.infer<typeof WentBackToSchema>;
 
 /**
  * ReplayStart / ReplayChunk / ReplayEnd — the replay stream the server
  * sends right after a successful `SessionJoin`. The chunked shape lets
  * us stream large match histories without a single megabyte payload.
- *
- * Wave 1 always sends a single chunk because matches are short and
- * in-memory; Wave 4 (reconnect) MAY chunk by event count when matches
- * grow.
  */
 const ReplayStartSchema = z.object({
   kind: z.literal('ReplayStart'),
@@ -763,6 +921,8 @@ const ReplayStartSchema = z.object({
    * The server stamps this marker after the viewer publication guard.
    */
   replacesStream: z.literal(true).optional(),
+  /** Present once the battle was rewound. An older page ignores it. */
+  wentBackTo: WentBackToSchema.optional(),
 });
 export type IReplayStart = z.infer<typeof ReplayStartSchema>;
 
@@ -849,23 +1009,23 @@ export const ErrorCodeSchema = z.enum([
   'AUTH_REJECTED',
   'STORE_FAILURE',
   'INTERNAL_ERROR',
-  // Wave 4: engine-mutating intent rejected because the match is
+  // Engine-mutating intent rejected because the match is
   // paused waiting for a pending peer to reconnect (or for the host
   // to override via MarkSeatAi / ForfeitMatch).
   'MATCH_PAUSED',
-  // harden-multiplayer-transport (M2) — intent integrity defenses.
+  // Intent integrity defenses.
   // RATE_LIMITED: the connection exceeded its per-connection
   //   token-bucket intent budget. Non-fatal — the connection stays
-  //   open and no event is appended (design D6).
+  //   open and no event is appended.
   // DUPLICATE_INTENT: an intent whose `intentId` the server has
   //   already accepted for this match was re-sent — a replayed
-  //   envelope cannot re-trigger an action (design D7).
+  //   envelope cannot re-trigger an action.
   'RATE_LIMITED',
   'DUPLICATE_INTENT',
   // Campaign progression refused until every retained participant has
   // acknowledged the campaign event-log head.
   'CAMPAIGN_NOT_CONVERGED',
-  // add-authoritative-history-branches (task 2.2) — an engine-mutating
+  // An engine-mutating
   // command arrived while a correction lease is rebuilding this match's
   // history. Retryable and non-fatal: the connection stays open, no
   // event is appended, and the stream reopens on lease expiry, release,
@@ -886,12 +1046,21 @@ export const ErrorCodeSchema = z.enum([
   // quarantined the session. Distinct from UNKNOWN_MATCH so a known
   // corrupt match is not described as missing.
   'MATCH_QUARANTINED',
+  // The server is fighting this battle itself, because its host settled it.
+  'MATCH_SETTLING',
   // The host ended this co-op campaign session. Final for the session: a
   // client leaves it instead of reconnecting. Distinct from UNKNOWN_MATCH
   // so a player who was away learns what happened.
   'CAMPAIGN_SESSION_ENDED',
 ]);
 export type IErrorCode = z.infer<typeof ErrorCodeSchema>;
+
+/** Reason of an `INTERNAL_ERROR` Close: the match is stored but could not be
+ * read. The client tries again. */
+export const MATCH_LOAD_FAILED = 'match-load-failed';
+
+/** The same, when what is stored was read and is not valid JSON. */
+export const MATCH_RECORD_UNREADABLE = 'match-record-unreadable';
 
 /** The command committed. Request its publication using the original envelope. */
 export const RETRY_COMMITTED_ORDER = 'retry-committed-order';
@@ -966,7 +1135,7 @@ const CloseSchema = z.object({
 });
 
 /**
- * LobbyUpdated — Wave 3b. Broadcast to all sockets in the match
+ * LobbyUpdated — broadcast to all sockets in the match
  * whenever the seats array or status changes (occupy, leave, reassign,
  * AI toggle, ready, launch). Joiners haven't built an
  * `InteractiveSession` yet but still need to render the lobby grid, so
@@ -980,16 +1149,30 @@ export const LobbyUpdatedSchema = z.object({
   seats: z.array(MatchSeatSchema),
   status: z.enum(MATCH_STATUSES),
   hostPlayerId: z.string().min(1),
+  /** Who hosted first. Absent while the host role has never moved. */
+  firstHostPlayerId: z.string().min(1).optional(),
   /** What the host set up. Absent after the launch and from older servers. */
   match: z
     .object({
       mapRadius: z.number(),
+      /** The ready-made terrain it is fought on; absent on open ground. */
+      terrain: z.enum(TerrainPreset).optional(),
+      mapNumber: mapNumberSchema.optional(),
+      /** What it is about, when that puts a road on the map. */
+      mission: encounterMissionSchema.optional(),
       /** What decides the battle, in the words the battle uses. */
       goal: z.string(),
       /** The battle rules the host changed, by name. */
       rules: z.array(z.string()),
       /** Names of the units each seat starts with, by slot id. */
       units: z.record(z.string(), z.array(z.string())),
+      /** Set when the sides do not see everything about each other. */
+      hiddenInformation: z.literal(true).optional(),
+      /**
+       * Set when every player chooses their own unit here: the seats that
+       * have one. What it is goes only to who chose it (`OwnPicks`).
+       */
+      pickedSlots: z.array(z.string().min(1)).optional(),
     })
     .optional(),
   /**
@@ -1000,9 +1183,20 @@ export const LobbyUpdatedSchema = z.object({
 });
 export type ILobbyUpdated = z.infer<typeof LobbyUpdatedSchema>;
 
-// ---------------------------------------------------------------------------
-// Wave 4 reconnection envelopes
-// ---------------------------------------------------------------------------
+/**
+ * The units one player chose in a lobby whose players choose their own. Sent
+ * to that player's connections alone, never broadcast.
+ */
+const OwnPicksSchema = z.object({
+  kind: z.literal('OwnPicks'),
+  matchId: matchIdSchema,
+  ts: tsSchema,
+  /** For the player's own seat, whichever that is. */
+  own: UnitPickSchema.optional(),
+  /** For the computer's seats, by slot id: a host who plays no side. */
+  computers: z.record(z.string(), UnitPickSchema),
+});
+export type IOwnPicks = z.infer<typeof OwnPicksSchema>;
 
 /**
  * Why the server paused a match. One code per pause cause:
@@ -1058,9 +1252,8 @@ const MatchResumedSchema = z.object({
 /**
  * SeatTimedOut — broadcast when the grace timer for a `pending` seat
  * expires without a reconnect. The host's UI promotes this to a modal
- * offering `MarkSeatAi` / `ForfeitMatch` (or "wait longer" — in Wave 4
- * "wait longer" is implicit; the timer simply restarts on host inaction
- * after the next intent).
+ * offering `MarkSeatAi` / `ForfeitMatch`. "Wait longer" is implicit; the
+ * timer simply restarts on host inaction after the next intent.
  */
 const SeatTimedOutSchema = z.object({
   kind: z.literal('SeatTimedOut'),
@@ -1072,13 +1265,16 @@ const SeatTimedOutSchema = z.object({
 export type ISeatTimedOut = z.infer<typeof SeatTimedOutSchema>;
 
 /**
- * HostMigrated — `harden-multiplayer-transport` (M2), design D4.
- * Broadcast when the player holding `hostPlayerId` loses their
+ * HostMigrated — broadcast when the player holding `hostPlayerId` loses their
  * connection and the server promotes a surviving connected human seat
  * to host so privileged operations remain available. The match does
  * NOT abort — authority always lived on the server, so this is a
  * privilege reassignment, not a state transfer. `previousHostPlayerId`
  * lets the UI explain the change ("X dropped — Y is now host").
+ *
+ * `reason: 'first-host-returned'`: the first host came back in time and has
+ * the role again. A first host who comes back too late gets one frame without
+ * a reason, for them alone, that names the current host.
  */
 const HostMigratedSchema = z.object({
   kind: z.literal('HostMigrated'),
@@ -1086,6 +1282,7 @@ const HostMigratedSchema = z.object({
   ts: tsSchema,
   previousHostPlayerId: z.string().min(1),
   hostPlayerId: z.string().min(1),
+  reason: z.literal('first-host-returned').optional(),
 });
 
 const CampaignSnapshotMessageSchema = z.object({
@@ -1127,6 +1324,8 @@ const CampaignParticipationMessageSchema = z.object({
   ts: tsSchema,
   playerId: z.string().min(1),
   role: CampaignSyncRoleSchema,
+  // On the host's pick only.
+  ...missionHostChoicesShape,
   participation: CampaignParticipationPayloadSchema,
 });
 
@@ -1138,6 +1337,27 @@ const CampaignParticipationMessageSchema = z.object({
  */
 const CampaignRulesChangedMessageSchema = z.strictObject({
   kind: z.literal('CampaignRulesChanged'),
+  matchId: matchIdSchema,
+  ts: tsSchema,
+});
+
+/**
+ * CampaignForcesChanged: which units a force holds, who commands it, or the
+ * House or Clan the campaign serves changed in a committed save. As bare as `CampaignRulesChanged`, for the same
+ * reason: a guest reads the saved campaign again.
+ */
+const CampaignForcesChangedMessageSchema = z.strictObject({
+  kind: z.literal('CampaignForcesChanged'),
+  matchId: matchIdSchema,
+  ts: tsSchema,
+});
+
+/**
+ * GameMasterActed: the game master did something guests may not see. This is
+ * all they are told; the frame must never carry more.
+ */
+const GameMasterActedMessageSchema = z.strictObject({
+  kind: z.literal('GameMasterActed'),
   matchId: matchIdSchema,
   ts: tsSchema,
 });
@@ -1161,6 +1381,7 @@ export const ServerMessageSchema = z.discriminatedUnion('kind', [
   ErrorMessageSchema,
   CloseSchema,
   LobbyUpdatedSchema,
+  OwnPicksSchema,
   MatchPausedSchema,
   MatchResumedSchema,
   SeatTimedOutSchema,
@@ -1174,12 +1395,10 @@ export const ServerMessageSchema = z.discriminatedUnion('kind', [
   CampaignGrantRebaselineSchema,
   CampaignGrantSnapshotSchema,
   CampaignRulesChangedMessageSchema,
+  CampaignForcesChangedMessageSchema,
+  GameMasterActedMessageSchema,
 ]);
 export type IServerMessage = z.infer<typeof ServerMessageSchema>;
-
-// =============================================================================
-// Constants
-// =============================================================================
 
 /**
  * Heartbeat interval: server sends one every 20s.
@@ -1189,18 +1408,20 @@ export type IServerMessage = z.infer<typeof ServerMessageSchema>;
  */
 export const HEARTBEAT_INTERVAL_MS = 20_000;
 export const HEARTBEAT_TIMEOUT_MS = 60_000;
+/** A socket that has not opened after this long is given up for a new one. */
+export const SOCKET_OPEN_TIMEOUT_MS = 10_000;
 
 /**
- * Reconnect backoff: capped exponential. Used by `client.ts`.
+ * Reconnect waits: they double up to the steady pace of RECONNECT_MAX_MS.
+ * Used by `reconnector.ts`.
  */
 export const RECONNECT_INITIAL_MS = 500;
-export const RECONNECT_MAX_MS = 30_000;
+export const RECONNECT_MAX_MS = 10_000;
 export const RECONNECT_MULTIPLIER = 2;
 
 /**
- * Wave 4 — default grace window before a `pending` seat times out and
- * the host gets the SeatTimedOut prompt. Configurable per-match in a
- * follow-up; for now this is the constant the server uses.
+ * Grace window before a `pending` seat times out and
+ * the host gets the SeatTimedOut prompt.
  *
  * 60s is long enough for a
  * browser refresh or wifi roam, short enough that a hung match doesn't
@@ -1209,14 +1430,13 @@ export const RECONNECT_MULTIPLIER = 2;
 export const RECONNECT_GRACE_MS = 60_000;
 
 /**
- * Wave 4 — replay chunk size. Long matches can accrue thousands of
+ * Replay chunk size. Long matches can accrue thousands of
  * events; chunking the replay payload avoids one huge socket frame.
  */
 export const REPLAY_CHUNK_SIZE = 64;
 
 /**
- * harden-multiplayer-transport (M2), design D6 — per-connection intent
- * rate-limit budget (token bucket).
+ * Per-connection intent rate-limit budget (token bucket).
  *
  *   - `INTENT_RATE_LIMIT_CAPACITY` is the bucket size: the maximum
  *     burst of intents a connection may fire back-to-back.
@@ -1236,7 +1456,7 @@ export const INTENT_RATE_LIMIT_CAPACITY = 20;
 export const INTENT_RATE_LIMIT_REFILL_PER_SEC = 5;
 
 /**
- * harden-multiplayer-transport (M2), design D7 — bound on the
+ * Bound on the
  * per-match accepted-intent-id set used for replay-attack detection.
  * The set only needs to cover the window an attacker could realistically
  * replay within; once it exceeds this size the oldest ids are evicted
@@ -1244,10 +1464,6 @@ export const INTENT_RATE_LIMIT_REFILL_PER_SEC = 5;
  * meaningful attack — the game state has moved far past it).
  */
 export const INTENT_REPLAY_WINDOW = 2048;
-
-// =============================================================================
-// Helper builders
-// =============================================================================
 
 /**
  * Stamp `ts` once at the call site; helps tests inject a fixed clock

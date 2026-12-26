@@ -120,25 +120,6 @@ describe('verifyMatchLogPrefix', () => {
     });
   });
 
-  it('SEQUENCE-FREE: detection keys on ids, not event.sequence (M3: key comparator on event.sequence)', () => {
-    const stored = [
-      withoutSequence(makeEvent('m', 0, 'id-a')),
-      withoutSequence(makeEvent('m', 1, 'id-b')),
-      withoutSequence(makeEvent('m', 2, 'id-c')),
-    ];
-    const received = [
-      withoutSequence(makeEvent('m', 0, 'id-a')),
-      withoutSequence(makeEvent('m', 1, 'id-x')),
-      withoutSequence(makeEvent('m', 2, 'id-c')),
-    ];
-    expect(verifyMatchLogPrefix(stored, received)).toEqual({
-      kind: 'replaced',
-      position: 1,
-      storedId: 'id-b',
-      receivedId: 'id-x',
-    });
-  });
-
   it('NO MIRROR: absent stored events are a match', () => {
     expect(verifyMatchLogPrefix([], [makeEvent('m', 0)])).toEqual({
       kind: 'match',

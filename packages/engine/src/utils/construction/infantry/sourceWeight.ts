@@ -5,6 +5,7 @@
  * (Entity.java:1196,4632-4643 and BLKInfantryFile.java:73-344).
  */
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { ITransportMass } from '@/types/gameplay/GameSessionStateTypes';
 
 import {
   parseBlkMovementMode,
@@ -32,6 +33,12 @@ import {
   INFANTRY_BEAST_SIZE_SPECS,
   parseInfantryMount,
 } from './infantryMounts';
+import { isAntiMekGearName } from './infantrySourceMounts';
+import {
+  SPEC_COMBAT_ENGINEERS,
+  SPEC_PARAMEDICS,
+  SPEC_PARATROOPS,
+} from './libraryMappingHelpers';
 
 /** Parsed BLK document fields needed to derive infantry construction mass. */
 export type InfantryBlkWeightSource = Pick<
@@ -53,6 +60,8 @@ export interface IInfantrySourceConstructionAvailable {
   readonly carryingTons: number;
   readonly armorPoints: typeof INFANTRY_ORIGINAL_ARMOR_POINTS;
   readonly terms: Readonly<Record<string, number>>;
+  /** The same mass by what each part of it depends on in battle. */
+  readonly transport: ITransportMass;
 }
 
 export interface IInfantrySourceConstructionUnavailable {
@@ -64,11 +73,6 @@ export interface IInfantrySourceConstructionUnavailable {
 export type InfantrySourceConstructionResult =
   | IInfantrySourceConstructionAvailable
   | IInfantrySourceConstructionUnavailable;
-
-// ConvInfantry.java:106-125 at 48fcb2f64.
-const SPEC_COMBAT_ENGINEERS = 63; // bits 0..5
-const SPEC_PARAMEDICS = 1 << 8; // 256
-const SPEC_PARATROOPS = 1 << 9; // 512
 
 // BLKFile.java:289-326 at 48fcb2f64: exact suffix strip order.
 const BLK_MOUNT_TRAILING_SUFFIXES = [
@@ -82,12 +86,6 @@ const BLK_MOUNT_TRAILING_SUFFIXES = [
   '(RR)',
   '(R)',
 ] as const;
-
-// AntiMekGear.java:48-49, EquipmentTypeLookup.java:245 at 48fcb2f64.
-const ANTI_MEK_GEAR_NAMES: ReadonlySet<string> = new Set([
-  'antimekgear',
-  'anti-mek gear',
-]);
 
 const unavailable = (
   reason: string,
@@ -123,10 +121,33 @@ function baseTrooperMultiplier(
   }
 }
 
+/**
+ * What a platoon takes of an infantry bay: quarters for all of it, or for each
+ * squad of a mechanized one (common/units/PlatoonType.java:43-80,
+ * common/bays/InfantryBay.java:121-128).
+ */
+function bayCubicle(movementMode: string, squadCount: number): number {
+  switch (movementMode) {
+    case 'TRACKED':
+    case 'WHEELED':
+    case 'HOVER':
+    case 'VTOL':
+    case 'SUBMARINE':
+      return 8 * squadCount;
+    case 'INF_MOTORIZED':
+      return 7;
+    case 'INF_JUMP':
+      return 6;
+    default:
+      return 5;
+  }
+}
+
 /** TestEntity.java:355-357, 993-1003; TestInfantry.java:550-553 at 48fcb2f64. */
 function finalizeInfantryResult(
   weightExact: number,
   terms: Readonly<Record<string, number>>,
+  transport: ITransportMass,
 ): InfantrySourceConstructionResult {
   if (!Number.isFinite(weightExact) || weightExact < 0) {
     return unavailable(`Computed non-finite infantry weight: ${weightExact}`);
@@ -144,6 +165,7 @@ function finalizeInfantryResult(
     carryingTons,
     armorPoints: INFANTRY_ORIGINAL_ARMOR_POINTS,
     terms,
+    transport,
   };
 }
 
@@ -245,12 +267,25 @@ export function computeInfantrySourceConstruction(
           'mount.weight': mount.weight * squadCount,
           'mount.trooperGear': 0.2 * squadSize * squadCount,
         },
+        {
+          perTrooper: 0,
+          fixed: (mount.weight + 0.2 * squadSize) * squadCount,
+          cubicle: bayCubicle(mount.movementMode, squadCount),
+        },
       );
     }
-    return finalizeInfantryResult((mount.weight + 0.2) * activeTroopers, {
-      'mount.weight': mount.weight * activeTroopers,
-      'mount.trooperGear': 0.2 * activeTroopers,
-    });
+    return finalizeInfantryResult(
+      (mount.weight + 0.2) * activeTroopers,
+      {
+        'mount.weight': mount.weight * activeTroopers,
+        'mount.trooperGear': 0.2 * activeTroopers,
+      },
+      {
+        perTrooper: mount.weight + 0.2,
+        fixed: 0,
+        cubicle: bayCubicle(mount.movementMode, squadCount),
+      },
+    );
   }
 
   // Non-mounted: BLKInfantryFile.java:97, 100-111
@@ -287,7 +322,7 @@ export function computeInfantrySourceConstruction(
       unresolved.push(rawLine);
       continue;
     }
-    if (ANTI_MEK_GEAR_NAMES.has(cleanName.toLowerCase())) {
+    if (isAntiMekGearName(cleanName)) {
       hasAntiMekGear = true;
       continue;
     }
@@ -383,5 +418,10 @@ export function computeInfantrySourceConstruction(
     terms[`ammo.${i}`] = weight;
   }
 
-  return finalizeInfantryResult(weightExact, terms);
+  return finalizeInfantryResult(weightExact, terms, {
+    perTrooper: multiplier,
+    fixed: ammoWeights.reduce((sum, weight) => sum + weight, 0),
+    ...(fieldWeaponWeights.length > 0 && { guns: fieldWeaponWeights }),
+    cubicle: bayCubicle(movementMode, squadCount),
+  });
 }

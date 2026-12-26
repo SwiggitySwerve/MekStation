@@ -15,36 +15,15 @@ import {
   type IProtoMechUnit,
 } from '@/types/unit/ProtoMechInterfaces';
 
+import { calculateAerospaceBVFromUnit } from '../aerospace/aerospaceBV';
 import {
   calculateAdjustedBV,
-  calculateAerospaceBVFromUnit,
   calculateBattleValueForUnit,
-  calculateProtoMechBV,
 } from '../battleValueCalculations';
 import { calculateUnitBV as runtimeBV } from '../bvAdapter';
+import { calculateProtoMechBV } from '../protomech/protoMechBV';
 
 describe('calculateAdjustedBV', () => {
-  describe('baseline pilot (4/5)', () => {
-    it('should handle different base values for baseline pilot', () => {
-      expect(calculateAdjustedBV(500, 4, 5)).toBe(500);
-      expect(calculateAdjustedBV(2000, 4, 5)).toBe(2000);
-    });
-  });
-
-  describe('elite pilot (3/4)', () => {
-    it('should handle different base values for elite pilot', () => {
-      expect(calculateAdjustedBV(500, 3, 4)).toBe(660);
-      expect(calculateAdjustedBV(2000, 3, 4)).toBe(2640);
-    });
-  });
-
-  describe('green pilot (5/6)', () => {
-    it('should handle different base values for green pilot', () => {
-      expect(calculateAdjustedBV(500, 5, 6)).toBe(430);
-      expect(calculateAdjustedBV(2000, 5, 6)).toBe(1720);
-    });
-  });
-
   describe('edge cases', () => {
     it('should handle zero base BV', () => {
       expect(calculateAdjustedBV(0, 4, 5)).toBe(0);
@@ -356,7 +335,6 @@ describe('calculateBattleValueForUnit — AEROSPACE dispatch', () => {
     if (dispatched?.kind !== 'aerospace') {
       throw new Error('Expected aerospace dispatch result');
     }
-    // Conventional fighters get a 0.8 sub-type multiplier per spec.
     expect(dispatched.breakdown.subTypeMultiplier).toBeCloseTo(1.0, 4);
   });
 

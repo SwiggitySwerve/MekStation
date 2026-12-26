@@ -6,23 +6,14 @@ import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort'
 import { Button } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { GamePhase, GameSide, IGameSession } from '@/types/gameplay';
+import { ALL_GAME_SIDES, battleSides } from '@/utils/gameplay/battleSides';
+
+import { useBattleSides } from './battleSidesContext';
+import { EXTRA_SIDE_LOOKS, isExtraSide, sideName } from './sideLook';
 
 // =============================================================================
 // Helpers
 // =============================================================================
-
-/**
- * Re-export of the unified `unitStateToToken` adapter (lives in
- * `packages/engine/src/lib/battle-session/unitStateToToken.ts`). Kept as a re-export so existing
- * callers (`SpectatorView`) keep their `import { unitStateToToken } from
- * './SpectatorViewPanels'` line working without churn.
- *
- * Per `wire-combat-behavior-dispatch` (Council #1 PR7), there's only one
- * adapter implementation now — the prior local copy diverged from the
- * GameplayLayout copy and was the immediate cause of per-type token fields
- * never reaching the renderer in spectator view.
- */
-export { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 
 export function speedToInterval(speed: 1 | 2 | 4): number {
   return 1200 / speed;
@@ -128,72 +119,64 @@ export function UnitRoster({
 }: {
   session: IGameSession;
 }): React.ReactElement {
-  const { units, currentState } = session;
-
-  const playerUnits = units.filter((u) => u.side === GameSide.Player);
-  const opponentUnits = units.filter((u) => u.side === GameSide.Opponent);
-
-  const getStatus = (unitId: string) => {
-    const state = currentState.units[unitId];
-    if (!state) return 'unknown';
-    if (state.destroyed) return 'destroyed';
-    return 'active';
-  };
-
+  const sides = battleSides(session.units);
   return (
     <div className="flex flex-col gap-3 p-3" data-testid="spectator-roster">
-      <div>
-        <h3 className="mb-2 text-xs font-bold tracking-wider text-cyan-400 uppercase">
-          Player Force
-        </h3>
-        <div className="space-y-1">
-          {playerUnits.map((u) => {
-            const status = getStatus(u.id);
+      {sides.map((side) => (
+        <SideRoster key={side} session={session} side={side} sides={sides} />
+      ))}
+    </div>
+  );
+}
+
+function SideRoster({
+  session: { units, currentState },
+  side,
+  sides,
+}: {
+  session: IGameSession;
+  side: GameSide;
+  sides: readonly GameSide[];
+}): React.ReactElement {
+  return (
+    <div>
+      <h3
+        className={`mb-2 text-xs font-bold tracking-wider uppercase ${rosterHeadingClass(side)}`}
+      >
+        {sideName(side, sides)} Force
+      </h3>
+      <div className="space-y-1">
+        {units
+          .filter((unit) => unit.side === side)
+          .map((unit) => {
+            const due = currentState.reinforcements?.[unit.id];
+            const now = currentState.units[unit.id];
             return (
               <div
-                key={u.id}
+                key={unit.id}
                 className={`flex items-center justify-between rounded px-2 py-1.5 text-xs ${
-                  status === 'destroyed'
+                  currentState.units[unit.id]?.destroyed
                     ? 'text-text-theme-muted bg-red-900/30 line-through'
                     : 'bg-surface-base text-text-theme-primary'
                 }`}
               >
-                <span>{u.name}</span>
+                <span>{unit.name}</span>
                 <span className="text-text-theme-muted">
-                  {u.gunnery}/{u.piloting}
+                  {due
+                    ? `Arrives Turn ${due.turn}`
+                    : `${now?.gunnery ?? unit.gunnery}/${now?.piloting ?? unit.piloting}`}
                 </span>
               </div>
             );
           })}
-        </div>
-      </div>
-      <div>
-        <h3 className="mb-2 text-xs font-bold tracking-wider text-red-400 uppercase">
-          Opponent Force
-        </h3>
-        <div className="space-y-1">
-          {opponentUnits.map((u) => {
-            const status = getStatus(u.id);
-            return (
-              <div
-                key={u.id}
-                className={`flex items-center justify-between rounded px-2 py-1.5 text-xs ${
-                  status === 'destroyed'
-                    ? 'text-text-theme-muted bg-red-900/30 line-through'
-                    : 'bg-surface-base text-text-theme-primary'
-                }`}
-              >
-                <span>{u.name}</span>
-                <span className="text-text-theme-muted">
-                  {u.gunnery}/{u.piloting}
-                </span>
-              </div>
-            );
-          })}
-        </div>
       </div>
     </div>
   );
+}
+
+function rosterHeadingClass(side: GameSide): string {
+  if (isExtraSide(side)) return EXTRA_SIDE_LOOKS[side].textClass;
+  return side === GameSide.Player ? 'text-cyan-400' : 'text-red-400';
 }
 
 // =============================================================================
@@ -207,20 +190,18 @@ export function ResultsOverlay({
   interactiveSession: IGameplaySessionPort;
   sessionId: string;
 }): React.ReactElement {
+  const sides = useBattleSides();
   const result = interactiveSession.getResult();
-  const rawWinner = result?.winner ?? 'draw';
+  const winner =
+    ALL_GAME_SIDES.find((side) => `${side}` === result?.winner) ?? null;
 
-  const winnerText =
-    rawWinner === 'draw'
-      ? 'Draw'
-      : rawWinner === 'player'
-        ? 'Player Victory'
-        : 'Opponent Victory';
+  const winnerText = winner ? `${sideName(winner, sides)} Victory` : 'Draw';
 
-  const winnerColor =
-    rawWinner === 'draw'
-      ? 'text-amber-400'
-      : rawWinner === 'player'
+  const winnerColor = !winner
+    ? 'text-amber-400'
+    : isExtraSide(winner)
+      ? EXTRA_SIDE_LOOKS[winner].textClass
+      : winner === GameSide.Player
         ? 'text-emerald-400'
         : 'text-red-400';
 

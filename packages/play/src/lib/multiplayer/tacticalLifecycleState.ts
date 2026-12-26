@@ -14,21 +14,24 @@ import {
   GameEventType,
   GamePhase,
   type GameSide,
+  type IMovementInterruptedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { leavesMpToUse } from '@/utils/gameplay/gameState/movementInterrupted';
 import { TURN_STAGE_NAMES } from '@/utils/gameplay/turnStageNames';
 import { itemAt } from '@/utils/indexed';
 
 /**
- * Aliased to the shared vocabulary (umbrella 19.1) rather than redeclared.
+ * Aliased to the shared vocabulary rather than redeclared.
  * The campaign and GM surfaces name their postures from the same union, and
  * the compiler is what keeps the three from drifting apart - a name added or
  * renamed here is added or renamed everywhere, which is the whole point of
- * having one vocabulary.
+ * having one vocabulary. `paused` is the campaign's: a paused battle has its
+ * own overlay.
  */
-export type TacticalLifecycleState = LifecycleState;
+export type TacticalLifecycleState = Exclude<LifecycleState, 'paused'>;
 
 /**
- * Owned by `add-authoritative-history-branches`; half of it is now LIVE.
+ * Of the two branch projection signals, one is LIVE.
  *
  * `PROJECTION_REBUILDING` is a real server refusal: the match stream
  * refuses an engine-mutating intent while a correction lease rebuilds
@@ -156,6 +159,13 @@ const MESSAGES: Readonly<Record<TacticalLifecycleState, string>> = {
   live: 'Tactical match is up to date.',
 };
 
+/** Shown wherever a page waits for a match the server could not load. */
+export const MATCH_LOAD_FAILED_TEXTS = {
+  retrying: 'The server could not load this match. Trying again...',
+  damaged:
+    'The record of this match is damaged, so the server cannot open it. If it is repaired, the match opens here.',
+} as const;
+
 /** Derives one stable posture with strict severity precedence. */
 export function deriveTacticalLifecyclePosture(
   input: ITacticalLifecycleInput,
@@ -172,7 +182,10 @@ export function deriveTacticalLifecyclePosture(
         ? // The notice outlives its phase, so it names the phase it means
           // with the turn strip's own name rather than implying the current one.
           `${TURN_STAGE_NAMES[input.finalizedPhase]} declarations have been finalized.`
-        : MESSAGES[state],
+        : input.client.loadFailed &&
+            (state === 'reconnecting' || state === 'behind')
+          ? MATCH_LOAD_FAILED_TEXTS[input.client.loadFailed]
+          : MESSAGES[state],
     recoveryAction: branch?.recoveryAction ?? null,
     conflictHead: branch?.conflictHead ?? null,
   };
@@ -219,22 +232,22 @@ export function deriveTacticalWireFacts(
 }
 
 /**
- * Whether a fall ended this order and no lock followed: the unit still has MP
- * and waits for its next order. A failed stand-up is such a fall.
+ * Whether this order was cut short and no lock followed: the unit still has MP
+ * and waits for its next order. A failed stand-up is a fall.
  */
 function mayMoveOn(
   events: readonly ITacticalLifecycleWireEvent[],
   order: ITacticalLifecycleWireEvent,
 ): boolean {
-  const fell =
+  const cutShort =
     order.type === GameEventType.MovementInterrupted
-      ? stringField(order.payload, 'cause') === 'fall'
+      ? leavesMpToUse((order.payload as IMovementInterruptedPayload).cause)
       : order.type === GameEventType.MovementDeclared &&
         typeof order.payload === 'object' &&
         order.payload !== null &&
         Reflect.get(order.payload, 'standUpSucceeded') === false;
   return (
-    fell &&
+    cutShort &&
     !events.some(
       (event) =>
         event.type === GameEventType.MovementLocked &&
@@ -336,5 +349,3 @@ function readRecoveryAction(frame: unknown): string | null {
 function assertNever(value: never): never {
   throw new Error(`Unexpected tactical projection signal: ${value}`);
 }
-
-export type { IClientLifecycleState } from '@/lib/multiplayer/client';

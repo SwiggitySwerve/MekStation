@@ -1,5 +1,5 @@
 /**
- * Private-record insert/row guards (authority-audit PR 5).
+ * Private-record insert/row guards.
  *
  * Closed-set and opaque-ref law live here so the SQLite adapter stays a
  * persistence seam. generateOpaqueRef uses crypto randomness only; it
@@ -10,6 +10,7 @@
 
 import { randomBytes } from 'node:crypto';
 
+import { isNonempty } from '@/lib/events/audit/actionAuditGuards';
 import {
   isPrivateAccessPurpose,
   isPrivateAccessReasonCode,
@@ -55,14 +56,6 @@ export interface IPrivateAccessAuditRow {
   readonly result: string;
   readonly safe_reason_code: string | null;
   readonly occurred_at: string;
-}
-
-/** 32 to 64 lowercase hex chars; production mints 32. */
-export const OPAQUE_REF_PATTERN = /^[0-9a-f]{32,64}$/;
-
-/** True when a string has non-whitespace content. */
-export function isNonempty(value: string): boolean {
-  return value.trim().length > 0;
 }
 
 /** True for SQLite UNIQUE failures on this table's primary key. */

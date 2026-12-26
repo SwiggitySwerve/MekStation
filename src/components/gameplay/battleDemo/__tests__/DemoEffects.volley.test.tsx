@@ -245,28 +245,6 @@ describe.each(DEMO_TEAM_SIZES)('the %i-per-side volley summary', (size) => {
     },
   );
 
-  it('separates reciprocal fire into opposite directions', () => {
-    for (const { lock, reviews } of volleys) {
-      const { container } = draw(lock, projection, true);
-      for (const review of reciprocal(reviews)) {
-        const { attackerId, targetId } = review.shot!.payload;
-        const vector = (from: string, to: string) => {
-          const line = container.querySelector(
-            `[data-volley-shot][data-attacker-id="${from}"][data-target-id="${to}"] line`,
-          )!;
-          const [x1, y1, x2, y2] = ['x1', 'y1', 'x2', 'y2'].map((a) =>
-            Number(line.getAttribute(a)),
-          );
-          return [x2 - x1, y2 - y1] as const;
-        };
-        const [ox, oy] = vector(attackerId, targetId);
-        const [bx, by] = vector(targetId, attackerId);
-        // Return fire is its own trace, pointing back at the shooter.
-        expect(ox * bx + oy * by).toBeLessThan(0);
-      }
-    }
-  });
-
   it.each(STATES)(
     'keeps a directed trace on each reviewed shot after impact and draws no summary there (reduced motion %s)',
     (reducedMotion) => {
@@ -292,13 +270,6 @@ describe.each(DEMO_TEAM_SIZES)('the %i-per-side volley summary', (size) => {
         }
     },
   );
-});
-
-it('demonstrates reciprocal fire in at least one formation', () => {
-  const pairs = DEMO_TEAM_SIZES.flatMap((size) =>
-    scenarioFor(size).volleys.flatMap(({ reviews }) => reciprocal(reviews)),
-  );
-  expect(pairs.length).toBeGreaterThan(0);
 });
 
 // Review 476 (guide volley.png): in the 1-on-1 the two return-fire traces

@@ -1,5 +1,5 @@
 /**
- * Stable campaign intent identity and retry replay (umbrella E2E-08 fix).
+ * Stable campaign intent identity and retry replay.
  *
  * A client intent carrying an `intentId` maps to the durable command id
  * `campaign-intent:<campaignId>:<intentId>` - the identity a retry
@@ -16,7 +16,6 @@
 import { sha256 } from 'js-sha256';
 
 import type { ICampaignEventStore } from '@/lib/campaign/sync/ICampaignEventStore';
-import type { ICampaignEventStore as IStore } from '@/lib/campaign/sync/ICampaignEventStore';
 import type {
   CampaignHostCommand,
   CampaignIntentResult,
@@ -34,7 +33,7 @@ import {
  */
 export function campaignIntentIdentityDeps(
   campaignId: string,
-  eventStore: IStore,
+  eventStore: ICampaignEventStore,
 ): {
   readonly campaignId: string;
   readonly eventStore: ICampaignEventStore;

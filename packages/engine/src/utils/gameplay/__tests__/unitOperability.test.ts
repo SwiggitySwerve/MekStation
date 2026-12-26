@@ -27,11 +27,7 @@ import {
   type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
-import {
-  allUnitsLocked,
-  getActiveUnits,
-  getUnitsAwaitingAction,
-} from '@/utils/gameplay/gameState';
+import { allUnitsLocked } from '@/utils/gameplay/gameState';
 import { createInitialUnitState } from '@/utils/gameplay/gameState/initialization';
 
 import { getUnitOperability } from '../unitOperability';
@@ -102,27 +98,6 @@ function duel(kind: Kind): IGameState {
 function kindsWhere(predicate: (kind: Kind) => boolean): Kind[] {
   return KINDS.filter(predicate);
 }
-
-describe('getUnitOperability', () => {
-  it.each([
-    ['active', null, true, true, true],
-    ['shutdown', null, true, true, false],
-    ['unconscious', null, true, false, false],
-    ['destroyed', null, false, false, false],
-    ['ejected', 'ejected', false, false, false],
-    ['retreated', 'retreated', false, false, false],
-  ] as const)(
-    '%s -> exit %s, onField %s, crewActive %s, canAct %s',
-    (kind, exitReason, onField, crewActive, canAct) => {
-      expect(getUnitOperability(unitOf(kind, 'u', GameSide.Player))).toEqual({
-        exitReason,
-        onField,
-        crewActive,
-        canAct,
-      });
-    },
-  );
-});
 
 describe('operability call sites (characterization)', () => {
   const unit = (kind: Kind) => unitOf(kind, 'u', GameSide.Player);
@@ -208,14 +183,9 @@ describe('operability call sites (characterization)', () => {
     ]);
   });
 
-  it('reducer queues: only an active unit is active, awaiting, or blocks locking', () => {
+  it('reducer queues: only an active unit is active or blocks locking', () => {
     expect(
-      kindsWhere((k) => getActiveUnits(duel(k), GameSide.Player).length > 0),
-    ).toEqual(['active']);
-    expect(
-      kindsWhere((k) =>
-        getUnitsAwaitingAction(duel(k)).some((u) => u.id === 'p'),
-      ),
+      kindsWhere((k) => getUnitOperability(duel(k).units.p).canAct),
     ).toEqual(['active']);
     expect(
       kindsWhere((k) =>

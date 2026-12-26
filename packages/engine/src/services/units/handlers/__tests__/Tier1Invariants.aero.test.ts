@@ -21,18 +21,8 @@ import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { createAerospaceHandler } from '../AerospaceUnitHandler';
-import { createBattleArmorHandler } from '../BattleArmorUnitHandler';
-import { createConventionalFighterHandler } from '../ConventionalFighterUnitHandler';
-import { createDropShipHandler } from '../DropShipUnitHandler';
-import { createInfantryHandler } from '../InfantryUnitHandler';
-import { createJumpShipHandler } from '../JumpShipUnitHandler';
-import { createProtoMechHandler } from '../ProtoMechUnitHandler';
+import { ConventionalFighterUnitHandler } from '../ConventionalFighterUnitHandler';
 import { createSmallCraftHandler } from '../SmallCraftUnitHandler';
-import { createSpaceStationHandler } from '../SpaceStationUnitHandler';
-import { createSupportVehicleHandler } from '../SupportVehicleUnitHandler';
-import { createVehicleHandler } from '../VehicleUnitHandler';
-import { createVTOLHandler } from '../VTOLUnitHandler';
-import { createWarShipHandler } from '../WarShipUnitHandler';
 
 // ============================================================================
 // Shared invariant assertions
@@ -104,7 +94,7 @@ describe('AerospaceUnitHandler Tier 1 Invariants', () => {
 //
 
 describe('ConventionalFighterUnitHandler Tier 1 Invariants', () => {
-  const handler = createConventionalFighterHandler();
+  const handler = new ConventionalFighterUnitHandler();
 
   function makeDoc(overrides: Partial<IBlkDocument> = {}): IBlkDocument {
     return {

@@ -4,7 +4,6 @@
  * Handles persistence of vault permissions to SQLite.
  */
 
-import type { ICrudRepository } from '@/services/core/ICrudRepository';
 import type {
   IPermissionGrant,
   IStoredPermission,
@@ -20,14 +19,10 @@ import {
 import { getSQLiteService } from '@/services/persistence';
 import { VALID_VAULT_EXPIRY_SQL } from '@/services/vault/vaultExpiry';
 
-// =============================================================================
-// Repository
-// =============================================================================
-
 /**
  * Repository for vault permission persistence
  */
-export class PermissionRepository implements ICrudRepository<IPermissionGrant> {
+export class PermissionRepository {
   private initialized = false;
 
   /**
@@ -39,7 +34,6 @@ export class PermissionRepository implements ICrudRepository<IPermissionGrant> {
     const sqlite = getSQLiteService();
     await sqlite.initialize();
 
-    // Create permissions table if not exists
     sqlite.getDatabase().exec(`
       CREATE TABLE IF NOT EXISTS vault_permissions (
         id TEXT PRIMARY KEY,
@@ -167,24 +161,6 @@ export class PermissionRepository implements ICrudRepository<IPermissionGrant> {
   };
 
   /**
-   * Get all permissions for a category
-   */
-  readonly getByCategory = async (
-    category: ContentCategory,
-  ): Promise<IPermissionGrant[]> => {
-    await this.initialize();
-    const sqlite = getSQLiteService().getDatabase();
-
-    const rows = sqlite
-      .prepare(
-        'SELECT * FROM vault_permissions WHERE scope_category = ? ORDER BY created_at DESC',
-      )
-      .all(category) as IStoredPermission[];
-
-    return rows.map((row) => this.rowToGrant(row));
-  };
-
-  /**
    * Get all permissions
    */
   readonly getAll = async (): Promise<IPermissionGrant[]> => {
@@ -251,7 +227,6 @@ export class PermissionRepository implements ICrudRepository<IPermissionGrant> {
 
     if (allPerm) return allPerm.level;
 
-    // Check for public permission
     if (granteeId !== 'public') {
       return this.checkPermission('public', scopeType, scopeId, category);
     }
@@ -259,23 +234,6 @@ export class PermissionRepository implements ICrudRepository<IPermissionGrant> {
     return null;
   };
 
-  /**
-   * Check if a permission exists (ICrudRepository optional method)
-   */
-  readonly exists = async (id: string): Promise<boolean> => {
-    await this.initialize();
-    const sqlite = getSQLiteService().getDatabase();
-
-    const row = sqlite
-      .prepare('SELECT 1 FROM vault_permissions WHERE id = ?')
-      .get(id);
-
-    return !!row;
-  };
-
-  /**
-   * Update permission level
-   */
   readonly updateLevel = async (
     id: string,
     level: PermissionLevel,
@@ -288,77 +246,6 @@ export class PermissionRepository implements ICrudRepository<IPermissionGrant> {
       .run(level, id);
 
     return result.changes > 0;
-  };
-
-  /**
-   * Update permission expiry
-   */
-  readonly updateExpiry = async (
-    id: string,
-    expiresAt: string | null,
-  ): Promise<boolean> => {
-    await this.initialize();
-    const sqlite = getSQLiteService().getDatabase();
-
-    const result = sqlite
-      .prepare('UPDATE vault_permissions SET expires_at = ? WHERE id = ?')
-      .run(expiresAt, id);
-
-    return result.changes > 0;
-  };
-
-  /**
-   * Update a permission (ICrudRepository interface method)
-   * Updates multiple fields of a permission at once
-   */
-  readonly update = async (
-    id: string,
-    data: Partial<IPermissionGrant>,
-  ): Promise<IPermissionGrant> => {
-    await this.initialize();
-    const sqlite = getSQLiteService().getDatabase();
-
-    // Get current permission
-    const current = await this.getById(id);
-    if (!current) {
-      throw new Error(`Permission with id ${id} not found`);
-    }
-
-    // Build update statement dynamically based on provided fields
-    const updates: string[] = [];
-    const values: unknown[] = [];
-
-    if (data.level !== undefined) {
-      updates.push('level = ?');
-      values.push(data.level);
-    }
-    if (data.expiresAt !== undefined) {
-      updates.push('expires_at = ?');
-      values.push(data.expiresAt);
-    }
-    if (data.granteeName !== undefined) {
-      updates.push('grantee_name = ?');
-      values.push(data.granteeName || null);
-    }
-
-    // If no fields to update, return current permission
-    if (updates.length === 0) {
-      return current;
-    }
-
-    // Execute update
-    values.push(id);
-    const stmt = sqlite.prepare(
-      `UPDATE vault_permissions SET ${updates.join(', ')} WHERE id = ?`,
-    );
-    stmt.run(...values);
-
-    // Return updated permission
-    const updated = await this.getById(id);
-    if (!updated) {
-      throw new Error(`Failed to retrieve updated permission with id ${id}`);
-    }
-    return updated;
   };
 
   /**
@@ -389,9 +276,6 @@ export class PermissionRepository implements ICrudRepository<IPermissionGrant> {
     return result.changes;
   };
 
-  /**
-   * Delete all permissions for an item
-   */
   readonly deleteByItem = async (
     scopeType: PermissionScopeType,
     scopeId: string,
@@ -404,23 +288,6 @@ export class PermissionRepository implements ICrudRepository<IPermissionGrant> {
         'DELETE FROM vault_permissions WHERE scope_type = ? AND scope_id = ?',
       )
       .run(scopeType, scopeId);
-
-    return result.changes;
-  };
-
-  /**
-   * Remove expired permissions
-   */
-  readonly cleanupExpired = async (): Promise<number> => {
-    await this.initialize();
-    const sqlite = getSQLiteService().getDatabase();
-    const now = new Date().toISOString();
-
-    const result = sqlite
-      .prepare(
-        'DELETE FROM vault_permissions WHERE expires_at IS NOT NULL AND expires_at < ?',
-      )
-      .run(now);
 
     return result.changes;
   };
@@ -442,10 +309,6 @@ export class PermissionRepository implements ICrudRepository<IPermissionGrant> {
     };
   }
 }
-
-// =============================================================================
-// Singleton
-// =============================================================================
 
 const permissionRepositoryFactory: SingletonFactory<PermissionRepository> =
   createSingleton((): PermissionRepository => new PermissionRepository());

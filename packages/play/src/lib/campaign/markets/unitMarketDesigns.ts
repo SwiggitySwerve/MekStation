@@ -1,12 +1,29 @@
 import { formatUnitReference } from '@/types/unit/UnitIndex';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
+
+import {
+  CONVENTIONAL_FIGHTER_MARKET_DESIGNS,
+  SMALL_CRAFT_MARKET_DESIGNS,
+} from './unitMarketAircraftDesigns';
+import {
+  CIVILIAN_MARKET_DESIGNS,
+  FIGHTER_MARKET_DESIGNS,
+} from './unitMarketCraftDesigns';
+import {
+  BATTLE_ARMOR_MARKET_DESIGNS,
+  INFANTRY_MARKET_DESIGNS,
+} from './unitMarketTroopDesigns';
 
 /**
- * The 'Mechs and vehicles the unit market sells, each from the year it was
- * introduced. Its general lists are well known designs, the Clan ones only for
- * a Clan company.
+ * The units the unit market sells, each from the year it was introduced:
+ * 'Mechs and combat vehicles here, aerospace fighters and civilian support
+ * vehicles in `unitMarketCraftDesigns`, other aircraft in
+ * `unitMarketAircraftDesigns`, platoons and squads in `unitMarketTroopDesigns`.
+ * Its general lists are well known designs, the Clan ones only for a Clan
+ * company.
  * An employer or salvage roll for a faction with a unit table of its own draws
- * from that table instead (`factionUnitTables`), and every design a table names
- * has a row here. `baseCost` is what `calculateUnitCost` gives, written down
+ * from the designs of that table which have a row here (`factionUnitTables`).
+ * `baseCost` is what `calculateUnitCost` gives, written down
  * because a campaign day cannot load unit files; a test compares every row.
  */
 export interface IUnitMarketDesign {
@@ -18,14 +35,30 @@ export interface IUnitMarketDesign {
   readonly baseCost: number;
   readonly clan: boolean;
   /** What the price settings read (`unitPriceGroup`, `unitPriceTech`). */
-  readonly unitType: 'BattleMech' | 'Vehicle';
+  readonly unitType:
+    | 'BattleMech'
+    | 'Vehicle'
+    | 'Aerospace'
+    | 'Conventional Fighter'
+    | 'Small Craft'
+    | 'Support Vehicle'
+    | 'Infantry'
+    | 'BattleArmor';
   readonly techBase: 'CLAN' | 'INNER_SPHERE';
   /** 'Mechs only: their price group goes by size. */
   readonly tonnage?: number;
   /** Sold only through a faction's table, never from a general list. */
   readonly tableOnly?: boolean;
-  /** A combat vehicle, sold by the vehicle rolls instead of the 'Mech ones. */
-  readonly vehicle?: boolean;
+  /** Which of a market's rolls sells it. */
+  readonly kind:
+    | 'mech'
+    | 'vehicle'
+    | 'fighter'
+    | 'conventionalFighter'
+    | 'smallCraft'
+    | 'civilian'
+    | 'infantry'
+    | 'battleArmor';
 }
 
 const design = (
@@ -38,11 +71,11 @@ const design = (
   clan = false,
 ): IUnitMarketDesign => ({
   id,
+  kind: 'mech',
   unitType: 'BattleMech',
   techBase: clan ? 'CLAN' : 'INNER_SPHERE',
   tonnage,
-  // The unit files say "Unknown" for the first version of a Clan design.
-  name: variant === 'Unknown' ? chassis : `${chassis} ${variant}`,
+  name: composeUnitName(chassis, variant),
   variant: variant === 'Unknown' ? 'Standard' : variant,
   year,
   baseCost,
@@ -60,12 +93,12 @@ const vehicle = (
   id: formatUnitReference(id, 'vehicles'),
   unitType: 'Vehicle',
   techBase: clan ? 'CLAN' : 'INNER_SPHERE',
-  name: model ? `${chassis} ${model}` : chassis,
+  name: composeUnitName(chassis, model),
   variant: model || 'Standard',
   year,
   baseCost,
   clan,
-  vehicle: true,
+  kind: 'vehicle',
 });
 
 export const UNIT_MARKET_DESIGNS: readonly IUnitMarketDesign[] = [
@@ -593,4 +626,10 @@ export const UNIT_MARKET_DESIGNS: readonly IUnitMarketDesign[] = [
     1033600,
     true,
   ),
+  ...FIGHTER_MARKET_DESIGNS,
+  ...CONVENTIONAL_FIGHTER_MARKET_DESIGNS,
+  ...SMALL_CRAFT_MARKET_DESIGNS,
+  ...CIVILIAN_MARKET_DESIGNS,
+  ...BATTLE_ARMOR_MARKET_DESIGNS,
+  ...INFANTRY_MARKET_DESIGNS,
 ];

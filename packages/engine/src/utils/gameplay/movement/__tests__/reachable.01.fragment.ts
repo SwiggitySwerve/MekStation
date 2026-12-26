@@ -1,32 +1,15 @@
-import { describe, expect, it } from '@jest/globals';
+import { expect, it } from '@jest/globals';
 
-import type {
-  IMovementCapability,
-  LightCondition,
-} from './reachable.test-helpers';
+import type { IMovementCapability } from './reachable.test-helpers';
 
 import {
-  AIRBORNE_LAM_AIRMEK_GROUND_MOVEMENT_BLOCKED_REASON,
-  AIRBORNE_VTOL_GROUND_MOVEMENT_BLOCKED_REASON,
-  AIRBORNE_WIGE_GROUND_MOVEMENT_BLOCKED_REASON,
   Facing,
-  GroundMotionType,
-  GyroType,
   MovementType,
-  TerrainType,
-  createAerospaceCombatState,
-  createEnvironmentalConditions,
   createHexGrid,
-  createVehicleCombatState,
   deriveMovementRangeHexForDestination,
   deriveReachableHexes,
-  makeComponentDamage,
   makeUnitAtOrigin,
-  setHex,
   setOccupant,
-  terrainStringFromFeatures,
-  validateCommittedMovement,
-  validateMovement,
 } from './reachable.test-helpers';
 
 it('returns empty array for Stationary movement type', () => {
@@ -135,7 +118,8 @@ it('subtracts MegaMek GET_UP MP before projecting hull-down ground reach', () =>
   );
   expect(maxHullDownWalk).toMatchObject({
     mpCost: 4,
-    heatGenerated: 1,
+    // Getting up builds 1 of it (MovePathHandler.java:3037-3047).
+    heatGenerated: 2,
     reachable: true,
     movementType: MovementType.Walk,
     hullDownExitRequired: true,

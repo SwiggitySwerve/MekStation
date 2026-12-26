@@ -26,9 +26,7 @@
 import { WeightClass } from '@/types/enums/WeightClass';
 import { ProtoWeightClass } from '@/types/unit/ProtoMechInterfaces';
 
-// =============================================================================
 // Tonnage range constants
-// =============================================================================
 
 /** Minimum tonnage for a Standard ProtoMech (`TestProtoMek.MIN_TONNAGE`). */
 export const PROTO_MIN_TONNAGE = 2;
@@ -37,9 +35,7 @@ export const PROTO_MAX_STANDARD_TONNAGE = 9;
 /** Maximum tonnage for any ProtoMech (`TestProtoMek.MAX_TONNAGE`). */
 export const PROTO_MAX_TONNAGE = 15;
 
-// =============================================================================
 // Single authoritative weight class table & projections
-// =============================================================================
 
 export interface ProtoWeightClassBand {
   readonly maxTonnage: number;
@@ -121,23 +117,6 @@ export function getProtoWeightClass(tonnage: number): ProtoWeightClass {
 }
 
 /**
- * Project a `ProtoWeightClass` to the shared public `WeightClass` enum.
- *
- * `ProtoWeightClass.ULTRAHEAVY` projects to `WeightClass.SUPERHEAVY`, matching
- * MegaMek `EntityWeightClass.WEIGHT_SUPER_HEAVY = 5` (`EntityWeightClass.java:54,106,397-402`,
- * `ProtoMek.java:416`).
- */
-export function toProtoUnitWeightClass(
-  weightClass: ProtoWeightClass,
-): WeightClass {
-  const band = BAND_BY_PROTO_WEIGHT_CLASS.get(weightClass);
-  if (!band) {
-    throw new Error(`Unknown ProtoWeightClass: ${String(weightClass)}`);
-  }
-  return band.unitWeightClass;
-}
-
-/**
  * Derive the public shared `WeightClass` for a ProtoMech from individual unit tonnage.
  *
  * Intended for shared unit boundaries (`ProtoMechUnitHandler`, `customUnitMetadata`,
@@ -159,7 +138,3 @@ export function toProtoCatalogWeightClassToken(
   }
   return band.catalogToken;
 }
-
-// =============================================================================
-// Chassis × tonnage legality
-// =============================================================================

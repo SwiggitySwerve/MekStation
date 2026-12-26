@@ -13,7 +13,7 @@ import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupp
 import { GameSide, MovementType, RangeBracket } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
-import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 
 import type { IWeaponRangeProfile } from '../../range';
 

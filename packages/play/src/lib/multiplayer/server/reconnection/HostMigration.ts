@@ -2,7 +2,7 @@
  * HostMigration — promote a surviving human seat to `hostPlayerId` when
  * the player holding host privilege loses their connection.
  *
- * Per `harden-multiplayer-transport` design D4: in the
+ * In the
  * server-authoritative model the authoritative `InteractiveSession`
  * lives on the *server*, not on the host's client. The "host" is just
  * the player holding `hostPlayerId` for privileged operations (close
@@ -11,7 +11,7 @@
  * therefore not a state-transfer problem, it is a *privilege
  * reassignment* problem.
  *
- * Algorithm (design D4 + the risk-mitigation in the Risks section):
+ * Algorithm:
  *   1. Only act when the dropped player actually held `hostPlayerId`.
  *   2. Pick the longest-connected surviving human seat — the seat
  *      whose occupying player still has at least one attached socket,
@@ -19,14 +19,20 @@
  *   3. Persist the new `hostPlayerId` via `updateMatchMeta` and
  *      broadcast `HostMigrated` to every connected client.
  *   4. If NO human seat survives, do nothing — the match falls through
- *      to the grace path (design D5) and completes cleanly on grace
+ *      to the grace path and completes cleanly on grace
  *      expiry. The caller runs the grace path independently.
  *
- * Open-Question resolution (design "Open Questions"): a migrated
- * `hostPlayerId` STAYS migrated for the rest of the match even if the
- * original host reconnects — promoting back would cause a privilege
- * ping-pong. Reconnect simply re-streams events; it never re-abducts
- * host privilege. Exception: when the dropped host holds the durable
+ * The first host of the match gets the role back when they return within
+ * `RECONNECT_GRACE_MS` of losing it (`returnToFirstHost`); a reload is
+ * enough to lose it. After that it stays where it is while the present host
+ * is connected; one who is not leaves the role to the first host at any time,
+ * for instance after a server restart. Only the first host
+ * has this right, never one who took over in between, so the role cannot
+ * bounce between players. They must still hold a seat they lost it in:
+ * a player whose seats all went to the computer and who comes back to watch
+ * would otherwise see both sides of a match with hidden information. What the
+ * stand-in did meanwhile stays valid.
+ * Exception: when the dropped host holds the durable
  * campaign GM seat (`campaign_session_participant.seat = 'gm'`),
  * migration is refused, `hostPlayerId` never changes, and that same
  * GM reconnecting still holds host-gm authority. Ordinary non-campaign
@@ -36,11 +42,13 @@
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
-import { nowIso } from '@/types/multiplayer/Protocol';
+import { nowIso, RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';
 import { itemAt } from '@/utils/indexed';
 
 import type { IMatchMeta, IMatchStore } from '../IMatchStore';
 import type { ICampaignGmHostProbe } from './campaignGmHostProbe';
+
+import { isClaimedSeat, isSpectatorPlayer } from '../lobby/spectatorSeats';
 
 /**
  * The slice of host state `migrateHostIfNeeded` needs. The host
@@ -74,10 +82,10 @@ export interface IHostMigrationResult {
   /** The prior host player id when `migrated` is true. */
   readonly previousHostPlayerId?: string;
   /**
-   * Why migration did not happen. Only set for the campaign-GM refusal
+   * Why migration did not happen. Only set for the game-master refusals
    * so existing `{ migrated: false }` returns stay byte-identical.
    */
-  readonly reason?: 'campaign-gm';
+  readonly reason?: 'campaign-gm' | 'game-master';
 }
 
 /**
@@ -109,6 +117,14 @@ export async function migrateHostIfNeeded(
   // A mission retains the campaign host; a tactical survivor is not its GM.
   if (meta.coopMission) return { migrated: false, reason: 'campaign-gm' };
 
+  // Whoever runs a match with hidden information has seen both sides. Nobody
+  // who plays in it may take that over, and they get it back on return.
+  if (
+    meta.config.fogOfWar === true &&
+    isSpectatorPlayer(meta.seats ?? [], droppedPlayerId)
+  )
+    return { migrated: false, reason: 'game-master' };
+
   const gmRefusal = await refuseIfCampaignGm(ctx, meta, droppedPlayerId);
   if (gmRefusal !== null) return gmRefusal;
 
@@ -118,13 +134,28 @@ export async function migrateHostIfNeeded(
     ctx.connectedSince(),
   );
   if (!successor) {
-    // No surviving human seat — the grace path (design D5) handles it.
+    // No surviving human seat — the grace path handles it.
     return { migrated: false };
   }
 
+  const slotIds = (meta.seats ?? [])
+    .filter(({ occupant }) => occupant?.playerId === droppedPlayerId)
+    .map(({ slotId }) => slotId);
   try {
     await ctx.store.updateMatchMeta(ctx.matchId, {
       hostPlayerId: successor,
+      // A later host who drops does not replace the first one.
+      ...((meta.firstHost?.playerId ?? droppedPlayerId) === droppedPlayerId && {
+        firstHost: {
+          playerId: droppedPlayerId,
+          ...(slotIds.length > 0 && {
+            claim: {
+              slotIds,
+              returnBy: new Date(Date.now() + RECONNECT_GRACE_MS).toISOString(),
+            },
+          }),
+        },
+      }),
     });
   } catch {
     // Persist failed — leave host privilege where it was rather than
@@ -145,6 +176,62 @@ export async function migrateHostIfNeeded(
     newHostPlayerId: successor,
     previousHostPlayerId: droppedPlayerId,
   };
+}
+
+/**
+ * Settles the claim of a first host who has joined a running match again. In
+ * a seat they lost and in time they are the host once more. Either way the
+ * claim is used up. While the present host is not connected, neither the time
+ * nor a used up claim matters: any playing seat of theirs is enough. Answers
+ * with the current host when they came too late or the change was not stored,
+ * else null.
+ */
+export async function returnToFirstHost(
+  ctx: Omit<IHostMigrationContext, 'campaignGmHost'>,
+  playerId: string,
+): Promise<string | null> {
+  const meta = await ctx.store.getMatchMeta(ctx.matchId);
+  const { firstHost, hostPlayerId } = meta;
+  const connected = ctx.connectedSince();
+  const connectedAt = connected.get(playerId);
+  const hostIsAway = !connected.has(hostPlayerId);
+  if (
+    meta.status !== 'active' ||
+    firstHost?.playerId !== playerId ||
+    connectedAt === undefined ||
+    !(firstHost.claim || hostIsAway)
+  )
+    return null;
+  const seats = meta.seats ?? [];
+  const seated = seats.some((seat) => isClaimedSeat(seat, meta));
+  const inTime =
+    firstHost.claim !== undefined &&
+    connectedAt <= Date.parse(firstHost.claim.returnBy);
+  const returns = hostIsAway
+    ? seated ||
+      seats.some(
+        ({ kind, occupant }) =>
+          kind === 'human' && occupant?.playerId === playerId,
+      )
+    : seated && inTime;
+  try {
+    await ctx.store.updateMatchMeta(ctx.matchId, {
+      firstHost: { playerId },
+      ...(returns && { hostPlayerId: playerId }),
+    });
+  } catch {
+    return hostPlayerId;
+  }
+  if (!returns) return seated ? hostPlayerId : null;
+  ctx.broadcast({
+    kind: 'HostMigrated',
+    matchId: ctx.matchId,
+    ts: nowIso(),
+    previousHostPlayerId: hostPlayerId,
+    hostPlayerId: playerId,
+    reason: 'first-host-returned',
+  });
+  return null;
 }
 
 /**

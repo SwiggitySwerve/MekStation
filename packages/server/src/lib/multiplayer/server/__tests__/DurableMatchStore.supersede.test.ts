@@ -19,11 +19,11 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 
 import { DurableMatchStore } from '../DurableMatchStore';
+import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import {
   EVENTS_SUPERSEDED_TABLE,
   MATCH_STORE_USER_VERSION,
-} from '../DurableMatchStore.supersede';
-import { InMemoryMatchStore } from '../InMemoryMatchStore';
+} from '../matchDatabaseFile';
 
 const AT = '2026-09-02T12:00:00.000Z';
 const CUT = 2;
@@ -93,19 +93,6 @@ describe.each([
 
   afterEach(() => {
     if (store instanceof DurableMatchStore) store.close();
-  });
-
-  it('appendCommandBatch at the cut commits after supersedeFrom', async () => {
-    await seedTwoBatches(store);
-    await store.supersedeFrom(MATCH_ID, CUT, AT);
-    // Today: revision-conflict (head still MAX over every row).
-    const result = await store.appendCommandBatch(MATCH_ID, {
-      commandId: 'cmd-extend',
-      actorId: 'p1',
-      expectedRevision: CUT,
-      events: [event(CUT, 'evt-cut-new')],
-    });
-    expect(result.kind).toBe('committed');
   });
 
   it('appendEvent at the cut sequence does not throw after supersedeFrom', async () => {

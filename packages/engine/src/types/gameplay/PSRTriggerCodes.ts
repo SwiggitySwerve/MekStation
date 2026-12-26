@@ -18,11 +18,14 @@
 export enum PSRTrigger {
   // Damage triggers
   PhaseDamage20Plus = '20+_damage',
+  /** Only in battles recorded before damaged leg structure asked for no roll. */
   LegDamage = 'leg_damage',
+  LegDestroyed = 'leg_destroyed',
 
   // Component damage triggers
   HipActuatorDestroyed = 'hip_actuator_destroyed',
   GyroHit = 'gyro_hit',
+  /** Only in battles recorded before engine hits stopped asking for a roll. */
   EngineHit = 'engine_hit',
   UpperLegActuatorHit = 'upper_leg_actuator_hit',
   LowerLegActuatorHit = 'lower_leg_actuator_hit',
@@ -49,12 +52,14 @@ export enum PSRTrigger {
   EnteringRubble = 'entering_rubble',
   RunningRoughTerrain = 'running_rough_terrain',
   MovingOnIce = 'moving_on_ice',
+  LandingOnIce = 'landing_on_ice',
   EnteringWater = 'entering_water',
   ExitingWater = 'exiting_water',
   Skidding = 'skidding',
   ExtremeGravity = 'extreme_gravity',
   SwampBogDown = 'swamp_bog_down',
   SwampUnstuck = 'swamp_unstuck',
+  EnteringBuilding = 'entering_building',
   BackwardLevelChange = 'backward_level_change',
   AirMekLanding = 'airmek_landing',
 
@@ -65,6 +70,16 @@ export enum PSRTrigger {
   ControlledSideslip = 'controlled_sideslip',
   FlankingAndTurning = 'flanking_and_turning',
   OutOfControl = 'out_of_control',
+  // An aircraft's thrust in one hex, on its structure and on its pilot
+  StructuralStress = 'structural_stress',
+  GForces = 'g_forces',
+  // An aircraft that leaves the ground straight up, or comes down to it
+  TakeOff = 'take_off',
+  Landing = 'landing',
+  // Fire from the ground on an open bomb bay; the bay blows up at the target
+  BombBayHit = 'bomb_bay_hit',
+  // Whether infantry lives through a fuel-air bomb, near or far
+  FuelAirBlast = 'fuel_air_blast',
 
   // Collapse/failure triggers
   BuildingCollapse = 'building_collapse',

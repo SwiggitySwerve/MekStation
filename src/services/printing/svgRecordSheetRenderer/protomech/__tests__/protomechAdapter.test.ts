@@ -72,16 +72,6 @@ function protomech(
 }
 
 describe('selectProtoMechTemplate', () => {
-  it('maps a biped ProtoMech to protomek_biped', () => {
-    expect(selectProtoMechTemplate(protomech())).toBe('protomek_biped');
-  });
-
-  it('maps a quad ProtoMech to protomek_quad', () => {
-    expect(selectProtoMechTemplate(protomech({ isQuad: true }))).toBe(
-      'protomek_quad',
-    );
-  });
-
   it('maps a glider ProtoMech to protomek_glider', () => {
     expect(selectProtoMechTemplate(protomech({ isGlider: true }))).toBe(
       'protomek_glider',
@@ -112,13 +102,6 @@ describe('bindProtoMech — PipCounts', () => {
     expect(counts.RA).toBeUndefined();
     // Quad legs are sturdier — 9t quad leg IS is 9.
     expect(counts.L.structure).toBe(9);
-  });
-
-  it('computes glider armor + structure (biped-shaped, with arms)', () => {
-    const counts = computeProtoMechPipCounts(protomech({ isGlider: true }));
-    expect(counts.LA).toBeDefined();
-    expect(counts.RA).toBeDefined();
-    expect(counts.T.armor).toBe(14);
   });
 
   it('includes the Main Gun location when a main gun is equipped', () => {

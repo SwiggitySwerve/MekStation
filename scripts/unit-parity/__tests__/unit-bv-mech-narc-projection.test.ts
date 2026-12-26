@@ -3,8 +3,8 @@ import type { UnitData } from '../../../packages/engine/src/utils/construction/v
 import { resolveNativeAmmoBin } from '../../../packages/engine/src/utils/construction/battleValueAmmo';
 import { resolveAmmoBV } from '../../../packages/engine/src/utils/construction/equipmentBVResolver';
 import { mechBVTerms } from '../../../packages/engine/src/utils/construction/mechBV/bvTrace';
+import { calculateUnitBV } from '../../../packages/engine/src/utils/construction/mechBV/calculator';
 import { scanCrits } from '../../../packages/engine/src/utils/construction/validate-bv-crit-scan';
-import { calculateUnitBV } from '../../validate-units/validate-bv-calculator';
 
 const unit: UnitData = {
   id: 'narc-projection',
@@ -56,11 +56,7 @@ test('projects a real zero-valued available bin without changing arithmetic pool
 
 test('preserves physical-bin multiplicity, cleaning, location and source order', () => {
   const input: UnitData = {
-    ...source([
-      'ISNarcBeacon',
-      'ISNarc Pods (OMNIPOD)',
-      'ISNarc Pods|ISNarc Pods',
-    ]),
+    ...unit,
     criticalSlots: {
       LEFT_TORSO: [
         'ISNarcBeacon',
@@ -123,23 +119,6 @@ test('does not infer intrinsic one-shot ammo without a physical source bin', () 
   if (!b) throw Error('Missing breakdown');
   expect(Object.hasOwn(b, 'ammoAvailableProjectionBins')).toBe(false);
   expect(Object.hasOwn(mechBVTerms(b), 'ammo.available.NARC:1')).toBe(false);
-});
-
-test('distinguishes a resolved but empty physical bin from a usable zero-BV bin', () => {
-  expect(resolveAmmoBV('ISNarc Pods:0')).toMatchObject({
-    resolved: true,
-    battleValue: 0,
-  });
-  expect(resolveNativeAmmoBin('ISNarc Pods:0')).toEqual({
-    ammoId: 'narc-pods',
-    shots: 0,
-  });
-  expect(
-    Object.hasOwn(
-      scanCrits(source(['ISNarc Pods:0'])),
-      'ammoAvailableProjectionBins',
-    ),
-  ).toBe(false);
 });
 
 test('adds genuine bin values without overriding an existing nonzero available group', () => {

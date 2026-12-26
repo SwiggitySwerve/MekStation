@@ -17,19 +17,23 @@ import type {
 
 import { getSurvivingTroopers } from '../battlearmor/state';
 import { swarmHostId } from '../battlearmor/swarm';
-import { antiMekFacts, antiMekModifiers, antiMekRestriction } from './antiMek';
+import {
+  antiMekFacts,
+  antiMekModifiers,
+  antiMekRestriction,
+  antiMekToHit,
+} from './antiMek';
 import {
   blocked,
   knownMekUnitType,
   sharedPhysicalTargetRestriction,
 } from './restrictionValidationShared';
+import { refusedToHit } from './toHitResult';
 
 /** What a swarm attack reads from the infantry and from its target. */
 export interface ISwarmFacts extends IAntiMekFacts {
   /** A conventional platoon, not battle armor. */
   readonly platoon?: true;
-  /** A platoon without anti-'Mek gear, whose skill is no better than 8. */
-  readonly noAntiMekGear?: true;
   readonly activeTroopers: number;
   readonly magneticClaws: boolean;
   /** Too heavy, or without the hands for it. */
@@ -70,13 +74,13 @@ export function swarmFacts(
     return {
       ...attached,
       platoon: true,
-      noAntiMekGear: platoon.hasAntiMechTraining ? undefined : true,
       activeTroopers: platoon.survivingTroopers,
       magneticClaws: false,
-      // The platoons barred from leg attacks are barred from swarming too
-      // (TestInfantry.java:678-692, InfantryMount.java:50-52).
+      // What bars leg attacks bars swarming; very large beasts bar only
+      // swarming (TestInfantry.java:678-692, InfantryMount.java:49-53).
       cannotClimb:
         platoon.cannotLegAttack === true ||
+        platoon.cannotSwarm === true ||
         platoon.damagePerTrooper === undefined,
       swims: platoon.motion === 'umu',
     };
@@ -150,7 +154,8 @@ export function calculateSwarmAttackToHit(
 ): IPhysicalToHitResult {
   const restriction = canSwarmAttack(input);
   const facts = input.swarm;
-  if (!restriction.allowed || !facts) return refused(input, restriction);
+  if (!restriction.allowed || !facts)
+    return refusedToHit(restriction, input.pilotingSkill);
   const modifiers: IPhysicalModifier[] = [
     {
       name: 'Troopers active',
@@ -163,19 +168,11 @@ export function calculateSwarmAttackToHit(
     modifiers.push({ name, value, source });
   };
   if (facts.magneticClaws) add('Magnetic claws', -1, 'other');
+  if (facts.targetVehicle) add('Vehicle target', -2, 'target');
   if ((input.targetTonnage ?? 0) > 100) add('Superheavy target', -1, 'target');
   if (input.targetProne) add('Target prone', -2, 'target');
   if (input.targetImmobile) add('Target immobile', -4, 'target');
-  // ConvInfantry.java:279-285, as for a leg attack.
-  const skill = facts.noAntiMekGear
-    ? Math.max(input.pilotingSkill, 8)
-    : input.pilotingSkill;
-  return {
-    baseToHit: skill,
-    finalToHit: modifiers.reduce((sum, { value }) => sum + value, skill),
-    modifiers,
-    allowed: true,
-  };
+  return antiMekToHit(input, facts, modifiers);
 }
 
 /** Only an attached squad can let go of the unit it is on. */
@@ -192,7 +189,8 @@ export function calculateStopSwarmToHit(
   input: IPhysicalAttackInput,
 ): IPhysicalToHitResult {
   const restriction = canStopSwarm(input);
-  if (!restriction.allowed) return refused(input, restriction);
+  if (!restriction.allowed)
+    return refusedToHit(restriction, input.pilotingSkill);
   return {
     baseToHit: 0,
     finalToHit: 0,
@@ -200,19 +198,5 @@ export function calculateStopSwarmToHit(
     allowed: true,
     automaticHit: true,
     automaticHitReason: 'Letting go',
-  };
-}
-
-function refused(
-  input: IPhysicalAttackInput,
-  restriction: IPhysicalAttackRestriction,
-): IPhysicalToHitResult {
-  return {
-    baseToHit: input.pilotingSkill,
-    finalToHit: Infinity,
-    modifiers: [],
-    allowed: false,
-    restrictionReason: restriction.reason,
-    restrictionReasonCode: restriction.reasonCode,
   };
 }

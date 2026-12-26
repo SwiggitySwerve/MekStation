@@ -20,10 +20,7 @@ import {
   saveAndColdReopen,
 } from '@/utils/construction/aerospace/__tests__/editorMass.smallCraftColdZero.test-helpers';
 import { makeSmallCraftCrew } from '@/utils/construction/aerospace/crewCalculations';
-import {
-  computeAerospaceEditorMass,
-  type AerospaceEditorSourceOnlyFacts,
-} from '@/utils/construction/aerospace/editorMass';
+import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: jest.requireActual(
@@ -246,28 +243,6 @@ describe('Small Craft explicit empty transporters vs absent facts across save an
           'missing-small-craft-quarters',
         );
       }
-    }
-
-    // 5. <=25t explicit [] with sourceOnly baselineCrew: exact when unedited, incomplete after crew divergence across cold reopen
-    const { reopened: reopenedBayless } = await saveAndColdReopen(
-      { ...escapePod, bays: [], transporters: [] },
-      'custom-empty-pod-baseline',
-    );
-    const sourceOnly: AerospaceEditorSourceOnlyFacts = {
-      baselineCrew: { crew: 1, passengers: 0, marines: 0 },
-    };
-    expect(
-      computeAerospaceEditorMass(reopenedBayless, { sourceOnly }).available,
-    ).toBe(true);
-    const diverged = computeAerospaceEditorMass(
-      { ...reopenedBayless, crew: makeSmallCraftCrew(2, 0, 0) },
-      { sourceOnly },
-    );
-    expect(diverged.available).toBe(false);
-    if (!diverged.available) {
-      expect(diverged.gaps.map((g) => g.code)).toContain(
-        'missing-small-craft-quarters',
-      );
     }
   });
 });

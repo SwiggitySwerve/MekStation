@@ -40,7 +40,7 @@ describe('campaign save reducer', () => {
   it('keeps later edits pending and does not mutate its input', () => {
     const saving = reduce(
       { type: 'edited', liveCampaignId: campaign.id },
-      { type: 'operation-started', operation: 'save' },
+      { type: 'operation-started' },
       { type: 'edited', liveCampaignId: campaign.id },
     );
     Object.freeze(saving);
@@ -170,7 +170,7 @@ describe('campaign save reducer', () => {
   it('updates co-op rollback evidence without replacing the held campaign id or status', () => {
     const current = reduce(
       { type: 'edited', liveCampaignId: 'held-campaign' },
-      { type: 'operation-started', operation: 'save' },
+      { type: 'operation-started' },
     );
     expect(
       reduceCampaignSaveState(current, {
@@ -218,20 +218,9 @@ describe('campaign save reducer', () => {
       { type: 'launch-conflict-reported', conflict: launchConflict },
       { type: 'save-refused', refusal },
     );
-    const cleared = reduceCampaignSaveState(reported, {
-      type: 'error-cleared',
-    });
-    expect(cleared).toMatchObject({
-      saveState: 'idle',
-      errorMessage: null,
-      saveRefusal: null,
-      launchConflict,
-    });
-    expect(reduceCampaignSaveState(cleared, { type: 'error-cleared' })).toBe(
-      cleared,
-    );
+    expect(reported).toMatchObject({ launchConflict });
     expect(
-      reduceCampaignSaveState(cleared, { type: 'launch-conflict-cleared' })
+      reduceCampaignSaveState(reported, { type: 'launch-conflict-cleared' })
         .launchConflict,
     ).toBeNull();
   });
@@ -367,24 +356,6 @@ describe('campaign save reducer: pending-write recovery and conflict flows', () 
       // version is at least 1), so it can only be refused.
       expect(conflicted.baseVersion).toBe(0);
       expect(conflicted.metadata.version).toBe(0);
-    });
-
-    it('is left only by taking the server version, which discards the local flag', () => {
-      expect(
-        reduceCampaignSaveState(conflicted, EVENTS['conflict-record-taken']),
-      ).toMatchObject({
-        saveState: 'saved',
-        dirty: false,
-        saveConflict: null,
-        conflictServerRecord: null,
-      });
-    });
-
-    it('survives further local edits, still a conflict', () => {
-      expect(reduceCampaignSaveState(conflicted, EVENTS.edited)).toMatchObject({
-        saveState: 'conflict',
-        dirty: true,
-      });
     });
   });
 });

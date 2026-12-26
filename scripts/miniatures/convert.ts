@@ -8,6 +8,7 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type {
+  MechPartGroup as G,
   MechPartMaterial as M,
   Vec3,
 } from '@/components/gameplay/tabletop/mechKitParts';
@@ -26,7 +27,16 @@ export interface IPaintRegion {
   /** Mirror a pair about the model's centre line. */
   readonly both?: boolean;
 }
+export interface IVertexFinish {
+  readonly group: G;
+  readonly material: M;
+}
 export interface IModelTreatment {
+  /** Paint by whole part, for a body whose parts are named. It replaces `paint`. */
+  readonly vertexFinishes?: (
+    source: IIndexedMesh,
+    remap: Uint32Array,
+  ) => readonly IVertexFinish[];
   readonly forward: '+x' | '-x' | '+y' | '-y';
   readonly yaw?: number;
   readonly waist: number;
@@ -48,10 +58,6 @@ export interface IModelTreatment {
   readonly reachingArms?: readonly [front: number, bottom: number];
   /** Wrists joined directly to a hip need a lower cut outboard of the leg. */
   readonly fusedArms?: readonly [reach: number, bottom: number];
-  /** Select entire connected shells by centre instead of clipping triangles. */
-  readonly paintShells?: boolean;
-  /** Retain whole glass and rim pieces touching the cockpit on reduced meshes. */
-  readonly preserveCockpit?: readonly [number, number, number, number, number];
   readonly paint: readonly IPaintRegion[];
   /** Source Z of the highest face of a print plinth, if present. */
   readonly baseTop?: number;
@@ -144,7 +150,6 @@ function simplify(
   input: IIndexedMesh,
   target: number,
   baseTriangles: number | undefined,
-  cockpit?: IModelTreatment['preserveCockpit'],
 ) {
   const reduce = (indices: Uint32Array, limit: number) =>
     indices.length > limit * 3
@@ -156,31 +161,6 @@ function simplify(
           0.012,
         )[0]
       : indices.slice();
-  if (cockpit && baseTriangles === undefined) {
-    const [x, y, z, width, h] = cockpit;
-    const { positions, indices } = input;
-    const root = connectedVertices(positions.length / 3, indices);
-    const kept = new Set<number>();
-    for (let i = 0; i < positions.length; i += 3)
-      if (
-        Math.abs(positions[i] - x) <= width &&
-        positions[i + 1] >= y &&
-        Math.abs(positions[i + 2] - z) <= Math.abs(h)
-      )
-        kept.add(root(i / 3));
-    // Split only between disconnected pieces, so simplification cannot open a seam.
-    // Reserve at most a sixth of the target for the cockpit before reducing the hull.
-    const glass = reduce(
-      indices.filter((i) => kept.has(root(i))),
-      Math.ceil(target / 6),
-    );
-    const rest = indices.filter((i) => !kept.has(root(i)));
-    const reduced = reduce(rest, Math.max(1, target - glass.length / 3));
-    const combined = new Uint32Array(glass.length + reduced.length);
-    combined.set(reduced);
-    combined.set(glass, reduced.length);
-    return { indices: combined };
-  }
   if (baseTriangles === undefined)
     return { indices: reduce(input.indices, target) };
 
@@ -230,7 +210,6 @@ export async function prepareSculpture(
     input,
     targetTriangles,
     profile.baseTriangles,
-    profile.preserveCockpit,
   );
   const [remap, count] = MeshoptSimplifier.compactMesh(indices);
   const positions = new Float32Array(3 * count);
@@ -259,5 +238,6 @@ export async function prepareSculpture(
   return partition(
     { positions, indices },
     { ...profile, height, baseTriangles },
+    profile.vertexFinishes?.(raw, remap),
   );
 }

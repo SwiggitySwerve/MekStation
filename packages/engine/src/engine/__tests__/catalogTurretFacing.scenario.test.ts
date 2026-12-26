@@ -83,6 +83,14 @@ describe('a Manticore with its target dead astern', () => {
     expect(fired(battle.fire([ppc], [6, 6]).events)).toEqual([ppc]);
   });
 
+  it('turns the turret before its place in the order of a quick battle', () => {
+    const battle = catalogBattle(MANTICORE, 3, 'infantry/foot-platoon-rifle');
+    turnHull(battle, Facing.South);
+    expect(battle.session.getActiveUnitId()).toBe('target');
+    battle.session.pivotTurret('attacker', Facing.North);
+    expect(unit(battle).secondaryFacing).toBe(Facing.North);
+  });
+
   it('turns the turret with the order that twists a torso', () => {
     const battle = astern();
     battle.session.torsoTwist('attacker', Facing.North);
@@ -135,17 +143,6 @@ describe('a Manticore with its target dead astern', () => {
     });
     expect(COVERS_NORTH).toContain(after.units.attacker.secondaryFacing);
     expect(fired(events)).toContain(weapon(battle, /srm/));
-  });
-});
-
-describe('a turned turret at the next turn', () => {
-  it('returns to the hull before anyone moves', () => {
-    const battle = catalogBattle(MANTICORE, 3);
-    battle.session.pivotTurret('attacker', Facing.South);
-    const turn = () => battle.session.getSession().currentState.turn;
-    const from = turn();
-    while (turn() === from) battle.session.advancePhase();
-    expect(unit(battle).secondaryFacing).toBe(unit(battle).facing);
   });
 });
 

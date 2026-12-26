@@ -1,10 +1,10 @@
-import type { IHexCoordinate } from '@/types/gameplay';
+import { hexDistance } from '@/utils/gameplay/hexMath';
 
 import type { IAILanceContext } from './AILancePlanner';
 import type { IScoreMoveContext } from './MoveAI';
 import type { IAIUnitState } from './types';
 
-import { maximumWeaponRange } from './AILoadedWeapon';
+import { longestWeaponRange } from './AILoadedWeapon';
 
 export function objectiveMoveFields(
   unitId: string,
@@ -52,23 +52,11 @@ export function applyObjectiveTargetDiscipline(
   const hex = objectivePlan.targetHexes.get(attacker.unitId);
   if (!hex) return validTargets;
 
-  let maxRange = 0;
-  for (const weapon of attacker.weapons) {
-    if (weapon.destroyed) continue;
-    const range = maximumWeaponRange(attacker, weapon);
-    if (range > maxRange) maxRange = range;
-  }
+  const maxRange = longestWeaponRange(attacker);
   if (maxRange <= 0) return validTargets;
 
   const inDiscipline = validTargets.filter(
-    (target) => cubeHexDistance(hex, target.position) <= maxRange,
+    (target) => hexDistance(hex, target.position) <= maxRange,
   );
   return inDiscipline.length > 0 ? inDiscipline : validTargets;
-}
-
-function cubeHexDistance(a: IHexCoordinate, b: IHexCoordinate): number {
-  const dq = b.q - a.q;
-  const dr = b.r - a.r;
-  const ds = -dq - dr;
-  return (Math.abs(dq) + Math.abs(dr) + Math.abs(ds)) / 2;
 }

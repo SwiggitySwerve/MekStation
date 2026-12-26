@@ -7,8 +7,10 @@ import { recordEvent } from '@/engine/__tests__/recordEvent';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
-import { GamePhase, GameSide } from '@/types/gameplay';
+import { GamePhase, GameSide, TerrainType } from '@/types/gameplay';
 import { createCriticalHitResolvedEvent } from '@/utils/gameplay/gameEvents';
+import { createTerrainChangedEvent } from '@/utils/gameplay/gameEvents/status';
+import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
@@ -25,13 +27,24 @@ function deployed(file: string, side: GameSide, id: string) {
 }
 
 /** A new live battle, both sides holding until the actor may shoot. */
-function battleOf(file: string): InteractiveSession {
+function battleOf(
+  file: string,
+  abilities?: readonly string[],
+): InteractiveSession {
   const session = createLiveBattleEngine({ seed: 7 }).createInteractiveSession(
     [deployed(file, GameSide.Player, ACTOR)],
     [deployed(ATLAS, GameSide.Opponent, 'enemy')],
-    [pilot(ACTOR, GameSide.Player), pilot('enemy', GameSide.Opponent)],
+    [
+      { ...pilot(ACTOR, GameSide.Player), ...(abilities && { abilities }) },
+      pilot('enemy', GameSide.Opponent),
+    ],
   );
-  for (let step = 0; step < 12; step++) {
+  return untilShooting(session);
+}
+
+/** Both sides hold until the actor may shoot. */
+function untilShooting(session: InteractiveSession): InteractiveSession {
+  for (let step = 0; step < 20; step++) {
     const active = session.getActiveUnitId();
     const { phase } = session.getState();
     if (phase === GamePhase.WeaponAttack && active === ACTOR) return session;
@@ -46,6 +59,51 @@ function battleOf(file: string): InteractiveSession {
 
 export const stealthBattle = (): InteractiveSession => battleOf(ARCHER);
 export const tankBattle = (): InteractiveSession => battleOf(DEMOLISHER);
+/** A platoon or a 'Mech crew with suicide implants. */
+export const implantBattle = (unit: 'platoon' | 'mek'): InteractiveSession =>
+  battleOf(
+    unit === 'mek' ? ATLAS : 'infantry/clan-foot-point-anti-mech-flamer',
+    ['suicide_implants'],
+  );
+
+/**
+ * Sappers in a building, whose side has a charge there for each of `turns`,
+ * the turns of work in it. They may shoot again.
+ */
+export function chargedBattle(turns: readonly number[]): InteractiveSession {
+  const session = battleOf('infantry/foot-platoon-fwlm-sappers-2315+');
+  const terrain = terrainStringFromFeatures([
+    {
+      type: TerrainType.Building,
+      level: 1,
+      buildingId: 'depot',
+      constructionFactor: 90,
+    },
+  ]);
+  recordEvent(session, ({ id, currentState }, sequence) =>
+    createTerrainChangedEvent(
+      id,
+      sequence,
+      currentState.turn,
+      currentState.phase,
+      {
+        hex: currentState.units[ACTOR].position,
+        terrain,
+        reason: 'weapons_fire',
+      },
+    ),
+  );
+  for (const count of turns) {
+    session.giveUnitOrder(ACTOR, 'lay-charges');
+    for (let turn = 0; turn < count; turn++) {
+      if (turn > 0) session.passActivation(ACTOR);
+      untilShooting(session);
+    }
+    session.giveUnitOrder(ACTOR, 'set-charges');
+    untilShooting(session);
+  }
+  return session;
+}
 
 export function jamTurret(session: InteractiveSession): void {
   recordEvent(session, ({ id, currentState: { turn, phase } }, sequence) => {

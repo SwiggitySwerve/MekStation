@@ -17,11 +17,13 @@ import type {
 import {
   MovementType,
   type IndirectFireBasis,
+  type IToHitModifierDetail,
   type IUnitGameState,
   type WeaponFireMode,
 } from '@/types/gameplay';
 
 import { resolveDropshipIsSpheroid } from './aerospace/groundedDropshipHit';
+import { artilleryWeapon } from './artillery/artilleryWeapons';
 import { isImprovedATM } from './clusterWeapons/streak';
 import { hexDistance } from './hexMath';
 import {
@@ -38,16 +40,6 @@ import { getObliqueAttackerBonus, hasSPA } from './spaModifiers';
 import { groundedDropShipOccupant } from './unitFootprint';
 import { weaponTypeText } from './weaponTypeText';
 
-export { resolveSemiGuidedLRM } from './indirectFireSemiGuided';
-export type {
-  ISemiGuidedContext,
-  ISemiGuidedResult,
-} from './indirectFireSemiGuided';
-
-// =============================================================================
-// Types
-// =============================================================================
-
 /** A unit on the battlefield that could act as a spotter */
 export interface ISpotterCandidate {
   /** Unit entity ID */
@@ -58,6 +50,8 @@ export interface ISpotterCandidate {
   readonly position: IHexCoordinate;
   /** Movement type this turn */
   readonly movementType: MovementType;
+  /** A failed skid roll this turn. */
+  readonly skiddedThisTurn?: boolean;
   /** Explicit TacOps Sprint state. */
   readonly sprintedThisTurn?: boolean;
   /** Charging or jumping onto a target: it has no firing turn to spot in. */
@@ -203,14 +197,13 @@ export interface IIndirectFireResult {
    * - `'narc'`            — NARC beacon on target by attacker's team
    * - `'inarc'`           — iNarc beacon on target by attacker's team
    * - `'semi-guided-tag'` — semi-guided LRM with active TAG on target
+   * - `'blind'`           — a mortar that nobody spots for
    * Absent when isIndirect=false or permitted=false.
    */
   readonly basis?: IndirectFireBasis;
 }
 
-// =============================================================================
 // Spotter Validation
-// =============================================================================
 
 function hasAirborneAeroSpottingEquipment(
   candidate: ISpotterCandidate,
@@ -279,6 +272,8 @@ export function calculateSpotterMovementPenalty(
   candidate: ISpotterCandidate,
 ): number {
   if (candidate.isInfantry === true) return 0;
+  // A skid counts as a run (Compute.java:2863-2866).
+  if (candidate.skiddedThisTurn === true) return 2;
 
   switch (candidate.movementType) {
     case MovementType.Walk:
@@ -291,6 +286,19 @@ export function calculateSpotterMovementPenalty(
     default:
       return 0;
   }
+}
+
+/**
+ * 1 for a spotter that attacked this turn, and nothing against a tagged target
+ * (ComputeToHit.java:1694-1699, 48fcb2f64).
+ */
+function spotterAttackPenalty(
+  candidate: ISpotterCandidate,
+  targetTagDesignated: boolean | undefined,
+): number {
+  return candidate.attackedThisTurn === true && targetTagDesignated !== true
+    ? 1
+    : 0;
 }
 
 function hasCommImplantSpotterRelief(candidate: ISpotterCandidate): boolean {
@@ -331,8 +339,9 @@ export function spotterHasLOS(
 /**
  * Find the best available spotter for an indirect fire attack.
  *
- * Prefers spotters with the lowest represented MegaMek movement penalty.
- * Among equal movement penalty, prefers lower intervening LOS modifiers,
+ * Prefers the lowest movement penalty plus the +1 for having attacked
+ * (MegaMek 48fcb2f64 Compute.java:1143-1169 counts both before comparing).
+ * Among equals, prefers lower intervening LOS modifiers,
  * then the shorter spotter-target range, then stable unit id ordering.
  */
 export function findBestSpotter(
@@ -342,6 +351,7 @@ export function findBestSpotter(
   targetPosition: IHexCoordinate,
   grid: IHexGrid,
   losOptions?: ILOSCalculationOptions,
+  targetTagDesignated?: boolean,
 ): { spotter: ISpotterCandidate; losResult: ILOSResult } | null {
   // Filter to eligible spotters
   const eligible = candidates.filter((c) =>
@@ -353,7 +363,7 @@ export function findBestSpotter(
   let best: {
     spotter: ISpotterCandidate;
     losResult: ILOSResult;
-    movementPenalty: number;
+    unitPenalty: number;
     losModifier: number;
     distance: number;
   } | null = null;
@@ -370,7 +380,9 @@ export function findBestSpotter(
     const contender = {
       spotter: candidate,
       losResult,
-      movementPenalty: calculateSpotterMovementPenalty(candidate),
+      unitPenalty:
+        calculateSpotterMovementPenalty(candidate) +
+        spotterAttackPenalty(candidate, targetTagDesignated),
       losModifier: losResult.interveningTerrainEffects.reduce(
         (sum, effect) => sum + effect.modifier,
         0,
@@ -380,13 +392,13 @@ export function findBestSpotter(
 
     if (
       best === null ||
-      contender.movementPenalty < best.movementPenalty ||
-      (contender.movementPenalty === best.movementPenalty &&
+      contender.unitPenalty < best.unitPenalty ||
+      (contender.unitPenalty === best.unitPenalty &&
         contender.losModifier < best.losModifier) ||
-      (contender.movementPenalty === best.movementPenalty &&
+      (contender.unitPenalty === best.unitPenalty &&
         contender.losModifier === best.losModifier &&
         contender.distance < best.distance) ||
-      (contender.movementPenalty === best.movementPenalty &&
+      (contender.unitPenalty === best.unitPenalty &&
         contender.losModifier === best.losModifier &&
         contender.distance === best.distance &&
         contender.spotter.entityId.localeCompare(best.spotter.entityId) < 0)
@@ -398,35 +410,7 @@ export function findBestSpotter(
   return best;
 }
 
-// =============================================================================
 // Indirect Fire Validation
-// =============================================================================
-
-/**
- * Weapon families that may fire indirectly. Mirrors MegaMek
- * `ComputeToHit.java:384-388`. Used as the single source of truth for
- * indirect-fire eligibility checks across the engine + UI surfaces.
- *
- * Per the add-indirect-fire-and-spotter-network spec (§4.1):
- *  - LRM        — standard LRM-5/10/15/20 (IS + Clan)
- *  - LRM_IMP    — Improved LRM (3070+ tech)
- *  - MML_LRM    — Multi-Missile Launcher loaded with LRM ammo (SRM ammo NOT eligible)
- *  - MEK_MORTAR — light/heavy Mek Mortar
- *  - NLRM       — Narced LRM variants
- *
- * Notable exclusions: Streak SRM/LRM (lock-on requires LOS) and direct-
- * fire ballistics. Arrow IV uses separate artillery mechanics tracked in
- * the deferred `add-arrow-iv-artillery` change.
- */
-export type IndirectEligibleWeaponFamily =
-  | 'LRM'
-  | 'LRM_IMP'
-  | 'MML_LRM'
-  | 'MEK_MORTAR'
-  | 'NLRM';
-
-export const INDIRECT_ELIGIBLE_WEAPON_FAMILIES: readonly IndirectEligibleWeaponFamily[] =
-  ['LRM', 'LRM_IMP', 'MML_LRM', 'MEK_MORTAR', 'NLRM'];
 
 /**
  * Launchers with an indirect shot only when switched to it: an MML, which
@@ -444,18 +428,16 @@ export function needsIndirectAskedFor(
 }
 
 /**
- * Check if a weapon is capable of indirect fire.
+ * What kind of weapon can fire indirectly, if this one can.
  *
  * Uses substring matching against the weapon's own type as a pragmatic bridge
- * until the per-weapon `family` field lands in the catalog. The matched
- * substrings map 1:1 with the families enumerated in
- * `INDIRECT_ELIGIBLE_WEAPON_FAMILIES`. Streak variants are explicitly
- * excluded (lock-on requires LOS).
+ * until the per-weapon `family` field lands in the catalog. Streak variants are
+ * explicitly excluded (lock-on requires LOS).
  */
 function indirectWeaponKind(
   weaponId: string,
   weaponName: string | undefined,
-): 'launcher' | 'mortar' | undefined {
+): 'launcher' | 'mortar' | 'cannon' | undefined {
   const type = weaponTypeText(weaponId, weaponName).toLowerCase();
   if (type.includes('streak')) return undefined;
   // ThunderboltWeapon.java and CLIATMWeapon.java:75 set F_INDIRECT_FIRE.
@@ -470,7 +452,29 @@ function indirectWeaponKind(
   }
   // Mek Mortar — 'mortar' or 'mek-mortar'.
   if (type.includes('mortar')) return 'mortar';
+  // ArtilleryCannonWeapon.java:64. Larger artillery has rules of its own.
+  if (artilleryWeapon(weaponId, weaponName)?.kind === 'cannon') return 'cannon';
   return undefined;
+}
+
+export function isMortar(weaponId: string, weaponName?: string): boolean {
+  return indirectWeaponKind(weaponId, weaponName) === 'mortar';
+}
+
+/** What a mortar pays that nobody spots for (ComputeToHit.java:1713-1717). */
+const UNSPOTTED_PENALTY = 2;
+
+/**
+ * The +3 of a mortar, of any size, that fires straight at its target
+ * (ComputeToHit.java:1711-1722).
+ */
+export function directMortarModifiers(
+  weapon: { readonly id: string; readonly name?: string } | undefined,
+  isIndirect: boolean,
+): readonly IToHitModifierDetail[] {
+  return weapon && !isIndirect && isMortar(weapon.id, weapon.name)
+    ? [{ name: 'Direct Mortar Shot', value: 3, source: 'other' }]
+    : [];
 }
 
 export function isIndirectFireCapable(
@@ -524,11 +528,12 @@ export function indirectWithDirectLosBlockedReason(
  *   a. LOS spotter elected → basis='los', unless b or c costs less
  *   b. NARC mark by attacker's team → basis='narc', spotterId=null
  *   c. iNarc mark by attacker's team → basis='inarc', spotterId=null
- *   d. None of the above → rejected
+ *   d. A mortar → basis='blind', spotterId=null
+ *   e. None of the above → rejected
  *
  * When both NARC and iNarc are true, NARC takes precedence (basis='narc').
  */
-function rejectedIndirectResult(reason: string): IIndirectFireResult {
+export function rejectedIndirectResult(reason: string): IIndirectFireResult {
   return {
     permitted: false,
     reason,
@@ -584,10 +589,12 @@ export function resolveIndirectFire(
     );
   }
 
-  // Thunderbolt and improved ATM ammunition is never Narc-capable, so a pod
+  const mortar = isMortar(request.weaponId, request.weaponName);
+  // Mortar, Thunderbolt and improved ATM ammunition is never Narc-capable, so a pod
   // does not spot for it (ComputeToHit.java:363-372, AmmoType.java
   // createCLIATM3Ammo).
   const homes =
+    !mortar &&
     !isImprovedATM(request.weaponId, request.weaponName) &&
     !weaponTypeText(request.weaponId, request.weaponName)
       .toLowerCase()
@@ -601,6 +608,11 @@ export function resolveIndirectFire(
         : undefined;
   const beaconPenalty = Math.max(0, 1 + obliqueAttackerModifier);
 
+  const blindPenalty = Math.max(
+    0,
+    1 + UNSPOTTED_PENALTY + obliqueAttackerModifier,
+  );
+
   const spotterResult = findBestSpotter(
     request.spotterCandidates,
     request.attackerEntityId,
@@ -608,12 +620,15 @@ export function resolveIndirectFire(
     request.targetPosition,
     request.grid,
     request.losOptions,
+    request.targetTagDesignated,
   );
 
   if (spotterResult) {
     // LOS spotter found — basis='los'. FO SPA cancels the spotter-walked +1.
     const { spotter, losResult } = spotterResult;
-    const spotterWalked = spotter.movementType === MovementType.Walk;
+    const spotterWalked =
+      spotter.movementType === MovementType.Walk &&
+      spotter.skiddedThisTurn !== true;
     // Forward Observer SPA cancels the +1 spotter-walked add. The base +1
     // indirect-fire penalty still applies, and run/jump spotter penalties are
     // left intact until those SPA interactions are represented explicitly.
@@ -631,9 +646,11 @@ export function resolveIndirectFire(
     // modifier (Compute.getSpotterMovementModifier, Compute.java L2702-2726),
     // and +1 when the spotter is attacking this turn (L1540-1544).
     // None of it against a tagged target (ComputeToHit.java:1694-1699).
-    const spotterAttackedThisTurn =
-      spotter.attackedThisTurn === true && request.targetTagDesignated !== true;
-    const spotterAttackPenalty = spotterAttackedThisTurn ? 1 : 0;
+    const attackPenalty = spotterAttackPenalty(
+      spotter,
+      request.targetTagDesignated,
+    );
+    const spotterAttackedThisTurn = attackPenalty > 0;
     const commImplantApplied = hasCommImplantSpotterRelief(spotter);
     const commImplantPenaltyRelief = commImplantApplied ? 1 : 0;
 
@@ -643,7 +660,7 @@ export function resolveIndirectFire(
       0,
       1 +
         movementPenalty +
-        spotterAttackPenalty -
+        attackPenalty -
         commImplantPenaltyRelief +
         obliqueAttackerModifier,
     );
@@ -651,7 +668,11 @@ export function resolveIndirectFire(
     // A beacon shot never pays for a spotter's movement or attacks, so a marked
     // target uses the beacon when that is cheaper
     // (MegaMek 48fcb2f64 ComputeToHit.java:366-372,1690).
-    if (!beaconBasis || toHitPenalty <= beaconPenalty) {
+    // Nor does a mortar need the spotter that costs more than none.
+    if (
+      (!beaconBasis || toHitPenalty <= beaconPenalty) &&
+      (!mortar || toHitPenalty <= blindPenalty)
+    ) {
       return {
         permitted: true,
         isIndirect: true,
@@ -665,7 +686,10 @@ export function resolveIndirectFire(
         commImplantApplied,
         spotterMovementPenaltyCancelled: forwardObserverApplied ? 1 : 0,
         commImplantPenaltyRelief,
-        spotterLOS: losResult,
+        // What lies between does not hinder a mortar (ComputeToHit.java:472).
+        spotterLOS: mortar
+          ? { ...losResult, interveningTerrainEffects: [] }
+          : losResult,
       };
     }
   }
@@ -681,6 +705,17 @@ export function resolveIndirectFire(
     };
   }
 
+  if (mortar) {
+    return {
+      permitted: true,
+      isIndirect: true,
+      basis: 'blind',
+      spotterWalked: false,
+      toHitPenalty: blindPenalty,
+      obliqueAttackerApplied,
+    };
+  }
+
   // No spotter and no NARC/iNarc override — reject.
 
   return rejectedIndirectResult(
@@ -688,9 +723,7 @@ export function resolveIndirectFire(
   );
 }
 
-// =============================================================================
 // Combined Indirect Fire Resolution
-// =============================================================================
 
 /**
  * Full indirect fire resolution including semi-guided LRM handling.

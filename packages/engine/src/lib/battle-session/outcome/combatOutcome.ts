@@ -3,7 +3,7 @@
  *
  * Pure function that walks an `IGameSession` (events + current state)
  * and produces an `ICombatOutcome` for the campaign layer to consume.
- * Composes the existing Phase 1 `derivePostBattleReport` rather than
+ * Composes the existing `derivePostBattleReport` rather than
  * duplicating its event-walk logic, then layers per-unit deltas
  * (armor/internals/heat/ammo/pilot) on top.
  *
@@ -15,6 +15,7 @@
  */
 
 import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
+import type { IBombLoad } from '@/types/gameplay/GameSessionHexAttackEvents';
 import type { AerospaceCritCategory } from '@/utils/gameplay/aerospace/criticalHits';
 
 import {
@@ -27,32 +28,55 @@ import {
 } from '@/types/combat/CombatOutcome';
 import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
 import {
+  structureForConstruction,
+  sumLocationValues,
+} from '@/types/gameplay/CombatLocationHelpers';
+import {
   GameEventType,
-  GameStatus,
   type ICriticalHitResolvedPayload,
   type IDamageAppliedPayload,
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
   type IMotiveDamagedPayload,
+  type IMovementDeclaredPayload,
   type IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { isAerospaceHitArc } from '@/types/unit/AerospaceArcTypes';
+import {
+  allBombs,
+  bombCount,
+  bombLoad,
+  bombsOf,
+  loadAboard,
+} from '@/utils/gameplay/aerospace/bombs';
 import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
+import { isPodRound } from '@/utils/gameplay/aerospace/podWeapons';
 import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
+import {
+  usableAmmo,
+  usableBins,
+} from '@/utils/gameplay/ammoTracking/usableBins';
+import { pilotHits } from '@/utils/gameplay/crewSeats';
+import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
+import { battleUnit } from '@/utils/gameplay/gameState/reinforcementState';
+import { hitsTakenBack } from '@/utils/gameplay/gmEquipmentCorrection';
+import { canonicalWeaponMountLocation } from '@/utils/gameplay/hullDownRestrictions';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
+import { lostLocationsByName } from '@/utils/gameplay/torsoLoss';
 import { getUnitExitReason } from '@/utils/gameplay/unitOperability';
+
+import { blownOffLimbs, type IBlownOffLimb } from './blownOffLimbs';
 
 /** Options consumed by `deriveCombatOutcome`. */
 export interface IDeriveCombatOutcomeOptions {
   /**
-   * Campaign contract this match resolved. Wave 5 wiring will pass this
-   * from the contract orchestrator; the engine itself never knows it.
+   * Campaign contract this match resolved.
    */
   readonly contractId?: string;
   /**
-   * Scenario instance this match represents. Same Wave 5 wiring story.
+   * Scenario instance this match represents.
    */
   readonly scenarioId?: string;
   /**
@@ -64,11 +88,10 @@ export interface IDeriveCombatOutcomeOptions {
 }
 
 /**
- * Map the Phase 1 `IPostBattleReport.reason` string union onto the
- * Phase 3 `CombatEndReason` enum. The Phase 1 report does not yet
- * carry `withdrawal`, so the engine never produces it through this
- * path — it stays available for direct outcome construction by Wave 5
- * code paths that resolve withdrawal explicitly.
+ * Map the `IPostBattleReport.reason` string union onto the
+ * `CombatEndReason` enum. The report does not carry `withdrawal`, so
+ * this path never produces it — it stays available for direct outcome
+ * construction by code paths that resolve withdrawal explicitly.
  */
 function toCombatEndReason(
   reason: 'destruction' | 'concede' | 'turn_limit' | 'objective' | 'aborted',
@@ -85,7 +108,7 @@ function toCombatEndReason(
     case 'aborted':
       return CombatEndReason.Aborted;
     default: {
-      // Exhaustiveness guard — remove if Phase 1 expands the union.
+      // Exhaustiveness guard: fails to compile if the union grows.
       const _exhaustive: never = reason;
       return _exhaustive;
     }
@@ -93,59 +116,66 @@ function toCombatEndReason(
 }
 
 /**
- * Classify a unit's end-of-combat damage state. Mirrors the rules in
- * the spec: any CT-internals-zero or `destroyed` flag → DESTROYED, any
- * non-CT location lost or >50% structure lost → CRIPPLED, any armor or
- * structure delta → DAMAGED, otherwise INTACT. EJECTED is reserved for
- * Wave 5 ejection wiring and never produced here.
+ * How badly the battle hurt a unit, against the armor and structure it entered
+ * with (`opening`). A lost location other than the center torso, or more than
+ * half the structure, is CRIPPLED; any other loss is DAMAGED. A battle that did
+ * not record the opening shows lost locations only. EJECTED is never produced
+ * here: see `exitReason`.
  */
-function computeUnitFinalStatus(state: IUnitGameState): UnitFinalStatus {
+function computeUnitFinalStatus(
+  state: IUnitGameState,
+  opening: Pick<IGameUnit, 'armorByLocation' | 'structureByLocation'>,
+): UnitFinalStatus {
   if (state.destroyed) return UnitFinalStatus.Destroyed;
 
-  // Any non-CT destroyed location bumps to CRIPPLED.
-  const nonCtDestroyed = state.destroyedLocations.some(
-    (loc) => loc !== 'CT' && loc !== 'CENTER_TORSO',
-  );
-  if (nonCtDestroyed) return UnitFinalStatus.Crippled;
-
-  // No armor or structure tracking? Treat as intact (defensive default).
-  const armorEntries = Object.entries(state.armor ?? {});
-  const structureEntries = Object.entries(state.structure ?? {});
-  const armorTouched = armorEntries.length === 0 ? false : false; // armor map is "remaining"; we can't know baseline → fall through
-
-  // We don't have baselines on `IUnitGameState`, so use the events as the
-  // authority for "did anything happen". Heuristic: if any structure entry
-  // is below a sensible max (we don't know max), default to DAMAGED whenever
-  // there is at least one structure or armor entry below the visible peak.
-  // To stay deterministic without baselines, treat any zero structure entry
-  // (= location destroyed) as CRIPPLED, and any armorEntries length > 0 as
-  // potentially damaged. The strongest signal we have without baselines is
-  // `destroyedLocations`; absence of those + no destroyed flag → INTACT.
-  if (structureEntries.some(([, v]) => v <= 0)) {
-    return UnitFinalStatus.Crippled;
+  // Troopers are counted against the full strength, so one dead trooper of a
+  // squad is damage and not a crippled unit.
+  const { combatState } = state;
+  if (combatState?.kind === 'platoon' || combatState?.kind === 'squad') {
+    if (isUnitCrippled(state)) return UnitFinalStatus.Crippled;
+    const missing =
+      combatState.kind === 'platoon'
+        ? combatState.state.survivingTroopers <
+          combatState.state.startingTroopers
+        : combatState.state.troopers.some(({ alive }) => !alive);
+    return missing ? UnitFinalStatus.Damaged : UnitFinalStatus.Intact;
   }
 
-  // If we got here, no destruction signals are visible. Default to INTACT.
-  // Damage detection without baselines is intentionally conservative; the
-  // Wave 2 consumer that has access to the unit catalog can re-classify if
-  // it needs the DAMAGED / CRIPPLED split.
-  void armorTouched;
-  return UnitFinalStatus.Intact;
+  const locationLost =
+    state.destroyedLocations.some(
+      (loc) => loc !== 'CT' && loc !== 'CENTER_TORSO',
+    ) || Object.values(state.structure).some((left) => left <= 0);
+  const { armorByLocation = {}, structureByLocation = {} } = opening;
+  const fullStructure = sumLocationValues(structureByLocation);
+  const structure = sumLocationValues(
+    structureForConstruction(state.structure, structureByLocation),
+  );
+  if (locationLost || structure < fullStructure / 2)
+    return UnitFinalStatus.Crippled;
+  return structure < fullStructure ||
+    sumLocationValues(state.armor) < sumLocationValues(armorByLocation)
+    ? UnitFinalStatus.Damaged
+    : UnitFinalStatus.Intact;
 }
 
 /**
  * A pilot is dead at 6 hits, as in MekHQ (`PersonStatus.setHits`/`isDead`,
  * ResolveScenarioTracker.java:2615-2645). MegaMek sets the hits to 6 when
  * the crew is killed or doomed (Crew.java:1201-1215, 1252-1258), as a
- * destroyed head does (TWGameManager.java:23879-23880), and never once the
- * crew has ejected. A knocked-out pilot in a destroyed unit is not dead.
+ * destroyed head does (TWGameManager.java:23879-23880) and a critical hit that
+ * kills a vehicle's crew, which its own state keeps. What happens to a unit
+ * its crew has left is no harm to them, but a bad ejection can kill
+ * (TWGameManager.java:30158-30163). A knocked-out pilot in a destroyed unit is
+ * not dead.
  */
 function isPilotKilled(state: IUnitGameState): boolean {
-  if (state.hasEjected === true) return false;
+  if (state.pilotWounds >= PILOT_DEATH_WOUND_THRESHOLD) return true;
   return (
-    state.pilotWounds >= PILOT_DEATH_WOUND_THRESHOLD ||
-    state.destructionCause === 'pilot_death' ||
-    state.destructionCause === 'head_destroyed'
+    state.hasEjected !== true &&
+    (state.destructionCause === 'pilot_death' ||
+      state.destructionCause === 'head_destroyed' ||
+      (state.combatState?.kind === 'vehicle' &&
+        state.combatState.state.destructionCause === 'crew_killed'))
   );
 }
 
@@ -157,7 +187,7 @@ function isPilotKilled(state: IUnitGameState): boolean {
 function computePilotFinalStatus(state: IUnitGameState): PilotFinalStatus {
   if (isPilotKilled(state)) return PilotFinalStatus.KIA;
   if (!state.pilotConscious) return PilotFinalStatus.Unconscious;
-  if ((state.pilotWounds ?? 0) > 0) return PilotFinalStatus.Wounded;
+  if (pilotHits(state) > 0) return PilotFinalStatus.Wounded;
   return PilotFinalStatus.Active;
 }
 
@@ -182,6 +212,8 @@ const AIRCRAFT_SYSTEMS: Partial<Record<AerospaceCritCategory, string>> = {
   avionics: 'Avionics',
   controlSurfaces: 'Control Surfaces',
   engine: 'Engine',
+  sensor: 'Sensors',
+  fcs: 'Fire Control',
 };
 
 /** The systems one hit damaged on an aircraft. */
@@ -192,6 +224,8 @@ function aircraftSystemHits({
   if (!isAerospaceHitArc(location)) return [];
   return aerospaceEvents.flatMap((event) => {
     if (event.type !== AerospaceEventType.COMPONENT_DESTROYED) return [];
+    // A control hit that only called for a roll left nothing to repair.
+    if (event.noLastingDamage) return [];
     const componentName = AIRCRAFT_SYSTEMS[event.component];
     return componentName
       ? [
@@ -208,9 +242,13 @@ function aircraftSystemHits({
   });
 }
 
-/** Each unit's critical hits that outlast the battle, in recorded order. */
+/**
+ * Each unit's critical hits that outlast the battle, in recorded order, without
+ * those in `spared`.
+ */
 function lastingCriticalHits(
   events: readonly IGameEvent[],
+  spared: ReadonlySet<number>,
 ): ReadonlyMap<string, CarriedCriticalHit[]> {
   const byUnit = new Map<string, CarriedCriticalHit[]>();
   const keep = (unitId: string, hits: readonly CarriedCriticalHit[]): void => {
@@ -219,7 +257,8 @@ function lastingCriticalHits(
   };
   const lastStruck = new Map<string, string>();
   const jammedTurrets = new Set<string>();
-  for (const { type, payload } of events) {
+  const taken = hitsTakenBack(events);
+  for (const { type, payload, sequence } of events) {
     if (type === GameEventType.DamageApplied) {
       const damage = payload as IDamageAppliedPayload;
       lastStruck.set(damage.unitId, damage.location);
@@ -244,7 +283,12 @@ function lastingCriticalHits(
         ]);
       continue;
     }
-    if (type !== GameEventType.CriticalHitResolved) continue;
+    if (
+      type !== GameEventType.CriticalHitResolved ||
+      taken.has(sequence) ||
+      spared.has(sequence)
+    )
+      continue;
     const hit = payload as ICriticalHitResolvedPayload;
     if (PASSING_EFFECTS.has(hit.effect)) continue;
     // A turret's first jam ends with the battle (Tank.java:1974); a second one
@@ -281,22 +325,80 @@ function lastingCriticalHits(
   return byUnit;
 }
 
+/** What each unit took aboard out of a campaign's stores. */
+function bombsLoaded({
+  events,
+  units,
+}: IGameSession): ReadonlyMap<string, IBombLoad> {
+  const counted = new Set(
+    units.flatMap(({ id, campaignCondition }) =>
+      campaignCondition?.bombs ? [id] : [],
+    ),
+  );
+  return new Map(
+    events.flatMap(({ type, payload }) => {
+      if (type !== GameEventType.MovementDeclared) return [];
+      const { unitId, flight } = payload as IMovementDeclaredPayload;
+      const bombs = allBombs(flight ?? {});
+      return bombs && counted.has(unitId) ? [[unitId, bombs] as const] : [];
+    }),
+  );
+}
+
+/** Bombs and pods taken aboard that are not back; a lost aircraft brings none. */
+function bombsUsed(
+  loaded: IBombLoad | undefined,
+  state: IUnitGameState | undefined,
+): IBombLoad | undefined {
+  if (!loaded) return undefined;
+  const lost = state?.destroyed === true || state?.hasEjected === true;
+  const back = lost ? undefined : loadAboard(state);
+  const used = bombLoad((type) => bombsOf(loaded, type) - bombsOf(back, type));
+  return bombCount(used) > 0 ? used : undefined;
+}
+
 /** Build the per-unit delta from the session's derived state. */
 function unitToDelta(
   unit: IGameUnit,
   state: IUnitGameState | undefined,
   criticalHits: readonly CarriedCriticalHit[] | undefined,
+  loaded: IBombLoad | undefined,
+  limbs: ReadonlyMap<string, IBlownOffLimb>,
+  sparedNames: ReadonlySet<string>,
+  neverArrived: boolean,
 ): IUnitCombatDelta {
+  const used = bombsUsed(loaded, state);
   // Defensive default when a unit is in `IGameSession.units` but has no
   // entry in `currentState.units` yet (shouldn't happen for completed
   // sessions but keeps the function total).
-  const armor = state?.armor ?? {};
-  const structure = state?.structure ?? {};
-  const ammoState = state?.ammoState ?? {};
+  const armor = { ...state?.armor };
+  const structure = { ...state?.structure };
+  for (const [limb, left] of limbs) {
+    armor[limb] = left.armor;
+    structure[limb] = left.structure;
+  }
+  const ammoState = { ...usableAmmo(state) };
+  // The rounds in a limb that came off whole are still in it, except in a bin
+  // that was already lost.
+  const inLimbs = Object.fromEntries(
+    Object.entries(state?.ammoState ?? {}).filter(([, { location }]) =>
+      limbs.has(canonicalWeaponMountLocation(location) ?? ''),
+    ),
+  );
+  Object.assign(
+    ammoState,
+    usableBins(inLimbs, {
+      componentDamage: state?.componentDamage,
+      destroyedEquipment: criticalHits?.flatMap(
+        ({ ammoBinId }) => ammoBinId ?? [],
+      ),
+    }),
+  );
   const exitReason = state ? getUnitExitReason(state) : null;
   const ammoRemaining: Record<string, number> = {};
+  // A pod goes back to the stores (`bombsUsed`), not to the unit's own bins.
   for (const [binId, slot] of Object.entries(ammoState)) {
-    ammoRemaining[binId] = slot.remainingRounds;
+    if (!isPodRound(slot)) ammoRemaining[binId] = slot.remainingRounds;
   }
 
   return {
@@ -308,7 +410,7 @@ function unitToDelta(
     ...(unit.customUnitDefinition !== undefined
       ? { unitSource: 'custom' as const }
       : {}),
-    // Design D9 (`add-campaign-fast-forward-api`): populate the pilot
+    // Populate the pilot
     // linkage from the unit already in hand at derivation time —
     // `IGameUnit.pilotRef` carries the vault pilot id through the launch
     // path (`preBattleSessionBuilder.ts`'s `buildGameUnits`) all the way
@@ -319,11 +421,15 @@ function unitToDelta(
     // before.
     pilotRef: unit.pilotRef,
     side: unit.side,
+    ...(state?.combatState?.kind === 'vehicle' && { isVehicle: true as const }),
     destroyed: state?.destroyed ?? false,
     // Omitted for a unit that stayed so outcomes without exits keep
     // their persisted bytes.
     ...(exitReason !== null ? { exitReason } : {}),
-    finalStatus: state ? computeUnitFinalStatus(state) : UnitFinalStatus.Intact,
+    ...(neverArrived && { neverArrived }),
+    finalStatus: state
+      ? computeUnitFinalStatus(state, unit)
+      : UnitFinalStatus.Intact,
     // A half-spent point of hardened armor is still a point (MegaMek 48fcb2f64
     // TWDamageManager.java:3646). A location without a recorded armor value
     // stays without one.
@@ -333,22 +439,29 @@ function unitToDelta(
         points % 1 ? Math.ceil(points) : points,
       ]),
     ),
-    internalsRemaining: { ...structure },
-    destroyedLocations: state?.destroyedLocations ?? [],
-    destroyedComponents: state?.destroyedEquipment ?? [],
+    internalsRemaining: structure,
+    destroyedLocations: lostLocationsByName(state?.destroyedLocations ?? []),
+    destroyedComponents: (state?.destroyedEquipment ?? []).filter(
+      (name) =>
+        !sparedNames.has(name) ||
+        criticalHits?.some((hit) => hit.componentName === name),
+    ),
     ...(unit.campaignCondition && {
       openingCondition: unit.campaignCondition,
     }),
+    ...(unit.playedBy && { playedBy: unit.playedBy }),
     ...(criticalHits && { criticalHits }),
+    ...(used && { bombsUsed: used }),
     heatEnd: state?.heat ?? 0,
     ammoRemaining,
     pilotState: {
       conscious: state?.pilotConscious ?? true,
-      wounds: state?.pilotWounds ?? 0,
+      wounds: state ? pilotHits(state) : 0,
       killed: state ? isPilotKilled(state) : false,
       finalStatus: state
         ? computePilotFinalStatus(state)
         : PilotFinalStatus.Active,
+      ...(state?.crewSeats && { crewSeats: state.crewSeats }),
     },
   };
 }
@@ -357,19 +470,38 @@ function unitToDelta(
 export function deriveUnitCombatDeltas(
   session: IGameSession,
 ): IUnitCombatDelta[] {
-  const criticalHits = lastingCriticalHits(session.events);
+  const limbs = blownOffLimbs(session);
+  const spared = new Set(
+    [...limbs.values()].flatMap((off) =>
+      [...off.values()].flatMap(({ slotHits }) => slotHits),
+    ),
+  );
+  const criticalHits = lastingCriticalHits(session.events, spared);
+  const sparedNames = (unitId: string): ReadonlySet<string> =>
+    new Set(
+      session.events.flatMap(({ payload, sequence }) => {
+        if (!spared.has(sequence)) return [];
+        const hit = payload as ICriticalHitResolvedPayload;
+        return hit.unitId === unitId ? [hit.componentName] : [];
+      }),
+    );
+  const loaded = bombsLoaded(session);
   return session.units.map((unit) =>
     unitToDelta(
       unit,
-      session.currentState.units[unit.id],
+      battleUnit(session.currentState, unit.id),
       criticalHits.get(unit.id),
+      loaded.get(unit.id),
+      limbs.get(unit.id) ?? new Map(),
+      sparedNames(unit.id),
+      unit.id in (session.currentState.reinforcements ?? {}),
     ),
   );
 }
 
 /**
  * Pure derivation of `ICombatOutcome` from a session. Reuses
- * `derivePostBattleReport` for the UI-compatible Phase 1 shape and adds
+ * `derivePostBattleReport` for the UI-compatible shape and adds
  * the per-unit `IUnitCombatDelta[]` plus contract / scenario linkage.
  */
 export function deriveCombatOutcome(
@@ -396,14 +528,4 @@ export function deriveCombatOutcome(
     unitDeltas,
     capturedAt: options.capturedAt ?? new Date().toISOString(),
   };
-}
-
-/**
- * Convenience guard for callers that want to refuse to derive outcomes
- * for active sessions. Mirrors the contract on
- * `InteractiveSession.getOutcome` but lives here so non-engine callers
- * can use it too.
- */
-export function isSessionCompleted(session: IGameSession): boolean {
-  return session.currentState.status === GameStatus.Completed;
 }

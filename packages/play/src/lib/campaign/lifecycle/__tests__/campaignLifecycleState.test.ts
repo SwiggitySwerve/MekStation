@@ -23,7 +23,6 @@ import type { CampaignSyncUxState } from '@/lib/campaign/replica/campaignSyncUxS
 
 import { CAMPAIGN_CONFLICT_REBASE_ACTION } from '@/lib/campaign/authority/campaignConflictDecision';
 import {
-  campaignRefusalFromCommandRefusal,
   campaignRefusalFromServerErrorCode,
   deriveGmLifecyclePosture,
   toCampaignLifecyclePosture,
@@ -37,6 +36,15 @@ import { ErrorCodeSchema } from '@/types/multiplayer/Protocol';
 const SYNC_INPUTS: Readonly<
   Record<CampaignSyncUxState, Parameters<typeof deriveCampaignSyncUxPosture>[0]>
 > = {
+  'access-ended': {
+    accessEnded: true,
+    connection: 'connected',
+    refusedReason: null,
+    awaitingRebaseline: false,
+    deliveredSequence: 3,
+    appliedSequence: 3,
+    joinCompleted: true,
+  },
   blocked: {
     connection: 'connected',
     refusedReason: 'revoked',
@@ -60,6 +68,15 @@ const SYNC_INPUTS: Readonly<
     deliveredSequence: 3,
     appliedSequence: 3,
     joinCompleted: true,
+  },
+  paused: {
+    connection: 'connected',
+    gmAway: true,
+    refusedReason: null,
+    awaitingRebaseline: false,
+    deliveredSequence: 3,
+    appliedSequence: 3,
+    joinCompleted: false,
   },
   'catching-up': {
     connection: 'connecting',
@@ -128,9 +145,7 @@ const LIVE_WIRE_CODES: readonly string[] = ErrorCodeSchema.options;
 /**
  * Codes that are NOT wire codes, swept through the wire door anyway.
  *
- * `STALE_BRANCH` and `PROJECTION_REWOUND` belong to the command-admission
- * vocabulary, and the point of a two-door design is that arriving at the
- * wrong door gets you nowhere.
+ * None of these is a member of `ErrorCodeSchema`.
  */
 const NON_WIRE_CODES = [
   'STALE_BRANCH',
@@ -176,8 +191,10 @@ describe('guest lifecycle derivation', () => {
 
     expect(named).toEqual([
       'blocked',
+      'blocked',
       'syncing',
       'reconnecting',
+      'paused',
       'syncing',
       'behind',
       'live',
@@ -323,7 +340,7 @@ describe('GM lifecycle derivation', () => {
   });
 });
 
-describe('the two refusal doors', () => {
+describe('the wire refusal door', () => {
   it('admits exactly the wire codes that are campaign lifecycle refusals', () => {
     const admitted = LIVE_WIRE_CODES.filter(
       (code) => campaignRefusalFromServerErrorCode(code) !== null,
@@ -375,71 +392,11 @@ describe('the two refusal doors', () => {
     });
   });
 
-  it('turns away the command-vocabulary codes at the wire door', () => {
-    // Two doors are only two doors if arriving at the wrong one gets you
-    // nowhere. None of these is a member of `ErrorCodeSchema`, so none of
-    // them can arrive here in production either - this pins that the
-    // function agrees with the schema rather than being more generous
+  it('turns away codes outside the wire vocabulary', () => {
+    // The function agrees with the schema rather than being more generous
     // than it.
     for (const code of NON_WIRE_CODES) {
       expect(campaignRefusalFromServerErrorCode(code)).toBeNull();
-    }
-  });
-
-  it("reads a rebuild out of the commands route's blocked body", () => {
-    // The body is the one PRODUCTION sends. `campaignCommandPipeline`'s
-    // rebuild arm carries `recoveryAction: rebuilding.action` and the
-    // route forwards it, so a fixture that omitted the field - as this
-    // row's first version did - was pinning a shape the route had stopped
-    // producing. The constant is imported, not retyped, so the day the
-    // admission renames its action this row fails instead of drifting.
-    expect(
-      campaignRefusalFromCommandRefusal({
-        kind: 'blocked',
-        reason: 'PROJECTION_REBUILDING',
-        recoveryAction: REBUILD_RETRY_ACTION,
-      }),
-    ).toStrictEqual({
-      code: 'PROJECTION_REBUILDING',
-      recoveryAction: REBUILD_RETRY_ACTION,
-    });
-  });
-
-  it('does not read a lifecycle posture out of every blocked body', () => {
-    // `campaign-not-on-journal-authority` is a configuration fact, not a
-    // rebuild. Telling the actor to wait for it would be telling them to
-    // wait for something that is never going to finish.
-    expect(
-      campaignRefusalFromCommandRefusal({
-        kind: 'blocked',
-        reason: 'campaign-not-on-journal-authority',
-      }),
-    ).toBeNull();
-  });
-
-  it("carries the recovery action task 8.4's typed conflict names, verbatim", () => {
-    // The constants are IMPORTED, not retyped: this row is a claim about
-    // what the authority actually emits, and a hand-copied string would
-    // keep passing on the day the authority changed it.
-    for (const reason of [
-      'same-field-stale',
-      'undeclared-field-set',
-      'declared-field-set-mismatch',
-      'base-revision-unknown',
-      'lost-race',
-    ]) {
-      expect(
-        campaignRefusalFromCommandRefusal({
-          kind: 'conflict',
-          reason,
-          head: { branchId: 'root', revision: 7 },
-          recoveryAction: CAMPAIGN_CONFLICT_REBASE_ACTION,
-          conflictingFields: ['balance'],
-        }),
-      ).toStrictEqual({
-        code: 'STALE_BRANCH',
-        recoveryAction: CAMPAIGN_CONFLICT_REBASE_ACTION,
-      });
     }
   });
 
@@ -485,21 +442,6 @@ describe('the two refusal doors', () => {
       // makes a silently-dropped field fail here.
       serverAction: null,
     });
-  });
-
-  it('ignores a body that is not a refusal at all', () => {
-    for (const body of [
-      null,
-      undefined,
-      'blocked',
-      42,
-      {},
-      { kind: 'committed' },
-      { kind: 'rejected', reason: 'insufficient-funds' },
-      { kind: 'duplicate', commandId: 'c-1' },
-    ]) {
-      expect(campaignRefusalFromCommandRefusal(body)).toBeNull();
-    }
   });
 });
 
@@ -576,25 +518,12 @@ describe('a recovery label says what pressing it does', () => {
       expect(recovery.description).not.toMatch(MOVEMENT_PROMISE);
     }
   });
-
-  it("still carries the server's instruction where it can be read", () => {
-    // Truthful labelling must not become silence: the authority DID say
-    // what to do, and dropping it would lose the only real recovery
-    // instruction that exists.
-    const recovery = deriveGmLifecyclePosture({
-      refusal: refusal('STALE_BRANCH', EXPECTED_HEAD_RESYNC_ACTION),
-      pendingProposalCount: 0,
-    }).recovery;
-
-    expect(recovery?.serverAction).toBe(EXPECTED_HEAD_RESYNC_ACTION);
-  });
 });
 
 describe('rewound is still reachable from nothing', () => {
-  it('is reached by NO live signal through EITHER door', () => {
-    // The sweep, not a sample. Every code the wire can carry and every
-    // refusal body the commands route can answer with, crossed with every
-    // sync state and every fact combination.
+  it('is reached by NO live signal through the wire door', () => {
+    // The sweep, not a sample. Every code the wire can carry, crossed with
+    // every sync state and every fact combination.
     //
     // `rebuilding` deliberately left this guard in 19.2 seam 3 - it is a
     // real refusal now, and the row above proves the door admits it. What
@@ -604,17 +533,6 @@ describe('rewound is still reachable from nothing', () => {
         campaignRefusalFromServerErrorCode(code),
       ),
       ...NON_WIRE_CODES.map((code) => campaignRefusalFromServerErrorCode(code)),
-      ...[
-        { kind: 'blocked', reason: 'PROJECTION_REBUILDING' },
-        { kind: 'blocked', reason: 'campaign-not-on-journal-authority' },
-        { kind: 'blocked', reason: 'STALE_BRANCH' },
-        { kind: 'blocked', reason: 'STALE_REVISION' },
-        { kind: 'blocked', reason: 'STALE_GENERATION' },
-        { kind: 'blocked', reason: 'PROJECTION_REWOUND' },
-        { kind: 'conflict', reason: 'same-field-stale' },
-        { kind: 'conflict', reason: 'lost-race' },
-        { kind: 'rejected', reason: 'insufficient-funds' },
-      ].map((body) => campaignRefusalFromCommandRefusal(body)),
     ];
 
     for (const produced of doorProducts) {

@@ -1,25 +1,12 @@
-import { IHexCoordinate } from '@/types/gameplay';
-
 import {
-  isInECMBubble,
   getFriendlyECMSources,
   getEnemyECMSources,
   getFriendlyECCMSources,
   calculateECCMCountering,
-  resolveECMStatus,
-  isAttackECMProtected,
-  calculateStealthArmorModifier,
+  isECMDisrupted,
   getECMProtectedFlag,
-  createEmptyEWState,
-  createEWState,
-  addECMSuite,
-  addActiveProbe,
   ECM_RADIUS,
-  STEALTH_ARMOR_MODIFIERS,
-  resolveC3ECMDisruption,
   type IECMSuite,
-  type IActiveProbe,
-  IElectronicWarfareState,
 } from '../electronicWarfare';
 
 function makeECM(
@@ -34,15 +21,10 @@ function makeECM(
   };
 }
 
-function makeProbe(
-  overrides: Partial<IActiveProbe> & Pick<IActiveProbe, 'entityId' | 'teamId'>,
-): IActiveProbe {
-  return {
-    type: 'beagle',
-    operational: true,
-    position: { q: 0, r: 0 },
-    ...overrides,
-  };
+/** Whether the suite jams a side-B unit on this hex. */
+function jams(position: { q: number; r: number }, ecm: IECMSuite): boolean {
+  const state = { ecmSuites: [ecm], activeProbes: [] };
+  return getEnemyECMSources(position, 'B', state).length > 0;
 }
 
 // =============================================================================
@@ -56,8 +38,8 @@ describe('ECM Bubble Tracking', () => {
       teamId: 'A',
       position: { q: 0, r: 0 },
     });
-    expect(isInECMBubble({ q: 3, r: 0 }, ecm)).toBe(true);
-    expect(isInECMBubble({ q: 6, r: 0 }, ecm)).toBe(true);
+    expect(jams({ q: 3, r: 0 }, ecm)).toBe(true);
+    expect(jams({ q: 6, r: 0 }, ecm)).toBe(true);
   });
 
   it('should reject position outside ECM bubble', () => {
@@ -66,58 +48,58 @@ describe('ECM Bubble Tracking', () => {
       teamId: 'A',
       position: { q: 0, r: 0 },
     });
-    expect(isInECMBubble({ q: 7, r: 0 }, ecm)).toBe(false);
+    expect(jams({ q: 7, r: 0 }, ecm)).toBe(false);
   });
 
   it('should reject inactive ECM suite', () => {
     const ecm = makeECM({ entityId: 'ecm1', teamId: 'A', operational: false });
-    expect(isInECMBubble({ q: 0, r: 0 }, ecm)).toBe(false);
+    expect(jams({ q: 0, r: 0 }, ecm)).toBe(false);
   });
 
   it('should reject ECM in ECCM mode', () => {
     const ecm = makeECM({ entityId: 'ecm1', teamId: 'A', mode: 'eccm' });
-    expect(isInECMBubble({ q: 0, r: 0 }, ecm)).toBe(false);
+    expect(jams({ q: 0, r: 0 }, ecm)).toBe(false);
   });
 
   it('should reject ECM in off mode', () => {
     const ecm = makeECM({ entityId: 'ecm1', teamId: 'A', mode: 'off' });
-    expect(isInECMBubble({ q: 0, r: 0 }, ecm)).toBe(false);
+    expect(jams({ q: 0, r: 0 }, ecm)).toBe(false);
   });
 
   it('Angel ECM should have same 6-hex radius', () => {
     const ecm = makeECM({ entityId: 'ecm1', teamId: 'A', type: 'angel' });
-    expect(isInECMBubble({ q: 6, r: 0 }, ecm)).toBe(true);
-    expect(isInECMBubble({ q: 7, r: 0 }, ecm)).toBe(false);
+    expect(jams({ q: 6, r: 0 }, ecm)).toBe(true);
+    expect(jams({ q: 7, r: 0 }, ecm)).toBe(false);
   });
 
   it('Clan ECM should have same 6-hex radius', () => {
     const ecm = makeECM({ entityId: 'ecm1', teamId: 'A', type: 'clan' });
-    expect(isInECMBubble({ q: 6, r: 0 }, ecm)).toBe(true);
-    expect(isInECMBubble({ q: 7, r: 0 }, ecm)).toBe(false);
+    expect(jams({ q: 6, r: 0 }, ecm)).toBe(true);
+    expect(jams({ q: 7, r: 0 }, ecm)).toBe(false);
   });
 
   it('should find friendly ECM sources covering a position', () => {
-    const state = createEWState(
-      [
+    const state = {
+      ecmSuites: [
         makeECM({ entityId: 'e1', teamId: 'A', position: { q: 0, r: 0 } }),
         makeECM({ entityId: 'e2', teamId: 'B', position: { q: 0, r: 0 } }),
         makeECM({ entityId: 'e3', teamId: 'A', position: { q: 20, r: 0 } }),
       ],
-      [],
-    );
+      activeProbes: [],
+    };
     const friendly = getFriendlyECMSources({ q: 3, r: 0 }, 'A', state);
     expect(friendly.length).toBe(1);
     expect(friendly[0].entityId).toBe('e1');
   });
 
   it('should find enemy ECM sources affecting a position', () => {
-    const state = createEWState(
-      [
+    const state = {
+      ecmSuites: [
         makeECM({ entityId: 'e1', teamId: 'A', position: { q: 0, r: 0 } }),
         makeECM({ entityId: 'e2', teamId: 'B', position: { q: 3, r: 0 } }),
       ],
-      [],
-    );
+      activeProbes: [],
+    };
     const enemy = getEnemyECMSources({ q: 3, r: 0 }, 'A', state);
     expect(enemy.length).toBe(1);
     expect(enemy[0].entityId).toBe('e2');
@@ -134,73 +116,56 @@ describe('ECM Bubble Tracking', () => {
 
 describe('ECM Effects Resolution', () => {
   it('should mark unit as ECM-protected when in friendly ECM bubble', () => {
-    const state = createEWState(
-      [makeECM({ entityId: 'ecm1', teamId: 'A', position: { q: 0, r: 0 } })],
-      [],
-    );
-    const status = resolveECMStatus({ q: 3, r: 0 }, 'A', 'unit1', state);
-    expect(status.ecmProtected).toBe(true);
-    expect(status.ecmDisrupted).toBe(false);
+    const state = {
+      ecmSuites: [
+        makeECM({ entityId: 'ecm1', teamId: 'A', position: { q: 0, r: 0 } }),
+      ],
+      activeProbes: [],
+    };
+    expect(getFriendlyECMSources({ q: 3, r: 0 }, 'A', state)).toHaveLength(1);
+    expect(isECMDisrupted({ q: 3, r: 0 }, 'A', state)).toBe(false);
   });
 
   it('should mark unit as ECM-disrupted when in enemy ECM bubble', () => {
-    const state = createEWState(
-      [makeECM({ entityId: 'ecm1', teamId: 'B', position: { q: 0, r: 0 } })],
-      [],
-    );
-    const status = resolveECMStatus({ q: 3, r: 0 }, 'A', 'unit1', state);
-    expect(status.ecmDisrupted).toBe(true);
-    expect(status.electronicsNullified).toBe(true);
+    const state = {
+      ecmSuites: [
+        makeECM({ entityId: 'ecm1', teamId: 'B', position: { q: 0, r: 0 } }),
+      ],
+      activeProbes: [],
+    };
+    expect(isECMDisrupted({ q: 3, r: 0 }, 'A', state)).toBe(true);
   });
 
   it('should nullify electronics for attack when target is in friendly ECM', () => {
-    const state = createEWState(
-      [makeECM({ entityId: 'ecm1', teamId: 'B', position: { q: 10, r: 0 } })],
-      [],
-    );
-    const ecmProtected = isAttackECMProtected(
-      { q: 0, r: 0 },
-      'A',
-      'attacker1',
-      { q: 10, r: 0 },
-      'B',
-      'target1',
-      state,
-    );
+    const state = {
+      ecmSuites: [
+        makeECM({ entityId: 'ecm1', teamId: 'B', position: { q: 10, r: 0 } }),
+      ],
+      activeProbes: [],
+    };
+    const ecmProtected = getECMProtectedFlag({ q: 10, r: 0 }, 'B', 'A', state);
     expect(ecmProtected).toBe(true);
   });
 
   it('should NOT nullify electronics when target is NOT in ECM bubble', () => {
-    const state = createEWState(
-      [makeECM({ entityId: 'ecm1', teamId: 'B', position: { q: 20, r: 0 } })],
-      [],
-    );
-    const ecmProtected = isAttackECMProtected(
-      { q: 0, r: 0 },
-      'A',
-      'attacker1',
-      { q: 10, r: 0 },
-      'B',
-      'target1',
-      state,
-    );
+    const state = {
+      ecmSuites: [
+        makeECM({ entityId: 'ecm1', teamId: 'B', position: { q: 20, r: 0 } }),
+      ],
+      activeProbes: [],
+    };
+    const ecmProtected = getECMProtectedFlag({ q: 10, r: 0 }, 'B', 'A', state);
     expect(ecmProtected).toBe(false);
   });
 
   it('getECMProtectedFlag should bridge to specialWeaponMechanics pipeline', () => {
-    const state = createEWState(
-      [makeECM({ entityId: 'ecm1', teamId: 'B', position: { q: 5, r: 0 } })],
-      [],
-    );
-    const flag = getECMProtectedFlag(
-      { q: 0, r: 0 },
-      'A',
-      'attacker1',
-      { q: 5, r: 0 },
-      'B',
-      'target1',
-      state,
-    );
+    const state = {
+      ecmSuites: [
+        makeECM({ entityId: 'ecm1', teamId: 'B', position: { q: 5, r: 0 } }),
+      ],
+      activeProbes: [],
+    };
+    const flag = getECMProtectedFlag({ q: 5, r: 0 }, 'B', 'A', state);
     expect(flag).toBe(true);
   });
 });
@@ -211,8 +176,8 @@ describe('ECM Effects Resolution', () => {
 
 describe('ECCM Countering', () => {
   it('should find friendly ECCM sources', () => {
-    const state = createEWState(
-      [
+    const state = {
+      ecmSuites: [
         makeECM({
           entityId: 'e1',
           teamId: 'A',
@@ -220,8 +185,8 @@ describe('ECCM Countering', () => {
           position: { q: 0, r: 0 },
         }),
       ],
-      [],
-    );
+      activeProbes: [],
+    };
     const eccms = getFriendlyECCMSources({ q: 3, r: 0 }, 'A', state);
     expect(eccms.length).toBe(1);
   });
@@ -290,7 +255,7 @@ describe('ECCM Countering', () => {
 
   it('ECCM unit cannot provide ECM simultaneously', () => {
     const ecm = makeECM({ entityId: 'e1', teamId: 'A', mode: 'eccm' });
-    expect(isInECMBubble({ q: 0, r: 0 }, ecm)).toBe(false);
+    expect(jams({ q: 0, r: 0 }, ecm)).toBe(false);
   });
 
   it('multiple ECCMs counter multiple ECMs (1:1 ratio)', () => {
@@ -309,8 +274,8 @@ describe('ECCM Countering', () => {
   });
 
   it('ECCM resolves in full pipeline — attack not ECM protected after ECCM counter', () => {
-    const state = createEWState(
-      [
+    const state = {
+      ecmSuites: [
         makeECM({
           entityId: 'target_ecm',
           teamId: 'B',
@@ -323,21 +288,9 @@ describe('ECCM Countering', () => {
           position: { q: 6, r: 0 },
         }),
       ],
-      [],
-    );
-    const ecmProtected = isAttackECMProtected(
-      { q: 0, r: 0 },
-      'A',
-      'attacker1',
-      { q: 10, r: 0 },
-      'B',
-      'target1',
-      state,
-    );
+      activeProbes: [],
+    };
+    const ecmProtected = getECMProtectedFlag({ q: 10, r: 0 }, 'B', 'A', state);
     expect(ecmProtected).toBe(false);
   });
 });
-
-// =============================================================================
-// 14.4: Stealth Armor
-// =============================================================================

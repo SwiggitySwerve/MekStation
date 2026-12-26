@@ -8,6 +8,8 @@ import { z } from 'zod';
 
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import { tableExists } from '@/services/persistence/sqliteSchema';
+
 const decisionSchema = z.strictObject({
   campaignId: z.string().min(1),
   instanceId: z.string().min(1),
@@ -23,14 +25,7 @@ export function readCampaignRuleDecision(
   db: Database.Database,
   record: SerializedCampaign,
 ): CampaignRuleDecision | undefined {
-  if (
-    !db
-      .prepare(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='campaign_battle_rule_migrations'",
-      )
-      .get()
-  )
-    return;
+  if (!tableExists(db, 'campaign_battle_rule_migrations')) return;
   const row = db
     .prepare('SELECT * FROM campaign_battle_rule_migrations WHERE campaignId=?')
     .get(record.campaignId);

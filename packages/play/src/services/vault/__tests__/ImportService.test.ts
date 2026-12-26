@@ -1,80 +1,16 @@
 /**
  * Import Service Tests
  *
- * Tests for bundle import, conflict detection, and ID remapping.
+ * Tests for bundle import and conflict detection.
  */
 
 import type { IShareableBundle } from '@/types/vault';
 
 import { serializeBundle } from '@/services/vault/BundleService';
 import {
-  generateImportId,
-  remapItemIds,
   validateBundleFile,
   previewBundle,
 } from '@/services/vault/ImportService';
-
-// =============================================================================
-// ID Generation
-// =============================================================================
-
-describe('ID Generation', () => {
-  describe('generateImportId', () => {
-    it('should generate unique IDs', () => {
-      const ids = new Set<string>();
-      for (let i = 0; i < 100; i++) {
-        ids.add(generateImportId());
-      }
-      expect(ids.size).toBe(100);
-    });
-
-    it('should start with "import-" prefix', () => {
-      const id = generateImportId();
-      expect(id).toMatch(/^import-/);
-    });
-
-    it('should contain timestamp', () => {
-      const before = Date.now();
-      const id = generateImportId();
-      const after = Date.now();
-
-      const timestamp = parseInt(id.split('-')[1], 10);
-      expect(timestamp).toBeGreaterThanOrEqual(before);
-      expect(timestamp).toBeLessThanOrEqual(after);
-    });
-  });
-
-  describe('remapItemIds', () => {
-    it('should remap ID using the provided map', () => {
-      const item = { id: 'old-id', name: 'Test' };
-      const idMap = new Map([['old-id', 'new-id']]);
-
-      const remapped = remapItemIds(item, idMap);
-
-      expect(remapped.id).toBe('new-id');
-      expect(remapped.name).toBe('Test');
-    });
-
-    it('should generate new ID if not in map', () => {
-      const item = { id: 'unknown-id', name: 'Test' };
-      const idMap = new Map<string, string>();
-
-      const remapped = remapItemIds(item, idMap);
-
-      expect(remapped.id).toMatch(/^import-/);
-      expect(remapped.id).not.toBe('unknown-id');
-    });
-
-    it('should not mutate original item', () => {
-      const item = { id: 'old-id', name: 'Test' };
-      const idMap = new Map([['old-id', 'new-id']]);
-
-      remapItemIds(item, idMap);
-
-      expect(item.id).toBe('old-id');
-    });
-  });
-});
 
 // =============================================================================
 // File Validation
@@ -151,13 +87,6 @@ describe('Bundle Preview', () => {
 
     expect(preview.valid).toBe(false);
     expect(preview.error).toContain('not valid JSON');
-  });
-
-  it('should reject invalid bundle structure', async () => {
-    const preview = await previewBundle('{}');
-
-    expect(preview.valid).toBe(false);
-    expect(preview.error).toBeDefined();
   });
 
   it('should reject incompatible version', async () => {

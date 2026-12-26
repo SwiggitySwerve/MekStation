@@ -514,7 +514,10 @@ describe('Phase 5 hosted recovery parity', () => {
     ['journal authority', true],
   ])('%s', (_label, journalAuthority) => {
     beforeEach(() => {
-      if (journalAuthority) _setCombatJournalAuthorityModeForTests('enabled');
+      // 'legacy authority' is a battle begun before the journal.
+      _setCombatJournalAuthorityModeForTests(
+        journalAuthority ? 'enabled' : 'off',
+      );
     });
 
     it('cold restart over an earlier checkpoint reproduces the crash point without a roll', async () => {
@@ -550,6 +553,8 @@ describe('Phase 5 hosted recovery parity', () => {
       await resetWorld();
 
       const host = await openHostedMatch(journalAuthority);
+      // The guest is at the table too; a missing seat would pause the battle.
+      expect(await host.admitSocket(makeSocket(), 'guest')).not.toBeNull();
       const socket = makeSocket();
       expect(await host.admitSocket(socket, 'host')).not.toBeNull();
       await host.handleSessionJoin(
@@ -589,7 +594,7 @@ describe('Phase 5 hosted recovery parity', () => {
     /**
      * Every boot hands the host a session the event-log owner produced, so
      * the first append after a restart folds only the new event: under legacy
-     * authority (production's default) that append goes through appendEvent,
+     * authority (battles begun before the journal) that append goes through appendEvent,
      * whose unowned-append guard fails this file (it is not allow-listed).
      * Covers a full-replay boot, a checkpoint-and-tail boot, and a third boot
      * over the checkpoint the second one wrote. The legacy match's journal

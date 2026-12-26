@@ -56,14 +56,14 @@ describe('ComparePage', () => {
     );
   });
 
-  it('opens a deep-linked saved design comparison', () => {
+  it('opens a deep-linked saved design comparison', async () => {
     router.query = {
       design: 'custom-1',
       designVersion: '2',
       base: 'stock:Atlas AS7-D',
     };
     render(<ComparePage />);
-    expect(screen.getByTestId('design-view')).toBeInTheDocument();
+    expect(await screen.findByTestId('design-view')).toBeInTheDocument();
     expect(designViewProps).toHaveBeenLastCalledWith(
       expect.objectContaining({
         design: { id: 'custom-1', version: 2 },
@@ -76,25 +76,10 @@ describe('ComparePage', () => {
     );
   });
 
-  it('passes a preselected stock base to the design picker', () => {
-    router.query = {
-      mode: 'design',
-      base: 'stock:Ontos OHO-1',
-      baseFamily: 'vehicles',
-    };
-    render(<ComparePage />);
-    expect(designViewProps).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        design: null,
-        base: { kind: 'stock', id: 'Ontos OHO-1', family: 'vehicles' },
-      }),
-    );
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-
-  it('routes design navigation through the router', () => {
+  it('routes design navigation through the router', async () => {
     router.query = { mode: 'design' };
     render(<ComparePage />);
+    await screen.findByTestId('design-view');
     const { calls } = designViewProps.mock;
     const { onNavigate } = calls[calls.length - 1]?.[0] as {
       onNavigate: (href: string) => void;
@@ -132,7 +117,7 @@ describe('ComparePage', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('waits for the saved design query without showing stock controls', () => {
+  it('waits for the saved design query without showing stock controls', async () => {
     router.isReady = false;
     const { rerender } = render(<ComparePage />);
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
@@ -140,7 +125,7 @@ describe('ComparePage', () => {
     router.query = { design: 'custom-1' };
     router.isReady = true;
     rerender(<ComparePage />);
-    expect(screen.getByTestId('design-view')).toBeInTheDocument();
+    expect(await screen.findByTestId('design-view')).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 });

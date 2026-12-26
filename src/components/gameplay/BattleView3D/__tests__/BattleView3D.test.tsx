@@ -123,8 +123,6 @@ describe('BattleView3D', () => {
       'aria-roledescription',
       'Orbit 3D inspection',
     );
-    // No retired "3D View" or "2.5D" wording reaches the player.
-    expect(region.textContent).not.toMatch(/3D View|2\.5D/);
   });
 
   it('names its camera controls after Orbit', async () => {
@@ -183,6 +181,17 @@ describe('BattleView3D', () => {
     expect(sceneProps.current?.headingStep).toBe(5);
 
     fireEvent.keyDown(host, { key: 'e' });
+    expect(host).toHaveAttribute('data-heading-step', '0');
+  });
+
+  it('leaves a modified Q or E to the browser', async () => {
+    renderView();
+    const host = screen.getByTestId('battle-view-3d');
+    for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
+      expect(fireEvent.keyDown(host, { key: 'e', [modifier]: true })).toBe(
+        true,
+      );
+    }
     expect(host).toHaveAttribute('data-heading-step', '0');
   });
 

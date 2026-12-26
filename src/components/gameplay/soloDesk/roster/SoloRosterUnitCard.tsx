@@ -8,6 +8,11 @@ import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
 
 import { CampaignFact } from '@/components/campaign/CampaignRow';
+import {
+  pilotStatusDisplayLabel,
+  repairStatusDisplayLabel,
+  repairWorkLabel,
+} from '@/components/campaign/campaignStatusLabels';
 import { readinessStatusVariant } from '@/components/campaign/missionLaunchReadinessPanel';
 import { readinessVariant } from '@/components/campaign/RosterStateCards';
 import { Badge } from '@/components/ui/Badge';
@@ -17,11 +22,8 @@ import { MAX_WOUNDS } from '@/constants/PilotConstants';
 import {
   ELIGIBILITY_LABEL,
   isBelowLimit,
-  pilotStatusLabel,
   plural,
   repairHours,
-  repairKindLabel,
-  repairStatusLabel,
   repairTarget,
   unmatchedParts,
   variantSuffix,
@@ -39,7 +41,7 @@ export function PilotFacts({
 }): ReactElement {
   return (
     <span className="text-text-theme-secondary flex flex-wrap gap-x-3 gap-y-1 text-xs">
-      <span>{pilotStatusLabel(pilot)}</span>
+      <span>{pilotStatusDisplayLabel(pilot.status)}</span>
       <CampaignFact icon="wound" word="Wounds">
         {`${pilot.wounds} of ${MAX_WOUNDS}`}
       </CampaignFact>
@@ -126,7 +128,7 @@ function Condition({
   if (state.kind === 'unrecorded') return null;
   const lines: readonly [string, string][] = [
     ['Armor', state.armor.summary],
-    ['Structure', state.structure.summary],
+    [state.structureLabel, state.structure.summary],
     ['Ammunition', state.ammo.summary],
   ];
   return (
@@ -167,7 +169,7 @@ function Condition({
             group={state.armor}
           />
           <ConditionTable
-            caption={`Structure for ${name}`}
+            caption={`${state.structureLabel} for ${name}`}
             head="Location"
             group={state.structure}
           />
@@ -202,7 +204,7 @@ export function RepairItems({
             className="bg-surface-raised/40 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2 py-1 text-xs"
           >
             <span className="text-text-theme-primary font-medium">
-              {repairKindLabel(ticket)}
+              {repairWorkLabel(ticket)}
             </span>
             {showUnit ? (
               <span className="text-text-theme-secondary">{`Unit ${ticket.unitId}`}</span>
@@ -211,7 +213,7 @@ export function RepairItems({
               <span className="text-text-theme-secondary">{target}</span>
             ) : null}
             <span className="text-text-theme-primary">
-              {repairStatusLabel(ticket)}
+              {repairStatusDisplayLabel(ticket.status)}
             </span>
             <span className="text-text-theme-secondary tabular-nums">
               {repairHours(ticket)}
@@ -232,7 +234,7 @@ export function SoloRosterUnitCard({
   readonly view: IRosterUnitView;
 }): ReactElement {
   const headingId = useId();
-  const { entry, pilot, pilotId, forces, repairs } = view;
+  const { entry, pilot, pilotId, crew, forces, repairs } = view;
   const name = entry.unit.unitName;
   const variant = variantSuffix(name, entry.unit.chassisVariant);
   return (
@@ -263,7 +265,7 @@ export function SoloRosterUnitCard({
         </span>
       </header>
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+      <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1 text-sm">
         <dt className={termClass}>Pilot</dt>
         <dd className="text-text-theme-primary min-w-0">
           {pilot ? (
@@ -277,6 +279,19 @@ export function SoloRosterUnitCard({
             'No pilot assigned'
           )}
         </dd>
+        {crew.length > 0 ? (
+          <>
+            <dt className={termClass}>Crew</dt>
+            <dd className="text-text-theme-primary min-w-0 space-y-1">
+              {crew.map((member) => (
+                <span key={member.pilotId} className="flex flex-col gap-1">
+                  <span>{member.pilotName}</span>
+                  <PilotFacts pilot={member} />
+                </span>
+              ))}
+            </dd>
+          </>
+        ) : null}
         <dt className={termClass}>Force</dt>
         <dd className="text-text-theme-primary">
           {forces.length > 0 ? forces.join(', ') : 'Not in a force'}

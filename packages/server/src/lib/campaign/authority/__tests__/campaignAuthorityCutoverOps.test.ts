@@ -16,6 +16,7 @@ import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCu
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 
 import { resolveCampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
+import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
@@ -118,16 +119,6 @@ describe('campaign authority cutover operator surfaces', () => {
       expect(marker?.state).toBe('blocked');
       expect(marker?.blocked?.journalDigest).toBe(outcome.journalDigest);
       expect(marker?.blocked?.snapshotDigest).toBe(outcome.snapshotDigest);
-    });
-
-    it('refuses a campaign that is not shadowing, naming the state', async () => {
-      stored.set(CAMPAIGN_ID, createJournalNativeMarker(CAMPAIGN_ID));
-      snapshots.set(CAMPAIGN_ID, stateWithBalance(OPENING_BALANCE));
-
-      const outcome = await runCampaignParityCutover(deps, CAMPAIGN_ID);
-
-      expect(outcome).toEqual({ kind: 'not-shadowing', state: 'journal' });
-      expect(writes).toEqual([]);
     });
 
     it('refuses a campaign with no marker at all', async () => {
@@ -246,7 +237,8 @@ describe('campaign authority cutover operator surfaces', () => {
       // A second event in the stream, with no command recorded: the OTHER
       // guard, and it has to stay distinguishable from the first, because
       // the two have different remedies.
-      await new JournalCampaignEventStore(journal).appendEvent(
+      await appendCampaignEvent(
+        new JournalCampaignEventStore(journal),
         CAMPAIGN_ID,
         freezeCampaignEvent({
           sequence: 1,

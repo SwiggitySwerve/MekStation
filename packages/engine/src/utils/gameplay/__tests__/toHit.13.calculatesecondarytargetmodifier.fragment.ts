@@ -2,57 +2,15 @@ import { describe, expect, it } from '@jest/globals';
 
 import { CockpitType } from '@/types/construction/CockpitType';
 
-import type {
-  IActuatorDamage,
-  ICombatContext,
-  IIndirectFire,
-  ISecondaryTarget,
-  ITerrainFeature,
-  IToHitModifierDetail,
-} from './toHit.test-helpers';
+import type { IActuatorDamage, ISecondaryTarget } from './toHit.test-helpers';
 
 import {
-  ATTACKER_MOVEMENT_MODIFIERS,
-  FiringArc,
-  HEAT_THRESHOLDS,
-  MovementType,
-  PROBABILITY_TABLE,
-  RANGE_MODIFIERS,
-  RangeBracket,
-  TerrainType,
-  aggregateModifiers,
   calculateActuatorDamageModifier,
-  calculateAttackerMovementModifier,
   calculateAttackerProneModifier,
-  calculateCalledShotModifier,
-  calculateHeatModifier,
-  calculateHullDownModifier,
-  calculateImmobileModifier,
-  calculateIndirectFireModifier,
-  calculateMinimumRangeModifier,
-  calculatePartialCoverModifier,
-  calculatePilotWoundModifier,
-  calculateProneModifier,
-  calculateRangeModifier,
   calculateSecondaryTargetModifier,
   calculateSensorDamageModifier,
   calculateSpottingAttackerModifier,
-  calculateTMM,
-  calculateTargetEvasionModifier,
-  calculateTargetSprintedModifier,
   calculateTargetingComputerModifier,
-  calculateToHit,
-  calculateToHitFromContext,
-  createBaseModifier,
-  createTestAttackerState,
-  createTestCombatContext,
-  createTestTargetState,
-  formatToHitBreakdown,
-  getProbability,
-  getRangeBracket,
-  getRangeModifierForBracket,
-  getTerrainToHitModifier,
-  simpleToHit,
 } from './toHit.test-helpers';
 
 describe('calculateSecondaryTargetModifier', () => {
@@ -103,12 +61,6 @@ describe('calculateTargetingComputerModifier', () => {
 
   it('should set source to equipment', () => {
     expect(calculateTargetingComputerModifier(true)?.source).toBe('equipment');
-  });
-
-  it('should set name to Targeting Computer', () => {
-    expect(calculateTargetingComputerModifier(true)?.name).toBe(
-      'Targeting Computer',
-    );
   });
 });
 
@@ -227,10 +179,6 @@ describe('calculateAttackerProneModifier', () => {
 
   it('should set source to other', () => {
     expect(calculateAttackerProneModifier(true)?.source).toBe('other');
-  });
-
-  it('should set name to Attacker Prone', () => {
-    expect(calculateAttackerProneModifier(true)?.name).toBe('Attacker Prone');
   });
 });
 

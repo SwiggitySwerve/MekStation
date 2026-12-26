@@ -81,16 +81,6 @@ function full(
   return result;
 }
 
-it('uses vehicle structure keys rather than mech structure keys', () => {
-  expect(Object.keys(adaptUnitFromData(full(vehicle)).structure)).toEqual([
-    'Front',
-    'Right',
-    'Left',
-    'Rear',
-    'Turret',
-  ]);
-});
-
 function metadata(id: string): IGameUnit {
   return {
     id,
@@ -203,7 +193,7 @@ it('loads using family and id, preserving the default mech lookup', async () => 
   expect(lookup).toHaveBeenLastCalledWith('mech-id', { strict: true });
 });
 
-it.each(['DropShip', 'ProtoMech', 'UnknownChassis'])(
+it.each(['DropShip', 'UnknownChassis'])(
   'refuses a preloaded %s before the BattleMech fallback',
   (unitType) => {
     expect(() => adaptUnitFromData({ ...full(vehicle), unitType })).toThrow(

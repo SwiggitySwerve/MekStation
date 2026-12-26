@@ -7,6 +7,7 @@
 
 import { StoreApi } from 'zustand';
 
+import { DRAFT_PREFIX } from '@/services/persistence/customizerDraftKeys';
 import { buildDuplicateUnitState } from '@/stores/unit/duplicateUnitState';
 import { mergeUnitDraftState } from '@/stores/unit/mergeUnitDraftState';
 import { safeGetItem, safeRemoveItem } from '@/stores/utils/clientSafeStorage';
@@ -133,7 +134,7 @@ export function hydrateOrCreateUnit(
   }
 
   // Try to load from localStorage (SSR-safe)
-  const storageKey = `megamek-unit-${validUnitId}`;
+  const storageKey = `${DRAFT_PREFIX.unit}-${validUnitId}`;
   const savedState = safeGetItem(storageKey);
 
   if (savedState) {
@@ -183,25 +184,13 @@ export function unregisterStore(unitId: string): boolean {
 }
 
 /**
- * Remove a store and delete its localStorage entry
- */
-export function deleteUnit(unitId: string): boolean {
-  const removed = unitStores.delete(unitId);
-  if (removed) {
-    const storageKey = `megamek-unit-${unitId}`;
-    safeRemoveItem(storageKey);
-  }
-  return removed;
-}
-
-/**
  * Clear all stores from the registry
  * Optionally also clear localStorage
  */
 export function clearAllStores(clearStorage = false): void {
   if (clearStorage) {
     Array.from(unitStores.keys()).forEach((unitId) => {
-      const storageKey = `megamek-unit-${unitId}`;
+      const storageKey = `${DRAFT_PREFIX.unit}-${unitId}`;
       safeRemoveItem(storageKey);
     });
   }

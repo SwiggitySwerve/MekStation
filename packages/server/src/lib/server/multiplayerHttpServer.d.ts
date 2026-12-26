@@ -1,4 +1,4 @@
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { ParsedUrlQuery } from 'node:querystring';
 import type { Duplex } from 'node:stream';
 
@@ -21,6 +21,7 @@ export interface IMultiplayerHttpServerOptions extends IListener {
   readonly packaged: boolean;
   readonly loadSameHostGuard: () => typeof import('../api/sameHostGuard');
   readonly loadServerRuntime: () => typeof import('./customServerRuntime');
+  readonly loadSoloStart?: () => typeof import('./soloStart');
   readonly guardEveryRequest?: boolean;
   readonly handleRequest: (
     req: IncomingMessage,
@@ -41,4 +42,4 @@ export function resolveListener(options: {
 
 export function startMultiplayerHttpServer(
   options: IMultiplayerHttpServerOptions,
-): Promise<void>;
+): Promise<Server>;

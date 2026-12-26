@@ -1,11 +1,13 @@
 /** Saves the encounter a launch opened onto the campaign's mission. */
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IMission } from '@/types/campaign/Mission';
 
 import { linkBattleEncounter } from '@/lib/campaign/contracts/contractBattles';
 import {
   type CampaignPersistenceSaveResult,
   useCampaignPersistenceStore,
 } from '@/stores/campaign/useCampaignPersistenceStore';
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 
 import type { CampaignPageStore } from './missionLaunchPage.launch';
 
@@ -42,8 +44,23 @@ export function syncLaunchedMission(
     store.getState().switchCampaign({ ...campaign, missions });
     return persistLaunchedMission(store, true);
   }
-  store.getState().updateCampaign({ missions });
-  store.getState().getMissionsStore()?.getState().addMission(nextMission);
+  return saveSoloMission(campaign, nextMission, store);
+}
+
+/** Saves a changed mission of a solo campaign, here and on the server. */
+export function saveSoloMission(
+  campaign: ICampaign,
+  mission: IMission,
+  store: CampaignPageStore,
+): Promise<void> {
+  const missions = new Map(campaign.missions).set(mission.id, mission);
+  // The save on the server below decides; a browser copy may not fit.
+  writeIfRoom(() => {
+    store.getState().updateCampaign({ missions });
+  });
+  writeIfRoom(() =>
+    store.getState().getMissionsStore()?.getState().addMission(mission),
+  );
   return persistLaunchedMission(store, false);
 }
 

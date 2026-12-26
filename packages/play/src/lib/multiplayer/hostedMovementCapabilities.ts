@@ -64,13 +64,17 @@ export const DEFAULT_HOSTED_MOVEMENT_PORTS: IHostedMovementPorts = {
  */
 const refuseLiveCustomRead = (): null => null;
 
+/** A viewer's side, or all of them for one who holds several. */
+export type ViewerSides = GameSide | readonly GameSide[] | null;
+
 /** The viewer's own opening units in an alternating battle; else none. */
 export function hostedOpeningUnits(
   session: IGameSession,
-  viewer: GameSide | null,
+  viewer: ViewerSides,
 ): readonly IGameUnit[] {
   if (!viewer || !session.currentState.sequencedTurns) return [];
-  return session.units.filter((entry) => entry.side === viewer);
+  const sides = [viewer].flat();
+  return session.units.filter((entry) => sides.includes(entry.side));
 }
 
 /**
@@ -125,7 +129,7 @@ export interface IHostedBattleRoster {
 /** Resolve each known design once for movement, equipment and shot forecasts. */
 export async function deriveHostedBattleRoster(
   session: IGameSession,
-  viewer: GameSide | null,
+  viewer: ViewerSides,
   assigned: AssignedCatalogKnowledge,
   ports: IHostedMovementPorts = DEFAULT_HOSTED_MOVEMENT_PORTS,
 ): Promise<IHostedBattleRoster> {
@@ -142,12 +146,6 @@ export async function deriveHostedBattleRoster(
   };
 }
 
-export async function deriveHostedMovementCapabilities(
-  ...args: Parameters<typeof deriveHostedBattleRoster>
-): Promise<NetworkedMovementCapabilities> {
-  return (await deriveHostedBattleRoster(...args)).capabilities;
-}
-
 /**
  * Everything the derivation reads, as one string: a new mirror object with
  * the same opening keeps the same key, so it neither re-derives nor hands
@@ -155,7 +153,7 @@ export async function deriveHostedMovementCapabilities(
  */
 export function hostedMovementOpeningKey(
   session: IGameSession,
-  viewer: GameSide | null,
+  viewer: ViewerSides,
   assigned: AssignedCatalogKnowledge,
 ): string | null {
   const units = hostedOpeningUnits(session, viewer);

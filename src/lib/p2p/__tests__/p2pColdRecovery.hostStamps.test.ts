@@ -5,7 +5,6 @@
 import '@/lib/p2p/localBattleHost';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-import { writeFileSync } from 'node:fs';
 import { deserialize, serialize } from 'node:v8';
 import * as Y from 'yjs';
 
@@ -19,7 +18,6 @@ import { buildEndPhaseIntent } from '@/lib/p2p/intentTranslation';
 import { MatchLogStorage, matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { SeededD6Roller } from '@/simulation/core';
 import {
-  GameEventType,
   GamePhase,
   GameSide,
   type IGameEvent,
@@ -135,6 +133,7 @@ describe('P2P channel logs cold-recover after an accepted dice command', () => {
       advancePhase: () => broadcastNew(() => source.advancePhase()),
       stand: (unitId) => broadcastNew(() => source.attemptStandUp(unitId)),
       goProne: (unitId) => broadcastNew(() => source.goProne(unitId)),
+      changeAltitude: () => undefined,
       activateMovementEnhancement: (unitId, enhancement) =>
         broadcastNew(() =>
           source.activateMovementEnhancement(unitId, enhancement),
@@ -164,11 +163,7 @@ describe('P2P channel logs cold-recover after an accepted dice command', () => {
         hostLog.flushPendingWrites(),
         guestLog.flushPendingWrites(),
       ]);
-      const observations = [];
-      for (const [peer, storage] of [
-        ['host', hostLog],
-        ['guest', guestLog],
-      ] as const) {
+      for (const storage of [hostLog, guestLog]) {
         const stored = await storage.getEventsForMatch(matchId);
         expect(stored).toEqual(source.getSession().events);
         const stampedEvents = stored.filter((event) =>
@@ -181,32 +176,8 @@ describe('P2P channel logs cold-recover after an accepted dice command', () => {
           matchId,
           storage,
         );
-        observations.push({
-          peer,
-          eventCount: stored.length,
-          kind: 'recovered',
-          stampedEvents,
-          initiative: stored.find(
-            (event) => event.type === GameEventType.InitiativeRolled,
-          ),
-          report: recovery.report,
-        });
         expect(stampedEvents).toEqual([]);
         expect(recovery.session.currentState).toEqual(source.getState());
-      }
-      if (process.env.P2P_RECOVERY_EVIDENCE) {
-        writeFileSync(
-          process.env.P2P_RECOVERY_EVIDENCE,
-          JSON.stringify(
-            {
-              outcomes,
-              consumedDice,
-              observations,
-            },
-            null,
-            2,
-          ),
-        );
       }
     } finally {
       unsubscribeIntent();

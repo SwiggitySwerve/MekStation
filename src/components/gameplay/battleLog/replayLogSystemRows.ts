@@ -1,36 +1,82 @@
 import type { AppIconName } from '@/components/ui/AppIcon';
 import type {
   IBlueShieldCheckedPayload,
+  IArrivalHexChosenPayload,
   IC3NetworkChosenPayload,
   ICoolingFlawCheckedPayload,
   IDesignatorMarkerAppliedPayload,
   IEmpMinefieldEffectAppliedPayload,
   IEquipmentSwitchedPayload,
   IGameEvent,
+  IArtilleryFiredPayload,
   IHexAttackDeclaredPayload,
+  BombingKind,
+  HexTargetKind,
+  StructureKind,
   IHexAttackResolvedPayload,
   IHexCoordinate,
   IMinefieldChangedPayload,
   IRadicalHeatSinksCheckedPayload,
+  ISearchlightCheckedPayload,
+  IGhostTargetRolledPayload,
   IStealthArmorSwitchedPayload,
   IUnitOrderGivenPayload,
+  IUnitShockedPayload,
   IWeaponJamChangedPayload,
   UnitOrder,
 } from '@/types/gameplay';
 
-import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
+import {
+  isCompleteSentence,
+  shockName,
+  shockOutcome,
+} from '@/components/gameplay/EventLogDisplay.conditionText';
 import { rollComparison } from '@/components/gameplay/rollReadout';
+import {
+  clearedInTheOpen,
+  isMinefieldFound,
+} from '@/lib/battle-session/hiddenMinefields';
 import { GameEventType } from '@/types/gameplay';
 import {
   ammoDumpOrderBin,
+  CREW_SWAP_ORDER_ID,
   RADICAL_HEAT_SINKS_ORDER_ID,
   shieldOrder,
   vibrobladeOrderArm,
 } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
+import { BOMBS, isBombing } from '@/utils/gameplay/aerospace/bombs';
+import { isAmmoFeedOrder } from '@/utils/gameplay/ammoFeedOrder';
+import { ARM_FLIP_ORDER_ID } from '@/utils/gameplay/armFlip';
+import { stalkedBy } from '@/utils/gameplay/bloodStalker';
+import { isStrikeId } from '@/utils/gameplay/buildingStrikeOrder';
+import {
+  coolantPodOrder,
+  type CoolantPodMode,
+} from '@/utils/gameplay/coolantPods';
 import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
+import {
+  ghostTargetOrder,
+  ghostTargetSwitch,
+} from '@/utils/gameplay/ghostTargetState';
+import {
+  lightUpTargetOf,
+  litByUntoldOrder,
+  SEARCHLIGHT_ORDER_ID,
+} from '@/utils/gameplay/searchlights';
 
 import type { IReplayLogRow, IReplayLogUnit } from './replayLogRows';
+
+/** What a unit aims at a hex. */
+function aimedNoun({
+  targetKind,
+  weaponAttacks,
+}: IHexAttackDeclaredPayload): string {
+  if (isBombing(targetKind) || targetKind === 'micro-bomb') return 'bomb';
+  return weaponAttacks.some(({ weaponId }) => isStrikeId(weaponId))
+    ? 'attack'
+    : 'weapon';
+}
 
 type SystemRow = Pick<
   IReplayLogRow,
@@ -46,13 +92,50 @@ const ORDER_ROWS: Readonly<
   eccm: { sign: 'sensors', text: 'ECCM', result: NEXT_TURN },
   'ecm-eccm': { sign: 'sensors', text: 'ECM & ECCM', result: NEXT_TURN },
   'ecm-off': { sign: 'sensors', text: 'ECM off', result: NEXT_TURN },
+  'ghost-targets': {
+    sign: 'sensors',
+    text: 'Ghost Targets',
+    result: NEXT_TURN,
+  },
+  'ecm-ghost': {
+    sign: 'sensors',
+    text: 'ECM & Ghost Targets',
+    result: NEXT_TURN,
+  },
+  'eccm-ghost': {
+    sign: 'sensors',
+    text: 'ECCM & Ghost Targets',
+    result: NEXT_TURN,
+  },
   'target-long': { sign: 'range', text: 'Long range', result: NEXT_TURN },
   'target-short': { sign: 'range', text: 'Short range', result: NEXT_TURN },
   'shut-down': { sign: 'power', text: 'Shut down' },
   'start-up': { sign: 'power', text: 'Started up' },
   dodge: { sign: 'shield', text: 'Dodging', result: 'TN +2' },
   'clear-jam': { text: 'Jam: clearing' },
+  detonate: { sign: 'ammo-explosion', text: 'Implants detonate' },
+  'detonate-half': {
+    sign: 'ammo-explosion',
+    text: 'Half the implants detonate',
+  },
+  'lay-charges': { sign: 'mine', text: 'Laying charges' },
+  'set-charges': { sign: 'mine', text: 'Charges set' },
+  'detonate-charges': {
+    sign: 'ammo-explosion',
+    text: 'Charges',
+    result: 'end of turn',
+  },
+  'lay-mines': { sign: 'mine', text: 'Laid mines', result: 'no fire' },
+  'lay-mines-after-move': {
+    sign: 'mine',
+    text: 'Mines after move',
+    result: 'order changed',
+  },
 };
+
+/** "1 trooper", "7 troopers". */
+const trooperCount = (troopers: number): string =>
+  `${troopers} ${troopers === 1 ? 'trooper' : 'troopers'}`;
 
 const EMP_RESULT: Readonly<
   Record<IEmpMinefieldEffectAppliedPayload['effect'], string>
@@ -70,26 +153,138 @@ const passed = (ok: boolean): Pick<SystemRow, 'result' | 'muted'> => ({
 const rolled = (roll: number, target?: number): string =>
   rollComparison(roll, target).trim();
 
+const GHOST_TARGET_LOST = {
+  immune: 'Probe Sees Through It',
+  capped: 'Has Three Already',
+  suppressed: 'Suppressed by ECM',
+  lapsed: 'Out of Reach',
+} as const;
+
+function hexShotResult(p: IHexAttackResolvedPayload): string {
+  if ((isBombing(p.targetKind) || p.targetKind === 'micro-bomb') && !p.hit)
+    return p.landed ? `Fell at ${p.landed.q},${p.landed.r}` : 'Off the Map';
+  if (!p.hit) return missText(p);
+  if (p.weaponId === BOMBS.inferno.weaponId) return '5 Infernos';
+  if (p.weaponId === BOMBS.thunder.weaponId || p.round === 'fascam')
+    return 'Mines Laid';
+  if (p.round === 'smoke') return 'Smoke Laid';
+  if (p.round === 'flechette') return 'Flechettes';
+  const { ignitionNumber, ignitionRoll } = p;
+  const lit =
+    ignitionNumber !== undefined &&
+    (ignitionRoll ?? ignitionNumber) >= ignitionNumber;
+  if (p.targetKind === 'ignite') return lit ? 'Lit' : 'No Fire';
+  return `Damage ${p.damage}${lit ? ', Lit' : ''}`;
+}
+
 /** The ground a shot was aimed at, with its hex. */
-const ground = (kind: 'woods' | 'building', hex: IHexCoordinate) => ({
-  name: `${kind === 'woods' ? 'Woods' : 'Building'} ${hex.q},${hex.r}`,
+const GROUND_NAME = {
+  woods: 'Woods',
+  ice: 'Ice',
+  building: 'Building',
+  bridge: 'Bridge',
+  'fuel-tank': 'Fuel Tank',
+  ignite: 'Hex',
+  artillery: 'Hex',
+  'micro-bomb': 'Hex',
+  'dive-bomb': 'Hex',
+  'altitude-bomb': 'Hex',
+};
+const ground = (
+  kind: HexTargetKind | StructureKind | BombingKind,
+  hex: IHexCoordinate,
+) => ({
+  name: `${GROUND_NAME[kind]} ${hex.q},${hex.r}`,
 });
+
+/** An artillery shell that misses still lands somewhere. */
+function missText({
+  targetKind,
+  landed,
+  homing,
+}: IHexAttackResolvedPayload): string {
+  if (homing) return homing.targetId ? 'Miss' : 'No TAG';
+  if (landed) return `Landed ${landed.q},${landed.r}`;
+  return targetKind === 'artillery' ? 'Off the Map' : 'Miss';
+}
+
+const COOLANT_POD_RESULT: Readonly<Record<CoolantPodMode, string>> = {
+  dump: 'Now',
+  safe: 'When Too Hot',
+  efficient: 'Only in Full',
+  off: 'Kept',
+};
 
 /** An order that switches one device; the other equipment orders keep their sentence. */
 function switchedRow(
-  { weaponId, on }: IEquipmentSwitchedPayload,
+  order: IEquipmentSwitchedPayload,
+  unit: (id: unknown) => IReplayLogUnit | undefined,
   actor?: IReplayLogUnit,
 ): SystemRow | undefined {
+  const { weaponId, on } = order;
   const row = (device: string, result?: string): SystemRow => ({
     icon: 'status',
-    sign: 'power',
+    sign: 'equipment',
     actor,
     text: `${device} ${on ? 'on' : 'off'}`,
     result,
   });
+  const lit = litByUntoldOrder(order);
+  if (lit) {
+    const [first, ...others] = lit.map(unit);
+    return {
+      icon: 'status',
+      sign: 'searchlight',
+      actor: actor ?? { name: 'Unseen unit' },
+      text: 'Searchlight',
+      target: first,
+      ...(others.length > 0
+        ? { result: `+ ${others.map((other) => other?.name).join(', ')}` }
+        : {}),
+    };
+  }
   if (weaponId === undefined) return row('Blue Shield', NEXT_TURN);
+  if (weaponId === SEARCHLIGHT_ORDER_ID)
+    return { ...row('Searchlight'), sign: 'searchlight' };
+  const litId = lightUpTargetOf(weaponId);
+  if (litId !== undefined)
+    return {
+      icon: 'status',
+      sign: 'searchlight',
+      actor,
+      text: 'Searchlight',
+      target: unit(litId),
+    };
+  const ghost = ghostTargetOrder(weaponId);
+  if (ghost)
+    return {
+      icon: 'status',
+      sign: 'sensors',
+      actor,
+      text: ghost.targetId || ghost.secret ? 'Ghost target' : 'No ghost target',
+      ...(ghost.secret ? { result: 'Chosen' } : {}),
+      ...(ghost.targetId ? { target: unit(ghost.targetId) } : {}),
+    };
+  if (ghostTargetSwitch(weaponId) !== undefined)
+    return row('Ghost Targets', NEXT_TURN);
+  if (weaponId === CREW_SWAP_ORDER_ID)
+    return {
+      icon: 'status',
+      sign: 'swap',
+      actor,
+      text: on ? 'Crew seats' : 'Crew seats stay',
+      ...(on ? { result: NEXT_TURN } : {}),
+    };
   if (weaponId === RADICAL_HEAT_SINKS_ORDER_ID)
     return row('Radical heat sinks');
+  const coolant = coolantPodOrder(weaponId);
+  if (coolant)
+    return {
+      icon: 'heat',
+      actor,
+      text: 'Coolant pod',
+      result: COOLANT_POD_RESULT[coolant],
+    };
   return vibrobladeOrderArm(weaponId) ? row('Vibroblade') : undefined;
 }
 
@@ -101,7 +296,10 @@ export function equipmentOrderSign({
   if (type !== GameEventType.EquipmentSwitched) return undefined;
   const { weaponId } = (payload ?? {}) as Partial<IEquipmentSwitchedPayload>;
   if (!weaponId) return undefined;
-  if (isMountOrder(weaponId)) return 'rotate-right';
+  if (isMountOrder(weaponId) || weaponId === ARM_FLIP_ORDER_ID)
+    return 'rotate-right';
+  if (stalkedBy(weaponId) !== undefined) return 'eye';
+  if (isAmmoFeedOrder(weaponId)) return 'swap';
   if (shieldOrder(weaponId)) return 'shield';
   return ammoDumpOrderBin(weaponId) === undefined ? 'power' : 'trash';
 }
@@ -120,12 +318,23 @@ function buildRow(
 ): SystemRow | undefined {
   const actor = unit((event.payload as { unitId?: string }).unitId);
   switch (event.type) {
-    // Only a detonation is public. Laying, finding and clearing mines stays
-    // unspecific so the row cannot give a hidden field away.
+    // Only a detonation, a field the viewer's side found and one cleared in the
+    // open are told. Anything else stays unspecific so the row cannot give a
+    // hidden field away.
     case GameEventType.MinefieldChanged: {
       const p = event.payload as IMinefieldChangedPayload;
       const exploded =
         p.operation === 'detonate' || p.reason === 'movement_detonation';
+      if (isMinefieldFound(p) && p.hex)
+        return {
+          icon: 'status',
+          text: `Minefield: found ${p.hex.q},${p.hex.r}`,
+        };
+      if (clearedInTheOpen(p) && p.hex)
+        return {
+          icon: 'status',
+          text: `Minefield: cleared ${p.hex.q},${p.hex.r}`,
+        };
       return exploded && p.hex
         ? {
             icon: 'status',
@@ -141,6 +350,17 @@ function buildRow(
         text: 'Minefield: EMP',
         roll: rolled(p.modifiedRoll),
         result: EMP_RESULT[p.effect],
+      };
+    }
+    case GameEventType.UnitShocked: {
+      const p = event.payload as IUnitShockedPayload;
+      return {
+        icon: 'status',
+        sign: 'shock',
+        actor,
+        text: shockName(p),
+        roll: rolled(p.roll + (p.modifier ?? 0)),
+        result: p.effect ? shockOutcome(p, ', turns: ', '') : undefined,
       };
     }
     case GameEventType.WeaponJamChanged: {
@@ -159,8 +379,18 @@ function buildRow(
       return {
         icon: 'attack',
         actor: unit(p.attackerId),
-        text: `Aimed ${plural(p.weaponAttacks.length, 'weapon')}`,
+        text: `Aimed ${plural(p.weaponAttacks.length, aimedNoun(p))}`,
         target: ground(p.targetKind, p.hex),
+      };
+    }
+    case GameEventType.ArtilleryFired: {
+      const p = event.payload as IArtilleryFiredPayload;
+      return {
+        icon: 'attack',
+        sign: 'indirect-fire',
+        actor: unit(p.attackerId),
+        text: p.weaponName,
+        result: `Lands Turn ${p.landsTurn}`,
       };
     }
     case GameEventType.HexAttackResolved: {
@@ -169,16 +399,31 @@ function buildRow(
         icon: p.hit ? 'attack' : 'miss',
         actor: unit(p.attackerId),
         text: p.weaponName,
-        target: ground(p.targetKind, p.hex),
-        roll: rolled(p.roll, p.toHitNumber),
-        result: p.hit ? `Damage ${p.damage}` : 'Miss',
+        target:
+          unit((p.homing ?? p.flak)?.targetId) ?? ground(p.targetKind, p.hex),
+        // A demolition charge explodes without a roll.
+        ...(p.toHitNumber > 0 && { roll: rolled(p.roll, p.toHitNumber) }),
+        result: hexShotResult(p),
         muted: !p.hit,
       };
     }
     case GameEventType.UnitOrderGiven: {
-      const { order } = event.payload as IUnitOrderGivenPayload;
+      const { order, troopers, charge } =
+        event.payload as IUnitOrderGivenPayload;
       const row = ORDER_ROWS[order];
-      return row && { icon: 'status', actor, ...row };
+      return (
+        row && {
+          icon: 'status',
+          actor,
+          ...row,
+          ...(troopers && { result: trooperCount(troopers) }),
+          ...(charge && {
+            target: {
+              name: `Hex ${charge.hex.q},${charge.hex.r}, ${charge.damage} damage`,
+            },
+          }),
+        }
+      );
     }
     case GameEventType.C3NetworkChosen: {
       const { peerId } = event.payload as IC3NetworkChosenPayload;
@@ -190,12 +435,23 @@ function buildRow(
         target: unit(peerId),
       };
     }
+    case GameEventType.ArrivalHexChosen: {
+      const { hex, taken } = event.payload as Partial<IArrivalHexChosenPayload>;
+      if (hex === undefined) return undefined;
+      return {
+        icon: 'status',
+        sign: 'location',
+        actor,
+        text: hex ? `Arrives at ${hex.q},${hex.r}` : 'Arrives at its edge',
+        ...(taken && { result: 'Chosen hex not free' }),
+      };
+    }
     case GameEventType.StealthArmorSwitched: {
       const { on } = event.payload as IStealthArmorSwitchedPayload;
       if (typeof on !== 'boolean') return undefined;
       return {
         icon: 'status',
-        sign: 'power',
+        sign: 'equipment',
         actor,
         text: `Stealth armor ${on ? 'on' : 'off'}`,
         result: NEXT_TURN,
@@ -204,9 +460,12 @@ function buildRow(
     case GameEventType.EquipmentSwitched: {
       const order = event.payload as IEquipmentSwitchedPayload;
       return typeof order.on === 'boolean'
-        ? switchedRow(order, actor)
+        ? switchedRow(order, unit, actor)
         : undefined;
     }
+    // Only a coolant pod reaches this: a shot's row tells its own rounds.
+    case GameEventType.AmmoConsumed:
+      return { icon: 'heat', actor, text: 'Coolant pod', result: 'Used' };
     case GameEventType.DesignatorMarkerApplied: {
       const p = event.payload as IDesignatorMarkerAppliedPayload;
       if (!p.marker) return undefined;
@@ -239,6 +498,36 @@ function buildRow(
         text: 'Radical heat sinks',
         roll: rolled(p.roll, p.targetNumber),
         ...passed(!p.failed),
+      };
+    }
+    case GameEventType.SearchlightChecked: {
+      const p = event.payload as ISearchlightCheckedPayload;
+      if (typeof p.destroyed !== 'boolean') return undefined;
+      return {
+        icon: 'status',
+        sign: 'searchlight',
+        actor,
+        text: 'Searchlight',
+        roll: rolled(p.roll),
+        ...passed(!p.destroyed),
+      };
+    }
+    case GameEventType.GhostTargetRolled: {
+      const p = event.payload as Partial<IGhostTargetRolledPayload>;
+      if (!p.result) return undefined;
+      const text = p.protects ? 'Ghost target protects' : 'Ghost target jams';
+      return {
+        icon: 'status',
+        sign: 'sensors',
+        actor: unit(p.unitId),
+        text,
+        target: unit(p.targetId),
+        ...(p.roll === undefined
+          ? {}
+          : { roll: rolled(p.roll, p.targetNumber) }),
+        ...(p.result === 'success' || p.result === 'failed'
+          ? passed(p.result === 'success')
+          : { result: GHOST_TARGET_LOST[p.result] }),
       };
     }
     case GameEventType.BlueShieldChecked: {

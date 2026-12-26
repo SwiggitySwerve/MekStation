@@ -1,21 +1,6 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
-import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { CustomUnitApiService } from '@/services/units/CustomUnitApiService';
-
-// Mock dependencies
-jest.mock('@/services/units/CanonicalUnitService', () => {
-  const _mock_canonicalUnitService = {
-    getIndex: jest.fn(),
-    getById: jest.fn(),
-    query: jest.fn(),
-  };
-  return { getCanonicalUnitService: () => _mock_canonicalUnitService };
-});
-
-const mockCanonicalUnitService = getCanonicalUnitService() as jest.Mocked<
-  ReturnType<typeof getCanonicalUnitService>
->;
 
 // Mock fetch globally
 global.fetch = jest.fn();
@@ -56,9 +41,12 @@ describe('CustomUnitApiService', () => {
       mockFetch.mockResolvedValueOnce({
         ok: false,
         statusText: 'Internal Server Error',
+        json: async () => null,
       } as Response);
 
-      await expect(service.list()).rejects.toThrow('Failed to list units');
+      await expect(service.list()).rejects.toThrow(
+        'Your saved designs could not be loaded. Check that MekStation is running, then try again.',
+      );
     });
   });
 
@@ -103,6 +91,7 @@ describe('CustomUnitApiService', () => {
         ok: false,
         status: 404,
         statusText: 'Not Found',
+        json: async () => null,
       } as Response);
 
       const result = await service.getById('non-existent');
@@ -115,10 +104,11 @@ describe('CustomUnitApiService', () => {
         ok: false,
         status: 500,
         statusText: 'Internal Server Error',
+        json: async () => null,
       } as Response);
 
       await expect(service.getById('custom-1')).rejects.toThrow(
-        'Failed to get unit',
+        'The saved design could not be loaded. Check that MekStation is running, then try again.',
       );
     });
   });
@@ -306,88 +296,6 @@ describe('CustomUnitApiService', () => {
     });
   });
 
-  describe('isCanonical', () => {
-    it('should check if unit is canonical', async () => {
-      mockCanonicalUnitService.getIndex.mockResolvedValue([
-        // @ts-expect-error - Partial mock of IUnitIndexEntry for testing
-        {
-          id: 'canon-1',
-          chassis: 'Atlas',
-          variant: 'AS7-D',
-        },
-      ]);
-
-      const result = await service.isCanonical('Atlas', 'AS7-D');
-      expect(result).toBe(true);
-
-      const result2 = await service.isCanonical('Custom', 'Mech');
-      expect(result2).toBe(false);
-    });
-  });
-
-  describe('checkSaveAllowed', () => {
-    it('should allow saving existing custom units', async () => {
-      const unit: IFullUnit = {
-        id: 'custom-1',
-        chassis: 'Atlas',
-        variant: 'AS7-X',
-        tonnage: 100,
-      } as IFullUnit;
-
-      const result = await service.checkSaveAllowed(unit, 'custom-1');
-
-      expect(result.success).toBe(true);
-    });
-
-    it('should block canonical units', async () => {
-      const unit: IFullUnit = {
-        id: 'canon-1',
-        chassis: 'Atlas',
-        variant: 'AS7-D',
-        tonnage: 100,
-      } as IFullUnit;
-
-      mockCanonicalUnitService.getIndex.mockResolvedValue([
-        // @ts-expect-error - Partial mock of IUnitIndexEntry for testing
-        {
-          id: 'canon-1',
-          chassis: 'Atlas',
-          variant: 'AS7-D',
-        },
-      ]);
-
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          chassis: 'Atlas',
-          variant: 'AS7-D',
-          suggestedVariant: 'AS7-D-Custom-1',
-        }),
-      } as Response);
-
-      const result = await service.checkSaveAllowed(unit);
-
-      expect(result.success).toBe(false);
-      expect(result.requiresRename).toBe(true);
-      expect(result.suggestedName).toBeDefined();
-    });
-
-    it('should allow new custom units', async () => {
-      const unit: IFullUnit = {
-        id: 'temp',
-        chassis: 'Custom',
-        variant: 'Mech',
-        tonnage: 50,
-      } as IFullUnit;
-
-      mockCanonicalUnitService.getIndex.mockResolvedValue([]);
-
-      const result = await service.checkSaveAllowed(unit);
-
-      expect(result.success).toBe(true);
-    });
-  });
-
   describe('getVersionHistory', () => {
     it('should get version history', async () => {
       const mockVersions = [
@@ -410,10 +318,11 @@ describe('CustomUnitApiService', () => {
         ok: false,
         status: 500,
         statusText: 'Server failure',
+        json: async () => null,
       } as Response);
 
       await expect(service.getVersionHistory('custom-1')).rejects.toThrow(
-        'Failed to get version history: Server failure',
+        'The saved versions could not be loaded. Check that MekStation is running, then try again.',
       );
     });
   });
@@ -448,6 +357,7 @@ describe('CustomUnitApiService', () => {
       mockFetch.mockResolvedValueOnce({
         ok: false,
         status: 404,
+        json: async () => null,
       } as Response);
 
       const result = await service.getVersion('custom-1', 999);
@@ -460,10 +370,11 @@ describe('CustomUnitApiService', () => {
         ok: false,
         status: 500,
         statusText: 'Boom',
+        json: async () => null,
       } as Response);
 
       await expect(service.getVersion('custom-1', 3)).rejects.toThrow(
-        'Failed to get version: Boom',
+        'The saved version could not be loaded. Check that MekStation is running, then try again.',
       );
     });
   });
@@ -500,32 +411,21 @@ describe('CustomUnitApiService', () => {
     });
   });
 
-  describe('exportUnit', () => {
-    it('should export unit', async () => {
-      const mockEnvelope = {
-        unit: { id: 'custom-1', chassis: 'Atlas', variant: 'AS7-X' },
-        metadata: { version: 1 },
-      };
-
+  describe('exportUnits', () => {
+    it('sends the ids as one request and gives back its designs', async () => {
+      const designs = [{ unit: { chassis: 'Atlas' } }, null];
       mockFetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => mockEnvelope,
+        json: async () => ({ designs }),
       } as Response);
 
-      const result = await service.exportUnit('custom-1');
-
-      expect(result).toEqual(mockEnvelope);
-    });
-
-    it('should return null for 404', async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: false,
-        status: 404,
-      } as Response);
-
-      const result = await service.exportUnit('non-existent');
-
-      expect(result).toBeNull();
+      expect(await service.exportUnits(['custom-1', 'gone'])).toEqual(designs);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(mockFetch).toHaveBeenCalledWith('/api/units/custom/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: ['custom-1', 'gone'] }),
+      });
     });
 
     it('should throw on export failure', async () => {
@@ -533,10 +433,11 @@ describe('CustomUnitApiService', () => {
         ok: false,
         status: 500,
         statusText: 'Down',
+        json: async () => null,
       } as Response);
 
-      await expect(service.exportUnit('custom-1')).rejects.toThrow(
-        'Failed to export unit: Down',
+      await expect(service.exportUnits(['custom-1'])).rejects.toThrow(
+        'The designs could not be exported. Check that MekStation is running, then try again.',
       );
     });
   });

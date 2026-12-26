@@ -12,18 +12,21 @@ import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { calculateFiringArc } from '@/utils/gameplay/firingArc';
 
 import { consumeAmmo, isEnergyWeapon } from '@/utils/gameplay/ammoTracking';
+import { usableBins } from '@/utils/gameplay/ammoTracking/usableBins';
 import {
   checkReactiveAMSDefenderEligibility,
-  checkReactiveAMSMountLegality,
   countPriorAMSUsesThisTurn,
   hasAMSRemainingShotBudget,
   isAMSMount,
   resolveAMSAmmoWeaponType,
-  usableAMSAmmoState,
 } from '@/utils/gameplay/amsEligibility';
+import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
 import { isMissileWeapon } from '@/utils/gameplay/specialWeaponMechanics';
 import { weaponMountCoversTargetArc } from '@/utils/gameplay/weaponMountArcs';
-import { incomingArcOnMount } from '@/utils/gameplay/weaponMountFiringArc';
+import {
+  incomingArcOnMount,
+  mountAsHeld,
+} from '@/utils/gameplay/weaponMountFiringArc';
 import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
 function isMissileAttackWeapon(weapon: IWeaponAttack): boolean {
@@ -73,7 +76,7 @@ export function buildSelectedAMSWeaponMounts(input: {
   >[string];
   const snapshots: Record<string, SelectedAMSMountSnapshot> = {};
   const reservedShotsByAMSId = new Map<string, number>();
-  let remainingUsableAmmo = usableAMSAmmoState(
+  let remainingUsableAmmo = usableBins(
     input.targetState.ammoState,
     input.targetState,
   );
@@ -110,7 +113,7 @@ export function buildSelectedAMSWeaponMounts(input: {
         },
       };
     }
-    const mountLegality = checkReactiveAMSMountLegality(
+    const mountLegality = getLiveWeaponLegality(
       selectedWeapon,
       input.targetState,
       { roster: input.targetWeapons },
@@ -153,7 +156,12 @@ export function buildSelectedAMSWeaponMounts(input: {
       input.attackerPosition,
       input.incomingAttackArc,
     );
-    if (!weaponMountCoversTargetArc(selectedWeapon, incomingArc)) {
+    const held = mountAsHeld(
+      input.targetState.armsFlipped,
+      input.targetState.weaponLocationById?.[selectedWeapon.id],
+      selectedWeapon,
+    );
+    if (!weaponMountCoversTargetArc(held, incomingArc)) {
       return {
         invalid: {
           incomingWeaponId,
@@ -206,7 +214,5 @@ export function buildSelectedAMSWeaponMounts(input: {
     };
   }
 
-  return {
-    mounts: Object.keys(snapshots).length > 0 ? snapshots : undefined,
-  };
+  return { mounts: snapshots };
 }

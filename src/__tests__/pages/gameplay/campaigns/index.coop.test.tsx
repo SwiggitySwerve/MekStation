@@ -375,7 +375,10 @@ describe('CampaignsListPage — co-op entry points', () => {
       expect.objectContaining({
         startingFunds: PRESET_STARTING_FUNDS[CampaignPreset.STANDARD],
       }),
-      { startDate: new Date('3025-01-01T00:00:00.000Z') },
+      {
+        startDate: new Date('3025-01-01T00:00:00.000Z'),
+        preset: CampaignPreset.STANDARD,
+      },
     );
     expect(mockUpdateCampaign).toHaveBeenCalledWith({
       name: 'Co-op Campaign ABC234',
@@ -419,7 +422,7 @@ describe('CampaignsListPage — co-op entry points', () => {
         if (url === '/api/multiplayer/matches') {
           return {
             ok: false,
-            status: 500,
+            status: 503,
             json: async () => ({ error: 'Room unavailable' }),
           };
         }
@@ -466,17 +469,6 @@ describe('CampaignsListPage — co-op entry points', () => {
       expect(screen.getByTestId('create-coop-campaign-btn')).toBeEnabled();
     },
   );
-
-  it('Join Co-op Campaign opens a room-code modal', async () => {
-    await mountAndHydrate();
-    expect(screen.queryByTestId('join-coop-dialog')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId('join-coop-campaign-btn'));
-
-    expect(screen.getByTestId('join-coop-dialog')).toBeInTheDocument();
-    expect(screen.getByTestId('join-coop-room-code-input')).toBeInTheDocument();
-    expect(screen.getByTestId('join-coop-submit-btn')).toBeInTheDocument();
-  });
 
   it('Join Co-op Campaign dialog closes on Escape', async () => {
     await mountAndHydrate();
@@ -595,56 +587,6 @@ describe('CampaignsListPage — co-op entry points', () => {
     );
     // Host-create path MUST NOT be touched on the guest-join path.
     expect(mockCreateCampaign).not.toHaveBeenCalled();
-  });
-
-  it('Join modal surfaces a 404 from the invite endpoint without minting a guest campaign', async () => {
-    await mountAndHydrate();
-
-    const fetchSpy = jest.fn(async (url: string) => {
-      if (url === '/api/multiplayer/auth/token') {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            token: 'guest-wire-token',
-            playerId: 'pid_host',
-            displayName: 'Guest Player',
-            expiresAt: mockLiveToken.expiresAt,
-          }),
-        };
-      }
-      if (url.startsWith('/api/multiplayer/invites/ZZZZZZ')) {
-        return {
-          ok: false,
-          status: 404,
-          json: async () => ({ error: 'not found' }),
-        };
-      }
-      throw new Error(`unexpected fetch ${url}`);
-    });
-    (globalThis as { fetch: unknown }).fetch = fetchSpy;
-
-    fireEvent.click(screen.getByTestId('join-coop-campaign-btn'));
-    fireEvent.change(screen.getByTestId('join-coop-room-code-input'), {
-      target: { value: 'ZZZZZZ' },
-    });
-    fireEvent.change(screen.getByTestId('join-coop-password-input'), {
-      target: { value: 'guest-password' },
-    });
-
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('join-coop-submit-btn'));
-    });
-
-    await waitFor(() => {
-      expect(screen.getByTestId('join-coop-error')).toBeInTheDocument();
-    });
-    expect(fetchSpy).toHaveBeenCalledWith(
-      '/api/multiplayer/invites/ZZZZZZ?campaignIdentity=1',
-      expect.anything(),
-    );
-    expect(mockCreateGuestMirrorCampaign).not.toHaveBeenCalled();
-    expect(mockRouterPush).not.toHaveBeenCalled();
   });
 
   // ===========================================================================

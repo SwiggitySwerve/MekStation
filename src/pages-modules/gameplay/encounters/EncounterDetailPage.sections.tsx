@@ -19,26 +19,15 @@ import {
   PageLayout,
 } from '@/components/ui';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
+import {
+  encounterHome,
+  type EncounterHome,
+} from '@/lib/encounters/encounterRouteIdentity';
+import { victoryConditionLabel } from '@/lib/encounters/victoryConditionLabel';
 import { settingLabel } from '@/pages-modules/gameplay/encounters/settingLabel';
-import { unjudgedVictoryNote, VictoryConditionType } from '@/types/encounter';
+import { victoryDecidedByNote } from '@/types/encounter';
+import { encounterForceName } from '@/utils/encounterForceName';
 import { plural } from '@/utils/formatting/plural';
-
-function getVictoryConditionLabel(type: VictoryConditionType): string {
-  switch (type) {
-    case VictoryConditionType.DestroyAll:
-      return 'Destroy All Enemies';
-    case VictoryConditionType.Cripple:
-      return 'Cripple Enemy Force';
-    case VictoryConditionType.Retreat:
-      return 'Force Enemy Retreat';
-    case VictoryConditionType.TurnLimit:
-      return 'Turn Limit';
-    case VictoryConditionType.Custom:
-      return 'Custom Objective';
-    default:
-      return type;
-  }
-}
 
 export function EncounterDetailLoadingState(): React.ReactElement {
   return (
@@ -83,13 +72,36 @@ export function EncounterDetailLoadingState(): React.ReactElement {
   );
 }
 
-export function EncounterDetailNotFoundState(): React.ReactElement {
+export function EncounterDetailNotFoundState({
+  home,
+}: {
+  readonly home: EncounterHome;
+}): React.ReactElement {
   return (
     <PageError
       title="Encounter Not Found"
       message="The requested encounter could not be found."
-      backLink="/gameplay/encounters"
-      backLabel="Back to Encounters"
+      {...home}
+    />
+  );
+}
+
+/** The list did not load, so nobody knows whether the encounter exists. */
+export function EncounterLoadError({
+  home = encounterHome(null),
+  message,
+  onRetry,
+}: {
+  readonly home?: EncounterHome;
+  readonly message: string;
+  readonly onRetry: () => void;
+}): React.ReactElement {
+  return (
+    <PageError
+      title="Could Not Load Encounter"
+      message={message}
+      {...home}
+      onRetry={onRetry}
     />
   );
 }
@@ -160,7 +172,7 @@ export function EncounterForcesCard({
               className="text-text-theme-primary font-medium"
               data-testid="player-force-name"
             >
-              {encounter.playerForce.forceName || 'Selected'}
+              {encounterForceName(encounter, 'player') || 'Selected'}
             </div>
             <div
               className="text-text-theme-muted mt-1 text-sm"
@@ -203,7 +215,7 @@ export function EncounterForcesCard({
               className="text-text-theme-primary font-medium"
               data-testid="opponent-force-name"
             >
-              {encounter.opponentForce.forceName || 'Selected'}
+              {encounterForceName(encounter, 'opponent') || 'Selected'}
             </div>
             <div
               className="text-text-theme-muted mt-1 text-sm"
@@ -286,7 +298,10 @@ export function EncounterBattleSettingsCard({
           className="text-text-theme-muted text-sm"
           data-testid="map-terrain"
         >
-          Terrain: {settingLabel(encounter.mapConfig.terrain)}
+          Terrain:{' '}
+          {encounter.mapConfig.board
+            ? `MegaMek board ${encounter.mapConfig.board.name}`
+            : settingLabel(encounter.mapConfig.terrain)}
         </div>
         <div
           className="text-text-theme-muted text-sm"
@@ -317,14 +332,15 @@ export function EncounterBattleSettingsCard({
                 data-testid={`victory-condition-${index}`}
               >
                 <span className="text-accent">•</span>
-                {getVictoryConditionLabel(victoryCondition.type)}
+                {victoryConditionLabel(victoryCondition)}
                 {victoryCondition.turnLimit &&
-                  ` (${victoryCondition.turnLimit} turns)`}
+                  ` (${plural(victoryCondition.turnLimit, 'turn')})`}
                 {victoryCondition.threshold &&
                   ` (${victoryCondition.threshold}%)`}
-                {unjudgedVictoryNote(victoryCondition.type) && (
+                {victoryDecidedByNote(victoryCondition.type) && (
                   <span className="text-text-theme-muted text-xs">
-                    {unjudgedVictoryNote(victoryCondition.type)}
+                    {victoryCondition.description}{' '}
+                    {victoryDecidedByNote(victoryCondition.type)}
                   </span>
                 )}
               </li>

@@ -3,19 +3,16 @@
  * until the player edits them. A weapon's quirks sit on its mount, so they
  * follow the weapon when it moves, and a save re-keys them from where the
  * mount then is, as MegaMekLab does (MegaMek Mek.java:5241-5247,
- * Entity.java:19096-19110). A vehicle or aircraft editor holds its file's
- * lists: unit quirks are edited, weapon quirks are only carried to the save.
+ * Entity.java:19096-19110). Vehicle and aircraft mounts carry theirs the same
+ * way; `carriedWeaponQuirks` owns how those are keyed.
  */
 import type { IUnitContract } from '@/types/contracts';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
-import type {
-  ICarriedQuirks,
-  IUnitQuirkActions,
-} from '@/types/unit/CarriedQuirks';
+import type { ICarriedQuirks } from '@/types/unit/CarriedQuirks';
 import type { UnitState } from '@/unit-editor/unitState';
 
 import { mapLocation } from '@/services/conversion/LocationMappings';
-import { MTF_LOCATION_CODES } from '@/services/conversion/MTFParser.mapping';
+import { MTF_LOCATION_CODES } from '@/services/conversion/MTFLocations';
 import {
   getTechHintFromToken,
   resolveEquipmentId,
@@ -23,7 +20,6 @@ import {
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
-import { modifiedPatch } from '@/unit-editor/unitStoreIdentityActions';
 import { mountedCriticalName } from '@/utils/construction/equipmentBVCatalogData';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { nativeQuirkId } from '@/utils/gameplay/quirkModifiers/catalog';
@@ -38,23 +34,34 @@ type QuirkState = Pick<
 >;
 type UnitQuirkList = Pick<UnitState, 'quirks' | 'bvContext'>;
 
+type INamedMount = Pick<IMountedEquipmentInstance, 'equipmentId' | 'name'> &
+  Partial<Pick<IMountedEquipmentInstance, 'category'>>;
+
+/**
+ * The catalog id of a weapon name as a unit file spells it. The name owns its
+ * side: a CL-prefixed or Clan-marked name is the Clan item, any other name the
+ * Inner Sphere item.
+ */
+function resolveQuirkWeaponId(name: string): string | undefined {
+  const clan = getTechHintFromToken(name) === 'clan';
+  return resolveEquipmentId(
+    name,
+    clan ? TechBase.CLAN : TechBase.INNER_SPHERE,
+    clan ? TechBaseMode.CLAN : TechBaseMode.INNER_SPHERE,
+    undefined,
+  ).resolvedId;
+}
+
 /**
  * Whether `name`, as a unit file spells a weapon, is this mount. The name owns
- * its side, independent of any unit or mount mode: a CL-prefixed or
- * Clan-marked name is the Clan item, any other name the Inner Sphere item.
- * MegaMek also requires a weapon or club (Entity.java:17284-17287); the
+ * its side, independent of any unit or mount mode. MegaMek also requires a
+ * weapon or club (Entity.java:17284-17287); the
  * catalog's categories cannot express that, so only ammunition is excluded.
  */
-function isWeapon(name: string, mount: IMountedEquipmentInstance): boolean {
-  const clan = getTechHintFromToken(name) === 'clan';
+function isWeapon(name: string, mount: INamedMount): boolean {
   return (
     mount.category !== EquipmentCategory.AMMUNITION &&
-    resolveEquipmentId(
-      name,
-      clan ? TechBase.CLAN : TechBase.INNER_SPHERE,
-      clan ? TechBaseMode.CLAN : TechBaseMode.INNER_SPHERE,
-      undefined,
-    ).resolvedId === mount.equipmentId
+    resolveQuirkWeaponId(name) === mount.equipmentId
   );
 }
 
@@ -161,13 +168,7 @@ export function mountedWeaponQuirks(
       .toLowerCase();
   const kept = Object.entries(weaponQuirks ?? {}).filter(([key]) => {
     const name = parseNativeWeaponQuirkKey(key)?.weapon ?? key;
-    const clan = getTechHintFromToken(name) === 'clan';
-    const id = resolveEquipmentId(
-      name,
-      clan ? TechBase.CLAN : TechBase.INNER_SPHERE,
-      clan ? TechBaseMode.CLAN : TechBaseMode.INNER_SPHERE,
-      undefined,
-    ).resolvedId;
+    const id = resolveQuirkWeaponId(name);
     return mounts.some(
       (mount) =>
         mount.equipmentId.split(':', 1)[0] === id ||
@@ -191,17 +192,22 @@ export function mountedSourceQuirks(
   });
 }
 
-/** The name a unit file gives a mount, checked against the reader above. */
-function weaponToken(mount: IMountedEquipmentInstance): string {
-  const compact = mount.name.replace(/\s+/g, '');
+/**
+ * The name a unit file gives a mount, checked against the reader above. A
+ * mount's qualifiers (`ISMediumLaser:OMNI`) are not part of it
+ * (BLKFile.java:836-849, MegaMek 48fcb2f64).
+ */
+export function weaponToken(mount: INamedMount): string {
+  const mountName = itemAt(mount.name.split(':', 1), 0);
+  const compact = mountName.replace(/\s+/g, '');
   const names = [
-    mountedCriticalName(mount.name, mount.equipmentId, true),
-    mount.name,
+    mountedCriticalName(mountName, mount.equipmentId, true),
+    mountName,
     `CL${compact}`,
-    `Clan ${mount.name}`,
+    `Clan ${mountName}`,
     `IS${compact}`,
   ];
-  return names.find((name) => isWeapon(name, mount)) ?? mount.name;
+  return names.find((name) => isWeapon(name, mount)) ?? mountName;
 }
 
 /** `LOCATION:SLOT:WEAPON`; undefined while the mount is not placed. */
@@ -255,24 +261,6 @@ export function removeUnitQuirk(
   const source = state.bvContext?.source as ISourceQuirks | undefined;
   // An emptied list must still overrule a file that has quirks.
   return { quirks: left.length > 0 || source?.quirks ? left : undefined };
-}
-
-/** The unit quirk edits of the vehicle and aircraft stores. */
-export function createUnitQuirkActions<TState extends UnitQuirkList>(
-  set: (partial: (state: TState) => Partial<TState>) => void,
-): IUnitQuirkActions {
-  return {
-    addQuirk: (catalogId) =>
-      set(
-        (state) =>
-          modifiedPatch(addUnitQuirk(state, catalogId)) as Partial<TState>,
-      ),
-    removeQuirk: (index) =>
-      set(
-        (state) =>
-          modifiedPatch(removeUnitQuirk(state, index)) as Partial<TState>,
-      ),
-  };
 }
 
 export function addWeaponQuirk(

@@ -18,11 +18,13 @@ import type {
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { Money } from '@/types/campaign/Money';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+
+import type { ICampaignWithBattleState } from '../planBattleOutcome';
 
 import {
   processSettlementRepairQueue,
   repairQueueBuilderProcessor,
-  type ICampaignWithBattleState,
 } from '../repairQueueBuilderProcessor';
 
 const DAY_1 = new Date('3025-01-02T00:00:00.000Z');
@@ -90,6 +92,16 @@ function baseCampaign(state: IUnitCombatState): ICampaignWithBattleState {
   };
 }
 
+/** Player deltas for roster units, with the manifest that names them. */
+function playerUnits(unitIds: readonly string[]) {
+  return {
+    unitDeltas: unitIds.map((unitId) => ({ unitId, side: GameSide.Player })),
+    unitManifest: Object.fromEntries(
+      unitIds.map((unitId) => [unitId, { rosterUnitId: unitId }]),
+    ),
+  };
+}
+
 /** Mirrors planSoloSettlement: only the newest outcome, nothing pending. */
 function settlementInput(
   campaign: ICampaignWithBattleState,
@@ -108,7 +120,7 @@ function settlementInput(
         }
       : {}),
     pendingBattleOutcomes: [],
-    recentlyAppliedOutcomes: [{ matchId, unitIds }],
+    recentlyAppliedOutcomes: [{ matchId, ...playerUnits(unitIds) }],
   } as unknown as ICampaign;
 }
 
@@ -157,19 +169,7 @@ describe('processSettlementRepairQueue', () => {
         component('LT', 3, 'LRM 15'),
       ],
     };
-    const campaign = {
-      ...baseCampaign(state),
-      salvagePool: {
-        availableParts: [
-          {
-            partId: 'standard-armor-pt',
-            quantity: 40,
-            inventoryId: 'inv-armor',
-          },
-          { partId: 'LRM 15', quantity: 1, inventoryId: 'inv-lrm' },
-        ],
-      },
-    };
+    const campaign = baseCampaign(state);
     const input = settlementInput(campaign, 'd1');
     const viaSettlement = processSettlementRepairQueue(input, DAY_1);
     const viaDay = repairQueueBuilderProcessor.process(input, DAY_1);
@@ -246,6 +246,28 @@ describe('processSettlementRepairQueue', () => {
     ).toBe(day.repairQueue);
   });
 
+  it('the day processor cancels the work on a wreck left to the enemy', () => {
+    const first = duel1();
+    const [unitId, state] = Object.entries(first.campaign.unitCombatStates)[0];
+    const lost = (mark: Partial<typeof state>) =>
+      repairQueueBuilderProcessor.process(
+        {
+          ...first.campaign,
+          repairQueue: first.queue,
+          unitCombatStates: {
+            [unitId]: { ...state, combatReady: false, ...mark },
+          },
+        } as ICampaign,
+        DAY_2,
+      ).campaign as ICampaignWithBattleState;
+    const statuses = (campaign: ICampaignWithBattleState) =>
+      new Set(campaign.repairQueue?.map(({ status }) => status));
+    expect(statuses(lost({ leftOnField: true }))).toEqual(
+      new Set(['cancelled']),
+    );
+    expect(statuses(lost({}))).toEqual(new Set(['queued']));
+  });
+
   it('the day processor leaves a lone ticket whose damage no longer shows', () => {
     const first = duel1();
     const repaired = {
@@ -316,17 +338,6 @@ describe('processSettlementRepairQueue', () => {
     ]);
     // Unchanged outstanding work from D1 stays exactly as it was.
     expect(second.queue.slice(0, partial.queue.length)).toEqual(partial.queue);
-  });
-
-  it('extends a partially committed armor location by the difference only', () => {
-    const first = duel1();
-    const second = settle(first.campaign, 'd2', {
-      ...afterDuel1(),
-      currentArmorPerLocation: { RL: 0, LT: 18, CT: 20 },
-    });
-    expect(summary(second.queue.filter((t) => t.matchId === 'd2'))).toEqual([
-      'd2|armor|CT||5|queued',
-    ]);
   });
 
   it.each(['in-progress', 'parts-needed', 'queued'] as const)(
@@ -472,26 +483,25 @@ describe('processSettlementRepairQueue', () => {
     ]);
   });
 
-  it('leaves salvage reservations on committed work and reserves only new work', () => {
-    const pool = {
-      availableParts: [
-        { partId: 'standard-armor-pt', quantity: 30, inventoryId: 'inv-armor' },
-      ],
-    };
-    const first = settle(
-      { ...baseCampaign(afterDuel1()), salvagePool: pool },
-      'd1',
-      undefined,
-      DAY_1,
+  it('keeps parts already matched on committed work and queues only new work', () => {
+    const queued = duel1();
+    // The first ticket already holds its parts, as a saved ticket can.
+    const held = queued.queue.map((ticket, index) =>
+      index === 0
+        ? {
+            ...ticket,
+            partsRequired: ticket.partsRequired.map((part) => ({
+              ...part,
+              matched: true,
+              matchedFromInventoryId: 'inv-armor',
+            })),
+          }
+        : ticket,
     );
-    expect(first.queue[0].partsRequired).toEqual([
-      {
-        partId: 'standard-armor-pt',
-        quantity: 26,
-        matched: true,
-        matchedFromInventoryId: 'inv-armor',
-      },
-    ]);
+    const first = {
+      queue: held,
+      campaign: { ...queued.campaign, repairQueue: held },
+    };
     const unchanged = settle(first.campaign, 'd2');
     expect(unchanged.queue).toBe(first.queue);
     const grown = settle(first.campaign, 'd2', {
@@ -505,12 +515,7 @@ describe('processSettlementRepairQueue', () => {
         location: 'LT',
         pointsToRestore: 4,
         partsRequired: [
-          {
-            partId: 'standard-armor-pt',
-            quantity: 4,
-            matched: true,
-            matchedFromInventoryId: 'inv-armor',
-          },
+          { partId: 'standard-armor-pt', quantity: 4, matched: false },
         ],
       }),
     ]);
@@ -538,8 +543,8 @@ describe('processSettlementRepairQueue', () => {
       ...baseCampaign(afterDuel1()),
       pendingBattleOutcomes: [],
       recentlyAppliedOutcomes: [
-        { matchId: 'd1', unitIds: [UNIT] },
-        { matchId: 'd2', unitIds: [UNIT] },
+        { matchId: 'd1', ...playerUnits([UNIT]) },
+        { matchId: 'd2', ...playerUnits([UNIT]) },
       ],
     } as unknown as ICampaign;
     const result = processSettlementRepairQueue(campaign, DAY_2);

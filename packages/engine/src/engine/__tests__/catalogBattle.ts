@@ -9,16 +9,20 @@ import type {
   IEnvironmentalConditions,
   IGameCreatedPayload,
   IGameEvent,
+  IGameSession,
   IGameUnit,
   IHexCoordinate,
   IHexGrid,
+  ITerrainFeature,
 } from '@/types/gameplay';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { SeededRandom } from '@/simulation/core';
 import { Facing, GamePhase, GameSide, MovementType } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { scaleMovementPoints } from '@/utils/gameplay/environmentalModifiers';
+import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { poorVisibilityMovementCost } from '@/utils/gameplay/movement/movementStepCost';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
@@ -39,15 +43,37 @@ export function readCatalogUnit(file: string): CatalogUnitFile {
   ) as CatalogUnitFile;
 }
 
-/** Every unit file of a family, without its index files. */
+/** The launcher's rounds are infernos. */
+export function withInfernos(file: string): CatalogUnitFile {
+  const unit = readCatalogUnit(file);
+  return {
+    ...unit,
+    criticalSlots: Object.fromEntries(
+      Object.entries(unit.criticalSlots ?? {}).map(([location, slots]) => [
+        location,
+        slots.map((slot) =>
+          slot === 'IS Ammo SRM-6' ? 'SRM Inferno Ammo' : slot,
+        ),
+      ]),
+    ),
+  };
+}
+
+const unitFiles = new Map<string, readonly string[]>();
+
+/** Every unit file of a family, without its index files; listed once. */
 export function catalogUnitFiles(family: string): readonly string[] {
-  return readdirSync(join(UNITS, family), {
+  const listed = unitFiles.get(family);
+  if (listed) return listed;
+  const files = readdirSync(join(UNITS, family), {
     recursive: true,
     encoding: 'utf8',
   })
     .filter((name) => name.endsWith('.json') && !/index|manifest/i.test(name))
     .map((name) => join(family, name.slice(0, -'.json'.length)))
     .sort();
+  unitFiles.set(family, files);
+  return files;
 }
 
 export function adapted(
@@ -90,21 +116,27 @@ export interface ICatalogBattle {
   readonly nextWeaponPhase: () => void;
 }
 
-const WATER = terrainStringFromFeatures([
-  { type: TerrainType.Water, level: 1 },
-]);
+const waterTerrain = (level: number) =>
+  terrainStringFromFeatures([{ type: TerrainType.Water, level }]);
 
 export interface ICatalogBattleSetting {
   /** A second unit of the attacker's side, which stays where it deploys. */
   readonly friend?: string;
-  /** A second enemy, which stays where it deploys. */
-  readonly foe?: string;
+  /** More enemies, which stay where they deploy: `foe`, `foe-2` and so on. */
+  readonly foe?: string | readonly string[];
   /** Hexes with heavy woods. */
   readonly woods?: readonly IHexCoordinate[];
+  readonly lightWoods?: readonly IHexCoordinate[];
   /** Hexes raised one level, or by `level`. */
   readonly hills?: readonly (IHexCoordinate & { readonly level?: number })[];
-  /** Hexes with water of depth 1. */
-  readonly water?: readonly IHexCoordinate[];
+  /** Hexes with water of depth 1, or of `depth`. */
+  readonly water?: readonly (IHexCoordinate & { readonly depth?: number })[];
+  /** Hexes with a one-story building of this construction factor. */
+  readonly buildings?: readonly (IHexCoordinate & { readonly cf: number })[];
+  /** Hexes with any other terrain. */
+  readonly terrain?: readonly (IHexCoordinate & {
+    readonly features: readonly ITerrainFeature[];
+  })[];
   /** Pilot abilities by unit id. */
   readonly abilities?: Readonly<Record<string, readonly string[]>>;
   /** What the attacker's pilot brings, such as abilities. */
@@ -116,17 +148,47 @@ export interface ICatalogBattleSetting {
   readonly turnLimit?: number;
   /** What decides the battle; elimination when left out. */
   readonly victoryConditions?: readonly string[];
+  /** Each side sees only what its units see. */
+  readonly fogOfWar?: boolean;
   /** Minefields on the map from the opening, by `q,r`. */
   readonly minefields?: IGameCreatedPayload['minefields'];
 }
 
 function gridWith(setting: ICatalogBattleSetting): IHexGrid {
-  const { woods = [], water = [], hills = [] } = setting;
+  const {
+    woods = [],
+    lightWoods = [],
+    water = [],
+    hills = [],
+    buildings = [],
+    terrain: others = [],
+  } = setting;
   const grid = createMinimalGrid(20);
   const hexes = new Map(grid.hexes);
   for (const [coord, terrain] of [
     ...woods.map((at) => [at, TerrainType.HeavyWoods] as const),
-    ...water.map((at) => [at, WATER] as const),
+    ...lightWoods.map((at) => [at, TerrainType.LightWoods] as const),
+    ...water.map(
+      ({ q, r, depth = 1 }) => [{ q, r }, waterTerrain(depth)] as const,
+    ),
+    ...others.map(
+      ({ q, r, features }) =>
+        [{ q, r }, terrainStringFromFeatures(features)] as const,
+    ),
+    ...buildings.map(
+      ({ q, r, cf }) =>
+        [
+          { q, r },
+          terrainStringFromFeatures([
+            {
+              type: TerrainType.Building,
+              level: 1,
+              buildingId: `building-${q},${r}`,
+              constructionFactor: cf,
+            },
+          ]),
+        ] as const,
+    ),
   ]) {
     const key = `${coord.q},${coord.r}`;
     const hex = hexes.get(key);
@@ -141,6 +203,61 @@ function gridWith(setting: ICatalogBattleSetting): IHexGrid {
   return { ...grid, hexes };
 }
 
+/** The altitude at which aircraft pass in these battles. */
+const PASSING_ALTITUDE = 4;
+
+/**
+ * Show the aircraft `distance` hexes from their enemy after a flight over it,
+ * at altitude 4 or what a lost control roll left of it.
+ */
+function pose(
+  session: InteractiveSession,
+  flying: readonly IAdaptedUnit[],
+  distance: number,
+): void {
+  const held = session as unknown as { session: IGameSession };
+  const { currentState, events } = held.session;
+  const units = { ...currentState.units };
+  for (const { id } of flying) {
+    const unit = units[id];
+    const enemy = units[id === 'attacker' ? 'target' : 'attacker'];
+    if (unit.destroyed || unit.combatState?.kind !== 'aero') continue;
+    const { state } = unit.combatState;
+    const facing = id === 'attacker' ? Facing.North : Facing.South;
+    const position = {
+      q: enemy.position.q,
+      r: enemy.position.r + (id === 'attacker' ? distance : -distance),
+    };
+    units[id] = {
+      ...unit,
+      position,
+      facing,
+      combatState: {
+        kind: 'aero',
+        state: {
+          ...state,
+          altitude: Math.min(PASSING_ALTITUDE, state.altitude),
+          currentVelocity: 1,
+          nextVelocity: 1,
+          offMap: false,
+          flight: {
+            // Seen from the enemy it passes nearest at `position`.
+            path: [position, enemy.position],
+            facings: [facing, facing],
+            straightHexes: 0,
+            thrust: 0,
+            thrustInOneHex: 0,
+            descent: 0,
+          },
+        },
+      },
+    };
+  }
+  const posed = { ...currentState, units };
+  stampFoldRevision(posed, events);
+  held.session = { ...held.session, currentState: posed };
+}
+
 /** A battle in its first weapon phase, the target `distance` hexes ahead. */
 export function catalogBattle(
   attackerSource: string | CatalogUnitFile,
@@ -153,7 +270,11 @@ export function catalogBattle(
   const attacker = adapted(attackerSource, GameSide.Player, 'attacker');
   const target = adapted(targetSource, GameSide.Opponent, 'target');
   const friends = friend ? [adapted(friend, GameSide.Player, 'friend')] : [];
-  const foes = foe ? [adapted(foe, GameSide.Opponent, 'foe')] : [];
+  const foes = [foe ?? []]
+    .flat()
+    .map((file, index) =>
+      adapted(file, GameSide.Opponent, index ? `foe-${index + 1}` : 'foe'),
+    );
   const queue: number[] = [];
   let drawn = 0;
   const d6 = (): number => {
@@ -183,7 +304,10 @@ export function catalogBattle(
     7,
     setting.conditions,
     undefined,
-    { minefields: setting.minefields },
+    {
+      minefields: setting.minefields,
+      hidden: { fogOfWar: setting.fogOfWar },
+    },
   );
   const reach = (phase: GamePhase): void => {
     let phases = 0;
@@ -193,8 +317,13 @@ export function catalogBattle(
       session.advancePhase();
     } while (session.getSession().currentState.phase !== phase);
   };
-  const nextWeaponPhase = (): void => reach(GamePhase.WeaponAttack);
   const at = (id: string) => session.getSession().currentState.units[id];
+  const flying = [attacker, target].filter(({ id }) => isInFlight(at(id)));
+  // Where aircraft pass is set by hand: this battle is about their fire.
+  const nextWeaponPhase = (): void => {
+    reach(GamePhase.WeaponAttack);
+    if (flying.length > 0) pose(session, flying, distance);
+  };
   const gap = (): number =>
     at(attacker.id).position.r - at(target.id).position.r - distance;
   const facesHome = (): boolean =>
@@ -232,7 +361,11 @@ export function catalogBattle(
       steps + turning === 0 ? MovementType.Stationary : MovementType.Walk,
     );
   };
-  for (let turn = 1; gap() !== 0 || !facesHome(); turn++) {
+  for (
+    let turn = 1;
+    flying.length === 0 && (gap() !== 0 || !facesHome());
+    turn++
+  ) {
     if (turn > 10) throw new Error(`Never came ${distance} hexes apart`);
     reach(GamePhase.Movement);
     walk(attacker, Facing.North);

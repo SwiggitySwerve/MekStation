@@ -12,23 +12,26 @@ import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
 import { BattleLosses } from '@/components/gameplay/post-battle/BattleLosses';
+import { battleEndKind } from '@/components/gameplay/post-battle/battleResultBanner';
 import { useNamedReport } from '@/components/gameplay/post-battle/useNamedReport';
 import { Button, Notice } from '@/components/ui';
+import { KindSign } from '@/components/ui/LogKind';
 import { soloReplaySource } from '@/hooks/replay/soloReplayOpening';
 import { GameStatus } from '@/types/gameplay';
-import { battleResultForSide } from '@/types/gameplay/BattleResult';
+import {
+  BATTLE_RESULT_LABEL,
+  battleResultForSide,
+} from '@/types/gameplay/BattleResult';
 import { battleEndLabel } from '@/utils/gameplay/postBattleReport';
 import { scrollArrivalToTop } from '@/utils/scrollParent';
 
-import { unitNames } from '../soloUnitDisplay';
+import { panelClass, unitNames } from '../soloUnitDisplay';
 import { VolleyReview } from '../turnSequence/TurnReadout';
 import { SoloBattleReplay } from './SoloBattleReplay';
 import {
-  panelClass,
   SettlementReceiptPanel,
   UnitReportTable,
 } from './SoloBattleReview.sections';
-import { OUTCOME_LABEL, outcomeFor, winnerLabel } from './soloReviewModel';
 import { readSoloReviewRules } from './soloReviewRules';
 
 export interface ISoloBattleReviewProps {
@@ -52,7 +55,7 @@ const OUTCOME_TONE = {
   draw: 'text-text-theme-secondary',
 } as const;
 
-const BATTLE_RULES_TITLE = 'Rules used in this battle';
+const BATTLE_RULES_TITLE = 'Rules Used in This Battle';
 
 /**
  * The battle can end while the page is scrolled down to the orders, so the
@@ -112,7 +115,8 @@ export function SoloBattleReview({
   openingState,
 }: ISoloBattleReviewProps): ReactElement {
   const named = useNamedReport(report);
-  const outcome = outcomeFor(report.winner);
+  const outcome = battleResultForSide(report.winner);
+  const endReason = battleEndLabel(report, outcome);
   const complete = session.currentState.status === GameStatus.Completed;
   const receiptMatches = !receipt || receipt.matchId === report.matchId;
   const canApply = complete && !receipt;
@@ -130,40 +134,27 @@ export function SoloBattleReview({
           tabIndex={-1}
           className="text-text-theme-primary focus-visible:ring-text-theme-primary rounded text-xl font-bold focus-visible:ring-2 focus-visible:outline-none"
         >
-          {complete ? 'Battle complete' : 'Battle not finished'}
+          {complete ? 'Battle Complete' : 'Battle Not Finished'}
         </h1>
-        <p
+        <h2
           className={`mt-1 text-3xl font-black ${OUTCOME_TONE[outcome]}`}
           data-testid="solo-review-outcome"
           data-outcome={outcome}
         >
-          {OUTCOME_LABEL[outcome]}
+          {BATTLE_RESULT_LABEL[outcome]}
+        </h2>
+        <p className="text-text-theme-secondary mt-2 text-base">
+          <KindSign
+            kind={battleEndKind(endReason, report.reason, outcome)}
+            word=""
+          />
+          <span className="ml-1.5">{endReason}</span> &middot;{' '}
+          <KindSign
+            kind="turns"
+            word={complete ? 'Ended on Turn' : 'Current Turn'}
+          />{' '}
+          <span data-testid="solo-review-turns">{report.turnCount}</span>
         </p>
-        <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-3">
-          <div>
-            <dt className="text-text-theme-secondary text-xs">Winner</dt>
-            <dd className="text-text-theme-primary text-sm font-medium">
-              {winnerLabel(report.winner)}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-text-theme-secondary text-xs">Reason</dt>
-            <dd className="text-text-theme-primary text-sm font-medium">
-              {battleEndLabel(report, battleResultForSide(report.winner))}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-text-theme-secondary text-xs">
-              {complete ? 'Ended on turn' : 'Current turn'}
-            </dt>
-            <dd
-              className="text-text-theme-primary text-sm font-medium"
-              data-testid="solo-review-turns"
-            >
-              {report.turnCount}
-            </dd>
-          </div>
-        </dl>
         {!complete && (
           <Notice className="mt-3">
             This battle has not finished, so its result cannot be applied.
@@ -188,7 +179,7 @@ export function SoloBattleReview({
 
       <div
         role="group"
-        aria-label="Battle result actions"
+        aria-label="Battle Result Actions"
         className="flex flex-wrap items-center gap-3"
       >
         {canApply && (

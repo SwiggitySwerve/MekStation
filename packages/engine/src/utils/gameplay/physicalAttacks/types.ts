@@ -2,6 +2,7 @@ import type { FiringArc, IINarcPodState } from '@/types/gameplay';
 import type { CombatLocation } from '@/types/gameplay';
 import type {
   IHitLocationEdgeSpend,
+  ImprovisedClubType,
   PHYSICAL_ATTACK_LIMBS,
 } from '@/types/gameplay/GameSessionAttackEvents';
 import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
@@ -26,6 +27,12 @@ export const CORE_PHYSICAL_ATTACK_TYPES = [
   // A squad attaching to the 'Mech in its hex, and letting go of it.
   'swarm',
   'stop-swarm',
+  // A ProtoMech's only melee attack, on a unit in its hex.
+  'frenzy',
+  // Picking a tree, girder or limb up out of the 'Mech's own hex, and
+  // swinging it.
+  'find-club',
+  'club',
 ] as const;
 
 export const SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES = [
@@ -80,6 +87,11 @@ const PHYSICAL_WEAPON_LABELS: Readonly<
   vibroblade: 'Vibroblade',
 };
 
+/** What each improvised club is called in logs. */
+export const IMPROVISED_CLUB_NAMES: Readonly<
+  Record<ImprovisedClubType, string>
+> = { tree: 'tree trunk', girder: 'girder', limb: 'lost limb' };
+
 /** A hand weapon's name, or the attack type itself for most other attacks. */
 export function physicalAttackTypeLabel(attackType: string): string {
   if (attackType === 'leg-attack') return 'Leg Attack';
@@ -87,6 +99,9 @@ export function physicalAttackTypeLabel(attackType: string): string {
   if (attackType === 'pheromone-gas') return 'Pheromone Gas';
   if (attackType === 'swarm') return 'Swarm Attack';
   if (attackType === 'stop-swarm') return 'Stop Swarming';
+  if (attackType === 'frenzy') return 'Frenzy';
+  if (attackType === 'find-club') return 'Pick Up Club';
+  if (attackType === 'club') return 'Club';
   return (
     (PHYSICAL_WEAPON_LABELS as Readonly<Partial<Record<string, string>>>)[
       attackType
@@ -96,12 +111,16 @@ export function physicalAttackTypeLabel(attackType: string): string {
 
 const ZWEIHANDER_PHYSICAL_ATTACK_TYPE_SET = new Set<string>([
   'punch',
+  'club',
   ...SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
 ]);
 
 export function isZweihanderPhysicalAttackType(
   value: PhysicalAttackType | null | undefined,
-): value is 'punch' | (typeof SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES)[number] {
+): value is
+  | 'punch'
+  | 'club'
+  | (typeof SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES)[number] {
   return (
     value !== null &&
     value !== undefined &&
@@ -137,7 +156,7 @@ export function physicalTargetObjectTypeForUnitType(
 }
 
 /**
- * Per `implement-physical-attack-phase` task 2.1: canonical declaration
+ * Canonical declaration
  * shape emitted by players (human UI + bot). `limb` is required for
  * `punch` and `kick` (which arm / leg) and may be supplied for club
  * attacks. Other attack types ignore `limb`.
@@ -151,11 +170,13 @@ export interface IPhysicalAttackDeclaration {
 }
 
 /**
- * Per `implement-physical-attack-phase` task 2.3: `limb` is required
+ * `limb` is required
  * for `punch` and `kick`. We model it as arm-only / leg-only /
  * either to keep the restriction validator narrow.
  */
 export type PhysicalAttackLimb = (typeof PHYSICAL_ATTACK_LIMBS)[number];
+
+export type { PhysicalOrderLimb } from '@/types/gameplay/GameSessionAttackEvents';
 
 export type PhysicalAttackINarcPodSelection = Pick<
   IINarcPodState,
@@ -164,7 +185,7 @@ export type PhysicalAttackINarcPodSelection = Pick<
   Partial<Pick<IINarcPodState, 'location'>>;
 
 /**
- * Per `implement-physical-attack-phase` task 3.8: enumerated rejection
+ * Enumerated rejection
  * reasons returned by the restriction validator. Upstream consumers
  * (UI, replay) can switch on these without parsing free-form strings.
  */
@@ -198,6 +219,8 @@ export type PhysicalAttackInvalidReason =
   | 'LimbMissing'
   | 'NoArmsQuirk'
   | 'LowArmsQuirk'
+  | 'AttackerCarriesClub'
+  | 'NoClubInHex'
   | 'AttackerProne'
   | 'AttackerHullDown'
   | 'AttackerCannotUsePhysical'
@@ -211,7 +234,6 @@ export type PhysicalAttackInvalidReason =
   | 'TargetRetreated'
   | 'TargetEjected'
   | 'DifferentBoard'
-  | 'TargetPassenger'
   | 'TargetSwarming'
   | 'TargetMakingDFA'
   | 'TargetMakingDisplacementAttack'
@@ -261,12 +283,16 @@ export type PhysicalAttackInvalidReason =
   | 'RequiredSpaMissing'
   | 'DestinationBlocked'
   | 'AttackerNotSquad'
+  | 'AttackerNotProto'
+  | 'AttackerConverted'
   | 'SquadFiredThisTurn'
   | 'SquadFlying'
   | 'SquadBurdened'
   | 'SquadCannotClimb'
   | 'SquadJumpedOnBooster'
   | 'SquadSwarming'
+  | 'LayingCharges'
+  | 'LaidMines'
   | 'SquadNotSwarming'
   | 'TargetNotInWater'
   | 'AttackerHasNoEffuser'
@@ -308,7 +334,7 @@ export interface IPhysicalToHitResult {
   readonly allowed: boolean;
   readonly restrictionReason?: string;
   /**
-   * Per `implement-physical-attack-phase` task 3.8: typed rejection
+   * Typed rejection
    * reason matching the `IPhysicalAttackRestriction.reasonCode`.
    */
   readonly restrictionReasonCode?: PhysicalAttackInvalidReason;
@@ -332,6 +358,8 @@ export interface IPhysicalDamageResult {
   readonly targetDisplaced: boolean;
   /** What reaches a location with working spikes; only previews carry it. */
   readonly damageOnSpikes?: number;
+  /** Set when `damageOnSpikes` is what is left of each cluster of this size. */
+  readonly spikesPerCluster?: number;
 }
 
 export interface IPhysicalAttackResult {
@@ -346,6 +374,8 @@ export interface IPhysicalAttackResult {
   readonly targetPSR: boolean;
   readonly attackerPSR: boolean;
   readonly attackerPSRModifier: number;
+  /** A missed two-handed mace swing owes this second roll, at no modifier. */
+  readonly attackerGripPSR?: true;
   readonly hitLocation?: CombatLocation;
   /** The Edge reroll that chose `hitLocation`. */
   readonly hitLocationEdge?: IHitLocationEdgeSpend;
@@ -359,7 +389,7 @@ export interface IPhysicalAttackRestriction {
   allowed: boolean;
   reason?: string;
   /**
-   * Per `implement-physical-attack-phase` task 3.8: typed rejection
+   * Typed rejection
    * reason. Optional for backward-compat — existing callers read the
    * free-form `reason`; new code should branch on `reasonCode`.
    */

@@ -79,7 +79,23 @@
       "battleValue": 1,
       "isExplosive": true,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "machine-gun-ammo-half",
@@ -96,7 +112,23 @@
       "battleValue": 0.5,
       "isExplosive": true,
       "introductionYear": 1950,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "light-machine-gun-ammo-full",
@@ -113,7 +145,23 @@
       "battleValue": 1,
       "isExplosive": true,
       "introductionYear": 3068,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "light-machine-gun-ammo-half",
@@ -130,7 +178,23 @@
       "battleValue": 0.5,
       "isExplosive": true,
       "introductionYear": 3068,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "heavy-machine-gun-ammo-full",
@@ -147,7 +211,23 @@
       "battleValue": 1,
       "isExplosive": true,
       "introductionYear": 3068,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "heavy-machine-gun-ammo-half",
@@ -164,7 +244,23 @@
       "battleValue": 0.5,
       "isExplosive": true,
       "introductionYear": 3068,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "clan-heavy-machine-gun-ammo-proto",
@@ -181,7 +277,8 @@
       "battleValue": 1,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-machine-gun-ammo-proto",
@@ -189,16 +286,27 @@
       "category": "Machine Gun",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clan-machine-gun",
+        "mga",
+        "machine-gun",
+        "ismga-registry"
+      ],
       "shotsPerTon": 200,
+      "kgPerShot": 5,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 1,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Machine Gun Ammo - Proto",
+        "Java ammoType:rackSize MG:2",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": ["ProtoMech"]
     },
     {
       "id": "clan-light-machine-gun-ammo-proto",
@@ -206,16 +314,100 @@
       "category": "Machine Gun",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "lmga",
+        "clan-light-machine-gun",
+        "islmga-registry",
+        "light-machine-gun"
+      ],
       "shotsPerTon": 200,
+      "kgPerShot": 5,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 1,
       "isExplosive": true,
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Light Machine Gun Ammo - Proto",
+        "Java ammoType:rackSize MG_LIGHT:1",
+        "Java munitions: M_STANDARD"
+      ]
+    },
+    {
+      "id": "clan-light-machine-gun-ammo-full",
+      "name": "Light Machine Gun Ammo (Clan) [Full]",
+      "category": "Machine Gun",
+      "variant": "Standard",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-light-machine-gun"],
+      "shotsPerTon": 200,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 500,
+      "battleValue": 1,
+      "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Light Machine Gun Ammo - Full",
+        "Java ammoType:rackSize MG_LIGHT:1",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
+    },
+    {
+      "id": "clan-light-machine-gun-ammo-half",
+      "name": "Light Machine Gun Ammo (Clan) [Half]",
+      "category": "Machine Gun",
+      "variant": "Standard",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-light-machine-gun"],
+      "shotsPerTon": 100,
+      "weight": 0.5,
+      "criticalSlots": 1,
+      "costPerTon": 250,
+      "battleValue": 0.5,
+      "isExplosive": true,
+      "introductionYear": 3060,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Light Machine Gun Ammo - Half",
+        "Java ammoType:rackSize MG_LIGHT:1",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     }
   ],
   "$schema": "../_schema/ammunition-schema.json"

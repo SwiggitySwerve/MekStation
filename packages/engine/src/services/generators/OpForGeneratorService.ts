@@ -3,14 +3,12 @@
  * Generates enemy forces based on player BV, difficulty, and faction.
  */
 
-import { logger } from '@/utils/logger';
-
 import {
-  Faction,
-  getRAT,
+  enemyTableYear,
   type IRATEntry,
   selectUnitsFromRAT,
 } from '../../constants/scenario/rats';
+import { factionForceEntries } from '../../constants/scenario/rats/factionForces';
 import {
   type IGeneratedPilot,
   type IGeneratedUnit,
@@ -22,9 +20,7 @@ import {
 } from '../../types/scenario';
 import { Era } from '../../types/temporal/Era';
 
-// =============================================================================
 // Skill Level Mappings
-// =============================================================================
 
 /**
  * Base skills for each skill level.
@@ -53,9 +49,7 @@ const DEFAULT_SKILL_VARIANCE: ISkillVariance = {
   greenChance: 0.1,
 };
 
-// =============================================================================
 // Pilot Name Generator
-// =============================================================================
 
 /**
  * Sample first names for pilot generation.
@@ -143,34 +137,7 @@ function generatePilotName(randomFn: () => number = Math.random): string {
   return `${firstName} ${lastName}`;
 }
 
-// =============================================================================
-// Helper Functions
-// =============================================================================
-
-/**
- * Filter RAT entries by year availability.
- * Handles optional introductionYear and extinctionYear fields.
- */
-function filterRATEntriesByYear(
-  entries: readonly IRATEntry[],
-  year: number,
-): IRATEntry[] {
-  return entries.filter((entry) => {
-    if (entry.introductionYear !== undefined && year < entry.introductionYear) {
-      return false;
-    }
-
-    if (entry.extinctionYear !== undefined && year > entry.extinctionYear) {
-      return false;
-    }
-
-    return true;
-  });
-}
-
-// =============================================================================
 // OpFor Generator Class
-// =============================================================================
 
 /**
  * OpFor Generator Service
@@ -178,7 +145,8 @@ function filterRATEntriesByYear(
  */
 export class OpForGeneratorService {
   /**
-   * Generate an OpFor based on configuration.
+   * Generate an OpFor based on configuration, from what the faction fields in
+   * the era. `loadEnemyForces` comes first.
    * @param config - OpFor generation configuration
    * @param randomFn - Optional random function for seeded PRNG (defaults to Math.random)
    */
@@ -189,11 +157,18 @@ export class OpForGeneratorService {
     // Calculate target BV
     const targetBV = Math.round(config.playerBV * config.difficultyMultiplier);
 
-    // Get appropriate RAT
-    const rat = getRAT(config.faction, config.era as Era);
+    const entries = factionForceEntries(
+      config.faction,
+      enemyTableYear(config.faction, config.era as Era),
+    );
 
-    // Select units from RAT
-    const selectedEntries = this.selectUnits(rat, targetBV, config, randomFn);
+    // Select units from the faction's table
+    const selectedEntries = this.selectUnits(
+      entries,
+      targetBV,
+      config,
+      randomFn,
+    );
 
     // Convert to generated units with pilots
     const units = this.createGeneratedUnits(selectedEntries, config, randomFn);
@@ -218,33 +193,14 @@ export class OpForGeneratorService {
   }
 
   /**
-   * Select units from RAT based on configuration.
+   * Select units from the faction's table based on configuration.
    */
   private selectUnits(
-    rat: ReturnType<typeof getRAT>,
+    entries: readonly IRATEntry[],
     targetBV: number,
     config: IOpForGeneratorConfig,
     randomFn: () => number,
   ): readonly IRATEntry[] {
-    let availableEntries = rat.entries;
-
-    if (config.year !== undefined) {
-      availableEntries = filterRATEntriesByYear(rat.entries, config.year);
-
-      if (availableEntries.length === 0) {
-        logger.warn(
-          `No units available for year ${config.year} in faction ${config.faction}. Using all available units.`,
-        );
-        availableEntries = rat.entries;
-      }
-    }
-
-    const filteredRAT = {
-      ...rat,
-      entries: availableEntries,
-      totalWeight: availableEntries.reduce((sum, e) => sum + e.weight, 0),
-    };
-
     const unitTypesToSelect = this.getUnitTypesToSelect(config);
 
     const allSelected: IRATEntry[] = [];
@@ -253,7 +209,7 @@ export class OpForGeneratorService {
       const typeBV = Math.round(targetBV * (percentage / 100));
       if (typeBV < 100) continue;
 
-      const typeUnits = selectUnitsFromRAT(filteredRAT, typeBV, {
+      const typeUnits = selectUnitsFromRAT({ entries }, typeBV, {
         unitTypeFilter: unitType,
         minUnits: 1,
         maxUnits: Math.ceil(config.maxLanceSize * (percentage / 100)),
@@ -265,16 +221,16 @@ export class OpForGeneratorService {
     }
 
     if (allSelected.length > 0) return allSelected;
-    const anyType = selectUnitsFromRAT(filteredRAT, targetBV, {
+    const anyType = selectUnitsFromRAT({ entries }, targetBV, {
       minUnits: config.minLanceSize,
       maxUnits: config.maxLanceSize,
       bvTolerance: OPFOR_BV_TOLERANCE,
       randomFn,
     });
-    if (anyType.length > 0 || availableEntries.length === 0) return anyType;
+    if (anyType.length > 0 || entries.length === 0) return anyType;
     // A lone platoon costs less than anything on the list and meets the
     // cheapest unit there is; any other empty answer is the caller's to report.
-    const cheapest = availableEntries.reduce((a, b) => (b.bv < a.bv ? b : a));
+    const cheapest = entries.reduce((a, b) => (b.bv < a.bv ? b : a));
     return config.playerBV < cheapest.bv ? [cheapest] : anyType;
   }
 
@@ -392,39 +348,7 @@ export class OpForGeneratorService {
   }
 }
 
-// =============================================================================
-// Default Configuration
-// =============================================================================
-
-/**
- * Default OpFor generator configuration.
- */
-export function getDefaultOpForConfig(
-  playerBV: number,
-  faction?: string,
-  era?: string,
-): IOpForGeneratorConfig {
-  return {
-    playerBV,
-    difficultyMultiplier: 1.0,
-    faction: faction || Faction.PIRATES,
-    era: era || Era.CLAN_INVASION,
-    unitTypeMix: {
-      [UnitTypeCategory.BattleMech]: 100,
-    },
-    skillLevel: OpForSkillLevel.Regular,
-    skillVariance: DEFAULT_SKILL_VARIANCE,
-    minLanceSize: 4,
-    maxLanceSize: 12,
-    bvFloor: 0.85,
-    bvCeiling: 1.15,
-    allowCombinedArms: false,
-  };
-}
-
-// =============================================================================
 // Singleton Instance
-// =============================================================================
 
 /**
  * Singleton OpFor generator service.

@@ -24,6 +24,8 @@ import { StoreApi } from 'zustand';
 import { logger } from '@/utils/logger';
 import { isValidUUID, generateUUID } from '@/utils/uuid';
 
+import { withCurrentEquipmentIds } from './currentEquipmentIds';
+
 // =============================================================================
 // SSR-Safe Storage Helpers
 // =============================================================================
@@ -221,9 +223,6 @@ export function createStoreRegistry<
           const state = parsed.state;
 
           if (state) {
-            // Validate the ID from localStorage as well
-            ensureValidId(state.id, 'localStorage state');
-
             // Create store with saved state merged with defaults
             const defaultState = createDefaultState(fallbackOptions, validId);
 
@@ -235,7 +234,7 @@ export function createStoreRegistry<
                   id: validId,
                 } as TState);
 
-            const store = createStore(finalState);
+            const store = createStore(withCurrentEquipmentIds(finalState));
             stores.set(validId, store);
             return store;
           }

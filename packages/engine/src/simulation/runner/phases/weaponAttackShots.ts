@@ -15,7 +15,9 @@ import {
   type IHexGrid,
   type RangeBracket,
 } from '@/types/gameplay';
+import { airAttackValue } from '@/utils/gameplay/aerospace/airDamage';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import {
   ammoFeedFault,
   explodeOnTwo,
@@ -25,7 +27,10 @@ import { roundsPerShot } from '@/utils/gameplay/clusterWeapons';
 import { autocannonDamageGroups } from '@/utils/gameplay/clusterWeapons/autocannonFire';
 import { plasmaDamageGroups } from '@/utils/gameplay/damage/plasmaCannon';
 import { damageAtRange } from '@/utils/gameplay/damage/rangeDamage';
-import { shotMode } from '@/utils/gameplay/damage/targetHeat';
+import {
+  infernoMissileGroups,
+  shotMode,
+} from '@/utils/gameplay/damage/targetHeat';
 import { firstNemesisHit } from '@/utils/gameplay/designatorMarkers';
 import { createIndirectFireSpotterLostEvent } from '@/utils/gameplay/gameEvents';
 import {
@@ -40,6 +45,11 @@ import {
   rollSkillDice,
 } from '@/utils/gameplay/naturalAptitude';
 import { smallUnitDamageGroups } from '@/utils/gameplay/smallUnitFire';
+import {
+  appendTaserShocks,
+  type ITaserHit,
+  rollTaserHit,
+} from '@/utils/gameplay/taserHits';
 import { isHyperVelocityAutocannon } from '@/utils/gameplay/weaponExplosion';
 import { incomingArcOnMount } from '@/utils/gameplay/weaponMountFiringArc';
 import { entryAt } from '@/utils/indexed';
@@ -63,6 +73,7 @@ import {
   type getSelectedFiringMode,
   hasAmmoForValidShot,
   markWeaponFiredForHeat,
+  resolveAirHit,
   resolveSpecialProjectileHit,
   selectedShotCount,
   shotsFiredThisAttack,
@@ -100,6 +111,8 @@ export interface IDeclaredWeaponShot {
   readonly rangeBracket: RangeBracket;
   readonly firingArc: FiringArc;
   readonly targetPartialCover: boolean;
+  /** An underwater shot at a 'Mech standing in the water. */
+  readonly onlyLegs: boolean;
   readonly aimedLocation?: AimedLocation;
   readonly calledShotDirection?: CalledShot;
   readonly damageableCoverProvider: ReturnType<
@@ -353,6 +366,7 @@ function resolveShotOnBoard(
           weaponName: baseWeapon.name,
           mode: selectedMode?.id as WeaponFireMode | undefined,
           attackRoll,
+          jam,
         },
         d6Roller,
       ),
@@ -372,7 +386,12 @@ function resolveShotOnBoard(
   const shotWeapon = {
     ...oneShot,
     damage: ppcHitDamage(
-      damageAtRange(baseWeapon.name, oneShot.damage, distance),
+      damageAtRange(
+        baseWeapon.name,
+        oneShot.damage,
+        distance,
+        baseWeapon.inFlight,
+      ),
       baseWeapon.name,
       holdsCharge(currentState.units[unitId]?.ppcCapacitors?.[weaponId]),
       targetBefore,
@@ -382,13 +401,13 @@ function resolveShotOnBoard(
   currentState = spendPpcCharge(currentState, unitId, weaponId);
 
   // A fault in the feed takes the shot, whatever the roll had to beat.
-  const fed = findAvailableAmmoBin(
-    attackerBefore.ammoState ?? {},
+  const bin = findAvailableAmmoBin(
+    usableAmmo(attackerBefore) ?? {},
     ammoWeaponType,
     baseWeapon.id,
   );
   let feedFailed = false;
-  if (fed) {
+  if (bin) {
     const logged = events.length;
     currentState = fault(currentState, (log) =>
       ammoFeedFault(
@@ -398,9 +417,9 @@ function resolveShotOnBoard(
           weaponId,
           weaponName: baseWeapon.name,
           attackRoll,
-          binId: fed.binId,
+          binId: bin.binId,
           roundsLeft:
-            fed.remainingRounds -
+            bin.remainingRounds -
             roundsPerShot(weaponId, baseWeapon.name) * shotsFired,
         },
         d6Roller,
@@ -457,11 +476,6 @@ function resolveShotOnBoard(
     targetManifest !== targetBefore.criticalSlotManifest
       ? { ...targetBefore, criticalSlotManifest: targetManifest }
       : targetBefore;
-  const bin = findAvailableAmmoBin(
-    attackerBefore.ammoState ?? {},
-    ammoWeaponType,
-    baseWeapon.id,
-  );
   const mode = shotMode(baseWeapon, declaredWeaponModes?.[weaponId], bin);
   const clusterContext = {
     ...missileShotContext(
@@ -500,18 +514,42 @@ function resolveShotOnBoard(
     optionalRules,
   };
   const targetIsPlatoon = targetBefore.combatState?.kind === 'platoon';
-  const smallUnitGroups = smallUnitDamageGroups({
-    attacker: attackerBefore,
-    target: targetBefore,
-    facts: attackerBefore.smallUnitWeaponsById?.[weaponId],
-    weapon: shotWeapon,
-    shotsFired,
-    clusterRound: selectedMode?.id === 'cluster',
+  const inAir = airAttackValue(
+    {
+      weaponId,
+      weaponName: baseWeapon.name,
+      mode,
+      attackValues: baseWeapon.inFlight ? baseWeapon.attackValues : undefined,
+      shotsFired,
+      clusterRound: selectedMode?.id === 'Cluster',
+      bin,
+    },
+    targetBefore,
     distance,
-    d6Roller,
-  });
-  const resolvedShot: ReturnType<typeof resolveSpecialProjectileHit> =
-    smallUnitGroups
+  );
+  const smallUnitGroups = inAir
+    ? undefined
+    : smallUnitDamageGroups({
+        attacker: attackerBefore,
+        target: targetBefore,
+        facts: attackerBefore.smallUnitWeaponsById?.[weaponId],
+        weapon: shotWeapon,
+        round: bin,
+        shotsFired,
+        clusterRound: selectedMode?.id === 'Cluster',
+        distance,
+        d6Roller,
+      });
+  const resolvedShot: ReturnType<typeof resolveSpecialProjectileHit> = inAir
+    ? resolveAirHit({
+        shotWeapon,
+        inAir,
+        d6Roller,
+        clusterContext,
+        attackRoll,
+        toHitNumber: declaredAttack.toHitNumber,
+      })
+    : smallUnitGroups
       ? { weapon: shotWeapon, damageGroups: smallUnitGroups }
       : resolveSpecialProjectileHit({
           baseWeapon,
@@ -534,8 +572,9 @@ function resolveShotOnBoard(
   });
 
   // A burst puts each hit on its own location and spends a round for each. A
-  // cluster shot spends one round and splits into groups. No weapon does both.
-  const isBurst = shotsFired > 1;
+  // cluster shot spends one round and splits into groups, and so does a burst
+  // from the air, whose other rounds are spent below.
+  const isBurst = shotsFired > 1 && !inAir;
   const {
     damageGroups = plasmaDamageGroups(shotWeapon, targetBefore, d6Roller) ?? [
       resolvedShot.weapon.damage,
@@ -551,11 +590,25 @@ function resolveShotOnBoard(
           d6Roller,
           clusterContext,
         })
-      : damageGroups;
+      : smallUnitGroups
+        ? damageGroups
+        : infernoMissileGroups(
+            { weaponId, weaponName: baseWeapon.name, mode },
+            damageGroups,
+          );
   const firstEvent = events.length;
   let resolvedHits = 0;
+  let taser: ITaserHit | undefined;
+  fault(currentState, (log) => {
+    taser = rollTaserHit(
+      log,
+      { attackerId: unitId, targetId, weaponId, weaponName: baseWeapon.name },
+      d6Roller,
+    );
+    return log;
+  });
   // Later hits stop once the target is gone.
-  for (const damage of hitDamages) {
+  for (const damage of taser?.takesTrooper ? [0] : hitDamages) {
     const isFirstHit = resolvedHits === 0;
     if (
       !isFirstHit &&
@@ -585,6 +638,7 @@ function resolveShotOnBoard(
       toHitNumber: declaredAttack.toHitNumber,
       firingArc,
       partialCover: targetPartialCover,
+      onlyLegs: shot.onlyLegs,
       aimedLocation: shot.aimedLocation,
       calledShotDirection: shot.calledShotDirection,
       damageableCoverProvider: shot.damageableCoverProvider,
@@ -600,12 +654,33 @@ function resolveShotOnBoard(
   }
   if (!isBurst && resolvedHits > 1) {
     const shotEvents = mergeHitGroupEvents(events.splice(firstEvent));
-    for (const { gameId: id, ...event } of shotEvents)
-      events.push(createGameEvent({ gameId: id, ...event }));
+    for (const event of shotEvents)
+      events.push(
+        createGameEvent(
+          event.gameId,
+          event.sequence,
+          event.type,
+          event.turn,
+          event.phase,
+          event.payload,
+          event.actorId,
+        ),
+      );
+  }
+
+  if (taser) {
+    const shock = taser;
+    const struck = events
+      .slice(firstEvent)
+      .find(({ type }) => type === GameEventType.AttackResolved);
+    currentState = fault(currentState, (log) =>
+      appendTaserShocks(log, shock, struck, d6Roller),
+    );
   }
 
   // Every hit of a burst spent its round; spend the shots that missed.
-  return consumeWeaponRounds(isBurst ? shotsFired - resolvedHits : 0, {
+  const unspent = isBurst ? shotsFired - resolvedHits : shotsFired - 1;
+  return consumeWeaponRounds(inAir || isBurst ? unspent : 0, {
     currentState,
     events,
     gameId,

@@ -6,25 +6,38 @@ import type {
   IHeatPayload,
   IPilotHitPayload,
   IPilotWakeUpRolledPayload,
+  IConsciousnessRolledPayload,
   IUnitDestroyedPayload,
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { torsoStructureMirror } from '@/types/gameplay/CombatLocationHelpers';
-import { isAerospaceHitArc } from '@/types/unit/AerospaceArcTypes';
+import {
+  getFrontCombatLocation,
+  torsoStructureMirror,
+} from '@/types/gameplay/CombatLocationHelpers';
+import {
+  isAerospaceHitArc,
+  STRUCTURE_ALONE,
+} from '@/types/unit/AerospaceArcTypes';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 
 import { clearAttackLinks } from '../attackLinks';
 import {
-  markCriticalSlotManifestEntryDestroyed,
-  normalizeLocation,
-} from '../criticalHitResolution/manifest';
+  withCrewHit,
+  withCrewSeats,
+  wokenPilot,
+  woundsAfterHit,
+} from '../crewSeats';
+import { markCriticalSlotManifestEntryDestroyed } from '../criticalHitResolution/manifest';
 import { addCowlDamage } from '../damage/cowl';
+import { withMountJam } from '../directionalTorsoMounts';
 import { withShieldHits } from '../shields';
+import { withLocationLost } from '../torsoLoss';
 import { applyCriticalHitComponentDamage } from './criticalHitComponentDamage';
 import { applyCriticalHitEquipmentState } from './criticalHitEquipmentState';
 import { DEFAULT_COMPONENT_DAMAGE } from './initialization';
+import { applyProtoMechCritical } from './protoMechCombatStateUpdates';
 import { applySmallUnitDamageToCombatState } from './smallUnitCombatStateUpdates';
 import { afterSwitchedGearCritical } from './switchedEquipmentState';
 import {
@@ -32,16 +45,6 @@ import {
   applyVehicleDamageToCombatState,
   applyVehicleDestroyedToCombatState,
 } from './vehicleCombatStateUpdates';
-
-function getArmForSideTorso(location: string): string | null {
-  if (location === 'left_torso' || location === 'left_torso_rear') {
-    return 'left_arm';
-  }
-  if (location === 'right_torso' || location === 'right_torso_rear') {
-    return 'right_arm';
-  }
-  return null;
-}
 
 export function applyDamageApplied(
   state: IGameState,
@@ -65,18 +68,18 @@ export function applyDamageApplied(
     unit.combatState?.kind === 'aero' &&
     !aerospace &&
     payload.sourceUnitId !== undefined &&
-    isAerospaceHitArc(payload.location)
+    (isAerospaceHitArc(payload.location) ||
+      payload.location === STRUCTURE_ALONE)
   ) {
     return {
       ...state,
       units: { ...state.units, [payload.unitId]: { ...unit, damageThisPhase } },
     };
   }
-  const newDestroyedLocations = [...unit.destroyedLocations];
   const newArmor = { ...unit.armor };
   const newStructure = { ...unit.structure };
 
-  // Per `add-bot-retreat-behavior` § 2 (Trigger A): bootstrap the retreat
+  // Bootstrap the retreat
   // baseline. If a producer didn't seed `startingInternalStructure` for
   // this location yet, capture the pre-damage value as the starting
   // baseline. The first damage event for a location is the canonical
@@ -99,27 +102,24 @@ export function applyDamageApplied(
   const mirror = torsoStructureMirror(payload.location);
   if (mirror) newStructure[mirror] = payload.structureRemaining;
 
-  if (
-    payload.locationDestroyed &&
-    !newDestroyedLocations.includes(payload.location)
-  ) {
-    newDestroyedLocations.push(payload.location);
-
-    const cascadedArm = getArmForSideTorso(payload.location);
-    if (cascadedArm && !newDestroyedLocations.includes(cascadedArm)) {
-      newDestroyedLocations.push(cascadedArm);
-      newArmor[cascadedArm] = 0;
-      newStructure[cascadedArm] = 0;
-    }
-  }
+  const damaged = {
+    armor: newArmor,
+    structure: newStructure,
+    destroyedLocations: unit.destroyedLocations,
+  };
+  const held = payload.locationDestroyed
+    ? withLocationLost(damaged, payload.location, state.wholeTorsoLoss)
+    : damaged;
 
   const unitAfterDamage: IUnitGameState = {
     ...unit,
-    armor: aerospace ? { ...aerospace.armorByArc } : newArmor,
-    structure: aerospace ? { si: aerospace.currentSI } : newStructure,
-    ...(aerospace ? { destroyed: aerospace.destroyed } : {}),
+    ...withMountJam(unit, payload.location, payload.mountJamRoll),
+    armor: aerospace ? { ...aerospace.armorByArc } : held.armor,
+    structure: aerospace ? { si: aerospace.currentSI } : held.structure,
+    // The aircraft's own state does not know of a pilot's death.
+    ...(aerospace ? { destroyed: unit.destroyed || aerospace.destroyed } : {}),
     startingInternalStructure: newStartingStructure,
-    destroyedLocations: newDestroyedLocations,
+    destroyedLocations: held.destroyedLocations,
     ...addCowlDamage(unit, [payload]),
     ...(payload.edgePointsRemaining !== undefined
       ? { edgePointsRemaining: payload.edgePointsRemaining }
@@ -131,7 +131,11 @@ export function applyDamageApplied(
     combatState: aerospace
       ? { kind: 'aero', state: aerospace }
       : applySmallUnitDamageToCombatState(
-          applyVehicleDamageToCombatState(unit, payload, newDestroyedLocations),
+          applyVehicleDamageToCombatState(
+            unit,
+            payload,
+            held.destroyedLocations,
+          ),
           payload,
         ),
   };
@@ -139,7 +143,7 @@ export function applyDamageApplied(
   const updatedUnit: IUnitGameState =
     applyDestroyedLocationPhysicalEquipmentState(
       unitAfterDamage,
-      newDestroyedLocations,
+      held.destroyedLocations,
     );
 
   return clearAttackLinks(
@@ -192,10 +196,14 @@ export function applyPilotHit(
     return state;
   }
 
-  const conscious = payload.consciousnessCheckRequired
-    ? (payload.consciousnessCheckPassed ?? false)
-    : unit.pilotConscious;
-  const pilotDead = payload.totalWounds >= PILOT_DEATH_WOUND_THRESHOLD;
+  const pilotWounds = woundsAfterHit(unit, payload);
+  const crew = withCrewHit(unit, pilotWounds, payload.knockedOutRoles);
+  // A crew goes by its seats: a critical may have killed one since the roll.
+  const conscious =
+    payload.consciousnessCheckRequired && !unit.crewType
+      ? (payload.consciousnessCheckPassed ?? false)
+      : crew.pilotConscious;
+  const pilotDead = pilotWounds >= PILOT_DEATH_WOUND_THRESHOLD;
 
   return clearAttackLinks(
     {
@@ -203,12 +211,13 @@ export function applyPilotHit(
       units: {
         ...state.units,
         [payload.unitId]: {
-          ...unit,
-          pilotWounds: payload.totalWounds,
+          ...crew,
+          pilotWounds,
           pilotConscious: pilotDead ? false : conscious,
           edgePointsRemaining:
             payload.edgePointsRemaining ?? unit.edgePointsRemaining,
-          ...(pilotDead
+          // A pilot killed on the way out leaves the unit as it stood.
+          ...(pilotDead && payload.source !== 'ejection'
             ? {
                 destroyed: true as const,
                 destructionCause: 'pilot_death' as const,
@@ -223,14 +232,40 @@ export function applyPilotHit(
 
 export function applyPilotWakeUpRolled(
   state: IGameState,
-  { unitId, awake }: IPilotWakeUpRolledPayload,
+  { unitId, awake, crewRole }: IPilotWakeUpRolledPayload,
 ): IGameState {
   const unit = state.units[unitId];
   if (!unit || !awake) return state;
   return {
     ...state,
-    units: { ...state.units, [unitId]: { ...unit, pilotConscious: true } },
+    units: { ...state.units, [unitId]: wokenPilot(unit, crewRole) },
   };
+}
+
+export function applyConsciousnessRolled(
+  state: IGameState,
+  { unitId, awake, crewRole, edgePointsRemaining }: IConsciousnessRolledPayload,
+): IGameState {
+  const unit = state.units[unitId];
+  if (!unit) return state;
+  const after = awake
+    ? unit
+    : crewRole
+      ? withCrewSeats(unit, [crewRole], 'unconscious')
+      : { ...unit, pilotConscious: false };
+  return clearAttackLinks(
+    {
+      ...state,
+      units: {
+        ...state.units,
+        [unitId]: {
+          ...after,
+          edgePointsRemaining: edgePointsRemaining ?? unit.edgePointsRemaining,
+        },
+      },
+    },
+    unitId,
+  );
 }
 
 export function applyUnitDestroyed(
@@ -271,7 +306,7 @@ export function applyCriticalHitResolved(
   // A rear torso hit names the rear arc; its slots are listed under the torso.
   // The automatic runner marks them there. Other logs keep their recorded fold.
   const slotLocation = state.directResolution
-    ? normalizeLocation(payload.location as CombatLocation)
+    ? getFrontCombatLocation(payload.location as CombatLocation)
     : payload.location;
 
   return {
@@ -310,7 +345,10 @@ export function applyCriticalHitToUnit(
       ...(criticalSlotManifest !== undefined ? { criticalSlotManifest } : {}),
       edgePointsRemaining:
         payload.edgePointsRemaining ?? updatedUnit.edgePointsRemaining,
-      combatState: applyVehicleCriticalToCombatState(updatedUnit, payload),
+      combatState:
+        updatedUnit.combatState?.kind === 'proto'
+          ? applyProtoMechCritical(updatedUnit.combatState, payload)
+          : applyVehicleCriticalToCombatState(updatedUnit, payload),
     },
     payload,
     payload.weaponId,

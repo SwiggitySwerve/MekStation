@@ -14,7 +14,11 @@ import { useDialogHandlers } from '@/components/customizer/tabs/useMultiUnitTabs
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
-import { legacyCriticalSlots } from '@/services/units/unitLoaderService/__tests__/criticalSlotSave.test-support';
+import {
+  draftBeforeFrameSlots,
+  legacyCriticalSlots,
+  sourceOnly,
+} from '@/services/units/unitLoaderService/__tests__/criticalSlotSave.test-support';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { unitNameValidator } from '@/services/units/UnitNameValidator';
@@ -64,7 +68,7 @@ jest.mock('@/hooks/useUnitValidation', () => ({
 
 const closeTab = jest.fn();
 const renameTab = jest.fn();
-type Mode = 'create' | 'overwrite' | 'save-as-new' | 'save-on-close';
+type Mode = 'create' | 'overwrite' | 'save-on-close';
 
 function Harness({ tab, mode }: { tab: TabInfo; mode: Mode }) {
   const handlers = useDialogHandlers(closeTab, renameTab, () => tab);
@@ -121,19 +125,12 @@ function open(
   mode: Mode,
   draft: 'legacy' | 'current' = 'current',
 ) {
-  jest
-    .mocked(unitNameValidator.validateUnitName)
-    .mockImplementation(async (_chassis, variant) => ({
-      isValid:
-        (mode !== 'overwrite' && mode !== 'save-as-new') ||
-        variant.endsWith('-copy'),
-      isCanonicalConflict: false,
-      isCustomConflict:
-        (mode === 'overwrite' || mode === 'save-as-new') &&
-        !variant.endsWith('-copy'),
-      conflictingUnitId: 'existing-library',
-      suggestedName: 'Scarecrow UCU-F4-copy',
-    }));
+  jest.mocked(unitNameValidator.validateUnitName).mockResolvedValue({
+    isValid: mode !== 'overwrite',
+    isCanonicalConflict: false,
+    isCustomConflict: mode === 'overwrite',
+    conflictingUnitId: 'existing-library',
+  });
   const loaded = new UnitLoaderService().mapToUnitState(
     parseUnit(source),
     true,
@@ -168,7 +165,7 @@ function open(
   return store;
 }
 
-it.each<Mode>(['create', 'overwrite', 'save-as-new', 'save-on-close'])(
+it.each<Mode>(['create', 'overwrite', 'save-on-close'])(
   'shows and confirms the exact legacy list before %s completes; cancel preserves the open unit',
   async (mode) => {
     const store = open(scarecrow, mode, 'legacy');
@@ -178,7 +175,7 @@ it.each<Mode>(['create', 'overwrite', 'save-as-new', 'save-on-close'])(
       name: 'Critical-slot entries lost on save',
     });
     const expected = before.unrecoveredCriticalSlots?.map(
-      ({ text, location, slot }) => `${text} — ${location} [${slot}]`,
+      ({ text, location, slot }) => `${text} — ${location}, slot ${slot + 1}`,
     );
     expect(
       within(notice)
@@ -198,11 +195,6 @@ it.each<Mode>(['create', 'overwrite', 'save-as-new', 'save-on-close'])(
         name: 'Placement markers only (7)',
       }),
     ).toBeVisible();
-    if (mode === 'save-as-new') {
-      fireEvent.click(
-        await screen.findByRole('button', { name: 'Save As New' }),
-      );
-    }
     const saveButton = await screen.findByRole('button', {
       name: mode === 'overwrite' ? 'Overwrite' : 'Save',
     });
@@ -249,7 +241,7 @@ it.each<Mode>(['create', 'overwrite', 'save-as-new', 'save-on-close'])(
   },
 );
 
-it.each<Mode>(['create', 'overwrite', 'save-as-new', 'save-on-close'])(
+it.each<Mode>(['create', 'overwrite', 'save-on-close'])(
   'requires Save anyway for legacy marker-only %s, and cancel preserves the unit',
   async (mode) => {
     const store = open(markerOnly, mode, 'legacy');
@@ -261,10 +253,6 @@ it.each<Mode>(['create', 'overwrite', 'save-as-new', 'save-on-close'])(
     expect(
       screen.queryByRole('heading', { name: /Other critical-slot entries/ }),
     ).toBeNull();
-    if (mode === 'save-as-new')
-      fireEvent.click(
-        await screen.findByRole('button', { name: 'Save As New' }),
-      );
     const label = mode === 'overwrite' ? 'Overwrite' : 'Save';
     await waitFor(() =>
       expect(
@@ -298,7 +286,7 @@ it.each<Mode>(['create', 'overwrite', 'save-as-new', 'save-on-close'])(
 
 it('writes a fresh marker-only design without a loss confirmation', async () => {
   const store = open(markerOnly, 'create');
-  const kept = store.getState().bvContext?.sourceOnlySlots;
+  const kept = sourceOnly(draftBeforeFrameSlots(store.getState()));
   expect(kept).toHaveLength(14);
   expect(store.getState().unrecoveredCriticalSlots).toEqual([]);
   const button = await screen.findByRole('button', { name: 'Save' });
@@ -310,7 +298,7 @@ it('writes a fresh marker-only design without a loss confirmation', async () => 
   expect(screen.queryByRole('button', { name: 'Save anyway' })).toBeNull();
   const [written] = jest.mocked(customUnitApiService.create).mock.calls[0];
   const grid = parseUnit(written).criticalSlots;
-  for (const cell of kept ?? []) {
+  for (const cell of kept) {
     expect(grid?.[cell.location]?.[cell.slot]).toBe(cell.text);
   }
 });
@@ -333,7 +321,7 @@ it('never lists Daedalus DAD-4A read-only Triple Strength Myomer among save loss
     expect(note).not.toHaveTextContent('Triple Strength Myomer');
   // The save dialog keeps showing losses only; placements stay in the editor.
   expect(
-    screen.queryByRole('note', { name: 'Source placements kept read-only' }),
+    screen.queryByRole('note', { name: 'Slots kept from the original file' }),
   ).toBeNull();
 });
 
@@ -350,7 +338,7 @@ it('does not show a loss notice or extra confirmation for King Crab', async () =
   expect(screen.queryByRole('button', { name: 'Save anyway' })).toBeNull();
 });
 
-it.each<Mode>(['create', 'overwrite', 'save-as-new', 'save-on-close'])(
+it.each<Mode>(['create', 'overwrite', 'save-on-close'])(
   'keeps the native armor on %s without reporting a save loss',
   async (mode) => {
     const store = open(primitive, mode);
@@ -364,10 +352,6 @@ it.each<Mode>(['create', 'overwrite', 'save-as-new', 'save-on-close'])(
     expect(
       screen.queryByRole('note', { name: 'Armor configuration lost on save' }),
     ).toBeNull();
-    if (mode === 'save-as-new')
-      fireEvent.click(
-        await screen.findByRole('button', { name: 'Save As New' }),
-      );
     const label = mode === 'overwrite' ? 'Overwrite' : 'Save';
     await waitFor(() =>
       expect(screen.getByRole('button', { name: label })).toBeEnabled(),

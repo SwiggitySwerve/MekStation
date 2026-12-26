@@ -115,21 +115,6 @@ describe('/api/units/custom', () => {
       expect(data.count).toBe(2);
     });
 
-    it('should return empty array when no units exist', async () => {
-      mockUnitRepository.list.mockReturnValue([]);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      const data = parseUnitListResponse(res);
-      expect(data.units).toEqual([]);
-      expect(data.count).toBe(0);
-    });
-
     it('should handle list errors', async () => {
       mockUnitRepository.list.mockImplementation(() => {
         throw new Error('Database error');

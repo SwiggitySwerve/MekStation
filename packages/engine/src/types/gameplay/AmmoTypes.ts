@@ -4,24 +4,25 @@
  * Single source-of-truth for the ammo-bin construction shape used by
  * `IGameUnit.ammoConstruction` (session-start bin seeding) and the
  * `ammoTracking` utility module (consumption / explosion logic).
- *
- * Prior to PR6 this shape lived in two parallel definitions —
- * `IAmmoConstructionInit` in `types/gameplay/GameSessionInterfaces.ts`
- * and `IAmmoConstructionData` in `utils/gameplay/ammoTracking/types.ts`
- * — explicitly to "avoid a circular import from the types package into
- * the gameplay utils." The cycle the comment guarded against doesn't
- * actually exist (the types package never imports from utils), so the
- * duplication is now collapsed into this leaf module which both sides
- * re-export.
  */
 
-/** What a bin's rounds are made to do, where that changes how they resolve. */
+/**
+ * What a bin's rounds are made to do. Those of `plainRoundNote`
+ * (`utils/equipment/roundBattleNote.ts`) still resolve as the standard round.
+ */
 export type AmmoMunition =
+  | 'anti-armor'
   | 'armor-piercing'
   | 'artemis-capable'
   | 'artemis-v-capable'
+  | 'fragmentation'
+  | 'inferno'
   | 'narc-capable'
-  | 'semi-guided';
+  | 'precision'
+  | 'semi-guided'
+  | 'swarm'
+  | 'tandem-charge'
+  | 'thunder';
 
 /**
  * Construction data for initializing a single ammo bin at session start.
@@ -43,19 +44,9 @@ export interface IAmmoConstructionData {
   readonly isExplosive: boolean;
   /** The one-shot weapon this round belongs to. No other weapon can use it. */
   readonly weaponId?: string;
-  /** The guidance its missiles take. Absent on every other round. */
+  /** What its rounds are made to do. Absent on ordinary ones. */
   readonly munition?: AmmoMunition;
 }
-
-/**
- * Legacy alias. Older call-sites in `GameSessionInterfaces.ts` referred to
- * the same shape as `IAmmoConstructionInit`; the alias keeps those imports
- * compiling while the canonical name converges on `IAmmoConstructionData`.
- *
- * @deprecated Use `IAmmoConstructionData`. Will be removed once all
- *   consumers migrate.
- */
-export type IAmmoConstructionInit = IAmmoConstructionData;
 
 /**
  * Only physical bins have capacity. Mount totals can count the same rounds

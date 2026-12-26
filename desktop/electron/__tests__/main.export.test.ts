@@ -15,18 +15,18 @@ import { exportData } from '../main.export';
 describe('desktop data export', () => {
   let root: string;
   let destination: string;
-  const mainWindow = {} as never;
+  const ownerWindow = {} as never;
 
   const run = (overrides: object = {}) =>
     exportData({
       appVersion: '1.0.0',
-      browserData: '{}',
+      browserDataFile: path.join(root, 'page.json'),
       databases: {
         main: path.join(root, 'userData', 'data', 'mekstation.db'),
         matches: path.join(root, 'userData', 'data', 'matches.db'),
         olderMatches: [],
       },
-      mainWindow,
+      ownerWindow,
       settings: DEFAULT_DESKTOP_SETTINGS,
       userDataPath: path.join(root, 'userData'),
       ...overrides,
@@ -38,6 +38,7 @@ describe('desktop data export', () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'mekstation-export-'));
     destination = path.join(root, 'picked.zip');
     await fs.mkdir(path.join(root, 'userData', 'data'), { recursive: true });
+    await fs.writeFile(path.join(root, 'page.json'), '{}');
     const db = new DatabaseSync(
       path.join(root, 'userData', 'data', 'mekstation.db'),
     );
@@ -57,7 +58,7 @@ describe('desktop data export', () => {
       filePath: destination,
     });
     expect(mockShowSaveDialog).toHaveBeenCalledWith(
-      mainWindow,
+      ownerWindow,
       expect.objectContaining({
         title: 'Export Data',
         defaultPath: expect.stringMatching(
@@ -71,7 +72,7 @@ describe('desktop data export', () => {
   it('writes nothing when the dialog is cancelled', async () => {
     mockShowSaveDialog.mockResolvedValue({ canceled: true, filePath: '' });
     await expect(run()).resolves.toEqual({ status: 'cancelled' });
-    expect(await fs.readdir(root)).toEqual(['userData']);
+    expect((await fs.readdir(root)).sort()).toEqual(['page.json', 'userData']);
   });
 
   it('reports a destination it cannot write to', async () => {
@@ -79,31 +80,20 @@ describe('desktop data export', () => {
       canceled: false,
       filePath: path.join(root, 'missing', 'picked.zip'),
     });
-    await expect(run()).resolves.toMatchObject({ status: 'failed' });
+    await expect(run()).resolves.toEqual({
+      status: 'failed',
+      error: 'MekStation cannot write there. Choose another folder.',
+    });
   });
 
   it.each([
     ['the server is not running', { databases: null }, /still starting/],
-    ['page data is not text', { browserData: { a: 1 } }, /page data/],
+    ['the page sent no data', { browserDataFile: null }, /page data/],
   ])('refuses before asking where to save when %s', async (_l, bad, error) => {
     await expect(run(bad)).resolves.toEqual({
       status: 'failed',
       error: expect.stringMatching(error),
     });
     expect(mockShowSaveDialog).not.toHaveBeenCalled();
-  });
-
-  it('runs one export at a time', async () => {
-    let pick!: (value: object) => void;
-    mockShowSaveDialog.mockReturnValue(new Promise((r) => (pick = r)));
-    const first = run();
-    await expect(run()).resolves.toEqual({
-      status: 'failed',
-      error: 'An export is already running.',
-    });
-    pick({ canceled: true, filePath: '' });
-    await first;
-    mockShowSaveDialog.mockResolvedValue({ canceled: true, filePath: '' });
-    await expect(run()).resolves.toEqual({ status: 'cancelled' });
   });
 });

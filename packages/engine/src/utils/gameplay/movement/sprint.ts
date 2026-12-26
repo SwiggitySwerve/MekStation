@@ -5,8 +5,6 @@
  */
 import {
   MovementType,
-  type IHexCoordinate,
-  type IHexGrid,
   type IMovementCapability,
   type IPendingPSR,
   type IUnitGameState,
@@ -17,27 +15,28 @@ import { hasWorkingMASC, hasWorkingSupercharger } from './movementBoosterState';
 import { getMaxMP, getSprintMPForCapability } from './movementCapability';
 import { boosterMPFigures } from './movementEnhancementPlan';
 import { TACOPS_SPRINT } from './movementRuleIds';
-import {
-  terrainAt,
-  terrainFeaturesFromTag,
-  terrainPilotingModifier,
-} from './terrainFeatureQueries';
 import { canFall } from './terrainPsrTriggers';
 
 /**
  * Why this unit may not sprint, or null. Only 'Mechs sprint. A destroyed hip
  * holds the sprint at the running MP (Mek.java:1799-1801), and a unit that
- * cannot run cannot sprint (MoveStep.java:2532).
+ * cannot run cannot sprint (MoveStep.java:2532). A unit that already stood
+ * with the Stand Up order rolled without the sprinting +2 of
+ * `standingMover`, so it may not sprint this turn.
  */
 export function sprintBlockedReason(
   capability: IMovementCapability,
   optionalRules: readonly string[] | undefined,
+  stoodWithOwnOrder = false,
 ): string | null {
   if (!optionalRules?.includes(TACOPS_SPRINT)) {
     return 'Sprinting is an optional rule that is off in this battle';
   }
   if (capability.movementHeatProfile !== 'mek') {
     return "Only a 'Mech may sprint";
+  }
+  if (stoodWithOwnOrder) {
+    return 'This unit used Stand Up this turn: choose Sprint while still prone, which stands and sprints in one order';
   }
   return capability.runMP > capability.walkMP &&
     getSprintMPForCapability(capability) > capability.runMP
@@ -74,8 +73,6 @@ export function planSprintBoosterPSRs(options: {
   readonly capability: IMovementCapability | undefined;
   readonly heatPenalty: number;
   readonly stepIndex: number;
-  readonly grid: IHexGrid;
-  readonly destination: IHexCoordinate;
 }): readonly IPendingPSR[] {
   const { capability, heatPenalty, mpUsed, unit, unitId } = options;
   if (options.movementType !== MovementType.Sprint || !capability) return [];
@@ -90,19 +87,16 @@ export function planSprintBoosterPSRs(options: {
     unitHeightProfile: capability.unitHeightProfile,
     inMovementPhase: true,
   });
-  const ground = terrainPilotingModifier(
-    terrainFeaturesFromTag(terrainAt(options.grid, options.destination)),
-  );
   const roll = (
     due: boolean,
     reason: string,
-    additionalModifier = ground,
+    noGround?: true,
   ): readonly IPendingPSR[] =>
     due
       ? [
           {
             ...createSprintingWithBoosterPSR(unitId, reason, options.stepIndex),
-            additionalModifier,
+            ...(noGround ? { noGround } : {}),
           },
         ]
       : [];
@@ -119,7 +113,7 @@ export function planSprintBoosterPSRs(options: {
       falls && mpUsed > boosterMPFigures(capability, heatPenalty).runNoBoost,
       'Booster used in a sprint',
       // MovePathHandler.java:1325-1327 adds no terrain.
-      0,
+      true,
     ),
   ];
 }

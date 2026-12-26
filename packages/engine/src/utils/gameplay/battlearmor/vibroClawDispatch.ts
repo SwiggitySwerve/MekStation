@@ -2,9 +2,9 @@
  * Vibro-claw attack dispatch — legality, resolution, and standard-pipeline
  * damage application for the BA vibro-claw melee attack.
  *
- * Per `wire-vibroclaw-attack-dispatch` (battle-armor-combat "Vibroclaw
- * Attack"): the previously orphaned `resolveVibroClawAttack` resolver is
- * reachable from the combat pipeline through this dispatch. It appends one
+ * Spec scenario: battle-armor-combat "Vibroclaw Attack". The combat
+ * pipeline reaches `resolveVibroClawAttack` through this dispatch. It
+ * appends one
  * `VibroClawAttackResolved` record event, then applies the MegaMek
  * claw-sized damage clusters through the standard damage pipeline — each
  * cluster rolls its own front-arc hit location and emits `DamageApplied`
@@ -19,7 +19,10 @@
  * physical to-hit gate is a recorded parity delta for a future change.
  */
 
-import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
+import type {
+  IGameSession,
+  IUnitGameState,
+} from '@/types/gameplay/GameSessionInterfaces';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { type CombatLocation, FiringArc } from '@/types/gameplay';
@@ -64,13 +67,9 @@ interface IVibroClawDispatchInput {
 
 // Per-type combat-state kinds whose damage routes through their own
 // pipelines — out of v1 dispatch scope.
-const UNSUPPORTED_TARGET_KINDS = new Set([
-  'vehicle',
-  'proto',
-  'squad',
-  'aero',
-  'infantry',
-]);
+const UNSUPPORTED_TARGET_KINDS = new Set<
+  NonNullable<IUnitGameState['combatState']>['kind']
+>(['vehicle', 'proto', 'squad', 'aero', 'platoon']);
 
 /**
  * Validate, resolve, and apply one vibro-claw attack. Rejections return a
@@ -109,7 +108,6 @@ export function dispatchVibroClawAttack(
 
   const resolution = resolveVibroClawAttack({
     state: squadState,
-    targetType: 'mech',
     diceRoller: input.d6Roller,
   });
 
@@ -144,7 +142,7 @@ export function dispatchVibroClawAttack(
     ).location;
 
     const damageResult = resolveDamage(
-      buildDamageStateFromUnit(targetState),
+      buildDamageStateFromUnit(targetState, phase),
       hitLocation as CombatLocation,
       clusterDamage,
       input.d6Roller,

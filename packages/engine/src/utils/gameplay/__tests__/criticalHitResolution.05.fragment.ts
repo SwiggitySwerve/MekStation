@@ -1,14 +1,10 @@
 import {
-  ActuatorType,
   DEFAULT_COMPONENT_DAMAGE,
   makeDiceRoller,
   buildDefaultCriticalSlotManifest,
   buildCriticalSlotManifest,
   checkTACTrigger,
   processTAC,
-  getActuatorToHitModifier,
-  actuatorPreventsAttack,
-  actuatorHalvesDamage,
 } from './criticalHitResolution.test-helpers';
 
 describe('Through-Armor Critical', () => {
@@ -107,8 +103,8 @@ describe('Through-Armor Critical', () => {
         manifest,
         DEFAULT_COMPONENT_DAMAGE,
         roller,
-        undefined,
         {
+          target: { armor: {} },
           pilotAbilities: ['edge_when_explosion'],
           edgePointsRemaining: 1,
           turn: 3,
@@ -128,64 +124,6 @@ describe('Through-Armor Critical', () => {
           }),
         }),
       );
-    });
-  });
-});
-
-describe('actuator helper functions', () => {
-  describe('getActuatorToHitModifier', () => {
-    it('returns correct modifiers for all 8 types', () => {
-      expect(getActuatorToHitModifier(ActuatorType.SHOULDER)).toBe(4);
-      expect(getActuatorToHitModifier(ActuatorType.UPPER_ARM)).toBe(1);
-      expect(getActuatorToHitModifier(ActuatorType.LOWER_ARM)).toBe(1);
-      expect(getActuatorToHitModifier(ActuatorType.HAND)).toBe(1);
-      expect(getActuatorToHitModifier(ActuatorType.HIP)).toBe(0);
-      expect(getActuatorToHitModifier(ActuatorType.UPPER_LEG)).toBe(2);
-      expect(getActuatorToHitModifier(ActuatorType.LOWER_LEG)).toBe(2);
-      expect(getActuatorToHitModifier(ActuatorType.FOOT)).toBe(1);
-    });
-  });
-
-  describe('actuatorPreventsAttack', () => {
-    it('shoulder prevents punch', () => {
-      expect(actuatorPreventsAttack(ActuatorType.SHOULDER, 'punch')).toBe(true);
-    });
-
-    it('hip prevents kick', () => {
-      expect(actuatorPreventsAttack(ActuatorType.HIP, 'kick')).toBe(true);
-    });
-
-    it('other actuators do not prevent attacks', () => {
-      expect(actuatorPreventsAttack(ActuatorType.UPPER_ARM, 'punch')).toBe(
-        false,
-      );
-      expect(actuatorPreventsAttack(ActuatorType.HAND, 'punch')).toBe(false);
-      expect(actuatorPreventsAttack(ActuatorType.UPPER_LEG, 'kick')).toBe(
-        false,
-      );
-      expect(actuatorPreventsAttack(ActuatorType.FOOT, 'kick')).toBe(false);
-    });
-  });
-
-  describe('actuatorHalvesDamage', () => {
-    it('upper/lower arm halve punch damage', () => {
-      expect(actuatorHalvesDamage(ActuatorType.UPPER_ARM, 'punch')).toBe(true);
-      expect(actuatorHalvesDamage(ActuatorType.LOWER_ARM, 'punch')).toBe(true);
-    });
-
-    it('upper/lower leg halve kick damage', () => {
-      expect(actuatorHalvesDamage(ActuatorType.UPPER_LEG, 'kick')).toBe(true);
-      expect(actuatorHalvesDamage(ActuatorType.LOWER_LEG, 'kick')).toBe(true);
-    });
-
-    it('shoulder and hand do not halve damage', () => {
-      expect(actuatorHalvesDamage(ActuatorType.SHOULDER, 'punch')).toBe(false);
-      expect(actuatorHalvesDamage(ActuatorType.HAND, 'punch')).toBe(false);
-    });
-
-    it('hip and foot do not halve damage', () => {
-      expect(actuatorHalvesDamage(ActuatorType.HIP, 'kick')).toBe(false);
-      expect(actuatorHalvesDamage(ActuatorType.FOOT, 'kick')).toBe(false);
     });
   });
 });

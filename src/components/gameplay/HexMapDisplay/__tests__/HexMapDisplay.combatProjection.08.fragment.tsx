@@ -1,35 +1,17 @@
 import * as H from './HexMapDisplay.combatProjection.test-helpers';
 
 const {
-  Facing,
-  FiringArc,
-  GamePhase,
   GameSide,
-  GameStatus,
-  HEX_COLORS,
   HexMapDisplay,
   MovementType,
   TerrainType,
-  TokenUnitType,
-  addC3Network,
-  createAerospaceCombatState,
-  createC3MasterSlaveNetwork,
-  createC3Unit,
-  createEmptyC3State,
   fireEvent,
-  getToHitModifierRow,
-  makeAerospaceCombatState,
-  makeC3CombatState,
-  makeCombatState,
   makeToken,
   makeWeapon,
   render,
   screen,
 } = H;
 
-type IGameState = H.IGameState;
-type IUnitToken = H.IUnitToken;
-type IWeaponStatus = H.IWeaponStatus;
 describe('HexMapDisplay combat projection', () => {
   it('surfaces torpedo path water-line failures in combined tactical hover explanations', () => {
     const selected = makeToken({
@@ -50,6 +32,11 @@ describe('HexMapDisplay combat projection', () => {
         tokens={[selected, enemy]}
         selectedHex={null}
         hexTerrain={[
+          {
+            coordinate: { q: 0, r: 0 },
+            elevation: 0,
+            features: [{ type: TerrainType.Water, level: 1 }],
+          },
           {
             coordinate: { q: 2, r: 0 },
             elevation: 0,
@@ -78,6 +65,7 @@ describe('HexMapDisplay combat projection', () => {
               damage: 9,
               ranges: { short: 7, medium: 14, long: 21 },
               isTorpedo: true,
+              underWater: 'fires',
             }),
           ],
         }}

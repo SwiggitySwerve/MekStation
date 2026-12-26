@@ -100,8 +100,11 @@ describe('weather on a piloting roll', () => {
     const preview = (pilot: Partial<IGameUnit>) => {
       const { session, target } = battle(STORM, pilot);
       const unit = session.getSession().currentState.units[target.id];
-      return projectStandUpPsr({ unitState: unit, unitPiloting: 5 })
-        .modifierDetails;
+      return projectStandUpPsr({
+        grid: undefined,
+        unitState: unit,
+        unitPiloting: 5,
+      }).modifierDetails;
     };
     expect(preview({})).toEqual(['Heavy rain +1', 'Strong wind +1']);
     expect(preview(specialist('rain'))).toEqual([
@@ -130,6 +133,7 @@ describe('weather on a piloting roll', () => {
       });
       const unit = state.units['player-1'];
       return resolveRunnerPSRs({
+        grid: undefined,
         unit,
         pendingPSRs: [createDamagePSR(unit.id)],
         componentDamage: unit.componentDamage!,
@@ -137,6 +141,8 @@ describe('weather on a piloting roll', () => {
         d6Roller: () => 3,
       }).results[0].modifiers.map(({ name }) => name);
     };
-    expect(roll(RAIN)).toEqual([...roll(undefined), 'Heavy rain']);
+    expect(roll(RAIN).toSorted()).toEqual(
+      [...roll(undefined), 'Heavy rain'].toSorted(),
+    );
   });
 });

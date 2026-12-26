@@ -13,6 +13,8 @@
  */
 import { SqliteLinkReader } from '../links/sqliteLinkReader';
 import { SqliteLinkStore } from '../links/sqliteLinkTypes';
+import { compareText } from '../sqlite/sqliteCanonical';
+import { tally } from '../tally';
 import { digestOf, SqliteHistoryCollector } from './historyCollector';
 import { inspectHostedHistories } from './hostedHistories';
 import { inspectJournalHistories } from './journalHistories';
@@ -25,20 +27,6 @@ import {
   SqliteHistoryKind,
   SqliteHistorySeverity,
 } from './sqliteHistoryTypes';
-
-const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-
-function tally<K extends string>(
-  keys: readonly K[],
-  values: readonly K[],
-): Record<K, number> {
-  const counts = Object.fromEntries(keys.map((key) => [key, 0])) as Record<
-    K,
-    number
-  >;
-  for (const value of values) counts[value] += 1;
-  return counts;
-}
 
 export async function inspectSqliteHistories(
   handles: ISqliteHistoryHandles,
@@ -73,12 +61,12 @@ export async function inspectSqliteHistories(
   const readers = [campaign, matches].filter(
     (reader): reader is SqliteLinkReader => reader !== null,
   );
-  const histories = [...out.histories].sort((a, b) => compare(a.id, b.id));
+  const histories = [...out.histories].sort((a, b) => compareText(a.id, b.id));
   const issues = [...out.issues].sort(
     (a, b) =>
-      compare(a.historyId, b.historyId) ||
-      compare(a.code, b.code) ||
-      compare(a.detail, b.detail),
+      compareText(a.historyId, b.historyId) ||
+      compareText(a.code, b.code) ||
+      compareText(a.detail, b.detail),
   );
   const blockedCodes = new Map<string, Set<SqliteHistoryIssueCode>>();
   for (const issue of issues) {
@@ -90,16 +78,19 @@ export async function inspectSqliteHistories(
   const blocked = [...blockedCodes]
     .map(([historyId, codes]) => ({
       historyId,
-      codes: [...codes].sort(compare),
+      codes: [...codes].sort(compareText),
     }))
-    .sort((a, b) => compare(a.historyId, b.historyId));
+    .sort((a, b) => compareText(a.historyId, b.historyId));
 
   const body = {
     format: SQLITE_HISTORY_REPORT_FORMAT,
     stores: readers.map((reader) => reader.store),
     tables: readers
       .flatMap((reader) => reader.digestsRead())
-      .sort((a, b) => compare(a.store, b.store) || compare(a.table, b.table)),
+      .sort(
+        (a, b) =>
+          compareText(a.store, b.store) || compareText(a.table, b.table),
+      ),
     journal,
     histories,
     issues,

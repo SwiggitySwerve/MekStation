@@ -201,24 +201,5 @@ describe('QuickGameReplayPanel', () => {
       );
       expect(screen.getByText(/press play to start/i)).toBeVisible();
     });
-
-    it('clicking step forward advances playback (no separate state machine)', async () => {
-      const user = userEvent.setup();
-      const events = makeStandardEvents();
-      render(<QuickGameReplayPanel events={events} gameId="g-1" />);
-
-      // Initial state: stopped — "Press Play to start" copy.
-      expect(screen.getByText(/press play to start/i)).toBeInTheDocument();
-
-      const stepForward = screen.getByRole('button', { name: /step forward/i });
-      await user.click(stepForward);
-
-      // After a single step the panel is no longer at the start; the
-      // step-backward button should now be enabled (not disabled).
-      const stepBackward = screen.getByRole('button', {
-        name: /step backward/i,
-      });
-      expect(stepBackward).not.toBeDisabled();
-    });
   });
 });

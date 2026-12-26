@@ -66,23 +66,26 @@ const buttonClass =
 /** 13px at the default text size; rem so a larger browser text size scales it. */
 const sizeClass = 'px-3 text-[0.8125rem]';
 /**
- * Phone: a 44px chip filling its stat-strip column, 13px text at the default
- * size. The height stays 44px in px so larger text never pushes the chip out
- * of its 48px band; the text scales and the label truncates (the accessible
- * name and tooltip keep the full words) instead of spilling over its
- * neighbours.
+ * Phone: a 44px chip filling its stat-strip column, 13px text at most. The
+ * column keeps its width at every font size, so larger text would only cut the
+ * label. A label that is still too long truncates; the accessible name and
+ * tooltip keep the full words.
  */
-// Tight 2px gaps and 5px sides let "Runs Hot +11" fit beside its icon and
+// Tight 2px gaps and 3px sides let "Runs Hot +11" fit beside its icon and
 // chevron at 390px.
 const compactSizeClass =
-  'h-[44px] w-full overflow-hidden !gap-0.5 !px-[5px] !py-0 !text-[0.8125rem]';
+  'h-[44px] w-full overflow-hidden !gap-0.5 !px-[3px] !py-0';
+// The narrowest phones stack the label in a smaller column.
+const stripTextClass =
+  '!text-[min(0.8125rem,13px)] max-[359px]:!text-[min(0.8125rem,12px)]';
 /**
  * Preview: the chip shares the section bar with the section switch, so at
  * large text it may shrink (label first) but never takes more than about
  * half the bar. Its natural width is well under the cap at the default size.
+ * Its text follows the reader's text size, since it has room to grow.
  */
 const previewGroupClass = 'max-w-[55%] shrink';
-const previewChipClass = '!shrink';
+const previewChipClass = '!shrink !text-[0.8125rem]';
 
 export function ValidationSummary({
   validation,
@@ -238,7 +241,7 @@ export function ValidationSummary({
         aria-haspopup="dialog"
         aria-controls={open ? panelProps.id : undefined}
         onClick={toggle}
-        className={`${buttonClass} ${BUILD_STATE_TINT_CLASS[state]} ${styles.buildStatusChip} ${compact ? compactSizeClass : sizeClass} ${preview && compact ? previewChipClass : ''}`}
+        className={`${buttonClass} ${BUILD_STATE_TINT_CLASS[state]} ${styles.buildStatusChip} ${compact ? compactSizeClass : sizeClass} ${compact ? (preview ? previewChipClass : stripTextClass) : ''}`}
       >
         <BuildStatusLabel summary={summary} compact={compact} />
         {/* Phone: the chip ends in its own › (see BuildStatusLabel). */}

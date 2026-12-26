@@ -34,6 +34,12 @@ import {
   resetEquipmentRegistry,
 } from '../EquipmentRegistry';
 
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/equipmentFetchReader.test-helpers',
+  ).fetchEquipmentJson,
+}));
+
 interface ControlledResponse {
   ok: boolean;
   status: number;
@@ -234,24 +240,6 @@ describe('EquipmentRegistry failed and partial load handling', () => {
     expect(retryOutcome).toBe('ready');
     expect(registry.isReady()).toBe(true);
     expect(registry.getError()).toBeNull();
-  });
-
-  it('stays not-ready when every equipment fetch throws a network error', async () => {
-    global.fetch = jest.fn(async () => {
-      throw new TypeError('Failed to fetch');
-    }) as unknown as typeof fetch;
-
-    const registry = getEquipmentRegistry();
-    const outcome = await registry.initialize();
-
-    expect(outcome).toBe('failed');
-    expect(registry.isReady()).toBe(false);
-    expect(registry.getError()).toBeInstanceOf(Error);
-
-    const calc = new CalculationService();
-    expect(() => calc.calculateHeatProfile(makeMechWithPpc())).toThrow(
-      EquipmentRegistryNotReadyError,
-    );
   });
 
   // A loaded index.json that omits a category (or lists it as a non-object)

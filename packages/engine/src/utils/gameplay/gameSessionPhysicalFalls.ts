@@ -1,6 +1,6 @@
 /**
- * Falls that a physical attack causes at once, with no piloting check: a
- * missed death from above, and a unit shoved off a ledge.
+ * Falls that happen at once, with no piloting check: a missed death from
+ * above, a unit shoved off a ledge, and one on ice that breaks.
  */
 import {
   type IFallOnUnit,
@@ -14,6 +14,7 @@ import {
 
 import type { D6Roller } from './diceTypes';
 
+import { skillsInBattle } from './crewSeats';
 import { fallOnUnitEvents } from './fallOnUnit';
 import { appendEvent } from './gameSessionCore';
 import { fallDropBetween, shoveDrop } from './movement/fallDrop';
@@ -91,6 +92,20 @@ export function shovedUnitFall(
   );
 }
 
+/** A 'Mech goes down with the ice it stands on (TWGameManager.java:31488). */
+export function iceFall(fallen: IFallenUnit, waterDepth: number): PhysicalFall {
+  return immediateFall(
+    fallen,
+    {
+      entityId: fallen.unit.id,
+      reason: 'The ice broke',
+      additionalModifier: 0,
+      triggerSource: 'ice_broken',
+    },
+    { drop: { height: waterDepth, waterDepth } },
+  );
+}
+
 function immediateFall(
   { d6Roller, optionalRules, piloting, unit }: IFallenUnit,
   psr: IPendingPSR,
@@ -99,7 +114,14 @@ function immediateFall(
   return {
     ...details,
     unitId: unit.id,
-    pilotingTarget: pilotingTargetFor(unit, piloting, psr, optionalRules),
+    pilotingTarget: pilotingTargetFor(
+      unit,
+      piloting,
+      psr,
+      optionalRules,
+      // Falls nobody rolled for (TWGameManager.java:9741, 17060, 17265).
+      null,
+    ),
     d6Roller,
     reason: psr.reason,
     reasonCode: psr.reasonCode,
@@ -153,9 +175,7 @@ export function appendShovedUnitFalls(
         )
       : shoved;
     const unit = current.currentState.units[displacement.unitId];
-    const piloting = current.units.find(
-      (entry) => entry.id === displacement.unitId,
-    )?.piloting;
+    const piloting = skillsInBattle(current, displacement.unitId).piloting;
     if (!unit || piloting === undefined) return current;
     const fall = shovedUnitFall(
       {

@@ -12,9 +12,7 @@ import type { InfantryArmorKit } from '../../../types/unit/PersonnelInterfaces';
 
 import { SquadMotionType } from '../../../types/unit/BaseUnitInterfaces';
 
-// ============================================================================
 // Morale enum
-// ============================================================================
 
 /**
  * Morale status tracked across the battle. `normal` is the default; `shaken`
@@ -28,9 +26,7 @@ export enum InfantryMorale {
   ROUTED = 'routed',
 }
 
-// ============================================================================
 // Combat state
-// ============================================================================
 
 /**
  * Infantry platoon combat state.
@@ -46,6 +42,8 @@ export enum InfantryMorale {
  * construction unit).
  */
 export interface IInfantryCombatState {
+  /** A platoon that may land: 0 landed, 1 flying. Absent means flying. */
+  readonly altitude?: number;
   /** Platoon strength at battle start; never changes during combat. */
   readonly startingTroopers: number;
   /** Current surviving trooper count (0..startingTroopers). */
@@ -56,6 +54,8 @@ export interface IInfantryCombatState {
   readonly damageDivisor: number;
   /** Space suits, which keep gas out. */
   readonly sealedSuits?: boolean;
+  /** Carries demolition charges to lay in buildings. */
+  readonly demolitionCharges?: true;
   /** A pheromone cloud took it: +1 to its fire for the rest of the battle. */
   readonly pheromoneImpaired?: boolean;
   /** Armor kit (affects Flak ballistic reduction). */
@@ -78,10 +78,17 @@ export interface IInfantryCombatState {
   readonly hasAntiMechTraining: boolean;
   /** Leg infantry with prosthetic MASC, which is harder to hit. */
   readonly legMasc?: boolean;
+  /** What the size of the beast it rides adds to hit it; absent when nothing. */
+  readonly mountSizeToHit?: number;
   /** Set at the start for a platoon that may never attack legs. */
   readonly cannotLegAttack?: true;
+  /** Set at the start for a platoon barred from swarming: very large beasts. */
+  readonly cannotSwarm?: true;
   readonly mountainTroops?: true;
-  readonly motion?: 'umu';
+  /** Extreme temperatures do not slow it. */
+  readonly xct?: true;
+  /** How the platoon moves when it does not go on the ground. */
+  readonly motion?: 'umu' | 'hover' | 'vtol';
   /** The platoon's damage per trooper; without it the platoon cannot swarm. */
   readonly damagePerTrooper?: number;
   /** The unit the platoon is attached to, while it swarms one. */
@@ -99,9 +106,16 @@ const MECHANIZED_MOTION: ReadonlySet<SquadMotionType> = new Set([
   SquadMotionType.VTOL,
 ]);
 
-// ============================================================================
+/** The motions a battle rule asks for. */
+const SPECIAL_MOTION: Partial<
+  Record<SquadMotionType, IInfantryCombatState['motion']>
+> = {
+  [SquadMotionType.UMU]: 'umu',
+  [SquadMotionType.HOVER]: 'hover',
+  [SquadMotionType.VTOL]: 'vtol',
+};
+
 // State construction
-// ============================================================================
 
 /**
  * Parameters for building a fresh combat state.
@@ -117,8 +131,9 @@ interface ICreateInfantryCombatStateParams {
   readonly fieldGunCrew?: number;
   readonly fieldGunAmmo?: number;
   readonly cannotLegAttack?: true;
+  readonly cannotSwarm?: true;
   readonly mountainTroops?: true;
-  readonly motion?: 'umu';
+  readonly motion?: 'umu' | 'hover' | 'vtol';
   readonly damagePerTrooper?: number;
 }
 
@@ -147,6 +162,7 @@ export function createInfantryCombatState(
     fieldGunAmmo,
     hasAntiMechTraining: params.hasAntiMechTraining,
     ...(params.cannotLegAttack && { cannotLegAttack: true }),
+    ...(params.cannotSwarm && { cannotSwarm: true }),
     ...(params.mountainTroops && { mountainTroops: true }),
     ...(params.motion && { motion: params.motion }),
     ...(params.damagePerTrooper !== undefined && {
@@ -165,14 +181,8 @@ export function createInfantryCombatState(
  */
 export function createInfantryCombatStateFromUnit(
   unit: IInfantry,
-  overrides?: {
-    readonly fieldGunCrew?: number;
-    readonly fieldGunAmmo?: number;
-  },
 ): IInfantryCombatState {
   const gun = unit.fieldGuns[0];
-  const crew = overrides?.fieldGunCrew ?? gun?.crew ?? 0;
-  const ammo = overrides?.fieldGunAmmo ?? (gun !== undefined ? 10 : 0);
   const created = createInfantryCombatState({
     startingTroopers: unit.platoonStrength,
     mechanized: MECHANIZED_MOTION.has(unit.motionType),
@@ -180,18 +190,22 @@ export function createInfantryCombatStateFromUnit(
     armorKit: unit.armorKit,
     hasAntiMechTraining: unit.hasAntiMechTraining,
     cannotLegAttack: unit.canLegAttack ? undefined : true,
+    cannotSwarm: unit.cannotSwarm,
     mountainTroops: unit.isMountainTroops ? true : undefined,
-    motion: unit.motionType === SquadMotionType.UMU ? 'umu' : undefined,
+    motion: SPECIAL_MOTION[unit.motionType],
     damagePerTrooper: unit.damagePerTrooper,
-    fieldGunCrew: crew,
-    fieldGunAmmo: ammo,
+    fieldGunCrew: gun?.crew,
+    fieldGunAmmo: gun && 10,
   });
-  return unit.sealedSuits ? { ...created, sealedSuits: true } : created;
+  return {
+    ...created,
+    ...(unit.sealedSuits && { sealedSuits: true }),
+    ...(unit.demolitionCharges && { demolitionCharges: true }),
+    ...(unit.isXct && { xct: true }),
+  };
 }
 
-// ============================================================================
 // Derived helpers
-// ============================================================================
 
 /**
  * The 25% morale threshold — when `survivingTroopers` drops below this value

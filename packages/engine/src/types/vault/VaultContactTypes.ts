@@ -8,11 +8,7 @@ import type { ResultType } from '@/types/common/result';
 
 import type { ShareableContentType } from './VaultCoreTypes';
 
-// =============================================================================
 // Contact Types
-// =============================================================================
-
-export type ContactStatus = 'online' | 'offline' | 'connecting' | 'syncing';
 
 export interface IContact {
   id: string;
@@ -58,9 +54,7 @@ export interface IAddContactError {
 
 export type IAddContactResult = ResultType<IAddContactData, IAddContactError>;
 
-// =============================================================================
 // Vault Folder Types
-// =============================================================================
 
 export interface IVaultFolder {
   id: string;

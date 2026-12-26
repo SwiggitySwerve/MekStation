@@ -13,8 +13,7 @@
  *
  * ANY BRANCH. Each segment is read under its own `branchId`: the live
  * path (`main` for a mirrored stream, `root` at genesis) and an
- * activated candidate alike. `journalBranchSegmentReader` refuses every
- * id but `root` and is deliberately not wrapped.
+ * activated candidate alike.
  *
  * STORED DIGESTS, NEVER RECHAINED. Every event carries the predecessor
  * digest the journal recorded when it was appended, so a window that
@@ -36,8 +35,8 @@ import type { IProjectableBranchEvent } from '@/lib/events/journal/EventHistoryC
 import type { IEventJournal } from '@/lib/events/journal/EventJournalContract';
 import type { IMatchJournalEnvelope } from '@/lib/multiplayer/server/MatchStreamJournalMirror';
 
+import { campaignBranchSegmentReader } from '@/lib/campaign/rebuild/campaignBranchSegmentReader';
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
-import { EVENT_JOURNAL_MAX_PAGE_SIZE } from '@/lib/events/journal/EventJournalContract';
 import { isGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 /**
@@ -81,35 +80,17 @@ function toProjectableMatchEvent(
 
 /**
  * Read `(fromRevision, throughRevision]` of the segment's own branch from
- * the journal, page by page, and map each stored event through
- * `toProjectableMatchEvent`. Stops early when the journal runs out, so a
- * short branch answers fewer events and the resolver's count check
- * refuses it; nothing is padded or re-derived.
+ * the journal (`campaignBranchSegmentReader` pages it), then map each
+ * stored event through `toProjectableMatchEvent`. A short branch answers
+ * fewer events and the resolver's count check refuses it; nothing is
+ * padded or re-derived.
  */
 export function matchJournalBranchSegmentReader(
   journal: IEventJournal<IMatchJournalEnvelope>,
 ): IBranchSegmentReader<IProjectableBranchEvent> {
+  const stored = campaignBranchSegmentReader(journal);
   return {
-    read: async (stream, segment) => {
-      const collected: IProjectableBranchEvent[] = [];
-      let after = segment.fromRevision;
-      while (after < segment.throughRevision) {
-        const page = await journal.readStream({
-          streamType: stream.streamType,
-          streamId: stream.streamId,
-          branchId: segment.branchId,
-          afterRevision: after,
-          limit: Math.min(
-            EVENT_JOURNAL_MAX_PAGE_SIZE,
-            segment.throughRevision - after,
-          ),
-        });
-        const last = page[page.length - 1];
-        if (!last) break;
-        collected.push(...page.map(toProjectableMatchEvent));
-        after = last.streamRevision;
-      }
-      return collected;
-    },
+    read: async (stream, segment) =>
+      (await stored.read(stream, segment)).map(toProjectableMatchEvent),
   };
 }

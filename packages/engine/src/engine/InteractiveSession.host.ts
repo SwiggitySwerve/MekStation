@@ -5,11 +5,9 @@
  * before any page runs. With none, as on the server, nothing is saved.
  */
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
+import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
-import {
-  GameEventType,
-  type IGameEvent,
-} from '@/types/gameplay/GameSessionInterfaces';
+import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
 import type {
   IOutcomePublicationRecord,
@@ -36,6 +34,7 @@ export interface IInteractiveMatchLog {
     readonly matchId: string;
     readonly status?: 'active' | 'completed';
     readonly assignedCatalogUnits?: readonly IAssignedCatalogUnit[];
+    readonly watched?: true;
   }): Promise<unknown>;
   markMatchCompleted(matchId: string, completedAt?: string): Promise<unknown>;
   getOutcomePublication(

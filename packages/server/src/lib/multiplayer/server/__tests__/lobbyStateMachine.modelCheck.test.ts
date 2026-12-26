@@ -252,7 +252,6 @@ describe('lobbyStateMachine + spectatorSeats exhaustive BFS model check', () => 
     if (!result.proved) {
       throw new Error(formatModelCheckFailure(result, formatAction));
     }
-    expect(result.proved).toBe(true);
     expect(result.statesExplored).toBeGreaterThan(50);
   });
 });

@@ -13,6 +13,7 @@ import { resolveLocalFogPlayerId } from '@/utils/gameplay/viewerVisibility';
 
 import { useFogRedactedEvents } from '../GameplayLayout.fogEvents';
 import { recordedUnitName } from '../recordedUnitName';
+import { useNamedBattle } from '../unitDesignNames';
 import { attackPassReason, EARLY_MELEE_GUIDANCE } from './turnPresentation';
 import { InitiativeDecision, VolleyReview } from './TurnReadout';
 
@@ -91,11 +92,9 @@ export function CompletedVolley({
     resolveLocalFogPlayerId(session.sideOwners, viewer),
     grid,
   );
+  const { units } = useNamedBattle(session);
   const names = Object.fromEntries(
-    session.units.map((unit) => [
-      unit.id,
-      recordedUnitName(unit.name || unit.unitRef),
-    ]),
+    units.map((unit) => [unit.id, recordedUnitName(unit.name || unit.unitRef)]),
   );
   return (
     <VolleyReview state={session.currentState} events={events} names={names} />

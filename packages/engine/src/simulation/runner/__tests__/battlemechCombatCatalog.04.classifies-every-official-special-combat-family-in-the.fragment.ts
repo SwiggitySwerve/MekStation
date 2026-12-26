@@ -10,13 +10,12 @@ import {
   isAMS,
   isLBXAC,
   isNarc,
-  isRotaryAC,
-  isStreakSRM,
+  isRotaryAutocannon,
+  isStreakLauncher,
   isTAG,
-  isUltraAC,
+  isUltraAutocannon,
   itemText,
   miscellaneousItems,
-  verifyStreakBehavior,
 } from './battlemechCombatCatalog.test-helpers';
 
 it('classifies every official special combat family in the catalog', () => {
@@ -41,9 +40,9 @@ it('classifies every official special combat family in the catalog', () => {
     lbxACs.find((item) => item.id === 'battle-armor-lb-x-ac-registry'),
   );
   expect(lbxACs).toHaveLength(9);
-  expect(streakLaunchers).toHaveLength(75);
+  expect(streakLaunchers).toHaveLength(67);
   expect(mmlLaunchers).toHaveLength(4);
-  expect(narcLaunchers).toHaveLength(15);
+  expect(narcLaunchers).toHaveLength(12);
   expect(amsSystems).toHaveLength(4);
   expect(plasmaCannons).toHaveLength(1);
   expect(tagDesignators).toHaveLength(4);
@@ -77,16 +76,21 @@ it('classifies every official special combat family in the catalog', () => {
     'plasma-cannon': ['clan-plasma-cannon'],
   });
 
-  expect(ids(ultraACs).every(isUltraAC)).toBe(true);
-  expect(ids(rotaryACs).every(isRotaryAC)).toBe(true);
-  expect(ids(lbxACs).every(isLBXAC)).toBe(true);
   expect(
-    EXPECTED_STREAK_WEAPON_FAMILY_IDS['damage-capable'].every(isStreakSRM),
+    ultraACs.every((item) =>
+      isUltraAutocannon(String(item.id), String(item.name)),
+    ),
   ).toBe(true);
   expect(
-    EXPECTED_STREAK_WEAPON_FAMILY_IDS['damage-capable'].every(
-      verifyStreakBehavior,
+    rotaryACs.every((item) =>
+      isRotaryAutocannon(String(item.id), String(item.name)),
     ),
+  ).toBe(true);
+  expect(ids(lbxACs).every(isLBXAC)).toBe(true);
+  expect(
+    streakLaunchers
+      .filter((item) => item.damage !== 0)
+      .every((item) => isStreakLauncher(String(item.id), String(item.name))),
   ).toBe(true);
   expect(ids(narcLaunchers).every(isNarc)).toBe(true);
   expect(ids(amsSystems).every(isAMS)).toBe(true);

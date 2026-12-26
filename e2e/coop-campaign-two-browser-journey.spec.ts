@@ -8,6 +8,10 @@
  *   - guest sends a campaign proposal over the campaign-sync socket
  *   - host approves it through the GM review surface
  *   - guest mirror updates from rendered UI and survives reload
+ *   - guest sees the campaign's name and House, also one named later
+ *   - guest on Forces and Missions follows the days the host advances
+ *   - guest is told while the host is away, also after a reload, and may
+ *     propose again when they are back
  *   - a saved GM rule change invalidates both reviews and persists on reload
  *
  * Mission launch/post-battle browser proof is intentionally bounded here:
@@ -53,6 +57,7 @@ interface ICreateCoopMatchResponse {
 interface ICampaignRecordResponse {
   readonly body: {
     readonly currentDate: string;
+    readonly factionId: string;
   };
 }
 
@@ -110,10 +115,6 @@ async function readGuestMirrorSalvage(page: Page): Promise<number> {
   return readRenderedNumber(page, 'guest-mirror-salvage');
 }
 
-async function readGuestMirrorUnitCount(page: Page): Promise<number> {
-  return readRenderedNumber(page, 'guest-mirror-unit-count');
-}
-
 async function readRenderedNumber(page: Page, testId: string): Promise<number> {
   const text = (await page.getByTestId(testId).textContent()) ?? '';
   expect(text.toLowerCase()).not.toContain('pending');
@@ -132,89 +133,127 @@ async function waitForCampaignStoreReady(page: Page): Promise<void> {
       };
       return win.__ZUSTAND_STORES__?.campaign !== undefined;
     },
+    undefined,
     { timeout: 15_000 },
   );
 }
 
-async function enqueueCoopBattleOutcome(
-  page: Page,
-  input: {
-    readonly matchId: string;
-    readonly playerDestroyed: boolean;
-    readonly playerFinalStatus: 'damaged' | 'destroyed';
-    readonly opponentUnitId: string;
-  },
-): Promise<void> {
-  await page.evaluate(
-    ({ matchId, playerDestroyed, playerFinalStatus, opponentUnitId }) => {
-      const win = window as unknown as {
-        __ZUSTAND_STORES__?: {
-          campaign?: {
-            getState: () => {
-              enqueueOutcome: (outcome: Record<string, unknown>) => void;
-            };
+/** Names the campaign's House as the host. */
+async function nameHouse(page: Page, factionId: string): Promise<void> {
+  await waitForCampaignStoreReady(page);
+  await page.evaluate(async (id) => {
+    const win = window as unknown as {
+      __ZUSTAND_STORES__: {
+        campaign: {
+          getState: () => {
+            updateCampaign: (patch: { factionId: string }) => unknown;
           };
         };
       };
-      const state = win.__ZUSTAND_STORES__?.campaign?.getState();
-      if (!state) {
-        throw new Error('Campaign store not exposed on window');
-      }
+    };
+    await win.__ZUSTAND_STORES__.campaign
+      .getState()
+      .updateCampaign({ factionId: id });
+  }, factionId);
+}
 
-      const unitDelta = (
-        unitId: string,
-        side: 'player' | 'opponent',
-        destroyed: boolean,
-        finalStatus: 'damaged' | 'destroyed',
-      ) => ({
-        unitId,
-        side,
-        destroyed,
-        finalStatus,
-        armorRemaining: { CT: 5, LT: 12, RT: 12 },
-        internalsRemaining: { CT: 6, LT: 8, RT: 8 },
-        destroyedLocations: [],
-        destroyedComponents: [],
-        heatEnd: 4,
-        ammoRemaining: {},
-        pilotState: {
-          conscious: true,
-          wounds: 1,
-          killed: false,
-          finalStatus: 'wounded',
-        },
-      });
+/** Every campaign subtitle the page shows from now on, in order. */
+async function recordFactions(page: Page): Promise<() => Promise<string[]>> {
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { __factions: string[] }).__factions = seen;
+    new MutationObserver(() => {
+      const [shown] =
+        /Faction: [\w ]+/.exec(
+          document.querySelector('h1')?.parentElement?.innerText ?? '',
+        ) ?? [];
+      if (shown && shown !== seen.at(-1)) seen.push(shown);
+    }).observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+  });
+  return () =>
+    page.evaluate(
+      () => (window as unknown as { __factions: string[] }).__factions,
+    );
+}
 
-      state.enqueueOutcome({
+/** The day of the campaign the page holds; not every page shows it. */
+async function readHeldDate(page: Page): Promise<string | undefined> {
+  return page.evaluate(() => {
+    const win = window as unknown as {
+      __ZUSTAND_STORES__?: {
+        campaign?: {
+          getState: () => { campaign: { currentDate: Date } | null };
+        };
+      };
+    };
+    return win.__ZUSTAND_STORES__?.campaign
+      ?.getState()
+      .campaign?.currentDate.toISOString()
+      .slice(0, 10);
+  });
+}
+
+async function countHostBattle(page: Page, matchId: string): Promise<void> {
+  const isCounted = await page.evaluate(async (id) => {
+    const win = window as unknown as {
+      __ZUSTAND_STORES__?: {
+        campaign?: {
+          getState: () => {
+            enqueueOutcome: (outcome: Record<string, unknown>) => void;
+            retryOutcomeApplication: (
+              matchId: string,
+            ) => boolean | Promise<boolean>;
+          };
+        };
+      };
+    };
+    const state = win.__ZUSTAND_STORES__?.campaign?.getState();
+    if (!state) throw new Error('Campaign store not exposed on window');
+    state.enqueueOutcome({
+      version: 1,
+      matchId: id,
+      contractId: `e2e-coop-contract-${id}`,
+      scenarioId: `e2e-coop-scenario-${id}`,
+      endReason: 'destruction',
+      report: {
         version: 1,
-        matchId,
-        contractId: `e2e-coop-contract-${matchId}`,
-        scenarioId: `e2e-coop-scenario-${matchId}`,
-        endReason: 'destruction',
-        report: {
-          version: 1,
-          matchId,
-          winner: 'player',
-          reason: 'destruction',
-          turnCount: 5,
-          units: [],
-          mvpUnitId: null,
-          log: [],
+        matchId: id,
+        winner: 'player',
+        reason: 'destruction',
+        turnCount: 5,
+        units: [],
+        mvpUnitId: null,
+        log: [],
+      },
+      unitDeltas: [
+        {
+          unitId: `enemy-of-${id}`,
+          side: 'opponent',
+          destroyed: true,
+          finalStatus: 'destroyed',
+          armorRemaining: { CT: 0 },
+          internalsRemaining: { CT: 0 },
+          destroyedLocations: ['CT'],
+          destroyedComponents: [],
+          heatEnd: 4,
+          ammoRemaining: {},
+          pilotState: {
+            conscious: true,
+            wounds: 1,
+            killed: false,
+            finalStatus: 'wounded',
+          },
         },
-        unitDeltas: [
-          unitDelta(
-            'e2e-coop-unit-1',
-            'player',
-            playerDestroyed,
-            playerFinalStatus,
-          ),
-          unitDelta(opponentUnitId, 'opponent', true, 'destroyed'),
-        ],
-        capturedAt: new Date().toISOString(),
-      });
-    },
-    input,
-  );
+      ],
+      capturedAt: new Date().toISOString(),
+    });
+    return state.retryOutcomeApplication(id);
+  }, matchId);
+  expect(isCounted).toBe(true);
 }
 
 async function readDashboardDate(page: Page): Promise<string> {
@@ -249,14 +288,23 @@ async function expectGuestDashboardSynced(page: Page): Promise<void> {
   await expect(page.getByTestId('guest-mirror-sync-summary')).toBeVisible({
     timeout: 20_000,
   });
-  await expect(page.getByTestId('guest-mirror-sync-status')).toContainText(
-    'synced',
+  await expect(page.getByTestId('campaign-sync-state')).toHaveAttribute(
+    'data-sync-state',
+    'live',
     { timeout: 20_000 },
   );
   await expect(page.getByTestId('host-gm-review-surface')).toHaveCount(0);
   await expect(page.getByTestId('host-command-authority-private')).toHaveCount(
     0,
   );
+  await expect(
+    page.getByText('Only the host can advance the day.'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', {
+      name: /^(Advance|Generate Mission|Save Now|Delete Campaign)/,
+    }),
+  ).toHaveCount(0);
 }
 
 async function reviewSharedRules(host: Page, guest: Page): Promise<void> {
@@ -310,6 +358,24 @@ async function reviewSharedRules(host: Page, guest: Page): Promise<void> {
   await expect(hostPanel).toContainText(
     'Every member has reviewed these rules.',
   );
+}
+
+/** The guest is on Finances; the host's page leaves the campaign and returns. */
+async function followGmAbsence(host: Page, guest: Page): Promise<void> {
+  const campaignUrl = host.url();
+  const banner = guest.getByTestId('campaign-sync-state');
+  const spend = guest.getByTestId('guest-action-SpendFunds');
+  const away = 'The game master is away. Proposals wait until they are back.';
+  await host.goto('about:blank');
+  await expect(banner).toHaveText(away, { timeout: 20_000 });
+  await expect(spend).toBeDisabled();
+  await guest.reload();
+  await expect(banner).toHaveText(away, { timeout: 20_000 });
+  await host.goto(campaignUrl);
+  await expect(banner).toHaveAttribute('data-sync-state', 'live', {
+    timeout: 20_000,
+  });
+  await expect(spend).toBeEnabled();
 }
 
 test.describe('live co-op campaign two-browser journey', () => {
@@ -380,6 +446,18 @@ test.describe('live co-op campaign two-browser journey', () => {
         timeout: 20_000,
       });
 
+      await nameHouse(hostPage, 'Draconis Combine');
+      const readFaction = async (): Promise<string> => {
+        const response = await request.get(
+          `/api/campaigns/${encodeURIComponent(campaignIdFromUrl(hostPage))}`,
+        );
+        const record = (await response.json()) as ICampaignRecordResponse;
+        return record.body.factionId;
+      };
+      await expect
+        .poll(readFaction, { timeout: 20_000 })
+        .toBe('Draconis Combine');
+
       const guestIdentity = await seedIdentity(
         request,
         'Co-op Guest E2E',
@@ -398,6 +476,7 @@ test.describe('live co-op campaign two-browser journey', () => {
         .getByTestId('join-coop-password-input')
         .fill(GUEST_PASSWORD);
 
+      const factionsShown = await recordFactions(guestPage);
       const guestTokenResponse = guestPage.waitForResponse(
         (response) =>
           response.url().includes('/api/multiplayer/auth/token') &&
@@ -414,6 +493,24 @@ test.describe('live co-op campaign two-browser journey', () => {
       await guestTokenResponse;
 
       await expectGuestDashboardSynced(guestPage);
+      const hostTitle = await hostPage
+        .getByRole('heading', { level: 1 })
+        .innerText();
+      await expect(guestPage.getByRole('heading', { level: 1 })).toHaveText(
+        hostTitle,
+        { timeout: 20_000 },
+      );
+      await expect(
+        guestPage.getByText('Faction: Draconis Combine'),
+      ).toBeVisible({ timeout: 20_000 });
+      expect(await factionsShown()).toEqual(['Faction: Draconis Combine']);
+      await nameHouse(hostPage, 'Federated Suns');
+      await expect
+        .poll(readFaction, { timeout: 20_000 })
+        .toBe('Federated Suns');
+      await expect(guestPage.getByText('Faction: Federated Suns')).toBeVisible({
+        timeout: 20_000,
+      });
       const guestCampaignId = campaignIdFromUrl(guestPage);
       const initialGuestBalance = await readGuestMirrorBalance(guestPage);
       const initialGuestDate = await readDashboardDate(guestPage);
@@ -425,13 +522,28 @@ test.describe('live co-op campaign two-browser journey', () => {
           timeout: 20_000,
         })
         .not.toBe(initialGuestDate);
-      const advancedDate = await readServerCampaignDate(
-        request,
-        guestCampaignId,
-      );
+      let advancedDate = await readServerCampaignDate(request, guestCampaignId);
       await expect
         .poll(() => readDashboardDate(guestPage), { timeout: 20_000 })
         .toBe(advancedDate);
+
+      for (const page of ['forces', 'missions']) {
+        await guestPage.goto(`/gameplay/campaigns/${guestCampaignId}/${page}`);
+        await expect(
+          guestPage.getByTestId('campaign-sync-state'),
+        ).toHaveAttribute('data-sync-state', 'live', { timeout: 20_000 });
+        const before = advancedDate;
+        await hostPage.getByTestId('advance-day-btn').click();
+        await expect
+          .poll(() => readServerCampaignDate(request, guestCampaignId), {
+            timeout: 20_000,
+          })
+          .not.toBe(before);
+        advancedDate = await readServerCampaignDate(request, guestCampaignId);
+        await expect
+          .poll(() => readHeldDate(guestPage), { timeout: 20_000 })
+          .toBe(advancedDate);
+      }
 
       await guestPage.goto(`/gameplay/campaigns/${guestCampaignId}/finances`);
       await expect(guestPage.getByTestId('guest-proposal-surface')).toBeVisible(
@@ -469,6 +581,8 @@ test.describe('live co-op campaign two-browser journey', () => {
         guestPage.getByTestId('guest-proposal-committed'),
       ).toBeVisible({ timeout: 20_000 });
 
+      await followGmAbsence(hostPage, guestPage);
+
       await guestPage.goto(`/gameplay/campaigns/${guestCampaignId}`);
       await expectGuestDashboardSynced(guestPage);
       await expect
@@ -476,7 +590,7 @@ test.describe('live co-op campaign two-browser journey', () => {
         .toBe(initialGuestBalance - GUEST_SPEND_AMOUNT);
 
       const campaignPath = `/api/campaigns/${encodeURIComponent(guestCampaignId)}`;
-      const [reloadCampaignGet] = await Promise.all([
+      await Promise.all([
         guestPage.waitForRequest(
           (request) =>
             new URL(request.url()).pathname === campaignPath &&
@@ -486,7 +600,6 @@ test.describe('live co-op campaign two-browser journey', () => {
         guestPage.reload(),
       ]);
       await expectGuestDashboardSynced(guestPage);
-      expect(new URL(reloadCampaignGet.url()).pathname).toBe(campaignPath);
       const savedRules = guestPage.getByTestId('shared-battle-rules');
       await expect(savedRules).toContainText('You reviewed these rules.');
       await expect(savedRules).toContainText(
@@ -505,50 +618,21 @@ test.describe('live co-op campaign two-browser journey', () => {
         .poll(() => readGuestMirrorBalance(guestPage), { timeout: 20_000 })
         .toBe(initialGuestBalance - GUEST_SPEND_AMOUNT);
 
-      // Reconciliation is host-authored. Use the sanctioned store bridge as
-      // the trigger and assert only against guest-rendered mirror state.
+      // A battle fought in the host's own browser reaches the guest with the
+      // host's save that counts it.
       await waitForCampaignStoreReady(hostPage);
       const sharedBalance = initialGuestBalance - GUEST_SPEND_AMOUNT;
-      expect(await readGuestMirrorBalance(guestPage)).toBe(sharedBalance);
-      expect(await readGuestMirrorUnitCount(guestPage)).toBe(0);
       expect(await readGuestMirrorSalvage(guestPage)).toBe(0);
-
-      await enqueueCoopBattleOutcome(hostPage, {
-        matchId: 'e2e-coop-reconcile-1',
-        playerDestroyed: false,
-        playerFinalStatus: 'damaged',
-        opponentUnitId: 'e2e-coop-opfor-1',
-      });
-
-      await expect
-        .poll(() => readGuestMirrorUnitCount(guestPage), { timeout: 20_000 })
-        .toBe(1);
-      await expect
-        .poll(() => readGuestMirrorSalvage(guestPage), { timeout: 20_000 })
-        .toBe(50_000);
-      await expect
-        .poll(() => readGuestMirrorBalance(guestPage), { timeout: 20_000 })
-        .toBe(sharedBalance);
-
-      await enqueueCoopBattleOutcome(hostPage, {
-        matchId: 'e2e-coop-reconcile-2',
-        playerDestroyed: true,
-        playerFinalStatus: 'destroyed',
-        opponentUnitId: 'e2e-coop-opfor-2',
-      });
-
-      // A destroyed unit stays on the roster with status destroyed
-      // (OD-u35g-coop-outcome-rewrites-record), so the mirror keeps it.
-      await expect(guestPage.getByTestId('guest-mirror-unit-count')).toHaveText(
-        '1, 1 destroyed',
-        { timeout: 20_000 },
-      );
-      await expect
-        .poll(() => readGuestMirrorSalvage(guestPage), { timeout: 20_000 })
-        .toBe(100_000);
-      await expect
-        .poll(() => readGuestMirrorBalance(guestPage), { timeout: 20_000 })
-        .toBe(sharedBalance);
+      for (const [index, salvage] of [50_000, 100_000].entries()) {
+        await countHostBattle(
+          hostPage,
+          `e2e-coop-battle-${index}-${guestCampaignId}`,
+        );
+        await expect
+          .poll(() => readGuestMirrorSalvage(guestPage), { timeout: 20_000 })
+          .toBe(salvage);
+      }
+      expect(await readGuestMirrorBalance(guestPage)).toBe(sharedBalance);
 
       // The host ends the session: the guest is told and leaves, the host
       // keeps the campaign and can host the same one again.

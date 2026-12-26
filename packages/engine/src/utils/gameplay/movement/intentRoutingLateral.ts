@@ -1,3 +1,5 @@
+import type { MovementTravelMode } from '@/types/gameplay';
+
 import { getHeatMovementPenalty } from '@/constants/heat';
 import {
   AXIAL_DIRECTION_DELTAS,
@@ -11,27 +13,20 @@ import {
   type IUnitGameState,
   type StandUpMode,
 } from '@/types/gameplay';
-import { representedUnitImmobileReason } from '@/utils/gameplay/unitImmobility';
+import { representedUnitMoveRefusal } from '@/utils/gameplay/unitImmobility';
 import { itemAt } from '@/utils/indexed';
 
 import type { IMovementProjectionRuleOptions } from './reachableProjectionTypes';
-import type { UnitMovementType } from './types';
 
 import { isInBounds } from '../hexGrid';
 import { coordToKey, hexDistance } from '../hexMath';
-import {
-  pendingAltitudeControlMovementCost,
-  withPendingAltitudeControlProjection,
-} from './altitudeControlAccounting';
+import { withPendingAltitudeControlProjection } from './altitudeControlAccounting';
 import {
   getMovementStepCostBreakdown,
   movementCostContextForStep,
   type IMovementCostContext,
 } from './calculations';
-import {
-  pendingConversionMovementCost,
-  withPendingConversionProjection,
-} from './conversionAccounting';
+import { withPendingConversionProjection } from './conversionAccounting';
 import { resolveMovementCostContextForCapability } from './costContext';
 import { pilotMovementFacts } from './costContext';
 import {
@@ -47,6 +42,7 @@ import {
 import { movementModeForPath } from './mode';
 import { calculateMovementHeat } from './modifiers';
 import { canEndMovementAt, canLeaveMovementHex } from './movementAccess';
+import { movementReserve } from './movementReserve';
 import { deriveHullDownExitProjection } from './reachableProjectionHelpers';
 import { resolveStandingPostureAccounting } from './standaloneStandUp';
 import { deriveStandUpProjection } from './standUpProjection';
@@ -59,7 +55,7 @@ interface ISingleStepForwardLateralLegParams {
   readonly fromFacing: Facing;
   readonly to: IHexCoordinate;
   readonly mode: MovementType;
-  readonly unitMovementType: UnitMovementType;
+  readonly unitMovementType: MovementTravelMode;
   readonly capability: IMovementCapability;
   readonly turnRules: IGroundTurnRules | undefined;
   readonly startsMove: boolean;
@@ -160,7 +156,7 @@ export function withSingleStepForwardLateralEnvelopeHexes(
   }
   if (
     !canLeaveMovementHex(grid, unit.position, mode, unit.id) ||
-    representedUnitImmobileReason(unit) !== null ||
+    representedUnitMoveRefusal(unit) !== null ||
     isStuckMovementBlocked(unit, mode)
   ) {
     return envelope;
@@ -187,10 +183,8 @@ export function withSingleStepForwardLateralEnvelopeHexes(
       standUpMode,
       hasJustStood: ruleOptions.hasJustStood,
     });
-  const pendingConversion = pendingConversionMovementCost(unit);
-  const pendingAltitudeControl = pendingAltitudeControlMovementCost(unit);
-  const reservedCost =
-    standingCost + pendingConversion.mpCost + pendingAltitudeControl.mpCost;
+  const { pendingConversion, pendingAltitudeControl, reservedCost } =
+    movementReserve(unit, standingCost);
   const movementMode = movementModeForPath(mode, capability);
   const turnRules = groundTurnRulesForUnit(unit, capability);
   const baseCostContext = resolveMovementCostContextForCapability(
@@ -275,6 +269,7 @@ export function withSingleStepForwardLateralEnvelopeHexes(
     const standUpProjection = deriveStandUpProjection(
       unit,
       capability,
+      grid,
       standUpMode,
       ruleOptions,
     );

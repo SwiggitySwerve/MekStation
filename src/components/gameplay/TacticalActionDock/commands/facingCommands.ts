@@ -9,18 +9,21 @@
 import {
   GamePhase,
   type ITacticalCommand,
+  type IChargeOrder,
+  type ICommandAmount,
   type ITacticalCommandContext,
+  type OfferedUnitOrder,
   type IEquipmentOrder,
   type IWeaponJamOrder,
-  type UnitOrder,
 } from '@/types/gameplay';
 import { ammoDumpOrderId } from '@/types/gameplay/GameSessionStatusEvents';
 
 import {
+  CHARGE_QUESTION,
   CLEAR_TURRET_JAM_ORDER,
   clearWeaponJamOrder,
   stealthArmorOrder,
-  UNIT_ORDER_TEXT,
+  unitOrderText,
 } from '../../unitSystemOrders';
 import {
   activeUnitTurnAvailability,
@@ -58,6 +61,9 @@ export function buildUnitSystemCommands(
     | 'activeUnitStealthArmorOrder'
     | 'activeUnitEquipmentOrders'
     | 'activeUnitOrders'
+    | 'activeUnitCharges'
+    | 'activeUnitDetonation'
+    | 'activeUnitAttacksWhileClearing'
   >,
 ): readonly ITacticalCommand[] {
   return [
@@ -67,15 +73,26 @@ export function buildUnitSystemCommands(
       ? [stealthArmorCommand(ctx.activeUnitStealthArmorOrder)]
       : []),
     ...(ctx?.activeUnitEquipmentOrders ?? []).map(equipmentCommand),
-    ...(ctx?.activeUnitOrders ?? []).map(unitOrderCommand),
+    ...(ctx?.activeUnitCharges ?? []).map(chargeCommand),
+    ...(ctx?.activeUnitOrders ?? []).map((order) =>
+      unitOrderCommand(
+        order,
+        ctx?.activeUnitAttacksWhileClearing,
+        order === 'detonate' ? ctx?.activeUnitDetonation : undefined,
+      ),
+    ),
   ];
 }
 
 /** Each ECM, shutdown, startup or dodge order has this id followed by it. */
 export const UNIT_ORDER_COMMAND = 'facing.order';
 
-function unitOrderCommand(order: UnitOrder): ITacticalCommand {
-  const { label, detail } = UNIT_ORDER_TEXT[order];
+function unitOrderCommand(
+  order: OfferedUnitOrder,
+  attacksWhileClearing?: true,
+  amount?: ICommandAmount,
+): ITacticalCommand {
+  const { label, detail } = unitOrderText(order, attacksWhileClearing);
   return {
     ...ClearTurretJamCommand,
     id: `${UNIT_ORDER_COMMAND}.${order}`,
@@ -86,7 +103,36 @@ function unitOrderCommand(order: UnitOrder): ITacticalCommand {
       GamePhase.PhysicalAttack,
     ],
     confirmationDetail: detail,
-    commit: commitStaticAction('unit-order', { order }),
+    confirmationAmount: amount,
+    commit: (_ctx, troopers) => ({
+      actionId: 'unit-order',
+      payload: { order, ...(troopers !== undefined && { troopers }) },
+    }),
+  };
+}
+
+const CHARGE_COMMAND = `${UNIT_ORDER_COMMAND}.charge`;
+
+/** One order for each charge; they stand in a `ChargeList`. */
+export const isChargeCommand = ({ id }: ITacticalCommand): boolean =>
+  id.startsWith(CHARGE_COMMAND);
+
+function chargeCommand({
+  charge,
+  label,
+  detail,
+}: IChargeOrder): ITacticalCommand {
+  const { hex, damage } = charge;
+  return {
+    ...ClearTurretJamCommand,
+    id: `${CHARGE_COMMAND}.${hex.q},${hex.r}.${damage}`,
+    label,
+    confirmationDetail: detail,
+    confirmationWords: CHARGE_QUESTION,
+    commit: commitStaticAction('unit-order', {
+      order: 'detonate-charges',
+      charge,
+    }),
   };
 }
 
@@ -95,7 +141,10 @@ export const SWITCH_EQUIPMENT_COMMAND = 'facing.switch-equipment';
 
 const AMMO_DUMP_COMMAND = `${SWITCH_EQUIPMENT_COMMAND}.${ammoDumpOrderId('')}`;
 
-/** One order for each ammunition bin: too many to stand on the board. */
+/**
+ * One order for each ammunition bin: too many to stand on the board. They sit
+ * in the Orders panel, or in `AmmoDumpShelf` while the unit chooses its shots.
+ */
 export const isAmmoDumpCommand = ({ id }: ITacticalCommand): boolean =>
   id.startsWith(AMMO_DUMP_COMMAND);
 
@@ -176,12 +225,14 @@ function equipmentCommand({
   on,
   label,
   detail,
+  question,
 }: IEquipmentOrder): ITacticalCommand {
   return {
     ...stealthArmorCommand(on ? 'on' : 'off'),
     id: `${SWITCH_EQUIPMENT_COMMAND}.${weaponId ?? 'blue-shield'}`,
     label,
     confirmationDetail: detail,
+    confirmationWords: question,
     commit: commitStaticAction('switch-equipment', { weaponId, on }),
   };
 }

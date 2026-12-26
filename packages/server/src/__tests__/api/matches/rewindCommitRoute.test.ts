@@ -26,11 +26,9 @@ import path from 'node:path';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
-import type { IVaultIdentity } from '@/types/vault';
 
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
-import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
 import {
   _resetDefaultMatchStore,
@@ -44,7 +42,6 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { generateKeyPair } from '@/services/vault/IdentityService';
 import {
   CombatEndReason,
   type ICombatOutcome,
@@ -54,7 +51,8 @@ import {
   GamePhase,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { encodeTokenForWire } from '@/types/multiplayer/Player';
+
+import { type IHolder, mintHolder } from '../campaigns/campaignRouteFixture';
 
 /**
  * Every viewer the probe was asked about. The probe is built INSIDE the
@@ -89,25 +87,6 @@ jest.mock('@/lib/multiplayer/server/projection/combatViewerProbe', () => {
 const MATCH_ID = 'match-rewind-commit-route';
 const AT = '2026-09-02T00:00:00.000Z';
 const HEAD_REVISION = 4;
-
-interface IHolder {
-  readonly playerId: string;
-  readonly wire: string;
-}
-
-async function mintHolder(name: string): Promise<IHolder> {
-  const keys = await generateKeyPair();
-  const identity: IVaultIdentity = {
-    id: `identity-${name}`,
-    displayName: name,
-    publicKey: Buffer.from(keys.publicKey).toString('base64'),
-    privateKey: Buffer.from(keys.privateKey).toString('base64'),
-    friendCode: 'AAAA-BBBB-CCCC-DDDD',
-    createdAt: '2026-08-23T00:00:00.000Z',
-  };
-  const token = await issuePlayerToken(identity);
-  return { playerId: token.playerId, wire: encodeTokenForWire(token) };
-}
 
 function gameEvent(sequence: number, matchId = MATCH_ID): IGameEvent {
   return {
@@ -148,7 +127,7 @@ describe('POST /api/matches/[id]/rewind-commit', () => {
     await seedMatch(MATCH_ID);
   });
 
-  /** Create the match and commit its four events as one command batch. */
+  /** Create the match and commit its four events as two orders of two. */
   async function seedMatch(matchId: string): Promise<void> {
     await store.createMatch(
       activeMeta({
@@ -156,13 +135,17 @@ describe('POST /api/matches/[id]/rewind-commit', () => {
         config: { mapRadius: 4, turnLimit: 5 },
       }),
     );
-    const committed = await store.appendCommandBatch(matchId, {
-      commandId: `seed-${matchId}`,
-      actorId: host.playerId,
-      expectedRevision: 0,
-      events: [0, 1, 2, 3].map((sequence) => gameEvent(sequence, matchId)),
-    });
-    expect(committed.kind).toBe('committed');
+    for (const first of [0, 2]) {
+      const committed = await store.appendCommandBatch(matchId, {
+        commandId: `seed-${matchId}-${first}`,
+        actorId: host.playerId,
+        expectedRevision: first,
+        events: [first, first + 1].map((sequence) =>
+          gameEvent(sequence, matchId),
+        ),
+      });
+      expect(committed.kind).toBe('committed');
+    }
     expect(liveHead(matchId)).toMatchObject({
       branchId: MATCH_BASELINE_BRANCH_ID,
       revision: HEAD_REVISION,
@@ -355,6 +338,18 @@ describe('POST /api/matches/[id]/rewind-commit', () => {
     expect(status).toBe(404);
     expect(json.kind).toBe('refused');
     expect(json.reason).toBe('no-authoritative-history');
+  });
+
+  it('answers 500, not 404, when the match cannot be read', async () => {
+    const options = { bearer: host.wire, body: body() };
+    jest
+      .spyOn(store, 'getMatchMeta')
+      .mockRejectedValueOnce(new Error('disk I/O error'));
+
+    const { status, json } = await call(options);
+
+    expect(status).toBe(500);
+    expect(json).toEqual({ error: 'disk I/O error' });
   });
 
   it('answers 404 for a match nobody has created, not a body the client could mistake for success', async () => {

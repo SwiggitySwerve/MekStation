@@ -1,7 +1,6 @@
 import type { IMechBVContext } from '@/services/construction/editableMechProjection';
 import type { IArmorAllocation } from '@/types/construction/ArmorAllocation';
 import type { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
-import type { IEquipmentItem } from '@/types/equipment';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { IMechCrewSeat } from '@/types/pilot/MechCrewSeats';
 import type { IUnitDefinitionReference } from '@/types/unit/UnitDefinition';
@@ -21,6 +20,7 @@ import type {
   ArmLocation,
 } from '@/utils/construction/armActuators';
 import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topology';
+import type { SourceRulesLevel } from '@/utils/construction/unitTechnologyDecoder';
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
@@ -52,17 +52,12 @@ import { calculateEngineRating } from '@/utils/construction/engineCalculations';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { generateUUID } from '@/utils/uuid';
 
-import type {
-  AddEquipmentAtLocationResult,
-  UnitEquipmentActions,
-} from './unitEquipmentTypes';
+import type { UnitEquipmentActions } from './unitEquipmentTypes';
 import type { ILibrarySaveReceipt } from './unitSaveState';
 
 import { MECH_DESIGN_YEAR } from './unitTemplates';
 
-// =============================================================================
 // Armor Allocation Types
-// =============================================================================
 
 /**
  * Convert ArmorAllocationResult from calculation utility to IArmorAllocation format
@@ -95,11 +90,7 @@ export function armorResultToAllocation(
   };
 }
 
-export { getTotalAllocatedArmor } from '@/types/construction/ArmorAllocation';
-
-// =============================================================================
 // Selection Memory Types
-// =============================================================================
 
 /**
  * Memory entry for a single component's selections per tech base
@@ -137,13 +128,9 @@ export function createEmptySelectionMemory(): ISelectionMemory {
   };
 }
 
-// =============================================================================
 // Mounted Equipment Types
-// =============================================================================
 
-// =============================================================================
 // Unit State Interface
-// =============================================================================
 
 /**
  * Complete state for a single unit
@@ -163,9 +150,7 @@ export interface UnitState {
   readonly failedEquipment?: readonly string[];
   /** Optional actuators omitted by the source design; absence keeps standard arms. */
   armActuators?: ArmActuatorConfig;
-  // =========================================================================
   // Identity (MegaMekLab format)
-  // =========================================================================
 
   /** Unique unit identifier */
   readonly id: string;
@@ -214,9 +199,7 @@ export interface UnitState {
   /** Base tech base for the unit */
   readonly techBase: TechBase;
 
-  // =========================================================================
   // Configuration
-  // =========================================================================
 
   /** Unit type (BattleMech, Vehicle, etc.) */
   readonly unitType: UnitType;
@@ -252,9 +235,11 @@ export interface UnitState {
   /** Memory of component selections per tech base for restoration */
   selectionMemory: ISelectionMemory;
 
-  // =========================================================================
+  /** Whether the design is Unofficial, where that differs from the file it was
+   * loaded from (`unofficialRulesLevel.ts`). Absent on every other design. */
+  unofficial?: boolean;
+
   // Component Selections
-  // =========================================================================
 
   /** Engine type */
   engineType: EngineType;
@@ -297,16 +282,12 @@ export interface UnitState {
   /** Type of jump jets installed */
   jumpJetType: JumpJetType;
 
-  // =========================================================================
   // Equipment
-  // =========================================================================
 
   /** Mounted equipment on the unit */
   equipment: readonly IMountedEquipmentInstance[];
 
-  // =========================================================================
   // Metadata
-  // =========================================================================
 
   /** Has unsaved changes */
   isModified: boolean;
@@ -318,14 +299,12 @@ export interface UnitState {
   lastModifiedAt: number;
 }
 
-// =============================================================================
 // Unit Store Actions
-// =============================================================================
 
 /**
  * Actions available on a unit store
  */
-export interface UnitActions {
+export interface UnitActions extends UnitEquipmentActions {
   // Identity
   setName: (name: string) => void;
   setChassis: (chassis: string) => void;
@@ -334,6 +313,8 @@ export interface UnitActions {
   setMulId: (mulId: string) => void;
   setYear: (year: number) => void;
   setRulesLevel: (rulesLevel: RulesLevel) => void;
+  /** The level picked in the editor, which may be the loaded Unofficial. */
+  pickRulesLevel: (choice: SourceRulesLevel) => void;
   setRole: (role: string) => void;
   updateFluff: (patch: Partial<ISerializedFluff>) => void;
 
@@ -345,6 +326,14 @@ export interface UnitActions {
   setTonnage: (tonnage: number) => void;
   setConfiguration: (configuration: MechConfiguration) => void;
   setIsOmni: (isOmni: boolean) => void;
+  /** Start or end a FrankenMek; refused where the rules do not allow one. */
+  setFrankenMek: (frankenMek: boolean) => void;
+  /** Set the tonnage of the 'Mech a location came from. */
+  setFrankenDonorTonnage: (location: MechLocation, tonnage: number) => void;
+  setFrankenStructureType: (
+    location: MechLocation,
+    type: InternalStructureType,
+  ) => void;
 
   // Mode switching (for transforming units)
   /** Set LAM operating mode (only applies to LAM configuration) */
@@ -366,7 +355,6 @@ export interface UnitActions {
     component: keyof IComponentTechBases,
     techBase: TechBase,
   ) => void;
-  setAllComponentTechBases: (techBases: IComponentTechBases) => void;
 
   // Components
   setEngineType: (type: EngineType) => void;
@@ -401,23 +389,6 @@ export interface UnitActions {
   maximizeArmor: () => void;
   clearAllArmor: () => void;
 
-  // Equipment
-  addEquipment: (item: IEquipmentItem) => string;
-  addEquipmentAtLocation: (
-    item: IEquipmentItem,
-    location: MechLocation,
-  ) => AddEquipmentAtLocationResult;
-  removeEquipment: (instanceId: string) => void;
-  updateEquipmentLocation: UnitEquipmentActions['updateEquipmentLocation'];
-  bulkUpdateEquipmentLocations: UnitEquipmentActions['bulkUpdateEquipmentLocations'];
-  clearEquipmentLocation: (instanceId: string) => void;
-  setEquipmentRearMounted: (instanceId: string, isRearMounted: boolean) => void;
-  linkAmmo: (
-    weaponInstanceId: string,
-    ammoInstanceId: string | undefined,
-  ) => void;
-  clearAllEquipment: () => void;
-
   // Metadata
   markModified: (modified?: boolean) => void;
 }
@@ -427,9 +398,7 @@ export interface UnitActions {
  */
 export type UnitStore = UnitState & UnitActions;
 
-// =============================================================================
 // Factory Helpers
-// =============================================================================
 
 /**
  * Options for creating a new unit
@@ -444,14 +413,6 @@ export interface CreateUnitOptions {
 }
 
 /**
- * Generate a unique unit ID using UUID v4
- * UUIDs enable multi-user support and shareable unit URLs
- */
-export function generateUnitId(): string {
-  return generateUUID();
-}
-
-/**
  * Default armor percentage for new units (70% of max)
  */
 const DEFAULT_ARMOR_PERCENTAGE = 0.7;
@@ -460,7 +421,7 @@ const DEFAULT_ARMOR_PERCENTAGE = 0.7;
  * Create default unit state
  */
 export function createDefaultUnitState(options: CreateUnitOptions): UnitState {
-  const id = options.id ?? generateUnitId();
+  const id = options.id ?? generateUUID();
   const now = Date.now();
   const walkMP = options.walkMP ?? 4;
   const engineRating = calculateEngineRating(options.tonnage, walkMP);

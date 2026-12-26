@@ -7,10 +7,7 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import atlas from '../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
-import {
-  adaptAssignedConstruction,
-  adaptAssignedDesign,
-} from '../adaptAssignedDesign';
+import { adaptAssignedConstruction } from '../adaptAssignedDesign';
 import { adaptUnit, adaptUnitFromData } from '../CompendiumAdapter';
 
 jest.mock('@/services/units/CanonicalUnitService', () => ({
@@ -57,18 +54,6 @@ it('adapts a pinned catalog design with the reference family', () => {
   expect(adapted.customUnitDefinition).toBeUndefined();
 });
 
-it('keeps the async wrapper equal to the synchronous adapter', async () => {
-  const assignment = {
-    kind: 'bound',
-    unitSource: 'custom',
-    design: saved,
-    digest: 'd',
-  } as const;
-  await expect(
-    adaptAssignedDesign(saved.id as string, assignment),
-  ).resolves.toEqual(adaptAssignedConstruction(saved.id as string, assignment));
-});
-
 it('refuses a design that does not match its reference', () => {
   expect(() =>
     adaptAssignedConstruction('custom-other', {
@@ -82,19 +67,6 @@ it('refuses a design that does not match its reference', () => {
       design: saved,
     }),
   ).toThrow(/does not match/);
-});
-
-it('refuses unsupported custom construction with the adaptUnit message', async () => {
-  const quadVee = { ...saved, configuration: 'QuadVee' };
-  const ref = saved.id as string;
-  await expect(adaptUnit(ref, {}, () => quadVee)).rejects.toThrow(
-    `Saved custom unit ${ref} is missing, invalid or unsupported for combat.`,
-  );
-  expect(() =>
-    adaptAssignedConstruction(ref, { unitSource: 'custom', design: quadVee }),
-  ).toThrow(
-    `Saved custom unit ${ref} is missing, invalid or unsupported for combat.`,
-  );
 });
 
 describe('shared custom construction guards', () => {

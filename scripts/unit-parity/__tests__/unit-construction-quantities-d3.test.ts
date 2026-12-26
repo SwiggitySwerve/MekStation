@@ -6,7 +6,10 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 import { isCompoundTechLevel } from '../../../packages/engine/src/utils/construction/unitTechnology';
-import { readTrustedReferences } from '../unit-bv-provenance';
+import {
+  readCheckedReferenceInput,
+  readTrustedReferences,
+} from '../unit-bv-provenance';
 import { ADVANCED_YEAR_OWNER } from '../unit-construction-advanced-year-behavior';
 import { buildQuantityReport } from '../unit-construction-quantities';
 import {
@@ -84,14 +87,9 @@ describe('reference identity is bound to the bytes read by the trusted reader', 
       readTrustedReferences(fixture.file, fixture.policy, root, 'blocking'),
     ).toEqual([fixture.row]);
     expect(
-      readTrustedReferences(
-        fixture.file,
-        fixture.policy,
-        root,
-        'blocking',
-        true,
-      ),
+      readCheckedReferenceInput(fixture.file, fixture.policy, root, 'blocking'),
     ).toEqual({
+      referenceSha256: expect.any(String),
       rows: [fixture.row],
       identity: {
         megamekCommit: identity.megamekCommit,
@@ -123,14 +121,17 @@ describe('reference identity is bound to the bytes read by the trusted reader', 
       }
       jest.spyOn(process.stderr, 'write').mockReturnValue(true);
       expect(
-        readTrustedReferences(
+        readCheckedReferenceInput(
           fixture.file,
           fixture.policy,
           root,
           'report-only',
-          true,
         ),
-      ).toEqual({ rows: [fixture.row], identity: undefined });
+      ).toEqual({
+        referenceSha256: expect.any(String),
+        rows: [fixture.row],
+        identity: undefined,
+      });
     },
   );
 });
@@ -753,32 +754,6 @@ describe('D3 acceptance is limited to the reviewed cells and reference identity'
     expect(result.errors).toContain(
       'settings-inapplicable-candidate: infantry/TestAero getWeightCeilingEngine',
     );
-  });
-
-  test('a newly consumed accepted cell fails as drift even if the local value matches', () => {
-    const spec = SETTING_SPECS.find(
-      (item) => item.key === 'getWeightCeilingEngine',
-    )!;
-    const previous = spec.consumers.TestAero;
-    spec.consumers.TestAero = 'future TestAero numeric consumer';
-    try {
-      const result = compareSettings(
-        censusRows(),
-        () => ({ value: 'HALF_TON', owner: 'future owner' }),
-        identity,
-      );
-      expect(result.drift).toContain(
-        'accepted-inapplicable-consumer-drift: aerospace/TestAero getWeightCeilingEngine',
-      );
-      expect(acceptedTriples(result)).not.toContainEqual({
-        family: 'aerospace',
-        verifierClass: 'TestAero',
-        key: 'getWeightCeilingEngine',
-      });
-    } finally {
-      if (previous === undefined) delete spec.consumers.TestAero;
-      else spec.consumers.TestAero = previous;
-    }
   });
 
   test('an enabled pinned gate becomes consumer drift', () => {

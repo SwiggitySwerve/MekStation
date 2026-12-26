@@ -1,6 +1,5 @@
 /**
- * Affected-artifact manifest: derive, seal, verify
- * (add-authoritative-history-branches task 2.3; design D2).
+ * Affected-artifact manifest: derive, seal, verify.
  *
  * The manifest answers one question before a candidate may activate: what
  * would activating it INVALIDATE? Replays, exports, checkpoints and cached

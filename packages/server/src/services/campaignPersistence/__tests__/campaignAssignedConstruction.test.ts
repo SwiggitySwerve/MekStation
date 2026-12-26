@@ -6,7 +6,7 @@ import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHost
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
-import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
   getSQLiteService,
@@ -183,7 +183,7 @@ it('gives a unit its refit design through the journal, and only with a finished 
   const order: IRefitOrder = {
     id: 'refit-a',
     unitId: 'a',
-    targetConfiguration: DEFAULT_UNIT_CONFIGURATION,
+    targetConfiguration: STANDARD_50_TON_CONFIGURATION,
     targetDesign: {
       unitRef: created.data.id,
       sourceVersion: 1,

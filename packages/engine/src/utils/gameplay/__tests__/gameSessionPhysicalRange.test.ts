@@ -144,35 +144,9 @@ describe('declarePhysicalAttack target range', () => {
     });
   });
 
-  it('still declares adjacent physical targets', () => {
+  // Arms level with the target's base strike the legs (PunchAttackAction.java:348-354).
+  it('persists the leg table for a punch one level up on declaration', () => {
     const session = buildPhysicalSession({ q: 1, r: 0 });
-
-    const next = declarePhysicalAttack(
-      session,
-      'attacker',
-      'target',
-      'punch',
-      PUNCH_CONTEXT,
-    );
-
-    expect(
-      next.events.some(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toBe(true);
-    expect(
-      next.events.some(
-        (event) => event.type === GameEventType.PhysicalAttackResolved,
-      ),
-    ).toBe(false);
-  });
-
-  it('persists MegaMek hull-down punch hit-table selection on declaration', () => {
-    const session = buildPhysicalSession({ q: 1, r: 0 });
-    session.currentState.units.attacker = {
-      ...session.currentState.units.attacker,
-      hullDown: true,
-    };
 
     const next = declarePhysicalAttack(session, 'attacker', 'target', 'punch', {
       ...PUNCH_CONTEXT,

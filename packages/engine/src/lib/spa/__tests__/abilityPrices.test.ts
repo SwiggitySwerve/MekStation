@@ -2,15 +2,18 @@
 import { IMPLANT_PRICES } from '../catalog/implantPrices';
 import {
   getAllSPAs,
-  getPurchasableSPAs,
   getSPADefinition,
   isOfferedSPA,
   spaCreationRefusal,
 } from '../index';
 
 it('sells every offered Edge trigger for 10 experience', () => {
-  const edge = getPurchasableSPAs().filter(
-    (spa) => spa.category === 'edge' && isOfferedSPA(spa),
+  const edge = getAllSPAs().filter(
+    (spa) =>
+      spa.category === 'edge' &&
+      spa.xpCost !== null &&
+      !spa.isFlaw &&
+      isOfferedSPA(spa),
   );
   expect(edge.length).toBeGreaterThan(0);
   expect(edge.map((spa) => spa.xpCost)).toEqual(edge.map(() => 10));

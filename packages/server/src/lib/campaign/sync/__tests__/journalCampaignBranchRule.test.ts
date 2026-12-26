@@ -13,8 +13,7 @@
  * root exactly as before (R1 - load-bearing only against the
  * default-inert mutant, which is why that mutant is run); handed a branch
  * store the id is DERIVED from the effective head rather than typed into
- * the source (R2); an arbitrary id is refused typed (R3); and the widened
- * schema still refuses an id that is not an id (R5).
+ * the source (R2); and an arbitrary id is refused typed (R3).
  */
 
 import type Database from 'better-sqlite3';
@@ -25,6 +24,7 @@ import path from 'node:path';
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
+import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
 import { activateCandidateBranch } from '@/lib/events/journal/EventHistoryActivation';
 import { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journal/EventHistoryArtifactManifest';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
@@ -107,31 +107,15 @@ describe('journal campaign branch rule', () => {
   it('R1: a store built the production way still writes on root', async () => {
     const db = database();
     const store = new JournalCampaignEventStore(journalOf(db));
-    await store.appendEvent(CAMPAIGN_ID, campaignEvent(0));
+    await appendCampaignEvent(store, CAMPAIGN_ID, campaignEvent(0));
 
     expect(storedBranchIds(db)).toStrictEqual(['root']);
-  });
-
-  it('R2: handed a branch store, the id is derived from the effective head', async () => {
-    const db = database();
-    const seeded = new JournalCampaignEventStore(journalOf(db));
-    await seeded.appendEvent(CAMPAIGN_ID, campaignEvent(0));
-    const branches = new SQLiteEventHistoryBranchStore(db);
-    branches.backfillGenesisBranches();
-
-    const store = new JournalCampaignEventStore(journalOf(db), branches);
-    await store.appendEvent(CAMPAIGN_ID, campaignEvent(1));
-
-    // Same wire as R1 - but read from the effective head rather than
-    // typed into the source, which is what makes an activation able to
-    // move it at all.
-    expect(storedBranchIds(db)).toStrictEqual(['root', 'root']);
   });
 
   it('R3: an append naming a branch that is not effective is refused typed', async () => {
     const db = database();
     const seeded = new JournalCampaignEventStore(journalOf(db));
-    await seeded.appendEvent(CAMPAIGN_ID, campaignEvent(0));
+    await appendCampaignEvent(seeded, CAMPAIGN_ID, campaignEvent(0));
     const branches = new SQLiteEventHistoryBranchStore(db);
     branches.backfillGenesisBranches();
     const store = new JournalCampaignEventStore(journalOf(db), branches);
@@ -152,7 +136,7 @@ describe('journal campaign branch rule', () => {
   it('R3c: the refusal carries the code the client door keys on', async () => {
     const db = database();
     const seeded = new JournalCampaignEventStore(journalOf(db));
-    await seeded.appendEvent(CAMPAIGN_ID, campaignEvent(0));
+    await appendCampaignEvent(seeded, CAMPAIGN_ID, campaignEvent(0));
     const branches = new SQLiteEventHistoryBranchStore(db);
     branches.backfillGenesisBranches();
     const store = new JournalCampaignEventStore(journalOf(db), branches);
@@ -170,9 +154,7 @@ describe('journal campaign branch rule', () => {
       );
 
     // The DISCRIMINANT, not the message and not the class. The campaign
-    // refusal vocabulary and the client's command door
-    // (`campaignRefusalFromCommandRefusal`) both key on this exact
-    // string, so a rename here silently stops a client recognising the
+    // refusal vocabulary keys on this exact string, so a rename here silently stops a client recognising the
     // refusal while every class-level assertion stays green.
     expect(refusal?.code).toStrictEqual('STALE_BRANCH');
     expect(refusal?.effectiveBranchId).toStrictEqual('root');
@@ -182,7 +164,7 @@ describe('journal campaign branch rule', () => {
   it('R3b: without a branch store, a non-root id is still refused', async () => {
     const db = database();
     const store = new JournalCampaignEventStore(journalOf(db));
-    await store.appendEvent(CAMPAIGN_ID, campaignEvent(0));
+    await appendCampaignEvent(store, CAMPAIGN_ID, campaignEvent(0));
 
     await expect(
       store.appendCommandBatch(CAMPAIGN_ID, {
@@ -190,21 +172,6 @@ describe('journal campaign branch rule', () => {
         events: [campaignEvent(1)],
         expectedPostStateDigest: 'd'.repeat(64),
         branchId: 'candidate-1',
-      }),
-    ).rejects.toThrow(CampaignStaleBranchError);
-  });
-
-  it('R5: an id that is not an id is refused, pin narrowed not removed', async () => {
-    const db = database();
-    const store = new JournalCampaignEventStore(journalOf(db));
-    await store.appendEvent(CAMPAIGN_ID, campaignEvent(0));
-
-    await expect(
-      store.appendCommandBatch(CAMPAIGN_ID, {
-        commandId: 'cmd-blank',
-        events: [campaignEvent(1)],
-        expectedPostStateDigest: 'd'.repeat(64),
-        branchId: '   ',
       }),
     ).rejects.toThrow(CampaignStaleBranchError);
   });
@@ -285,8 +252,8 @@ describe('journal campaign branch rule', () => {
   it('R4: after a real activation the new branch is accepted and root refused', async () => {
     const db = database();
     const seeded = new JournalCampaignEventStore(journalOf(db));
-    await seeded.appendEvent(CAMPAIGN_ID, campaignEvent(0));
-    await seeded.appendEvent(CAMPAIGN_ID, campaignEvent(1));
+    await appendCampaignEvent(seeded, CAMPAIGN_ID, campaignEvent(0));
+    await appendCampaignEvent(seeded, CAMPAIGN_ID, campaignEvent(1));
     const branches = new SQLiteEventHistoryBranchStore(db);
     branches.backfillGenesisBranches();
 

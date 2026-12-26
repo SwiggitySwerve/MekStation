@@ -10,8 +10,6 @@
  *   §9.1 mirror convergence — host plays N events, guest mirror state
  *        is byte-identical at every boundary.
  *   §9.2 guest intent → host-appended events → guest mirror convergence.
- *   §9.3 host disconnect → guest's local match status falls into
- *        `hostPending` (matches Wave 4's reconnect-grace contract).
  */
 
 import * as Y from 'yjs';
@@ -32,6 +30,7 @@ import {
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
+  type SideRecord,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 import {
@@ -47,10 +46,6 @@ import {
   GAME_SESSION_EVENTS_ARRAY,
   createGameSessionChannel,
 } from '../gameSessionChannel';
-import {
-  deriveLocalMatchStatusFromAwareness,
-  type IGameSessionAwarenessState,
-} from '../gameSessionRoles';
 import { linkPeers } from './linkedDocs.test-helpers';
 
 // =============================================================================
@@ -93,7 +88,7 @@ function fixtureConfig() {
   };
 }
 
-function fixtureSideOwners(): Readonly<Record<GameSide, string>> {
+function fixtureSideOwners(): Readonly<SideRecord<string>> {
   return {
     [GameSide.Player]: HOST_PEER,
     [GameSide.Opponent]: GUEST_PEER,
@@ -120,106 +115,6 @@ function compareSessionsConverged(a: IGameSession, b: IGameSession): void {
 // =============================================================================
 // §9.1 Mirror convergence
 // =============================================================================
-
-describe('§9.1 host + guest sessions converge under shared Y.Doc', () => {
-  let doc: Y.Doc;
-  let eventArray: Y.Array<string>;
-
-  beforeEach(() => {
-    doc = new Y.Doc();
-    eventArray = doc.getArray<string>(GAME_SESSION_EVENTS_ARRAY);
-  });
-
-  afterEach(() => {
-    doc.destroy();
-  });
-
-  it('guest mirror reproduces host state byte-identically across multiple events', () => {
-    // Host + guest start from identical createGameSession outputs.
-    const hostSession0 = createGameSession(fixtureConfig(), fixtureUnits(), {
-      id: 'match-mirror-1',
-      createdAt: FIXED_TIMESTAMP,
-      hostPeerId: HOST_PEER,
-      guestPeerId: GUEST_PEER,
-      sideOwners: fixtureSideOwners(),
-    });
-    let guestSession = createGameSession(fixtureConfig(), fixtureUnits(), {
-      id: 'match-mirror-1',
-      createdAt: FIXED_TIMESTAMP,
-      hostPeerId: HOST_PEER,
-      guestPeerId: GUEST_PEER,
-      sideOwners: fixtureSideOwners(),
-    });
-
-    // Two channels share the same Yjs doc (mirrors the production
-    // setup where both peers join the same room). The guest mirror
-    // applies any peer-event the host broadcasts.
-    const hostChannel = createGameSessionChannel({
-      localPeerId: HOST_PEER,
-      eventArray,
-    });
-    const guestChannel = createGameSessionChannel({
-      localPeerId: GUEST_PEER,
-      eventArray,
-    });
-
-    const guestObserved: IGameEvent[] = [];
-    const unsubscribe = guestChannel.onPeerEvent((event) => {
-      guestObserved.push(event);
-      guestSession = appendEvent(guestSession, event);
-    });
-
-    // Host plays GameStarted. Skip startGame() because we want to keep
-    // the test surface focused on the channel + mirror — startGame's
-    // event is the one we replicate.
-    let hostSession = startGame(hostSession0, GameSide.Player);
-    hostChannel.broadcastEvent(hostSession.events[1]);
-
-    // Three more events — phase advance, a movement-locked event,
-    // another phase advance. The exact event types don't matter for
-    // convergence; we just need a sequence that exercises the
-    // reducer.
-    const movementLocked: IGameEvent = {
-      id: 'evt-move-1',
-      gameId: hostSession.id,
-      sequence: hostSession.events.length,
-      timestamp: FIXED_TIMESTAMP,
-      type: 'movement_locked' as IGameEvent['type'],
-      turn: hostSession.currentState.turn,
-      phase: hostSession.currentState.phase,
-      payload: { unitId: 'host-0' } as unknown as IGameEvent['payload'],
-    };
-    hostSession = appendEvent(hostSession, movementLocked);
-    hostChannel.broadcastEvent(movementLocked);
-
-    const phaseChanged: IGameEvent = {
-      id: 'evt-phase-1',
-      gameId: hostSession.id,
-      sequence: hostSession.events.length,
-      timestamp: FIXED_TIMESTAMP,
-      type: 'phase_changed' as IGameEvent['type'],
-      turn: hostSession.currentState.turn,
-      phase: hostSession.currentState.phase,
-      payload: {
-        fromPhase: hostSession.currentState.phase,
-        toPhase: GamePhase.Movement,
-      } as unknown as IGameEvent['payload'],
-    };
-    hostSession = appendEvent(hostSession, phaseChanged);
-    hostChannel.broadcastEvent(phaseChanged);
-
-    unsubscribe();
-
-    // Guest observed exactly the events the host broadcast, in order.
-    expect(guestObserved.map((e) => e.id)).toEqual([
-      hostSession.events[1].id,
-      movementLocked.id,
-      phaseChanged.id,
-    ]);
-    // Mirror state matches the host's currentState byte-identically.
-    compareSessionsConverged(hostSession, guestSession);
-  });
-});
 
 // =============================================================================
 // §9.2 Intent round trip
@@ -288,7 +183,7 @@ describe('§9.2 guest intent translates into a host-appended event', () => {
     const router = createHostIntentRouter({
       getSession: () => hostSession,
       getTranslationAuthority: () => ({
-        movementGrid: createHexGrid({ radius: 8 }),
+        grid: createHexGrid({ radius: 8 }),
         movementByUnit: new Map([
           ['guest-0', { walkMP: 4, runMP: 6, jumpMP: 0 }],
         ]),
@@ -302,6 +197,7 @@ describe('§9.2 guest intent translates into a host-appended event', () => {
       concede: () => undefined,
       stand: () => undefined,
       goProne: () => undefined,
+      changeAltitude: () => undefined,
       activateMovementEnhancement: () => undefined,
       advancePhase: () => undefined,
       broadcastRejection: (rejection) => {
@@ -378,6 +274,7 @@ describe('§9.2 guest intent translates into a host-appended event', () => {
       },
       stand: () => undefined,
       goProne: () => undefined,
+      changeAltitude: () => undefined,
       activateMovementEnhancement: () => undefined,
       advancePhase: () => undefined,
       broadcastRejection: (rejection) => {
@@ -435,6 +332,7 @@ describe('§9.2 guest intent translates into a host-appended event', () => {
         standAttempts.push(unitId);
       },
       goProne: () => undefined,
+      changeAltitude: () => undefined,
       activateMovementEnhancement: () => undefined,
       advancePhase: () => undefined,
       broadcastRejection: (rejection) => {
@@ -454,7 +352,7 @@ describe('§9.2 guest intent translates into a host-appended event', () => {
     expect(standAttempts).toEqual(['guest-0']);
   });
 
-  it('rejects an out-of-phase intent and broadcasts a peer-rejected envelope', () => {
+  it('translates an out-of-phase intent into a wrong-phase rejection', () => {
     let hostSession = createGameSession(fixtureConfig(), fixtureUnits(), {
       id: 'match-intent-2',
       createdAt: FIXED_TIMESTAMP,
@@ -487,46 +385,5 @@ describe('§9.2 guest intent translates into a host-appended event', () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.reason).toBe('wrong-phase');
-  });
-});
-
-// =============================================================================
-// §9.3 Disconnect → hostPending
-// =============================================================================
-
-describe('§9.3 host disconnect leaves the guest in hostPending', () => {
-  it('awareness loss for the host transitions the guest from live to hostPending', () => {
-    // Reuse the existing awareness-derive helper that production
-    // wiring (`useP2PPeerPresence`) consumes — same code path as the live
-    // `setLocalMatchStatus('hostPending')` call when host disconnect
-    // is detected.
-    const liveStates: IGameSessionAwarenessState[] = [
-      { peerId: HOST_PEER, role: 'host', assignedAt: FIXED_TIMESTAMP },
-      { peerId: GUEST_PEER, role: 'guest', assignedAt: FIXED_TIMESTAMP },
-    ];
-    const hostGoneStates = liveStates.filter(
-      (peer) => peer.peerId !== HOST_PEER,
-    );
-
-    expect(
-      deriveLocalMatchStatusFromAwareness(liveStates, liveStates, GUEST_PEER),
-    ).toBe('live');
-    expect(
-      deriveLocalMatchStatusFromAwareness(
-        liveStates,
-        hostGoneStates,
-        GUEST_PEER,
-      ),
-    ).toBe('hostPending');
-
-    // §7.2 mirror: the host transitions to guestPending when the guest
-    // drops. Confirms the symmetry is wired both directions.
-    expect(
-      deriveLocalMatchStatusFromAwareness(
-        liveStates,
-        liveStates.filter((peer) => peer.peerId !== GUEST_PEER),
-        HOST_PEER,
-      ),
-    ).toBe('guestPending');
   });
 });

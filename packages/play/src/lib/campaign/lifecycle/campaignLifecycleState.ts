@@ -1,6 +1,5 @@
 /**
- * Campaign and GM lifecycle postures in the shared vocabulary
- * (umbrella 19.1 / 19.2).
+ * Campaign and GM lifecycle postures in the shared vocabulary.
  *
  * The campaign guest surface already had a sync posture, in its own
  * private vocabulary (`resyncing` / `retrying` / `catching-up`). The GM
@@ -14,33 +13,19 @@
  * wire when a progression commit is attempted while a retained
  * participant is behind the log head; `PROJECTION_REBUILDING` from the
  * command-admission gate while a correction lease rebuilds; and the
- * staleness family from the expected-head guard and task 8.4's typed
+ * staleness family from the expected-head guard and the typed
  * conflict. `PROJECTION_REWOUND` is emitted by nothing and is the one
  * that stays reserved - declared and routed so the day something emits it
  * is a server change rather than new UI, and guarded so nothing live can
  * wander into it in the meantime. Simulating it would be a lie about what
  * the product does.
  *
- * THERE ARE TWO DOORS, because there are two refusal
- * vocabularies and they do not overlap:
- *
- *   - the WIRE door (`campaignRefusalFromServerErrorCode`) takes a member
- *     of the socket's own `ErrorCodeSchema`. That 17-member enum
- *     contains `CAMPAIGN_NOT_CONVERGED`, `PROJECTION_REBUILDING`,
- *     `CAMPAIGN_STALE_HEAD`, and `STALE_BRANCH`. It does not contain
- *     `PROJECTION_REWOUND`. This door admits the first three; the
- *     tactical `STALE_BRANCH` member is turned away here;
- *   - the COMMAND door (`campaignRefusalFromCommandRefusal`) takes the
- *     refusal body `/api/campaigns/[id]/commands` answers with. That is
- *     where staleness lives: `ExpectedHeadRefusalCode` in
- *     `EventHistoryExpectedHead` is `STALE_BRANCH | STALE_REVISION |
- *     STALE_GENERATION`, and `readRebuildRefusal` in
- *     `EventHistoryCommandAdmission` is the rebuild arm.
- *
- * `PROJECTION_REWOUND` is admitted by NEITHER, because it is emitted by
- * nothing - it appears in no server vocabulary, only in this one. That is
- * what the unreachability sweep still asserts, and it is now a sweep over
- * both doors rather than one.
+ * ONE DOOR: `campaignRefusalFromServerErrorCode` takes a member of the
+ * socket's own `ErrorCodeSchema`. That enum contains
+ * `CAMPAIGN_NOT_CONVERGED`, `PROJECTION_REBUILDING`, `CAMPAIGN_STALE_HEAD`,
+ * and `STALE_BRANCH`; this door admits the first three, and the tactical
+ * `STALE_BRANCH` member is turned away. `PROJECTION_REWOUND` is not in it:
+ * it appears in no server vocabulary, only in this one.
  *
  * WHAT A REFUSAL SAYS TO DO IS THE SERVER'S TO SAY - BUT IT IS NOT WHAT
  * THE BUTTON DOES. Both admission arms ship a named action:
@@ -49,7 +34,7 @@
  * verbatim through `serverAction`, rendered beside the control - never as
  * the control's label, because no client here can carry either
  * instruction out: the only handler any of these controls has clears a
- * local hint so the server answers again (finding #93). Paraphrasing the
+ * local hint so the server answers again. Paraphrasing the
  * server would eventually paraphrase it wrongly; labelling a button with
  * it promises a movement the press cannot perform. Both are avoided by
  * keeping the two sentences apart.
@@ -147,7 +132,7 @@ export interface IGmRecoveryAction {
    * server answers again - it resyncs nothing and rebases nothing. The
    * server's own action strings are `resync-to-active-head` and
    * `rebase-onto-active-head`, so putting one on the button would have it
-   * promise a movement the press cannot perform (finding #93). The
+   * promise a movement the press cannot perform. The
    * instruction is still worth showing - it is the only real recovery
    * anyone has named - so it is carried here and rendered as information
    * beside the control rather than as the control's promise.
@@ -218,6 +203,7 @@ const GUEST_MESSAGES: Readonly<Record<LifecycleState, string>> = {
   finalized: 'The campaign GM decided your latest proposal.',
   syncing: 'Loading the shared campaign…',
   reconnecting: 'Reconnecting to the campaign owner…',
+  paused: 'The game master is away. Proposals wait until they are back.',
   behind: 'Catching up on recent campaign activity…',
   blocked: 'This shared campaign is not accepting commands right now.',
   rewound: 'The campaign projection was rewound to an authoritative branch.',
@@ -290,7 +276,7 @@ const REFUSAL_MESSAGES: Readonly<Record<CampaignLifecycleRefusalCode, string>> =
  *     reasoning that it was the human rendering of the server's own
  *     `resync-to-active-head`. It was not: it was a promise about a
  *     movement the button does not perform, and the description repeated
- *     it (finding #93). What distinguishes the refusals lives in
+ *     it. What distinguishes the refusals lives in
  *     `REFUSAL_MESSAGES` and in the descriptions below, where a sentence
  *     can explain a situation without claiming to change it.
  *   - rebuilding -> `Wait for rebuild`, and NOT actionable. The head a
@@ -311,7 +297,7 @@ const REFUSAL_MESSAGES: Readonly<Record<CampaignLifecycleRefusalCode, string>> =
  * Every actionable recovery on both surfaces is wired to `onClearRefusal`,
  * which clears a local hint so the SERVER answers again. One handler, one
  * label: naming them differently would be describing one action three ways,
- * and two of those descriptions would be wrong (finding #93).
+ * and two of those descriptions would be wrong.
  */
 const CLEAR_HINT_LABEL = 'Check again';
 
@@ -356,10 +342,7 @@ const RECOVERIES: Readonly<
  * The recovery a refusal actually offers.
  *
  * The server"s named action is carried VERBATIM into `serverAction` and
- * deliberately NOT onto the `label`. Cut A put it on the label, which made
- * the button read `resync-to-active-head` while its handler only cleared a
- * local hint - the button promised a movement pressing it cannot perform
- * (finding #93). The server names WHAT SHOULD HAPPEN; the label names WHAT
+ * deliberately NOT onto the `label`. The server names WHAT SHOULD HAPPEN; the label names WHAT
  * THIS CONTROL DOES; they are only the same sentence when the client can
  * actually carry the instruction out, and today it cannot.
  */
@@ -414,76 +397,6 @@ export function campaignRefusalFromServerErrorCode(
 }
 
 /**
- * The staleness family, collapsed onto one posture because they share one
- * recovery. Kept as a set rather than a union so a code this module has
- * never heard of cannot be mistaken for one it has.
- */
-const STALE_COMMAND_CODES: ReadonlySet<string> = new Set([
-  'STALE_BRANCH',
-  'STALE_REVISION',
-  'STALE_GENERATION',
-]);
-
-function readStringField(body: object, key: string): string | null {
-  const value = Reflect.get(body, key);
-  return typeof value === 'string' && value.length > 0 ? value : null;
-}
-
-/**
- * The COMMAND door: the refusal body `/api/campaigns/[id]/commands`
- * answers with, to a refusal.
- *
- * Two arms are recognised, and they are the two the route actually
- * returns a 409 for:
- *
- *   - `blocked`, whose `reason` carries the admission code verbatim. A
- *     `blocked` for any OTHER reason - `campaign-not-on-journal-authority`
- *     among them - is deliberately NOT a lifecycle posture: it is a
- *     configuration fact about the campaign, and dressing it up as a
- *     rebuild would send the actor to wait for something that is never
- *     going to finish.
- *   - `conflict`, which means the base this command was written against
- *     is not the head. Since task 8.4 that arm is fully typed - a closed
- *     `reason`, the active `head`, a `recoveryAction` and the
- *     `conflictingFields` - and this door is deliberately blind to the
- *     reason. All five of them (`same-field-stale`,
- *     `undeclared-field-set`, `declared-field-set-mismatch`,
- *     `base-revision-unknown`, `lost-race`) mean the same thing to a
- *     SURFACE: your base is not the head. What differs is what to do
- *     about it, and the server already said that in `recoveryAction` -
- *     `resync-to-active-head` or `rebase-onto-active-head` - which is
- *     carried through verbatim rather than re-derived from the reason
- *     here. A client that mapped reasons to actions itself would be
- *     maintaining a second copy of a decision the authority already took.
- *
- * `PROJECTION_REWOUND` is admitted by neither arm, because no server
- * vocabulary contains it.
- */
-export function campaignRefusalFromCommandRefusal(
-  body: unknown,
-): ICampaignCommandRefusal | null {
-  if (typeof body !== 'object' || body === null) return null;
-  const recoveryAction = readStringField(body, 'recoveryAction');
-  const kind = Reflect.get(body, 'kind');
-  if (kind === 'conflict') {
-    return { code: 'STALE_BRANCH', recoveryAction };
-  }
-  if (kind !== 'blocked') return null;
-  const reason = readStringField(body, 'reason');
-  if (reason === 'PROJECTION_REBUILDING') {
-    return { code: 'PROJECTION_REBUILDING', recoveryAction };
-  }
-  if (reason !== null && STALE_COMMAND_CODES.has(reason)) {
-    return { code: 'STALE_BRANCH', recoveryAction };
-  }
-  return null;
-}
-
-/**
- * Maps a refusal to its posture. Shared by both surfaces so a refusal
- * never reads as one thing to a guest and another to the host.
- */
-/**
  * The three postures a refusal can produce. Declared rather than widened
  * to `LifecycleState` so the GM posture's narrowed `state` accepts this
  * directly - and so a new refusal code cannot quietly introduce a posture
@@ -516,6 +429,7 @@ function refusalState(
 /** Maps the shipped sync vocabulary onto the shared one. */
 function lifecycleFromSyncState(state: CampaignSyncUxState): LifecycleState {
   switch (state) {
+    case 'access-ended':
     case 'blocked':
       return 'blocked';
     // `resyncing` (a rebaseline landed) and `catching-up` (a first load)
@@ -527,6 +441,8 @@ function lifecycleFromSyncState(state: CampaignSyncUxState): LifecycleState {
       return 'syncing';
     case 'retrying':
       return 'reconnecting';
+    case 'paused':
+      return 'paused';
     case 'behind':
       return 'behind';
     case 'live':
@@ -550,6 +466,9 @@ export function toCampaignLifecyclePosture(
   facts: ICampaignLifecycleFacts,
 ): ICampaignLifecyclePosture {
   const lifecycleState = deriveGuestLifecycleState(sync.state, facts);
+  // Nothing the server refused earlier matters, or can be retried, any more.
+  if (sync.state === 'access-ended')
+    return { ...sync, lifecycleState, recovery: null };
   return {
     ...sync,
     lifecycleState,
@@ -566,6 +485,7 @@ function deriveGuestLifecycleState(
   syncState: CampaignSyncUxState,
   facts: ICampaignLifecycleFacts,
 ): LifecycleState {
+  if (syncState === 'access-ended') return 'blocked';
   // A refusal outranks the transport posture: being connected to a
   // source that will not take your command is exactly the situation
   // where a hopeful "up to date" reads as permission.

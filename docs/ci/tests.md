@@ -6,9 +6,10 @@
 npm run test:changed                 # everything changed since origin/main, open edits included
 npm run test:changed -- <file> ...   # only these files, for example the ones you just edited
 npm run test:changed -- --list       # say what it would run
+npm run test:changed -- --bundle     # several branches joined before a merge: more tests, no limit
 ```
 
-It runs the tests named after a changed file and the tests that import it, and says why it picked each one. When that is more than 25 files it runs nothing and names the sections to pick from. It does not find a test that reaches your change only through other modules. For such a change, also run the section it belongs to.
+It runs the tests named after a changed file and the tests that import it, and says why it picked each one. When that is more than 25 files it runs nothing and names the sections to pick from. It does not find a test that reaches your change only through other modules. For such a change, also run the section it belongs to. `--bundle` finds more of them: tests whose helpers use a changed file, one import further out in `src/`, tests that read the source tree, and every engine scenario after a change to the engine.
 
 On your own machine, a whole package or everything needs `--all`. Without it the command lists the sections. At most three test runs work at once on one machine, and further ones wait. CI has none of these limits, because it sets `CI`. A bare `npx jest` that would run every test is refused too ([`jest.config.js`](../../jest.config.js)); it takes no slot, so prefer `npm run test:changed`. Name test files before `--selectProjects`: Jest reads the words after it as project names.
 
@@ -16,8 +17,8 @@ On your own machine, a whole package or everything needs `--all`. Without it the
 
 | Command (add `-- --all`) | Runs                                                         |
 | ------------------------ | ------------------------------------------------------------ |
-| `npm run test:engine`    | Tests in `packages/engine`                                   |
-| `npm run test:play`      | Tests in `packages/play`                                     |
+| `npm run test:engine`    | Tests in `packages/engine`, except its simulation            |
+| `npm run test:play`      | Tests in `packages/play`, and the engine's simulation tests  |
 | `npm run test:server`    | Tests in `packages/server`, and the tests of the API routes  |
 | `npm run test:web`       | Everything else: `src/`, `scripts/` and the rest of the root |
 | `npm test`               | All four                                                     |
@@ -49,6 +50,12 @@ npm run test:engine -- shooting toHit      # within the section, only files whos
 ### In CI
 
 On a pull request, PR Checks tests each changed package and every package that may import it. [`ci-changes.mjs`](../../scripts/ci/ci-changes.mjs) decides. Shared configuration, pushes to main and the daily run test everything.
+
+- **Drafts** run Detect Changes and Static Checks only. The tests start when the pull request is marked ready.
+- **A push to main** skips the tests when a ready pull request already passed them on exactly this code: the same files on the same main commit. [`tested-tree.mjs`](../../scripts/ci/tested-tree.mjs) decides, and any doubt runs everything. Main then saves that run's test results as its own ([`keep-jest-results.mjs`](../../scripts/ci/keep-jest-results.mjs)), so the next pull request can reuse them. The daily run never skips.
+- **Simulation Checks and Linux Pack** runs on a pull request only for desktop, packaging, compiler and simulation changes. Main and the daily run cover the rest.
+- **The play tests**, with the engine's simulation tests, share a job with the catalog, combat and model tests.
+- **Windows and macOS packs** are built every day by Desktop Packs. A pull request builds the Windows pack when it changes what is packed, and the macOS pack only when it changes `desktop/` or `electron-builder.yml`.
 
 One test file, `simulation-combat-integration.test.ts`, is in no package job because it is perf-sensitive ([`perf-sensitive.js`](../../config/jest/perf-sensitive.js)). PR Checks plays it at full batch counts in the step "Run full-size combat proofs" when a file it imports changes, on pushes to main and on the daily run.
 

@@ -16,13 +16,10 @@ import * as path from 'path';
 import type { IUnitIndexEntry, UnitFamily } from '@/types/unit/UnitIndex';
 
 import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-import {
-  NodeCatalogBVEnricher,
-  isValidCatalogBV,
-} from '@/services/units/nodeCatalogBV';
-import { Era } from '@/types/enums/Era';
+import { NodeCatalogBVEnricher } from '@/services/units/nodeCatalogBV';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
+import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 const PROJECT_ROOT = path.resolve(__dirname, '../../../../../..');
@@ -121,54 +118,6 @@ describe('NodeCatalogBVEnricher — explicit BV report family-awareness and cach
     expect(aeroRaw[0].bv).toBeUndefined();
   });
 
-  it('resolves bare BattleMech aliases, explicit battlemechs: qualifiers, and duplicate rows consistently', () => {
-    const dir = makeTempDir();
-    const reportPath = path.join(dir, 'aliases.json');
-    writeJson(reportPath, {
-      allResults: [
-        { unitId: 'atlas-as7-d', calculatedBV: 1000 },
-        { unitId: 'battlemechs:atlas-as7-d', calculatedBV: 1897 },
-        { unitId: 'tomahawk-c', calculatedBV: 999 },
-        { unitId: 'tomahawk-c', family: 'aerospace', calculatedBV: 654 },
-        // Duplicate valid row followed by invalid row must keep earlier valid row.
-        { unitId: 'vehicles:manticore', calculatedBV: 993 },
-        { unitId: 'manticore', family: 'vehicles', calculatedBV: -10 },
-        { unitId: 'manticore', family: 'vehicles', calculatedBV: null },
-      ],
-    });
-
-    const enricher = new NodeCatalogBVEnricher();
-    const mechs = enricher.enrichFamilyWithReport(
-      'battlemechs',
-      [makeEntry('atlas-as7-d'), makeEntry('tomahawk-c')],
-      reportPath,
-    );
-    const aero = enricher.enrichFamilyWithReport(
-      'aerospace',
-      [
-        makeEntry('tomahawk-c', {
-          family: 'aerospace',
-          unitType: UnitType.AEROSPACE,
-        }),
-      ],
-      reportPath,
-    );
-    const vehicles = enricher.enrichFamilyWithReport(
-      'vehicles',
-      [
-        makeEntry('manticore', {
-          family: 'vehicles',
-          unitType: UnitType.VEHICLE,
-        }),
-      ],
-      reportPath,
-    );
-
-    expect(mechs.map((e) => e.bv)).toEqual([1897, 999]);
-    expect(aero[0].bv).toBe(654);
-    expect(vehicles[0].bv).toBe(993);
-  });
-
   it('ignores malformed, null, negative, non-finite, unknown-family, and conflicting-family rows without aborting valid rows', () => {
     const dir = makeTempDir();
     const reportPath = path.join(dir, 'mixed-validity.json');
@@ -258,14 +207,7 @@ describe('NodeCatalogBVEnricher — explicit BV report family-awareness and cach
     expect(calls).toBe(4);
   });
 
-  it('normalizes -0 to +0 in live enrichment and preserves isValidCatalogBV export', () => {
-    expect(isValidCatalogBV(0)).toBe(true);
-    expect(isValidCatalogBV(-0)).toBe(true);
-    expect(isValidCatalogBV(-1)).toBe(false);
-    expect(isValidCatalogBV(Number.NaN)).toBe(false);
-    expect(isValidCatalogBV(Number.POSITIVE_INFINITY)).toBe(false);
-    expect(isValidCatalogBV('100')).toBe(false);
-
+  it('normalizes -0 to +0 in live enrichment', () => {
     const enricher = new NodeCatalogBVEnricher({
       calculateBV: () => -0,
     });

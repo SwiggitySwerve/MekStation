@@ -1,39 +1,21 @@
 name: Desktop Packs
 
-# Packs the Windows and macOS Electron apps (pack mode, unsigned) daily, on
-# demand, and on a push to main that changes a packaging input (`paths`, held
-# to PR Checks' desktop gate by scripts/ci/push-paths.test.mjs). Every push
-# still packs Linux in PR Checks. Pull requests pack them in PR Checks
-# `build-test` when their changes reach desktop packaging inputs. This runs
-# in its own workflow so a macOS leg waiting for a runner never holds PR
-# Checks' main concurrency group (run 41923023147, 2026-11-04); a pack
-# failure shows red on main through this workflow's own check.
+# Packs the Windows and macOS Electron apps (pack mode, unsigned) daily and on
+# demand. Pull requests pack them in PR Checks when their changes reach desktop
+# packaging inputs (macOS: desktop/ and electron-builder.yml only), so a push
+# to main does not pack them again.
+# This runs in its own workflow so a macOS leg waiting for a runner never
+# holds PR Checks' main concurrency group (run 41923023147, 2026-11-04); a
+# pack failure shows red on main through this workflow's own check.
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/desktop-packs.yml'
-      - '.github/actions/**'
-      - 'desktop/**'
-      - 'electron-builder.yml'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'server.js'
-      - 'packages/server/src/lib/server/**'
-      - 'next.config.*'
-      - 'tsconfig.json'
-      - 'scripts/next/**'
-      - 'scripts/lib/package-roots.cjs'
-      - 'scripts/ci/check-server-runtime.mjs'
   schedule:
-    # Daily at 09:30 UTC, with PR Checks' daily run: the backstop for a pack
-    # that a change outside `paths` breaks.
+    # Daily at 09:30 UTC, with PR Checks' daily run: it finds a pack broken by
+    # a change outside those inputs, or by two pull requests together.
     - cron: '30 9 * * *'
   workflow_dispatch:
 
-# The running pack is never cancelled. A newer push replaces only a run
+# The running pack is never cancelled. A newer run replaces only a run
 # still pending, and the tip it packs contains every replaced commit, so
 # a macOS shortage queues at most one more run.
 concurrency:
@@ -100,11 +82,21 @@ jobs:
             platform: mac
     timeout-minutes: 30
 
-    steps:
+    # pack-mac-retry reuses these steps through the anchor.
+    steps: &pack-steps
       - name: Checkout code
         uses: actions/checkout@v6
         with:
           persist-credentials: false
+
+      # Only in pack-mac-retry: it may pack only when the Windows pack passed
+      # and the Mac pack never got a machine.
+      - name: Confirm the Mac pack never got a machine
+        if: github.job == 'pack-mac-retry'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/mac-retry-gate.mjs 'Desktop Pack'
 
       - name: Setup Node + caches + install deps
         uses: ./.github/actions/setup-node-and-install
@@ -166,3 +158,46 @@ jobs:
         shell: bash
         timeout-minutes: 8
         run: node scripts/smoke-packaged-app.js
+
+  # GitHub sometimes finds no Mac machine and cancels the pack before it starts.
+  # This packs once more, only then: never after a real failure or a timeout
+  # (the same rule as build-test-mac-retry in pr-checks.yml).
+  pack-mac-retry:
+    name: Desktop Pack / ${{ matrix.platform }} retry
+    needs: [pack]
+    if: "!cancelled() && (needs.pack.result == 'cancelled' || needs.pack.result == 'abandoned')"
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: macos-15
+            platform: mac
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps: *pack-steps
+
+  # A pack without a machine ends as cancelled, not failed. This job is red
+  # unless both packs finished, the Mac one possibly on its retry.
+  packs-finished:
+    name: Desktop Packs finished
+    if: always()
+    needs: [web-build, pack, pack-mac-retry]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Check that both packs finished
+        env:
+          PACK: ${{ needs.pack.result }}
+          RETRY: ${{ needs.pack-mac-retry.result }}
+        run: |
+          case "$PACK/$RETRY" in
+            success/skipped) echo "Both packs passed." ;;
+            cancelled/success | abandoned/success) echo "Both packs passed, the Mac one on its retry." ;;
+            *)
+              echo "::error title=Desktop packs did not finish::Packs: ${PACK:-unknown}, Mac retry: ${RETRY:-unknown}. Today's code has no complete Windows and Mac pack."
+              exit 1
+              ;;
+          esac

@@ -18,6 +18,7 @@ import {
   type IHeatPayload,
   RangeBracket,
 } from '@/types/gameplay';
+import { parseMtfWeaponQuirkLines } from '@/utils/serialization/weaponQuirkParsing';
 
 import {
   advancePhase,
@@ -32,7 +33,6 @@ import { hydrateGameSessionFromEvents } from '../gameSessionCore';
 import {
   getWeaponCoolingHeatModifier,
   getWeaponQuirks,
-  parseWeaponQuirksFromMTF,
 } from '../quirkModifiers';
 
 // MegaMek 48fcb2f64 WeaponMounted.java:167-178: independent ordered checks;
@@ -92,12 +92,8 @@ describe('native weapon cooling effects', () => {
       'meks/3025 CCE/Medium/Enforcer ENF-5A Enforcer II.mtf',
       32,
     ]);
-    const quirks = getWeaponQuirks(parseWeaponQuirksFromMTF([row[0]]), row[1]);
+    const quirks = getWeaponQuirks(parseMtfWeaponQuirkLines([row[0]]), row[1]);
     expect(3 + getWeaponCoolingHeatModifier(quirks, 3)).toBe(2);
-  });
-
-  it.each(cases)('applies %j once to heat10, yielding %s', (quirks, heat) => {
-    expect(10 + getWeaponCoolingHeatModifier(quirks, 10)).toBe(heat);
   });
 
   it.each([0, 1, 2])(

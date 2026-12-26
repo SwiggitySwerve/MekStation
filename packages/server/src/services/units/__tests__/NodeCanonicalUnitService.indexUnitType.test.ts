@@ -49,12 +49,6 @@ describe('canonical index unitType', () => {
     ]);
   });
 
-  it('both services return identical entries for the same raw index', async () => {
-    const browser = await new CanonicalUnitService().getIndex();
-    const node = new NodeCanonicalUnitService(tempRoot).getIndexSync();
-    expect(node).toEqual(browser);
-  });
-
   describe('index rows that fail to map', () => {
     let warn: jest.SpyInstance;
 

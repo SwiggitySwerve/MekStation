@@ -2,7 +2,7 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type { CriticalSlotMap } from '@/simulation/runner/UnitHydrationTypes';
 
-import { normalizeLocation } from '@/services/conversion/MTFParser.mapping';
+import { normalizeLocation } from '@/services/conversion/MTFLocations';
 import { bindCriticalSlotWeaponsForLocation } from '@/simulation/runner/criticalSlotWeaponIdentity';
 import {
   artemisLinksInSlots,
@@ -69,7 +69,7 @@ export function mountMekWeapons(
         artemisLinksInSlots(slots, location, mounted),
       ),
     ),
-    weaponIdsBySlot(mounted, criticalSlots),
+    () => weaponIdsBySlot(mounted, criticalSlots),
   );
 }
 

@@ -3,7 +3,7 @@
  *
  * Renders the Wave 3a `ISalvageReport` as a two-column UI: per-side
  * totals on top, candidate list below. When `report` is null/empty
- * says why there is nothing to list.
+ * says that there is nothing to list.
  *
  * Pure presentational — caller is responsible for fetching the
  * `ISalvageReport` from the salvage engine before render.
@@ -15,7 +15,8 @@ import React from 'react';
 
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
-import { wholeCBills } from '@/types/campaign/Money';
+import { KindSign, LogMoney } from '@/components/ui/LogKind';
+import { formatCBills } from '@/types/campaign/Money';
 import {
   DamageLevel,
   type ISalvageCandidate,
@@ -23,17 +24,13 @@ import {
 } from '@/types/campaign/Salvage';
 
 export interface SalvagePanelProps {
-  /** The salvage report; null while the campaign has not worked it out. */
+  /** The salvage report, recorded or previewed; null when there is none. */
   readonly report: ISalvageReport | null;
 }
 
-/**
- * Format an integer C-Bill amount as a localized string with the
- * "CB" suffix. Keeps formatting consistent with the rest of the
- * campaign UI.
- */
-function formatCBills(value: number): string {
-  return `${wholeCBills(value)} CB`;
+/** A whole C-bill amount, with the C-bills sign beside it. */
+function Amount({ value }: { readonly value: number }): React.ReactElement {
+  return <LogMoney text={formatCBills(value)} />;
 }
 
 function dispositionBadgeVariant(
@@ -45,21 +42,46 @@ function dispositionBadgeVariant(
   return 'slate';
 }
 
+const COMPANY = <KindSign kind="company" word="Your Company" />;
+const EMPLOYER = <KindSign kind="employer" word="Employer" />;
+const AUCTION = <KindSign kind="auction" word="(Auction)" />;
+
 const DISPOSITION_LABEL: Readonly<
-  Record<ISalvageCandidate['disposition'], string>
+  Record<ISalvageCandidate['disposition'], React.ReactNode>
 > = {
-  mercenary: 'Your Company',
-  employer: 'Employer',
-  'auction-mercenary': 'Your Company (Auction)',
-  'auction-employer': 'Employer (Auction)',
+  mercenary: COMPANY,
+  employer: EMPLOYER,
+  'auction-mercenary': (
+    <>
+      {COMPANY} {AUCTION}
+    </>
+  ),
+  'auction-employer': (
+    <>
+      {EMPLOYER} {AUCTION}
+    </>
+  ),
 };
 
-const DAMAGE_LABEL: Readonly<Record<DamageLevel, string>> = {
-  [DamageLevel.Intact]: 'Intact',
-  [DamageLevel.Light]: 'Light damage',
-  [DamageLevel.Moderate]: 'Moderate damage',
-  [DamageLevel.Heavy]: 'Heavy damage',
-  [DamageLevel.Destroyed]: 'Destroyed',
+/** How far a unit is damaged; the middle steps keep the word for how far. */
+const DAMAGE_LABEL: Readonly<Record<DamageLevel, React.ReactNode>> = {
+  [DamageLevel.Intact]: <KindSign kind="intact" />,
+  [DamageLevel.Light]: (
+    <>
+      Light <KindSign kind="damaged" word="Damage" />
+    </>
+  ),
+  [DamageLevel.Moderate]: (
+    <>
+      Moderate <KindSign kind="damaged" word="Damage" />
+    </>
+  ),
+  [DamageLevel.Heavy]: (
+    <>
+      Heavy <KindSign kind="damaged" word="Damage" />
+    </>
+  ),
+  [DamageLevel.Destroyed]: <KindSign kind="destroyed" />,
 };
 
 function CandidateRow({
@@ -78,16 +100,18 @@ function CandidateRow({
         </div>
         <div className="text-text-theme-secondary mt-0.5 text-xs">
           {DAMAGE_LABEL[candidate.damageLevel]} &middot;{' '}
-          {Math.round(candidate.recoveryPercentage * 100)}% recovery
+          {Math.round(candidate.recoveryPercentage * 100)}%{' '}
+          <KindSign kind="salvage" word="recovery" />
         </div>
       </div>
-      <div className="text-right">
-        <div className="text-text-theme-primary font-mono text-sm">
-          {formatCBills(candidate.recoveredValue)}
+      <div className="shrink-0 text-right">
+        <div className="text-text-theme-primary text-sm whitespace-nowrap tabular-nums">
+          <Amount value={candidate.recoveredValue} />
         </div>
         <Badge
           variant={dispositionBadgeVariant(candidate.disposition)}
           size="sm"
+          className="gap-1"
         >
           {DISPOSITION_LABEL[candidate.disposition]}
         </Badge>
@@ -110,7 +134,7 @@ export function SalvagePanel({
           >
             {report
               ? 'No salvage recovered from this battle.'
-              : 'Salvage is worked out when the campaign day advances.'}
+              : 'No salvage figures are available for this battle.'}
           </p>
         </CardSection>
       </Card>
@@ -139,19 +163,19 @@ export function SalvagePanel({
               Your Company
             </div>
             <div
-              className="mt-1 font-mono text-emerald-400"
+              className="mt-1 whitespace-nowrap text-emerald-400 tabular-nums"
               data-testid="salvage-total-mercenary"
             >
-              {formatCBills(report.totalValueMercenary)}
+              <Amount value={report.totalValueMercenary} />
             </div>
           </div>
           <div className="bg-surface-raised/30 rounded-md p-3">
             <div className="text-text-theme-secondary text-xs">Employer</div>
             <div
-              className="mt-1 font-mono text-cyan-400"
+              className="mt-1 whitespace-nowrap text-cyan-400 tabular-nums"
               data-testid="salvage-total-employer"
             >
-              {formatCBills(report.totalValueEmployer)}
+              <Amount value={report.totalValueEmployer} />
             </div>
           </div>
         </div>
@@ -159,7 +183,7 @@ export function SalvagePanel({
         {report.exchangePaid !== undefined && (
           <p className="text-text-theme-secondary mb-3 text-sm">
             The employer keeps the salvage and pays{' '}
-            {formatCBills(report.exchangePaid)} for your share.
+            <Amount value={report.exchangePaid} /> for your share.
           </p>
         )}
 

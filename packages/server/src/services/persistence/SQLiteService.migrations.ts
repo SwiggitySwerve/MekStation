@@ -15,6 +15,7 @@ import { ACTION_AUDIT_SESSION_IDENTITY_MIGRATION } from './SQLiteService.actionA
 import { EVENT_HISTORY_ARTIFACT_MANIFEST_MIGRATION } from './SQLiteService.artifactManifest.migration';
 import { EVENT_HISTORY_ARTIFACT_MANIFEST_KINDS_MIGRATION } from './SQLiteService.artifactManifestKinds.migration';
 import { JOURNAL_BRANCH_PIN_MIGRATION } from './SQLiteService.branchPin.migration';
+import { CAMPAIGN_BATTLE_SAVES_MIGRATION } from './SQLiteService.campaignBattleSaves.migration';
 import { CAMPAIGN_GRANTS_MIGRATION } from './SQLiteService.campaignGrants.migration';
 import { CAMPAIGN_HOST_INSTANCE_MIGRATION } from './SQLiteService.campaignHostInstance.migration';
 import { CAMPAIGN_COMBAT_OUTCOME_INBOX_MIGRATION } from './SQLiteService.campaignOutcomeInbox.migration';
@@ -265,9 +266,7 @@ export const MIGRATIONS: readonly IMigration[] = [
     version: 4,
     name: 'pilot_abilities_spa_designation',
     // SPA designation + xp accounting columns on pilot_abilities.
-    // Phase 5 Wave 2a (add-pilot-spa-editor-integration). Wave 2b later
-    // replaces designation_value with a typed payload — keep these
-    // columns nullable so the upgrade can land without a data migration.
+    // Nullable, because rows written before this migration have none.
     // Each ALTER is guarded on table_info so a half-applied state
     // (columns exist, migrations record missing) re-runs cleanly instead
     // of crash-looping on "duplicate column name".
@@ -446,4 +445,5 @@ export const MIGRATIONS: readonly IMigration[] = [
   },
   CAMPAIGN_UNIT_CONSTRUCTION_MIGRATION,
   PILOT_CAMPAIGN_XP_MIGRATION,
+  CAMPAIGN_BATTLE_SAVES_MIGRATION,
 ];

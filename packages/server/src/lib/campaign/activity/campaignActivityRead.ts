@@ -1,5 +1,5 @@
 /**
- * Durable, role-resolved campaign activity read (umbrella task 8.3).
+ * Durable, role-resolved campaign activity read.
  *
  * `projectCampaignActivityForViewer` is pure and takes an audience as an
  * argument; something has to decide WHICH audience a caller actually is.
@@ -43,7 +43,7 @@ export interface ICampaignActivityReadPorts {
     sessionId: string,
     participantId: string,
   ) => ICampaignSessionMembership | null;
-  /** Every committed campaign fact, in order. */
+  /** The committed campaign facts, in order (`readCampaignActivityEvents`). */
   readonly readEvents: (
     campaignId: string,
   ) => Promise<readonly ICampaignEvent[]>;

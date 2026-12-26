@@ -17,9 +17,10 @@ import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
 import { createDefaultUnitState } from '@/unit-editor/unitState';
 import { createHeatSinkEquipmentList } from '@/utils/equipment/heatSinkEquipmentUtils';
 
+import { orderedPartPrice } from '../../repair/supplyPrice';
 import { refitPartsCost } from '../refitParts';
 import { refitPartLimits } from '../refitPipeline';
-import { refitSupply } from '../refitStores';
+import { refitSupply, takeFromStores } from '../refitStores';
 import { refitWork } from '../refitWork';
 
 type Item = UnitState['equipment'][number];
@@ -331,6 +332,7 @@ describe('the part limits', () => {
     return refitPartLimits(
       {
         campaignType: CampaignType.MERCENARY,
+        factionId: 'mercenary',
         currentDate: new Date(`${year}-01-01T00:00:00.000Z`),
         options: {
           ...createDefaultCampaignOptions(),
@@ -342,6 +344,20 @@ describe('the part limits', () => {
       work.systems,
     )[0];
   };
+
+  // Engine.java LIGHT_FUSION_TA: built from 3062, common from 3067. A level that
+  // changes with the year is Advanced until then (ITechnology.java:133-165).
+  it('follow the year in the level of a system, with that option', () => {
+    const light = { engineType: EngineType.LIGHT };
+    const variable = { variableTechLevel: true, limitByYear: false };
+    const standard = { ...variable, techLevel: 1 };
+    expect(refusal(light, standard, 3064)).toMatch(/technology level/);
+    expect(refusal(light, { ...standard, techLevel: 2 }, 3064)).toBeUndefined();
+    expect(refusal(light, standard, 3067)).toBeUndefined();
+    expect(
+      refusal(light, { ...standard, variableTechLevel: false }, 3064),
+    ).toBeUndefined();
+  });
 
   it.each([
     ['cockpit', { cockpitType: CockpitType.SMALL }, 3060],
@@ -422,13 +438,40 @@ describe('parts from stores', () => {
     expect(supply(ppcs).toBuy).toEqual(parts);
   });
 
-  it('cover part of the armor', () => {
-    const { parts, toBuy, fromStores } = supply(
-      armor({ [MechLocation.CENTER_TORSO]: 20 }),
+  // Refit.java:1273-1290 and Armor.java:150-153: five tons a lot.
+  it('cover part of the armor, and the rest is bought in lots of five tons', () => {
+    const points = armor({ [MechLocation.CENTER_TORSO]: 20 });
+    const { toBuy, fromStores, leftOver } = supply(
+      points,
       lot('standard-armor-pt', 5),
     );
-    expect(toBuy[0].value).toBeCloseTo((parts[0].value * 15) / 20);
+    expect(toBuy).toMatchObject([{ value: 50_000, stock: { quantity: 80 } }]);
     expect(fromStores[0]).toMatchObject({ quantity: 5 });
+    expect(leftOver).toEqual([
+      { partId: 'standard-armor', partName: 'Armor Points', quantity: 65 },
+    ]);
+    // Nothing is bought, and so nothing left, where stores hold enough.
+    expect(supply(points, lot('standard-armor-pt', 20))).toMatchObject({
+      toBuy: [],
+      leftOver: [],
+    });
+  });
+
+  it('are armor of another type only for a unit with that type', () => {
+    const light = {
+      ...armor({ [MechLocation.CENTER_TORSO]: 20 }),
+      armorType: ArmorTypeEnum.LIGHT_FERRO,
+    };
+    const { parts, toBuy, leftOver } = supply(light);
+    const needed = parts[0]!.stock!.quantity;
+    const lots = Math.ceil(needed / 85);
+    // 16.96 points a ton make 85 of five tons, at 15,000 a ton.
+    expect(toBuy).toMatchObject([{ stock: { quantity: 85 * lots } }]);
+    expect(toBuy[0]!.value).toBeCloseTo(75_000 * lots);
+    expect(leftOver[0]?.quantity).toBe(85 * lots - needed);
+    expect(
+      supply(light, lot('Light Ferro-Fibrous Armor Points', 500)).toBuy,
+    ).toEqual([]);
   });
 
   it('must fit: armor of the type, an engine of the rating and tons', () => {
@@ -449,9 +492,107 @@ describe('parts from stores', () => {
       expect(supply(xl, lot(other, 1)).fromStores).toEqual([]);
   });
 
-  it('never a gyro, which does not say what it fits', () => {
+  it('include an actuator that says it came off a unit of this weight', () => {
+    const noHand: Partial<UnitState> = {
+      armActuators: { [LEFT_ARM]: { lowerArm: true, hand: false } } as never,
+    };
+    const fitHand = (...stored: ReturnType<typeof lot>[]) =>
+      refitSupply(refitWork({ ...base, ...noHand }, base).parts, stored)
+        .fromStores;
+    const hand = (unitTonnage?: number) => ({
+      ...lot('hand-actuator', 1),
+      ...(unitTonnage !== undefined && { unitTonnage }),
+    });
+    const fromStores = fitHand(hand(50));
+    expect(fromStores).toMatchObject([{ partId: 'hand-actuator-50-tons' }]);
+    // The lot of that weight is the one taken.
+    const other = { ...hand(55), inventoryId: 'heavier' };
+    expect(takeFromStores([other, hand(50)], fromStores)).toEqual({
+      inventory: [other],
+      lots: [hand(50)],
+    });
+    expect(fitHand(hand(55))).toEqual([]);
+    // Saved before lots recorded a weight.
+    expect(fitHand(hand())).toEqual([]);
+  });
+
+  it('include rounds of the same ammunition, whatever bin held them', () => {
+    const bin = mount('ammo-lrm-20', 'LRM 20 Ammo', RIGHT_TORSO, 1, {
+      category: EquipmentCategory.AMMUNITION,
+    });
+    const after = { equipment: [bin] };
+    const rounds = (partId: string, quantity: number) =>
+      supply(after, lot(partId, quantity));
+    const { fromStores, toBuy, parts } = rounds('ammo-ct-3-ammo-lrm-20', 4);
+    expect(fromStores).toMatchObject([{ quantity: 4 }]);
+    // Two are missing of a ton's 6, and only whole tons are sold.
+    expect(toBuy).toMatchObject([
+      { value: parts[0].value, stock: { quantity: 6 } },
+    ]);
+    expect(rounds('ammo-ct-3-ammo-lrm-20', 10).toBuy).toEqual([]);
+    expect(rounds('ammo-ct-3-ammo-lrm-15', 10).fromStores).toEqual([]);
+  });
+
+  it('leave ammunition to buy in whole tons, the rest for stores', () => {
+    const bin = (location: MechLocation, weight: number) =>
+      mount('ammo-lrm-20', 'LRM 20 Ammo', location, 1, {
+        category: EquipmentCategory.AMMUNITION,
+        weight,
+      });
+    const bins = {
+      equipment: [bin(LEFT_ARM, 1), bin(RIGHT_ARM, 1), bin(RIGHT_TORSO, 0.5)],
+    };
+    const ton = refitWork(base, { ...base, equipment: [bin(LEFT_ARM, 1)] })
+      .parts[0].value;
+    // 15 rounds in three bins, 6 a ton: one order of three tons.
+    const none = supply(bins);
+    expect(none.toBuy).toMatchObject([
+      { value: 3 * ton, stock: { quantity: 18 } },
+    ]);
+    expect(none.leftOver).toEqual([
+      {
+        partId: 'ammo-stores-0-ammo-lrm-20',
+        partName: 'LRM 20 Ammo Rounds',
+        quantity: 3,
+      },
+    ]);
+    // 3 in stores leave exactly two tons.
+    const some = supply(bins, lot('ammo-stores-0-ammo-lrm-20', 3));
+    expect(some.toBuy).toMatchObject([
+      { value: 2 * ton, stock: { quantity: 12 } },
+    ]);
+    expect(some.leftOver).toEqual([]);
+  });
+
+  it('never a gyro that does not say what it fits', () => {
     expect(
       supply({ gyroType: GyroType.XL }, lot('gyro', 3)).fromStores,
     ).toEqual([]);
   });
 });
+
+// AmmoType.java:6649-6671: a half bin is 100 rounds for 500 C-bills, a full
+// one 200 for 1,000.
+it.each([
+  ['machine-gun-ammo-half', 0.5, 100, 500],
+  ['mg-ammo', 1, 200, 1_000],
+] as const)(
+  'buys the rounds of %s as the shop sells them',
+  (id, weight, rounds, price) => {
+    const bin = mount(id, 'Machine Gun Ammo', RIGHT_TORSO, 1, {
+      category: EquipmentCategory.AMMUNITION,
+      weight,
+    });
+    const work = refitWork(base, { ...base, equipment: [left, right, bin] });
+    const { stock } = work.parts[0]!;
+    expect(stock?.quantity).toBe(rounds);
+    expect(cost(work)).toBe(price);
+    expect(
+      orderedPartPrice(
+        createDefaultCampaignOptions(),
+        `ammo-stores-0-${id}`,
+        rounds,
+      ),
+    ).toBe(price);
+  },
+);

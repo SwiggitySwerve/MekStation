@@ -3,14 +3,17 @@ import type { IElectronicWarfareState } from '@/utils/gameplay/electronicWarfare
 import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
 import type { IGroundTurnRules } from '@/utils/gameplay/movement/groundTurnRules';
 
+import { STAND_UP_HEAT } from '@/constants/heat';
 import { MovementType } from '@/types/gameplay';
 import {
   calculateMovementHeat,
+  getStandingCost,
   resolveStandingPostureAccounting,
   jumpPostureBlockedReason,
   groundTurnRulesForUnit,
 } from '@/utils/gameplay/movement';
 import { resolveMovementCostContextForCapability } from '@/utils/gameplay/movement/costContext';
+import { getsUpForOrder } from '@/utils/gameplay/movement/declaredHeat';
 
 import type { SeededRandom } from '../core/SeededRandom';
 import type { IElectronicWarfareContext } from './AIElectronicWarfareAdvisor';
@@ -25,6 +28,7 @@ import type { IAIUnitState } from './types';
 
 import { evaluateJump } from './AIJumpTactics';
 import { scoreTarget } from './AttackAI';
+import { objectiveMoveFields } from './BotPlayerObjectiveDecision';
 import { retreatMovementType } from './RetreatAI';
 
 const JUMP_TACTICS_THRESHOLD = 150;
@@ -108,22 +112,24 @@ export function resolveAIMoveTurnOptions(
     return undefined;
   }
 
-  const { turnRules, standingCost, startsAfterStanding } =
-    resolveAIMovementPostureOptions(unit, capability, movementType);
+  const {
+    turnRules,
+    standingCost: posture,
+    startsAfterStanding,
+  } = resolveAIMovementPostureOptions(unit, capability, movementType);
+  // What a move cut short had used is gone too (MoveStep.java:1053).
+  const standingCost = posture + (unit.mpSpent ?? 0);
 
-  if (
-    !turnRules.turnsAreFree &&
-    !turnRules.onlyFirstOfConsecutiveTurnsCosts &&
-    standingCost === 0 &&
-    !startsAfterStanding
-  ) {
+  const ownTurnRules =
+    turnRules.turnsAreFree ||
+    turnRules.onlyFirstOfConsecutiveTurnsCosts ||
+    turnRules.firstTurnIsFree === true;
+  if (!ownTurnRules && standingCost === 0 && !startsAfterStanding) {
     return undefined;
   }
 
   return {
-    ...(turnRules.turnsAreFree || turnRules.onlyFirstOfConsecutiveTurnsCosts
-      ? { turnRules }
-      : {}),
+    ...(ownTurnRules ? { turnRules } : {}),
     ...(standingCost > 0 ? { standingCost } : {}),
     ...(startsAfterStanding ? { startsAfterStanding: true } : {}),
   };
@@ -141,7 +147,10 @@ export function resolveBotMovementCostContext(
   capability: IMovementCapability,
   unit: Pick<
     IAIUnitState,
-    'abilities' | 'animalMimicGait' | 'environmentalSpecialty'
+    | 'abilities'
+    | 'animalMimicGait'
+    | 'environmentalSpecialty'
+    | 'vehicleTerrain'
   >,
   movementContext?: IMovementCostContext,
 ): IMovementCostContext {
@@ -153,6 +162,7 @@ export function resolveBotMovementCostContext(
       pilotAbilities: unit.abilities,
       animalMimicGait: unit.animalMimicGait,
       environmentalSpecialty: unit.environmentalSpecialty,
+      vehicleTerrain: unit.vehicleTerrain,
     },
   );
 }
@@ -166,9 +176,28 @@ export function selectMovementType(
   input: IMovementTypeInput & { readonly heatBudget: number },
 ): MovementType {
   const { unit, capability, heatBudget } = input;
-  const rolled = rollMovementType(input);
+  const { mpSpent = 0 } = unit;
+  // It runs already, so its heat is paid.
+  if (mpSpent > capability.walkMP) return MovementType.Run;
+  const first = rollMovementType(input);
+  // With its walk used up, getting up included, only a run goes on. Princess
+  // looks at every path up to the run MP (PathEnumerator.java:318-325).
+  const used = mpSpent + (unit.prone ? getStandingCost(capability) : 0);
+  const rolled =
+    first === MovementType.Walk && used > 0 && used >= capability.walkMP
+      ? MovementType.Run
+      : first;
+  // A try to get up this turn, past or to come, builds its own heat.
+  const standUpHeat = (type: MovementType): number =>
+    getsUpForOrder(unit, type) ||
+    (unit.hasJustStood && type !== MovementType.Jump)
+      ? (unit.heatPerStand ?? STAND_UP_HEAT)
+      : 0;
   const fits = (type: MovementType, hexes: number): boolean =>
-    unit.heat + calculateMovementHeat(type, hexes, capability) <= heatBudget;
+    unit.heat +
+      calculateMovementHeat(type, hexes, capability) +
+      standUpHeat(type) <=
+    heatBudget;
   if (rolled === MovementType.Walk || rolled === MovementType.Stationary)
     return rolled;
   if (rolled === MovementType.Jump && fits(rolled, capability.jumpMP))
@@ -221,7 +250,9 @@ function rollMovementType({
   }
 
   const canJump =
-    capability.jumpMP > 0 && !jumpPostureBlockedReason(unit, unit.hasJustStood);
+    capability.jumpMP > 0 &&
+    !unit.mpSpent &&
+    !jumpPostureBlockedReason(unit, unit.hasJustStood);
   if (advanced.advancedSystems && canJump) {
     const evaluation = evaluateJump(unit, grid, capability, enemies, {
       heatDissipation: unit.heatDissipation,
@@ -383,20 +414,4 @@ function selectHighestThreat(
     }
   }
   return best;
-}
-
-function objectiveMoveFields(
-  unitId: string,
-  lanceContext?: IAILanceContext,
-): Partial<Pick<IScoreMoveContext, 'objectiveRole' | 'objectiveHex'>> {
-  const objectivePlan = lanceContext?.plan.objectivePlan;
-  if (!objectivePlan) return {};
-
-  const role = objectivePlan.roles.get(unitId);
-  if (!role || role === 'screen') return {};
-
-  const hex = objectivePlan.targetHexes.get(unitId);
-  if (!hex) return {};
-
-  return { objectiveRole: role, objectiveHex: hex };
 }

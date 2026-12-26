@@ -2,6 +2,7 @@ import { createCampaignRootForce } from '@/lib/campaign/campaignRootForce';
 import { applyAuthoritativeStateToGuestCampaign } from '@/lib/campaign/coop/campaignMirrorProjection';
 import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
 import { reconcileMissionCopy } from '@/lib/campaign/missionStatusMachine';
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import {
   ACTIVITY_LOG_MAX_ENTRIES,
   type IActivityLogEntry,
@@ -31,12 +32,12 @@ import {
   mergeBattleOutcomeState,
 } from './campaignBattleOutcomeState';
 import {
+  CAMPAIGN_BLOCKED,
   hasUnsettledCampaignPersistence,
   useCampaignPersistenceStore,
   type CampaignPersistenceSaveResult,
 } from './useCampaignPersistenceStore';
 import { createCampaignDayActions } from './useCampaignStore.dayActions';
-import { persistCampaignRecord } from './useCampaignStore.persistence';
 import { createCampaignSalvageActions } from './useCampaignStore.salvageActions';
 import { createForcesStore } from './useForcesStore';
 import { createMissionsStore } from './useMissionsStore';
@@ -51,10 +52,20 @@ function commitResultFromPersistence(
     return {
       committed: false,
       reason: result.errorMessage,
-      ...(result.refusal ? { recoverable: true } : {}),
+      ...(result.refusal
+        ? {
+            // The player can do nothing that lets a blocked campaign save.
+            recoverable: result.refusal.code !== CAMPAIGN_BLOCKED,
+            refusalCode: result.refusal.code,
+          }
+        : {}),
     };
   }
-  return { committed: false, reason: 'campaign save conflict' };
+  return {
+    committed: false,
+    reason: 'campaign save conflict',
+    isConflict: true,
+  };
 }
 
 function createRootForce(rootForceId: string, name: string): IForce {
@@ -77,7 +88,8 @@ function initializeChildStores(campaignId: string, rootForce: IForce) {
 /**
  * The campaign's forces and missions as stores, added to what this browser
  * stored for it. A server install replaces that instead: the browser's copy can
- * hold a force or mission the server refused.
+ * hold a force or mission the server refused. A copy that does not fit in the
+ * browser storage is left out: the campaign holds them too.
  */
 function initializeChildStoresFromCampaign(
   campaign: ICampaign,
@@ -85,15 +97,15 @@ function initializeChildStoresFromCampaign(
 ) {
   const forcesStore = createForcesStore(campaign.id);
   const missionsStore = createMissionsStore(campaign.id);
-  if (pendingSource === 'server') {
-    forcesStore.getState().clear();
-    missionsStore.getState().clear();
+  if (pendingSource === 'server' || pendingSource === 'server-only') {
+    writeIfRoom(() => forcesStore.getState().clear());
+    writeIfRoom(() => missionsStore.getState().clear());
   }
   campaign.forces.forEach((force) => {
-    forcesStore.getState().addForce(force);
+    writeIfRoom(() => forcesStore.getState().addForce(force));
   });
   campaign.missions.forEach((mission) => {
-    missionsStore.getState().addMission(mission);
+    writeIfRoom(() => missionsStore.getState().addMission(mission));
   });
   return { forcesStore, missionsStore };
 }
@@ -122,7 +134,11 @@ function createCampaignAction(
       setup?.startDate,
     );
     const replacesId = setup?.replacesId;
-    const campaign = replacesId ? { ...created, id: replacesId } : created;
+    const campaign = {
+      ...created,
+      ...(setup?.preset && { activePreset: setup.preset }),
+      ...(replacesId && { id: replacesId }),
+    };
     if (replacesId) {
       createForcesStore(replacesId).getState().clear();
       createMissionsStore(replacesId).getState().clear();
@@ -196,6 +212,11 @@ function createGuestMirrorCampaignAction(
   };
 }
 
+/**
+ * Installs a campaign that something else already keeps: the server's record,
+ * or the one a refused change started from. So it is opened although its copy
+ * does not fit in the browser storage.
+ */
 function switchCampaignAction(
   set: CampaignSet,
   get: CampaignGet,
@@ -205,11 +226,13 @@ function switchCampaignAction(
       campaign,
       pendingSource,
     );
-    set({
-      ...hydrateCampaignBattleState(campaign, get(), pendingSource),
-      forcesStore,
-      missionsStore,
-    });
+    writeIfRoom(() =>
+      set({
+        ...hydrateCampaignBattleState(campaign, get(), pendingSource),
+        forcesStore,
+        missionsStore,
+      }),
+    );
   };
 }
 
@@ -253,13 +276,8 @@ function saveCampaignAction(
   set: CampaignSet,
   get: CampaignGet,
 ): CampaignStore['saveCampaign'] {
-  return () => {
-    const {
-      campaign,
-      pendingBattleOutcomes,
-      processedBattleIds,
-      reviewedBattleIds,
-    } = get();
+  return (options) => {
+    const { campaign } = get();
     if (!campaign) {
       return { committed: false, reason: 'no campaign loaded' };
     }
@@ -276,16 +294,10 @@ function saveCampaignAction(
       updatedAt: new Date().toISOString(),
     };
     set({ campaign: updatedCampaign, ...battleState });
-    persistCampaignRecord(
-      updatedCampaign,
-      pendingBattleOutcomes,
-      processedBattleIds,
-      reviewedBattleIds,
-    );
     if (updatedCampaign.coopSession) {
       return useCampaignPersistenceStore
         .getState()
-        .saveCampaign()
+        .saveCampaign(options)
         .then(commitResultFromPersistence);
     }
     return { committed: true };
@@ -314,6 +326,7 @@ function updateCampaignAction(
         if (!result.committed) {
           set({ campaign });
         }
+        return result;
       });
     }
     return undefined;
@@ -324,26 +337,25 @@ function appendActivityLogEntryAction(
   set: CampaignSet,
   get: CampaignGet,
 ): CampaignStore['appendActivityLogEntry'] {
-  return (entry: IActivityLogEntry) => {
-    const filtered = get().activityLog.filter((e) => e.id !== entry.id);
+  return (...entries) => {
+    if (entries.length === 0) return;
     const { campaign } = get();
-    const isOpenCampaign =
-      campaign && (entry.campaignId ?? campaign.id) === campaign.id;
-    const next = [
-      ...filtered,
-      isOpenCampaign
-        ? {
-            campaignDate: campaign.currentDate.toISOString().slice(0, 10),
-            ...entry,
-          }
-        : entry,
-    ];
-    set({
-      activityLog:
-        next.length > ACTIVITY_LOG_MAX_ENTRIES
-          ? next.slice(next.length - ACTIVITY_LOG_MAX_ENTRIES)
-          : next,
-    });
+    let { activityLog } = get();
+    for (const entry of entries) {
+      const isOpenCampaign =
+        campaign && (entry.campaignId ?? campaign.id) === campaign.id;
+      activityLog = [
+        ...activityLog.filter((e) => e.id !== entry.id),
+        isOpenCampaign
+          ? {
+              campaignId: campaign.id,
+              campaignDate: campaign.currentDate.toISOString().slice(0, 10),
+              ...entry,
+            }
+          : entry,
+      ].slice(-ACTIVITY_LOG_MAX_ENTRIES);
+    }
+    set({ activityLog });
   };
 }
 

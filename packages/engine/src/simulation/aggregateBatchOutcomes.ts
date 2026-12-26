@@ -1,7 +1,7 @@
 /**
  * Aggregate Batch Outcomes - pure stats reducer for Quick Resolve.
  *
- * Reduces an `IBatchOutcome[]` produced by `QuickResolveService.runBatch`
+ * Reduces an `IBatchOutcome[]` produced by `runBatch`
  * into a single `IBatchResult` summary used by the result-display UI.
  *
  * Determinism contract: this function is a pure function of its input.
@@ -46,6 +46,23 @@ const EMPTY_PROBABILITY: IBatchWinProbability = {
   draw: 0,
 };
 
+/**
+ * The report with only the events the summary counts. A batch keeps the report
+ * of every run until its end, and a full battle log has hundreds of events.
+ */
+export function withCountedEventsOnly(
+  report: IPostBattleReport,
+): IPostBattleReport {
+  return {
+    ...report,
+    log: report.log.filter(
+      ({ type }) =>
+        type === GameEventType.ShutdownCheck ||
+        type === GameEventType.UnitDestroyed,
+    ),
+  };
+}
+
 type SuccessfulOutcome = {
   report: IPostBattleReport;
 };
@@ -65,8 +82,6 @@ function emptyResult(baseSeed: number): IBatchResult {
 }
 
 function percentile(sorted: readonly number[], p: number): number {
-  if (sorted.length === 0) return 0;
-  if (sorted.length === 1) return sorted[0]!;
   const rank = (p / 100) * (sorted.length - 1);
   const lo = Math.floor(rank);
   const hi = Math.ceil(rank);
@@ -101,13 +116,10 @@ function reportHadDestroyed(
   report: IPostBattleReport,
   side: GameSide,
 ): boolean {
-  const sideByUnit = sideByUnitFromReport(report);
-  for (const event of report.log) {
-    if (event.type !== GameEventType.UnitDestroyed) continue;
-    const unitId = (event.payload as { unitId: string }).unitId;
-    if (sideByUnit.get(unitId) === side) return true;
-  }
-  return false;
+  const destroyed = destroyedUnitsFromReport(report);
+  return report.units.some(
+    (unit) => unit.side === side && destroyed.has(unit.unitId),
+  );
 }
 
 function destroyedUnitsFromReport(

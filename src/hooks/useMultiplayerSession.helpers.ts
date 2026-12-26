@@ -8,11 +8,12 @@ import type {
 } from '@/lib/multiplayer/client';
 import type { TacticalLifecycleProjectionSignal } from '@/lib/multiplayer/tacticalLifecycleState';
 import type {
-  IIntentPayload,
   ILobbyUpdated,
   IMatchPaused,
+  IOwnPicks,
   ISeatTimedOut,
   IServerMessage,
+  IWentBackTo,
 } from '@/types/multiplayer/Protocol';
 
 import { connect } from '@/lib/multiplayer/client';
@@ -31,6 +32,11 @@ import type {
   MultiplayerStatus,
 } from './useMultiplayerSession';
 
+import {
+  createStreamReplacedHandler,
+  IntentNoticeKind,
+} from './multiplayerNotices';
+
 /**
  * Cap the consumer-facing `events` tail so a long match doesn't unbound
  * React state. The mirror keeps its own uncapped log.
@@ -46,11 +52,14 @@ interface MultiplayerSetters {
   readonly setLastSeq: Dispatch<SetStateAction<number>>;
   readonly setLobbyState: Dispatch<SetStateAction<ILobbyUpdated | null>>;
   readonly setMirrorLog: Dispatch<SetStateAction<readonly unknown[]>>;
+  readonly setOffersReconnect: Dispatch<SetStateAction<boolean>>;
+  readonly setOwnPicks: Dispatch<SetStateAction<IOwnPicks | null>>;
   readonly setPausedInfo: Dispatch<SetStateAction<IMatchPausedInfo | null>>;
   readonly setProjectionSignal: Dispatch<
     SetStateAction<TacticalLifecycleProjectionSignal | null>
   >;
   readonly setStatus: Dispatch<SetStateAction<MultiplayerStatus>>;
+  readonly setWentBackTo: Dispatch<SetStateAction<IWentBackTo | null>>;
 }
 
 interface ConnectionOptions extends MultiplayerSetters {
@@ -78,15 +87,18 @@ export function resetMultiplayerConnectionState(
     | 'setError'
     | 'setIntentError'
     | 'setMirrorLog'
+    | 'setOffersReconnect'
     | 'setPausedInfo'
     | 'setProjectionSignal'
     | 'setStatus'
+    | 'setWentBackTo'
   >,
 ): void {
   setters.setStatus('connecting');
   clearMatchPause(setters);
   setters.setIntentError(null);
   setters.setClosedInfo(null);
+  setters.setOffersReconnect(false);
   // A reconnect re-reads history from the server; whatever rebuild the
   // previous connection was told about is not this connection's fact.
   setters.setProjectionSignal(null);
@@ -98,6 +110,7 @@ export function resetMultiplayerConnectionState(
     recoveringFromGap: false,
   });
   setters.setMirrorLog([]);
+  setters.setWentBackTo(null);
 }
 
 /**
@@ -115,9 +128,7 @@ export function connectMultiplayerSession(
 ): () => void {
   const client = connect(params.url, params.matchId, params.auth, {
     reconnect: params.options.reconnect ?? true,
-    maxReconnectAttempts: params.options.maxReconnectAttempts,
     socketFactory: params.options.socketFactory,
-    lastSeq: params.options.lastSeq,
   });
   params.clientRef.current = client;
   params.setClientLifecycle(client.lifecycle());
@@ -125,6 +136,7 @@ export function connectMultiplayerSession(
 
   const unsubReady = client.on('ready', () => {
     handleMatchResumed(params);
+    params.setOffersReconnect(false);
     params.setLastSeq(client.lastSeq());
     // The rejected command can already be behind our applied cursor.
     // A successful empty resync also releases the stale-branch posture.
@@ -138,15 +150,28 @@ export function connectMultiplayerSession(
       params.setMirrorLog([]);
     }
   });
-  const unsubEvent = client.on(
-    'event',
-    createMultiplayerEventHandler({ ...params, client, mirrorReplacement }),
+  const eventContext = { ...params, client, mirrorReplacement };
+  const unsubEvent = client.on('event', (raw) =>
+    handleMultiplayerEvent(raw, eventContext),
   );
-  const unsubError = client.on('error', createClientErrorHandler(params));
+  const unsubError = client.on('error', (payload) =>
+    handleClientError(payload, params),
+  );
   const unsubClose = client.on('close', createClientCloseHandler(params));
+  // Follows the `close` of a dropped connection: it is not the match's end.
+  const unsubReconnect = client.on('reconnect', (payload) => {
+    params.setStatus('connecting');
+    params.setClosedInfo(null);
+    params.setOffersReconnect(
+      (payload as { offersButton: boolean }).offersButton,
+    );
+  });
   const unsubLifecycle = client.on('lifecycle', () => {
     params.setClientLifecycle(client.lifecycle());
   });
+  const unsubWentBack = client.on('wentBackTo', (to) =>
+    params.setWentBackTo(to as IWentBackTo),
+  );
   const unsubStreamReplaced = client.on(
     'streamReplaced',
     createStreamReplacedHandler({
@@ -160,62 +185,14 @@ export function connectMultiplayerSession(
     unsubEvent();
     unsubError();
     unsubClose();
+    unsubReconnect();
     unsubLifecycle();
+    unsubWentBack();
     unsubStreamReplaced();
     const ownsConnection = params.clientRef.current === client;
     closeClient(params.clientRef, client);
     if (ownsConnection) useGameplayStore.getState().resetLocalMatchStatus();
   };
-}
-
-/**
- * Local-only discriminator for the non-fatal intent notice channel. The
- * server never sends it: a server `Error` frame leaves `kind` unset and
- * is always a refusal; only the client's own handling (a rewind, a host
- * change) marks an informational notice.
- */
-export enum IntentNoticeKind {
-  Rejection = 'rejection',
-  PendingOrdersCleared = 'pending-orders-cleared',
-  /** Another player, or this one, took over as host. */
-  HostChanged = 'host-changed',
-}
-
-/** Shown when a committed rewind dropped commands still awaiting an answer. */
-export const PENDING_ORDERS_CLEARED_NOTICE =
-  'Match rewound. Pending orders were cleared. Check the current turn before submitting again.';
-
-/**
- * A replace-stream replay (a committed GM rewind) voids every event the
- * mirror was built from; the replayed events that follow replace it.
- * The client also drops unanswered commands issued against the voided
- * stream, and the player is told only when at least one was dropped.
- */
-export function createStreamReplacedHandler(context: {
-  readonly mirrorReplacement: { pending: boolean };
-  readonly setIntentError: MultiplayerSetters['setIntentError'];
-}): (payload: unknown) => void {
-  return (payload) => {
-    context.mirrorReplacement.pending = true;
-    const cleared =
-      typeof payload === 'object' && payload !== null
-        ? Reflect.get(payload, 'clearedPendingIntentCount')
-        : undefined;
-    if (typeof cleared === 'number' && cleared > 0) {
-      context.setIntentError({
-        kind: IntentNoticeKind.PendingOrdersCleared,
-        reason: PENDING_ORDERS_CLEARED_NOTICE,
-      });
-    }
-  };
-}
-
-export function sendClientIntent(
-  client: IMultiplayerClient | null,
-  intent: IIntentPayload,
-): void {
-  if (!client) return;
-  client.send(intent);
 }
 
 /**
@@ -233,12 +210,6 @@ export function mapClientErrorToProjectionSignal(
   return projectionSignalFromServerError(code, payload);
 }
 
-function createMultiplayerEventHandler(
-  context: EventHandlerContext,
-): (raw: unknown) => void {
-  return (raw) => handleMultiplayerEvent(raw, context);
-}
-
 function handleMultiplayerEvent(
   raw: unknown,
   context: EventHandlerContext,
@@ -247,6 +218,10 @@ function handleMultiplayerEvent(
 
   if (kind === 'LobbyUpdated') {
     handleLobbyUpdated(raw as ILobbyUpdated, context);
+    return;
+  }
+  if (kind === 'OwnPicks') {
+    context.setOwnPicks(raw as IOwnPicks);
     return;
   }
   if (kind === 'MatchPaused') {
@@ -296,22 +271,20 @@ function handleHostMigrated(
   migrated: Extract<IServerMessage, { readonly kind: 'HostMigrated' }>,
   context: EventHandlerContext,
 ): void {
+  const { hostPlayerId } = migrated;
   const lobby = context.lobbyStateRef.current;
-  if (lobby) {
-    handleLobbyUpdated(
-      { ...lobby, hostPlayerId: migrated.hostPlayerId },
-      context,
-    );
-  }
-  const name = lobby?.seats.find(
-    (seat) => seat.occupant?.playerId === migrated.hostPlayerId,
-  )?.occupant?.displayName;
+  if (lobby) handleLobbyUpdated({ ...lobby, hostPlayerId }, context);
+  const seat = lobby?.seats.find((s) => s.occupant?.playerId === hostPlayerId);
+  const [who, be] =
+    hostPlayerId === context.auth.playerId
+      ? ['You', 'are']
+      : [seat?.occupant?.displayName ?? 'Another player', 'is'];
   context.setIntentError({
     kind: IntentNoticeKind.HostChanged,
     reason:
-      migrated.hostPlayerId === context.auth.playerId
-        ? 'You are now the host.'
-        : `${name ?? 'Another player'} is now the host.`,
+      migrated.reason === 'first-host-returned'
+        ? `${who} ${be} back and ${be} the host again.`
+        : `${who} ${be} now the host.`,
   });
 }
 
@@ -414,15 +387,6 @@ function appendGameEvent(raw: unknown, context: EventHandlerContext): void {
   context.setLastSeq(context.client.lastSeq());
 }
 
-function createClientErrorHandler(
-  setters: Pick<
-    MultiplayerSetters,
-    'setError' | 'setIntentError' | 'setProjectionSignal' | 'setStatus'
-  >,
-): (payload: unknown) => void {
-  return (payload) => handleClientError(payload, setters);
-}
-
 function handleClientError(
   payload: unknown,
   setters: Pick<
@@ -462,10 +426,12 @@ function handleClientError(
 }
 
 function createClientCloseHandler(
-  setters: MatchLifecycleSetters & Pick<MultiplayerSetters, 'setClosedInfo'>,
+  setters: MatchLifecycleSetters &
+    Pick<MultiplayerSetters, 'setClosedInfo' | 'setOffersReconnect'>,
 ): (payload: unknown) => void {
   return (payload) => {
     setters.setStatus('closed');
+    setters.setOffersReconnect(false);
     clearMatchPause(setters);
     setters.setClosedInfo(getClosedInfo(payload));
   };

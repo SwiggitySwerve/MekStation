@@ -124,6 +124,7 @@ export async function waitForTabManagerStoreReady(page: Page): Promise<void> {
     () => {
       return window.__ZUSTAND_STORES__?.tabManager !== undefined;
     },
+    undefined,
     { timeout: 10000 },
   );
 }
@@ -254,31 +255,6 @@ export async function getActiveTabId(page: Page): Promise<string | null> {
 }
 
 /**
- * Gets all open tabs
- */
-export async function getOpenTabs(page: Page): Promise<
-  Array<{
-    id: string;
-    name: string;
-    unitType: string;
-  }>
-> {
-  return page.evaluate(() => {
-    const stores = window.__ZUSTAND_STORES__;
-
-    if (!stores?.tabManager) {
-      return [];
-    }
-
-    return stores.tabManager.getState().tabs.map((t) => ({
-      id: t.id,
-      name: t.name,
-      unitType: t.unitType,
-    }));
-  });
-}
-
-/**
  * Closes a tab by unit ID
  */
 export async function closeTab(page: Page, unitId: string): Promise<void> {
@@ -287,19 +263,6 @@ export async function closeTab(page: Page, unitId: string): Promise<void> {
 
     if (stores?.tabManager) {
       stores.tabManager.getState().closeTab(id);
-    }
-  }, unitId);
-}
-
-/**
- * Selects a tab by unit ID
- */
-export async function selectTab(page: Page, unitId: string): Promise<void> {
-  await page.evaluate((id) => {
-    const stores = window.__ZUSTAND_STORES__;
-
-    if (stores?.tabManager) {
-      stores.tabManager.getState().selectTab(id);
     }
   }, unitId);
 }
@@ -578,29 +541,6 @@ export async function setUnitIsOmni(
 }
 
 /**
- * Resets an OmniMech chassis, removing all pod-mounted equipment
- */
-export async function resetOmniChassis(
-  page: Page,
-  unitId: string,
-): Promise<void> {
-  await page.evaluate((id) => {
-    const registry = window.__UNIT_REGISTRY__;
-
-    if (!registry) {
-      throw new Error('Unit registry not exposed');
-    }
-
-    const store = registry.getUnitStore(id);
-    if (!store) {
-      throw new Error(`Unit store not found for ID: ${id}`);
-    }
-
-    store.getState().resetChassis();
-  }, unitId);
-}
-
-/**
  * Sets base chassis heat sinks for an OmniMech
  */
 export async function setBaseChassisHeatSinks(
@@ -702,8 +642,6 @@ export interface CreateExoticMechOptions {
   walkMP?: number;
   /** Configuration type */
   configuration: MechConfigurationType;
-  /** Initial LAM mode (for LAM only) */
-  lamMode?: LAMModeType;
 }
 
 /**
@@ -718,15 +656,12 @@ export async function createQuadMech(
 
 /**
  * Creates a LAM (Land-Air Mech) unit in the customizer
- * Note: LAMs are limited to 55 tons max
  */
 export async function createLAM(
   page: Page,
   options: Omit<CreateExoticMechOptions, 'configuration'> = {},
 ): Promise<string> {
-  // LAMs are limited to 55 tons
-  const tonnage = Math.min(options.tonnage ?? 50, 55);
-  return createExoticMech(page, { ...options, tonnage, configuration: 'LAM' });
+  return createExoticMech(page, { ...options, configuration: 'LAM' });
 }
 
 /**
@@ -747,7 +682,6 @@ export async function createExoticMech(
   options: CreateExoticMechOptions,
 ): Promise<string> {
   const configuration = toMechConfiguration(options.configuration);
-  const lamMode = options.lamMode ? toLAMMode(options.lamMode) : undefined;
   // First create a standard mech
   const unitId = await createMechUnit(page, {
     name: options.name ?? `Test ${options.configuration} ${Date.now()}`,
@@ -758,7 +692,7 @@ export async function createExoticMech(
 
   // Then set the configuration via store action
   await page.evaluate(
-    ({ id, configuration: nextConfiguration, isLAM, lamMode: nextLAMMode }) => {
+    ({ id, configuration: nextConfiguration }) => {
       const registry = window.__UNIT_REGISTRY__;
 
       if (!registry) {
@@ -770,19 +704,11 @@ export async function createExoticMech(
         throw new Error(`Unit store not found for ID: ${id}`);
       }
 
-      const state = store.getState();
-      state.setConfiguration(nextConfiguration);
-
-      // Set LAM mode if applicable
-      if (isLAM && nextLAMMode && state.setLAMMode) {
-        state.setLAMMode(nextLAMMode);
-      }
+      store.getState().setConfiguration(nextConfiguration);
     },
     {
       id: unitId,
       configuration,
-      isLAM: configuration === MechConfiguration.LAM,
-      lamMode,
     },
   );
 
@@ -860,66 +786,4 @@ export async function setLAMMode(
     },
     { id: unitId, mode: lamMode },
   );
-}
-
-/**
- * Gets the locations available for a mech configuration
- * Uses MechLocation enum string values
- */
-export function getConfigurationLocations(
-  configuration: MechConfigurationType,
-): string[] {
-  const coreLocations = ['Head', 'Center Torso', 'Left Torso', 'Right Torso'];
-
-  switch (configuration) {
-    case 'Biped':
-      return [
-        ...coreLocations,
-        'Left Arm',
-        'Right Arm',
-        'Left Leg',
-        'Right Leg',
-      ];
-    case 'Quad':
-      return [
-        ...coreLocations,
-        'Front Left Leg',
-        'Front Right Leg',
-        'Rear Left Leg',
-        'Rear Right Leg',
-      ];
-    case 'Tripod':
-      return [
-        ...coreLocations,
-        'Left Arm',
-        'Right Arm',
-        'Left Leg',
-        'Right Leg',
-        'Center Leg',
-      ];
-    case 'LAM':
-      return [
-        ...coreLocations,
-        'Left Arm',
-        'Right Arm',
-        'Left Leg',
-        'Right Leg',
-      ];
-    case 'QuadVee':
-      return [
-        ...coreLocations,
-        'Front Left Leg',
-        'Front Right Leg',
-        'Rear Left Leg',
-        'Rear Right Leg',
-      ];
-    default:
-      return [
-        ...coreLocations,
-        'Left Arm',
-        'Right Arm',
-        'Left Leg',
-        'Right Leg',
-      ];
-  }
 }

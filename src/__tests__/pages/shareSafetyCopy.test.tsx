@@ -3,11 +3,15 @@
  * validates it and records one use, and no rendered control creates links.
  */
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { existsSync } from 'fs';
+import { join } from 'path';
 import React from 'react';
 
+import type { ISharedItem } from '@/services/vault/sharedItems';
 import type { IShareLink } from '@/types/vault';
 
 import { fetchShareLinksList } from '@/pages-modules/share/pageHelpers';
+import { sharedItemPath } from '@/pages-modules/shared/pageHelpers';
 import ManageShareLinksPage from '@/pages/share';
 import ShareLinkPage from '@/pages/share/[token]';
 import SharedPage from '@/pages/shared';
@@ -65,6 +69,17 @@ function mockRedeemResponse(body: unknown): void {
   }) as unknown as typeof fetch;
 }
 
+describe('shared item view link', () => {
+  it.each(['unit', 'pilot', 'force', 'encounter'] as const)(
+    'leads to the page of a shared %s',
+    (type) => {
+      const path = sharedItemPath({ type, id: 'abc' } as ISharedItem);
+      const page = path!.replace(/abc$/, '[id].tsx');
+      expect(existsSync(join(__dirname, '../../pages', page))).toBe(true);
+    },
+  );
+});
+
 describe('share link redeem page', () => {
   beforeEach(() => mockPush.mockClear());
 
@@ -88,6 +103,20 @@ describe('share link redeem page', () => {
     expect(screen.getByText('Lance roster')).toBeInTheDocument();
     expect(screen.getByText('1 / 5')).toBeInTheDocument();
   });
+
+  it.each(['read', 'write', 'admin'])(
+    'promises no rights for a link stored as %s, which nothing gives',
+    async (level) => {
+      mockRedeemResponse({ success: true, link: { ...redeemedLink, level } });
+      render(<ShareLinkPage />);
+
+      expect(await screen.findByText('Lance roster')).toBeInTheDocument();
+      expect(screen.queryByText('Permission')).not.toBeInTheDocument();
+      expect(
+        screen.queryByText(/full access|copy & edit|view & copy/i),
+      ).not.toBeInTheDocument();
+    },
+  );
 
   it('labels the home navigation truthfully and still navigates home', async () => {
     mockRedeemResponse({ success: true, link: redeemedLink });
@@ -129,7 +158,7 @@ describe('handing a design over', () => {
     render(page);
 
     const note = await screen.findByRole('note');
-    expect(note).toHaveTextContent(/cannot send a design with a link/);
+    expect(note).toHaveTextContent(/work only on this computer/);
     expect(note).toHaveTextContent(/Download MTF or Download BLK/);
     expect(note).toHaveTextContent(/Import Unit/);
     expect(screen.getByRole('link', { name: 'My Units' })).toHaveAttribute(
@@ -149,6 +178,25 @@ describe('handing a design over', () => {
     expect(screen.queryByText(/tok-123/)).not.toBeInTheDocument();
     expect(screen.getByTitle('Delete link')).toBeInTheDocument();
   });
+
+  it.each(['read', 'write', 'admin'])(
+    'names no right for a link stored as %s, which nothing checks',
+    async (level) => {
+      jest
+        .mocked(fetchShareLinksList)
+        .mockResolvedValueOnce([
+          { ...redeemedLink, level } as unknown as IShareLink,
+        ]);
+      render(<ManageShareLinksPage />);
+
+      const row = (await screen.findByText('Lance roster')).closest('tr');
+      expect(row).toHaveTextContent('All Content');
+      expect(row).not.toHaveTextContent(/read|write|admin/i);
+      expect(
+        screen.queryByRole('columnheader', { name: 'Level' }),
+      ).not.toBeInTheDocument();
+    },
+  );
 
   it('asks before deleting a link', async () => {
     jest
@@ -175,13 +223,6 @@ describe('handing a design over', () => {
 });
 
 describe('share empty states', () => {
-  it('does not point to a nonexistent Share button on the share links page', async () => {
-    render(<ManageShareLinksPage />);
-
-    expect(await screen.findByText('No share links yet')).toBeInTheDocument();
-    expect(screen.queryByText(/share button/i)).not.toBeInTheDocument();
-  });
-
   it('does not point to a nonexistent share control on My Shared Items', async () => {
     render(<SharedPage />);
 

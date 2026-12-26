@@ -133,7 +133,7 @@ async function download(
     try {
       const data = await options.source.read(job.bundle.name);
       tally.bytes += data.length;
-      const files = openBundle(job.bundle, job.entry, data);
+      const files = await openBundle(job.bundle, job.entry, data);
       let wrote = 0;
       for (let i = 0; i < files.length; i++) {
         if (job.present[i]) continue;

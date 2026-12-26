@@ -6,6 +6,7 @@ import type {
 } from '@/types/gameplay';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { workingMachineGunArray } from '@/utils/gameplay/machineGunArrays';
 import { loadedWeapon } from '@/utils/gameplay/mmlRounds';
 import { requestedWeaponFireMode } from '@/utils/gameplay/weaponAttackBuilder';
@@ -46,7 +47,7 @@ export function declareWeaponAttackMount(options: {
   readonly unitId: string;
   readonly weaponId: string;
   readonly attackEvent: IAttackEvent;
-  readonly primaryTargetId?: string;
+  readonly firedTargetIds?: readonly string[];
   readonly hydratedWeapons?: readonly IWeapon[];
   readonly weaponLookup: ReadonlyMap<string, IWeapon>;
   readonly seenDeclaredWeaponIds?: ReadonlySet<string>;
@@ -68,7 +69,7 @@ export function declareWeaponAttackMount(options: {
     gameId: options.gameId,
     unitId: options.unitId,
     targetId,
-    primaryTargetId: options.primaryTargetId,
+    firedTargetIds: options.firedTargetIds,
     declaredWeaponIds: [options.weaponId],
   });
   if (!targetValidation.permitted) {
@@ -102,7 +103,7 @@ export function declareWeaponAttackMount(options: {
       options.currentState.units[options.unitId],
     ),
     fireMode,
-    options.currentState.units[options.unitId]?.ammoState,
+    usableAmmo(options.currentState.units[options.unitId]),
   );
   // A pulse module's mode is the unit's, not the catalog weapon's.
   const baseWeapon = withFireModes(
@@ -213,6 +214,7 @@ export function declareWeaponAttackMount(options: {
     rangeBracket: context.rangeBracket,
     firingArc: context.firingArc,
     targetPartialCover: context.targetPartialCover,
+    onlyLegs: context.onlyLegs,
     aimedLocation: context.aimedLocation,
     calledShotDirection: context.calledShotDirection,
     damageableCoverProvider: context.damageableCoverProvider,
@@ -247,7 +249,7 @@ export function declareWeaponAttackMount(options: {
     const context = buildWeaponAttackShotContext({
       ...options,
       events: [...options.events],
-      primaryTargetId: id,
+      firedTargetIds: [id],
       attackerNow,
       targetNow: unit,
       targetId: id,

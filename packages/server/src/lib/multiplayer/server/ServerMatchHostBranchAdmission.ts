@@ -1,7 +1,7 @@
 import type { IEventHistoryEffectiveHead } from '@/lib/events/journal/EventHistoryBranchContract';
 /**
  * Live combat intent admission for immutable-branch / supersession
- * command semantics (umbrella 14.2).
+ * command semantics.
  *
  * The host must serve the active branch before the authenticated viewer's
  * expected head can be checked (see matchIntentIdentity). Null
@@ -10,7 +10,7 @@ import type { IEventHistoryEffectiveHead } from '@/lib/events/journal/EventHisto
  * while the store activated a replacement is stale: answering would
  * append onto history the authority has already left. After a rewind
  * rebuild the host serves the activated candidate, so that head is the
- * live path and the match can be extended (14.4).
+ * live path and the match can be extended.
  *
  * Active only when the store exposes IEventHistoryBranchPort and that
  * port is ready. Method presence alone is not enough: DurableMatchStore
@@ -56,14 +56,6 @@ import {
 } from './intentRefusal';
 
 /**
- * What a client refused over persisted history corruption is told. Not
- * a recovery action: there is none it can take until the authority
- * repairs the branch tables.
- */
-export const HISTORY_INTEGRITY_BLOCKED_REASON =
-  INTENT_REFUSAL_REASONS.MATCH_QUARANTINED;
-
-/**
  * LAW-40: total Record over the live-path refusal codes. A new code
  * without a reason sentence fails compilation, and the count row
  * fails if a member is added or dropped silently.
@@ -92,42 +84,22 @@ export interface IBranchAdmissionHost {
 }
 
 /**
- * Intent-path entry so handleIntent stays a two-line call.
+ * Refuse illegal live-path shapes, or accept a RewindRequest, before
+ * validate/reduce. Null means the existing intent path continues;
+ * returned frames mean refuse.
  *
- * Projects the host down to the admission view (the intent context
- * carries many other fields this consult must not see), and treats a
- * non-string principal as the in-process caller — that path has no
- * wire identity, so the envelope's playerId is the actor name.
- * Returning frames means refuse; null means keep validating.
+ * A non-string principal is the in-process caller: that path has no wire
+ * identity, so the envelope's playerId is the actor name.
  */
 export async function refuseLiveBranchFromIntent(
-  host: IBranchAdmissionHost,
+  ctx: IBranchAdmissionHost,
   envelope: IIntent,
   verifiedPrincipalId: string | symbol,
 ): Promise<readonly IServerMessage[] | null> {
-  const view: IBranchAdmissionHost = {
-    matchId: host.matchId,
-    store: host.store,
-    sendRefusal: host.sendRefusal,
-    servedBranchId: host.servedBranchId,
-    privateHead: host.privateHead,
-  };
   const actorId =
     typeof verifiedPrincipalId === 'string'
       ? verifiedPrincipalId
       : envelope.playerId;
-  return refuseLiveBranchAdmission(view, envelope, actorId);
-}
-
-/**
- * Refuse illegal live-path shapes, or accept a RewindRequest, before
- * validate/reduce. Null means the existing intent path continues.
- */
-async function refuseLiveBranchAdmission(
-  ctx: IBranchAdmissionHost,
-  envelope: IIntent,
-  actorId: string,
-): Promise<readonly IServerMessage[] | null> {
   if (!hasHistoryBranchStore(ctx.store)) return null;
   if (!isHistoryBranchStoreReady(ctx.store)) return null;
 
@@ -188,8 +160,7 @@ async function refuseLiveBranchAdmission(
 
 /**
  * Refuses an engine-mutating command while a correction lease is
- * rebuilding this match's authoritative history (task 2.2; umbrella
- * 14.3).
+ * rebuilding this match's authoritative history.
  *
  * A STREAM-level refusal, deliberately shaped like the rollback-blocked
  * one above rather than like `rejectCommand`: the whole content of the
@@ -209,7 +180,7 @@ async function refuseLiveBranchAdmission(
  * activation".
  *
  * Only the retry ACTION rides out on the wire. The lease id, owner and
- * fencing epoch are authority facts (design D5) and naming a rebuild's
+ * fencing epoch are authority facts and naming a rebuild's
  * owner to a player is a disclosure this refusal does not need to make.
  *
  * A store without the rebuild capability answers null: no durable lease

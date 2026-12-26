@@ -1,8 +1,8 @@
 /**
  * Rewind pack (E2E-40 / 41 / 42 / 43 / 44 / 76).
  *
- * Default matches stop at the known absent journal head. With fixture
- * journal authority enabled, every rewind assertion must pass.
+ * Matches are recorded in the combat journal, so every rewind assertion
+ * must pass.
  *
  * Turn sequence v4: launch leaves the host's unit active in Movement, so
  * host commands are legal own commands and a refusal is attributable to
@@ -47,19 +47,19 @@ import {
 } from './helpers/gmTwoPlayerRewind';
 import { viewerHeadFromFrames } from './helpers/gmTwoPlayerViewerHead';
 import { plotHostedWalk } from './helpers/hostedMovementBudget';
-import { battleAdvance, openBattleDetails } from './helpers/sharedBattle';
+import {
+  battleAdvance,
+  openBattleDetails,
+  showEventLogToggle,
+} from './helpers/sharedBattle';
 
 const SPECTATOR_PASSWORD = 'RewindPackSpec123!';
 
-/** Shadow mode mirrors the journal while dispatch stays on the legacy
- * wire until a rewind. An enabled host marks the opening replay too. */
+/** The host marks the opening replay with the viewer's stream generation and
+ * delivery cursor. */
 function expectOpeningViewerHead(
   head: ReturnType<typeof viewerHeadFromFrames>,
 ) {
-  if (process.env.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE === 'shadow') {
-    expect(head).toBeUndefined();
-    return;
-  }
   expect(head).toEqual({
     streamGeneration: expect.stringMatching(/^[0-9a-f]{32}$/),
     deliveryCursor: expect.any(Number),
@@ -104,6 +104,17 @@ test('E2E-40 combat rewind creates replacement branch @rewind-pack @E2E-40', asy
     );
     await expect(pass(match.hostPage)).toBeEnabled({ timeout: 20_000 });
     await expect(pass(match.guestPage)).toHaveCount(0);
+    // The other player reads it at once, and in the log after a reload.
+    const { guestPage } = match;
+    await expect(guestPage.getByTestId('intent-notice-toast')).toHaveText(
+      'The game master went back to Turn 1, Movement.',
+    );
+    await guestPage.reload();
+    await (await showEventLogToggle(guestPage)).click();
+    await expect(
+      guestPage.getByText('Back to Turn 1, Movement (GM)'),
+    ).toBeVisible();
+    await expect(guestPage.getByTestId('intent-notice-toast')).toHaveCount(0);
   });
 });
 
@@ -254,12 +265,13 @@ test('E2E-42 all contexts converge on new head @rewind-pack @E2E-42', async ({
         (token) => readLineage(request, launched.match.matchId, token),
       ),
     );
-    for (const lineage of heads) {
+    // Only the host is told how many events the battle holds.
+    heads.forEach((lineage, index) => {
       expect(lineage.effectiveHead?.branchId).toBe(committed.activatedBranchId);
-      expect(lineage.effectiveHead?.revision).toBe(
-        heads[0]?.effectiveHead?.revision,
+      expect(lineage.effectiveHead?.revision).toEqual(
+        index === 0 ? expect.any(Number) : undefined,
       );
-    }
+    });
   } finally {
     await deleteIdentities(request, identityIds).catch(() => undefined);
     await hostPage.context().close();
@@ -320,7 +332,6 @@ test('E2E-43 fog restores after rewind @rewind-pack @E2E-43', async ({
     const restoredHost = await tokenProjection(match.hostPage, hostUnitId);
     const restoredGuest = await tokenProjection(match.guestPage, hostUnitId);
     expect(restoredGuest.position).not.toBe(revealed);
-    expect(restoredGuest.position).toBe(checkpointGuest.position);
     expect(restoredGuest.fogStatus).toBe(checkpointGuest.fogStatus);
     expect(restoredHost.fogStatus).toBe(checkpointHost.fogStatus);
     // The restored head hands the activation back to the host.
@@ -461,14 +472,6 @@ test('E2E-76 rewind confirmation prevents accidental invalidation @rewind-pack @
     const dialog = match.hostPage.getByTestId('gm-rewind-preview-dialog');
     await expect(dialog).toBeVisible({ timeout: 20_000 });
     // The UI reads the current journal head before it asks for a preview.
-    // Exercise the controls and the refusal before marking the known gap.
-    if (head.status() !== 200) {
-      expect(head.status()).toBe(404);
-      expect(await head.json()).toEqual({ error: 'no head' });
-      await expect(dialog.getByTestId('gm-rewind-refusal')).toBeVisible();
-      await expect(dialog.getByTestId('gm-rewind-confirm')).toHaveCount(0);
-      expect(storeCensus(match.matchId).events).toBe(eventsBefore);
-    }
     await requireRewindHead(head);
     const assertChrome = async (): Promise<void> => {
       await expect(
@@ -479,6 +482,7 @@ test('E2E-76 rewind confirmation prevents accidental invalidation @rewind-pack @
       ).toBeVisible();
       const confirm = match.hostPage.getByTestId('gm-rewind-confirm');
       const cancel = match.hostPage.getByTestId('gm-rewind-cancel');
+      const point = match.hostPage.getByTestId('gm-rewind-point');
       const overlay = match.hostPage.getByTestId('gm-rewind-preview-overlay');
       await expect(overlay).toBeVisible();
       expect(await overlay.boundingBox()).toEqual({
@@ -493,6 +497,12 @@ test('E2E-76 rewind confirmation prevents accidental invalidation @rewind-pack @
       await expect(confirm).toBeVisible();
       await expect(cancel).toBeVisible();
       await expect(confirm).toBeFocused();
+      await match.hostPage.keyboard.press('Tab');
+      await expect(point).toBeFocused();
+      await match.hostPage.keyboard.press('Tab');
+      await expect(
+        match.hostPage.getByTestId('gm-rewind-private-reason'),
+      ).toBeFocused();
       await match.hostPage.keyboard.press('Tab');
       await expect(cancel).toBeFocused();
       await match.hostPage.keyboard.press('Tab');

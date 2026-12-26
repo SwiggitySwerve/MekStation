@@ -12,8 +12,6 @@
  * exercise the real `fs.readFile` path without polluting the worktree.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
-
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -21,36 +19,11 @@ import path from 'node:path';
 import handler from '@/pages/api/replay-library/[source]/[gameId]';
 import { enableTestMode } from '@/utils/logger';
 
+import { createMockRequest, createMockResponse } from '../nextApiMocks';
+
 // =============================================================================
 // Test Helpers
 // =============================================================================
-
-interface MockNextApiResponse extends NextApiResponse {
-  status: jest.Mock;
-  json: jest.Mock;
-  setHeader: jest.Mock;
-}
-
-function createMockRequest(
-  overrides: Partial<NextApiRequest> = {},
-): NextApiRequest {
-  return {
-    method: 'GET',
-    query: {},
-    body: {},
-    headers: {},
-    ...overrides,
-  } as NextApiRequest;
-}
-
-function createMockResponse(): MockNextApiResponse {
-  const res: Partial<MockNextApiResponse> = {
-    status: jest.fn().mockReturnThis(),
-    json: jest.fn().mockReturnThis(),
-    setHeader: jest.fn().mockReturnThis(),
-  };
-  return res as MockNextApiResponse;
-}
 
 async function makeTmpReports(): Promise<string> {
   return fs.mkdtemp(path.join(os.tmpdir(), 'replay-library-load-test-'));
@@ -255,7 +228,7 @@ describe('GET /api/replay-library/[source]/[gameId]', () => {
 
     await handler(req, res);
 
-    expect(res.setHeader).toHaveBeenCalledWith('Allow', ['GET']);
+    expect(res.setHeader).toHaveBeenCalledWith('Allow', ['GET', 'DELETE']);
     expect(res.status).toHaveBeenCalledWith(405);
   });
 

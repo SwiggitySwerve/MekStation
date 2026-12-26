@@ -1,6 +1,5 @@
 import { isDirectFireBVWeapon } from '../../battleValueWeapons';
 
-// Characterize the unchanged Mech classifier before reusing its owning rule.
 describe('shared direct-fire BV classification', () => {
   it.each<[string, boolean]>([
     ['ppc', true],
@@ -26,7 +25,6 @@ import {
 } from '../vehicleBVMovement';
 import { baseInput } from './vehicleBV.test.helpers';
 
-// Native source excerpts and expected terms: pins and hashes in part2/SOURCE-NOTES.md.
 const gun = (count = 1) =>
   Array.from({ length: count }, () => ({
     id: 'machine-gun',

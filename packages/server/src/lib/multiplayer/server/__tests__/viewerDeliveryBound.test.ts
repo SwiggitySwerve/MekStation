@@ -1,8 +1,5 @@
 /**
  * Per-viewer unacked bound (E2E-14), cursor-only — no sockets.
- *
- * Today these methods do not exist, so both rows throw
- * `TypeError: ... is not a function` (Expected true, Received false).
  */
 
 import {
@@ -83,16 +80,24 @@ describe('ViewerDeliveryCursors unacked bound', () => {
     ).toBe(1);
   });
 
-  it('a fresh ack below the bound clears the isolation', () => {
+  it('a fresh ack below the bound allows the replay that ends the isolation', () => {
     const cursors = new ViewerDeliveryCursors();
     for (let index = 0; index < MAX_VIEWER_UNACKED; index += 1) {
       cursors.assign('p2', index);
     }
     expect(cursors.admit('p2', 80)).toBe(false);
     expect(cursors.isIsolated('p2')).toBe(true);
+    expect(cursors.mayResume('p2')).toBe(false);
 
     cursors.acknowledge('p2', 0);
     expect(cursors.unacked('p2')).toBe(MAX_VIEWER_UNACKED - 1);
+    expect(cursors.mayResume('p2')).toBe(true);
+    // A new event may not take a number before the missed ones have theirs.
+    expect(cursors.admit('p2', 81)).toBe(false);
+    expect(cursors.firstMissedAuthoritySequence('p2', 63)).toBe(80);
+
+    cursors.resume('p2');
     expect(cursors.isIsolated('p2')).toBe(false);
+    expect(cursors.admit('p2', 82)).toBe(true);
   });
 });

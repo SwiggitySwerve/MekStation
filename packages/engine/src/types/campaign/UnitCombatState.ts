@@ -10,14 +10,11 @@
  * defines what it *currently has* after wear and tear. Repair flows
  * eventually return combat state toward construction state.
  *
- * Phase 3 Wave 2 — `add-post-battle-processor`. Wave 3 (salvage/repair)
- * will consume this. Wave 5 (engine wiring) will populate it via the
- * `pendingBattleOutcomes` queue + `postBattleProcessor`.
- *
  * @module types/campaign/UnitCombatState
  */
 
 import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
+import type { MechCrewType } from '@/types/pilot/MechCrewType';
 
 import type { CampaignPersonnelRole } from './enums/CampaignPersonnelRole';
 
@@ -60,7 +57,10 @@ export interface IUnitCombatState {
   readonly currentArmorPerLocation: Readonly<Record<string, number>>;
   /** Current internal structure remaining per location. */
   readonly currentStructurePerLocation: Readonly<Record<string, number>>;
-  /** Locations whose internal structure has reached zero. */
+  /**
+   * Locations the unit has lost. A limb on this list with structure left was
+   * blown off whole (`repair/blownOffLimb.ts`).
+   */
   readonly destroyedLocations: readonly string[];
   /** Components destroyed across all battles (deduped by location+slot). */
   readonly destroyedComponents: readonly IDestroyedComponent[];
@@ -76,6 +76,8 @@ export interface IUnitCombatState {
    * fight is written off, as every destroyed unit was in older saves.
    */
   readonly wreckRecovered?: true;
+  /** True for a wreck left on a field the enemy held. Rules: repair/RULES.md. */
+  readonly leftOnField?: true;
   /** Match id of the most recent applied outcome (null if untouched). */
   readonly lastCombatOutcomeId: string | null;
   /** ISO-8601 timestamp of last update (null if untouched). */
@@ -132,8 +134,28 @@ export interface IUnitNewPrice {
    * saves until a load fills it, and when the design does not give a rating.
    */
   readonly enginePart?: string;
+  /**
+   * What stores call a 'Mech's own gyro, cockpit, frames and armor. Absent in older
+   * saves, for which each load reads them again (`knownSpares.ts`).
+   */
+  readonly spares?: IUnitSpares;
+  /**
+   * The part name of a squad's own suit (`smallUnitParts.ts`). Absent in older
+   * saves until a load fills it.
+   */
+  readonly suitPart?: string;
   /** Absent in older saves until a load fills it. */
   readonly upkeep?: IUnitUpkeepFacts;
+}
+
+/** Part names by `spareSystem.ts`; one the design does not tell is absent. */
+export interface IUnitSpares {
+  readonly gyro?: string;
+  readonly cockpit?: string;
+  /** Without the location, which goes in front. */
+  readonly frame?: string;
+  /** Its armor points. Read again on each load where a save lacks it. */
+  readonly armor?: string;
 }
 
 /** What a unit's design says about the cost of keeping it. */
@@ -146,6 +168,12 @@ export interface IUnitUpkeepFacts {
   readonly squads?: number;
   /** Troopers in a battle armor squad. */
   readonly suits?: number;
+  /** A LAM. Absent in older saves. */
+  readonly lam?: true;
+  /** A 'Mech of industrial structure. Absent in older saves. */
+  readonly industrial?: true;
+  /** How a conventional platoon moves; a beast as its mount does. */
+  readonly infantryMotion?: string;
   /** C-bills a month in peacetime, before the campaign's options. */
   readonly runningCosts?: IUnitRunningCosts;
 }
@@ -198,11 +226,18 @@ export interface IUnitMountedPart {
   readonly linkedCriticalWeaponName?: string;
 }
 
+/** How many people of each trade a small craft asks for. */
+export interface IVesselCrew {
+  readonly pilots: number;
+  readonly gunners: number;
+  /** For communications, medical and similar equipment. */
+  readonly crew: number;
+}
+
 /**
- * Per Wave 3b (`add-repair-queue-integration`): the "full health"
- * reference state for a unit, used by the repair queue builder to
- * diff against current `IUnitCombatState` and emit one ticket per
- * damaged location, destroyed component, and depleted ammo bin.
+ * The "full health" reference state for a unit, used by the repair queue
+ * builder to diff against current `IUnitCombatState` and emit one ticket
+ * per damaged location, destroyed component, and depleted ammo bin.
  *
  * Source of truth: the unit's construction state at deploy time. The
  * builder treats absent locations as "unknown max" (skip diffing) so
@@ -233,6 +268,29 @@ export interface IUnitMaxState {
    * older saves until a load fills it, and when no trade is known.
    */
   readonly crewRole?: CampaignPersonnelRole;
+  /**
+   * The design's full crew (`designCrewSize`), a vehicle's only. Absent on
+   * older saves until a load fills it, and when it cannot be derived.
+   */
+  readonly crewSize?: number;
+  /**
+   * Whom a 'Mech's cockpit seats; null for one pilot. Absent for other units
+   * and in older saves, for which it is read again (`knownSeats.ts`).
+   */
+  readonly mechCrew?: MechCrewType | null;
+  /**
+   * Whom a small craft seats (`designVesselCrew`); null for a larger vessel.
+   * Absent likewise.
+   */
+  readonly vesselCrew?: IVesselCrew | null;
+  /**
+   * Field kitchens a vehicle or conventional aircraft mounts
+   * (`facilitiesOf`). Absent on other units, and on older saves until a
+   * load fills it.
+   */
+  readonly fieldKitchens?: number;
+  /** MASH theatres of the same units and of vessels; absent likewise. */
+  readonly mashTheatres?: number;
   /** The design's quirks that the campaign day reads; absent when none. */
   readonly maintenanceQuirks?: readonly string[];
   /**

@@ -8,11 +8,9 @@ import {
   mapEngineType,
   mapTechBase,
 } from '@/services/units/unitLoaderService/componentMappers';
-import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { computeAerospaceEngineRating } from '@/utils/construction/aerospace/engineRating';
 import {
   computePowerAmplifierWeight,
-  isPowerAmplifierEnergyWeapon,
   requiresPowerAmplifiers,
 } from '@/utils/construction/vehicle/powerAmplifier';
 import { getCatalogHeatNeutralWeaponHeat } from '@/utils/construction/vehicle/supportPayload';
@@ -30,7 +28,7 @@ import {
   type IAeroSupportUnit,
 } from './aeroSupportCost';
 import { armorCost, engineCost } from './mechSystemCost';
-import { tonsOf, wholeCents } from './mounts';
+import { isAmplifiedEnergyMount, tonsOf, wholeCents } from './mounts';
 
 /** The parts of a canonical fighter file that its price is made from. */
 export interface IAeroCostUnit extends IAeroEquipmentUnit {
@@ -140,14 +138,7 @@ function conventionalFighterParts(
     mapTechBase(unit.techBase),
   );
   const amplified = requiresPowerAmplifiers(engine)
-    ? weapons.filter(
-        ({ entry }) =>
-          entry?.category === 'Energy' &&
-          isPowerAmplifierEnergyWeapon({
-            ...entry,
-            category: EquipmentCategory.ENERGY_WEAPON,
-          }),
-      )
+    ? weapons.filter(isAmplifiedEnergyMount)
     : [];
   const { tonnage } = unit;
   return (

@@ -8,12 +8,19 @@ import type { IAdaptedUnit } from '@/engine/types';
 import type { IPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
-import type { IGameUnit } from '@/types/gameplay';
+import type { IBombLoad, IGameUnit } from '@/types/gameplay';
 import type { CampaignCondition } from '@/types/gameplay/CampaignCondition';
+import type { ICrewFatigue } from '@/types/gameplay/CrewFatigue';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { hasLeftoverWounds } from '@/lib/campaign/personnel/statusRules';
+import {
+  fightingCrew,
+  launchCrewSkills,
+  mostTired,
+} from '@/lib/campaign/personnel/vehicleCrew';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 import { whyUnitStaysHome } from '@/types/campaign/unitStaysHome';
 import { GameSide } from '@/types/gameplay';
@@ -21,6 +28,9 @@ import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 
 import { battleCrewFatigue } from '../fatigue/fatigue';
 import { unitMaxStateFromAdapted } from '../maxState/unitMaxStateResolver';
+import { battleToughness, type WithToughness } from '../personnel/toughness';
+import { blownOffLimbs } from '../repair/blownOffLimb';
+import { storedBombs } from './bombStores';
 
 /** What the record holds at each place the design has, never above its limit. */
 function pointsLeft(
@@ -47,6 +57,8 @@ export interface ICampaignUnitRecord {
   readonly pilotWounds: number;
   /** Only where the campaign clock cools machines (Solo); otherwise zero. */
   readonly heat?: number;
+  /** What the stores hold for its bombs (`storedBombs`). */
+  readonly bombs?: IBombLoad;
 }
 
 /**
@@ -78,7 +90,7 @@ export function battleCondition(
  */
 export function recordedCondition(
   design: IAdaptedUnit,
-  { state, pilotWounds, heat = 0 }: Omit<ICampaignUnitRecord, 'name'>,
+  { state, pilotWounds, heat = 0, bombs }: Omit<ICampaignUnitRecord, 'name'>,
 ): CampaignCondition {
   const limits = unitMaxStateFromAdapted(state?.unitId ?? design.id, design);
   const armor = pointsLeft(
@@ -96,6 +108,10 @@ export function recordedCondition(
         (structure[place] === 0 && max > 0),
     )
     .map(([place]) => place);
+  // A blown-off limb stays in the workshop with the points it has.
+  for (const limb of state ? blownOffLimbs(state) : [])
+    for (const points of [armor, structure])
+      if (limb in points) points[limb] = 0;
   const [hit, ...otherHits] = (state?.destroyedComponents ?? [])
     .flatMap((component) => component.hits ?? [])
     // An aircraft is hit in an arc, which has armor and no structure.
@@ -110,6 +126,9 @@ export function recordedCondition(
     ammo: pointsLeft(limits.maxAmmoPerBin, state?.ammoRemaining),
     ...(lost && { destroyedLocations: [lost, ...alsoLost] }),
     ...(hit && { criticalHits: [hit, ...otherHits] }),
+    ...(bombs &&
+      (design.aerospaceInit?.bombCapacity ||
+        design.aerospaceInit?.bayCapacity) && { bombs }),
   };
 }
 
@@ -125,18 +144,65 @@ export function pilotBattleWounds(
   return !pilot || hasLeftoverWounds(pilot) ? 0 : pilot.wounds;
 }
 
-/** What a campaign's launch needs to tell how tired each crew is. */
+/** What a campaign's launch needs to tell how tired and how good each crew is. */
 export interface IBattleFatigueSource {
-  readonly campaign: Pick<ICampaign, 'options' | 'factionId' | 'campaignType'>;
-  /** The pilots' own records, which say how experienced they are. */
+  readonly campaign: Pick<
+    ICampaign,
+    'options' | 'factionId' | 'campaignType' | 'unitMaxStates'
+  >;
+  /** The pilots' own records, before `withCrewSkills`. */
   readonly crew: readonly IPilot[];
+}
+
+/**
+ * A unit's fatigue: that of the most tired person aboard, its driver or a
+ * fit member of its crew. Undefined with fatigue off.
+ */
+export function unitCrewFatigue(
+  { campaign, crew }: IBattleFatigueSource,
+  unit: Pick<IRosterUnitProjection, 'crewIds'> | undefined,
+  driver: ICampaignRosterEntry | undefined,
+  entries: readonly ICampaignRosterEntry[],
+  crewSlots: number | undefined,
+): ICrewFatigue | undefined {
+  return mostTired(
+    [driver, ...fightingCrew(unit, entries)].map((entry) =>
+      battleCrewFatigue(
+        campaign,
+        entry,
+        crew.find(({ id }) => id === entry?.pilotId) ?? null,
+        crewSlots,
+      ),
+    ),
+  );
+}
+
+/**
+ * Each seat's own skills, for a 'Mech with somebody named besides its pilot.
+ * Empty for every other unit, whose battle then carries nothing new.
+ */
+export function namedSeatSkills(
+  { campaign, crew }: IBattleFatigueSource,
+  unit: IRosterUnitProjection | undefined,
+  entries: readonly ICampaignRosterEntry[],
+): Pick<IGameUnit, 'crewSkills'> {
+  const crewSkills = launchCrewSkills(
+    unit,
+    unit && campaign.unitMaxStates?.[unit.unitId],
+    entries,
+    ({ pilotId, statblockData }) =>
+      crew.find(({ id }) => id === pilotId)?.skills ?? statblockData,
+    campaign.options,
+  )?.crewSkills;
+  return crewSkills ? { crewSkills } : {};
 }
 
 /**
  * The prepared battle units, each roster-linked player unit in its recorded
  * condition. Opponents are made for one mission and the campaign keeps no
- * record of them. Heat is not carried: machines cool between missions. With
- * campaign fatigue on, every unit also carries its crew's fatigue.
+ * record of them. Heat is not carried: machines cool between missions. The
+ * campaign in `source` tells what bombs the stores hold, how tough each pilot
+ * is, who sits where and, with campaign fatigue on, how tired every crew is.
  */
 export function withCampaignConditions(
   prepared: Pick<
@@ -145,9 +211,13 @@ export function withCampaignConditions(
   >,
   unitCombatStates: Readonly<Record<string, IUnitCombatState>> | undefined,
   pilots: readonly ICampaignRosterEntry[],
-  fatigue?: IBattleFatigueSource,
+  source?: IBattleFatigueSource & {
+    readonly campaign: Parameters<typeof storedBombs>[0] & WithToughness;
+  },
+  units: readonly IRosterUnitProjection[] = [],
 ): IGameUnit[] {
   const designs = [...prepared.playerAdapted, ...prepared.opponentAdapted];
+  const bombs = source && storedBombs(source.campaign);
   return prepared.gameUnits.map((unit) => {
     const entry =
       unit.side === GameSide.Player
@@ -158,23 +228,34 @@ export function withCampaignConditions(
       ? pilots.find(({ pilotId }) => pilotId === unit.pilotRef)
       : undefined;
     const design = designs.find(({ id }) => id === unit.id);
+    const rosterUnit = units.find(
+      ({ unitId }) => unitId === linked?.rosterUnitId,
+    );
     const crewFatigue =
-      fatigue &&
-      battleCrewFatigue(
-        fatigue.campaign,
-        pilot,
-        fatigue.crew.find(({ id }) => id === pilot?.pilotId) ?? null,
-        design?.crewSlots,
-      );
-    const tired = crewFatigue ? { ...unit, crewFatigue } : unit;
+      source &&
+      unitCrewFatigue(source, rosterUnit, pilot, pilots, design?.crewSlots);
+    const tired = crewFatigue
+      ? {
+          ...unit,
+          crewFatigue:
+            unit.arrivesOnTurn === undefined
+              ? crewFatigue
+              : { ...crewFatigue, fromArrival: true as const },
+        }
+      : unit;
     if (!linked) return tired;
     if (!design) throw new Error(`No construction for unit '${unit.id}'`);
     return {
       ...tired,
+      ...(source && {
+        ...namedSeatSkills(source, rosterUnit, pilots),
+        ...battleToughness(source.campaign, unit.pilotRef),
+      }),
       campaignCondition: battleCondition(design, {
         name: unit.name,
         state: unitCombatStates?.[linked.rosterUnitId],
         pilotWounds: pilotBattleWounds(pilot),
+        bombs,
       }),
     };
   });

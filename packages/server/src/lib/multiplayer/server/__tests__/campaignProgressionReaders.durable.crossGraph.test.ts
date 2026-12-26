@@ -16,6 +16,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { CoordinatedCorrectionSagaState } from '@/lib/multiplayer/server/history/CoordinatedCorrectionSagaTypes';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
 import {
@@ -32,10 +33,7 @@ import {
   _resetDefaultMatchStore,
   _setDefaultMatchStoreForTests,
 } from '../getDefaultMatchStore';
-import {
-  COORDINATED_CORRECTION_SAGA_TABLE,
-  migrateCoordinatedCorrectionSaga,
-} from '../history/CoordinatedOutcomeCorrectionSaga';
+import { COORDINATED_CORRECTION_SAGA_TABLE } from '../history/coordinatedCorrectionSagaRead';
 
 const CAMPAIGN_ID = 'campaign-cross-graph';
 const MATCH_ID = 'match-cross-graph';
@@ -93,19 +91,36 @@ async function seedPendingCorrection(store: DurableMatchStore): Promise<void> {
   await seedCorrectionSaga(store);
 }
 
-/** One open correction saga on the match store. */
+/** One open correction saga on the match store, in the table as it was saved. */
 async function seedCorrectionSaga(store: DurableMatchStore): Promise<void> {
   await store.createMatch(matchMeta());
-  const matchDb = store.getDatabase();
-  migrateCoordinatedCorrectionSaga(matchDb);
-  matchDb
+  store.getDatabase().exec(`
+    CREATE TABLE ${COORDINATED_CORRECTION_SAGA_TABLE} (
+      match_id TEXT NOT NULL, outcome_id TEXT NOT NULL,
+      outcome_version INTEGER NOT NULL, target_revision INTEGER NOT NULL,
+      state TEXT NOT NULL, blocked_reason TEXT,
+      source_recorded_at TEXT NOT NULL, manifest_sealed_at TEXT,
+      target_recorded_at TEXT, updated_at TEXT NOT NULL,
+      candidate_branch_id TEXT,
+      PRIMARY KEY (match_id, outcome_id, outcome_version)
+    )`);
+  addCorrectionSaga(store, 1, 'source-recorded');
+}
+
+function addCorrectionSaga(
+  store: DurableMatchStore,
+  version: number,
+  state: CoordinatedCorrectionSagaState,
+): void {
+  store
+    .getDatabase()
     .prepare(
       `INSERT INTO ${COORDINATED_CORRECTION_SAGA_TABLE}
          (match_id, outcome_id, outcome_version, target_revision, state,
           source_recorded_at, updated_at)
-       VALUES (?, ?, 1, 1, 'source-recorded', ?, ?)`,
+       VALUES (?, ?, ?, 1, ?, ?, ?)`,
     )
-    .run(MATCH_ID, OUTCOME_ID, AT, AT);
+    .run(MATCH_ID, OUTCOME_ID, version, state, AT, AT);
 }
 
 describe('durable progression readers across module graphs', () => {
@@ -124,20 +139,6 @@ describe('durable progression readers across module graphs', () => {
     _resetDefaultMatchStore();
     resetSQLiteService();
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
-  });
-
-  it('reads the pending saga from a match store this graph constructed', async () => {
-    store = new DurableMatchStore({ path: path.join(dir, 'matches.db') });
-    _setDefaultMatchStoreForTests(store);
-    await seedPendingCorrection(store);
-
-    const saga =
-      createDurableCampaignProgressionReaders().readSagaForCampaign(
-        CAMPAIGN_ID,
-      );
-
-    expect(saga?.outcomeId).toBe(OUTCOME_ID);
-    expect(saga?.state).toBe('source-recorded');
   });
 
   it('reads the pending saga from a match store another graph constructed', async () => {
@@ -186,6 +187,9 @@ describe('durable progression readers across module graphs', () => {
     ).toBeUndefined();
     await seedCorrectionSaga(store);
     expect(strict()).toEqual({ kind: 'blocked', reason: 'correction-pending' });
+    // The latest version decides.
+    addCorrectionSaga(store, 2, 'completed');
+    expect(strict()).toEqual({ kind: 'clear' });
 
     store.close();
     store = null;

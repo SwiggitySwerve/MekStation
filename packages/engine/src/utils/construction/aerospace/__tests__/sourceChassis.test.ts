@@ -10,7 +10,6 @@ import {
   capitalGravDeckWeight,
   capitalLFBatteryWeight,
   capitalSailWeight,
-  verifierCapitalDriveWeight,
 } from '../capitalStructure';
 import {
   aerospaceFuelPointsPerTon,
@@ -18,12 +17,14 @@ import {
 } from '../fuelCalculations';
 import { aerospaceStructureTons } from '../siCalculations';
 import {
-  aerospaceControlsTons,
   computeAerospaceSourceChassis,
-  isAerospaceSourcePrimitive,
-  resolveAerospaceChassisFamily,
   type AerospaceChassisSource,
 } from '../sourceChassis';
+import { aerospaceControlsTons } from '../sourceControls';
+import {
+  isAerospaceSourcePrimitive,
+  resolveAerospaceChassisFamily,
+} from '../sourceFamily';
 
 const baseSource = (
   overrides: Partial<AerospaceChassisSource> = {},
@@ -460,12 +461,6 @@ describe('capitalStructure drive, LF, sail, and grav deck owners', () => {
     expect(capitalDriveWeight(50000, 4, 4)).toBe(8500);
     expect(Number.isNaN(capitalDriveWeight(Number.NaN, 4, 3))).toBe(true);
     expect(Object.is(capitalDriveWeight(0, 4, 3), -0)).toBe(false);
-
-    // Diagnostic counterpart preserves pinned Java Jumpship.java:849-855 raw Math.ceil
-    expect(verifierCapitalDriveWeight(50000, 4, 3)).toBe(7001);
-    expect(verifierCapitalDriveWeight(50000, 4, 17)).toBe(28001);
-    expect(verifierCapitalDriveWeight(700000, 4, 20)).toBe(455000);
-    expect(verifierCapitalDriveWeight(100000, 4, 15)).toBe(50000);
   });
 
   it('computes LF battery weight as 1% of tonnage when installed', () => {

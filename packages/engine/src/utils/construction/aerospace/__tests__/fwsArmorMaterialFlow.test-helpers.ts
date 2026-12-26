@@ -7,10 +7,12 @@ import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { type AerospaceDefinition } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 
+import { blkText } from './fixedWingSupport.test-helpers';
+
 export function buildFwsBlk(
   overrides: Readonly<Record<string, string | undefined>> = {},
 ): string {
-  const tags: Record<string, string | undefined> = {
+  return blkText({
     BlockVersion: '1',
     Version: 'MAM0',
     UnitType: 'FixedWingSupport',
@@ -31,11 +33,7 @@ export function buildFwsBlk(
     armor: '16\n0\n0\n0',
     'Body Equipment': 'Armored Chassis',
     ...overrides,
-  };
-  return Object.entries(tags)
-    .filter((entry): entry is [string, string] => entry[1] !== undefined)
-    .map(([key, value]) => `<${key}>\n${value}\n</${key}>`)
-    .join('\n\n');
+  });
 }
 
 export async function importFwsOrThrow(

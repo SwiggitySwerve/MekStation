@@ -15,7 +15,6 @@ import { GM_COMBAT_REWIND_COMMIT_REFUSALS } from '@/lib/multiplayer/server/histo
 
 import {
   CONFIRM_NEEDS_PREVIEW_REASON,
-  CONFIRM_UNBUILT_REASON,
   describeRewindBlastRadius,
   describeRewindRefusal,
   dispatchWhenArmed,
@@ -52,8 +51,6 @@ function preview(overrides: Partial<PreviewOk> = {}): PreviewOk {
 
 describe('rewind refusal phrasing', () => {
   it('sweeps every member of the closed refusal union', () => {
-    // Pin the vocabulary and verify the phrasing covers exactly those reasons.
-    expect(GM_REWIND_REFUSAL_REASONS).toHaveLength(17);
     expect([...GM_REWIND_REFUSAL_REASONS].sort()).toEqual(
       [...GM_COMBAT_REWIND_COMMIT_REFUSALS].sort(),
     );
@@ -86,7 +83,9 @@ describe('rewind refusal phrasing', () => {
 });
 
 describe('rewind blast radius', () => {
-  it('counts the artifacts a rewind would invalidate', () => {
+  const PLACE = 'Turn 2, Movement';
+
+  it('counts the records that go out of date', () => {
     const radius = describeRewindBlastRadius(
       preview({
         entries: [
@@ -98,57 +97,29 @@ describe('rewind blast radius', () => {
           }),
         ],
       }),
+      PLACE,
     );
-    expect(radius.summary).toContain('2 saved artifacts');
-    expect(radius.artifactLines).toEqual([
-      '1 checkpoint, from revision 6',
-      '1 replay, from revision 4',
-    ]);
+    expect(radius.summary).toContain('2 saved records');
   });
 
-  it('names the target and the head the truncation would replace', () => {
-    const radius = describeRewindBlastRadius(preview());
-    expect(radius.summary).toContain('revision 3');
-    expect(radius.summary).toContain('head at 7');
-  });
-
-  it('says so when nothing derived would be invalidated', () => {
-    const radius = describeRewindBlastRadius(
-      preview({ entries: [], changedViewerIds: [] }),
-    );
-    expect(radius.summary).toContain('nothing that has been derived');
-    expect(radius.summary).toContain('no player');
-    expect(radius.artifactLines).toEqual([]);
-  });
-
-  it('reports the changed viewers even when no artifact is affected', () => {
-    const radius = describeRewindBlastRadius(
-      preview({ entries: [], changedViewerIds: ['pid_guest'] }),
-    );
-    expect(radius.summary).toContain('nothing that has been derived');
-    expect(radius.summary).toContain('1 player sees');
-  });
-
-  it('reports the artifacts even when no viewer projection changes', () => {
-    const radius = describeRewindBlastRadius(preview({ changedViewerIds: [] }));
-    expect(radius.summary).toContain('1 saved artifact');
-    expect(radius.summary).toContain('no player');
-  });
+  it.each([
+    [[], [], 'Nobody will see a difference.', 'No saved record'],
+    [['pid_guest'], [], '1 person will see', 'No saved record'],
+    [[], [artifact()], 'Nobody will see a difference.', '1 saved record of'],
+  ])(
+    'tells people (%j) and records (%j) apart',
+    (changedViewerIds, entries, people, records) => {
+      const { summary } = describeRewindBlastRadius(
+        preview({ changedViewerIds, entries }),
+        PLACE,
+      );
+      expect(summary).toContain(people);
+      expect(summary).toContain(records);
+    },
+  );
 });
 
 describe('rewind confirm arm', () => {
-  it('is disabled while no producer can apply a rewind', () => {
-    const arm = rewindConfirmArm(preview(), false);
-    expect(arm.enabled).toBe(false);
-    expect(arm.disabledReason).toBe(CONFIRM_UNBUILT_REASON);
-  });
-
-  it('is enabled once a producer exists and a preview came back', () => {
-    const arm = rewindConfirmArm(preview(), true);
-    expect(arm.enabled).toBe(true);
-    expect(arm.disabledReason).toBeNull();
-  });
-
   it('is disabled while the preview is still in flight', () => {
     const arm = rewindConfirmArm(null, true);
     expect(arm.enabled).toBe(false);
@@ -166,11 +137,11 @@ describe('rewind confirm arm', () => {
   });
 
   it('arms the preview request only when a producer can answer it', () => {
-    expect(rewindPreviewArm(true)).toEqual({
+    expect(rewindPreviewArm(true, false)).toEqual({
       enabled: true,
       disabledReason: null,
     });
-    const unarmed = rewindPreviewArm(false);
+    const unarmed = rewindPreviewArm(false, false);
     expect(unarmed.enabled).toBe(false);
     expect(unarmed.disabledReason).toBe(PREVIEW_UNBUILT_REASON);
   });

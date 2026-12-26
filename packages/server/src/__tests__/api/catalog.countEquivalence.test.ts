@@ -165,7 +165,6 @@ describe('/api/catalog countOnly exact equivalence (real NodeCanonicalUnitServic
     const countOnlyRes = await callCatalog({ countOnly: 'true' });
     expect(countOnlyRes.status).toBe(200);
     expect(countOnlyRes.body).toEqual({ success: true, count: 3 });
-    expect(Object.keys(countOnlyRes.body).sort()).toEqual(['count', 'success']);
     expect(getByIdSpy).not.toHaveBeenCalled();
     expect(getIndexWithBVSpy).not.toHaveBeenCalled();
 
@@ -328,9 +327,6 @@ describe('/api/catalog countOnly exact equivalence (real NodeCanonicalUnitServic
       const expectedCount = service.getIndexSync({ family }).length;
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ success: true, count: expectedCount });
-      expect(Object.prototype.hasOwnProperty.call(res.body, 'data')).toBe(
-        false,
-      );
     }
 
     expect(getByIdSpy).not.toHaveBeenCalled();

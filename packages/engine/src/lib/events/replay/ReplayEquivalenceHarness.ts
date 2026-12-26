@@ -1,22 +1,17 @@
 /**
- * Full-replay vs checkpoint-plus-tail equivalence harness (replay-safety
- * PR 16, per design D6's "full replay remains the reference
- * implementation in contract tests").
+ * Full-replay vs checkpoint-plus-tail equivalence harness: full replay
+ * remains the reference implementation in contract tests.
  *
  * Pure composition of the merged kernels: the schema registry upcasts
  * every stored event, the projector folds it with explicit decisions,
  * and the result carries a canonical state digest. `recoverState`
- * evaluates a candidate checkpoint with the PR-14 compatibility kernel
+ * evaluates a candidate checkpoint with the compatibility kernel
  * (digest expectations REQUIRED - identity-only compatibility never
  * counts as verification) plus tail continuity, and on ANY mismatch
  * returns the FULL-REPLAY result with no state derived from the
  * incompatible cache - rebuilding is the fallback, publication of an
  * incompatible cache state is structurally impossible because the
  * harness never materializes one.
- *
- * Checkpoint use stays disabled by default: nothing in production
- * imports this module (library integration is PR 18+, and even there
- * recovery is opt-in).
  */
 
 import type { ReplayProjector } from './ReplayProjectorRegistry';

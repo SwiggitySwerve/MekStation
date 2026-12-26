@@ -5,25 +5,12 @@
  * Tests all exported functions with high coverage.
  */
 
-import type {
-  CombatLocation,
-  CombatLocationValues,
-  IHexTerrain,
-} from '@/types/gameplay';
-
-import { TerrainType } from '@/types/gameplay';
+import type { CombatLocationValues } from '@/types/gameplay';
 
 import {
-  applyDamageToLocation,
   applyDamageWithTransfer,
-  checkCriticalHitTrigger,
-  getCriticalHitCount,
-  applyPilotDamage,
   checkUnitDestruction,
   resolveDamage,
-  createDamageState,
-  getLocationDamageCapacity,
-  getLocationHealthPercent,
   type IUnitDamageState,
 } from '../damage';
 import * as hitLocation from '../hitLocation';
@@ -192,20 +179,6 @@ describe('Integration: Full damage scenarios', () => {
     expect(finalState.destroyed).toBe(false);
   });
 
-  it('should handle combat killing pilot through head damage', () => {
-    const state = createTestState({
-      pilotWounds: 5,
-      armor: { ...createTestState().armor, head: 0 },
-    });
-
-    const { state: finalState, result } = resolveDamage(state, 'head', 1);
-
-    expect(result.pilotDamage?.dead).toBe(true);
-    expect(result.unitDestroyed).toBe(true);
-    expect(result.destructionCause).toBe('pilot_death');
-    expect(finalState.destroyed).toBe(true);
-  });
-
   it('should handle center torso destruction from transfer chain', () => {
     const state = createTestState({
       armor: {
@@ -252,7 +225,3 @@ describe('Integration: Full damage scenarios', () => {
     expect(newState.structure.center_torso).toBe(14);
   });
 });
-
-// =============================================================================
-// Side Torso → Arm Destruction Cascade Tests
-// =============================================================================

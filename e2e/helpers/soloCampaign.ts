@@ -84,7 +84,10 @@ export interface IDesk {
   missions: { gameSessionId?: string; result: string }[];
   operation: { kind: string; matchId?: string } | null;
   receipts: IReceipt[];
-  salvage: Record<string, { totalValueMercenary: number }>;
+  salvage: Record<
+    string,
+    { totalValueMercenary: number; exchangePaid?: number }
+  >;
   repairs: {
     ticketId: string;
     unitId: string;
@@ -95,6 +98,17 @@ export interface IDesk {
     pointsToRestore?: number;
   }[];
   transactions: unknown[];
+  unitMarket?: {
+    offers: {
+      id: string;
+      unitId: string;
+      unitName: string;
+      marketType: string;
+      baseCost: number;
+      pricePercent: number;
+    }[];
+    onTheWay: { unitId: string; unitName: string; arrivesOn: string }[];
+  };
   rules: { recorded: IRules };
 }
 export function pilotOf(desk: IDesk, pilotId: string): IDesk['pilots'][number] {
@@ -152,6 +166,7 @@ type DeskRequest =
   | 'Cancel'
   | 'SetHouseRules'
   | 'Recover'
+  | 'Buy'
   | 'AssignPilot';
 type BattleRequest =
   | 'Battle'
@@ -223,7 +238,10 @@ export function command<Kind extends RequestKind, Status extends number = 200>(
   return after(page, kind, () => button(page, label).click(), status);
 }
 
-export async function createCompany(page: Page): Promise<IDesk> {
+export async function createCompany(
+  page: Page,
+  preset: 'standard' | 'casual' = 'standard',
+): Promise<IDesk> {
   await page.goto('/gameplay/campaigns/create', {
     waitUntil: 'domcontentloaded',
     timeout: 90_000,
@@ -233,6 +251,7 @@ export async function createCompany(page: Page): Promise<IDesk> {
   const next = page.getByTestId('wizard-next-btn');
   await next.click();
   await next.click();
+  await page.getByTestId(`template-${preset}`).click();
   await page.getByRole('radio', { name: '0', exact: true }).check();
   await page.getByRole('radio', { name: 'Stack', exact: true }).check();
   await page.getByRole('textbox', { name: 'Preset Name' }).fill('Valley rules');
@@ -404,7 +423,7 @@ export async function playManually(
       shot = aim !== null;
     } else if (own) {
       await page.getByTestId('compact-orders').click();
-      commandButton = button(page, 'Pass activation');
+      commandButton = button(page, 'Pass Activation');
     } else if (activeUnitId) {
       commandButton = button(page, 'Resolve Enemy Activation');
       kind = 'StepOpponent';
@@ -461,15 +480,15 @@ export async function playManually(
 export async function reviewReplay(page: Page, battle: IBattle): Promise<void> {
   const cursor = page.getByTestId('solo-review-event-cursor');
   await expect(
-    page.getByRole('heading', { name: 'Battle complete' }),
+    page.getByRole('heading', { name: 'Battle Complete' }),
   ).toBeVisible();
   const length = battle.session.events.length;
   await expect(cursor).toContainText('Event 1 of ' + length);
-  await button(page, 'Next event').click();
+  await button(page, 'Next Event').click();
   await expect(cursor).toContainText('Event 2 of ' + length);
-  await button(page, 'Last event').click();
+  await button(page, 'Last Event').click();
   await expect(cursor).toContainText('Event ' + length + ' of ' + length);
-  await expect(button(page, 'Last event')).toBeDisabled();
+  await expect(button(page, 'Last Event')).toBeDisabled();
   await expect(page.getByTestId('solo-review-rules')).toContainText(
     battle.session.config.houseRules.values.hullDownCover === 'stack'
       ? 'Stack'
@@ -492,20 +511,15 @@ export async function checkNarrowReview(page: Page): Promise<void> {
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
       .toBe(390);
-    for (const name of ['Unit results table', 'Recorded unit state table']) {
-      const region = page.getByRole('group', { name, exact: true });
-      await expect(region).toHaveAttribute('tabindex', '0');
-      await region.focus();
-      await expect(region).toBeFocused();
+    // Every figure is in sight: nothing has to scroll sideways.
+    for (const name of ['Unit Results', 'Recorded Unit State']) {
+      const table = page.getByRole('table', { name, exact: true });
+      await expect(table).toBeVisible();
       expect(
-        await region.evaluate(
-          (element) => element.scrollWidth > element.clientWidth,
+        await table.evaluate(
+          ({ parentElement: box }) => box!.scrollWidth - box!.clientWidth,
         ),
-      ).toBe(true);
-      await page.keyboard.press('ArrowRight');
-      await expect
-        .poll(() => region.evaluate((element) => element.scrollLeft))
-        .toBeGreaterThan(0);
+      ).toBe(0);
     }
   } finally {
     await page.setViewportSize(size);

@@ -5,10 +5,6 @@ import { TechBase } from '@/types/enums/TechBase';
  * Maps MegaMekLab equipment names and item_type values to internal equipment IDs.
  */
 
-// ============================================================================
-// MEGAMEKLAB ITEM TYPE MAPPINGS
-// ============================================================================
-
 /**
  * Direct mapping from MegaMekLab item_type to our equipment ID
  *
@@ -433,7 +429,6 @@ export const NAME_NORMALIZATION_PATTERNS: Array<{
   { pattern: /[\s\-_\/]/g, replacement: '' },
   // Standardize abbreviations
   { pattern: /Autocannon/i, replacement: 'AC' },
-  { pattern: /MachinGun/i, replacement: 'MG' },
 ];
 
 /**

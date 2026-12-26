@@ -1,15 +1,4 @@
 /**
- * Scoped proof for:
- * 1. Aerospace component armor tonnage cap separation (`isOverWeightCap` /
- *    `assessWeightCap`) vs whole-unit tonnage (`isUnitOverweight`) at
- *    `sourceValidation.ts:66,137` and `validationRules.ts:355` (valid `0` t
- *    armor cap when SI=0 or small capital craft vs invalid whole-unit `0` t).
- * 2. Live editor FixedWingSupport armor validation at `validationRules.ts:341`
- *    delegating to the shared FWS projection (`projectAerospaceEditorMassDocument`)
- *    and validation owner (`validateFixedWingSupportSourceArmor`) without
- *    duplicated math, repeated errors, defaulting missing facts to zero, or
- *    losing mixed tech, separate protection, BAR material, or armor side.
- *
  * Pinned upstream authority (`config/reference-policy/derivation.json` `goalPins`):
  * - `megamek`: `48fcb2f64a1b3f2d575707ce5653dad64927b587`
  *   - `TestSmallCraft.java:133-139,514-528` (`maxArmorWeight`, `correctArmor`: `armor > maxArmor`)
@@ -38,10 +27,7 @@ import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 
-import type {
-  AerospaceEditorMassState,
-  AerospaceEditorSourceOnlyFacts,
-} from '../editorMassTypes';
+import type { AerospaceEditorMassState } from '../editorMassTypes';
 import type { Source } from '../sourceWeight';
 
 import { projectAerospaceEditorMassDocument } from '../editorMassDocument';
@@ -91,7 +77,6 @@ function makeFwsState(
 
 function fwsValidationInputFromState(
   state: AerospaceEditorMassState,
-  sourceOnly?: AerospaceEditorSourceOnlyFacts,
 ): AerospaceValidationInput {
   return {
     tonnage: state.tonnage,
@@ -113,7 +98,6 @@ function fwsValidationInputFromState(
     crewCount: 0,
     fixedWingSupport: {
       state,
-      ...(sourceOnly ? { sourceOnly } : {}),
     },
   };
 }
@@ -718,7 +702,7 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
       ]);
     });
 
-    it('preserves explicit mixed tech, opposite armor side, sourceOnly overrides, and refuses unknown mixed chassisTechBase', () => {
+    it('preserves explicit mixed tech, opposite armor side, and refuses unknown mixed chassisTechBase', () => {
       const armoredChassisMount = {
         id: 'acm-1',
         equipmentId: 'Armored Chassis',
@@ -785,23 +769,6 @@ describe('Live editor FixedWingSupport armor validation (validationRules.ts:341)
       ).toEqual([
         'Armor allocated (8) exceeds the 7 points its armor tonnage provides',
       ]);
-
-      // sourceOnly armorTypeCode + armorTechLevel preserved until armorType diverges from baseline.
-      expect(
-        armorErrors(
-          fwsValidationInputFromState(
-            {
-              ...mixedIsWithClanFf,
-              armorType: ArmorTypeEnum.FERRO_FIBROUS_IS,
-            },
-            {
-              armorTypeCode: 1,
-              armorTechLevel: 2, // Clan FF via sourceOnly
-              baselineArmorType: ArmorTypeEnum.FERRO_FIBROUS_IS,
-            },
-          ),
-        ),
-      ).toEqual([]);
 
       // Mixed tech missing chassisTechBase fails honestly (does not default to IS or Clan) AND checks max armor.
       const mixedUnknownChassis = makeFwsState({

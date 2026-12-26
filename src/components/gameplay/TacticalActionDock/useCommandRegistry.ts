@@ -30,32 +30,38 @@ import { buildPhysicalAttackCommands } from './commands/physicalAttackCommands';
 import { buildUtilityCommands } from './commands/utilityCommands';
 import { buildWeaponAttackCommands } from './commands/weaponAttackCommands';
 
-/** The command context, plus whether the acting unit is a platoon or squad. */
+/**
+ * The command context, plus whether the acting unit is a platoon, a squad or a
+ * ProtoMech, and whether it is an aircraft in the air.
+ */
 export type ICommandRegistryContext = ITacticalCommandContext & {
-  readonly activeUnitSmallKind?: 'platoon' | 'squad';
+  readonly activeUnitSmallKind?: 'platoon' | 'squad' | 'proto';
+  readonly activeUnitInFlight?: boolean;
 };
 
-/** Posture and twist orders, which people on foot do not have. */
-const NOT_FOR_SMALL_UNITS: ReadonlySet<string> = new Set([
+/** Posture orders, which neither people on foot nor ProtoMechs have. */
+const POSTURES: ReadonlySet<string> = new Set([
   'movement.stand',
   'movement.goProne',
   'movement.hullDown',
-  'facing.torso-twist',
 ]);
 
-/** Of the physical attacks, a platoon or squad keeps only the vibro-claw, the
- * leg attack, the swarm orders and the gas attacks. */
-function isForSmallUnit(id: string): boolean {
+/** Of the physical attacks, a platoon or squad keeps only the vibro-claw and
+ * the gas attacks; a ProtoMech has its frenzy. */
+function isForSmallUnit(
+  id: string,
+  kind: NonNullable<ICommandRegistryContext['activeUnitSmallKind']>,
+): boolean {
+  if (POSTURES.has(id)) return false;
+  if (kind === 'proto')
+    return id === 'physical.frenzy' || !id.startsWith('physical.');
   if (id.startsWith('physical.'))
     return [
       'physical.vibro-claw',
-      'physical.leg-attack',
-      'physical.swarm',
-      'physical.stop-swarm',
       'physical.toxin-gas',
       'physical.pheromone-gas',
     ].includes(id);
-  return !NOT_FOR_SMALL_UNITS.has(id);
+  return id !== 'facing.torso-twist';
 }
 
 /**
@@ -87,12 +93,16 @@ export function buildCommandRegistry(
     families.push(...buildGmReferralCommands());
   }
 
-  // A unit that may be started up is shut down: it cannot move or turn.
-  const down = ctx.activeUnitOrders?.includes('start-up');
+  // A unit that may be started up is shut down: it cannot move or turn. An
+  // aircraft in flight moves and turns by its flight orders only.
+  const noGroundMoves =
+    ctx.activeUnitInFlight || ctx.activeUnitOrders?.includes('start-up');
   return filterCommandsByPhase(families, ctx.phase).filter(
     ({ id, category }) =>
-      (!ctx.activeUnitSmallKind || isForSmallUnit(id)) &&
-      (!down || (category !== 'movement' && !id.startsWith('facing.rotate'))),
+      (!ctx.activeUnitSmallKind ||
+        isForSmallUnit(id, ctx.activeUnitSmallKind)) &&
+      (!noGroundMoves ||
+        (category !== 'movement' && !id.startsWith('facing.rotate'))),
   );
 }
 
@@ -124,24 +134,23 @@ export function useCommandRegistry(
       ctx.activeUnitConversionMode,
       ctx.activeUnitVehicleMotionType,
       ctx.activeUnitVehicleAltitude,
+      ctx.activeUnitInfantryAltitude,
+      ctx.activeUnitAltitudeMpSpent,
+      ctx.activeUnitLandingHexFull,
       ctx.activeUnitProtoGlider,
       ctx.activeUnitProtoAltitude,
       ctx.activeUnitLamAirMekAltitude,
       ctx.activeUnitTerrain,
       ctx.activeUnitElevation,
-      ctx.activeUnitInfantryMounted,
-      ctx.activeUnitInfantryMountHeight,
       ctx.activeUnitCanClearTurretJam,
       ctx.activeUnitWeaponJams,
       ctx.activeUnitStealthArmorOrder,
       ctx.activeUnitEquipmentOrders,
       ctx.activeUnitOrders,
       ctx.activeUnitSmallKind,
+      ctx.activeUnitInFlight,
       ctx.movementCapability?.unitHeight,
       ctx.movementCapability?.unitHeightProfile?.kind,
-      ctx.movementCapability?.unitHeightProfile?.kind === 'infantry_mount'
-        ? ctx.movementCapability.unitHeightProfile.mountedHeight
-        : undefined,
       shellMode,
     ],
   );

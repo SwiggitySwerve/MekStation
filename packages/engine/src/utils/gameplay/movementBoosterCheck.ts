@@ -9,8 +9,6 @@
  * (MovePathHandler.java:1868-1900).
  */
 import type {
-  CombatLocation,
-  IGameEvent,
   IMovementCapability,
   IPendingPSR,
   IUnitGameState,
@@ -23,6 +21,7 @@ import { entryAt, itemAt } from '@/utils/indexed';
 
 import type { D6Roller } from './diceTypes';
 
+import { buildDefaultComponentDamageState } from './componentDamage';
 import {
   applyCriticalHitEffect,
   buildDefaultCriticalSlotManifest,
@@ -37,17 +36,15 @@ import {
   createPSRTriggeredEvent,
 } from './gameEvents';
 import { appendCritInducedAmmoExplosionEvents } from './gameSessionAttackResolution.ammoExplosions';
-import {
-  buildDefaultComponentDamageState,
-  emitCriticalEvents,
-} from './gameSessionAttackResolutionHelpers';
+import { emitCriticalEvents } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import { legLocations } from './legLocations';
 import { computeEffectiveMP, motiveMPPenalty } from './motiveDamage';
 import {
   hasWorkingMASC,
   hasWorkingSupercharger,
 } from './movement/movementBoosterState';
-import { getMaxMP } from './movement/movementCapability';
+import { calculateRunMP, getMaxMP } from './movement/movementCapability';
 import { isSuperchargerName } from './movement/movementEnhancementFailure';
 import {
   boosterMPFigures,
@@ -62,6 +59,7 @@ import {
   createMASCFailurePSR,
   createSuperchargerFailurePSR,
 } from './pilotingSkillRolls';
+import { appendPilotDamage } from './unitFall';
 
 /** A move about to be made, with the MP its route costs. */
 interface IBoostedMove {
@@ -120,6 +118,22 @@ export function movementBoosterPsr(
 }
 
 /**
+ * Whether a ProtoMech runs farther than it could without its myomer booster.
+ * Its pilot is then wounded on a 2 of 2d6; the ProtoMech still moves
+ * (MovePathHandler.java:1301-1320, ProtoMek.java:454-481).
+ */
+function strainsMyomerBooster(move: IBoostedMove): boolean {
+  const { capability, unit } = move;
+  return (
+    unit.combatState?.kind === 'proto' &&
+    unit.combatState.state.hasMyomerBooster === true &&
+    capability !== undefined &&
+    move.movementType === MovementType.Run &&
+    move.mpUsed > calculateRunMP(getMaxMP(capability, MovementType.Walk))
+  );
+}
+
+/**
  * Roll the checks a move owes and append what they do. `mayMove` is false
  * after a failure: nothing was declared, and the unit may plot again.
  */
@@ -128,6 +142,15 @@ export function appendMovementBoosterChecks<Log extends ICombatLog>(
   move: IBoostedMove,
   d6Roller: () => D6Roller | undefined,
 ): { readonly session: Log; readonly mayMove: boolean } {
+  if (strainsMyomerBooster(move)) {
+    const roller = d6Roller() ?? defaultD6Roller;
+    if (roller() + roller() > 2) return { session, mayMove: true };
+    const strained = { session, unitId: move.unit.id, d6Roller: roller };
+    return {
+      session: appendPilotDamage(strained, 1, 'myomer_booster') as Log,
+      mayMove: true,
+    };
+  }
   const checks = movementBoosterChecks(move);
   if (checks.length === 0) return { session, mayMove: true };
 
@@ -170,10 +193,9 @@ function appendCheckEvents<Log extends ICombatLog>(
 ): Log {
   const { phase, turn } = session.currentState;
   const base = { gameId: session.id, turn, phase, unitId };
-  const append = (log: Log, event: IGameEvent): Log => appendEvent(log, event);
   // A penalty on the dice is recorded as the same penalty on the target.
   const penalty = -resolution.check.rollModifier || 0;
-  const triggered = append(
+  const triggered = appendEvent(
     session,
     createPSRTriggeredEvent({
       ...base,
@@ -188,7 +210,7 @@ function appendCheckEvents<Log extends ICombatLog>(
   const usedEdge = resolution.attempts.length > 1;
   return resolution.attempts.reduce(
     (log, attempt) =>
-      append(
+      appendEvent(
         log,
         createPSRResolvedEvent({
           ...base,
@@ -311,7 +333,7 @@ function appendFailureDamage<Log extends ICombatLog>(
   }
   if (!failure.hitsEveryLeg) return current;
 
-  for (const leg of legsOf(unit)) {
+  for (const leg of legLocations(unit)) {
     if (unit.destroyedLocations.includes(leg)) continue;
     current = hitSlot(current, unitId, d6Roller, (manifest) => ({
       location: leg,
@@ -367,6 +389,7 @@ function hitSlot<Log extends ICombatLog>(
     unitId,
     choice.location,
     unit.componentDamage ?? buildDefaultComponentDamageState(),
+    { optionalRules: session.config.optionalRules },
   ).events;
   const { phase, turn } = session.currentState;
   return appendCritInducedAmmoExplosionEvents({
@@ -379,14 +402,4 @@ function hitSlot<Log extends ICombatLog>(
     targetId: unitId,
     d6Roller,
   });
-}
-
-/** Every leg location of the unit: a quad's front legs sit in the arm slots. */
-function legsOf(unit: IUnitGameState): readonly CombatLocation[] {
-  return [
-    'left_leg',
-    'right_leg',
-    ...(unit.isTripod ? (['center_leg'] as const) : []),
-    ...(unit.isQuad ? (['left_arm', 'right_arm'] as const) : []),
-  ];
 }

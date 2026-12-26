@@ -31,6 +31,7 @@ import {
 import { generateUUID } from '@/utils/uuid';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
+import { pruneUnitVersions } from './pruneUnitVersions';
 import {
   getUnitRepository,
   malformedStoredUnitDataResult,
@@ -50,25 +51,9 @@ interface VersionRow {
 }
 
 /**
- * Version Repository interface
- */
-export interface IVersionRepository {
-  getVersionHistory(unitId: string): readonly IVersionMetadata[];
-  getVersion(unitId: string, version: number): IVersionRecord | null;
-  getLatestVersion(unitId: string): IVersionRecord | null;
-  revert(
-    unitId: string,
-    targetVersion: number,
-    notes?: string,
-    baseVersion?: number,
-  ): IUnitOperationResult;
-  getVersionCount(unitId: string): number;
-}
-
-/**
  * Version Repository implementation
  */
-export class VersionRepository implements IVersionRepository {
+export class VersionRepository {
   /**
    * Get version history for a unit (metadata only, no data)
    */
@@ -113,28 +98,6 @@ export class VersionRepository implements IVersionRepository {
   };
 
   /**
-   * Get the latest version of a unit
-   */
-  getLatestVersion = (unitId: string): IVersionRecord | null => {
-    const db = getSQLiteService().getDatabase();
-
-    const row = db
-      .prepare(`
-      SELECT * FROM unit_versions
-      WHERE unit_id = ?
-      ORDER BY version DESC
-      LIMIT 1
-    `)
-      .get(unitId) as VersionRow | undefined;
-
-    if (!row) {
-      return null;
-    }
-
-    return versionRowToRecord(row);
-  };
-
-  /**
    * Revert a unit to a previous version
    * Creates a new version with the data from the target version. With
    * `baseVersion`, as in `UnitRepository.update`, a unit that is no longer at
@@ -155,7 +118,6 @@ export class VersionRepository implements IVersionRepository {
       // One IMMEDIATE transaction, as in UnitRepository.update: no other writer
       // can save between reading the current version and writing the next one.
       const revertTransaction = db.transaction((): IUnitOperationResult => {
-        // Get the target version
         const targetVersionRecord = this.getVersion(unitId, targetVersion);
         if (!targetVersionRecord) {
           return {
@@ -283,7 +245,13 @@ export class VersionRepository implements IVersionRepository {
           targetVersion,
         );
 
-        this.pruneVersions(unitId);
+        // A revert always keeps two: the version it made and the one that was
+        // current before it.
+        pruneUnitVersions(
+          db,
+          unitId,
+          Math.max(getSQLiteService().getConfig().maxVersionHistory, 2),
+        );
         return { success: true, data: { id: unitId, version: newVersion } };
       });
 
@@ -300,9 +268,6 @@ export class VersionRepository implements IVersionRepository {
     }
   };
 
-  /**
-   * Get the number of versions for a unit
-   */
   getVersionCount = (unitId: string): number => {
     const db = getSQLiteService().getDatabase();
 
@@ -314,35 +279,6 @@ export class VersionRepository implements IVersionRepository {
 
     return result.count;
   };
-
-  /**
-   * Prune old versions beyond the configured limit. A revert always keeps two:
-   * the version it made and the one that was current before it.
-   */
-  private pruneVersions(unitId: string): void {
-    const db = getSQLiteService().getDatabase();
-    const config = getSQLiteService().getConfig();
-    const maxVersions = Math.max(config.maxVersionHistory, 2);
-
-    const count = this.getVersionCount(unitId);
-    if (count <= maxVersions) {
-      return;
-    }
-
-    // Delete oldest versions beyond limit
-    const deleteOld = db.prepare(`
-      DELETE FROM unit_versions
-      WHERE unit_id = ?
-      AND version NOT IN (
-        SELECT version FROM unit_versions
-        WHERE unit_id = ?
-        ORDER BY version DESC
-        LIMIT ?
-      )
-    `);
-
-    deleteOld.run(unitId, unitId, maxVersions);
-  }
 }
 
 function versionRowToRecord(row: VersionRow): IVersionRecord {

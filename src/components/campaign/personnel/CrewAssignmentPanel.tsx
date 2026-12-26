@@ -1,20 +1,34 @@
 /**
  * The side panel's Assignment tab: the pilot's unit in this campaign, or the
- * campaign's units that have no pilot and need their trade. The survivor of a destroyed unit sees both.
+ * campaign's units that have no pilot, or a free seat for a further person, and
+ * need their trade. The survivor of a destroyed unit sees both.
  * Reads and writes the campaign roster, which is what readiness and launch
  * check.
  */
 
-import React, { useState } from 'react';
+import Link from 'next/link';
+import React, { useState, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 
 import { CampaignRow } from '@/components/campaign/CampaignRow';
-import { Button, Notice } from '@/components/ui';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
+import { Button, buttonClasses, Notice } from '@/components/ui';
 import {
   hasCrewTrade,
   otherUnitsNote,
 } from '@/lib/campaign/personnel/crewTrade';
+import {
+  seatsKnown,
+  subscribeSeats,
+} from '@/lib/campaign/personnel/knownSeats';
+import { crewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
+import {
+  crewSeats,
+  seatCount,
+  seatTrade,
+} from '@/lib/campaign/personnel/vehicleCrew';
+import { pilotAssignmentHref } from '@/lib/campaign/readiness/selectUnitReadiness';
 import {
   assignCampaignPilot,
   unassignCampaignPilot,
@@ -31,6 +45,7 @@ export function CrewAssignmentPanel({
   pilotId,
 }: CrewAssignmentPanelProps): React.ReactElement {
   const units = useCampaignRosterStore((state) => state.units);
+  const pilots = useCampaignRosterStore((state) => state.pilots);
   const getUnitReadiness = useCampaignRosterStore(
     (state) => state.getUnitReadiness,
   );
@@ -38,12 +53,24 @@ export function CrewAssignmentPanel({
     useCampaignStore(),
     (state) => state.campaign?.unitMaxStates,
   );
+  const campaignId = useStore(
+    useCampaignStore(),
+    (state) => state.campaign?.id,
+  );
+  // Older 'Mechs and small craft show their seats once the load has read their designs.
+  useSyncExternalStore(subscribeSeats, seatsKnown, seatsKnown);
   const [error, setError] = useState<string | null>(null);
 
-  const pilot = useCampaignRosterStore((state) =>
-    state.pilots.find((entry) => entry.pilotId === pilotId),
-  );
-  const current = units.find((unit) => unit.pilotId === pilotId);
+  const pilot = pilots.find((entry) => entry.pilotId === pilotId);
+  const current = units.find((unit) => crewOf(unit).includes(pilotId));
+  const currentSeats = current && seatCount(current, limits?.[current.unitId]);
+  const crewHref =
+    currentSeats && campaignId
+      ? pilotAssignmentHref(
+          `/gameplay/campaigns/${encodeURIComponent(campaignId)}`,
+          current.unitId,
+        )
+      : undefined;
   const survivor =
     current !== undefined &&
     pilot !== undefined &&
@@ -51,9 +78,19 @@ export function CrewAssignmentPanel({
     getUnitReadiness(current.unitId) === 'Destroyed';
   const empty = units
     .filter(
-      (unit) => !unit.pilotId && getUnitReadiness(unit.unitId) !== 'Destroyed',
+      (unit) =>
+        unit !== current &&
+        (!unit.pilotId ||
+          crewOf(unit).length < crewSeats(limits?.[unit.unitId])) &&
+        getUnitReadiness(unit.unitId) !== 'Destroyed',
     )
-    .map((unit) => ({ ...unit, trade: limits?.[unit.unitId]?.crewRole }));
+    .map((unit) => ({
+      ...unit,
+      trade: seatTrade(unit, limits?.[unit.unitId], pilots),
+      seats: seatCount(unit, limits?.[unit.unitId]),
+    }));
+  // Some of them have a pilot already and room for more.
+  const crewed = empty.some((unit) => unit.pilotId);
   const fitting = empty.filter(
     (unit) => !pilot || hasCrewTrade(pilot, unit.trade),
   );
@@ -69,18 +106,35 @@ export function CrewAssignmentPanel({
               {current.unitName}
             </span>
           </p>
-          <Button
-            variant="secondary"
-            onClick={() =>
-              setError(unassignCampaignPilot(pilotId).reason ?? null)
-            }
-            data-testid="unassign-button"
-          >
-            Unassign
-          </Button>
+          {currentSeats && (
+            <p className="text-text-theme-secondary text-sm">{currentSeats}</p>
+          )}
+          <HostOnly to="assign pilots">
+            <Button
+              variant="secondary"
+              onClick={() =>
+                setError(unassignCampaignPilot(pilotId).reason ?? null)
+              }
+              data-testid="unassign-button"
+            >
+              Unassign
+            </Button>
+            {crewHref && (
+              <Link
+                prefetch={false}
+                href={crewHref}
+                className={`${buttonClasses('primary')} ml-2`}
+              >
+                Manage Crew
+              </Link>
+            )}
+          </HostOnly>
         </div>
       ) : (
-        <p className="text-text-theme-secondary text-sm">Unassigned</p>
+        <>
+          <p className="text-text-theme-secondary text-sm">Unassigned</p>
+          <HostOnly to="assign pilots" />
+        </>
       )}
       {survivor && (
         <p className="text-text-theme-secondary text-sm">
@@ -91,7 +145,7 @@ export function CrewAssignmentPanel({
       {(!current || survivor) && (
         <div className="space-y-2">
           <h3 className="text-text-theme-primary text-sm font-semibold">
-            Units Without a Pilot
+            {crewed ? 'Units With a Free Seat' : 'Units Without a Pilot'}
           </h3>
           {empty.length === 0 && (
             <p className="text-text-theme-secondary text-sm">
@@ -107,20 +161,23 @@ export function CrewAssignmentPanel({
                   key={unit.unitId}
                   level={4}
                   title={unit.unitName}
+                  facts={unit.seats && <span>{unit.seats}</span>}
                   actions={
-                    <Button
-                      variant="primary"
-                      aria-label={`Assign to ${unit.unitName}`}
-                      onClick={() =>
-                        setError(
-                          assignCampaignPilot(unit.unitId, pilotId).reason ??
-                            null,
-                        )
-                      }
-                      data-testid={`assign-button-${unit.unitId}`}
-                    >
-                      Assign
-                    </Button>
+                    <HostOnly>
+                      <Button
+                        variant="primary"
+                        aria-label={`Assign to ${unit.unitName}`}
+                        onClick={() =>
+                          setError(
+                            assignCampaignPilot(unit.unitId, pilotId).reason ??
+                              null,
+                          )
+                        }
+                        data-testid={`assign-button-${unit.unitId}`}
+                      >
+                        Assign
+                      </Button>
+                    </HostOnly>
                   }
                 />
               ))}

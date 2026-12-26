@@ -1,7 +1,7 @@
 /**
  * Medical Bay
  *
- * The injured-pilot list (CP2a — `add-campaign-bay-ui`, design D4).
+ * The injured-pilot list.
  * Renders `ICampaignInventory.medicalBay` — each injured pilot's injury
  * level, days-to-recover, and recovery status.
  *
@@ -18,6 +18,7 @@ import type { IMedicalBayItem } from '@/types/campaign/CampaignInventory';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { Badge, buttonClasses, EmptyState } from '@/components/ui';
 
 const INJURY_VARIANT = {
@@ -45,6 +46,7 @@ function MedicalBayRow({ item, care }: MedicalBayRowProps): React.ReactElement {
   return (
     <CampaignRow
       data-testid={`medical-bay-row-${item.pilotId}`}
+      className="sm:items-start"
       title={item.pilotName}
       facts={
         <CampaignFact
@@ -93,11 +95,13 @@ export interface MedicalBayProps {
   readonly campaignId?: string;
   /** The campaign uses Advanced Medical. */
   readonly advanced?: boolean;
+  /** The campaign uses Alternate Medical. */
+  readonly alternate?: boolean;
 }
 
 /**
  * The Medical Bay page body — the injured-pilot list. Renders an empty
- * state when no pilots are injured (design D7 — empty, not error). A
+ * state when no pilots are injured (empty, not an error). A
  * recovery-copy note makes clear healing happens on day advancement.
  */
 export function MedicalBay({
@@ -105,6 +109,7 @@ export function MedicalBay({
   renderCare,
   campaignId,
   advanced,
+  alternate,
 }: MedicalBayProps): React.ReactElement {
   if (medicalBay.length === 0) {
     return (
@@ -127,17 +132,27 @@ export function MedicalBay({
     );
   }
 
+  let healing =
+    'Wounds heal with rest in about a week each, and sooner with a doctor.';
+  if (advanced)
+    healing =
+      'Injuries heal side by side, a day at a time. A doctor treats each once, which can shorten or lengthen it. Without a doctor it may stall.';
+  if (alternate)
+    healing =
+      'A doctor rolls for each injury every day; without one the patient rolls on Mondays. The last roll can leave it permanent.';
+
   return (
     <CampaignPanel
       title="Patients"
       data-testid="medical-bay-list"
       note={
-        <p data-testid="medical-bay-recovery-note">
-          {advanced
-            ? 'Injuries heal side by side, a day at a time. A doctor treats each once, which can shorten or lengthen it. Without a doctor it may stall.'
-            : 'Wounds heal with rest in about a week each, and sooner with a doctor.'}{' '}
-          Advance the day to progress recovery.
-        </p>
+        <>
+          <p data-testid="medical-bay-recovery-note">
+            {healing}
+            <HostOnly> Advance the day to progress recovery.</HostOnly>
+          </p>
+          <HostOnly to="choose doctors and order surgery" />
+        </>
       }
     >
       <ul className="space-y-2">

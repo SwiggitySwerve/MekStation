@@ -28,23 +28,18 @@ import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEve
 import {
   COMMAND_RECEIPT_COLUMNS,
   migrateCommandReceiptIdentity,
-  needsCommandReceiptMigration,
   RECEIPTS_SUPERSEDED_TABLE,
 } from './DurableMatchStore.commandReceipts';
 import {
   ENTRY_PROOF_COLUMNS,
   cutMatchRecord,
 } from './DurableMatchStore.record';
+import {
+  EVENTS_SUPERSEDED_TABLE,
+  MATCH_STORE_USER_VERSION,
+} from './matchDatabaseFile';
 
 export { RECEIPTS_SUPERSEDED_TABLE };
-
-/**
- * The match database's version, stamped on every open. A schema change that an
- * older build must not open raises it; such a build then refuses the file.
- * 2: entries are signed. A version 1 build would add unsigned entries to a
- * signed match.
- */
-export const MATCH_STORE_USER_VERSION = 2;
 
 /** Payload and delivery metadata shared by the live and archived outcome. */
 export const COMBAT_OUTCOME_COLUMNS = `
@@ -55,7 +50,6 @@ export const COMBAT_OUTCOME_COLUMNS = `
     published_at   TEXT
 `;
 
-export const EVENTS_SUPERSEDED_TABLE = 'mp_match_events_superseded';
 const OUTBOX_SUPERSEDED_TABLE = 'mp_match_outbox_superseded';
 const OUTCOMES_SUPERSEDED_TABLE = 'mp_combat_outcome_outbox_superseded';
 
@@ -104,34 +98,6 @@ const SUPERSESSION_SIBLING_SCHEMA_SQL = `
     ON ${RECEIPTS_SUPERSEDED_TABLE}(command_id, match_id);
 `;
 
-function tableExists(db: Database.Database, table: string): boolean {
-  const row = db
-    .prepare(
-      `SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = ?`,
-    )
-    .get(table) as { ok: number } | undefined;
-  return row !== undefined;
-}
-
-/**
- * A rewind needs every sibling table and compatible receipt columns.
- */
-export function matchStoreNeedsSupersessionMigrate(
-  db: Database.Database,
-): boolean {
-  return (
-    !tableExists(db, EVENTS_SUPERSEDED_TABLE) ||
-    !tableExists(db, OUTBOX_SUPERSEDED_TABLE) ||
-    !tableExists(db, OUTCOMES_SUPERSEDED_TABLE) ||
-    !tableExists(db, RECEIPTS_SUPERSEDED_TABLE) ||
-    needsCommandReceiptMigration(db)
-  );
-}
-
-function stampSupersessionUserVersion(db: Database.Database): void {
-  db.pragma(`user_version = ${MATCH_STORE_USER_VERSION}`);
-}
-
 export function migrateMatchStoreSupersession(db: Database.Database): void {
   db.transaction(() => {
     db.exec(SUPERSESSION_SIBLING_SCHEMA_SQL);
@@ -141,7 +107,7 @@ export function migrateMatchStoreSupersession(db: Database.Database): void {
       DROP INDEX IF EXISTS idx_mp_match_events_live;
       DROP INDEX IF EXISTS idx_mp_match_outbox_live;
     `);
-    stampSupersessionUserVersion(db);
+    db.pragma(`user_version = ${MATCH_STORE_USER_VERSION}`);
   })();
 }
 
@@ -194,12 +160,9 @@ export function supersedeMatchStoreFrom(
   matchId: string,
   fromSequence: number,
   at: string,
-  mode: 'rewind' | 'coordinated-replacement' = 'rewind',
 ): void {
   db.transaction(() => {
-    // The coordinated correction owns its delivered slot and must be
-    // able to adopt it or update it in place in the enclosing transaction.
-    if (mode === 'rewind') archiveCutOutcome(db, matchId, fromSequence, at);
+    archiveCutOutcome(db, matchId, fromSequence, at);
     db.prepare(`DELETE FROM mp_viewer_delivery WHERE match_id = ?`).run(
       matchId,
     );
@@ -282,38 +245,4 @@ export function deleteSupersededRowsForMatches(
     deleteReceipts.run(matchId);
     deleteOutcomes.run(matchId);
   }
-}
-
-export interface ISupersededMatchEventRow {
-  readonly matchId: string;
-  readonly sequence: number;
-  readonly eventJson: string;
-  readonly supersededAt: string;
-}
-
-/** Sibling read for 15.2 / replay of superseded bytes. */
-export function readSupersededMatchEvents(
-  db: Database.Database,
-  matchId: string,
-): readonly ISupersededMatchEventRow[] {
-  if (!tableExists(db, EVENTS_SUPERSEDED_TABLE)) return [];
-  const rows = db
-    .prepare(
-      `SELECT match_id, sequence, event_json, superseded_at
-         FROM ${EVENTS_SUPERSEDED_TABLE}
-        WHERE match_id = ?
-        ORDER BY sequence ASC, rowid ASC`,
-    )
-    .all(matchId) as Array<{
-    match_id: string;
-    sequence: number;
-    event_json: string;
-    superseded_at: string;
-  }>;
-  return rows.map((row) => ({
-    matchId: row.match_id,
-    sequence: row.sequence,
-    eventJson: row.event_json,
-    supersededAt: row.superseded_at,
-  }));
 }

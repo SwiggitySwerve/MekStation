@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 
+import type { CustomUnitListCardProjection } from '@/pages-modules/units/list.projection';
 import type {
   UnitEntry,
   UnitSelection,
@@ -12,10 +13,6 @@ import {
   getUnitTypeDisplay,
   getWeightClassDisplay,
 } from '@/pages-modules/units/list.constants';
-import {
-  customUnitDesignCacheKey,
-  projectCustomUnitListCard,
-} from '@/pages-modules/units/list.projection';
 import { eraName, rulesLevelName } from '@/pages-modules/units/unitWords';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 
@@ -23,13 +20,6 @@ interface ViewProps {
   units: UnitEntry[];
   /** Without it the view offers no checkboxes. */
   readonly selection?: UnitSelection;
-}
-
-interface CardListViewProps extends ViewProps {
-  /** Optional preloaded custom unit designs keyed by unit id. */
-  readonly designsById?: Readonly<Record<string, unknown>>;
-  /** Optional loader override (defaults to `customUnitApiService.getById`). */
-  readonly loadUnitDesign?: (id: string) => Promise<unknown>;
 }
 
 /**
@@ -127,6 +117,15 @@ export function UnitGridView({
   );
 }
 
+/** Changes when the saved design does. */
+const revisionKey = (unit: UnitEntry): string =>
+  `${unit.id}:${unit.currentVersion}:${unit.updatedAt}`;
+
+const UNAVAILABLE: CustomUnitListCardProjection = {
+  battleValue: { status: 'unavailable' },
+  movementLabel: null,
+};
+
 /**
  * Compact custom-unit list view.
  *
@@ -139,65 +138,47 @@ export function UnitGridView({
 export function UnitCardListView({
   units,
   selection,
-  designsById,
-  loadUnitDesign,
-}: CardListViewProps): React.ReactElement {
+}: ViewProps): React.ReactElement {
   const router = useRouter();
-  const [loadedDesigns, setLoadedDesigns] = useState<
-    Readonly<Record<string, unknown>>
+  const [cards, setCards] = useState<
+    Readonly<Record<string, CustomUnitListCardProjection>>
   >({});
 
   useEffect(() => {
-    const loader = loadUnitDesign ?? customUnitApiService.getById;
-    const pendingUnits = units.filter((unit) => {
-      if (designsById && unit.id in designsById) return false;
-      const key = customUnitDesignCacheKey(unit);
-      return !(key in loadedDesigns);
-    });
+    const pendingUnits = units.filter((unit) => !(revisionKey(unit) in cards));
 
     if (pendingUnits.length === 0) return;
 
     let cancelled = false;
     void Promise.all(
       pendingUnits.map(async (unit) => {
-        const key = customUnitDesignCacheKey(unit);
+        const key = revisionKey(unit);
         try {
-          const design = await loader(unit.id);
-          return [key, design ?? null] as const;
+          // Brings the equipment catalog, which an empty library never needs.
+          const [design, { projectCustomUnitListCard }] = await Promise.all([
+            customUnitApiService.getById(unit.id),
+            import('@/pages-modules/units/list.projection'),
+          ]);
+          return [key, projectCustomUnitListCard(design)] as const;
         } catch {
-          return [key, null] as const;
+          return [key, UNAVAILABLE] as const;
         }
       }),
     ).then((entries) => {
       if (cancelled) return;
-      setLoadedDesigns((prev) => {
-        const next: Record<string, unknown> = { ...prev };
-        for (const [key, value] of entries) {
-          next[key] = value;
-        }
-        return next;
-      });
+      setCards((prev) => ({ ...prev, ...Object.fromEntries(entries) }));
     });
 
     return () => {
       cancelled = true;
     };
-  }, [units, designsById, loadUnitDesign, loadedDesigns]);
+  }, [units, cards]);
 
   return (
     <div className="space-y-2">
       {units.map((unit) => {
         const weightDisplay = getWeightClassDisplay(unit.weightClass);
-        const cacheKey = customUnitDesignCacheKey(unit);
-        const hasPreloaded = Boolean(designsById && unit.id in designsById);
-        const hasLoaded = cacheKey in loadedDesigns;
-        const design = hasPreloaded
-          ? designsById?.[unit.id]
-          : loadedDesigns[cacheKey];
-        const projection = projectCustomUnitListCard(
-          design,
-          !hasPreloaded && !hasLoaded,
-        );
+        const card = cards[revisionKey(unit)];
 
         return (
           <Card
@@ -229,11 +210,11 @@ export function UnitCardListView({
                   </span>
                   <span className="text-border-theme-subtle">|</span>
                   <span className="font-mono">{unit.tonnage}t</span>
-                  {projection.movementLabel !== null && (
+                  {card && card.movementLabel !== null && (
                     <>
                       <span className="text-border-theme-subtle">|</span>
                       <span className="text-text-theme-muted font-mono">
-                        {projection.movementLabel}
+                        {card.movementLabel}
                       </span>
                     </>
                   )}
@@ -247,11 +228,11 @@ export function UnitCardListView({
 
                 <div className="text-right">
                   <div className="text-text-theme-muted text-xs">BV</div>
-                  {projection.battleValue.status === 'available' ? (
+                  {card?.battleValue.status === 'available' ? (
                     <div className="text-accent font-mono font-bold">
-                      {projection.battleValue.value.toLocaleString()}
+                      {card.battleValue.value.toLocaleString()}
                     </div>
-                  ) : projection.battleValue.status === 'loading' ? (
+                  ) : !card ? (
                     <div
                       className="text-text-theme-muted font-mono text-sm"
                       aria-label="Loading Battle Value"
@@ -274,7 +255,7 @@ export function UnitCardListView({
 }
 
 interface TableViewProps extends ViewProps {
-  /** Full-document navigation to a unit detail route (test seam). */
+  /** Opens a unit detail route; the app router unless a test passes its own. */
   readonly navigate?: (href: string) => void;
 }
 
@@ -292,15 +273,13 @@ function isPlainPrimaryClick(event: React.MouseEvent): boolean {
   );
 }
 
-function assignLocation(href: string): void {
-  window.location.assign(href);
-}
-
 export function UnitTableView({
   units,
   selection,
-  navigate = assignLocation,
+  navigate: given,
 }: TableViewProps): React.ReactElement {
+  const router = useRouter();
+  const navigate = given ?? ((href: string) => void router.push(href));
   return (
     <div className="bg-surface-base/30 border-border-theme-subtle/50 overflow-hidden rounded-lg border">
       <div className="overflow-x-auto">
@@ -369,13 +348,15 @@ export function UnitTableView({
                         event.preventDefault();
                         navigate(href);
                       }}
-                      className="focus-visible:ring-accent rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+                      className="focus-visible:ring-accent rounded-sm focus-visible:ring-2 focus-visible:outline-none max-sm:flex max-sm:min-h-[44px] max-sm:items-center"
                     >
-                      <span className="text-text-theme-primary font-medium">
-                        {unit.chassis}
-                      </span>{' '}
-                      <span className="text-text-theme-secondary">
-                        {unit.variant}
+                      <span>
+                        <span className="text-text-theme-primary font-medium">
+                          {unit.chassis}
+                        </span>{' '}
+                        <span className="text-text-theme-secondary">
+                          {unit.variant}
+                        </span>
                       </span>
                     </Link>
                     {/* A phone has no room for the Type and Era columns. */}

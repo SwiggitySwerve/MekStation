@@ -4,10 +4,7 @@
  * Comprehensive tests for parsing MTF (MegaMek Text Format) files into ISerializedUnit format.
  */
 
-import {
-  type MTFParserService,
-  getMTFParserService,
-} from '@/services/conversion/MTFParserService';
+import { MTFParserService } from '@/services/conversion/MTFParserService';
 
 import { withRequiredMtfLines } from './MTFParser.test-helpers';
 
@@ -15,68 +12,11 @@ describe('MTFParserService', () => {
   let service: MTFParserService;
 
   beforeEach(() => {
-    service = getMTFParserService();
+    service = new MTFParserService();
   });
 
   // ============================================================================
-  // Singleton Pattern
-  // ============================================================================
-  // ============================================================================
-  // parse() - Main Entry Point
-  // ============================================================================
-  // ============================================================================
-  // parseHeader()
-  // ============================================================================
-  // ============================================================================
-  // parseEngine()
-  // ============================================================================
-  // ============================================================================
-  // parseArmor()
-  // ============================================================================
-  // ============================================================================
-  // parseCriticalSlots()
-  // ============================================================================
-  // ============================================================================
-  // parseWeapons()
-  // ============================================================================
-  // ============================================================================
-  // parseFluff()
-  // ============================================================================
-  // ============================================================================
-  // parseQuirks()
-  // ============================================================================
-  // ============================================================================
   // mapEngineType()
-  // ============================================================================
-  // ============================================================================
-  // mapTechBase()
-  // ============================================================================
-  // ============================================================================
-  // mapRulesLevel()
-  // ============================================================================
-  // ============================================================================
-  // mapEraFromYear()
-  // ============================================================================
-  // ============================================================================
-  // Structure Type Mapping
-  // ============================================================================
-  // ============================================================================
-  // Heat Sinks
-  // ============================================================================
-  // ============================================================================
-  // Movement
-  // ============================================================================
-  // ============================================================================
-  // Unit ID Generation
-  // ============================================================================
-  // ============================================================================
-  // Edge Cases and Error Handling
-  // ============================================================================
-  // ============================================================================
-  // Integration Tests
-  // ============================================================================
-  // ============================================================================
-  // OmniMech Parsing
   // ============================================================================
 
   describe('parseArmor()', () => {
@@ -199,64 +139,6 @@ armor:Light Ferro-Fibrous(Inner Sphere)
       const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.armor.type).toBe('LIGHT_FERRO_FIBROUS');
-    });
-
-    it('should parse all armor locations', () => {
-      const mtf = `
-chassis:Atlas
-model:AS7-D
-mass:100
-armor:Standard(Inner Sphere)
-LA armor:34
-RA armor:34
-LT armor:32
-RT armor:32
-CT armor:47
-HD armor:9
-LL armor:41
-RL armor:41
-RTL armor:10
-RTR armor:10
-RTC armor:14
-`;
-
-      const result = service.parse(withRequiredMtfLines(mtf));
-
-      expect(result.unit?.armor.allocation.LEFT_ARM).toBe(34);
-      expect(result.unit?.armor.allocation.RIGHT_ARM).toBe(34);
-      expect(result.unit?.armor.allocation.HEAD).toBe(9);
-      expect(result.unit?.armor.allocation.LEFT_LEG).toBe(41);
-      expect(result.unit?.armor.allocation.RIGHT_LEG).toBe(41);
-    });
-
-    it('should parse torso armor with front and rear', () => {
-      const mtf = `
-chassis:Atlas
-model:AS7-D
-mass:100
-armor:Standard(Inner Sphere)
-LT armor:32
-RT armor:32
-CT armor:47
-RTL armor:10
-RTR armor:10
-RTC armor:14
-`;
-
-      const result = service.parse(withRequiredMtfLines(mtf));
-
-      expect(result.unit?.armor.allocation.LEFT_TORSO).toEqual({
-        front: 32,
-        rear: 10,
-      });
-      expect(result.unit?.armor.allocation.RIGHT_TORSO).toEqual({
-        front: 32,
-        rear: 10,
-      });
-      expect(result.unit?.armor.allocation.CENTER_TORSO).toEqual({
-        front: 47,
-        rear: 14,
-      });
     });
 
     it('should default to Standard armor when missing', () => {

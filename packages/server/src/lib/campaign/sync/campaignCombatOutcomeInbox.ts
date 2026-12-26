@@ -1,17 +1,18 @@
 /**
  * Combat-outcome inbox receipts for the journal campaign event store.
  *
- * Extracted from `JournalCampaignEventStore` so that adapter stays under
- * the 400-line lint cap after capability-port field declarations. The
- * inbox is its own write path: consequence events and the outcome
+ * The inbox is its own write path: consequence events and the outcome
  * receipt commit in one transaction, and a replay returns the original
  * range without entering the consequence path.
  */
+
+import type Database from 'better-sqlite3';
 
 import type {
   CampaignCombatOutcomeInboxResult,
   ICampaignCombatOutcomeReceipt,
 } from '@/lib/campaign/sync/ICampaignEventStore';
+import type { ICommandReceipt } from '@/lib/events/journal/EventJournalContract';
 import type { SQLiteEventJournalWriter } from '@/lib/events/journal/SQLiteEventJournalWriter';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
@@ -51,6 +52,54 @@ function receiptOf(
   };
 }
 
+/** The receipt of a battle the campaign log holds, whatever its version. */
+export function readCombatOutcomeReceipt(
+  db: Database.Database,
+  outcomeId: string,
+): ICampaignCombatOutcomeReceipt | null {
+  const row = db
+    .prepare(
+      `SELECT outcome_id, outcome_version, campaign_id, command_id,
+              command_digest, first_stream_revision, last_stream_revision,
+              first_commit_position, last_commit_position, received_at
+         FROM campaign_combat_outcome_inbox
+        WHERE outcome_id = ?`,
+    )
+    .get(outcomeId) as ICampaignCombatOutcomeInboxRow | undefined;
+  return row ? receiptOf(row) : null;
+}
+
+/** Records that `appended` holds this battle's consequences. */
+export function writeCombatOutcomeReceipt(
+  db: Database.Database,
+  campaignId: string,
+  outcome: { readonly outcomeId: string; readonly outcomeVersion: number },
+  appended: ICommandReceipt,
+): ICampaignCombatOutcomeReceipt {
+  const receipt: ICampaignCombatOutcomeReceipt = {
+    outcomeId: outcome.outcomeId,
+    outcomeVersion: outcome.outcomeVersion,
+    campaignId,
+    commandId: appended.commandId,
+    commandDigest: appended.commandDigest,
+    firstStreamRevision: appended.firstStreamRevision,
+    lastStreamRevision: appended.lastStreamRevision,
+    firstCommitPosition: appended.firstCommitPosition,
+    lastCommitPosition: appended.lastCommitPosition,
+    receivedAt: appended.recordedAt,
+  };
+  db.prepare(
+    `INSERT INTO campaign_combat_outcome_inbox
+       (outcome_id, outcome_version, campaign_id, command_id, command_digest,
+        first_stream_revision, last_stream_revision, first_commit_position,
+        last_commit_position, received_at)
+     VALUES (@outcomeId, @outcomeVersion, @campaignId, @commandId,
+             @commandDigest, @firstStreamRevision, @lastStreamRevision,
+             @firstCommitPosition, @lastCommitPosition, @receivedAt)`,
+  ).run(receipt);
+  return receipt;
+}
+
 let failReceiptInsertForTests = false;
 
 /** Test-only: crash between the consequence append and the receipt
@@ -84,24 +133,15 @@ export async function appendCampaignCombatOutcomeBatch(
 ): Promise<CampaignCombatOutcomeInboxResult> {
   const batch = toJournalBatch(input);
   return journal.appendWithExtension(batch, (db, append) => {
-    const accepted = db
-      .prepare(
-        `SELECT outcome_id, outcome_version, campaign_id, command_id,
-                command_digest, first_stream_revision, last_stream_revision,
-                first_commit_position, last_commit_position, received_at
-           FROM campaign_combat_outcome_inbox
-          WHERE outcome_id = ?`,
-      )
-      .get(input.outcomeId) as ICampaignCombatOutcomeInboxRow | undefined;
+    const accepted = readCombatOutcomeReceipt(db, input.outcomeId);
     if (accepted) {
-      const receipt = receiptOf(accepted);
-      if (receipt.outcomeVersion === input.outcomeVersion) {
-        return { kind: 'duplicate', receipt };
+      if (accepted.outcomeVersion === input.outcomeVersion) {
+        return { kind: 'duplicate', receipt: accepted };
       }
       return {
         kind: 'outcome-version-conflict',
         outcomeId: input.outcomeId,
-        acceptedVersion: receipt.outcomeVersion,
+        acceptedVersion: accepted.outcomeVersion,
         receivedVersion: input.outcomeVersion,
       };
     }
@@ -120,30 +160,15 @@ export async function appendCampaignCombatOutcomeBatch(
       }
       return { kind: 'integrity-conflict' };
     }
-    const receipt: ICampaignCombatOutcomeReceipt = {
-      outcomeId: input.outcomeId,
-      outcomeVersion: input.outcomeVersion,
-      campaignId: input.campaignId,
-      commandId: appended.receipt.commandId,
-      commandDigest: appended.receipt.commandDigest,
-      firstStreamRevision: appended.receipt.firstStreamRevision,
-      lastStreamRevision: appended.receipt.lastStreamRevision,
-      firstCommitPosition: appended.receipt.firstCommitPosition,
-      lastCommitPosition: appended.receipt.lastCommitPosition,
-      receivedAt: appended.receipt.recordedAt,
-    };
     if (failReceiptInsertForTests) {
       throw new Error('test-crash-before-receipt-insert');
     }
-    db.prepare(
-      `INSERT INTO campaign_combat_outcome_inbox
-         (outcome_id, outcome_version, campaign_id, command_id, command_digest,
-          first_stream_revision, last_stream_revision, first_commit_position,
-          last_commit_position, received_at)
-       VALUES (@outcomeId, @outcomeVersion, @campaignId, @commandId,
-               @commandDigest, @firstStreamRevision, @lastStreamRevision,
-               @firstCommitPosition, @lastCommitPosition, @receivedAt)`,
-    ).run(receipt);
+    const receipt = writeCombatOutcomeReceipt(
+      db,
+      input.campaignId,
+      input,
+      appended.receipt,
+    );
     afterCommit?.(db, input.campaignId);
     return { kind: 'committed', receipt };
   });

@@ -1,57 +1,9 @@
 import type { IAttackerState, ITargetState } from '@/types/gameplay';
 
+import { getSPADefinition } from '@/lib/spa';
 import { MovementType, RangeBracket } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
-import {
-  calculateWeaponSpecialistModifier,
-  calculateGunnerySpecialistModifier,
-  calculateBloodStalkerModifier,
-  calculateRangeMasterModifier,
-  calculateSniperModifier,
-  calculateMultiTaskerModifier,
-  getClusterHitterBonus,
-  calculateJumpingJackModifier,
-  calculateDodgeManeuverModifier,
-  calculateMeleeSpecialistModifier,
-  calculateFrogmanPhysicalToHitModifier,
-  calculateNeuralInterfacePilotingModifier,
-  calculateGroundObjectLiftCapacity,
-  calculateVdniRangedToHitModifier,
-  calculateTerrainMasterDefensiveToHitModifier,
-  calculateShakyStickModifier,
-  checkGroundObjectLiftCapacity,
-  getFrogmanWaterPSRModifier,
-  getHeavyLifterGroundObjectLiftMultiplier,
-  getMeleeMasterDamageBonus,
-  getMeleeSpecialistDamageBonus,
-  getMountaineerRubblePSRModifier,
-  getTacticalGeniusBonus,
-  getVdniPilotingModifier,
-  getEffectiveWounds,
-  getIronManModifier,
-  getHotDogHeatTargetNumberModifier,
-  getSomeLikeItHotHeatPenaltyReduction,
-  createEdgeState,
-  canUseEdge,
-  deriveEdgePointCountFromPilotAbilities,
-  useEdge,
-  resolveEdgeBattleMechTrigger,
-  IEdgeState,
-  EdgeTriggerType,
-  EDGE_TRIGGERS,
-  OUT_OF_SCOPE_AEROSPACE_EDGE_TRIGGERS,
-  REPRESENTED_BATTLEMECH_EDGE_TRIGGERS,
-  SPA_CATALOG,
-  getSPACatalogSize,
-  getSPAsForPipeline,
-  getSPAsByCategory,
-  hasSPA,
-  getConsciousnessCheckModifier,
-  getObliqueAttackerBonus,
-  getSharpshooterBonus,
-  calculateAttackerSPAModifiers,
-} from '../spaModifiers';
 import { calculateToHit } from '../toHit';
 
 describe('spaModifiers', () => {
@@ -227,7 +179,7 @@ describe('spaModifiers', () => {
         range,
         expectedFinalToHit,
       }) => {
-        expect(SPA_CATALOG[id].pipelines).toContain('to-hit');
+        expect(getSPADefinition(id)?.pipelines).toContain('to-hit');
 
         const result = calculateToHit(attacker, target, rangeBracket, range);
 
@@ -239,27 +191,6 @@ describe('spaModifiers', () => {
         }
       },
     );
-
-    it('applies weapon specialist -2 in full to-hit calc', () => {
-      const attacker: IAttackerState = {
-        gunnery: 4,
-        movementType: MovementType.Stationary,
-        heat: 0,
-        damageModifiers: [],
-        abilities: ['weapon-specialist'],
-        weaponType: 'Medium Laser',
-        designatedWeaponType: 'Medium Laser',
-      };
-      const target: ITargetState = {
-        movementType: MovementType.Stationary,
-        hexesMoved: 0,
-        prone: false,
-        immobile: false,
-        partialCover: false,
-      };
-      const result = calculateToHit(attacker, target, RangeBracket.Short, 1);
-      expect(result.finalToHit).toBe(2); // 4 (gunnery) + 0 (range) - 2 (weapon specialist)
-    });
 
     it('does not apply pain resistance to reduce wound penalty', () => {
       const attacker: IAttackerState = {
@@ -280,27 +211,6 @@ describe('spaModifiers', () => {
       const result = calculateToHit(attacker, target, RangeBracket.Short, 1);
       // 4 (gunnery) + 2 wounds. Pain Resistance is consciousness/ammo-explosion only.
       expect(result.finalToHit).toBe(6);
-    });
-
-    it('applies blood stalker -1 vs designated target', () => {
-      const attacker: IAttackerState = {
-        gunnery: 4,
-        movementType: MovementType.Stationary,
-        heat: 0,
-        damageModifiers: [],
-        abilities: ['blood-stalker'],
-        targetId: 'enemy-1',
-        designatedTargetId: 'enemy-1',
-      };
-      const target: ITargetState = {
-        movementType: MovementType.Stationary,
-        hexesMoved: 0,
-        prone: false,
-        immobile: false,
-        partialCover: false,
-      };
-      const result = calculateToHit(attacker, target, RangeBracket.Short, 1);
-      expect(result.finalToHit).toBe(3); // 4 - 1
     });
 
     it('applies blood stalker +2 vs non-designated target', () => {

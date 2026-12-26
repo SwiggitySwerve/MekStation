@@ -5,6 +5,7 @@ import {
   type IGameEvent,
   type IInitiativeOrderSetPayload,
   type IInitiativeRolledPayload,
+  type ISideInitiativeRoll,
 } from '@/types/gameplay';
 
 import { createEventBase } from './base';
@@ -43,6 +44,7 @@ interface ICreateInitiativeRolledEventInput {
   readonly movesFirst: GameSide;
   readonly initiativeModifiers?: IInitiativeModifiersInput;
   readonly tacticalGeniusReroll?: ITacticalGeniusRerollInput;
+  readonly sideRolls?: readonly ISideInitiativeRoll[];
 }
 
 export function createInitiativeRolledEvent(
@@ -79,6 +81,7 @@ export function createInitiativeRolledEvent(
             input.opponentRoll + input.initiativeModifiers.opponentModifier,
         }
       : {}),
+    ...(input.sideRolls ? { sideRolls: input.sideRolls } : {}),
   };
 
   return {
@@ -131,13 +134,16 @@ export function createInitiativeOrderSetEvent(
   turn: number,
   winner: GameSide,
   firstMover: GameSide,
+  order?: readonly GameSide[],
 ): IGameEvent {
   const secondMover =
-    firstMover === GameSide.Player ? GameSide.Opponent : GameSide.Player;
+    order?.[1] ??
+    (firstMover === GameSide.Player ? GameSide.Opponent : GameSide.Player);
   const payload: IInitiativeOrderSetPayload = {
     winner,
     firstMover,
     secondMover,
+    ...(order ? { order } : {}),
   };
 
   return {

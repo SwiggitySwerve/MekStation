@@ -4,9 +4,11 @@ import React, { useLayoutEffect, useRef } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 
+import { FOCUS_RING } from './DemoInspector.timeline';
 import {
   type IDemoUnitChange,
   demoUnitChange,
+  demoUnitName,
   impactLabel,
   isDemoUnitDestroyed,
   followInspectorRow,
@@ -21,9 +23,6 @@ import {
   type IDemoUnit,
 } from './types';
 import { useDemoResult } from './useDemoPlayback';
-
-const FOCUS_RING =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tactical-primary focus-visible:ring-inset';
 
 export function DemoUnitsPanel({
   scenario,
@@ -95,7 +94,7 @@ export function DemoUnitsPanel({
     >
       {step.review && (
         <p className="sr-only">
-          Shot review · {step.review.number} of {step.review.count}
+          Shot Review · {step.review.number} of {step.review.count}
         </p>
       )}
       {renderTeam('Allied', teams.allied, 'bg-tactical-allied')}
@@ -104,7 +103,7 @@ export function DemoUnitsPanel({
         <VolleyBreakdown
           scenario={scenario}
           volley={step.volley}
-          units={units}
+          lock={step}
           onReview={onReview}
         />
       )}
@@ -118,12 +117,12 @@ export function DemoUnitsPanel({
 function VolleyBreakdown({
   scenario,
   volley,
-  units,
+  lock,
   onReview,
 }: {
   readonly scenario: IDemoScenario;
   readonly volley: NonNullable<IDemoStep['volley']>;
-  readonly units: readonly IDemoUnit[];
+  readonly lock: IDemoStep;
   readonly onReview: (index: number) => void;
 }) {
   const reviews = new Map(
@@ -131,16 +130,14 @@ function VolleyBreakdown({
       step.review && step.shot ? [[step.shot, index] as const] : [],
     ),
   );
-  const name = (id: string) =>
-    units.find((u) => u.token.unitId === id)?.token.name ?? id;
   return (
     <section
-      aria-label="Volley results"
+      aria-label="Volley Results"
       data-testid="demo-volley-breakdown"
       className="border-tactical-border mt-1 border-t"
     >
       <h3 className="text-tactical-text-muted px-3 py-1 text-[11px] font-semibold tracking-wide uppercase">
-        Review shots
+        Review Shots
       </h3>
       {volley.map((shot) => {
         const { attackerId, targetId, hit, roll, toHitNumber } = shot.payload;
@@ -156,7 +153,7 @@ function VolleyBreakdown({
             className={`hover:bg-tactical-surface-hover border-tactical-border block min-h-11 w-full border-t px-3! py-1! text-left text-xs! ${FOCUS_RING}`}
           >
             <span className="text-tactical-text-strong block font-semibold">
-              {name(attackerId)} → {name(targetId)}
+              {demoUnitName(lock, attackerId)} → {demoUnitName(lock, targetId)}
             </span>
             <span className="flex flex-wrap items-baseline justify-between gap-x-2">
               <span>{shot.weaponName}</span>
@@ -274,7 +271,7 @@ function UnitCard({
             <span className="text-tactical-danger text-[11px] font-semibold tracking-wide uppercase">
               <span>Destroyed</span>
               {token.armorPipState?.locations.centerTorso === 'destroyed' &&
-                ' · Center torso'}
+                ' · Center Torso'}
             </span>
           ) : (
             <span className="text-tactical-text-secondary inline-flex items-center gap-1 text-[11px] tabular-nums">

@@ -28,10 +28,10 @@ import {
 import { selectArmorMassType } from '@/stores/unit/useUnitArmorStore';
 import { useCustomizerSettingsStore } from '@/stores/useCustomizerSettingsStore';
 import { useUnitStore } from '@/stores/useUnitStore';
+import { getTotalAllocatedArmor } from '@/types/construction/ArmorAllocation';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
-import { getTotalAllocatedArmor } from '@/unit-editor/unitState';
 import { getArmorLocationIssues } from '@/utils/armor/armorLocationIssues';
 import {
   calculateArmorPoints,
@@ -39,6 +39,7 @@ import {
   getMaxTotalArmor,
   getArmorCriticalSlots,
 } from '@/utils/construction/armorCalculations';
+import { plural } from '@/utils/formatting/plural';
 
 import { LocationArmorEditor } from '../armor/LocationArmorEditor';
 import { MechBuildContext } from '../shared/MechBuildContext';
@@ -109,6 +110,7 @@ function ArmorContent({
   const tonnage = useUnitStore((s) => s.tonnage);
   const configuration = useUnitStore((s) => s.configuration);
   const componentTechBases = useUnitStore((s) => s.componentTechBases);
+  const frankenStructure = useUnitStore((s) => s.frankenStructure);
   const armorType = useUnitStore((s) => s.armorType);
   const massType = useUnitStore(selectArmorMassType);
   const armorTonnage = useUnitStore((s) => s.armorTonnage);
@@ -157,8 +159,8 @@ function ArmorContent({
     [armorAllocation, configuration],
   );
   const maxTotalArmor = useMemo(
-    () => getMaxTotalArmor(tonnage, configuration),
-    [tonnage, configuration],
+    () => getMaxTotalArmor(tonnage, configuration, frankenStructure),
+    [tonnage, configuration, frankenStructure],
   );
   const armorSlots = useMemo(
     () => getArmorCriticalSlots(armorType),
@@ -195,8 +197,13 @@ function ArmorContent({
   );
 
   const armorData: LocationArmorData[] = useMemo(() => {
-    return buildArmorData(tonnage, configuration, armorAllocation);
-  }, [tonnage, configuration, armorAllocation]);
+    return buildArmorData(
+      tonnage,
+      configuration,
+      armorAllocation,
+      frankenStructure,
+    );
+  }, [tonnage, configuration, armorAllocation, frankenStructure]);
 
   // Get selected location data
   const selectedLocationData = useMemo(() => {
@@ -301,7 +308,6 @@ function ArmorContent({
                   embedded
                   location={selectedLocation}
                   data={selectedLocationData}
-                  tonnage={tonnage}
                   readOnly={readOnly}
                   onChange={handleLocationArmorChange}
                   onClose={() => setSelectedLocation(null)}
@@ -323,7 +329,7 @@ function ArmorContent({
                   <div className={cs.layout.rowBetween}>
                     <label className={cs.text.label}>Armor Type</label>
                     <span className={cs.text.secondary}>
-                      {armorSlots} slots
+                      {plural(armorSlots, 'slot')}
                     </span>
                   </div>
                   <Select

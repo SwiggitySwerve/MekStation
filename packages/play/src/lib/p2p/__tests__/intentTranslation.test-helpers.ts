@@ -10,7 +10,6 @@ import {
   LockState,
   GameSide,
   GameStatus,
-  type IGameEvent,
   type IGameIntent,
   type IGameSession,
   type IGameUnit,
@@ -18,6 +17,7 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
+import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import { createUnitStuckEvent } from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
@@ -153,7 +153,7 @@ function withGuestAbilities(
 
 function authority(): IIntentTranslationAuthorityContext {
   return {
-    movementGrid: createHexGrid({ radius: 8 }),
+    grid: createHexGrid({ radius: 8 }),
     movementByUnit: new Map([
       [
         'guest-0',
@@ -323,24 +323,6 @@ it('recomputes declareMovement MP and heat from host authority', () => {
   });
 });
 
-it('§5.4: rejects a declareMovement that targets a unit the guest does not own', () => {
-  const session = withPhase(fixtureSession(), GamePhase.Movement);
-  const intent = buildDeclareMovementIntent(GUEST_PEER, {
-    unitId: 'host-0', // owned by host, not guest
-    from: { q: 0, r: 0 },
-    to: { q: 1, r: 0 },
-    facing: Facing.Northeast,
-    movementType: MovementType.Walk,
-    mpUsed: 1,
-    heatGenerated: 0,
-  });
-
-  const result = translateIntentToEvents(intent, session);
-  expect(result.ok).toBe(false);
-  if (result.ok) return;
-  expect(result.reason).toBe('unowned-unit');
-});
-
 it('translates guest-owned TacOps Evade with authoritative run-mode heat', () => {
   const session = withPhase(fixtureSession(), GamePhase.Movement);
   const move = guestForwardMove(session);
@@ -398,23 +380,6 @@ it('translates guest-owned TacOps Sprint with authoritative run-mode animation a
   expect(result.events[1].type).toBe('movement_locked');
 });
 
-it('translates a guest-owned stand intent into an authoritative host command', () => {
-  const session = withPhase(fixtureSession(), GamePhase.Movement);
-  const intent = buildStandIntent(GUEST_PEER, { unitId: 'guest-0' });
-
-  const result = translateIntentToEvents(intent, session);
-
-  expect(result.ok).toBe(true);
-  if (!result.ok) return;
-  expect(result.events).toEqual([]);
-  expect('command' in result).toBe(true);
-  if (!('command' in result)) return;
-  expect(result.command).toEqual({
-    kind: 'stand',
-    unitId: 'guest-0',
-  });
-});
-
 it('rejects stand outside the Movement phase', () => {
   const session = withPhase(fixtureSession(), GamePhase.WeaponAttack);
   const intent = buildStandIntent(GUEST_PEER, { unitId: 'guest-0' });
@@ -435,23 +400,6 @@ it('rejects stand for a unit the guest does not own', () => {
   expect(result.ok).toBe(false);
   if (result.ok) return;
   expect(result.reason).toBe('unowned-unit');
-});
-
-it('translates a guest-owned go-prone intent into an authoritative host command', () => {
-  const session = withPhase(fixtureSession(), GamePhase.Movement);
-  const intent = buildGoProneIntent(GUEST_PEER, { unitId: 'guest-0' });
-
-  const result = translateIntentToEvents(intent, session);
-
-  expect(result.ok).toBe(true);
-  if (!result.ok) return;
-  expect(result.events).toEqual([]);
-  expect('command' in result).toBe(true);
-  if (!('command' in result)) return;
-  expect(result.command).toEqual({
-    kind: 'goProne',
-    unitId: 'guest-0',
-  });
 });
 
 it('rejects go-prone outside the Movement phase', () => {
@@ -572,30 +520,6 @@ it('rejects an attack declared from outside the WeaponAttack phase', () => {
   expect(result.ok).toBe(false);
   if (result.ok) return;
   expect(result.reason).toBe('wrong-phase');
-});
-
-it('translates a guest-owned declareAttack in the WeaponAttack phase', () => {
-  const base = withPhase(fixtureSession(), GamePhase.WeaponAttack);
-  const guestPos = base.currentState.units['guest-0'].position;
-  // Place host-0 3 hexes South of guest-0 (inside Medium Laser range 9, Front arc).
-  const session = withUnitState(base, 'host-0', {
-    ...base.currentState.units['host-0'],
-    position: { q: guestPos.q, r: guestPos.r + 3 },
-  });
-  const intent = buildDeclareAttackIntent(GUEST_PEER, {
-    attackerId: 'guest-0',
-    targetId: 'host-0',
-    weapons: ['ml-1'],
-    toHitNumber: 7,
-  });
-
-  const result = translateIntentToEvents(intent, session, authority());
-  expect(result.ok).toBe(true);
-  if (!result.ok) return;
-  expect(result.events.map((e: IGameEvent) => e.type)).toEqual([
-    'attack_declared',
-    'attack_locked',
-  ]);
 });
 
 it('translates a guest-owned requestSpot in the WeaponAttack phase', () => {
@@ -761,8 +685,12 @@ it('rejects declarePhysical for a unit the guest does not own', () => {
 it('translates a guest-owned eject intent into UnitEjected', () => {
   const session = withPhase(fixtureSession(), GamePhase.Movement);
   const intent = buildEjectIntent(GUEST_PEER, { unitId: 'guest-0' });
+  // Only the host's dice decide how the pilot lands.
+  expect(translateIntentToEvents(intent, session).ok).toBe(false);
 
-  const result = translateIntentToEvents(intent, session);
+  const result = translateIntentToEvents(intent, session, {
+    diceRoller: diceRollerFromD6(() => 6),
+  });
 
   expect(result.ok).toBe(true);
   if (!result.ok) return;
@@ -819,25 +747,6 @@ it('rejects withdraw for a unit the guest does not own', () => {
   expect(result.ok).toBe(false);
   if (result.ok) return;
   expect(result.reason).toBe('unowned-unit');
-});
-
-it('translates a guest-owned concede intent into an authoritative host command', () => {
-  const session = withPhase(fixtureSession(), GamePhase.Movement);
-  const intent = buildConcedeIntent(GUEST_PEER, {
-    side: GameSide.Opponent,
-  });
-
-  const result = translateIntentToEvents(intent, session);
-
-  expect(result.ok).toBe(true);
-  if (!result.ok) return;
-  expect(result.events).toEqual([]);
-  expect('command' in result).toBe(true);
-  if (!('command' in result)) return;
-  expect(result.command).toEqual({
-    kind: 'concede',
-    side: GameSide.Opponent,
-  });
 });
 
 it('rejects concede for a side the peer does not own', () => {

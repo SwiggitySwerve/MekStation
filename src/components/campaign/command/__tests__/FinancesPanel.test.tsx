@@ -9,6 +9,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
+import type { ILoanLimits } from '@/lib/campaign/finances/loanLimits';
+
 import {
   SAMPLE_DAILY_COST,
   SAMPLE_LOANS,
@@ -16,14 +18,18 @@ import {
 } from '@/stores/campaign/__fixtures__/commandFixtures';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
+import { downloadTextFile } from '@/utils/downloadTextFile';
 
 import { FinancesPanel } from '../FinancesPanel';
 
+jest.mock('@/utils/downloadTextFile', () => ({ downloadTextFile: jest.fn() }));
+
 const EMPTY_DAILY = {
-  salaries: 0,
-  maintenance: 0,
-  loanRepayment: 0,
+  perDay: [],
   total: 0,
+  bills: [],
+  unknownRunningCosts: 0,
+  runwayDays: Infinity,
 };
 
 const CURRENT_DATE = new Date('3025-02-10T00:00:00.000Z');
@@ -39,11 +45,51 @@ describe('FinancesPanel', () => {
         activeLoans={SAMPLE_LOANS}
         loanRate={10}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
     expect(screen.getByTestId('finances-balance')).toHaveTextContent(
       '2,450,000 C-bills',
     );
+  });
+
+  it('downloads the ledger as CSV, and offers nothing for an empty one', () => {
+    const panel = (transactions: typeof SAMPLE_TRANSACTIONS) => (
+      <FinancesPanel
+        currentDate={CURRENT_DATE}
+        balance={new Money(900)}
+        transactions={transactions}
+        dailyCost={EMPTY_DAILY}
+        activeLoans={[]}
+        loanRate={null}
+        onTakeLoan={() => {}}
+        onDefault={() => {}}
+      />
+    );
+    const button = { name: 'Export Finances' };
+    const { rerender } = render(panel([]));
+    expect(screen.queryByRole('button', button)).toBeNull();
+
+    rerender(
+      panel([
+        {
+          id: 'pay',
+          type: TransactionType.Salary,
+          amount: new Money(100),
+          date: new Date('3025-02-01T00:00:00.000Z'),
+          description: 'Pay',
+        },
+      ]),
+    );
+    fireEvent.click(screen.getByRole('button', button));
+
+    expect(downloadTextFile).toHaveBeenCalledWith({
+      content:
+        '"Date","Type","Description","Amount","Balance After"\r\n' +
+        '"3025-02-01","Salary","Pay",-100,900\r\n',
+      filename: 'finances-3025-02-10.csv',
+      mimeType: 'text/csv;charset=utf-8',
+    });
   });
 
   it('says the amount of a loan payment once, also for older entries', () => {
@@ -66,6 +112,7 @@ describe('FinancesPanel', () => {
         activeLoans={[]}
         loanRate={null}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
     const ledger = screen.getByTestId('finances-ledger');
@@ -90,6 +137,7 @@ describe('FinancesPanel', () => {
         activeLoans={[]}
         loanRate={null}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
     const ledger = screen.getByTestId('finances-ledger');
@@ -126,6 +174,7 @@ describe('FinancesPanel', () => {
         activeLoans={[]}
         loanRate={null}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
     const icons = (id: string) =>
@@ -136,28 +185,47 @@ describe('FinancesPanel', () => {
         (icon) => icon.getAttribute('data-icon-name'),
       );
     // The message and the entry's type.
-    expect(icons('pay')).toEqual(['salary', 'salary']);
-    expect(icons('upkeep')).toEqual(['repair', 'repair']);
+    expect(icons('pay')).toEqual(['calendar', 'salary', 'pilot', 'salary']);
+    expect(icons('upkeep')).toEqual(['calendar', 'repair', 'mech', 'repair']);
     expect(screen.getByTestId('ledger-row-pay')).toHaveTextContent(
-      'Daily salaries for 5 personnel',
+      'Daily Day salaries for 5 personnel',
     );
   });
 
-  it('lists the transaction ledger', () => {
+  it.each([
+    [TransactionType.ContractPayment, 'money-in', 'Contract Payment'],
+    [TransactionType.Expense, 'money-out', 'Expense'],
+    [TransactionType.LoanPayment, 'loan', 'Loan Payment'],
+    [TransactionType.TurnoverPayout, 'sign-out', 'Turnover Payout'],
+    [TransactionType.PartPurchase, 'purchase', 'Part Purchase'],
+    [TransactionType.FoodAndHousing, 'food', 'Food & Housing'],
+    [TransactionType.Rent, 'home', 'Rent'],
+  ])('shows the type %s as its icon', (type, icon, name) => {
     render(
       <FinancesPanel
         currentDate={CURRENT_DATE}
         balance={new Money(0)}
-        transactions={SAMPLE_TRANSACTIONS}
-        dailyCost={SAMPLE_DAILY_COST}
+        transactions={[
+          {
+            id: 'one',
+            type,
+            amount: new Money(1),
+            date: CURRENT_DATE,
+            description: 'Salvage Rent',
+          },
+        ]}
+        dailyCost={EMPTY_DAILY}
         activeLoans={[]}
-        loanRate={10}
+        loanRate={null}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
-    for (const tx of SAMPLE_TRANSACTIONS) {
-      expect(screen.getByTestId(`ledger-row-${tx.id}`)).toBeInTheDocument();
-    }
+    const row = screen.getByTestId('ledger-row-one');
+    expect(within(row).getByTitle(name)).toHaveTextContent(name);
+    expect(row.querySelectorAll('[data-icon-name]')).toHaveLength(1);
+    expect(row.querySelector(`[data-icon-name="${icon}"]`)).not.toBeNull();
+    expect(row).toHaveTextContent('Salvage Rent');
   });
 
   it('shows a daily-cost projection including loan repayment', () => {
@@ -170,12 +238,35 @@ describe('FinancesPanel', () => {
         activeLoans={SAMPLE_LOANS}
         loanRate={10}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
-    expect(screen.getByTestId('finances-daily-cost')).toBeInTheDocument();
-    expect(
-      screen.getByTestId('finances-daily-loan-repayment'),
-    ).toBeInTheDocument();
+    const costs = screen.getByTestId('finances-daily-cost');
+    expect(costs).toHaveTextContent('14,514 C-bills');
+    expect(costs).toHaveTextContent('Loan Repayment3,014 C-bills');
+    expect(screen.getByTestId('finances-bills-month')).toHaveTextContent(
+      'Charged on the 1st of Each MonthSalaries225,000 C-bills',
+    );
+    expect(screen.queryByTestId('finances-bills-week')).toBeNull();
+  });
+
+  it('marks a loan whose payment was missed', () => {
+    const [loan] = SAMPLE_LOANS;
+    render(
+      <FinancesPanel
+        currentDate={CURRENT_DATE}
+        balance={new Money(0)}
+        transactions={[]}
+        dailyCost={EMPTY_DAILY}
+        activeLoans={[{ ...loan, overdue: true }]}
+        loanRate={10}
+        onTakeLoan={() => {}}
+        onDefault={() => {}}
+      />,
+    );
+    expect(screen.getByTestId(`loan-row-${loan.id}`)).toHaveTextContent(
+      'overdue',
+    );
   });
 
   it('lists outstanding loans with their repayment schedule', () => {
@@ -188,6 +279,7 @@ describe('FinancesPanel', () => {
         activeLoans={SAMPLE_LOANS}
         loanRate={10}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
     for (const loan of SAMPLE_LOANS) {
@@ -205,10 +297,11 @@ describe('FinancesPanel', () => {
         activeLoans={[]}
         loanRate={10}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
     // Two empty states render: ledger + outstanding loans.
-    expect(screen.getAllByTestId('command-empty').length).toBeGreaterThan(0);
+    expect(screen.getByText('No Transactions Yet')).toBeInTheDocument();
   });
 
   it('submitting the take-loan form invokes onTakeLoan with parsed inputs', () => {
@@ -222,6 +315,7 @@ describe('FinancesPanel', () => {
         activeLoans={[]}
         loanRate={10}
         onTakeLoan={onTakeLoan}
+        onDefault={() => {}}
       />,
     );
     fireEvent.change(screen.getByTestId('loan-input-principal'), {
@@ -242,6 +336,67 @@ describe('FinancesPanel', () => {
     });
   });
 
+  it('says what lenders ask, and lets the game master do without', () => {
+    const onTakeLoan = jest.fn();
+    const limits = {
+      lowestInterest: 10,
+      longestYears: 3,
+      longestDays: 1095,
+      owned: 10_000_000,
+      pledged: 0,
+      securityAt: () => 210,
+      mostAt: () => 700_000,
+    };
+    const panel = (loanLimits: ILoanLimits) => (
+      <FinancesPanel
+        currentDate={CURRENT_DATE}
+        balance={new Money(0)}
+        transactions={[]}
+        dailyCost={EMPTY_DAILY}
+        activeLoans={[]}
+        loanRate={7}
+        loanLimits={loanLimits}
+        onTakeLoan={onTakeLoan}
+        onDefault={() => {}}
+      />
+    );
+    const { rerender } = render(panel({ ...limits, experience: 'Regular' }));
+    expect(screen.getByTestId('loan-terms')).toHaveTextContent(
+      'Regular company: at least 10% interest, up to 3 years.',
+    );
+    expect(screen.getByTestId('loan-most')).toHaveTextContent(
+      'At 10% interest you can borrow up to 700,000 C-bills: a loan pledges 210% of its size, and your units and parts would sell for 10,000,000 C-bills.',
+    );
+    // The form starts with a loan the lenders give.
+    expect(screen.getByTestId('loan-input-rate')).toHaveValue(10);
+    expect(screen.getByTestId('loan-input-principal')).toHaveValue(700_000);
+    expect(screen.getByTestId('loan-submit')).toBeEnabled();
+
+    fireEvent.change(screen.getByTestId('loan-input-rate'), {
+      target: { value: '0' },
+    });
+    expect(screen.getByTestId('loan-submit')).toBeDisabled();
+    expect(
+      screen.getByText('Lenders ask for at least 10% interest.'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Book Without Limits'));
+    fireEvent.click(screen.getByTestId('loan-submit'));
+    expect(onTakeLoan).toHaveBeenCalledWith({
+      principal: 700_000,
+      interestRate: 0,
+      termDays: 365,
+      withoutLimits: true,
+    });
+
+    rerender(panel({ ...limits, pledged: 2_000_000 }));
+    expect(screen.getByTestId('loan-terms')).toHaveTextContent(
+      'Nobody on the payroll whose experience counts, so lenders ask the most: at least 10% interest, up to 3 years.',
+    );
+    expect(screen.getByTestId('loan-most')).toHaveTextContent(
+      'of which 2,000,000 C-bills are pledged already.',
+    );
+  });
+
   it('shows a live daily-repayment preview in the take-loan form', () => {
     render(
       <FinancesPanel
@@ -252,6 +407,7 @@ describe('FinancesPanel', () => {
         activeLoans={[]}
         loanRate={10}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
     expect(screen.getByTestId('loan-daily-preview')).toBeInTheDocument();
@@ -282,6 +438,7 @@ describe('FinancesPanel', () => {
         activeLoans={[]}
         loanRate={null}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
     const summary = screen.getByTestId('finance-summary');
@@ -312,6 +469,7 @@ describe('FinancesPanel', () => {
         activeLoans={[]}
         loanRate={null}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
     expect(screen.getByTestId('finance-summary')).toHaveTextContent(

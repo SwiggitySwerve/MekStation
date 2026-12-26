@@ -14,8 +14,15 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import type { D6Roller } from '../diceTypes';
 
-import { isInfernoBin } from '../ammoTracking/state';
+import {
+  findAvailableAmmoBin,
+  atmRound,
+  isInfernoBin,
+} from '../ammoTracking/state';
+import { missileRackSize } from '../clusterWeapons/missileRack';
+import { hasPlaytest3Rule } from '../optionalRuleKeys';
 import { isMissileWeapon } from '../specialWeaponMechanics/missileMechanics';
+import { isDropShipUnit } from '../unitFootprint';
 import { weaponTypeText } from '../weaponTypeText';
 import {
   averagePlasmaDamage,
@@ -27,8 +34,6 @@ import { absorbWithArmor, hitKindArmorFor } from './specialArmor';
 
 const EXTERNAL_HEAT_CAP_PER_TURN = 15;
 
-const PLAYTEST_3 = /^playtest[_-]?3$/i;
-
 interface IHeatShot {
   readonly weaponId: string;
   readonly weaponName: string;
@@ -36,6 +41,8 @@ interface IHeatShot {
   readonly damage: number;
   /** `Heat` for a flamer set to heat, and for a rack that fires infernos. */
   readonly mode?: WeaponFireMode;
+  /** What a flamer that also heats does before a building shelters the target. */
+  readonly flameDamage?: number;
 }
 
 interface IHitEffect {
@@ -49,18 +56,160 @@ export function isFlamer(weaponId: string, weaponName?: string): boolean {
 }
 
 /**
+ * Whether the unit's flamer damages and heats at once, as the Core house rule
+ * has it. A platoon's still does one or the other (MegaMek 48fcb2f64
+ * FlamerHandler.java:86-95, InfantryWeapon.java:324-372).
+ */
+export function heatsAndDamages(
+  unit:
+    | Partial<Pick<IUnitGameState, 'combatState' | 'coreFlamers'>>
+    | undefined,
+  weaponId: string,
+  weaponName?: string,
+): boolean {
+  return (
+    unit?.coreFlamers === true &&
+    unit.combatState?.kind !== 'platoon' &&
+    isFlamer(weaponId, weaponName)
+  );
+}
+
+/** The shot, with the damage its flames are counted by if it heats as well. */
+export function withFlames<Shot extends IHeatShot>(
+  shooter: Parameters<typeof heatsAndDamages>[0],
+  shot: Shot,
+  flameDamage = shot.damage,
+): Shot {
+  return heatsAndDamages(shooter, shot.weaponId, shot.weaponName)
+    ? { ...shot, flameDamage }
+    : shot;
+}
+
+/**
  * How the shot is fired: a flamer to heat when the player chose so, an SRM rack
- * to heat when the bin it draws from holds infernos.
+ * or improved ATM to heat when the bin it draws from holds infernos
+ * (CLIATMHandler.java:526-640).
  */
 export function shotMode(
   weapon: { readonly id: string; readonly name: string },
   chosen: string | undefined,
-  bin: Pick<IAmmoSlotState, 'weaponType'> | null | undefined,
+  bin: Pick<IAmmoSlotState, 'weaponType' | 'munition'> | null | undefined,
 ): WeaponFireMode | undefined {
-  if (bin && isInfernoBin(bin)) return 'Heat';
+  if (bin && (isInfernoBin(bin) || atmRound(bin) === 'iiw')) return 'Heat';
   if (chosen === 'Heat')
     return isFlamer(weapon.id, weapon.name) ? 'Heat' : undefined;
   return chosen === 'Direct' || chosen === 'Indirect' ? chosen : undefined;
+}
+
+/**
+ * Whether the shot delivers inferno missiles: `shotMode` marks such a rack
+ * `Heat`, as it does a flamer set to heat.
+ */
+export function isInfernoShot(shot: {
+  readonly weaponId: string;
+  readonly weaponName: string;
+  readonly mode?: WeaponFireMode;
+}): boolean {
+  return shot.mode === 'Heat' && !isFlamer(shot.weaponId, shot.weaponName);
+}
+
+/** Every inferno missile is 2 points of the salvo that lands. */
+export const DAMAGE_PER_INFERNO_MISSILE = 2;
+
+/**
+ * What inferno missiles do to a battle armor squad, a ProtoMech or a
+ * conventional fighter: every third one of the turn has an effect
+ * (TWGameManager.java:7651-7751). As there, the
+ * heat waiting on the unit, which has no other use, counts the missiles until
+ * the turn ends.
+ */
+export function infernoTriples(
+  points: number,
+  pendingExternalHeat = 0,
+): { readonly missiles: number; readonly triples: number } {
+  const missiles = infernoMissiles(points);
+  return {
+    missiles,
+    triples:
+      Math.floor((pendingExternalHeat + missiles) / 3) -
+      Math.floor(pendingExternalHeat / 3),
+  };
+}
+
+/** The missiles that landed, from the points the salvo is counted in. */
+function infernoMissiles(points: number): number {
+  return Math.ceil(points / DAMAGE_PER_INFERNO_MISSILE);
+}
+
+/**
+ * The groups of a rack's hit: infernos strike one missile at a time, whatever
+ * the launcher groups its other rounds by (TWGameManager.java:7508-7513,
+ * :7640-7641).
+ */
+export function infernoMissileGroups(
+  shot: Parameters<typeof isInfernoShot>[0],
+  groups: readonly number[],
+): readonly number[] {
+  if (!isInfernoShot(shot)) return groups;
+  const landed = groups.reduce((sum, group) => sum + group, 0);
+  return Array.from(
+    { length: infernoMissiles(landed) },
+    () => DAMAGE_PER_INFERNO_MISSILE,
+  );
+}
+
+/**
+ * Troopers a rack of infernos kills in a platoon: three for each missile of the
+ * rack, past cover and armor (SRMInfernoHandler.java calcHits,
+ * CLIATMHandler.java:160-163, TWGameManager.java:7748-7778).
+ */
+export function infernoCasualties(
+  weaponId: string,
+  weaponName: string,
+  troopers: number,
+): number | undefined {
+  const rack = missileRackSize(weaponId, weaponName);
+  return rack === undefined ? undefined : Math.min(3 * rack, troopers);
+}
+
+/**
+ * What a hit does to the target when the weapon's next bin holds infernos, for
+ * previews and the computer: undefined for other rounds, and for a ProtoMech,
+ * whose forecast counts them as ordinary damage. A squad counts the armor and
+ * life of the troopers a full salvo kills, a conventional fighter its structure.
+ */
+export function infernoDamage(
+  weapon: { readonly id: string; readonly name: string },
+  target: Pick<IUnitGameState, 'combatState' | 'unitType'>,
+  ammoState: IUnitGameState['ammoState'],
+): number | undefined {
+  const bin = findAvailableAmmoBin(ammoState ?? {}, weapon.name, weapon.id);
+  if (!bin || shotMode(weapon, undefined, bin) !== 'Heat') return undefined;
+  const { combatState } = target;
+  if (combatState?.kind === 'platoon')
+    return infernoCasualties(
+      weapon.id,
+      weapon.name,
+      combatState.state.survivingTroopers,
+    );
+  if (combatState?.kind === 'squad')
+    return combatState.state.fireResistant
+      ? 0
+      : combatState.state.troopers
+          .filter(({ alive }) => alive)
+          .slice(0, (missileRackSize(weapon.id, weapon.name) ?? 0) / 3)
+          .reduce((sum, { armorRemaining }) => sum + armorRemaining + 1, 0);
+  if (
+    combatState?.kind === 'aero' &&
+    !isDropShipUnit(target) &&
+    !tracksHeat(target)
+  )
+    return Math.floor((missileRackSize(weapon.id, weapon.name) ?? 0) / 3);
+  return combatState?.kind === 'vehicle' ||
+    isDropShipUnit(target) ||
+    tracksHeat(target)
+    ? 0
+    : undefined;
 }
 
 /**
@@ -94,13 +243,19 @@ export function hitEffect(
   optionalRules?: readonly string[],
 ): IHitEffect {
   if (!tracksHeat(target)) return { damage: shot.damage };
-  const heatOnly = shot.mode === 'Heat';
-  const heat = heatOnly ? heatInsteadOfDamage(shot) : plasmaHeat(shot, d6);
+  const { flameDamage } = shot;
+  const flames = flameDamage !== undefined;
+  const heatOnly = shot.mode === 'Heat' && !flames;
+  const heat = flames
+    ? flamerHeat({ ...shot, damage: flameDamage })
+    : heatOnly
+      ? flamerHeat(shot)
+      : plasmaHeat(shot, d6);
   if (heat === undefined) return { damage: shot.damage };
   const damage = heatOnly ? 0 : shot.damage;
   // The armor that is left once the hit is on it, so after reflective armor
-  // has halved it (PlasmaRifleHandler.java:81,101). Only a plasma hit does
-  // damage here, and it is an energy hit.
+  // has halved it (PlasmaRifleHandler.java:81,101). Only plasma and flames do
+  // damage here, and both are energy hits.
   const armor = target.armor[location] ?? 0;
   const armorType = target.armorTypeByLocation?.[location];
   const armorLeft =
@@ -113,7 +268,7 @@ export function hitEffect(
             heat,
             armorType,
             isMissileWeapon(shot.weaponName),
-            optionalRules?.some((rule) => PLAYTEST_3.test(rule)) ?? false,
+            hasPlaytest3Rule(optionalRules),
           )
         : heat,
   };
@@ -125,11 +280,7 @@ function plasmaHeat(shot: IHeatShot, d6: D6Roller): number | undefined {
 }
 
 /** An ER flamer heats for half its damage (FlamerHandlerHelper.java:60-63). */
-function heatInsteadOfDamage({
-  weaponId,
-  weaponName,
-  damage,
-}: IHeatShot): number {
+function flamerHeat({ weaponId, weaponName, damage }: IHeatShot): number {
   return /\ber[\s-]?flamer/i.test(weaponTypeText(weaponId, weaponName))
     ? Math.max(1, Math.floor(damage / 2))
     : damage;
@@ -142,6 +293,29 @@ export function heatArmorFor(
   const name = armorType?.toLowerCase().replace(/[^a-z]/g, '') ?? '';
   if (name.endsWith('heatdissipating')) return 'heatdissipating';
   return hitKindArmorFor(armorType) === 'reflective' ? 'reflective' : undefined;
+}
+
+/**
+ * Whether a 'Mech's heat-dissipating armor keeps half the heat of hot air and
+ * burning ground off it: each location still has armor of that kind
+ * (Mek.java:7220-7228, HeatResolver.java:1376-1381).
+ */
+export function hasIntactHeatDissipatingArmor(
+  unit: Pick<IUnitGameState, 'armor' | 'armorTypeByLocation' | 'combatState'>,
+): boolean {
+  const front = Object.entries(unit.armor ?? {}).filter(
+    ([location]) => !location.endsWith('_rear'),
+  );
+  return (
+    !unit.combatState &&
+    front.length > 0 &&
+    front.every(
+      ([location, points]) =>
+        points > 0 &&
+        heatArmorFor(unit.armorTypeByLocation?.[location]) ===
+          'heatdissipating',
+    )
+  );
 }
 
 /**
@@ -184,15 +358,20 @@ export function withTargetHeat(
 
 /**
  * The waiting heat a unit takes in its Heat Phase. The heat of the fire it
- * stands in counts towards the same limit (HeatResolver.java:260-266).
+ * stands in counts towards the same limit (HeatResolver.java:260-266), and so
+ * does `crossingHeat`, that of the fires it walked out of.
  */
 export function externalHeatTaken(
   unit: Pick<IUnitGameState, 'pendingExternalHeat' | 'externalHeatThisTurn'>,
   terrainHeat: number,
+  crossingHeat = 0,
 ): number {
   const room =
     EXTERNAL_HEAT_CAP_PER_TURN -
     Math.max(0, unit.externalHeatThisTurn ?? 0) -
     terrainHeat;
-  return Math.max(0, Math.min(unit.pendingExternalHeat ?? 0, room));
+  return Math.max(
+    0,
+    Math.min((unit.pendingExternalHeat ?? 0) + crossingHeat, room),
+  );
 }

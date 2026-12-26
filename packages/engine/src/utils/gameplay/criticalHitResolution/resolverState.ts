@@ -1,5 +1,14 @@
 import { CriticalEffectType } from '@/types/gameplay';
+import {
+  getFrontCombatLocation,
+  getTransferCombatLocation,
+} from '@/types/gameplay/CombatLocationHelpers';
+import {
+  isReactiveArmorSlotName,
+  isUnhittableSlotName,
+} from '@/utils/equipment/unhittableSlots';
 
+import type { ICriticalRollTarget } from './criticalRollModifier';
 import type {
   CombatLocation,
   CriticalHitEvent,
@@ -10,8 +19,6 @@ import type {
   ICriticalResolutionResult,
   ICriticalSlotEntry,
 } from './types';
-
-import { normalizeLocation } from './manifest';
 
 type DestructionCause = 'engine_destroyed' | 'pilot_death';
 
@@ -91,13 +98,54 @@ export function getSlotsForLocation(
   manifest: CriticalSlotManifest,
   location: CombatLocation,
 ): readonly ICriticalSlotEntry[] {
-  return manifest[normalizeLocation(location)] ?? [];
+  return manifest[getFrontCombatLocation(location)] ?? [];
 }
 
-export function isSlotCriticalEffectCandidate(
-  slot: ICriticalSlotEntry,
-): boolean {
+/** What the slot holds still works. */
+export function isSlotIntact(slot: ICriticalSlotEntry): boolean {
   return !slot.destroyed && slot.missing !== true && slot.breached !== true;
+}
+
+/** A critical hit can still find this slot (CriticalSlot.java:163). */
+export function isSlotHittable(slot: ICriticalSlotEntry): boolean {
+  return isSlotIntact(slot) && !isUnhittableSlotName(slot.componentName);
+}
+
+/**
+ * Where a critical hit on `location` lands: there, or in the next location
+ * inward as long as every slot was gone before this phase or can never be hit
+ * (Entity.java:6278, TWGameManager.java:23436-23465). Reactive armor stops it
+ * where it struck, while that location has armor, but not further inward. Null when it lands in a location lost in this
+ * very phase, where no slot is left. Chosen once for all hits of a roll.
+ */
+export function criticalHitLocation(
+  manifest: CriticalSlotManifest,
+  location: CombatLocation,
+  unit: Pick<ICriticalEdgeOptions, 'destroyedLocations' | 'lostThisPhase'> & {
+    readonly target: Pick<ICriticalRollTarget, 'armor'>;
+  },
+): CombatLocation | null {
+  const front = getFrontCombatLocation(location);
+  const slots = getSlotsForLocation(manifest, location);
+  const inward = getTransferCombatLocation(location);
+  const lost = unit.destroyedLocations?.includes(front) === true;
+  const passesOn =
+    inward !== null &&
+    slots.every(
+      ({ componentName, destroyed }) =>
+        isUnhittableSlotName(componentName) ||
+        ((destroyed || lost) && !unit.lostThisPhase?.(front)),
+    ) &&
+    !(
+      (unit.target.armor[front] ?? 0) > 0 &&
+      slots.some(({ componentName }) => isReactiveArmorSlotName(componentName))
+    );
+  if (passesOn)
+    return criticalHitLocation(manifest, inward, {
+      ...unit,
+      target: { armor: {} },
+    });
+  return lost ? null : location;
 }
 
 export function createResolutionResult(
@@ -184,7 +232,7 @@ function updateLocationSlots(
   location: CombatLocation,
   update: (slot: ICriticalSlotEntry) => ICriticalSlotEntry,
 ): CriticalSlotManifest {
-  const normalizedLoc = normalizeLocation(location);
+  const normalizedLoc = getFrontCombatLocation(location);
   const slots = manifest[normalizedLoc] ?? [];
   return {
     ...manifest,

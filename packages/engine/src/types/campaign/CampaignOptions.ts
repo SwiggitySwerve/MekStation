@@ -51,11 +51,29 @@ export interface ICampaignOptions
   readonly medicalSystem: MedicalSystem;
   /** Standard medical checks get harder with each injury beyond two. Absent in older saves, which means on. */
   readonly tougherHealing?: boolean;
+  /** Everyone has a Toughness score (`personnel/toughness.ts`). */
+  readonly useToughness?: boolean;
+  /** Doctors buy and use Edge (`medical/doctorAbilities.ts`); absent means off. */
+  readonly useSupportEdge?: boolean;
   readonly maxPatientsPerDoctor: number;
   readonly doctorsUseAdministration: boolean;
+  /** On contract, doctors need MASH theatres for their patients; absent means off. */
+  readonly useMASHTheatres?: boolean;
+  /** Patients one MASH theatre has beds for; absent means 25. */
+  readonly mashTheatreCapacity?: number;
+  /** Monthly price of a rented MASH theatre; absent or 0 means none for rent. */
+  readonly rentedHospitalPrice?: number;
+  /** Monthly price of a rented field kitchen; absent or 0 means none for rent. */
+  readonly rentedKitchenPrice?: number;
+  /** Monthly price of a rented squad of guards; absent or 0 means none for rent. */
+  readonly rentedGuardPrice?: number;
+  /** Weekly price of a maintenance bay for a unit; absent or 0 means none for rent. */
+  readonly rentedRepairBayPrice?: number;
   readonly xpPerMission: number;
   readonly xpPerKill: number;
   readonly xpCostMultiplier: number;
+  /** Each trade has skills of its own (`personnel/tradeSkills.ts`); absent means off. */
+  readonly useTradeSkills?: boolean;
   readonly trackTimeInService: boolean;
   readonly useEdge: boolean;
 
@@ -94,6 +112,10 @@ export interface ICampaignOptions
    * maintenance checks and calendar events. Set when a solo campaign is
    * created; absent in older ones, which roll nothing. */
   readonly soloDayChecks?: boolean;
+  /** With `soloDayChecks`, those days also bring a hired doctor's work and
+   * captured people home. Set when a solo campaign is created; absent in older
+   * ones, whose days stay as they were. */
+  readonly soloDayCare?: boolean;
   readonly useLoanSystem: boolean;
   readonly useTaxes: boolean;
   readonly taxRate: number;
@@ -102,8 +124,26 @@ export interface ICampaignOptions
   readonly payForSecondaryRole: boolean;
   readonly maxLoanPercent: number;
   readonly defaultLoanRate: number;
+  /** Lenders look at the company (`finances/loanLimits.ts`). Absent in older saves, which means off. */
+  readonly loanLimits?: boolean;
   readonly taxFrequency: 'monthly' | 'quarterly' | 'annually';
-  readonly useFoodAndHousing: boolean;
+  readonly payForFood?: boolean;
+  readonly payForHousing?: boolean;
+  /**
+   * One switch for both bills: only in campaigns from before it was split.
+   * Read it through `options/foodAndHousing.ts`.
+   */
+  readonly useFoodAndHousing?: boolean;
+  /** How long a financial year is; an older save has 'calendar'. */
+  readonly financialYear?:
+    | 'semiannual'
+    | 'annual'
+    | 'biennial'
+    | 'quinquennial'
+    | 'decennial'
+    | 'forever'
+    | 'calendar';
+  readonly exportFinancialYear?: boolean;
   /**
    * One Clan and one mixed technology number for units and parts alike, and
    * one used price: only in campaigns from before those were split. Read them
@@ -134,6 +174,7 @@ export interface ICampaignOptions
   readonly unrepairablePartsValueMultiplier?: number;
   readonly cancelledOrderRefundMultiplier?: number;
   readonly allowInnerSpherePurchases?: boolean;
+  readonly publishedRefitsOnly?: boolean;
   readonly clanAcquisitionPenalty?: number;
   readonly innerSphereAcquisitionPenalty?: number;
   readonly maxAcquisitions?: number;
@@ -162,6 +203,18 @@ export interface ICampaignOptions
   readonly contractBattleLossMultiplier?: number;
   readonly contractTransportMultiplier?: number;
   readonly contractSalvageMultiplier?: number;
+  readonly useNonNegotiableTerms?: boolean;
+  /** The company's reputation pays for raises when bargaining. */
+  readonly reputationInBargaining?: boolean;
+  readonly repaySalvageOverage?: boolean;
+  readonly useClanSalvageClause?: boolean;
+  /** A running contract makes parts harder or easier to find. */
+  readonly restrictPartsByMission?: boolean;
+  readonly personnelMarketApplicantMultiplier?: number;
+  /** Absent means on, as every offer's length has always been rolled. */
+  readonly variableContractLength?: boolean;
+  /** Light years around the company that contract sides are drawn from. */
+  readonly contractSearchRadius?: number;
   /** Who looks for parts; 'nobody' rolls at fixed odds, as older saves do. */
   readonly partSearchSkill?:
     | 'anyTech'
@@ -172,13 +225,23 @@ export interface ICampaignOptions
   readonly partSearchWaitDays?: number;
   readonly compatibleAmmunition?: boolean;
   readonly noExtinctParts?: boolean;
+  /** Who first built a part counts for the years it can be had. */
+  readonly factionIntroductionYears?: boolean;
+  readonly variableTechLevel?: boolean;
   readonly partSearchJumps?: number;
   readonly noClanTradeWithOthers?: boolean;
   readonly reportEveryPlanetSearched?: boolean;
   readonly holdDeliveriesInTransit?: boolean;
   readonly techniciansMaintainInfantry?: boolean;
+  /** Cheaper refits, and maintenance, on planets with a hiring hall. */
+  readonly usePlanetaryCostReductions?: boolean;
+  readonly planetaryCostReductionsOnContract?: boolean;
+  readonly planetaryCostReductionsForMaintenance?: boolean;
+  /** The extra time of a maintenance check, 1 for none to 4. */
+  readonly defaultMaintenanceTime?: number;
   readonly maintenanceCheckModifier?: number;
   readonly maintenanceByQuality?: boolean;
+  readonly useEraMods?: boolean;
   readonly gentleMaintenanceDamage?: boolean;
   readonly logMaintenance?: boolean;
   readonly qualityNamesReversed?: boolean;
@@ -206,6 +269,7 @@ export interface ICampaignOptions
   readonly contractPayBySaleValue?: boolean;
   readonly contractPayDiminishing?: boolean;
   readonly contractPayWithoutInfantry?: boolean;
+  readonly contractPayByUnitType?: boolean;
   readonly battleLossPaysSaleValue?: boolean;
   readonly standingChangesHousing?: boolean;
   readonly standingChangesUnitMarket?: boolean;
@@ -218,6 +282,10 @@ export interface ICampaignOptions
   readonly playWithoutQuirks?: boolean;
   /** Set to let weapons call their shots High, Low, Left or Right. */
   readonly calledShots?: boolean;
+  /** Shots can set woods and buildings on fire. */
+  readonly startingFires?: boolean;
+  /** Aircraft burn fuel in battle; each battle starts with full tanks. */
+  readonly fuelConsumption?: boolean;
   /** Set to cap what an ammunition explosion does inside a 'Mech. */
   readonly cappedAmmoExplosions?: boolean;
   /** The other Core house rules (see `coreRules.ts`), each off unless set. */
@@ -225,6 +293,21 @@ export interface ICampaignOptions
   readonly coreImmobileCharge?: boolean;
   readonly coreSeatbelt?: boolean;
   readonly coreWater?: boolean;
+  readonly coreArtillery?: boolean;
+  readonly coreStandingUp?: boolean;
+  readonly coreLegRolls?: boolean;
+  readonly coreLeglessImmobile?: boolean;
+  readonly coreStrikeProne?: boolean;
+  readonly coreLargeInMelee?: boolean;
+  readonly coreShieldBlows?: boolean;
+  readonly coreJamClearing?: boolean;
+  readonly coreAutocannonHits?: boolean;
+  readonly coreFlamers?: boolean;
+  readonly coreAntiMissile?: boolean;
+  readonly coreC3UnderEcm?: boolean;
+  readonly coreProbeSmoke?: boolean;
+  readonly coreProbeEcm?: boolean;
+  readonly coreConsciousness?: boolean;
   readonly walkBackwardsLevels?: boolean;
   /** Set to let 'Mechs sprint (TacOps, see `movement/sprint.ts`). */
   readonly tacopsSprint?: boolean;
@@ -236,8 +319,29 @@ export interface ICampaignOptions
   readonly proneFireWithOneArm?: boolean;
   /** Set to count enemy ECM at the two ends of a line only. */
   readonly ecmLineEndsOnly?: boolean;
+  /** Set to give -1 to hit through woods with an active probe in range. */
+  readonly probesSeeThroughWoods?: boolean;
+  /** Set to let ECM suites, communications and consoles make ghost targets. */
+  readonly ghostTargets?: boolean;
   readonly useAtBScenarios?: boolean;
+  /**
+   * Units from outside the battle's company arrive on a later turn
+   * (`missionArrivals.ts`). Absent in older saves, where all start on the map.
+   */
+  readonly reinforcementsArriveLater?: boolean;
   readonly difficultyMultiplier?: number;
+  /**
+   * How often an enemy lance is all 'Mechs, mixed or all vehicles, as weights
+   * (`enemyLances.ts`). Absent in older saves, whose enemies bring 'Mechs only.
+   */
+  readonly enemyMechLances?: number;
+  readonly enemyMixedLances?: number;
+  readonly enemyVehicleLances?: number;
+  /**
+   * In how many contract battles of a hundred enemy fighters help
+   * (`enemyAirSupport.ts`). Absent in older saves: none.
+   */
+  readonly enemyAirSupport?: number;
 
   readonly maxUnitsPerLance: number;
   readonly maxLancesPerCompany: number;
@@ -278,9 +382,21 @@ export interface ICampaignOptions
   readonly useFatigue?: boolean;
   /** Fatigue one battle adds; absent means 1. */
   readonly fatigueRate?: number;
+  /** Effective fatigue that sends someone on leave; absent or 0 means never. */
+  readonly fatigueLeaveThreshold?: number;
+  /** Effective fatigue at which half a force stands it down; absent or 0 means never. */
+  readonly fatigueUndeploymentThreshold?: number;
+  /** People one field kitchen feeds; absent means 150. */
+  readonly fieldKitchenCapacity?: number;
+  /** Support staff need no field kitchen; absent means true. */
+  readonly fieldKitchenIgnoreNonCombatants?: boolean;
 
   readonly trackFactionStanding: boolean;
   readonly regardChangeMultiplier: number;
+  /** Outlaw status and war close systems to the company; absent means on. */
+  readonly standingClosesSystems?: boolean;
+  /** A liked employer's command circuit shortens recharges; absent means on. */
+  readonly standingCommandCircuit?: boolean;
 
   readonly autoAwardConfig?: IAutoAwardConfig;
 
@@ -306,4 +422,8 @@ export interface ICampaignOptions
   readonly awardVeterancyAbilities?: boolean;
   /** People leave sooner when there are too few administrators. */
   readonly useHRStrain?: boolean;
+  /** Reasons to leave that come from factions count; absent means they do. */
+  readonly useFactionModifiers?: boolean;
+  /** A recent promotion makes leaving less likely; absent means it does. */
+  readonly useRecentPromotionModifier?: boolean;
 }

@@ -4,35 +4,58 @@
  * Renders a stored IPostBattleReport fetched via GET /api/matches/[id].
  */
 
+import dynamic from 'next/dynamic';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { DataColumn } from '@/components/ui/DataTable';
+import type { IGameCreatedPayload } from '@/types/gameplay';
 
+import { BattleSidesProvider } from '@/components/gameplay/battleSidesContext';
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
-import { BattleLosses } from '@/components/gameplay/post-battle/BattleLosses';
-import { battleResultBanner } from '@/components/gameplay/post-battle/battleResultBanner';
+import {
+  battleEndKind,
+  battleResultBanner,
+  freeForAllWinner,
+} from '@/components/gameplay/post-battle/battleResultBanner';
 import {
   PostBattleResultLinks,
   useIsActiveQuickGameMatch,
 } from '@/components/gameplay/post-battle/PostBattleResultLinks';
-import {
-  UNIT_RESULT_COLUMNS,
-  UNIT_RESULT_TABLE_CLASS,
-} from '@/components/gameplay/post-battle/unitResultColumns';
+import { UNIT_RESULT_COLUMNS } from '@/components/gameplay/post-battle/unitResultColumns';
 import { useNamedReport } from '@/components/gameplay/post-battle/useNamedReport';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { DataTable } from '@/components/ui/DataTable';
 import { LoadingState } from '@/components/ui/LoadingState';
+import { KindSign } from '@/components/ui/LogKind';
 import { PageError } from '@/components/ui/PageLayout';
+import { encounterHome } from '@/lib/encounters/encounterRouteIdentity';
+import { GameEventType } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
 import { assertReadableBattleHistory } from '@/utils/gameplay/battleOpening';
 import {
   battleEndLabel,
   type IPostBattleReport,
 } from '@/utils/gameplay/postBattleReport';
+
+// The losses replay the battle and bring the rules with them, so the result shows first.
+const BattleLosses = dynamic(
+  () =>
+    import('@/components/gameplay/post-battle/BattleLosses').then(
+      (module) => module.BattleLosses,
+    ),
+  { loading: () => <LoadingState message="Counting the losses..." /> },
+);
+
+const ReportEventLog = dynamic(
+  () =>
+    import('@/components/gameplay/post-battle/ReportEventLog').then(
+      (module) => module.ReportEventLog,
+    ),
+  { loading: () => <LoadingState message="Loading event log..." /> },
+);
 
 interface FetchState {
   readonly status: 'loading' | 'ok' | 'error';
@@ -50,8 +73,7 @@ function MatchReportError({
       <PageError
         title="Could not load match report"
         message={message ?? 'unknown error'}
-        backLink="/gameplay/encounters"
-        backLabel="Back to Encounter Hub"
+        {...encounterHome(null)}
       />
     </div>
   );
@@ -63,6 +85,8 @@ function MatchReportHeader({
   readonly report: IPostBattleReport;
 }): React.ReactElement {
   const outcome = battleResultBanner(report.winner);
+  const winnerName = freeForAllWinner(report);
+  const reasonText = battleEndLabel(report, outcome.result);
 
   return (
     <div className="mb-8 text-center">
@@ -77,13 +101,27 @@ function MatchReportHeader({
         className="text-text-theme-secondary mt-3 text-lg"
         data-testid="match-report-reason"
       >
-        {battleEndLabel(report, outcome.result)}
+        <KindSign
+          kind={battleEndKind(reasonText, report.reason, outcome.result)}
+          word=""
+        />
+        <span className="ml-1.5">{reasonText}</span>
+        {winnerName && (
+          <>
+            {' '}
+            &middot; {winnerName} <KindSign kind="victory" word="Wins" />
+          </>
+        )}
       </p>
       <p
         className="text-text-theme-secondary mt-1 text-sm"
         data-testid="match-report-turn-count"
       >
-        {report.turnCount} {report.turnCount === 1 ? 'turn' : 'turns'} played
+        {report.turnCount}{' '}
+        <KindSign
+          kind="turns"
+          word={report.turnCount === 1 ? 'turn played' : 'turns played'}
+        />
       </p>
     </div>
   );
@@ -91,14 +129,11 @@ function MatchReportHeader({
 
 function MvpSection({
   report,
-  isQuickGame,
 }: {
   readonly report: IPostBattleReport;
-  readonly isQuickGame: boolean;
 }): React.ReactElement | null {
   if (!report.mvpUnitId) return null;
 
-  // A Quick Game has no pilot roster: name the MVP by its unit.
   return (
     <div className="mb-8">
       <MvpDisplay report={report} />
@@ -108,10 +143,8 @@ function MvpSection({
 
 function UnitSummaryTable({
   report,
-  mvpIds,
 }: {
   readonly report: IPostBattleReport;
-  readonly mvpIds: ReadonlySet<string>;
 }): React.ReactElement {
   const columns: DataColumn<IPostBattleReport['units'][number]>[] = [
     ...UNIT_RESULT_COLUMNS,
@@ -135,13 +168,13 @@ function UnitSummaryTable({
       data-testid="match-report-units"
     >
       <DataTable
-        label="Unit results"
-        className={UNIT_RESULT_TABLE_CLASS}
+        label="Unit Results"
+        blocks
         columns={columns}
         rows={report.units}
         rowKey={(unit) => unit.unitId}
         rowProps={(unit) => {
-          const isMvp = mvpIds.has(unit.unitId);
+          const isMvp = unit.unitId === report.mvpUnitId;
           return {
             'data-testid': `match-report-row-${unit.unitId}`,
             'data-mvp': isMvp || undefined,
@@ -182,41 +215,45 @@ function EventLogSection({
         />
       </button>
       {eventLogOpen ? (
+        // Positioned, or the rows' hidden words would stretch the page.
         <div
-          className="border-border-theme bg-surface-deep mt-2 max-h-[400px] overflow-y-auto rounded-lg border p-4 font-mono text-xs"
+          className="border-border-theme bg-surface-deep relative mt-2 max-h-[400px] overflow-y-auto rounded-lg border p-2"
           data-testid="match-report-log"
         >
-          <ul className="text-text-theme-secondary space-y-1">
-            {report.log.map((event) => (
-              <li key={event.id} data-testid={`match-report-log-${event.id}`}>
-                <span className="text-text-theme-muted">
-                  T{event.turn}/{event.phase}
-                </span>{' '}
-                <span className="text-amber-300">{event.type}</span>
-              </li>
-            ))}
-          </ul>
+          <ReportEventLog report={report} />
         </div>
       ) : null}
     </div>
   );
 }
 
+/** The campaign the battle was fought for, from its first event. */
+function reportCampaignId(report: IPostBattleReport): string | null {
+  for (const event of report.log) {
+    if (event.type === GameEventType.GameCreated)
+      return (event.payload as IGameCreatedPayload).config.campaignId ?? null;
+  }
+  return null;
+}
+
 function MatchReportFooter({
+  campaignId,
   matchId,
   showQuickGameResults,
 }: {
+  readonly campaignId: string | null;
   readonly matchId: string;
   readonly showQuickGameResults: boolean;
 }): React.ReactElement {
+  const home = encounterHome(campaignId);
   return (
     <div className="mt-10 flex flex-col items-center justify-center gap-3">
       <Link
-        href="/gameplay/encounters"
+        href={home.backLink}
         className="bg-accent text-on-accent hover:bg-accent-hover inline-flex min-h-[44px] items-center rounded-lg px-6 py-3 text-base font-medium"
         data-testid="match-report-back"
       >
-        Back to Encounter Hub
+        {home.backLabel}
       </Link>
       <PostBattleResultLinks
         matchId={matchId}
@@ -269,11 +306,6 @@ export default function MatchReportPage(): React.ReactElement {
     };
   }, [matchId]);
 
-  const mvpIds = useMemo(() => {
-    if (!state.report?.mvpUnitId) return new Set<string>();
-    return new Set([state.report.mvpUnitId]);
-  }, [state.report?.mvpUnitId]);
-
   const report = useNamedReport(state.report);
 
   if (state.status === 'loading') {
@@ -291,30 +323,33 @@ export default function MatchReportPage(): React.ReactElement {
   }
 
   return (
-    <>
-      <Head>
-        <title>Match Report - MekStation</title>
-      </Head>
-      <div
-        className="bg-surface-deep min-h-screen px-4 py-10 sm:px-6"
-        data-testid="match-report"
-      >
-        <div className="mx-auto max-w-5xl">
-          <MatchReportHeader report={report} />
-          <MvpSection report={report} isQuickGame={isActiveQuickGameMatch} />
-          <UnitSummaryTable report={report} mvpIds={mvpIds} />
-          <BattleLosses report={report} className="mt-6" />
-          <EventLogSection
-            report={report}
-            eventLogOpen={eventLogOpen}
-            onToggle={() => setEventLogOpen((open) => !open)}
-          />
-          <MatchReportFooter
-            matchId={matchId}
-            showQuickGameResults={isActiveQuickGameMatch}
-          />
+    <BattleSidesProvider units={report.units}>
+      <>
+        <Head>
+          <title>Match Report - MekStation</title>
+        </Head>
+        <div
+          className="bg-surface-deep min-h-screen px-2 py-10 sm:px-6"
+          data-testid="match-report"
+        >
+          <div className="mx-auto max-w-5xl">
+            <MatchReportHeader report={report} />
+            <MvpSection report={report} />
+            <UnitSummaryTable report={report} />
+            <BattleLosses report={report} className="mt-6" />
+            <EventLogSection
+              report={report}
+              eventLogOpen={eventLogOpen}
+              onToggle={() => setEventLogOpen((open) => !open)}
+            />
+            <MatchReportFooter
+              campaignId={reportCampaignId(report)}
+              matchId={matchId}
+              showQuickGameResults={isActiveQuickGameMatch}
+            />
+          </div>
         </div>
-      </div>
-    </>
+      </>
+    </BattleSidesProvider>
   );
 }

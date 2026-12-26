@@ -1,4 +1,4 @@
-import { mountKey } from '@/components/gameplay/turnSequence/shotSummary';
+import { mountKey } from '@/lib/battle-session/battleWeaponNames';
 import {
   GameEventType,
   GamePhase,
@@ -6,6 +6,7 @@ import {
   type IGameEvent,
 } from '@/types/gameplay';
 import { SHAKE_OFF_SWARM_REASON } from '@/utils/gameplay/battlearmor/swarmShakeOff';
+import { FIRE_CHECK_REASON } from '@/utils/gameplay/unitsInFire';
 
 import { replayLog } from '../replayLogRows';
 
@@ -74,6 +75,136 @@ it('puts a cluster volley and all its damage on one row', () => {
   expect(rows(events)).toEqual(['LRM 10: 5 LA, 4 RT', 'Damaged: 5 LA']);
 });
 
+it('says that hard flying took structure, and names no place', () => {
+  const strained = {
+    unitId: 'o1',
+    location: 'StructuralIntegrity',
+    damage: 1,
+    armorRemaining: 0,
+    structureRemaining: 4,
+    locationDestroyed: false,
+  };
+  expect(rows([opening, event(1, T.DamageApplied, strained)])).toEqual([
+    'Structure damaged: 4 structural integrity left',
+  ]);
+});
+
+it('shows a critical hit taken back beside the hit, with the icon of a repair', () => {
+  const hit = {
+    unitId: 'o1',
+    location: 'left_arm',
+    slotIndex: 5,
+    componentType: 'weapon',
+    componentName: 'Medium Laser',
+    effect: 'Weapon destroyed',
+    destroyed: true,
+  };
+  const events = [
+    opening,
+    event(1, T.CriticalHitResolved, hit),
+    event(2, T.GmCorrectionApplied, {
+      family: 'equipment',
+      unitId: 'o1',
+      hitSequence: 1,
+      location: 'left_arm',
+      componentName: 'Medium Laser',
+      componentDamage: { weaponsDestroyed: [] },
+      gear: {},
+      slots: [],
+    }),
+  ];
+  expect(rows(events)).toEqual([
+    'Medium Laser destroyed: LA',
+    'Medium Laser: hit taken back (GM): LA',
+  ]);
+  expect(replayLog(events).at(-1)!.rows.at(-1)).toMatchObject({
+    sign: 'repair',
+    actor: { id: 'o1' },
+  });
+});
+
+it('shows a corrected attack as a shot marked GM, beside the shot as rolled', () => {
+  const events = [
+    opening,
+    event(1, T.AttackDeclared, declared),
+    event(2, T.AttackResolved, { ...shot, damage: 9, location: 'left_arm' }),
+  ];
+  const ruled = {
+    family: 'attack',
+    unitId: 'o1',
+    attackerId: 'p1',
+    attackSequence: 2,
+    weaponId: 'm',
+    changes: [{ location: 'left_arm', armor: 9, structure: 5 }],
+  };
+  events.push(event(3, T.GmCorrectionApplied, { ...ruled, hit: false }));
+  events.push(
+    event(4, T.GmCorrectionApplied, {
+      ...ruled,
+      hit: true,
+      location: 'right_leg',
+      damage: 4,
+    }),
+  );
+  expect(rows(events)).toEqual([
+    'LRM 10: 9 LA',
+    'LRM 10 (GM): Miss',
+    'LRM 10 (GM): 4 RL',
+  ]);
+  const corrected = replayLog(events).at(-1)!.rows.at(-2)!;
+  expect(corrected).toMatchObject({
+    icon: 'miss',
+    actor: { id: 'p1' },
+    target: { id: 'o1' },
+  });
+  // A viewer who was not told what it did reads only that it was corrected.
+  const cut = event(3, T.GmCorrectionApplied, {
+    family: 'attack',
+    unitId: 'o1',
+  });
+  expect(rows([...events.slice(0, 3), cut]).at(-1)).toBe(
+    'Attack corrected (GM)',
+  );
+});
+
+it.each([
+  [{ hit: false }, { location: 'left_arm', damage: 5 }, 'Miss → 5 LA'],
+  [{ hit: true, location: 'nose', damage: 8 }, undefined, '8 Nose → Miss'],
+  [
+    {
+      hit: true,
+      location: 'trooper_1',
+      damage: 13,
+      groups: [
+        { location: 'trooper_1', damage: 11 },
+        { location: 'trooper_3', damage: 2 },
+      ],
+    },
+    { location: 'trooper_2', damage: 11 },
+    '11 Trooper 1, 2 Trooper 3 → 11 Trooper 2',
+  ],
+  [
+    { hit: true, location: 'platoon', damage: 7 },
+    { location: 'platoon', damage: 1 },
+    '7 troopers → 1 trooper',
+  ],
+  [{ hit: true }, undefined, 'Hit → Miss'],
+])('shows what the attack did before and after: %j to %j', (was, now, told) => {
+  const corrected = event(1, T.GmCorrectionApplied, {
+    family: 'attack',
+    unitId: 'o1',
+    attackerId: 'p1',
+    attackSequence: 0,
+    hit: now !== undefined,
+    ...now,
+    was,
+    changes: [],
+  });
+  expect(rows([opening, corrected])).toEqual([
+    `Unidentified shot (GM): ${told}`,
+  ]);
+});
+
 it('shows a declared volley until its results arrive', () => {
   const events = [opening, event(1, T.AttackDeclared, declared)];
   expect(rows(events)).toEqual([
@@ -126,11 +257,17 @@ it('says how a move went, what a slide covered and which roll shook a squad off'
       reason: SHAKE_OFF_SWARM_REASON,
       passed: false,
     }),
+    event(4, T.PSRResolved, {
+      unitId: 'p1',
+      reason: FIRE_CHECK_REASON,
+      passed: false,
+    }),
   ];
   expect(rows(events)).toEqual([
     'Walked partly backwards: 3 MP',
     'Skidded: 5 hexes',
     'Shake off swarm: Failed',
+    'Fire check: Failed',
   ]);
 });
 

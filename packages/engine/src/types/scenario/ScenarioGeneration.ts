@@ -10,13 +10,18 @@ import type { IMapPreset, IBattleModifier } from './ScenarioEnvironment';
 import type { IOpForGeneratorResult } from './ScenarioOpFor';
 import type { IScenarioTemplate } from './ScenarioTemplates';
 
-// =============================================================================
 // Complete Scenario Configuration
-// =============================================================================
 
 /**
  * Complete generated scenario configuration.
  */
+/** Units a modifier brings to a side during the battle. */
+export interface IScenarioReinforcements {
+  readonly side: 'player' | 'opponent';
+  readonly turn: number;
+  readonly force: IOpForGeneratorResult;
+}
+
 export interface IGeneratedScenario {
   /** Unique identifier */
   readonly id: string;
@@ -28,6 +33,8 @@ export interface IGeneratedScenario {
   readonly opFor: IOpForGeneratorResult;
   /** Applied modifiers */
   readonly modifiers: readonly IBattleModifier[];
+  /** Units that arrive later, drawn with the scenario; absent when none do. */
+  readonly reinforcements?: readonly IScenarioReinforcements[];
   /** Effective turn limit (may be modified) */
   readonly turnLimit: number;
   /** Generation timestamp */
@@ -56,8 +63,6 @@ export interface IScenarioGeneratorConfig {
   readonly faction: string;
   /** Era */
   readonly era: string;
-  /** Machines introduced after this year are not drawn. */
-  readonly year?: number;
   /** Biome preference (optional) */
   readonly biome?: BiomeType;
   /** Difficulty level (0.5-2.0) */

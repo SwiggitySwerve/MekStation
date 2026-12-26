@@ -1,10 +1,14 @@
+import { isClanFaction } from '@/lib/starmap/factionNames';
 import { loadStarMap, starMap } from '@/lib/starmap/starMap';
 import { createCampaign } from '@/types/campaign/Campaign';
+import { CampaignType } from '@/types/campaign/CampaignType';
 import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
 
 import { generateAtBContracts } from '../../contractMarket';
 import { createSeededRandom } from '../../events/eventProbability';
 import { contractSystem, type IContractSides } from '../contractLocation';
+import { EMPLOYER_FACTIONS } from '../contractMarketConstants';
+import { contractTarget } from '../contractSides';
 
 const date = new Date('3025-01-01T00:00:00Z');
 const campaign = { currentDate: date };
@@ -202,25 +206,6 @@ describe('contractSystem', () => {
       ).toEqual([]);
     }
   });
-
-  it('refreshes a market the same way twice', () => {
-    const subject = {
-      ...createCampaign('Location', 'davion'),
-      currentDate: date,
-    };
-    const draws = (): { offers: string[]; count: number } => {
-      const random = createSeededRandom(7);
-      let count = 0;
-      const offers = generateAtBContracts(subject, 5, 0, 0, () => {
-        count += 1;
-        return random();
-      }).map(({ employerId, targetId, systemId, endDate }) =>
-        [employerId, targetId, systemId, endDate].join('|'),
-      );
-      return { offers, count };
-    };
-    expect(draws()).toEqual(draws());
-  });
 });
 
 describe('the sides of a market offer', () => {
@@ -228,17 +213,20 @@ describe('the sides of a market offer', () => {
     await loadStarMap();
   });
 
-  const CLANS = ['Wolf', 'Jade Falcon', 'Ghost Bear'];
+  const HOUSES = ['Davion', 'Kurita', 'Liao', 'Marik', 'Steiner'];
   const MERCENARIES = ['Kell Hounds', "Wolf's Dragoons"];
 
-  function offers(year: number, home?: string) {
-    const subject = {
-      ...createCampaign('Sides', 'davion'),
+  function company(year: number, home?: string, type?: CampaignType) {
+    return {
+      ...createCampaign('Sides', 'davion', undefined, type),
       currentDate: new Date(`${year}-01-01T00:00:00Z`),
       currentSystemId: home,
     };
+  }
+
+  function offers(year: number, home?: string, type?: CampaignType) {
     const made = generateAtBContracts(
-      subject,
+      company(year, home, type),
       300,
       0,
       0,
@@ -251,36 +239,98 @@ describe('the sides of a market offer', () => {
     };
   }
 
-  it('offers Terra in 3025 only the Great Houses and mercenary employers', () => {
+  /** Every enemy `employer` can be sent against on this kind of work. */
+  function enemies(
+    employer: string,
+    year: number,
+    type?: AtBContractType,
+  ): string[] {
+    const subject = company(year);
+    return [
+      ...new Set(
+        Array.from({ length: 200 }, (_, step) =>
+          contractTarget(subject, { employer, type }, step / 200),
+        ),
+      ),
+    ].sort();
+  }
+
+  it('offers Terra in 3025 the realms around it and no Clan', () => {
     const { employers, targets } = offers(3025);
-    const houses = ['Davion', 'Kurita', 'Liao', 'Marik', 'Steiner'];
-    expect([...targets].sort()).toEqual(houses);
-    expect([...employers].sort()).toEqual([...houses, ...MERCENARIES].sort());
+    for (const name of [...HOUSES, ...MERCENARIES, 'Taurian Concordat']) {
+      expect(employers).toContain(name);
+    }
+    for (const name of [...employers, ...targets]) {
+      expect(isClanFaction(name)).toBe(false);
+    }
+    expect(employers).not.toContain('Independent');
+    expect(employers).not.toContain('Pirates');
   });
 
-  it('offers Clan work to a company in the Clan homeworlds', () => {
-    const { employers, targets } = offers(3055, 'strana-mechty');
-    expect([...employers].sort()).toEqual([...CLANS].sort());
-    expect([...targets].sort()).toEqual([...CLANS].sort());
-    // No Clan is met before the invasion, wherever the company is.
-    const { employers: before } = offers(3025, 'strana-mechty');
-    expect(CLANS.some((clan) => before.has(clan))).toBe(false);
+  it('sends Davion against its enemies and never against its ally', () => {
+    const found = enemies('Davion', 3028);
+    expect(found).toEqual(expect.arrayContaining(['Liao', 'Kurita']));
+    expect(found).not.toContain('Steiner');
+    expect(found).not.toContain('Davion');
+    expect(enemies('Davion', 3028, AtBContractType.PLANETARY_ASSAULT)).toEqual([
+      'Kurita',
+      'Liao',
+    ]);
+  });
+
+  it('sets the two halves of the Commonwealth on each other in 3063', () => {
+    expect(enemies('Davion', 3063)).toContain('Steiner');
+    expect(enemies('Steiner', 3063)).toContain('Davion');
+  });
+
+  it('names pirates, the Bandit Caste and rebels where the work does', () => {
+    const hunt = AtBContractType.PIRATE_HUNTING;
+    expect(enemies('Davion', 3052, hunt)).toEqual(['Pirates']);
+    expect(enemies('Wolf', 3052, hunt)).toEqual(['Bandit Caste']);
+    expect(enemies('Davion', 3052, AtBContractType.RIOT_DUTY)).toEqual([
+      'Rebels',
+    ]);
+    expect(enemies('Davion', 3052, AtBContractType.CADRE_DUTY)).toEqual([
+      'Pirates',
+      'Rebels',
+    ]);
+  });
+
+  it('offers a mercenary company nothing from a faction that hires none', () => {
+    const { employers } = offers(3055, 'strana-mechty');
+    expect([...employers].filter(isClanFaction)).toEqual([]);
+  });
+
+  it('offers Clan work to a Clan in the homeworlds', () => {
+    const { employers } = offers(3055, 'strana-mechty', CampaignType.CLAN);
+    expect(employers.size).toBeGreaterThan(1);
+    for (const name of employers) expect(isClanFaction(name)).toBe(true);
+    expect(employers).toContain('Clan Star Adder');
   });
 
   it('offers invading Clans at Terra in 3055', () => {
     const { targets } = offers(3055);
-    expect(CLANS.some((clan) => targets.has(clan))).toBe(true);
+    expect([...targets].some(isClanFaction)).toBe(true);
   });
 
-  it('offers the nearest side when none is within reach', () => {
+  it('still makes offers where nobody is within reach', () => {
     const { all, employers, targets } = offers(3025, 'deaths-gaze-cluster');
     expect(all).toHaveLength(300);
     expect([...employers, ...targets].every(Boolean)).toBe(true);
-    expect(
-      [...employers].filter((name) => !MERCENARIES.includes(name)),
-    ).toHaveLength(1);
     for (const { employerId, targetId } of all) {
       expect(targetId).not.toBe(employerId);
+    }
+  });
+
+  it('keeps the older names for a campaign without a date of its own', () => {
+    const { employers, targets } = offers(2026);
+    for (const name of [...employers, ...targets]) {
+      expect([
+        ...EMPLOYER_FACTIONS,
+        'Pirates',
+        'Rebels',
+        'Bandit Caste',
+      ]).toContain(name);
     }
   });
 

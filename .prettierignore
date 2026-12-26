@@ -38,3 +38,9 @@ src/components/gameplay/miniatureHierarchy/data/preparedHardpoints.json
 
 # scripts/star-map writes one system on each line and --check compares the bytes.
 packages/play/src/lib/starmap/seed/star-map.json
+# scripts/faction-forces does the same.
+packages/engine/src/constants/scenario/rats/seed/faction-forces.json
+packages/engine/src/constants/scenario/rats/seed/faction-forces-rated.json
+packages/engine/src/constants/scenario/rats/seed/faction-forces-vehicles.json
+packages/engine/src/constants/scenario/rats/seed/faction-forces-aircraft.json
+packages/engine/src/constants/scenario/rats/seed/enemy-factions.json
