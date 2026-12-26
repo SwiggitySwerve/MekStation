@@ -12,7 +12,7 @@ import { add, cross, dot, mul, sub, unit, type Vec3 } from '../bodies/mesh';
 import { partFinishes } from '../bodies/sculpted';
 import { prepareSculpture } from '../convert';
 import { describeBody, describeSoundBody } from './bodyFiles.test-support';
-import { partHits, sharedPlanes } from './bodySurface.test-support';
+import { partHits } from './bodySurface.test-support';
 
 const names = enforcer.parts.map(([name]) => name);
 const painted = (material: M) =>
@@ -115,7 +115,7 @@ describe('Enforcer parts', () => {
   });
 });
 
-describeSoundBody('enforcer', list);
+describeSoundBody('enforcer', list, { ignoreGround: false });
 
 describeBody('enforcer', ({ body, parts, raw }) => {
   const matching = (pattern: RegExp) =>
@@ -189,10 +189,6 @@ describeBody('enforcer', ({ body, parts, raw }) => {
         )
         .map((p) => p.name),
     ).toEqual(['hd-lamp-box']);
-  });
-
-  it('has no face in the same plane as a face of another paint', () => {
-    expect(sharedPlanes({ body, parts }, { ignoreGround: false })).toEqual([]);
   });
 
   // The converter averages the normals of all faces at a corner that are less
