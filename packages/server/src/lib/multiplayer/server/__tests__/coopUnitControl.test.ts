@@ -16,6 +16,7 @@ import {
 import { logger } from '@/utils/logger';
 
 import { getCampaignHostRegistry } from '../CampaignHostRegistry';
+import { orderStatus } from '../orderStatus';
 import {
   CAMPAIGN_SESSION,
   CREW_MATCH,
@@ -613,6 +614,43 @@ describe('orders that may not pass', () => {
     expect(accepted(await battle.pass('host', 'unit-guest'))).toBe(true);
     expect(await changes()).toEqual(GUEST_TO_HOST);
   });
+});
+
+it('keeps a stand-in’s order separate when the owner returns to command', async () => {
+  await open({ authority: true });
+  await battle.untilActive('unit-guest');
+  await battle.lose('guest');
+  const intentId = 'stand-in-pass';
+  expect(
+    accepted(
+      await battle.order(
+        'host',
+        { kind: 'Pass', unitId: 'unit-guest' },
+        { intentId },
+      ),
+    ),
+  ).toBe(true);
+  await battle.join('guest');
+  await battle.nextPhase('host');
+  expect(await changes()).toEqual([...GUEST_TO_HOST, ...GUEST_BACK]);
+  const session = battle.host.getSessionForTests();
+  const before = await battle.store.getEvents(CREW_MATCH);
+  for (const [actor, result] of [
+    ['guest', 'missed'],
+    ['host', 'accepted'],
+  ]) {
+    expect(
+      await orderStatus(
+        battle.store,
+        session,
+        CREW_MATCH,
+        actor,
+        intentId,
+        true,
+      ),
+    ).toEqual({ result });
+  }
+  expect(await battle.store.getEvents(CREW_MATCH)).toEqual(before);
 });
 
 describe('declarations in progress', () => {

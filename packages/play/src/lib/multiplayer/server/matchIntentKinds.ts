@@ -85,3 +85,12 @@ export function lobbyIntentAllowedInStatus(
   const statuses: readonly MatchStatus[] = MATCH_INTENT_KINDS[kind].statuses;
   return statuses.includes(status);
 }
+
+/** A reconnect may repeat setup, never a decision about a running battle. */
+export function isLobbySetup(kind: IIntentPayload['kind']): boolean {
+  return (
+    isLobbyIntentKind(kind) &&
+    lobbyIntentAllowedInStatus(kind, 'lobby') &&
+    !lobbyIntentAllowedInStatus(kind, 'active')
+  );
+}

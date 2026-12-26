@@ -137,6 +137,19 @@ function openSeatDetails(label: 'Campaign' | 'Match Details') {
   return within(details);
 }
 
+it('announces whose turn it is and keeps the phase action unavailable while waiting', () => {
+  const peer = hosted(reach(GamePhase.WeaponAttack, opponentId));
+  render(<NetworkedGameSurface {...peer} />);
+  const waiting = screen.getByTestId('sp-advance-phase-button');
+  expect(waiting).toBeDisabled();
+  expect(waiting).toHaveAccessibleName('Waiting for opponent');
+  expect(waiting.closest('[role="status"]')).toHaveTextContent(
+    'Waiting for opponent to act.',
+  );
+  fireEvent.click(waiting);
+  expect(peer.onSendGameIntent).not.toHaveBeenCalled();
+});
+
 it('keeps campaign decisions in the details panel and cancels without giving the AI control', () => {
   const props = solo(reach(GamePhase.Movement));
   const view = render(<SoloBattleBoard {...props} />);

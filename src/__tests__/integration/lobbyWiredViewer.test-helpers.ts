@@ -116,6 +116,7 @@ export function wireViewer(
     auth: { playerId, token: 'wired-viewer-token' },
     clientRef: { current: null },
     setOffersReconnect: () => {},
+    onOrder: () => {},
     lobbyStateRef: { current: null },
     matchId: host.matchId,
     options: {

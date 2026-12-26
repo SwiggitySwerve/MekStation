@@ -16,6 +16,7 @@ import type {
 } from '@/types/multiplayer/Protocol';
 
 import { connect } from '@/lib/multiplayer/client';
+import { lastOrderStore, type ILastOrder } from '@/lib/multiplayer/lastOrder';
 import { MATCH_PAUSE_MESSAGES } from '@/lib/multiplayer/matchPauseCopy';
 import {
   isTacticalBranchRefusal,
@@ -62,6 +63,7 @@ interface MultiplayerSetters {
 }
 
 interface ConnectionOptions extends MultiplayerSetters {
+  readonly onOrder: (order: ILastOrder) => void;
   readonly auth: IClientAuth;
   readonly clientRef: MutableRefObject<IMultiplayerClient | null>;
   readonly lobbyStateRef: MutableRefObject<ILobbyUpdated | null>;
@@ -128,6 +130,7 @@ export function connectMultiplayerSession(
   const client = connect(params.url, params.matchId, params.auth, {
     reconnect: params.options.reconnect ?? true,
     socketFactory: params.options.socketFactory,
+    lastOrder: lastOrderStore(params.matchId, params.auth.playerId),
   });
   params.clientRef.current = client;
   params.setClientLifecycle(client.lifecycle());
@@ -171,6 +174,9 @@ export function connectMultiplayerSession(
   const unsubWentBack = client.on('wentBackTo', (to) =>
     params.setWentBackTo(to as IWentBackTo),
   );
+  const unsubLastOrder = client.on('lastOrder', (last) =>
+    params.onOrder(last as ILastOrder),
+  );
   const unsubStreamReplaced = client.on(
     'streamReplaced',
     createStreamReplacedHandler({
@@ -187,6 +193,7 @@ export function connectMultiplayerSession(
     unsubReconnect();
     unsubLifecycle();
     unsubWentBack();
+    unsubLastOrder();
     unsubStreamReplaced();
     const ownsConnection = params.clientRef.current === client;
     closeClient(params.clientRef, client);

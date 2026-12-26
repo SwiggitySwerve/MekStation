@@ -35,6 +35,7 @@ import {
   matchesReceiptEvents,
 } from './matchCommandBatch';
 import { markMatchCompleted } from './matchCompletion';
+import { orderReceiptMessage } from './orderStatus';
 import {
   digestCommandPostState,
   type ICommandDecision,
@@ -196,12 +197,14 @@ export async function resumeCommittedCommand(
   // outbox was drained before the disconnect. A receipt is private even if
   // fog removes every matching event from this viewer's replay.
   if (prior.intentFingerprint !== undefined) {
-    ctx.sendRefusal({
-      kind: 'IntentAck',
-      matchId: ctx.matchId,
-      ts: nowIso(),
-      intentId: prior.commandId,
-    });
+    ctx.sendRefusal(
+      orderReceiptMessage(
+        ctx.matchId,
+        prior.commandId,
+        events,
+        ctx.session.getSession().config,
+      ),
+    );
   }
   return finishJournalCommand(journal, resumed, null);
 }

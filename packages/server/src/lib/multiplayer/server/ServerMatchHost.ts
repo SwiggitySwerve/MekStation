@@ -183,6 +183,7 @@ import {
   resolveRecoveredRandomSeed,
 } from './matchUnitBootstrap';
 import { matchViewerHead } from './matchViewerHead';
+import { orderStatus, orderReceiptMessage } from './orderStatus';
 import { PlayerClocks } from './PlayerClocks';
 import {
   countVotes,
@@ -1919,6 +1920,45 @@ export class ServerMatchHost {
     } while (last !== this.intentChain);
   };
 
+  /** Serialized with joins, orders and rewinds. Never dispatches an order. */
+  handleOrderInquiry = (
+    connectionKey: string,
+    playerId: string,
+    intentId: string,
+  ): Promise<void> =>
+    this.queueCommand(async () => {
+      const socket = this.intentConnections.get(connectionKey);
+      if (
+        !socket ||
+        !this.lifecycle
+          .attachedSockets()
+          .some(
+            (entry) => entry.socket === socket && entry.playerId === playerId,
+          )
+      )
+        return;
+      await this.viewerResolver.resolve(
+        mintVerifiedPrincipal(playerId),
+        this.matchId,
+      );
+      const result = await orderStatus(
+        this.store,
+        this.session.getSession(),
+        this.matchId,
+        playerId,
+        intentId,
+        this.journalAuthorityEnabled,
+      );
+      if (this.intentConnections.get(connectionKey) === socket)
+        this.safeSend(socket, {
+          kind: 'OrderStatus',
+          matchId: this.matchId,
+          ts: nowIso(),
+          intentId,
+          ...result,
+        });
+    });
+
   private unsentRetry?: ReturnType<typeof setTimeout>;
   private unsentAttempts = 0;
 
@@ -2093,7 +2133,7 @@ export class ServerMatchHost {
       )
         return messages;
       await this.restartChangedStreams();
-      this.acknowledgeOrder(envelope, connectionKey);
+      this.acknowledgeOrder(envelope, messages, connectionKey);
       // The order may have opened the phase in which units change hands, and
       // so may the opponent's reply.
       const answered = [...messages, ...(await this.settleUnitControl())];
@@ -2119,15 +2159,21 @@ export class ServerMatchHost {
    */
   private acknowledgeOrder(
     { intentId }: IIntent,
+    messages: readonly IServerMessage[],
     connectionKey?: string,
   ): void {
     if (intentId === undefined || connectionKey === undefined) return;
-    this.internals(false, connectionKey).sendRefusal({
-      kind: 'IntentAck',
-      matchId: this.matchId,
-      ts: nowIso(),
-      intentId,
-    });
+    const events = messages.flatMap((message) =>
+      message.kind === 'Event' ? [message.event as IGameEvent] : [],
+    );
+    this.internals(false, connectionKey).sendRefusal(
+      orderReceiptMessage(
+        this.matchId,
+        intentId,
+        events,
+        this.session.getSession().config,
+      ),
+    );
   }
 
   /**

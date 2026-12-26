@@ -60,7 +60,10 @@ export function PhaseAdvanceControl({
   }, [hotkey]);
 
   return (
-    <div className={`flex flex-shrink-0 items-center ${className}`}>
+    <div
+      role={control.waiting ? 'status' : undefined}
+      className={`flex flex-shrink-0 items-center ${className}`}
+    >
       <button
         type="button"
         ref={button}
@@ -68,6 +71,7 @@ export function PhaseAdvanceControl({
         data-emphasis="primary"
         disabled={control.disabled}
         aria-disabled={control.disabled}
+        aria-label={control.waiting ? control.label : undefined}
         aria-describedby={reasonId}
         aria-keyshortcuts={hotkey}
         title={control.disabledReason ?? control.label}
@@ -75,18 +79,22 @@ export function PhaseAdvanceControl({
         // No colour transition: a lock action enables the moment the last
         // unit commits, and easing from the muted outline paints it grey.
         className={[
-          'flex h-11 items-center gap-2 rounded-[3px] px-4 text-xs font-bold tracking-[0.08em] uppercase max-sm:max-w-[7.5rem] max-sm:!px-2 max-sm:!text-[11px] max-sm:!leading-tight max-sm:!tracking-normal sm:whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2',
+          'flex h-11 items-center gap-2 rounded-[3px] px-4 text-xs font-bold tracking-[0.08em] uppercase max-sm:max-w-[7.5rem] max-sm:!px-2 max-sm:!text-[13px] max-sm:!leading-tight max-sm:!tracking-normal sm:whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2',
           compact ? 'max-sm:w-11 max-sm:justify-center' : '',
           control.disabled
             ? 'cursor-not-allowed border border-tactical-border-strong bg-transparent text-tactical-text-muted focus-visible:outline-tactical-text'
             : RAIL_ACTION_CLASS,
         ].join(' ')}
       >
-        {compact && (
+        {control.waiting && <AppIcon name="clock" size="inline" />}
+        {compact && !control.waiting && (
           <AppIcon name="lock" size="inline" className="sm:!hidden" />
         )}
-        <span className={compact ? 'max-sm:sr-only' : undefined}>
+        <span
+          className={compact && !control.waiting ? 'max-sm:sr-only' : undefined}
+        >
           {control.label}
+          {control.waiting && ' to act.'}
         </span>
         {hotkey && (
           <kbd className="border-tactical-surface/30 hidden rounded-[2px] border px-1 font-mono text-[10px] font-semibold tracking-normal normal-case lg:inline">
