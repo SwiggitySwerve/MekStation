@@ -28,8 +28,8 @@ import { stableStringHash } from './materializeCampaignMissionEncounter.forceUni
 const LARGEST_PART = 0.4;
 
 /**
- * Whether fighters come to this contract battle: the same answer on the mission
- * page and at the launch. Other missions have no page that could warn the
+ * Whether fighters come to this contract battle: the same answer on the page
+ * that shows it and at the launch. A Solo contract is one battle, with its id. Other missions have no page that could warn the
  * player, so none come there. The dice are not those of the ground force, so a
  * battle without fighters meets the enemy it always met.
  */

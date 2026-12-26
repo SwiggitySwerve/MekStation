@@ -14,12 +14,14 @@ import { createFastForwardCombatRunner } from '@/lib/campaign/fastForward/fastFo
 import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
 import { initializeInProcessApiDatabase } from '@/lib/campaign/fastForward/inProcessApiRouter';
 import { selectUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
+import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { prepareCampaignUnitMaxStates } from '@/stores/campaign/campaignUnitMaxStates';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { GameSide } from '@/types/gameplay';
+import { PilotType } from '@/types/pilot';
 
 import { liveCampaignStores } from './fastForwardCampaignStores';
 import { makeAdaptedUnit, resetWorld } from './fastForwardTestSupport';
@@ -148,6 +150,19 @@ function killPilotsOf(unitIndexes: readonly number[]): void {
   });
 }
 
+/** Stores every roster pilot as an expert; the runner makes the others regular. */
+function storeExpertPilots(): void {
+  for (const { pilotId, pilotName } of useCampaignRosterStore.getState().pilots)
+    getPilotRepository().create(
+      {
+        identity: { name: pilotName },
+        type: PilotType.Persistent,
+        skills: { gunnery: 1, piloting: 1 },
+      },
+      pilotId,
+    );
+}
+
 /** Clears every store and the database, and answers unit lookups. */
 function primeWorld(): void {
   resetWorld();
@@ -167,10 +182,11 @@ describe('fast-forward battles on one day', () => {
   });
 
   it("starts a team's second battle from the first one's result", async () => {
-    // With this seed the first battle leaves one of the four able to fight again.
-    const { offered, report } = await runOneDay(
-      buildCampaign({ seed: 7, teams: 1, contracts: 2 }),
-    );
+    // With this seed three of the four experts can fight again after the first
+    // battle; regular pilots would all be unfit.
+    const campaign = buildCampaign({ seed: 7, teams: 1, contracts: 2 });
+    storeExpertPilots();
+    const { offered, report } = await runOneDay(campaign);
     expect(offered).toHaveLength(2);
     const second = offered[1];
     expect(second.waitingResults).toBe(0);

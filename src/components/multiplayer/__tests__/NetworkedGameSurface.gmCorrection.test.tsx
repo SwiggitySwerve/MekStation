@@ -342,9 +342,11 @@ it('offers the critical hits, says why one stays, and sends the one chosen', asy
   expect(status.textContent).toBe(
     `${stays} Use Rewind Battle to go back to before the hit.`,
   );
-  // A host who only watches has no Rewind Battle.
+  // A host who only watches has Rewind Battle too.
   rerender(surface(session.events, { onPreviewRewind, spectator: true }));
-  expect(screen.getByTestId('gm-correction-status').textContent).toBe(stays);
+  expect(screen.getByTestId('gm-correction-status').textContent).toBe(
+    `${stays} Use Rewind Battle to go back to before the hit.`,
+  );
   rerender(surface(session.events));
   expect(screen.queryByText('What it destroyed works again.')).toBeNull();
   expect(apply).toBeDisabled();
@@ -615,4 +617,20 @@ it('lets a host who only watches correct an open battle', async () => {
   // Anybody else who watches has no form.
   rerender(surface(events, { spectator: true, playerId: 'pid_watcher' }));
   expect(screen.queryByText('Correct a Value')).not.toBeInTheDocument();
+});
+
+it('lets a host who only watches take an open battle back, and nobody else who watches', async () => {
+  const { events } = battle();
+  const onPreviewRewind = jest.fn(
+    async () => ({ kind: 'unavailable' }) as const,
+  );
+  const watching = { spectator: true, onPreviewRewind };
+  const { rerender } = render(surface(events, watching));
+  await userEvent.click(screen.getByRole('button', { name: 'Rewind Battle…' }));
+  expect(onPreviewRewind).toHaveBeenCalled();
+  expect(
+    await screen.findByRole('dialog', { name: 'Rewind This Battle?' }),
+  ).toBeVisible();
+  rerender(surface(events, { ...watching, playerId: 'pid_watcher' }));
+  expect(screen.queryByText('Rewind Battle…')).not.toBeInTheDocument();
 });

@@ -162,6 +162,17 @@ it('marks the follow-up among the offered contracts', () => {
   ).toBeInTheDocument();
 });
 
+it('warns of fighters unless the player chooses the opponent', async () => {
+  renderPanel(desk(null, { offers: [{ ...offers[0]!, airSupport: true }] }));
+  const terms = () => screen.getByRole('region', { name: 'Offered Terms' });
+  expect(terms()).toHaveTextContent('Fighters seen nearby');
+  await userEvent.selectOptions(
+    screen.getByRole('combobox', { name: 'Opponent' }),
+    'locust-lct-1v',
+  );
+  expect(terms()).not.toHaveTextContent('Fighters seen nearby');
+});
+
 function renderPanel(deskValue: ISoloOperationDesk, busy = false) {
   const handlers = {
     onPrepare: jest.fn(),

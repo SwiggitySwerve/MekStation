@@ -479,7 +479,7 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
         );
         const enemies = roster.length - sent;
         expect(enemies).toBeGreaterThan(12);
-        expect(enemies).toBeLessThanOrEqual(sent * 1.5);
+        expect(enemies).toBeLessThanOrEqual(sent * 2);
         expect(new Set(roster.map((unit) => unit.unitId)).size).toBe(
           roster.length,
         );

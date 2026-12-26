@@ -95,6 +95,13 @@ export function SoloOptionsPanel({
           disabled={busy}
           onChange={(enemyVehicles) => save({ enemyVehicles })}
         />
+        <Switch
+          label="Enemy Aircraft"
+          description="Enemies bring fighters to about one contract battle in ten. The fighters count toward the enemy's strength, and the contract's terms warn you."
+          checked={options.enemyAircraft === true}
+          disabled={busy}
+          onChange={(enemyAircraft) => save({ enemyAircraft })}
+        />
       </div>
     </CampaignPanel>
   );

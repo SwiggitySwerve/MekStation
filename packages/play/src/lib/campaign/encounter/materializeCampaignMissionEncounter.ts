@@ -3,6 +3,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
+import { SOLO_DEPLOYMENT_MAX_UNITS } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import {
   isRosterPreflightFailure,
   logLaunchRosterPreflightDiagnostics,
@@ -340,6 +341,8 @@ export async function materializeCampaignMissionEncounter({
         ownLance: rosterUnitsToForceUnits(ownLance),
         fetchImpl,
       })),
+      // One force holds them and the trucks.
+      unitLimit: SOLO_DEPLOYMENT_MAX_UNITS - convoyTrucksIn(battle).length,
       // A contract's later engagements meet other units.
       seed: battle
         ? campaign.id

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { findBattle, type IBattleSearch } from '@/__tests__/helpers/findBattle';
 import {
+  loadAircraftForces,
   loadRatedForces,
   loadVehicleForces,
 } from '@/constants/scenario/rats/factionForces';
@@ -44,7 +45,12 @@ import { createSoloScenarioEncounter } from '../soloScenario';
 
 // A month start draws contract offers, which need the map.
 beforeAll(() =>
-  Promise.all([loadStarMap(), loadRatedForces(), loadVehicleForces()]),
+  Promise.all([
+    loadStarMap(),
+    loadRatedForces(),
+    loadVehicleForces(),
+    loadAircraftForces(),
+  ]),
 );
 
 let temp: string;
