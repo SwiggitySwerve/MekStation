@@ -556,19 +556,18 @@ export function GameplayMapPanel({
       {!surface && interactivePhase && <HitChancePanel hitChance={hitChance} />}
     </div>
   );
-  const liveBoard =
-    session.currentState.fogView && !watching ? (
-      <FoundNotice
-        key={reader}
-        contacts={session.currentState.fogView.contacts}
-        events={session.events}
-        tokens={mapTokens}
-      >
-        {board}
-      </FoundNotice>
-    ) : (
-      board
-    );
+  // Keep the map mounted when the end of battle lifts fog. Remounting
+  // would discard shots still in flight and their damage effects.
+  const liveBoard = (
+    <FoundNotice
+      key={reader}
+      contacts={watching ? undefined : session.currentState.fogView?.contacts}
+      events={session.events}
+      tokens={mapTokens}
+    >
+      {board}
+    </FoundNotice>
+  );
   return withBattleMiniatures(
     liveBoard,
     session.id,

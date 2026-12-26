@@ -82,7 +82,7 @@ export function FoundNotice({
   children,
 }: {
   readonly children?: React.ReactNode;
-  readonly contacts: Contacts;
+  readonly contacts: Contacts | undefined;
   /** The log of the side, as it stands with these contacts. */
   readonly events: readonly IGameEvent[];
   readonly tokens: readonly IUnitToken[];
@@ -100,8 +100,13 @@ export function FoundNotice({
   }>();
 
   useEffect(() => {
-    const steps = stepsBetween(before.current, contacts, latestEvents.current);
+    const previous = before.current;
     before.current = contacts;
+    if (!previous || !contacts) {
+      setNews(undefined);
+      return;
+    }
+    const steps = stepsBetween(previous, contacts, latestEvents.current);
     if (!steps.length) return;
     const ids = new Set(steps.flatMap(([, units]) => units));
     const visible = latestTokens.current.filter(isTokenVisibleToViewer);
@@ -125,31 +130,33 @@ export function FoundNotice({
   }, [news]);
 
   return (
-    <NewlyFound.Provider value={news?.ids ?? EMPTY}>
+    <NewlyFound.Provider value={contacts && news ? news.ids : EMPTY}>
       {children}
-      <BattleOutlet into="news">
-        <div
-          role="status"
-          className="pointer-events-none absolute inset-x-0 top-[10.25rem] z-20 flex justify-center empty:hidden"
-        >
-          {news && (
-            <div
-              data-testid="found-notice"
-              style={{ borderColor: news.color }}
-              className="bg-surface-deep text-text-theme-primary flex max-w-full items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold shadow"
-            >
-              <AppIcon
-                name="eye"
-                size="control"
-                style={{ color: news.color }}
-              />
-              <span className="min-w-0 [overflow-wrap:anywhere]">
-                {news.text}
-              </span>
-            </div>
-          )}
-        </div>
-      </BattleOutlet>
+      {contacts && (
+        <BattleOutlet into="news">
+          <div
+            role="status"
+            className="pointer-events-none absolute inset-x-0 top-[10.25rem] z-20 flex justify-center empty:hidden"
+          >
+            {news && (
+              <div
+                data-testid="found-notice"
+                style={{ borderColor: news.color }}
+                className="bg-surface-deep text-text-theme-primary flex max-w-full items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold shadow"
+              >
+                <AppIcon
+                  name="eye"
+                  size="control"
+                  style={{ color: news.color }}
+                />
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  {news.text}
+                </span>
+              </div>
+            )}
+          </div>
+        </BattleOutlet>
+      )}
     </NewlyFound.Provider>
   );
 }

@@ -89,6 +89,24 @@ describe('the notice that the own side found a unit', () => {
     expect(highlighted()).toHaveLength(0);
   });
 
+  it('clears the find when fog lifts without remounting the battle or announcing old contacts', () => {
+    const board = (contacts: Contacts | undefined) => (
+      <FoundNotice contacts={contacts} events={[]} tokens={TOKENS}>
+        <div data-testid="battle" />
+      </FoundNotice>
+    );
+    const { rerender } = render(board({}));
+    const original = screen.getByTestId('battle');
+    const seen = { 'red-1': contact('identified') };
+    rerender(board(seen));
+    expect(notice()).toHaveTextContent('Warhammer');
+    rerender(board(undefined));
+    expect(notice()).not.toBeInTheDocument();
+    expect(screen.getByTestId('battle')).toBe(original);
+    rerender(board(seen));
+    expect(notice()).not.toBeInTheDocument();
+  });
+
   it('goes by itself, and is not repeated', () => {
     const look = show();
     look({ 'red-1': contact('contact') });
