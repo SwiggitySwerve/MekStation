@@ -41,6 +41,7 @@ import type { IServerBattleControls } from '../GameplayLayout.types';
 
 import { useGameMovementPlanning } from '../battleMovement/useGameMovementPlanning';
 import { GameplayLayout } from '../GameplayLayout';
+import { lobbyPilotNames } from '../pilotDisplayName';
 import { advanceLabel } from '../turnSequence/turnPresentation';
 import { useServerMelee } from './useServerMelee';
 import { serverOrderKey, useServerOrders } from './useServerOrders';
@@ -444,6 +445,7 @@ function ProjectedBattle({
           });
       }}
       {...display}
+      {...(mode === 'hosted' && { pilotNames: lobbyPilotNames(session.units) })}
       unitTonnageFallback={Object.fromEntries(tonnage)}
       onHexClick={allowed ? movement.handleHexClick : undefined}
       resolveMovementHover={movement.resolveMovementHover}
