@@ -3,6 +3,7 @@ import type {
   IGameEvent,
   IGameState,
   IGameUnit,
+  IUnitGameState,
 } from '@/types/gameplay';
 /**
  * One audience's view of a battle, folded event by event. Live play, a
@@ -107,6 +108,11 @@ export class FogViewFold {
     return this.lastTold;
   }
 
+  /** A unit of another side with no more of its flight than was seen. */
+  public flightInSight(unit: IUnitGameState): IUnitGameState {
+    return this.flights.cut(unit);
+  }
+
   /** Folds the next recorded event. Null: this audience gets no frame. */
   public next(event: IGameEvent): IFogViewFrame | null {
     this.log.push(event);
@@ -127,7 +133,7 @@ export class FogViewFold {
     );
     const source = this.source(this.opening);
     const audience = this.eventAudience(source, inSight(before));
-    this.flights.after(this.state.units, this.state.turn, audience);
+    this.flights.after(this.state.units, audience);
     const view = buildFogView(source, this.copy);
     const changes = viewChanges(this.view ?? {}, view);
     this.view = view;
@@ -234,7 +240,7 @@ export class FogViewFold {
       },
       audience,
       contacts: contactsOf(this.knowledge, audience),
-      flightInSight: (unit) => this.flights.cut(unit),
+      flightInSight: (unit) => this.flightInSight(unit),
     };
   }
 
