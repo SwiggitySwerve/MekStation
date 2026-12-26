@@ -31,11 +31,13 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
-.edge [data-testid='shooting-review-position'] {
+.edge [data-testid='shooting-review-position'],
+.finished [data-testid='shooting-review-position'] {
   color: var(--tactical-allied);
   font-variant-numeric: tabular-nums;
 }
-.edge [data-outcome-label] {
+.edge [data-outcome-label],
+.finished [data-outcome-label] {
   color: var(--tactical-primary);
   font-weight: 700;
 }
@@ -43,14 +45,16 @@
   flex-shrink: 0;
   gap: 2px;
 }
-.edge button {
+.edge button,
+.pager button {
   pointer-events: auto;
   min-width: 44px;
   min-height: 44px;
   border-radius: 50%;
   padding: 0;
 }
-.edge button:disabled {
+.edge button:disabled,
+.pager button:disabled {
   opacity: 0.75;
   color: var(--tactical-text-secondary);
 }
@@ -73,7 +77,7 @@
 /* Page as a pair alongside the count, clear of the shot and camera buttons. */
 @container battle (orientation: landscape) {
   .edge {
-    width: min(315px, 48cqw);
+    width: var(--volley-width);
     padding-top: 46px;
   }
   .edge [aria-live] + div {
@@ -85,5 +89,78 @@
     position: absolute;
     top: 10px;
     right: 96px;
+  }
+}
+
+/* Finished battles keep the result on the right. Leave the lower map clear
+   for the firing unit and the roll attached to the target. */
+.finished {
+  position: absolute;
+  top: calc(var(--tool-step) + 4px);
+  left: calc(var(--tool-step) + 4px);
+  width: calc(var(--volley-width) - var(--tool-step) - 4px);
+  min-width: 166px;
+  color: var(--tactical-text-strong);
+  font-size: 13px;
+  line-height: 1.16;
+  pointer-events: none;
+}
+.finished [aria-live] {
+  display: flex;
+  flex-direction: column;
+  background: var(--hud-surface);
+  box-shadow: var(--button-rim);
+  border-radius: 12px;
+  padding: 4px 7px;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.finished p {
+  hyphens: none;
+  text-wrap: pretty;
+}
+/* Start RollText's die and target together, ahead of any hit detail. */
+.finished [title='Rolled']::before {
+  content: '\A';
+  white-space: pre;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.pager button {
+  background: var(--tactical-surface);
+  box-shadow: var(--button-rim);
+  color: var(--tactical-text-strong);
+}
+.loss {
+  display: block;
+  color: var(--tactical-warning);
+}
+@container battle (width < 450px) and (orientation: landscape) {
+  .finished {
+    width: 48cqw;
+  }
+}
+@container battle (orientation: portrait) {
+  .finished {
+    top: auto;
+    left: 0;
+    bottom: var(--tool-step);
+    width: min(420px, 100%);
+  }
+  .finished [aria-live] {
+    margin-bottom: calc(var(--tool-step) + 4px);
+  }
+  .pager {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    height: 44px;
+    border-radius: 22px;
+    padding-left: 12px;
+    background: var(--hud-surface);
   }
 }

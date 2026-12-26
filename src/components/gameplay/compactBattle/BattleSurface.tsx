@@ -10,7 +10,7 @@ import type { IBattleShots } from './useBattleShots';
 export const PANEL_TITLES = {
   team: 'Team units',
   roster: 'Turn order',
-  unit: 'Unit details',
+  unit: 'Unit Details',
   orders: 'Orders',
   checks: 'Piloting rolls',
   map: 'Map',
@@ -27,6 +27,9 @@ export interface IBattleSurface extends IBattleShots {
   /** The game master corrects units here instead of playing them. */
   readonly gmTools?: boolean;
   readonly serverMode?: IServerBattleControls['mode'];
+  readonly finished?: {
+    readonly sideNames?: IServerBattleControls['sideNames'];
+  };
   readonly commandGate?: CommandAvailability;
   readonly fullscreen?: IBattleFullscreen;
   readonly turning?: boolean;
