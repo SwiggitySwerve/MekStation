@@ -12,6 +12,18 @@
     var(--zoom-rows) * var(--tool-step) + var(--fullscreen-space, 0px)
   );
   --unit-name-width: clamp(132px, 36cqw, 148px);
+  --panel-left: max(var(--edge), env(safe-area-inset-left));
+  --sheet-width: 26rem;
+  --notice-inset: calc(var(--edge) + var(--tool-step) + 4px);
+  --inspection-width: clamp(
+    17.5rem,
+    min(
+      56cqw,
+      100cqw - var(--panel-left) - 8px - var(--notice-inset) - 10.5rem
+    ),
+    var(--sheet-width)
+  );
+  --volley-width: min(315px, 48cqw);
   --tool-glass: color-mix(in srgb, var(--tactical-surface) 58%, transparent);
   --button-rim:
     inset 0 0 0 1px color-mix(in srgb, var(--tactical-text) 22%, transparent),
@@ -174,7 +186,7 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 35;
-  width: min(28rem, 100% - 2 * (var(--edge) + var(--tool-step) + 4px));
+  width: min(28rem, 100% - 2 * var(--notice-inset));
   max-height: 40%;
   overflow: auto;
   /* The map stays usable beside a narrow notice. */
@@ -670,7 +682,6 @@
     calc(max(var(--edge), env(safe-area-inset-top)) + 54px)
   );
   --panel-bottom: calc(max(var(--edge), env(safe-area-inset-bottom)) + 54px);
-  --panel-left: max(var(--edge), env(safe-area-inset-left));
   --panel-right: max(var(--edge), env(safe-area-inset-right));
   position: absolute;
   z-index: 25;
@@ -768,7 +779,7 @@ section.panel[data-battle-panel='orders'] {
   width: 15.5rem;
 }
 .panel[data-battle-panel='unit'] {
-  width: min(26rem, var(--record-width, 100%));
+  width: min(var(--sheet-width), var(--record-width, 100%));
 }
 .header {
   flex: none;
@@ -1218,6 +1229,12 @@ section.panel[data-battle-panel='orders'] {
   background: var(--tool-glass);
   backdrop-filter: blur(5px);
 }
+.battle[data-finished] .controls .row.bottom .review {
+  width: auto;
+  padding-inline: 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
 .controls .bottom .review {
   min-height: 44px;
   border-radius: 22px;
@@ -1451,6 +1468,251 @@ section.panel[data-battle-panel='roster'] {
   width: min(11.5rem, 100cqw - 108px);
   max-height: min(var(--panel-room), 50cqh - var(--panel-top) - 12px);
 }
+/* Turn Order ends above the middle of the board. Keep the finished match
+   and its replay link below the list while it is open. */
+.battle[data-panel='roster'] .serviceNotice:has(> [data-battle-result]) {
+  top: 50%;
+}
+/* Keep the result above a phone sheet. With room for two columns, give
+   the sheet the left edge and centre the result in the space beside it. */
+@container battle (width < 450px) and (height >= 600px) {
+  .battle[data-finished] .panel[data-battle-panel='unit'] {
+    max-height: min(
+      var(--panel-room),
+      max(50cqh, 100cqh - var(--panel-bottom) - 232px)
+    );
+  }
+}
+@container battle (450px <= width < 82rem) {
+  .battle[data-finished] .panel[data-battle-panel='unit'] {
+    width: var(--inspection-width);
+  }
+  .battle[data-panel='log'] .serviceNotice {
+    --review-width: var(--volley-width);
+  }
+  .battle:is([data-panel='unit'], [data-panel='log'])
+    .serviceNotice:has(> [data-battle-result]) {
+    left: calc(
+      var(--panel-left) + var(--review-width, var(--inspection-width)) + 8px
+    );
+    right: var(--notice-inset);
+    transform: none;
+    width: auto;
+  }
+}
+/* Short landscape boards share the top edge with both unit labels.
+   Keep the full pilot track in the first screenful below the identity. */
+@container battle (height < 400px) and (orientation: landscape) {
+  .battle[data-finished] .controls .row .status {
+    padding-inline: 6px;
+    gap: 2px;
+  }
+  @container battle (450px <= width < 500px) {
+    .battle[data-finished] .controls .row .status {
+      transform: translateX(-7px);
+      gap: 0;
+    }
+    .battle[data-panel='unit'] [data-battle-result] a svg {
+      display: none;
+    }
+  }
+  .battle[data-finished] .panel [data-testid='record-sheet'] {
+    padding-block: 6px;
+  }
+  .battle[data-finished] .panel [data-testid='record-sheet'] > header {
+    padding-bottom: 5px;
+  }
+  .battle[data-finished] .panel [data-testid='pilot-status'] {
+    padding: 0 6px 4px;
+  }
+  .battle[data-finished] .panel [data-testid='pilot-status'] :is(div, dl) {
+    column-gap: 6px;
+  }
+  .battle[data-finished] .panel [data-testid='pilot-status'] dt {
+    letter-spacing: normal;
+  }
+  /* Keep the right side of the map clear above the result for the shot marker. */
+  .battle[data-panel='log'] .serviceNotice:has(> [data-battle-result]) {
+    top: auto;
+    bottom: var(--notice-inset);
+  }
+  .battle[data-panel='log'] .serviceNotice > [data-battle-result] {
+    flex-flow: row wrap;
+    justify-content: center;
+    gap: 3px 9px;
+    padding: 4px;
+  }
+  .battle[data-panel='log'] [data-battle-result] > * {
+    margin-top: 0;
+    line-height: 1.2;
+  }
+  .battle[data-panel='log'] [data-battle-result] h2 {
+    font-size: 16px;
+  }
+  .battle[data-panel='log']
+    [data-battle-result]
+    h2
+    + p:not(:last-of-type)
+    > span {
+    display: none;
+  }
+  .battle[data-panel='log'] [data-battle-result] p:last-of-type {
+    flex-basis: 100%;
+  }
+}
+.backToResult {
+  display: none;
+}
+/* A short board without room for two columns gives the open sheet or
+   shot controls priority. Closing it restores the result and replay. */
+@container battle (width < 450px) and (height < 600px) {
+  .battle[data-panel='roster'] .inspectUnits {
+    display: none;
+  }
+  .battle[data-panel='roster'] .backToResult {
+    display: inline;
+  }
+  .serviceNotice > [data-battle-result] {
+    max-width: max(148px, 38cqw);
+    padding-inline: 6px;
+  }
+  .battle:is([data-panel='unit'], [data-panel='log'], [data-panel='roster'])
+    .serviceNotice
+    > [data-battle-result] {
+    display: none;
+  }
+}
+@container battle (450px <= width < 520px) {
+  .battle[data-panel='unit'] .serviceNotice > [data-battle-result] {
+    padding: 4px;
+  }
+  .battle[data-panel='unit'] [data-battle-result] a {
+    white-space: normal;
+    line-height: 1.2;
+    padding-inline: 4px;
+  }
+}
+/* A short phone leaves little space for the result beside the sheet.
+   Reserve room for the replay action and keep location headings distinct. */
+@container battle (450px <= width < 664px) {
+  .serviceNotice > [data-battle-result] {
+    padding-inline: 8px;
+  }
+  .battle[data-finished] .panel [data-armor-table] [role='row'] {
+    padding: 2px 5px;
+    letter-spacing: normal;
+  }
+  .battle[data-finished]
+    .panel
+    [data-armor-table]
+    :is([role='row'], [role='row'] > div):has(> span:nth-child(4)) {
+    grid-template-columns: minmax(0, 1fr) 2.75rem 2.5rem 4.25rem;
+  }
+}
+/* The record shares one scroller. A short screen can go directly to
+   the armor table. Contacts and small units have no location rows. */
+.header .sheetIdentity {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.sheetIdentity small {
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--tactical-text);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.sheetIdentity b {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.sheetIdentity b[data-side='opponent'] {
+  color: var(--tactical-opposing);
+}
+.sheetIdentity b[data-side='player'] {
+  color: var(--tactical-allied);
+}
+/* A wreck may have most of its armor. Name the loss first and keep
+   the remaining armor estimate neutral, even when the band is green. */
+.panel [data-loss] [data-testid='inspector-unit-name'] {
+  font-size: 16px;
+}
+.panel [data-loss] [data-testid='inspector-status-flags'] > :first-child,
+.battle[data-finished] .panel [data-testid='record-sheet-destroyed'] {
+  color: var(--tactical-danger);
+  background: color-mix(in srgb, var(--tactical-danger) 12%, transparent);
+  border-color: color-mix(in srgb, var(--tactical-danger) 45%, transparent);
+  font-size: 12px;
+  font-weight: 650;
+}
+.panel [data-loss] [data-testid='inspector-damage-band'] {
+  color: var(--tactical-text);
+}
+.battle[data-finished] .panel [data-testid='record-sheet'] {
+  overflow: visible;
+}
+.battle[data-finished] .panel [data-armor-table] [role='table'] {
+  overflow: clip;
+}
+.battle[data-finished] .panel [data-armor-table] [role='rowgroup']:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--tactical-surface-raised);
+  color: var(--tactical-text);
+}
+.battle[data-finished]
+  .panel
+  [data-testid='record-sheet-side-badge'][data-side='opponent']
+  > span {
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+.header .jumpArmor {
+  display: none;
+}
+.panel:has([data-armor-table]) .header .jumpArmor {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--tactical-text-strong);
+  box-shadow: inset 0 0 0 1px var(--hud-edge);
+  border-radius: 6px;
+}
+.battle[data-finished] .panel [data-testid='heat-threshold-labels'] {
+  font-size: 12px;
+  height: 18px;
+}
+@container battle (width < 370px) or (450px <= width < 664px) {
+  .battle[data-finished] .panel [data-testid='heat-threshold-labels'] {
+    font-size: 10px;
+  }
+  .battle[data-finished]
+    .panel
+    [data-armor-table]
+    :is([role='row'], [role='row'] > div) {
+    column-gap: 3px;
+  }
+}
+@container battle (width >= 768px) {
+  .battle[data-finished]
+    .panel
+    [data-testid='weapons-section']
+    :is([data-weapon-headings], [data-testid^='weapon-row-']) {
+    gap: 6px;
+  }
+  .battle[data-finished] .panel [data-weapon-headings] {
+    letter-spacing: 0.04em;
+  }
+}
 /* On a short board four turns and both morale meters would land on the
    centre hex. Use the space alongside the lens, above the ally controls. */
 @container battle (orientation: landscape) and (height < 540px) {
@@ -1459,6 +1721,35 @@ section.panel[data-battle-panel='roster'] {
     transform: none;
     width: var(--unit-name-width);
     max-height: var(--panel-room);
+  }
+  .serviceNotice:has(> [data-battle-result]) {
+    max-height: calc(100% - 2 * var(--notice-inset));
+  }
+  .battle[data-panel='roster'] .serviceNotice:has(> [data-battle-result]) {
+    padding-left: var(--unit-name-width);
+    transform: translate(-50%, -50%);
+  }
+}
+/* With the list open, the result sits below the upper unit on a short
+   board. A narrower board already offers Back to Result instead. */
+@container battle (width >= 450px) and (height < 400px) {
+  .battle[data-panel='roster'] .serviceNotice:has(> [data-battle-result]) {
+    top: auto;
+    bottom: var(--notice-inset);
+    left: calc(
+      var(--panel-left) + var(--tool-step) + var(--unit-name-width) + 12px
+    );
+    right: var(--notice-inset);
+    width: auto;
+    padding-left: 0;
+    transform: none;
+  }
+  .battle[data-panel='roster'] .serviceNotice > [data-battle-result] {
+    padding: 4px;
+  }
+  .battle[data-panel='roster'] [data-battle-result] > * {
+    margin-top: 2px;
+    line-height: 1.2;
   }
 }
 /* The full-width rail switches to a row at lg. In this panel the forces
@@ -1503,20 +1794,51 @@ section.panel[data-battle-panel='roster'] {
   background: transparent;
   font-size: 13px !important;
 }
+.battle[data-finished] .roster [data-force-tone] [data-testid$='-label'] {
+  font-size: 14px;
+  font-weight: 600;
+}
+.battle[data-finished] .roster [data-force-tone]:enabled {
+  background: color-mix(in srgb, var(--tactical-text) 7%, transparent);
+  color: var(--tactical-text-strong);
+  box-shadow: inset 0 0 0 1px var(--hud-edge);
+}
+.battle[data-finished] .roster [data-force-tone]:enabled::after {
+  content: '';
+  order: 2;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+.battle[data-finished]
+  .roster
+  [data-force-tone]:enabled:is(:hover, :focus-visible) {
+  background: color-mix(
+    in srgb,
+    var(--tactical-text) 14%,
+    var(--tactical-surface)
+  );
+}
 .roster [data-force-tone]:not(:focus-visible) {
   outline: none;
 }
-.roster [data-force-tone]::before,
-.roster [data-testid^='morale-row-']::before {
+/* The viewer's force comes first. Its mark and morale keep the map's
+   side colour and shape, regardless of which player opened Turn Order. */
+.sheetIdentity b:where([data-side='player'], [data-side='opponent'])::before,
+.roster [data-side]::before {
   content: '';
   width: 7px;
   height: 7px;
   margin-inline: 5px 2px;
   border-radius: 50%;
-  background: var(--tactical-allied);
+  background: var(--side-color, var(--tactical-allied));
 }
-.roster [data-force-tone='opposing']::before,
-.roster [data-testid^='morale-row-']:last-child::before {
+.sheetIdentity b[data-side='opponent']::before,
+.roster [data-side='opponent']::before {
   background: var(--tactical-opposing);
   border-radius: 1px;
   transform: rotate(45deg);
@@ -1543,7 +1865,26 @@ section.panel[data-battle-panel='roster'] {
   margin: 0 5px;
   grid-template-columns: 1fr 1fr;
 }
+/* Keep the finished roster above the first occupied hex. The two meters
+   flank their caption in one row, leaving the 44px unit buttons intact. */
+.battle[data-finished] .roster [data-testid='morale-indicator'] {
+  column-gap: 46px;
+  height: 18px;
+}
+.battle[data-finished] .roster [data-testid='battle-goal-full'] {
+  margin: 0 6px 3px;
+  line-height: 14px;
+  text-align: center;
+}
+.moraleCaption {
+  width: fit-content;
+  margin: -18px auto 0;
+  line-height: 18px;
+  font-size: 12px;
+  color: var(--tactical-text-secondary);
+}
 .roster [data-testid^='morale-row-'] {
+  justify-content: center;
   gap: 3px;
 }
 .roster [data-testid^='morale-row-'] > :first-child {
