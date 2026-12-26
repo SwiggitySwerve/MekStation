@@ -34,6 +34,7 @@ import {
   mountKey,
   revealedWeaponNames,
 } from '@/lib/battle-session/battleWeaponNames';
+import { hasOwnHitPlaces } from '@/lib/events/replay/ownHitPlaces';
 import {
   GameEventType,
   type GameSide,
@@ -47,7 +48,6 @@ import {
   PLATOON_LOCATION,
   trooperIndexOf,
 } from '@/utils/gameplay/infantry/smallUnitLocations';
-import { hasOwnHitPlaces } from '@/utils/gameplay/ownHitPlaces';
 import {
   IMPROVISED_CLUB_NAMES,
   physicalAttackTypeLabel,

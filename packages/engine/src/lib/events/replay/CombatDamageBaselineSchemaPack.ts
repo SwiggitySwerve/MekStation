@@ -28,7 +28,6 @@ import type { IGameUnit } from '@/types/gameplay';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_DESTROYED_CAUSES } from '@/types/gameplay/UnitDestroyedCause';
 import { MECH_CREW_ROLES } from '@/types/pilot/MechCrewType';
-import { hasOwnHitPlaces } from '@/utils/gameplay/ownHitPlaces';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
@@ -38,6 +37,7 @@ import {
   aerospaceDamageEventsSchema,
   refineDamageAppliedAerospace,
 } from './CombatAerospaceDamageSchemas';
+import { hasOwnHitPlaces } from './ownHitPlaces';
 
 /** The fifteen damage/heat/critical discriminants this pack owns. */
 export type CombatDamageEventType =
