@@ -862,6 +862,13 @@ export function assertKnownCampaignSyncFrameKind(
 export const ClientMessageSchema = z.discriminatedUnion('kind', [
   SessionJoinSchema,
   DeliveryAckSchema,
+  // Inquiry has no order payload and cannot enter the command dispatcher.
+  z.strictObject({
+    kind: z.literal('OrderInquiry'),
+    matchId: matchIdSchema,
+    ts: tsSchema,
+    intentId: z.string().min(1).max(128),
+  }),
   IntentSchema,
   HeartbeatSchema,
   CampaignJoinSchema,
@@ -1393,6 +1400,14 @@ const GameMasterActedMessageSchema = z.strictObject({
 
 /** A private receipt. Event ranges and server-side request fingerprints
  * remain on the host, including when the command's events are concealed. */
+export const OrderResultSchema = z.enum([
+  'accepted',
+  'refused',
+  'missed',
+  'undone',
+  'unconfirmed',
+]);
+
 const IntentAckSchema = z.object({
   kind: z.literal('IntentAck'),
   matchId: matchIdSchema,
@@ -1406,6 +1421,14 @@ export const ServerMessageSchema = z.discriminatedUnion('kind', [
   ReplayEndSchema,
   EventMessageSchema,
   IntentAckSchema,
+  z.strictObject({
+    kind: z.literal('OrderStatus'),
+    matchId: matchIdSchema,
+    ts: tsSchema,
+    intentId: z.string().min(1).max(128),
+    result: OrderResultSchema,
+    reason: z.string().optional(),
+  }),
   HeartbeatSchema,
   ErrorMessageSchema,
   CloseSchema,

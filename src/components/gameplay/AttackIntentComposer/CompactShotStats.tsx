@@ -78,7 +78,7 @@ export function CompactShotStats({
     ? selected?.assignmentBlockedReason
     : selected?.toggleDisabledReason;
   const locked =
-    targetName ?? (staged ? staged + ' picked · Aim' : 'Choose target');
+    targetName ?? (staged ? staged + ' picked · Aim' : 'Choose Target');
   const actor =
     shooting && surface?.focusedId && surface.focusedId !== shooting.id
       ? names.get(shooting.id)

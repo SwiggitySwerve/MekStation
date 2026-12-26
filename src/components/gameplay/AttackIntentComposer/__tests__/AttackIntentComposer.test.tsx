@@ -206,34 +206,40 @@ describe('AttackIntentComposer', () => {
     useGameplayStore.getState().clearAttackIntent();
   });
 
-  it('explains a refused volley until the current shooter edits the draft', () => {
-    const original = context({ session: { ...makeSession(), events: [] } });
-    const { rerender } = render(<AttackIntentComposer context={original} />);
-    act(() => useGameplayStore.getState().focusAttackTarget('t1'));
-    fireEvent.click(screen.getByTestId('weapon-toggle-laser-1'));
-    fireEvent.click(screen.getByTestId('volley-fire-button'));
-    const rejected = {
-      ...original,
-      session: {
-        ...original.session!,
-        events: [
-          {
-            id: 'refused',
-            type: GameEventType.AttackInvalid,
-            payload: { attackerId: 'a1', targetId: 't1', reason: 'OutOfRange' },
-          },
-        ],
-      } as unknown as IGameSession,
-    };
-    rerender(<AttackIntentComposer context={rejected} />);
-    expect(screen.getByRole('alert')).toHaveTextContent(/out of range/i);
-    expect(screen.getByTestId('weapon-toggle-laser-1')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    fireEvent.click(screen.getByTestId('weapon-toggle-laser-2'));
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
+  it.each([
+    ['OutOfRange', /out of range/i],
+    [undefined, /attack was not possible/i],
+  ] as const)(
+    'explains a refused volley (%s) until the current shooter edits the draft',
+    (reason, message) => {
+      const original = context({ session: { ...makeSession(), events: [] } });
+      const { rerender } = render(<AttackIntentComposer context={original} />);
+      act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+      fireEvent.click(screen.getByTestId('weapon-toggle-laser-1'));
+      fireEvent.click(screen.getByTestId('volley-fire-button'));
+      const rejected = {
+        ...original,
+        session: {
+          ...original.session!,
+          events: [
+            {
+              id: 'refused',
+              type: GameEventType.AttackInvalid,
+              payload: { attackerId: 'a1', targetId: 't1', reason },
+            },
+          ],
+        } as unknown as IGameSession,
+      };
+      rerender(<AttackIntentComposer context={rejected} />);
+      expect(screen.getByRole('alert')).toHaveTextContent(message);
+      expect(screen.getByTestId('weapon-toggle-laser-1')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      fireEvent.click(screen.getByTestId('weapon-toggle-laser-2'));
+      expect(screen.queryByRole('alert')).toBeNull();
+    },
+  );
 
   it('renders nothing when inactive', () => {
     const { container } = render(

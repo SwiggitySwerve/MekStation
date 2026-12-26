@@ -48,7 +48,10 @@ export function spotRefusal(
     return 'That target is out of the battle.';
   }
   if (target.side === unit.side) return 'Cannot spot a friendly target.';
-  if (session.config.fogOfWar && !isWithinSensorRange(unit, target)) {
+  if (
+    session.config.fogOfWar &&
+    !isWithinSensorRange(unit, target, session.currentState)
+  ) {
     return 'That target is beyond this unit’s sensors.';
   }
   const board = effectiveSessionGrid(session, grid ?? undefined);

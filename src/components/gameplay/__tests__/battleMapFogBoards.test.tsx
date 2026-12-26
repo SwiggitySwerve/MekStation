@@ -4,7 +4,13 @@
  * with no fog status is withheld, and a last-known contact shows (and is
  * selected) at its ghost hex, never its live one.
  */
-import { act, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import React from 'react';
 
 import type { BattleView3DSceneProps } from '@/components/gameplay/BattleView3D/BattleView3D.types';
@@ -79,6 +85,7 @@ function panelControls(view3dActive: boolean): GameplayLayoutControls {
       toggle: jest.fn(),
       markContextLost: jest.fn(),
     },
+    locatedUnitIds: new Set(),
     minimapVisible: true,
     helpOpen: false,
     handleTokenClick: jest.fn(),
@@ -105,11 +112,13 @@ function renderPanel(
   fogOfWar: boolean,
   tokens: readonly IUnitToken[],
   {
+    viewerId,
     compactMelee = false,
     view3dActive = true,
     visibleEvents = [],
     selectedUnit = null,
   }: {
+    readonly viewerId?: string;
     readonly compactMelee?: boolean;
     readonly view3dActive?: boolean;
     readonly visibleEvents?: readonly IGameEvent[];
@@ -120,10 +129,11 @@ function renderPanel(
     id: 'fog-3d',
     config: { mapRadius: 3, fogOfWar },
     units: [],
-    events: [],
+    events: visibleEvents,
     currentState: {
       phase: compactMelee ? GamePhase.PhysicalAttack : GamePhase.Movement,
       turn: 1,
+      ...(viewerId && { fogView: { contacts: {} } }),
       units: {},
     },
   } as unknown as IGameSession;
@@ -152,6 +162,7 @@ function renderPanel(
       <GameplayMapPanel
         isNarrow={false}
         mapPanelWidth={100}
+        viewerId={viewerId}
         session={session}
         tokens={tokens}
         visibleEvents={events}
@@ -332,4 +343,25 @@ describe('2.5D board under fog of war', () => {
     expect(intent(GHOST_HEX)).toBe('selected');
     expect(intent(LIVE_HEX)).not.toBe('selected');
   });
+});
+
+it('keeps each teammate’s answers separate on a shared browser', () => {
+  localStorage.clear();
+  const visibleEvents = [
+    {
+      ...battleStart,
+      type: GameEventType.UnitRevealed,
+      payload: { unitId: 'ghost', detail: 'contact' },
+    } as IGameEvent,
+  ];
+  const open = (viewerId: string) =>
+    renderPanel(true, [own], { viewerId, visibleEvents, view3dActive: false });
+  open('alice');
+  fireEvent.click(screen.getByTestId('reveal-notice').querySelector('button')!);
+  cleanup();
+  open('bob');
+  expect(screen.queryByTestId('reveal-notice')).not.toBeNull();
+  cleanup();
+  open('alice');
+  expect(screen.queryByTestId('reveal-notice')).toBeNull();
 });
