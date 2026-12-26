@@ -120,14 +120,34 @@ export function preferredNamedPlacement(
       // Try the gaps just off the centre line before abbreviating.
       const above = rectFor(candidate, LabelSlot.Above);
       const below = rectFor(candidate, LabelSlot.Below);
+      // The near edge can sit beside a piece even when the centre of
+      // the plate would be closer stacked underneath a neighbour's name.
+      let best: ILabelPlacement | null = null;
+      let distance = Infinity;
       for (const { dx, dy } of nearbyOffsets) {
-        const lower = { ...below, x: below.x + dx, y: below.y + dy };
-        if (clear(lower, candidate.detail))
-          return place(candidate, LabelSlot.Below, lower);
-        const upper = { ...above, x: above.x + dx, y: above.y - dy };
-        if (clear(upper, candidate.detail))
-          return place(candidate, LabelSlot.AboveHigh, upper);
+        const gap = Math.hypot(
+          Math.max(0, Math.abs(dx) - candidate.width / 2),
+          dy,
+        );
+        if (gap >= distance) continue;
+        for (const slot of [LabelSlot.Below, LabelSlot.AboveHigh]) {
+          const lower = slot === LabelSlot.Below;
+          const start = lower ? below : above;
+          const rect = {
+            ...start,
+            x: start.x + dx,
+            y: start.y + (lower ? dy : -dy),
+          };
+          if (!clear(rect, candidate.detail)) continue;
+          const tag = place(candidate, slot, rect);
+          best ??= tag;
+          if (!tag.leader) continue;
+          best = tag;
+          distance = gap;
+          break;
+        }
       }
+      if (best) return best;
     }
   }
   if (searchFurther && !nearbyNames) {

@@ -12,6 +12,7 @@ import {
   useTabletopOccupied,
   useTabletopProjection,
   useTabletopScale,
+  useTabletopVisibleRect,
 } from '../HexMapDisplay/TabletopContext';
 import {
   placeThresholdMarks,
@@ -99,6 +100,7 @@ export const MovementBands = React.memo(function MovementBands({
 }): React.ReactElement | null {
   const projection = useTabletopProjection();
   const scale = useTabletopScale();
+  const viewport = useTabletopVisibleRect();
   const occupied = useTabletopOccupied();
   if (!cells.length) return null;
   const center = projection?.center ?? hexToPixel;
@@ -157,6 +159,7 @@ export const MovementBands = React.memo(function MovementBands({
     occupied,
     markSize,
     traces,
+    viewport,
     ...(projection ? { rotationStep: projection.rotationStep } : {}),
   });
   return (
