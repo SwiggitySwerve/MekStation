@@ -7,6 +7,9 @@ import {
   CAMPAIGN_BATTLE_RULES,
   campaignOptionalRules,
 } from '@/utils/gameplay/quirkModifiers';
+import { NoAnswerError, readJson } from '@/utils/loadJson';
+import { logger } from '@/utils/logger';
+import { answerFrom, sendOnce } from '@/utils/lostAnswer';
 
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
@@ -55,6 +58,46 @@ export function assertOperationSuccess(
   if (payload.success === false) {
     throw new Error(messageFromPayload(payload, fallback));
   }
+}
+
+/**
+ * Creates records under ids the page chose, in one request that is never sent
+ * twice. When its answer is lost, `recordPath`, the address of one of them,
+ * tells whether they were stored, asked until the server answers.
+ */
+export async function createOnce<T extends object>(
+  path: string,
+  body: object,
+  recordPath: string,
+  fallback: string,
+  fetchImpl: FetchImpl,
+): Promise<T> {
+  const { ok, payload } = await sendOnce<{
+    readonly ok: boolean;
+    readonly payload: ApiFailurePayload;
+  }>(
+    async () => {
+      const response = await fetchImpl(path, {
+        method: 'POST',
+        headers: apiJsonHeaders(),
+        body: JSON.stringify(body),
+      });
+      return { ok: response.ok, payload: await response.json() };
+    },
+    async () => {
+      const response = await fetchImpl(recordPath).catch(() => {
+        throw new NoAnswerError(fallback);
+      });
+      if (response.status === 404)
+        return { ok: true, payload: answerFrom(false) };
+      const record = await readJson<object>(fallback, response);
+      return { ok: true, payload: { ...answerFrom(true), ...record } };
+    },
+    (sentence) => logger.warn(sentence),
+  );
+  if (!ok) throw new Error(messageFromPayload(payload, fallback));
+  assertOperationSuccess(payload, fallback);
+  return payload as T;
 }
 
 export async function encounterExists(

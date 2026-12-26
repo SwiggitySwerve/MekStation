@@ -2,7 +2,7 @@
  * REST choreography for scenario materialization.
  *
  * The three calls that actually build an encounter out of the forces
- * API: create a lance and fill its assignment slots, create and
+ * API: create a force with its units, create and
  * configure the encounter, attach a force to a side. Extracted from the
  * materializer so that file stays the ORCHESTRATION - which order things
  * happen in, and what refuses - rather than also being the transport.
@@ -17,7 +17,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IMission } from '@/types/campaign/Mission';
-import type { IForce } from '@/types/force';
+import type { ForceType, IForce } from '@/types/force';
 
 import {
   loadAircraftForces,
@@ -32,7 +32,8 @@ import {
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
-import { type ForceType, getForceTypeName } from '@/types/force';
+import { itemAt } from '@/utils/indexed';
+import { newRecordId } from '@/utils/uuid';
 
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
@@ -44,17 +45,13 @@ import {
   type ApiFailurePayload,
   apiJsonHeaders,
   assertOperationSuccess,
+  createOnce,
   type FetchImpl,
   readApiJson,
 } from './materializeCampaignMissionEncounter.api';
 
 type CampaignMissionSource = Pick<ICampaign, 'id' | 'name' | 'missions'> &
   Partial<Pick<ICampaign, 'options'>>;
-interface ForceApiResponse extends ApiFailurePayload {
-  readonly id?: string;
-  readonly force?: Pick<IForce, 'id' | 'assignments'>;
-}
-
 interface EncounterApiResponse extends ApiFailurePayload {
   readonly id?: string;
   readonly encounter?: {
@@ -62,13 +59,13 @@ interface EncounterApiResponse extends ApiFailurePayload {
   };
 }
 
+/** Creates a force with these units in its slots, in order, or nothing. */
 export async function createAssignedForceWithUnits({
   campaignId,
   name,
   units,
   forceType = soloFormationFor(units.length),
   fetchImpl,
-  onCreated,
 }: {
   readonly campaignId?: string;
   readonly name: string;
@@ -76,72 +73,40 @@ export async function createAssignedForceWithUnits({
   readonly forceType?: ForceType;
   readonly units: readonly AssignedForceUnit[];
   readonly fetchImpl: FetchImpl;
-  /** Told the force's id before its units are assigned. */
-  readonly onCreated?: (forceId: string) => void;
 }): Promise<{
   readonly forceId: string;
+  readonly totalBV: number;
   /** The turn each late unit arrives, by its slot. */
   readonly arrivals: Readonly<Record<string, number>>;
 }> {
   if (!forceType) throw new Error('Too many units for one formation');
-  const createResponse = await fetchImpl('/api/forces', {
-    method: 'POST',
-    headers: apiJsonHeaders(),
-    body: JSON.stringify({
+  const id = newRecordId('force');
+  const { force } = await createOnce<{
+    readonly force: Pick<IForce, 'id' | 'assignments' | 'stats'>;
+  }>(
+    '/api/forces',
+    {
+      id,
       name,
       forceType,
-    }),
-  });
-  const created = await readApiJson<ForceApiResponse>(
-    createResponse,
+      units: units.map(({ unitRef, pilotRef, rosterUnitId }) => ({
+        unitId: unitRef,
+        pilotId: pilotRef,
+        rosterUnitId,
+        campaignId: rosterUnitId ? campaignId : undefined,
+      })),
+    },
+    `/api/forces/${id}`,
     'Failed to create force',
+    fetchImpl,
   );
-  assertOperationSuccess(created, 'Failed to create force');
-
-  const forceId = created.force?.id ?? created.id;
-  if (!forceId) {
-    throw new Error('Force creation did not return a force id');
-  }
-  onCreated?.(forceId);
-
-  const assignmentSlots = created.force?.assignments ?? [];
-  if (units.length > assignmentSlots.length) {
-    throw new Error(
-      `Created ${getForceTypeName(forceType)} force provided ${assignmentSlots.length} assignment slots, but ${units.length} units were selected; refusing to drop units.`,
-    );
-  }
 
   const arrivals: Record<string, number> = {};
-  for (const [index, unit] of units.entries()) {
-    const assignmentId = assignmentSlots[index]?.id;
-    if (!assignmentId) {
-      throw new Error(
-        `Created force did not include assignment slot ${index + 1}`,
-      );
-    }
-
-    const assignResponse = await fetchImpl(
-      `/api/forces/assignments/${encodeURIComponent(assignmentId)}`,
-      {
-        method: 'PUT',
-        headers: apiJsonHeaders(),
-        body: JSON.stringify({
-          unitId: unit.unitRef,
-          pilotId: unit.pilotRef,
-          rosterUnitId: unit.rosterUnitId,
-          campaignId: unit.rosterUnitId ? campaignId : undefined,
-        }),
-      },
-    );
-    const assigned = await readApiJson<ApiFailurePayload>(
-      assignResponse,
-      'Failed to assign unit to force',
-    );
-    assertOperationSuccess(assigned, 'Failed to assign unit to force');
-    if (unit.arrivesOnTurn) arrivals[assignmentId] = unit.arrivesOnTurn;
-  }
-
-  return { forceId, arrivals };
+  units.forEach(({ arrivesOnTurn }, index) => {
+    if (arrivesOnTurn)
+      arrivals[itemAt(force.assignments, index).id] = arrivesOnTurn;
+  });
+  return { forceId: force.id, totalBV: force.stats.totalBV, arrivals };
 }
 
 export async function createConfiguredEncounter({
@@ -242,13 +207,14 @@ interface IMeasuredForce {
  */
 export async function forceToAnswer({
   campaignId,
-  playerForceId,
+  sentBV,
   sent,
   ownLance,
   fetchImpl,
 }: {
   readonly campaignId: string;
-  readonly playerForceId: string;
+  /** The Battle Value of the force made of `sent`. */
+  readonly sentBV: number;
   readonly sent: readonly AssignedForceUnit[];
   /** The units of the battle's own lance that are fit to fight. */
   readonly ownLance: readonly AssignedForceUnit[];
@@ -260,10 +226,7 @@ export async function forceToAnswer({
     starting.length === sent.length &&
     ownLance.every(({ rosterUnitId }) => startingIds.has(rosterUnitId))
   )
-    return {
-      playerBV: await forceBattleValue(playerForceId, fetchImpl),
-      playerUnits: sent.length,
-    };
+    return { playerBV: sentBV, playerUnits: sent.length };
   const groups = [starting, ownLance];
   const { battleValues } = await readApiJson<{
     readonly battleValues: readonly number[];
@@ -291,20 +254,6 @@ export async function forceToAnswer({
       playerUnits: length,
     }))
     .reduce((a, b) => (b.playerBV > a.playerBV ? b : a));
-}
-
-/** The Battle Value of a force as it was just created. */
-async function forceBattleValue(
-  forceId: string,
-  fetchImpl: FetchImpl,
-): Promise<number> {
-  const { force } = await readApiJson<{
-    readonly force?: Pick<IForce, 'stats'>;
-  }>(
-    await fetchImpl(`/api/forces/${encodeURIComponent(forceId)}`),
-    'Failed to read the deployed force',
-  );
-  return force?.stats?.totalBV ?? 0;
 }
 
 /** The enemy of a campaign battle, measured against `playerBV`. */

@@ -136,16 +136,12 @@ function makeMaterializationFetch(
           force: {
             id: `force-${forceCount}`,
             assignments: makeForceAssignments(forceCount),
+            stats: { totalBV },
           },
         },
         201,
       );
     }
-    if (call.url.startsWith('/api/forces/assignments/')) {
-      return jsonResponse({ success: true });
-    }
-    if (call.url === '/api/forces/force-1')
-      return jsonResponse({ force: { stats: { totalBV } } });
     if (call.url === '/api/encounters' && init?.method === 'POST') {
       return jsonResponse(
         {
@@ -171,8 +167,8 @@ function makeMaterializationFetch(
 
 function assignmentBodies(calls: readonly FetchCall[]): readonly unknown[] {
   return calls
-    .filter((call) => call.url.startsWith('/api/forces/assignments/'))
-    .map(requestBody);
+    .filter((call) => call.url === '/api/forces')
+    .flatMap((call) => (requestBody(call) as { units: unknown[] }).units);
 }
 
 describe('materializeCampaignMissionEncounter', () => {
@@ -672,13 +668,7 @@ describe('materializeCampaignMissionEncounter', () => {
       calls.map((call) => `${call.init?.method ?? 'GET'} ${call.url}`),
     ).toEqual([
       'POST /api/forces',
-      'PUT /api/forces/assignments/assignment-1-1',
-      'PUT /api/forces/assignments/assignment-1-2',
-      'PUT /api/forces/assignments/assignment-1-3',
-      'PUT /api/forces/assignments/assignment-1-4',
-      'GET /api/forces/force-1',
       'POST /api/forces',
-      'PUT /api/forces/assignments/assignment-2-1',
       'POST /api/encounters',
       'PATCH /api/encounters/enc-organic',
       'PUT /api/encounters/enc-organic/player-force',
@@ -1073,14 +1063,12 @@ describe('materializeCampaignMissionEncounter', () => {
         },
       });
 
-      // The Battle Value is read once all three units are in the force; the
+      // The Battle Value is that of the force with all three units; the
       // caller's `rosterUnits` (length 1 here) would field a lopsided battle.
-      expect(calls.slice(1, 5).map((call) => call.url)).toEqual([
-        '/api/forces/assignments/assignment-1-1',
-        '/api/forces/assignments/assignment-1-2',
-        '/api/forces/assignments/assignment-1-3',
-        '/api/forces/force-1',
-      ]);
+      expect(requestBody(calls[0])).toMatchObject({
+        units: [{}, {}, {}],
+      });
+      expect(calls[1].url).toBe('/api/forces');
     });
   });
 

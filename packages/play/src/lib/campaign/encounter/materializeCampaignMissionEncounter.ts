@@ -318,13 +318,12 @@ export async function materializeCampaignMissionEncounter({
       }
     }
 
-    const { forceId: playerForceId, arrivals: ownArrivals } =
-      await createAssignedForceWithUnits({
-        campaignId: campaign.id,
-        name: `${campaign.name} ${mission?.name ?? missionId} ${playerUnits.length > 4 ? 'Company' : 'Lance'}`,
-        units: playerUnits,
-        fetchImpl,
-      });
+    const playerForce = await createAssignedForceWithUnits({
+      campaignId: campaign.id,
+      name: `${campaign.name} ${mission?.name ?? missionId} ${playerUnits.length > 4 ? 'Company' : 'Lance'}`,
+      units: playerUnits,
+      fetchImpl,
+    });
     const terms =
       battle ?? missionBattleTerms(missionId, mission, campaign.currentDate);
     const { units: enemies } = await opponentsFor({
@@ -335,7 +334,7 @@ export async function materializeCampaignMissionEncounter({
       ...enemyBrings(campaign, mission, battle),
       ...(await forceToAnswer({
         campaignId: campaign.id,
-        playerForceId,
+        sentBV: playerForce.totalBV,
         sent: playerUnits,
         ownLance: rosterUnitsToForceUnits(ownLance),
         fetchImpl,
@@ -366,13 +365,13 @@ export async function materializeCampaignMissionEncounter({
       battle,
       // The employer's units need room on the map too.
       playerUnits: playerUnits.length + (battle?.allies?.length ?? 0),
-      arrivals: ownArrivals,
+      arrivals: playerForce.arrivals,
       fetchImpl,
     });
 
     await attachEncounterForce({
       encounterId,
-      forceId: playerForceId,
+      forceId: playerForce.forceId,
       side: 'player-force',
       fetchImpl,
     });
@@ -392,7 +391,7 @@ export async function materializeCampaignMissionEncounter({
         campaignId: campaign.id,
         missionId,
         encounterId,
-        playerForceId,
+        playerForceId: playerForce.forceId,
         opponentForceId,
       },
       metadata: {
@@ -407,7 +406,7 @@ export async function materializeCampaignMissionEncounter({
       rosterUnits,
       encounterId,
       reused: false,
-      playerForceId,
+      playerForceId: playerForce.forceId,
       opponentForceId,
     });
 

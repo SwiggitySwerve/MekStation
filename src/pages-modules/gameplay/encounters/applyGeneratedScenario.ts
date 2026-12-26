@@ -114,8 +114,8 @@ export async function applyGeneratedScenario(
       ),
       units,
       fetchImpl: fetch,
-      onCreated: (forceId) => created.unshift(`/api/forces/${forceId}`),
     }));
+    created.unshift(`/api/forces/${opponentForceId}`);
     await send(
       'PATCH',
       encounterPath(encounter.id),

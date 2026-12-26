@@ -1,0 +1,199 @@
+import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import { createAssignedForceWithUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.rest';
+/**
+ * Launching a contract battle against the real routes and database: one
+ * request for each of the two forces, and what a lost or refused one leaves.
+ */
+import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
+import { getForceRepository } from '@/services/forces/ForceRepository';
+import { getPilotRepository } from '@/services/pilots/PilotRepository';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
+import { createContract } from '@/types/campaign/Mission';
+import { PilotType } from '@/types/pilot';
+import { ASK_AGAIN_AFTER_MS } from '@/utils/loadJson';
+
+import {
+  createInProcessApiFetch,
+  initializeInProcessApiDatabase,
+} from '../inProcessApiRouter';
+
+const api = createInProcessApiFetch();
+const REFS = ['locust-lct-1v', 'hunchback-hbk-4g', 'marauder-mad-3r'];
+let requests: string[];
+
+beforeAll(initializeInProcessApiDatabase);
+beforeEach(() => {
+  requests = [];
+  for (const { id } of getForceRepository().getAllForces())
+    getForceRepository().deleteForce(id);
+  // The pause before a silent server is asked again takes no time.
+  const { setTimeout } = globalThis;
+  jest
+    .spyOn(globalThis, 'setTimeout')
+    .mockImplementation(((run: () => void, ms?: number) =>
+      setTimeout(
+        run,
+        ms === ASK_AGAIN_AFTER_MS ? 0 : ms,
+      )) as typeof globalThis.setTimeout);
+});
+afterEach(() => jest.restoreAllMocks());
+
+/**
+ * The server, which loses the answer to the `lost`th new force; it got the
+ * request before that if `works`. The first question after it fails as well.
+ */
+function server(lost = 0, works = true): typeof fetch {
+  let created = 0;
+  let down = false;
+  return (async (input: string, init?: RequestInit) => {
+    requests.push(`${init?.method ?? 'GET'} ${input}`);
+    if (down) {
+      down = false;
+      throw new TypeError('Failed to fetch');
+    }
+    if (input !== '/api/forces' || ++created !== lost) return api(input, init);
+    down = true;
+    const response = works ? await api(input, init) : null;
+    return {
+      ok: true,
+      status: 201,
+      json: async () => {
+        await response?.json();
+        throw new TypeError('network error');
+      },
+    };
+  }) as typeof fetch;
+}
+
+const pilot = (name: string) =>
+  getPilotRepository().create({
+    identity: { name },
+    type: PilotType.Persistent,
+    skills: { gunnery: 4, piloting: 5 },
+  }).id;
+
+const launch = (fetchImpl: typeof fetch, pilotId = pilot('Anna')) => {
+  const contract = createContract({
+    id: 'contract-1',
+    name: 'Border Raid',
+    employerId: 'Davion',
+    targetId: 'Kurita',
+    status: MissionStatus.ACTIVE,
+  });
+  return materializeCampaignMissionEncounter({
+    campaign: {
+      id: 'campaign-1',
+      name: 'Gray Dawn',
+      currentDate: new Date('3025-06-15T00:00:00.000Z'),
+      missions: new Map([[contract.id, contract]]),
+      refitOrders: [],
+    },
+    missionId: contract.id,
+    rosterUnits: REFS.map((unitRef, index) => ({
+      unitId: `u${index}`,
+      unitName: unitRef,
+      chassisVariant: unitRef,
+      pilotId: index === 0 ? pilotId : pilot(`Pilot ${index}`),
+      unitRef,
+      readiness: 'Ready',
+    })),
+    catalog: readyCanonicalCatalog(REFS),
+    fetchImpl,
+  });
+};
+
+/** The stored forces, oldest first, without their random ids. */
+const stored = () =>
+  [...getForceRepository().getAllForces()]
+    .sort(
+      (a, b) =>
+        Number(b.name.startsWith('Gray')) - Number(a.name.startsWith('Gray')),
+    )
+    .map(({ name, forceType, assignments, stats }) => ({
+      name,
+      forceType,
+      totalBV: stats.totalBV,
+      units: assignments.flatMap(({ slot, unitId, position, rosterUnitId }) =>
+        unitId ? [{ slot, unitId, position, rosterUnitId }] : [],
+      ),
+    }));
+
+it('sends one request for each force and none to read it back', async () => {
+  const { encounterId } = await launch(server());
+  expect(requests).toEqual([
+    'POST /api/forces',
+    'POST /api/forces',
+    'POST /api/encounters',
+    `PATCH /api/encounters/${encounterId}`,
+    `PUT /api/encounters/${encounterId}/player-force`,
+    `PUT /api/encounters/${encounterId}/opponent-force`,
+  ]);
+  const [mine, enemy] = stored();
+  expect(mine.units.map(({ unitId }) => unitId)).toEqual(REFS);
+  expect(mine.units.map(({ rosterUnitId }) => rosterUnitId)).toEqual([
+    'u0',
+    'u1',
+    'u2',
+  ]);
+  // Drawn from the Battle Value of all three.
+  expect(enemy.totalBV).toBeGreaterThan(mine.totalBV * 0.8);
+});
+
+it.each([1, 2])(
+  'goes on as if nothing happened when the answer to force %i is lost',
+  async (lost) => {
+    await launch(server());
+    const usual = stored();
+    for (const { id } of getForceRepository().getAllForces())
+      getForceRepository().deleteForce(id);
+
+    requests = [];
+    await launch(server(lost));
+    expect(stored()).toEqual(usual);
+    expect(requests.filter((one) => one === 'POST /api/forces')).toHaveLength(
+      2,
+    );
+  },
+);
+
+it('fails without a force when the request never arrived, and works on a retry', async () => {
+  await expect(launch(server(1, false))).rejects.toThrow(
+    'The connection was lost before the change was stored. Try again.',
+  );
+  expect(stored()).toEqual([]);
+  await launch(server());
+  expect(stored()).toHaveLength(2);
+});
+
+it('leaves no force behind when the server refuses a unit', async () => {
+  await expect(launch(server(), 'nobody')).rejects.toThrow('Pilot not found');
+  expect(requests).toEqual(['POST /api/forces']);
+  expect(stored()).toEqual([]);
+});
+
+it('gives the Battle Value and the slots of late units as stored', async () => {
+  const force = await createAssignedForceWithUnits({
+    name: 'Alpha',
+    units: REFS.map((unitRef, index) => ({
+      unitRef,
+      ...(index > 0 && { arrivesOnTurn: index + 4 }),
+    })),
+    fetchImpl: api,
+  });
+  const read = getForceRepository().getForceById(force.forceId);
+  expect(force.totalBV).toBe(read?.stats.totalBV);
+  expect(force.totalBV).toBeGreaterThan(0);
+  expect(force.arrivals).toEqual({
+    [read?.assignments[1].id ?? '']: 5,
+    [read?.assignments[2].id ?? '']: 6,
+  });
+});
+
+it('refuses more units than the formation has slots', async () => {
+  const units = Array.from({ length: 5 }, () => ({ unitRef: REFS[0] }));
+  const lance = { name: 'A', units, forceType: 'lance' as never };
+  await expect(
+    createAssignedForceWithUnits({ ...lance, fetchImpl: api }),
+  ).rejects.toThrow('refusing to drop units');
+  expect(stored()).toEqual([]);
+});

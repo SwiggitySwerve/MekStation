@@ -9,6 +9,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMocks, type RequestMethod } from 'node-mocks-http';
 
+import { skipPauses } from '@/__tests__/integration/storeApi.test-helpers';
 import { ToastProvider } from '@/components/shared/Toast';
 import {
   createInProcessApiFetch,
@@ -52,6 +53,10 @@ const LISTS: Readonly<
   'GET /api/pilots': pilotsHandler,
   'POST /api/pilots': pilotsHandler,
 };
+
+// A page that got no answer asks again at once.
+beforeEach(skipPauses);
+afterEach(() => jest.restoreAllMocks());
 
 /** The in-process API plus the list, pilot and delete routes this page also calls. */
 function pageFetch(): typeof fetch {
@@ -117,7 +122,7 @@ async function applyFromThePage(): Promise<void> {
 
 it.each([
   ['a pilot', 'POST /api/pilots', 2],
-  ['a unit in the force', 'PUT /api/forces/assignments/', 2],
+  ['the force', 'POST /api/forces', 1],
   ['the encounter', 'PATCH /api/encounters/', 1],
 ])(
   'leaves no force or pilot behind when saving %s fails',

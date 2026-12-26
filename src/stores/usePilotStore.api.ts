@@ -23,6 +23,7 @@ import {
   PilotType,
 } from '@/types/pilot';
 import { loadJson, readJson, sendRequest } from '@/utils/loadJson';
+import { answerFrom, holds, sendOnce } from '@/utils/lostAnswer';
 import { newRecordId } from '@/utils/uuid';
 
 import type {
@@ -45,7 +46,6 @@ import {
   keepUnsavedRecords,
   restoreUnsavedRecords,
 } from './unsavedPilotRecords';
-import { answerFrom, holds, sendOnce } from './utils/lostAnswer';
 
 /**
  * A pilot request not answered by then is aborted and fails like any other:

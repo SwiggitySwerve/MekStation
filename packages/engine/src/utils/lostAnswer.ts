@@ -1,4 +1,4 @@
-import { NoAnswerError, untilAnswered } from '@/utils/loadJson';
+import { NoAnswerError, untilAnswered } from './loadJson';
 
 /** The answer to a change, from whether the server turned out to have it. */
 export const answerFrom = (

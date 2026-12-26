@@ -149,9 +149,7 @@ it.each(['encounter', 'mission'] as const)(
           if (url === '/api/forces' && init?.method === 'POST') {
             const created = [playerForce, opponentForce][forceIndex++];
             payload = { success: true, id: created.id, force: created };
-          } else if (url === `/api/forces/${playerForce.id}`)
-            payload = { force: playerForce };
-          else if (url === '/api/encounters' && init?.method === 'POST')
+          } else if (url === '/api/encounters' && init?.method === 'POST')
             payload = { success: true, id: 'encounter-bv' };
           return {
             ok: true,
