@@ -155,7 +155,7 @@ function persistSourceRecord(
     return plan;
   });
 
-  return tx();
+  return tx.immediate();
 }
 
 /**
@@ -328,7 +328,7 @@ export function storeRedeemedReplica(
     campaignRecordRow.write(db, stored, 'replica');
     return { kind: 'ok', record: stored };
   });
-  return tx();
+  return tx.immediate();
 }
 
 /**
