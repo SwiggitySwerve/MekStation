@@ -39,20 +39,20 @@ import { answerDesign } from './homeDoorDesignPage';
 import { createDesignShelf } from './homeDoorDesigns';
 import { deviceRequest, deviceRoute } from './homeDoorDeviceHttp';
 import { createDeviceRequests, type IDeviceRequests } from './homeDoorDevices';
-import { enter, join } from './homeDoorEntry';
+import { codeEntry, enter, join, withoutGame } from './homeDoorEntry';
 import { watchGameOver } from './homeDoorGameOver';
 import { createDoorGuests, type IDoorGuests } from './homeDoorGuests';
 import { redirect, writeJson } from './homeDoorHttp';
 import {
   writeBookmarkChoice,
   writeEntryPage,
-  writeNoGame,
   writeRefusal,
 } from './homeDoorPages';
 import { returningGuest } from './homeDoorPlayers';
 import {
   allowedDoorRoute,
   askAsThisComputer,
+  bookmarkedGame,
   confirmedBattlePage,
   doorGamePage,
   doorHeadersOk,
@@ -164,7 +164,8 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
         return enter(seats, res, target.query);
       // A scanner can open the form from outside the site. It cannot
       // use this exception to read a session or choose a different game.
-      if (seats && entry?.code && !fromHome(at, req))
+      if (entry?.code && !fromHome(at, req)) {
+        if (!seats) return writeRefusal(res, entry.matchId);
         return writeEntryPage(
           res,
           200,
@@ -174,20 +175,18 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
             : entry.code,
           entry.matchId,
         );
+      }
     }
     if (!fromHome(at, req)) return writeRefusal(res);
+    const selected =
+      entry?.matchId ??
+      (isGet && target ? bookmarkedGame(target.path, target.query) : undefined);
+    if (!seats) return withoutGame(req, res, target?.path, selected);
     if (deviceRoute(req))
       return deviceRequest(seats, req, res, peerAddress(req) ?? '');
-    if (!seats)
-      return isGet && target?.path === '/'
-        ? writeNoGame(res)
-        : writeRefusal(res);
     const { game, guests } = seats;
     const session = sessionOf(req, game);
-    if (
-      (target?.path === '/door' || target?.path === RETURN_TO_GAME) &&
-      req.method === 'POST'
-    )
+    if (target && codeEntry(target.path) && req.method === 'POST')
       return join(
         seats,
         req,
@@ -198,7 +197,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       );
     const guest = await returningGuest(seats, session);
     if (guest === 'not-playing')
-      return writeEntryPage(res, 409, BATTLE_STARTED, '', entry?.matchId);
+      return writeEntryPage(res, 409, BATTLE_STARTED, '', selected);
     if (!guest || !session) {
       return target?.path === '/' && isGet
         ? writeEntryPage(
@@ -208,7 +207,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
             entry?.matchId && entry.matchId !== game.matchId ? '' : entry?.code,
             entry?.matchId,
           )
-        : writeRefusal(res);
+        : writeRefusal(res, selected);
     }
     // Root links predate match-specific invitations. With multiple sessions
     // we cannot infer which game a saved code or a disconnected page meant.
@@ -262,7 +261,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     if (record) return writeJson(res, 200, record);
     if (route !== 'app') {
       logger.warn(`[home-door] refused ${req.method} ${req.url}`);
-      return writeRefusal(res);
+      return writeRefusal(res, selected);
     }
     askAsThisComputer(req, game);
     await options.handleRequest(req, res);

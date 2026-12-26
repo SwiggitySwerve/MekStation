@@ -2,7 +2,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { TokenIssueBodySchema } from '@/lib/api/securitySchemas';
-import { BATTLE_STARTED } from '@/lib/multiplayer/homeDoorGame';
+import {
+  ASK_TO_JOIN,
+  BATTLE_STARTED,
+  RETURN_TO_GAME,
+} from '@/lib/multiplayer/homeDoorGame';
+import { readHomeEntry } from '@/lib/multiplayer/homeDoorStatus';
 
 import type { IDoorGuests } from './homeDoorGuests';
 
@@ -11,6 +16,7 @@ import { readBody, redirect } from './homeDoorHttp';
 import {
   writeBookmarkChoice,
   writeEntryPage,
+  writeNoGame,
   writeRefusal,
   writeWayIn,
 } from './homeDoorPages';
@@ -45,25 +51,62 @@ export function doorName(form: URLSearchParams): string | undefined {
   return name.success ? name.data : undefined;
 }
 
+const WAIT = '/door/wait';
+const WAIT_GAME = WAIT + '?game=';
+
+// A new listener has no record of the old ticket. Keep the guest's selection
+// in the wait URL, independently of the cookies used to collect a session.
+export function waitTarget(url?: string): { matchId?: string } | null {
+  if (url === WAIT) return {};
+  if (!url?.startsWith(WAIT_GAME)) return null;
+  return readHomeEntry(url.slice(WAIT.length));
+}
+
+export function waitLocation(matchId?: string): string {
+  return matchId ? WAIT_GAME + encodeURIComponent(matchId) : WAIT;
+}
+
+export function codeEntry(path?: string): boolean {
+  return path === '/door' || path === RETURN_TO_GAME;
+}
+
+export function selectedGame(form: URLSearchParams | null): string | undefined {
+  return form?.get('returnMatchId') ?? undefined;
+}
+
+/** A design-only listener has no game to check. Keep the original choice
+ * in the page URL or the refusal link until a host opens a game again. */
+export async function withoutGame(
+  req: IncomingMessage,
+  res: ServerResponse,
+  path: string | undefined,
+  bookmark?: string,
+): Promise<void> {
+  if (req.method === 'GET') {
+    if (path === '/') return writeNoGame(res);
+    return writeRefusal(res, waitTarget(req.url)?.matchId ?? bookmark);
+  }
+  const posted =
+    req.method === 'POST' && (codeEntry(path) || req.url === ASK_TO_JOIN);
+  return writeRefusal(
+    res,
+    posted ? selectedGame(await readDoorForm(req)) : undefined,
+  );
+}
+
 export function requestedGameMatches(
   form: URLSearchParams,
   game: IDoorGame,
   required = false,
 ): boolean {
-  const selected = form.get('returnMatchId');
-  return selected === null ? !required : selected === game.matchId;
+  const selected = selectedGame(form);
+  return selected === undefined ? !required : selected === game.matchId;
 }
 
 /** Every correction keeps the game that the guest originally selected. */
 export function entryRetry(res: ServerResponse, form: URLSearchParams) {
   return (status: number, problem: string) =>
-    writeEntryPage(
-      res,
-      status,
-      problem,
-      '',
-      form.get('returnMatchId') ?? undefined,
-    );
+    writeEntryPage(res, status, problem, '', selectedGame(form));
 }
 
 export async function join(

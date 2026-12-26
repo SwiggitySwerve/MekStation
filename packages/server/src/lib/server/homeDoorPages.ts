@@ -5,7 +5,11 @@
 
 import type { ServerResponse } from 'node:http';
 
-import { BATTLE_STARTED, RETURN_TO_GAME } from '@/lib/multiplayer/homeDoorGame';
+import {
+  ASK_TO_JOIN,
+  BATTLE_STARTED,
+  RETURN_TO_GAME,
+} from '@/lib/multiplayer/homeDoorGame';
 import { homeEntry } from '@/lib/multiplayer/homeDoorStatus';
 
 export const PAGE_HEADERS = {
@@ -79,7 +83,7 @@ export function writeEntryPage(
   const nameField = `<label for="name">Your Name</label>
 <input id="name" name="name" form="entry" autocomplete="nickname" required maxlength="64"${code ? ' autofocus' : ''} aria-describedby="required">
 <p id="required" class="hint required">${started ? 'Enter your name to ask for your seat.' : code ? 'Enter your name to join.' : 'Enter your name. You can ask to join without a code.'}</p>`;
-  const ask = `<button type="submit" form="entry" formaction="/door/ask" formnovalidate${started ? '' : ' class="secondary"'}>Ask to Join</button>`;
+  const ask = `<button type="submit" form="entry" ${started ? '' : 'class="secondary" '}formaction="${ASK_TO_JOIN}" formnovalidate>Ask to Join</button>`;
   const form = `<form method="post" action="${returnMatchId ? RETURN_TO_GAME : '/door'}" id="entry"${problem && !started ? ' aria-describedby="problem"' : ''}>
 ${returnMatchId ? `<input type="hidden" name="returnMatchId" value="${encodeURIComponent(returnMatchId)}">` : ''}
 <label for="code">Code</label>

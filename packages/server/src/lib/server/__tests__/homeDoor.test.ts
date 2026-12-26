@@ -843,7 +843,12 @@ describe('Allow on the home network', () => {
     expect(status().requests).toHaveLength(1);
   });
 
-  it.each(['Ask to Join', 'waiting page'])(
+  it.each([
+    'Ask to Join',
+    'waiting page',
+    'Enter Code then Join Game',
+    'Enter Code then Ask to Join',
+  ])(
     'keeps the selected battle while only designs are shared (%s)',
     async (page) => {
       const askFrom = (reply: IReply) => {
@@ -857,18 +862,36 @@ describe('Allow on the home network', () => {
       };
       const initial = await send(port, 'GET', `/?game=${matchId}`);
       expect(initial.body).toContain(`name="returnMatchId" value="${matchId}"`);
-      const pending = page === 'waiting page' ? await askFrom(initial) : null;
+      const pending = page === 'Ask to Join' ? null : await askFrom(initial);
       if (pending)
         expect(pending.headers.location).toBe(`/door/wait?game=${matchId}`);
+
+      let form = initial;
+      if (pending && page.startsWith('Enter Code')) {
+        const waiting = await send(port, 'GET', pending.headers.location!, {
+          Cookie: cookies(pending),
+        });
+        const enter = /<a href="([^"]+)">Enter Code/.exec(waiting.body)?.[1];
+        if (!enter) throw new Error('Missing code link');
+        form = await send(port, 'GET', enter);
+        expect(form.body).toContain(`name="returnMatchId" value="${matchId}"`);
+      }
 
       await door.close();
       await door.share(sharedDesign, LOOPBACK.address);
       port = status().port;
-      const refused = pending
-        ? await send(port, 'GET', pending.headers.location!, {
-            Cookie: cookies(pending),
-          })
-        : await askFrom(initial);
+      const refused =
+        pending && page === 'waiting page'
+          ? await send(port, 'GET', pending.headers.location!, {
+              Cookie: cookies(pending),
+            })
+          : page === 'Enter Code then Join Game'
+            ? await post('return', {
+                name: 'Bea',
+                code: 'EXAMPLE1',
+                returnMatchId: matchId,
+              })
+            : await askFrom(form);
       expect(refused.status).toBe(403);
       const link = /<a href="([^"]+)"/.exec(refused.body)?.[1];
       if (!link) throw new Error('Missing return link');
@@ -891,6 +914,36 @@ describe('Allow on the home network', () => {
       expect(status()).toMatchObject({ matchId: next.matchId, requests: [] });
     },
   );
+
+  it.each(['ABC234?game=', ''])(
+    'keeps an explicit battle in a saved lobby link (%s)',
+    async (prefix) => {
+      const chosen = 'd49117e4-8e91-4315-809f-b3c19c1219b0';
+      const path = '/multiplayer/lobby/' + prefix + chosen;
+      const checkLink = async () => {
+        const reply = await send(port, 'GET', path);
+        expect(reply.status).toBe(403);
+        expect(reply.body).toContain(`href="/?game=${chosen}"`);
+      };
+      await checkLink();
+      await door.close();
+      await door.share(sharedDesign, LOOPBACK.address);
+      port = status().port;
+      await checkLink();
+    },
+  );
+
+  it('keeps the selected game on a scanned link while only designs are shared', async () => {
+    await door.close();
+    await door.share(sharedDesign, LOOPBACK.address);
+    port = status().port;
+    const reply = await send(port, 'GET', '/?code=ABC23456&game=earlier', {
+      'Sec-Fetch-Site': 'cross-site',
+    });
+    expect(reply.status).toBe(403);
+    expect(reply.body).toContain('href="/?game=earlier"');
+    expect(reply.body).not.toContain('ABC23456');
+  });
 
   it('keeps a selected battle on the request after code entry finds it in progress', async () => {
     const cookie = await session(port, status().code, 'Visitor');

@@ -7,7 +7,8 @@ import {
   DEVICE_WAIT_MS,
   deviceChallenge,
 } from '@/lib/multiplayer/homeDoorDevices';
-import { homeEntry, readHomeEntry } from '@/lib/multiplayer/homeDoorStatus';
+import { ASK_TO_JOIN } from '@/lib/multiplayer/homeDoorGame';
+import { homeEntry } from '@/lib/multiplayer/homeDoorStatus';
 import { verifySignature } from '@/services/vault/IdentityService';
 
 import type { IDeviceRequests, DoorAdmission } from './homeDoorDevices';
@@ -21,6 +22,9 @@ import {
 } from './homeDoorCookies';
 import {
   readDoorForm,
+  selectedGame,
+  waitLocation,
+  waitTarget,
   doorName,
   requestedGameMatches,
   entryRetry,
@@ -38,17 +42,6 @@ import { doorGamePage, type IDoorGame } from './homeDoorPolicy';
 const DEVICE = 'mekstation_home_device';
 const TICKET = 'mekstation_home_request';
 const TRY_LATER = 'Too many requests. Try again in two minutes.';
-const ASK = '/door/ask';
-const WAIT = '/door/wait';
-const WAIT_GAME = WAIT + '?game=';
-
-// A new listener has no record of the old ticket. Keep the guest's selection
-// in the wait URL, independently of the cookies used to collect a session.
-function waitTarget(url?: string): { matchId?: string } | null {
-  if (url === WAIT) return {};
-  if (!url?.startsWith(WAIT_GAME)) return null;
-  return readHomeEntry(url.slice(WAIT.length));
-}
 
 function cookie(name: string, value: string, age: number): string {
   return `${name}=${value}; Path=/door/; Max-Age=${age / 1000}; HttpOnly; SameSite=Strict`;
@@ -111,10 +104,7 @@ function answer(
   if (result.kind !== 'waiting') return writeRefusal(res, returnMatchId);
   const { ticket, word } = result;
   if (!browserSecret) return writeJson(res, 202, { ticket, word });
-  const location = returnMatchId
-    ? WAIT_GAME + encodeURIComponent(returnMatchId)
-    : WAIT;
-  redirect(res, location, [
+  redirect(res, waitLocation(returnMatchId), [
     cookie(DEVICE, browserSecret, SESSION_AGE_MS),
     cookie(TICKET, ticket, DEVICE_WAIT_MS),
   ]);
@@ -124,29 +114,25 @@ export function deviceRoute(req: IncomingMessage): boolean {
   return req.method === 'GET'
     ? waitTarget(req.url) !== null
     : req.method === 'POST' &&
-        [ASK, '/door/challenge', '/door/request', '/door/check'].includes(
-          req.url ?? '',
-        );
+        [
+          ASK_TO_JOIN,
+          '/door/challenge',
+          '/door/request',
+          '/door/check',
+        ].includes(req.url ?? '');
 }
 
 export async function deviceRequest(
-  seats:
-    | { devices: IDeviceRequests; game: IDoorGame; guests: IDoorGuests }
-    | undefined,
+  {
+    devices,
+    game,
+    guests,
+  }: { devices: IDeviceRequests; game: IDoorGame; guests: IDoorGuests },
   req: IncomingMessage,
   res: ServerResponse,
   address: string,
 ): Promise<void> {
   const wait = waitTarget(req.url);
-  if (!seats) {
-    // While only designs are shared, a retry still belongs to the chosen game.
-    const selected =
-      req.url === ASK
-        ? (await readDoorForm(req))?.get('returnMatchId')
-        : wait?.matchId;
-    return writeRefusal(res, selected ?? undefined);
-  }
-  const { devices, game, guests } = seats;
   if (wait) {
     const value = browser(req);
     if (!value || (wait.matchId && wait.matchId !== game.matchId))
@@ -221,6 +207,6 @@ export async function deviceRequest(
       displayName: name,
     }),
     value,
-    form.get('returnMatchId') ?? undefined,
+    selectedGame(form),
   );
 }
