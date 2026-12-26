@@ -781,6 +781,11 @@ export interface IUnitRevealedPayload {
   readonly detail: FogDetail;
   /** In a battle of more than two sides: the one that was told. */
   readonly toSide?: GameSide;
+  /**
+   * The side found it out itself. Only in the log of that side, never in a
+   * record: `lib/battle-session/fogView/finds.ts`.
+   */
+  readonly bySight?: true;
 }
 
 /**

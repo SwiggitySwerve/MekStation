@@ -4,6 +4,7 @@
  * its recorded place: the fold then goes on from the last unchanged event.
  */
 import type {
+  GameSide,
   IGameCreatedPayload,
   IGameEvent,
   IGameState,
@@ -15,6 +16,7 @@ import { GameEventType } from '@/types/gameplay';
 import { applyEvent, createInitialGameState } from '@/utils/gameplay/gameState';
 import { buildVisibilityState } from '@/utils/gameplay/visibility';
 
+import { findEvents } from './finds';
 import { FoldedGrid } from './foldedGrid';
 import { knowledgeAfter, NO_KNOWLEDGE, type FogKnowledge } from './knowledge';
 
@@ -106,6 +108,25 @@ export class KnowledgeTrail {
     }
     this.steps = steps;
     return knowledge;
+  }
+
+  /**
+   * `shown`, events of the finished `record`, each followed by what `side`
+   * found with it.
+   */
+  public withFinds(
+    shown: readonly IGameEvent[],
+    record: readonly IGameEvent[],
+    side: GameSide,
+  ): readonly IGameEvent[] {
+    this.after(record);
+    const found = new Map(
+      record.map((event, index) => {
+        const known = (at: number) => this.steps[at]?.knowledge[side] ?? {};
+        return [event.id, findEvents(event, known(index - 1), known(index))];
+      }),
+    );
+    return shown.flatMap((event) => [event, ...(found.get(event.id) ?? [])]);
   }
 
   /** The board as it was in one of `turns()`. */

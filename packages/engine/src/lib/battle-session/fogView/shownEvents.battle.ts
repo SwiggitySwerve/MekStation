@@ -338,6 +338,7 @@ export const BATTLE_RULES = {
       unitId: 'open',
       detail: 'open',
       toSide: 'open',
+      bySight: 'open',
     } satisfies Record<keyof IUnitRevealedPayload, Field>,
   },
   [GameEventType.GmCorrectionApplied]: gmCorrectionRule,

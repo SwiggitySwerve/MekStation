@@ -33,6 +33,8 @@ tell that the other side has entries.
   then known **exactly** (the record sheet), one step at each change of phase
   that begins and ends with the unit in sight. A step once reached is kept. The
   host may set `fogDetail`, the last step a match allows.
+- The log of a side has a row for each step it reached by sight. The record has
+  no such event, so after the battle the rows are told again from it.
 - A unit out of sight keeps the mark where it was last seen, as it was then.
   When that hex comes into sight and the unit is not there, the mark goes.
 - Who sees a carrier sees who rides in it, as far as the carrier is known; how

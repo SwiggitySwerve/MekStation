@@ -941,6 +941,7 @@ function NetworkedBattle({
         <NetworkedBattleHistory
           session={mirrorSession}
           events={mirrorEvents}
+          side={localSide}
           commands={commandsUnit}
           wentBackTo={wentBackTo}
         />

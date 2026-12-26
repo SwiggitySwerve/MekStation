@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
 
-import type { IGameEvent, IGameSession } from '@/types/gameplay';
+import type { GameSide, IGameEvent, IGameSession } from '@/types/gameplay';
 import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 
+import { useFindRows } from '@/components/gameplay/battleLog/useFindRows';
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
 import {
   displayMovementRejections,
@@ -18,6 +19,8 @@ export interface INetworkedBattleHistoryProps {
    * only, never `session.events`.
    */
   readonly events: readonly IGameEvent[];
+  /** The viewer's side; null for a watcher. */
+  readonly side?: GameSide | null;
   /** Whether the viewer orders this unit; a spectator orders none. */
   readonly commands?: (unitId: string) => boolean;
   /** Where the game master last went back to. */
@@ -36,6 +39,7 @@ const ordersNone = () => false;
 export function NetworkedBattleHistory({
   session,
   events,
+  side = null,
   commands = ordersNone,
   wentBackTo,
 }: INetworkedBattleHistoryProps): React.ReactElement {
@@ -50,7 +54,7 @@ export function NetworkedBattleHistory({
   );
   return (
     <EventLogDisplay
-      events={shown}
+      events={useFindRows(session, shown, side)}
       actorLookup={actorLookup}
       wentBackTo={wentBackTo}
       floating

@@ -30,6 +30,7 @@ import {
   isMatchWireSealedDeclaration,
   isSealedChoiceRevealPoint,
 } from '../sealedChoices';
+import { findEvents } from './finds';
 import { FoldedGrid } from './foldedGrid';
 import {
   contactsOf,
@@ -37,6 +38,7 @@ import {
   NO_KNOWLEDGE,
   sideSeesHex,
   type FogKnowledge,
+  type SideKnowledge,
 } from './knowledge';
 import { SeenFlights } from './seenFlights';
 import { shownEvent } from './shownEvents';
@@ -65,6 +67,11 @@ interface IHeldEvent {
   readonly event: IGameEvent;
   readonly held: boolean;
 }
+
+const inSight = (contacts: SideKnowledge): ReadonlySet<string> =>
+  new Set(
+    Object.entries(contacts).flatMap(([id, { seen }]) => (seen ? [id] : [])),
+  );
 
 export class FogViewFold {
   private readonly log: IGameEvent[] = [];
@@ -108,7 +115,7 @@ export class FogViewFold {
       this.opening = readBattleOpening(event.payload as IGameCreatedPayload);
       this.createdAt = event.timestamp;
     }
-    const before = this.sight();
+    const before = contactsOf(this.knowledge, this.options.audience);
     const released = this.fold(event);
     if (!this.opening) return null;
     this.knowledge = knowledgeAfter(
@@ -119,7 +126,7 @@ export class FogViewFold {
       this.options.audience !== 'watcher',
     );
     const source = this.source(this.opening);
-    const audience = this.eventAudience(source, before);
+    const audience = this.eventAudience(source, inSight(before));
     this.flights.after(this.state.units, this.state.turn, audience);
     const view = buildFogView(source, this.copy);
     const changes = viewChanges(this.view ?? {}, view);
@@ -134,6 +141,10 @@ export class FogViewFold {
       return [this.numbered(clean)];
     });
     this.lastTold = told;
+    // Watchers find nothing: they are told what every side knows.
+    if (this.options.audience !== 'watcher')
+      for (const find of findEvents(event, before, source.contacts))
+        events.push(this.numbered(find));
     return changes.length || events.length ? { changes, events } : null;
   }
 
@@ -225,13 +236,6 @@ export class FogViewFold {
       contacts: contactsOf(this.knowledge, audience),
       flightInSight: (unit) => this.flights.cut(unit),
     };
-  }
-
-  private sight(): ReadonlySet<string> {
-    const contacts = contactsOf(this.knowledge, this.options.audience);
-    return new Set(
-      Object.entries(contacts).flatMap(([id, { seen }]) => (seen ? [id] : [])),
-    );
   }
 
   private eventAudience(
