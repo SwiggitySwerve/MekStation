@@ -1324,6 +1324,11 @@ section.panel[data-battle-panel='roster'] {
   width: min(11.5rem, 100cqw - 108px);
   max-height: min(var(--panel-room), 50cqh - var(--panel-top) - 12px);
 }
+/* Turn Order ends above the middle of the board. Keep the finished match
+   and its replay link below the list while it is open. */
+.battle[data-panel='roster'] .serviceNotice:has(> [data-battle-result]) {
+  top: 50%;
+}
 /* On a short board four turns and both morale meters would land on the
    centre hex. Use the space alongside the lens, above the ally controls. */
 @container battle (orientation: landscape) and (height < 540px) {
@@ -1332,6 +1337,10 @@ section.panel[data-battle-panel='roster'] {
     transform: none;
     width: var(--unit-name-width);
     max-height: var(--panel-room);
+  }
+  .battle[data-panel='roster'] .serviceNotice:has(> [data-battle-result]) {
+    padding-left: var(--unit-name-width);
+    transform: translate(-50%, -50%);
   }
 }
 /* The full-width rail switches to a row at lg. In this panel the forces
