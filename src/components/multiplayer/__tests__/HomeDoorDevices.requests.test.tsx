@@ -125,7 +125,9 @@ it('explains lost access beside Forget without assuming a matching name is conne
   fireEvent.click(screen.getByText('Remembered Devices'));
   expect(
     screen.getByRole('button', { name: 'Forget' }),
-  ).toHaveAccessibleDescription(/disconnects.*approval or a code/);
+  ).toHaveAccessibleDescription(
+    /may disconnect\. It must ask again or use a code\. Turn Off disconnects all guests\./,
+  );
   expect(screen.getByTestId('home-door-device')).toHaveTextContent(
     'Approved for future lobbies.',
   );
@@ -210,9 +212,6 @@ it('puts the pending decision before setup and hands priority back after Decline
     expect(controls).toHaveClass('basis-full');
     const picture = within(invitation).getByRole('img');
     expect(picture).toBeVisible();
-    expect(picture.closest('figure')).toHaveClass(
-      'max-md:[&>svg]:scroll-mb-24',
-    );
     expect(priority).toHaveBeenLastCalledWith(true);
     fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
     await waitFor(() => expect(priority).toHaveBeenLastCalledWith(false));
@@ -272,7 +271,7 @@ it('explains that a forgotten device needs host approval to rejoin a running bat
   fireEvent.click(screen.getByText('Remembered Devices'));
   const forget = screen.getByRole('button', { name: 'Forget' });
   expect(forget).toHaveAccessibleDescription(
-    /disconnects.*approval to rejoin this battle/,
+    /may disconnect\. It must ask again\. Turn Off Network disconnects all guests\./,
   );
   expect(forget).not.toHaveAccessibleDescription(/code/);
 });
@@ -382,7 +381,7 @@ it.each([true, false])(
       expect(device).toHaveTextContent('Approved for future lobbies.');
       const forget = within(device).getByRole('button', { name: 'Forget' });
       expect(forget).toHaveAccessibleDescription(
-        /Pat · Browser.*Forget disconnects this device if in use/,
+        /Pat · Browser.*A forgotten device may disconnect/,
       );
       expect(forget).not.toHaveAccessibleDescription(/who is connected/);
     } finally {
@@ -403,8 +402,6 @@ it('leaves room for the seats below the open device list on a phone', () => {
       onDecide={decide}
     />,
   );
-  // The sticky Ready bar and the navigation cover the bottom of the page.
   const device = screen.getByTestId('home-door-device');
-  expect(device).toHaveClass('max-md:scroll-mb-44');
   expect(device.closest('fieldset')).toHaveClass('last:mb-0');
 });

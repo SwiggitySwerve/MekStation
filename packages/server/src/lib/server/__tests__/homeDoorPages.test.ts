@@ -47,7 +47,7 @@ it('gives the code form a touch-sized primary action without changing submission
   show((res) => writeEntryPage(res, 200, '', 'ABCD1234'));
   const form = document.querySelector('form')!;
   expect(form.method).toBe('post');
-  expect(form.getAttribute('action')).toBe('/door');
+  expect(form.getAttribute('action')).toBe('/door/code');
   expect(new FormData(form).get('code')).toBe('ABCD1234');
   const code = form.querySelector<HTMLInputElement>('#code')!;
   expect(code.value).toBe('ABCD1234');
@@ -400,7 +400,9 @@ it.each([undefined, 'a'])(
     expect(form.querySelector(codeAction)).toHaveTextContent('Join Open Lobby');
     expectIncomplete(form);
     expect(form.querySelector('[autofocus]')).toBeNull();
-    expect(form.getAttribute('action')).toBe(match ? '/door/return' : '/door');
+    expect(form.getAttribute('action')).toBe(
+      match ? '/door/return' : '/door/code',
+    );
     expect(new FormData(form).get('returnMatchId')).toBe(match ?? null);
     const ask = document.querySelector<HTMLButtonElement>(
       'button[formaction="/door/ask"]',

@@ -206,7 +206,7 @@ export function HomeDoorDevices({
   return (
     <fieldset
       disabled={busy}
-      className={`${inBattle ? 'mb-1' : 'my-2 last:mb-0'} min-w-0 space-y-2 max-md:[&_button]:scroll-mb-36`}
+      className={`${inBattle ? 'mb-1' : 'my-2 last:mb-0'} min-w-0 space-y-2`}
     >
       {requests.length > 0 && (
         <div className="border-border-theme divide-border-theme @container divide-y border-b">
@@ -228,13 +228,12 @@ export function HomeDoorDevices({
           className="border-border-theme-subtle rounded border max-md:[&>summary]:min-h-11"
         >
           <p>
-            {/* The status has no link from a device to a player, and a name is
-                not proof of one. Home Network lists who is connected. */}
+            {/* A friend's own MekStation that joined with a code cannot be tied
+                to its device, so Forget does not promise to disconnect it. */}
             <span id={forgetEffect}>
-              Forget disconnects this device if in use.{' '}
               {inBattle
-                ? 'It needs your approval to rejoin this battle.'
-                : 'It then needs approval or a code.'}
+                ? 'A forgotten device may disconnect. It must ask again. Turn Off Network disconnects all guests.'
+                : 'A forgotten device may disconnect. It must ask again or use a code. Turn Off disconnects all guests.'}
             </span>
           </p>
           {numbers.some(Boolean) && (
@@ -250,7 +249,7 @@ export function HomeDoorDevices({
                   data-testid="home-door-device"
                   key={device.deviceId}
                   aria-label={label}
-                  className="flex items-center gap-3 pt-2 max-md:scroll-mb-44"
+                  className="flex items-center gap-3 pt-2"
                 >
                   <div id={identity} className="min-w-0">
                     <DeviceName {...device} number={number} />

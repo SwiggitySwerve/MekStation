@@ -9,6 +9,7 @@ import { INVITATION_CODE_HELP } from '@/lib/multiplayer/homeDoorDevices';
 import {
   ASK_TO_JOIN,
   BATTLE_STARTED,
+  JOIN_WITH_CODE,
   RETURN_TO_GAME,
 } from '@/lib/multiplayer/homeDoorGame';
 import { homeEntry } from '@/lib/multiplayer/homeDoorStatus';
@@ -139,7 +140,7 @@ ${nameHint ? `<p id="required" class="hint required">${nameHint}</p>` : ''}`;
   const codeField = code
     ? `<span class="scan">${input}<span aria-hidden="true">${code.slice(0, 4)} ${code.slice(4)}</span></span>`
     : input;
-  const form = `<form method="post" action="${returnMatchId ? RETURN_TO_GAME : '/door'}" id="entry"${problem && !started ? ' aria-describedby="problem"' : ''}>
+  const form = `<form method="post" action="${returnMatchId ? RETURN_TO_GAME : JOIN_WITH_CODE}" id="entry"${problem && !started ? ' aria-describedby="problem"' : ''}>
 ${returnMatchId ? `<input type="hidden" name="returnMatchId" value="${encodeURIComponent(returnMatchId)}">` : ''}
 ${started ? '' : nameField}
 <label for="code">Invitation Code</label>

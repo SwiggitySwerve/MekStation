@@ -6,6 +6,7 @@ import { GUEST_LIST_FULL } from '@/lib/multiplayer/homeDoorDevices';
 import {
   ASK_TO_JOIN,
   BATTLE_STARTED,
+  JOIN_WITH_CODE,
   RETURN_TO_GAME,
 } from '@/lib/multiplayer/homeDoorGame';
 import { homeEntry, readHomeEntry } from '@/lib/multiplayer/homeDoorStatus';
@@ -64,8 +65,9 @@ export function waitLocation(matchId: string): string {
   return WAIT_GAME + encodeURIComponent(matchId);
 }
 
+/** A friend's own MekStation, and a page opened before an update, post to /door. */
 export function codeEntry(path?: string): boolean {
-  return path === '/door' || path === RETURN_TO_GAME;
+  return path === '/door' || path === JOIN_WITH_CODE || path === RETURN_TO_GAME;
 }
 
 export function selectedGame(form: URLSearchParams | null): string | undefined {

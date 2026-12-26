@@ -34,6 +34,9 @@ export interface IDoorGameInfo {
 
 export const ASK_TO_JOIN = '/door/ask';
 
+/** Below /door/, where a browser sends the cookie of a remembered device. */
+export const JOIN_WITH_CODE = '/door/code';
+
 // Earlier hosts ignore extra fields on /door. A saved return must fail closed.
 export const RETURN_TO_GAME = '/door/return';
 

@@ -65,6 +65,7 @@ export interface IDoorGuests {
    * Let a guest in under a new session secret, or null when the door is full.
    * Call only after the code was right. A kept session of this game brings
    * back its player. Otherwise only a missed pickup on this device can be reused.
+   * The session belongs to a remembered device, so that Forget ends it.
    */
   admit(
     displayName: string,
@@ -260,10 +261,10 @@ export function createDoorGuests({
     },
 
     admit(displayName, returningSession, deviceId) {
-      const returning = keptGuest(returningSession);
-      if (returning || !deviceId) return issue(displayName, returning);
-      const pending = uncollected(deviceId);
-      return issue(displayName, pending, pending ? deviceId : undefined);
+      const kept =
+        keptGuest(returningSession) ??
+        (deviceId ? uncollected(deviceId) : undefined);
+      return issue(displayName, kept, deviceId);
     },
 
     grant(displayName, deviceId, delivery) {
