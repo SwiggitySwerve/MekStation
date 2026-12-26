@@ -374,6 +374,25 @@ describe('encounter Quick Resolve forecast — campaign encounters', () => {
     );
   });
 
+  it('ignores the hidden information the player would fight with', async () => {
+    loadCampaign();
+    const plain = campaignEncounter();
+    const hook = detailHook({
+      encounter: {
+        ...plain,
+        mapConfig: { ...plain.mapConfig, hiddenInformation: 'contact' },
+      },
+      playerForce: linkedPlayer(),
+      opponentForce: opfor(),
+    });
+    await settle();
+    await act(async () => hook.result.current.openQuickResolveModal());
+
+    const session = await simulatedSession(hook.result.current.battle!);
+    expect(session.config.fogOfWar).toBeUndefined();
+    expect(session.config.deployRow).toBeUndefined();
+  });
+
   it('refuses when the roster assignment drifted from the force slot', async () => {
     loadCampaign('some-other-design');
     const hook = detailHook({

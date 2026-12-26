@@ -27,6 +27,7 @@ import {
   type IVictoryCondition,
   type IOpForConfig,
 } from '@/types/encounter';
+import { type FogDetail } from '@/types/gameplay/FogView';
 
 // Test database path
 const TEST_DB_PATH = './data/test-encounter-repository.db';
@@ -463,6 +464,25 @@ describe('EncounterRepository', () => {
 
       expect(update(null).success).toBe(true);
       expect(stored()).not.toHaveProperty('minefields');
+    });
+
+    it('stores what the player may know of the enemy, and takes it away again', () => {
+      const id = repository.createEncounter({ name: 'Hidden Test' }).id!;
+      const stored = () => repository.getEncounterById(id)!.mapConfig;
+      const update = (hiddenInformation: FogDetail | null) =>
+        repository.updateEncounter(id, { mapConfig: { hiddenInformation } });
+      expect(stored()).not.toHaveProperty('hiddenInformation');
+
+      expect(update('identified').success).toBe(true);
+      // Another setting leaves it in place.
+      repository.updateEncounter(id, { mapConfig: { radius: 10 } });
+      expect(stored().hiddenInformation).toBe('identified');
+
+      expect(update('everything' as FogDetail).success).toBe(false);
+      expect(stored().hiddenInformation).toBe('identified');
+
+      expect(update(null).success).toBe(true);
+      expect(stored()).not.toHaveProperty('hiddenInformation');
     });
 
     it('should update victory conditions', () => {

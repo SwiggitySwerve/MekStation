@@ -36,6 +36,7 @@ import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { ContractBattleList } from '@/pages-modules/gameplay/campaigns/ContractBattleList';
 import { prepareContractBattleSettlement } from '@/pages-modules/gameplay/campaigns/settleContractBattle';
 import { launchPreBattle } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
+import { persistEncounterFromSession } from '@/pages-modules/gameplay/games/persistEncounterFromSession';
 import { findUnfinishedBattles } from '@/pages-modules/gameplay/games/unfinishedBattles';
 import campaignHandler from '@/pages/api/campaigns/[id]';
 import battleRulesHandler from '@/pages/api/encounters/[id]/battle-rules';
@@ -51,10 +52,12 @@ import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { useEncounterStore } from '@/stores/useEncounterStore';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
+import { GameSide } from '@/types/gameplay';
 import { PilotType } from '@/types/pilot';
 
 import { resetWorld } from './fastForwardTestSupport';
@@ -480,6 +483,118 @@ it('takes a contract battle to a result the campaign records', async () => {
   );
   // Only the force assigned to the battle went.
   expect(own.map(({ unitRef }) => unitRef)).toEqual(['atlas-as7-d']);
+}, 120_000);
+
+it('fights a contract battle with hidden information to a result that counts', async () => {
+  const { campaignId, contract } = seedCampaign();
+  await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+  const started = await prepareContractBattleSettlement({
+    campaign: useCampaignStore().getState().campaign!,
+    missionId: contract.id,
+    battle: BATTLE,
+    selectedRosterUnitIds: ['ff-roster-unit-1'],
+    router: { push: mockPush } as never,
+    onSilent: jest.fn(),
+    left: new AbortController().signal,
+  });
+  // Chosen on the pre-battle page, and read back from the server.
+  const encounterId = started.linkage!.encounterId!;
+  const encounters = useEncounterStore.getState();
+  await encounters.updateEncounter(encounterId, {
+    mapConfig: { ...started.mapConfig!, hiddenInformation: 'exact' },
+  });
+  await encounters.loadEncounters();
+  const { mapConfig } = encounters.getEncounter(encounterId)!;
+  const showToast = jest.fn();
+  await launchPreBattle(
+    'interactive',
+    { ...started, mapConfig, showToast },
+    { current: null },
+    new AbortController().signal,
+  );
+  expect(showToast).toHaveBeenCalledWith(
+    expect.objectContaining({ variant: 'success' }),
+  );
+
+  /** What the page knows of the enemy, and the names it shows. */
+  const shown = () => {
+    const { session, pilotNames } = useGameplayStore.getState();
+    return {
+      enemies: session!.units
+        .filter(({ side }) => side === GameSide.Opponent)
+        .map(({ name }) => name),
+      pilots: Object.values(pilotNames),
+    };
+  };
+  const { id, config } = useGameplayStore.getState().session!;
+  expect(config).toMatchObject({ fogOfWar: true, fogDetail: 'exact' });
+  const before = { enemies: [], pilots: ['Fixture Pilot 1'] };
+  expect(shown()).toEqual(before);
+
+  // Another visit reads the battle back from this device.
+  await matchLogStorage.flushPendingWrites();
+  useGameplayStore.getState().reset();
+  await useGameplayStore.getState().loadSession(id);
+  expect(shown()).toEqual(before);
+
+  useGameplayStore.getState().interactiveSession!.concede(GameSide.Opponent);
+  // Once over, all is open, and the whole battle is what is saved.
+  const completed = useGameplayStore
+    .getState()
+    .interactiveSession!.getSession();
+  expect(completed.units.some(({ side }) => side === GameSide.Opponent)).toBe(
+    true,
+  );
+  await persistEncounterFromSession(completed);
+  const pending = useCampaignStore().getState().pendingBattleOutcomes;
+  expect(pending).toEqual([
+    expect.objectContaining({
+      matchId: id,
+      contractId: contract.id,
+      scenarioId: started.linkage!.scenarioId,
+    }),
+  ]);
+  expect(pending[0].unitDeltas.map(({ side }) => side)).toEqual(
+    expect.arrayContaining(['player', 'opponent']),
+  );
+  await settleQueuedBattles();
+  const settled = useCampaignStore()
+    .getState()
+    .campaign!.missions.get(contract.id) as IContract;
+  expect(settled.battles?.[0].matchId).toBe(id);
+  expect(settled.lifecycle?.results.map(({ matchId }) => matchId)).toEqual([
+    id,
+  ]);
+}, 120_000);
+
+it('hides nothing in a battle the player only watches or settles', async () => {
+  const { campaignId, contract } = seedCampaign();
+  await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+  const started = await prepareContractBattleSettlement({
+    campaign: useCampaignStore().getState().campaign!,
+    missionId: contract.id,
+    battle: BATTLE,
+    selectedRosterUnitIds: ['ff-roster-unit-1'],
+    router: { push: mockPush } as never,
+    onSilent: jest.fn(),
+    left: new AbortController().signal,
+  });
+  for (const mode of ['spectator', 'auto'] as const) {
+    await launchPreBattle(
+      mode,
+      {
+        ...started,
+        mapConfig: { ...started.mapConfig!, hiddenInformation: 'contact' },
+        showToast: jest.fn(),
+      },
+      { current: null },
+      new AbortController().signal,
+    );
+    const { units, config } = useGameplayStore.getState().session!;
+    expect(config.fogOfWar).toBeUndefined();
+    expect(units.some(({ side }) => side === GameSide.Opponent)).toBe(true);
+    useGameplayStore.getState().reset();
+  }
 }, 120_000);
 
 it('settles a battle the player had begun, whose own result then no longer counts', async () => {

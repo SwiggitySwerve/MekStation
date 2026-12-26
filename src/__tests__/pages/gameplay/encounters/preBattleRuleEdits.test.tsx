@@ -1,5 +1,11 @@
 /** Editing rules and the map on the pre-battle page while saves are slow. */
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 
 import PreBattlePage from '@/pages/gameplay/encounters/[id]/pre-battle';
 import {
@@ -11,6 +17,7 @@ import {
   type IUpdateEncounterInput,
 } from '@/types/encounter';
 import { ForceStatus, ForceType, type IForce } from '@/types/force';
+import { HIDDEN_INFORMATION_SOLO_HELP } from '@/utils/gameplay/hiddenInformation';
 
 jest.mock('next/router', () => ({
   useRouter: () => ({
@@ -117,6 +124,39 @@ it('keeps quick typing and map choices while the saves run', async () => {
     terrain: TerrainPreset.Rough,
   });
   expect(screen.getByTestId('play-manually-btn')).toBeEnabled();
+});
+
+it('keeps the chosen hidden information for the next visit, and takes it away', async () => {
+  const visit = render(<PreBattlePage />);
+  const choice = await screen.findByLabelText('Hidden Information');
+  expect(choice).toHaveValue('');
+  expect(choice).toHaveDisplayValue('Off: Everyone Sees Everything');
+  expect(screen.queryByText(HIDDEN_INFORMATION_SOLO_HELP)).toBeNull();
+
+  await act(async () => {
+    fireEvent.change(choice, { target: { value: 'identified' } });
+  });
+  expect(screen.getByText(HIDDEN_INFORMATION_SOLO_HELP)).toBeInTheDocument();
+  await saveNext();
+  expect(stored.mapConfig.hiddenInformation).toBe('identified');
+
+  visit.unmount();
+  render(<PreBattlePage />);
+  const again = await screen.findByLabelText('Hidden Information');
+  await waitFor(() => expect(again).toHaveValue('identified'));
+  await act(async () => {
+    fireEvent.change(again, { target: { value: '' } });
+  });
+  await saveNext();
+  // `null` takes the stored setting away; an absent key would keep it.
+  expect(stored.mapConfig.hiddenInformation).toBeNull();
+});
+
+it('does not offer hidden information for a battle that Solo operations fight', async () => {
+  stored = { ...stored, soloOperation: true };
+  render(<PreBattlePage />);
+  expect(await screen.findByLabelText('Minefields')).toBeInTheDocument();
+  expect(screen.queryByLabelText('Hidden Information')).toBeNull();
 });
 
 it('keeps one battle worker ready through the edits and closes it with the page', async () => {

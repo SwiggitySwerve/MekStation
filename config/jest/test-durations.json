@@ -996,7 +996,6 @@
   "src/components/gameplay/__tests__/GameplayLayout.desktopBattle.test.tsx": 16540,
   "src/components/gameplay/__tests__/GameplayLayout.dockInstruction.test.tsx": 7090,
   "src/components/gameplay/__tests__/GameplayLayout.ejection.test.tsx": 3500,
-  "src/components/gameplay/__tests__/GameplayLayout.fogEventLog.test.tsx": 7210,
   "src/components/gameplay/__tests__/GameplayLayout.fogEvents.movementInvalid.test.tsx": 5690,
   "src/components/gameplay/__tests__/GameplayLayout.ghostTargets.test.tsx": 5000,
   "src/components/gameplay/__tests__/GameplayLayout.gmIntervention.test.tsx": 3310,

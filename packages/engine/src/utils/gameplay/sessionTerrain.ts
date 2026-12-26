@@ -87,12 +87,15 @@ export function createEncounterGrid({
   mapNumber,
   board,
   mission,
+  deployRow = convoyDeployRow(mission, radius),
 }: {
   readonly radius: number;
   readonly terrain?: string | TerrainPreset;
   readonly mapNumber?: number;
   readonly board?: IImportedBoard | null;
   readonly mission?: EncounterMission;
+  /** The row the sides start on, where the battle does not use the usual one. */
+  readonly deployRow?: number;
 }): IHexGrid {
   const grid = board
     ? createGridFromHexTerrain(radius, board.hexes)
@@ -103,7 +106,7 @@ export function createEncounterGrid({
     mission.attacker,
     radius,
     (hex) => hexes.get(coordToKey(hex))?.elevation,
-    convoyDeployRow(mission, radius),
+    deployRow,
   );
   for (const { hex, elevation } of road) {
     const key = coordToKey(hex);

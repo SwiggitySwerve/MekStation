@@ -314,7 +314,6 @@ test('tabletop board, miniature, minimap, terrain art and viewer fog owners sele
     'src/components/gameplay/HexMapDisplay/HexCell.movementOptionSummaries.ts',
     'src/components/gameplay/HexMapDisplay/HexMapDisplay.isometricSceneLayer.tsx',
     'src/components/gameplay/HexMapDisplay/useMapInteraction.refs.ts',
-    'packages/engine/src/utils/gameplay/fogEventProjection.ts',
     'src/components/gameplay/UnitToken/UnitTokenForType.tsx',
   ]) {
     const { flows } = flowSpecsForChanges(map, [file]);

@@ -8,6 +8,7 @@ import type { IBriefedAlly } from '@/utils/gameplay/forceSummaryBuilder';
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { MAP_RADIUS_OPTIONS } from '@/components/gameplay/generatedEncounterMap';
+import { HiddenInformationSelect } from '@/components/gameplay/HiddenInformationSelect';
 import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
 import { Badge, Card, Select } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
@@ -375,6 +376,8 @@ interface MapConfigEditorProps {
   disabled?: boolean;
   /** Set when no other part of the page draws the map. */
   showMap?: boolean;
+  /** Solo operations fight it; they have no hidden information yet. */
+  soloOperation?: boolean;
   /** What the battle is about; a convoy has a road on the map. */
   mission?: EncounterMission;
 }
@@ -384,6 +387,7 @@ export function MapConfigEditor({
   onChange,
   disabled = false,
   showMap = false,
+  soloOperation = false,
   mission,
 }: MapConfigEditorProps): React.ReactElement {
   const hexCount = (radius: number) => 1 + 3 * radius * (radius + 1);
@@ -448,6 +452,9 @@ export function MapConfigEditor({
                 mapNumber={mapConfig.mapNumber}
                 board={mapConfig.board}
                 mission={mission}
+                hiddenInformation={
+                  soloOperation ? null : mapConfig.hiddenInformation
+                }
                 onNewMap={(mapNumber) => onChange({ mapNumber })}
                 disabled={disabled}
               />
@@ -471,6 +478,17 @@ export function MapConfigEditor({
             options={[...MINEFIELD_OPTIONS]}
           />
         </div>
+        {!soloOperation && (
+          <div className="mt-4">
+            <HiddenInformationSelect
+              value={mapConfig.hiddenInformation}
+              disabled={disabled}
+              onChange={(chosen) =>
+                onChange({ hiddenInformation: chosen ?? null })
+              }
+            />
+          </div>
+        )}
         <div className="mt-4">
           <BattleConditionsControls
             conditions={mapConfig.conditions}
