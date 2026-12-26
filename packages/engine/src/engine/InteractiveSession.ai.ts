@@ -273,9 +273,14 @@ function shooterAndEnemies(
   unit: IUnitGameState,
   { canTwist = true }: { readonly canTwist?: boolean } = {},
 ): { readonly shooter: IAIUnitState; readonly enemies: IAIUnitState[] } {
+  const battle = context.getSession();
+  const known = battle.currentState.flightSight
+    ? viewerKnownSessionUnits(battle, context.grid, context.side)
+    : undefined;
   const { session, mayTarget } = sessionFireChoice(
-    context.getSession(),
+    battle,
     unit.id,
+    known ? (id) => id in known : undefined,
   );
   const shown = session.currentState.units[unit.id] ?? unit;
   const aiUnit = {
@@ -289,9 +294,13 @@ function shooterAndEnemies(
       : { torsoTwistRange: undefined, frontTurretMayTurn: undefined }),
   };
   const spared = sparedBy(session, context.side);
-  const enemies = buildEnemyAIUnits(
-    { ...context, getSession: () => session },
+  const enemies = visibleOpponents(
+    session,
+    context.grid,
     context.side,
+    context.weaponsByUnit,
+    context.gunneryByUnit,
+    known ? session.currentState.units : undefined,
   ).filter(({ unitId }) => !spared.has(unitId) && mayTarget(unitId));
   const shooter = withAttackSight(aiUnit, enemies, context.grid, {
     currentState: session.currentState,

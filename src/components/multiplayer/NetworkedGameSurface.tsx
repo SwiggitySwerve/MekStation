@@ -749,6 +749,7 @@ function NetworkedBattle({
       kind={intentError.kind}
       code={intentError.code}
       reason={intentError.reason}
+      order={intentError.order}
       onDismiss={onClearIntentError}
     />
   );

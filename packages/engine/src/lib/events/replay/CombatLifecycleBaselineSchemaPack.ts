@@ -85,6 +85,7 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
       minesMetOnTheWay: z.literal(true).optional(),
       badAirGetsIn: z.literal(true).optional(),
       movementHeatWaits: z.literal(true).optional(),
+      flightSight: z.literal(true).optional(),
       hexTerrain: z.array(hexTerrainSchema).optional(),
       c3Network: c3NetworkStateSchema.optional(),
       encounterMeta: encounterMetaSchema.optional(),

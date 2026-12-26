@@ -116,6 +116,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
     // Once for each activation, not again as the unit moves.
   }, [centerOnActive, centerOnUnit, activation, located, queue.activeUnitId]);
   const [feedback, setFeedback] = useState<HTMLDivElement | null>(null);
+  const [news, setNews] = useState<HTMLDivElement | null>(null);
   const [systems, setSystems] = useState<HTMLDivElement | null>(null);
   const [stepsFolded, setStepsFolded] = useState(false);
   const { surface, show, setCommit } = panels;
@@ -191,6 +192,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
         fullscreen: game.fullscreen,
         directSummaryId: direct ? summaryId : undefined,
         feedback: !panel ? feedback : null,
+        news,
         systems,
         visibleMoveBudget:
           direct && (!focusedId || focusedId === active)
@@ -223,38 +225,35 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
                 onFolded={setStepsFolded}
               />
             </div>
-            {(view.serverBattle?.notice ||
-              view.serverBattle?.missingProfile ||
-              controls.arrival?.picking) && (
-              <div className={styles.serviceNotice}>
-                {controls.arrival && (
-                  <ArrivalPickPrompt
-                    arrival={controls.arrival}
-                    marked={!controls.view3d.active}
-                  />
-                )}
-                {view.serverBattle?.notice}
-                {view.serverBattle?.missingProfile && (
-                  <p
-                    role="status"
-                    className="bg-tactical-surface text-tactical-text flex items-center gap-2 rounded-md p-2 text-sm"
-                  >
-                    {view.serverBattle.missingProfile === 'loading' ? (
-                      <>
-                        <AppIcon
-                          name="loader"
-                          size="inline"
-                          className="text-accent animate-spin"
-                        />
-                        <span>Loading unit data</span>
-                      </>
-                    ) : (
-                      'Unit data unavailable. You can pass this activation.'
-                    )}
-                  </p>
-                )}
-              </div>
-            )}
+            <div className={styles.serviceNotice}>
+              {controls.arrival && (
+                <ArrivalPickPrompt
+                  arrival={controls.arrival}
+                  marked={!controls.view3d.active}
+                />
+              )}
+              {view.serverBattle?.notice}
+              {view.serverBattle?.missingProfile && (
+                <p
+                  role="status"
+                  className="bg-tactical-surface text-tactical-text flex items-center gap-2 rounded-md p-2 text-sm"
+                >
+                  {view.serverBattle.missingProfile === 'loading' ? (
+                    <>
+                      <AppIcon
+                        name="loader"
+                        size="inline"
+                        className="text-accent animate-spin"
+                      />
+                      <span>Loading unit data</span>
+                    </>
+                  ) : (
+                    'Unit data unavailable. You can pass this activation.'
+                  )}
+                </p>
+              )}
+              <div ref={setNews} className={styles.news} />
+            </div>
             {choosing && !panel && (
               <div className={styles.choice}>{turnBar}</div>
             )}

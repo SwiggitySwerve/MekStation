@@ -183,6 +183,21 @@
 .serviceNotice > * {
   pointer-events: auto;
 }
+/* A notice from the map stands in the column instead of over it. */
+.serviceNotice > .news {
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.serviceNotice > * + .news:not(:empty) {
+  margin-top: 6px;
+}
+.news > * {
+  position: static;
+  max-width: 100%;
+  translate: none;
+  pointer-events: auto;
+}
 /* Below the camera buttons, so it covers none of them. */
 .automaticSteps {
   position: absolute;

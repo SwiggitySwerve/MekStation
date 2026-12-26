@@ -4,7 +4,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 
-import type { IUnitToken } from '@/types/gameplay';
+import type { IGameEvent, IUnitToken } from '@/types/gameplay';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { findsBetween } from '@/lib/battle-session/fogView/finds';
@@ -14,6 +14,7 @@ import {
   type IFogViewState,
 } from '@/types/gameplay/FogView';
 
+import { gameMasterReveals } from './gameMasterReveals';
 import { deriveLabelNames } from './tabletop/labelNames';
 
 export const FOUND_NOTICE_MS = 5000;
@@ -23,12 +24,24 @@ const NAMED = 2;
 
 type Contacts = IFogViewState['contacts'];
 
-/** What was found since, the best known first. */
+/**
+ * What was found since, the best known first. A step the game master told is no
+ * find, also of a unit in sight.
+ */
 function stepsBetween(
   before: Contacts,
   now: Contacts,
+  events: readonly IGameEvent[],
 ): readonly (readonly [FogDetail, readonly string[]])[] {
-  const found = findsBetween(before, now);
+  const told = gameMasterReveals(events);
+  const found = findsBetween(before, now).filter(
+    (find) =>
+      !told.some(
+        ({ unitId, detail }) =>
+          unitId === find.unitId &&
+          FOG_DETAILS.indexOf(detail) >= FOG_DETAILS.indexOf(find.detail),
+      ),
+  );
   return FOG_DETAILS.toReversed().flatMap((step) => {
     const ids = found.flatMap(({ unitId, detail }) =>
       detail === step ? [unitId] : [],
@@ -57,19 +70,24 @@ function stepLine(
 
 export function FoundNotice({
   contacts,
+  events,
   tokens,
 }: {
   readonly contacts: Contacts;
+  /** The log of the side, as it stands with these contacts. */
+  readonly events: readonly IGameEvent[];
   readonly tokens: readonly IUnitToken[];
 }): React.ReactElement {
   // What the screen opened with is not news.
   const before = useRef(contacts);
   const latestTokens = useRef(tokens);
   latestTokens.current = tokens;
+  const latestEvents = useRef(events);
+  latestEvents.current = events;
   const [lines, setLines] = useState<readonly string[]>([]);
 
   useEffect(() => {
-    const steps = stepsBetween(before.current, contacts);
+    const steps = stepsBetween(before.current, contacts, latestEvents.current);
     before.current = contacts;
     if (steps.length > 0)
       setLines(
