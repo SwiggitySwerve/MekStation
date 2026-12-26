@@ -284,6 +284,38 @@ describe('bindMultiplayerSocketConnection', () => {
     expect(socket.closes).toEqual([]);
   });
 
+  it.each([false, true])(
+    'leaves no trace of a private concession vote in the host log, hidden: %s',
+    async (hidden) => {
+      const socket = new MockWireSocket();
+      const host = makeHost();
+      host.recordIsClosed.mockResolvedValue(hidden);
+      const log = jest.fn();
+      await bindMultiplayerSocketConnection({
+        socket,
+        registry: makeRegistry(host),
+        matchId: 'match-live',
+        verifiedPlayerId: 'pid_guest',
+        logger: { log, warn: log, error: log },
+      });
+      log.mockClear();
+      for (const kind of ['Concede', 'DeclineConcede'] as const) {
+        socket.inbound({
+          kind: 'Intent',
+          matchId: 'match-live',
+          ts: new Date().toISOString(),
+          playerId: 'pid_guest',
+          intentId: kind,
+          intent: { kind, side: 'opponent' },
+        });
+        await flushAsyncHandlers();
+        await flushAsyncHandlers();
+      }
+      expect(host.handleIntent).toHaveBeenCalledTimes(2);
+      expect(log).not.toHaveBeenCalled();
+    },
+  );
+
   it('routes Intent envelopes through the host with a per-connection key', async () => {
     const socket = new MockWireSocket();
     const host = makeHost();

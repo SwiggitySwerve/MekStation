@@ -476,6 +476,17 @@ describe('open answers count again when somebody comes or goes', () => {
     expect(await changes('unit-guest')).toEqual([]);
   };
 
+  it('keeps an answer during restart grace but waits to act on it', async () => {
+    await hostAnswers();
+    await battle.restart();
+    await battle.join('host');
+    await battle.join('ally');
+    expect(await changes('unit-guest')).toEqual([]);
+    await battle.awayTimeCounts();
+    expect(await computer('ally', 'bravo-1')).toEqual([]);
+    expect(await changes('unit-guest')).toEqual(['computer']);
+  });
+
   it('when another who decides loses the connection', async () => {
     await hostAnswers();
     await battle.away('ally');
@@ -642,6 +653,27 @@ describe('a lost connection has twenty seconds to come back', () => {
     expect(await changes('unit-guest')).toEqual(['computer']);
   });
 
+  it('only announces the real expiry after everyone returned from a restart', async () => {
+    await open({ versus: true });
+    await battle.restart();
+    await battle.join('host');
+    await battle.join('guest');
+    jest.advanceTimersByTime(1000);
+    await battle.drop('guest');
+    const updates = () =>
+      battle.sockets
+        .get('host')!
+        .kinds()
+        .filter((kind) => kind === 'LobbyUpdated').length;
+    const before = updates();
+    jest.advanceTimersByTime(19000);
+    await battle.idle();
+    expect(updates()).toBe(before);
+    jest.advanceTimersByTime(1000);
+    await battle.idle();
+    expect(updates()).toBe(before + 1);
+  });
+
   it('starts again with every lost connection', async () => {
     await open({ versus: true });
     await battle.drop('guest');
@@ -724,6 +756,19 @@ describe('nobody is pestered with the question', () => {
     await battle.idle();
     expect(lobbyAway('host')).toBeUndefined();
     expect(await markAway('host', 'bravo-1')).toEqual([]);
+  });
+
+  it('does not mark a player during a pause for another connection', async () => {
+    await open({ teams: true });
+    await battle.untilActive('unit-guest');
+    expect(await markAway('rival', 'bravo-1')).toEqual([]);
+    await battle.drop('ally');
+    jest.advanceTimersByTime(30000);
+    await battle.idle();
+    expect(waits()).toBe(true);
+    expect(await computer('rival', 'bravo-1')).toEqual(REFUSED);
+    expect(lobbyAway('guest')?.marked ?? []).toEqual([]);
+    expect(await changes('unit-guest')).toEqual([]);
   });
 
   it('while the battle waits for somebody else', async () => {

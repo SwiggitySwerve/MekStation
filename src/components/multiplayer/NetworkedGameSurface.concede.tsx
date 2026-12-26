@@ -119,9 +119,9 @@ export function ConcessionNotice({
         action={
           answers && (
             <div className="flex flex-wrap gap-2">
-              {!agreed && (
+              {(!agreed || open.length === 0) && (
                 <ConcedeControl
-                  step="agree"
+                  step={agreed ? undefined : 'agree'}
                   enabled={enabled}
                   authorityKey={authorityKey}
                   onConcede={onConcede}
@@ -141,6 +141,7 @@ export function ConcessionNotice({
       >
         {names} {agreed || by.length > 1 ? 'want' : 'wants'} to concede.
         {open.length > 0 && ` Waiting for ${list.format(open)}.`}
+        {agreed && open.length === 0 && ' Confirm to end the battle.'}
       </Notice>
     </div>
   );

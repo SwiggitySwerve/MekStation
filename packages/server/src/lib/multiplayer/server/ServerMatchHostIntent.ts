@@ -233,7 +233,7 @@ export async function handleIntent(
       ctx.matchId,
       'UNKNOWN_MATCH',
       'Match is closed',
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(err);
     return [err];
@@ -247,7 +247,7 @@ export async function handleIntent(
       ctx.matchId,
       'AUTH_REJECTED',
       'server-command-only',
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(err);
     return [err];
@@ -285,7 +285,7 @@ export async function handleIntent(
       ctx.matchId,
       'INTERNAL_ERROR',
       `rollback-reader-blocked:${ctx.rollbackBlockReason}`,
-      envelope.intentId,
+      envelope,
     );
     ctx.sendRefusal(err);
     return [err];
@@ -550,7 +550,7 @@ function rejectMismatchedPrincipal(
     ctx.matchId,
     'AUTH_REJECTED',
     'player-mismatch',
-    envelope.intentId,
+    envelope,
   );
   ctx.sendRefusal(err);
   return [err];
@@ -597,12 +597,7 @@ async function refuseUnauthorizedCommand(
       // Do not look up or disclose a receipt before authorization. A client
       // that already knows its order committed can retry on a later heartbeat.
       const infra = {
-        ...errorMessage(
-          ctx.matchId,
-          'INTERNAL_ERROR',
-          error.message,
-          envelope.intentId,
-        ),
+        ...errorMessage(ctx.matchId, 'INTERNAL_ERROR', error.message, envelope),
         ...(ctx.journalAuthority
           ? { recoveryAction: RETRY_PENDING_ADMISSION }
           : {}),
@@ -618,7 +613,7 @@ async function refuseUnauthorizedCommand(
         ctx.matchId,
         'AUTH_REJECTED',
         `command refused: ${error.code}: ${error.message}`,
-        envelope.intentId,
+        envelope,
       );
       ctx.sendRefusal(err);
       return { refusal: [err] };
@@ -771,6 +766,8 @@ async function refuseForeignUnitCommand(
   };
   if (intent.kind === 'Concede') {
     if (!played.includes(intent.side)) return refuse('side-not-played');
+    // Leave completed games to the normal completion guard without writing a vote.
+    if (session.currentState.status === GameStatus.Completed) return null;
     return refuseGivingUp(intent.side);
   }
   if (intent.kind === 'DeclareResult') {
@@ -880,7 +877,7 @@ async function rejectSpectatorIntent(
     ctx.matchId,
     'INVALID_INTENT',
     'spectator-cannot-act',
-    envelope.intentId,
+    envelope,
   );
   ctx.sendRefusal(err);
   return [err];

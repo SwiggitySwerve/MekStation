@@ -255,7 +255,7 @@ export async function handleLobbyIntent(
     shown?: string,
   ): readonly IServerMessage[] => {
     const err = {
-      ...intentRefusalMessage(ctx.matchId, code, reason, envelope.intentId),
+      ...intentRefusalMessage(ctx.matchId, code, reason, envelope),
       ...(shown === undefined ? {} : { reason: shown }),
     };
     ctx.sendRefusal(err);

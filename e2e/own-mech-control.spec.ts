@@ -273,8 +273,21 @@ test('each player commands their own unit and the host can take over', async ({
     });
     await expect(takeOver).toHaveCount(0);
     await picture(dana, info, 'lost-connection');
-    // For twenty seconds Bea may still come back.
+    // A proposal made during grace stays open until someone acts, even
+    // after Bea no longer has to agree. Dana can still withdraw it.
+    const paused = dana.getByTestId('match-pause-overlay');
+    await paused.getByRole('button', { name: 'Propose to Concede' }).click();
+    await paused.getByTestId('concede-button-confirm').click();
+    const withdraw = paused.getByRole('button', { name: 'Take Back' });
+    await expect(withdraw).toBeVisible();
     await expect(takeOver).toBeVisible({ timeout: 40_000 });
+    await expect(withdraw).toBeVisible();
+    await expect(
+      paused.getByRole('button', { name: 'Concede', exact: true }),
+    ).toBeEnabled();
+    await picture(dana, info, 'proposal-after-grace');
+    await withdraw.click();
+    await expect(withdraw).toHaveCount(0);
     await expect(cal.getByTestId('match-pause-overlay')).toBeVisible();
     await expect(cal.getByRole('button', { name: /For Bea/ })).toHaveCount(0);
     await picture(dana, info, 'take-over');

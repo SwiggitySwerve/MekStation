@@ -1294,6 +1294,15 @@ export class ServerMatchHost {
     const update = await updateMatchSeats(this.store, this.matchId, (meta) =>
       withoutAbsence(meta, playerId, acted),
     );
+    if (
+      !acted &&
+      this.lostConnections.has(NOBODY_YET) &&
+      !(update.meta.seats ?? []).some(
+        ({ occupant }) =>
+          occupant && !this.unitControl.hasBeenHere(occupant.playerId),
+      )
+    )
+      this.lostConnections.stop(NOBODY_YET);
     const changed = answered || update.kind === 'applied';
     if (acted && changed) this.answers.start(playerId);
     if (changed) this.broadcast(this.lobbyNow(update.meta));

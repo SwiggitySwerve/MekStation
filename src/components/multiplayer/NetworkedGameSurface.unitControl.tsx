@@ -141,8 +141,8 @@ export function useCrewCommand({
       const agreed = playersGivingUp(away?.votes ?? [], seats, side);
       const others = fighting.filter((id) => id !== playerId);
       const open = others.filter((id) => !agreed.includes(id));
-      if (others.length === 0) return { kind: 'alone' };
-      if (agreed.length === 0) return { kind: 'propose' };
+      if (agreed.length === 0)
+        return others.length === 0 ? { kind: 'alone' } : { kind: 'propose' };
       const names = (ids: readonly string[]) =>
         ids.map((id) => commanderName(seats, id, hostPlayerId));
       return {

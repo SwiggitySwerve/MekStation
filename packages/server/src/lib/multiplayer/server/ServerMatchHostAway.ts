@@ -115,9 +115,11 @@ function heldWith({ seats = [] }: IMatchMeta, slotId: string) {
 
 /** The players any one of whom can give the next order. */
 const awaitedPlayers = (
-  { session }: IServerMatchHostLobbyContext,
+  { session, awaitedSlots }: IServerMatchHostLobbyContext,
   meta: IMatchMeta,
 ): readonly string[] => {
+  // During a pause only another player's outstanding vote can hold up play.
+  if (awaitedSlots().length > 0) return [];
   const battle = session.getSession();
   return awaitedCommanders(
     matchUnitOwners(meta, battle.units),
@@ -145,11 +147,10 @@ function isInQuestion(
   const held = heldWith(meta, slotId);
   if (!held) return false;
   const { playerId, slotIds } = held;
-  const awaitedSlots = ctx.awaitedSlots();
   if (standIn !== null)
     return (
       !countsAsHere(ctx.presence, meta)(playerId) &&
-      awaitedSlots.some((each) => slotIds.includes(each))
+      ctx.awaitedSlots().some((each) => slotIds.includes(each))
     );
   return (
     isAtTheTable(ctx.presence, meta)(playerId) &&
@@ -157,8 +158,7 @@ function isInQuestion(
     !ctx.presence.answered.has(playerId) &&
     waitsForPlayer(playerId, by, {
       ...waitIn(ctx, meta),
-      // While somebody is missing the battle takes no order from anybody.
-      awaited: awaitedSlots.length > 0 ? [] : awaitedPlayers(ctx, meta),
+      awaited: awaitedPlayers(ctx, meta),
     })
   );
 }
@@ -258,7 +258,14 @@ export async function countVotes(ctx: IServerMatchHostLobbyContext): Promise<{
   }
   const stored = await updateMatchSeats(ctx.store, ctx.matchId, (current) => {
     const away = current.away ?? NOBODY_AWAY;
-    const votes = away.votes.filter((vote) => isInQuestion(ctx, current, vote));
+    const votes = away.votes.filter((vote) => {
+      // Restart grace delays a handover. Only an actual return cancels it.
+      if (vote.standIn !== null && vote.standIn !== GIVES_UP) {
+        const held = heldWith(current, vote.slotId);
+        if (held && ctx.presence.isReconnecting(held.playerId)) return true;
+      }
+      return isInQuestion(ctx, current, vote);
+    });
     return votes.length === away.votes.length
       ? null
       : awayPatch({ ...away, votes });

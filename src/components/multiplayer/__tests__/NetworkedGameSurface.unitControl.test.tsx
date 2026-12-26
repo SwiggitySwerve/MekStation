@@ -441,6 +441,38 @@ describe('two players on one side of a hosted match', () => {
     });
     const button = (name: string) => screen.queryByRole('button', { name });
 
+    it.each(['pid_dana', 'pid_bea'])(
+      'lets the remaining player answer or withdraw a vote from %s',
+      (by) => {
+        show('pid_dana', battle, pausedFor('alpha-2'), votes(by));
+        const label = by === 'pid_dana' ? 'Take Back' : 'Decline';
+        expect(button(label)).toBeVisible();
+        fireEvent.click(button(label)!);
+        expect(onAway).toHaveBeenCalledWith({
+          kind: 'DeclineConcede',
+          side: 'player',
+        });
+      },
+    );
+
+    it('lets approving teammates explicitly finish after a third player leaves', () => {
+      seats = [...everyone, seat('alpha-3', 'Alpha', ['pid_dee', 'Dee'])];
+      show(
+        'pid_dana',
+        battle,
+        pausedFor('alpha-3'),
+        votes('pid_dana', 'pid_bea'),
+      );
+      expect(button('Take Back')).toBeVisible();
+      expect(button('Concede')).toBeVisible();
+      fireEvent.click(button('Concede')!);
+      expect(onSendGameIntent).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('concede-button-confirm'));
+      expect(onSendGameIntent).toHaveBeenCalledWith(
+        expect.objectContaining({ payload: { side: 'player' } }),
+      );
+    });
+
     it('starts with a proposal', () => {
       show('pid_dana');
       openDetails();

@@ -92,7 +92,7 @@ tell that the other side has entries.
 - Who plays for a player who is away is told to everyone. The other sides get
   one notice for each player. It names no unit and does not say how many there
   are.
-- That a player has no unit left is not told while their side still fights.
+- A pause never reveals whether a player or a whole side has units left.
   Without a connection they hold up the battle like anybody else, and somebody
   has to play for them until they are back.
 - A side that talks about giving up does so alone. The others read it once the

@@ -1,5 +1,6 @@
 import {
   intentRefusalMessage,
+  isPrivateVote,
   SETTLING_REFUSAL,
 } from '@/lib/multiplayer/server/intentRefusal';
 import {
@@ -278,7 +279,9 @@ async function handleInbound({
   }
 
   const envelope = parsedEnvelope.data;
-  logger.log(`[mp-socket] inbound ${envelope.kind} matchId=${matchId}`);
+  // Logging even an unnamed inbound order would reveal private votes.
+  if (envelope.kind !== 'Intent' && envelope.kind !== 'DeliveryAck')
+    logger.log(`[mp-socket] inbound ${envelope.kind} matchId=${matchId}`);
   if (envelope.matchId !== matchId) {
     closeWithTypedError({
       socket,
@@ -388,6 +391,8 @@ async function dispatchEnvelope({
         verifiedPlayerId,
         'socket',
       );
+      // A team can discuss conceding even in an otherwise public battle.
+      if (isPrivateVote(envelope.intent)) return;
       // The hosting player can read this log, so in a battle with hidden
       // information it does not say what the other side does.
       logger.log(

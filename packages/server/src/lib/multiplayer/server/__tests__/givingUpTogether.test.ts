@@ -7,6 +7,7 @@ import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import { createUnitDestroyedEvent } from '@/utils/gameplay/gameEvents';
+import { logger } from '@/utils/logger';
 
 import { matchMetaFor } from '../fogMatchMeta';
 import {
@@ -64,6 +65,24 @@ describe('giving up together', () => {
     expect(await battle.ended()).toBe(false);
     expect(await concede('guest')).toEqual([]);
     expect(await battle.ended()).toBe(true);
+  });
+
+  it('refuses a proposal after the battle ends without changing any votes', async () => {
+    await open();
+    await concede('guest');
+    await concede('rival');
+    expect(await battle.ended()).toBe(true);
+    const before = await battle.store.getMatchMeta(CREW_MATCH);
+    expect(await concede('host', 'player')).toHaveLength(1);
+    expect(await battle.store.getMatchMeta(CREW_MATCH)).toEqual(before);
+  });
+
+  it('keeps refusals of private votes out of the host log', async () => {
+    await open();
+    const warn = jest.spyOn(logger, 'warn');
+    expect(await decline('host')).toHaveLength(1);
+    expect(await concede('host')).toHaveLength(1);
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it('is not agreed by proposing it twice', async () => {
@@ -178,6 +197,29 @@ describe('in a hidden battle, a player without a unit who drops out', () => {
     };
     return { paused, frames: frames('host').slice(from).map(plain) };
   };
+
+  it.each([false, true])(
+    'pauses even for a whole hidden side, ejected: %s',
+    async (ejected) => {
+      battle = await openSeated('ffa-3', ['host', 'guest', 'rival'], {
+        fogOfWar: true,
+        mapRadius: 20,
+      });
+      if (ejected) {
+        expect(
+          await order('guest', { kind: 'Eject', unitId: 'unit-2' }),
+        ).toEqual([]);
+        expect(await battle.ended()).toBe(false);
+      }
+      await battle.drop('guest');
+      expect(battle.host.isPausedForReconnect()).toBe(true);
+      expect(
+        frames('host')
+          .filter((frame) => frame.kind === 'MatchPaused')
+          .at(-1),
+      ).toMatchObject({ pendingSlots: ['bravo-1'] });
+    },
+  );
 
   it('looks to the other side like one who still has some', async () => {
     const alive = await told(false);

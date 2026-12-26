@@ -82,18 +82,25 @@ export const engineRefusal = (error: unknown, config: IGameConfig): string =>
     ? error.message
     : 'Engine rejected intent';
 
+/** The hosting player must not learn of a private vote, even a refused one. */
+export function isPrivateVote(intent: IIntent['intent']): boolean {
+  return intent.kind === 'Concede' || intent.kind === 'DeclineConcede';
+}
+
 export function intentRefusalMessage(
   matchId: string,
   code: IErrorCode,
   diagnostic: string,
-  intentId?: string,
+  command?: string | IIntent,
 ): IntentRefusal {
-  logger.warn('[multiplayer] intent refused', {
-    matchId,
-    intentId,
-    code,
-    diagnostic,
-  });
+  const intentId = typeof command === 'string' ? command : command?.intentId;
+  if (typeof command !== 'object' || !isPrivateVote(command.intent))
+    logger.warn('[multiplayer] intent refused', {
+      matchId,
+      intentId,
+      code,
+      diagnostic,
+    });
   return {
     kind: 'Error',
     matchId,
@@ -139,7 +146,7 @@ export function rejectAuditedIntent(
     occurredAt: nowIso(),
   });
   const err = {
-    ...intentRefusalMessage(ctx.matchId, code, reason, envelope.intentId),
+    ...intentRefusalMessage(ctx.matchId, code, reason, envelope),
     ...(shown === undefined ? {} : { reason: shown }),
   };
   ctx.sendRefusal(err);

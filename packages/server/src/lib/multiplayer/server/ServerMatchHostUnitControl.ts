@@ -40,7 +40,6 @@ import {
 import { isPlayingSeat, type IMatchSeat } from '@/types/multiplayer/Lobby';
 import { createUnitControlChangedEvent } from '@/utils/gameplay/gameEvents/unitControl';
 import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
-import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { logger } from '@/utils/logger';
 
 import type { IServerMatchHostIntentContext } from './ServerMatchHostIntent';
@@ -198,23 +197,16 @@ export class ServerMatchHostUnitControl {
 
   /**
    * The units somebody has to be here for. The other sides of a hidden battle
-   * may not learn that a player has none left, so there the lost ones count
-   * too, while the side still fights: whose turn it is says that much.
+   * may not learn that a player or a whole side has none left.
    */
   private commands(): readonly ICommandedUnit[] {
     if (!this.crew) return [];
     const { config } = this.host.session();
-    const units = this.units();
-    if (!config.fogOfWar || !this.waitsWithoutTime())
-      return fieldCommands(this.crew.owners, units);
-    const fighting = new Set(
-      Object.values(units).flatMap((unit) =>
-        getUnitOperability(unit).onField ? [unit.side as string] : [],
-      ),
-    );
-    return ownedCommands(this.crew.owners, units).filter(({ side }) =>
-      fighting.has(side),
-    );
+    const commands =
+      config.fogOfWar && this.waitsWithoutTime()
+        ? ownedCommands
+        : fieldCommands;
+    return commands(this.crew.owners, this.units());
   }
 
   /** The players who command a unit; the computer is none. */
