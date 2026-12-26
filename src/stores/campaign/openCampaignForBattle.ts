@@ -23,8 +23,11 @@ async function open(campaignId: string): Promise<boolean> {
     // Saved without its roster, the campaign would lose it.
     if (openId() === campaignId) return false;
     // The other campaign's save must not end on this one. When it fails, the
-    // load puts the unsaved copy aside, as on the campaign's own pages.
-    await useCampaignPersistenceStore.getState().saveCampaign({ quiet: true });
+    // load puts the unsaved copy aside, as on the campaign's own pages. A
+    // conflict puts nothing aside: that campaign stays open for the player to
+    // decide on its page.
+    const saved = await useCampaignPersistenceStore.getState().saveCampaign();
+    if (saved.status === 'conflict') return false;
     if (isOpen(campaignId)) return true;
   }
   installCampaignPersistenceWiring();

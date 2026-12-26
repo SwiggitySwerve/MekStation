@@ -33,7 +33,10 @@ beforeEach(async () => {
       ok: status === 200,
       status,
       headers: new Headers(),
-      json: async () => record(id),
+      json: async () =>
+        status === 409
+          ? { kind: 'conflict', record: { ...record(id), version: 5 } }
+          : record(id),
     } as Response;
   }) as unknown as typeof fetch;
   await useCampaignPersistenceStore.getState().loadCampaign('first');
@@ -80,3 +83,19 @@ it.each([200, 422])(
     expect(openId()).toBe('second');
   },
 );
+
+it('keeps the open campaign when its unsaved work was changed elsewhere', async () => {
+  saveStatus = 409;
+  const store = useCampaignStore();
+  store.setState({
+    campaign: { ...store.getState().campaign!, name: 'Changed here' },
+  });
+  useCampaignPersistenceStore.getState().markDirty();
+  // Asking again must not lose the change either.
+  for (const _ of [1, 2]) {
+    expect(await openCampaignForBattle('second')).toBe(false);
+    expect(calls).not.toContain('GET second');
+    expect(store.getState().campaign?.name).toBe('Changed here');
+    expect(useCampaignPersistenceStore.getState().saveState).toBe('conflict');
+  }
+});
