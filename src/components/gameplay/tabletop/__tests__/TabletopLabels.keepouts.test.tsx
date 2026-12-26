@@ -848,6 +848,60 @@ describe.each([390, 1440])('full Locust range at %i px', (width) => {
   );
 });
 
+// A notice can lie over a whole piece on a short landscape board. No line can
+// reach the piece then, but a piece that still shows needs its connector.
+it.each([
+  ['keeps a loose name beside a notice that hides the whole piece', true],
+  ['gives no loose name while an edge of the piece still shows', false],
+])('%s', (_, named) => {
+  const surface = {
+    serverMode: 'hosted',
+    panel: 'details',
+    finished: null,
+    canFocus: () => false,
+    focusedId: null,
+  } as unknown as IBattleSurface;
+  const scale = 0.36;
+  const atlas = mech({
+    unitId: 'atlas',
+    name: 'Atlas',
+    position: { q: 0, r: 0 },
+  });
+  const at = projection.screen(atlas.position);
+  const model = tabletopLabelModelBounds(atlas, 0);
+  const notice = {
+    x: at.x * scale - model.halfWidth * scale + (named ? -1 : 1),
+    y: at.y * scale - 40,
+    width: 400,
+    height: 80,
+  };
+  // Close the strip that still shows, so no connector can use it.
+  const strip = { x: notice.x - 200, y: notice.y, width: 199, height: 80 };
+  const { container } = render(
+    <BattleSurface.Provider value={surface}>
+      <svg>
+        <TabletopLabels
+          tokens={[atlas]}
+          projection={projection}
+          scale={scale}
+          visibleRect={{ x: -1170, y: -540, width: 2340, height: 1080 }}
+          overlayKeepouts={[notice, strip]}
+        />
+      </svg>
+    </BattleSurface.Provider>,
+  );
+  expect(container.querySelector('text')?.textContent ?? null).toBe(
+    named ? 'Atlas' : null,
+  );
+  expect(
+    container.querySelector('[data-testid="tabletop-label-leader"]'),
+  ).toBeNull();
+  if (!named) return;
+  const plate = tagRect(container, atlas, scale);
+  expect(rectsIntersect(plate, notice)).toBe(false);
+  expect(rectsIntersect(plate, strip)).toBe(false);
+});
+
 // Exercise the real planner and both sibling SVG layers. Replacing the
 // envelope with distance + 1 changes the width and location of the prices.
 describe('hosted planner geometry', () => {

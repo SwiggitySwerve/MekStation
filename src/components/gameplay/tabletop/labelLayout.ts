@@ -294,6 +294,7 @@ export function layoutTabletopScene(
 
     let placement: ILabelPlacement | null = null;
     if (keepouts.length > 0) {
+      const box = modelRects.get(item.id)!;
       placement = preferredNamedPlacement(
         candidates,
         rectFor,
@@ -304,6 +305,7 @@ export function layoutTabletopScene(
           viewport !== null,
         metrics.nearbyNames,
         item.interactive && viewport ? routed(viewport) : undefined,
+        keepouts.some((keepout) => rectInside(box, keepout, 0)),
       );
     }
     // The live search already tried clear direction chips. If even a chip

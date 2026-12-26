@@ -112,7 +112,10 @@ export function preferredNamedPlacement(
   searchFurther = false,
   nearbyNames = false,
   routed?: (candidate: ICandidate) => ILabelPlacement | null,
+  /** One control or notice hides the whole piece: no line can reach it. */
+  hidden = false,
 ): ILabelPlacement | null {
+  const connected = (tag: ILabelPlacement) => hidden || tag.leader !== null;
   for (const candidate of candidates) {
     if (candidate.detail === LabelDetail.Arrow) {
       if (!nearbyNames) continue;
@@ -127,7 +130,7 @@ export function preferredNamedPlacement(
       const rect = rectFor(candidate, slot);
       if (!clear(rect, candidate.detail)) continue;
       const tag = place(candidate, slot, rect);
-      if (!nearbyNames || isHeadSlot(slot) || tag.leader) return tag;
+      if (!nearbyNames || isHeadSlot(slot) || connected(tag)) return tag;
     }
     for (const slot of candidate.slots) {
       if (!isHeadSlot(slot)) continue;
@@ -135,7 +138,7 @@ export function preferredNamedPlacement(
       if (rect && clear(rect, candidate.detail)) {
         if (!nearbyNames) return place(candidate, slot, rect);
         const lifted = place(candidate, LabelSlot.AboveHigh, rect);
-        if (lifted.leader) return lifted;
+        if (connected(lifted)) return lifted;
       }
     }
     if (nearbyNames && candidate.plate !== LABEL_PLATE_NORMAL) {
@@ -165,7 +168,7 @@ export function preferredNamedPlacement(
             };
             if (!clear(rect, candidate.detail)) continue;
             const tag = place(candidate, slot, rect, search === fineOffsets);
-            if (!tag.leader) continue;
+            if (!connected(tag)) continue;
             best = tag;
             distance = gap;
             break;
