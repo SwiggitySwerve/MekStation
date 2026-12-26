@@ -17,6 +17,7 @@ import type { V3 } from '@/components/gameplay/tabletop/mechMeshGround';
 import type { IIndexedMesh } from './stl';
 
 import { connectedVertices } from './articulation';
+import { simplifyBoardParts, splitBoardParts } from './boardParts';
 import { partition } from './partition';
 export { readStl } from './stl';
 
@@ -36,6 +37,8 @@ export interface IVertexFinish {
 export interface IModelTreatment {
   /** Triangle indices of complete source parts to keep within the target. */
   readonly keepFaces?: ReadonlySet<number>;
+  /** Source face counts in order, for separate simplification on the board. */
+  readonly boardParts?: readonly number[];
   /** Paint by whole part, for a body whose parts are named. It replaces `paint`. */
   readonly vertexFinishes?: (
     source: IIndexedMesh,
@@ -155,7 +158,13 @@ function simplify(
   target: number,
   baseTriangles: number | undefined,
   keepFaces: ReadonlySet<number> | undefined,
+  boardParts: readonly number[] | undefined,
 ) {
+  if (boardParts) {
+    const parts = splitBoardParts(input.indices, boardParts, keepFaces);
+    if (target <= TRIANGLE_TARGETS.board && input.indices.length > target * 3)
+      return { indices: simplifyBoardParts(input.positions, parts, target) };
+  }
   const reduce = (indices: Uint32Array, limit: number) =>
     indices.length > limit * 3
       ? MeshoptSimplifier.simplify(
@@ -221,12 +230,12 @@ export async function prepareSculpture(
     if (!Number.isInteger(face) || face < 0 || face >= raw.indices.length / 3)
       throw Error(`Invalid attachment face index ${face}`);
   if (
-    profile.keepFaces?.size &&
+    (profile.keepFaces?.size || profile.boardParts) &&
     (profile.baseTriangles !== undefined ||
       profile.baseTop !== undefined ||
       profile.plinthTop !== undefined)
   )
-    throw Error('Cannot retain attachment faces across a base treatment');
+    throw Error('Cannot preserve source parts across a base treatment');
   if (
     profile.baseTriangles !== undefined &&
     (!Number.isSafeInteger(profile.baseTriangles) ||
@@ -252,6 +261,7 @@ export async function prepareSculpture(
     targetTriangles,
     profile.baseTriangles,
     profile.keepFaces,
+    profile.boardParts,
   );
   const [remap, count] = MeshoptSimplifier.compactMesh(indices);
   const positions = new Float32Array(3 * count);

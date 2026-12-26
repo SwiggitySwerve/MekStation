@@ -1,6 +1,4 @@
 /** @spec docs/miniature-weapon-mounts.md */
-import { Box3, Triangle, Vector3 } from 'three';
-
 import {
   MechPartGroup as G,
   MechPartMaterial as M,
@@ -8,8 +6,8 @@ import {
 
 import { cicada } from '../bodies/cicada';
 import list from '../bodies/cicada/parts.json';
-import { bounds } from '../bodies/measure';
 import { describeBody, describeSoundBody } from './bodyFiles.test-support';
+import { obstructingParts, partExtent } from './bodySurface.test-support';
 
 const names = cicada.parts.map(([name]) => name);
 
@@ -70,11 +68,7 @@ describe('Cicada CDA-2A', () => {
 describeSoundBody('cicada', list);
 
 describeBody('cicada', ({ parts }) => {
-  const extent = (name: string) => {
-    const part = parts.find((p) => p.name === name);
-    if (!part) throw Error('Missing part ' + name);
-    return bounds(part.mesh);
-  };
+  const extent = partExtent(parts);
   it('plants three toes on each foot in a split walking stance', () => {
     for (const side of ['ll', 'rl']) {
       for (const toe of ['inner', 'outer', 'heel']) {
@@ -99,20 +93,9 @@ describeBody('cicada', ({ parts }) => {
       expect((plate.lo[0] + plate.hi[0]) / 2).toBeCloseTo(x, 2);
       expect((plate.lo[2] + plate.hi[2]) / 2).toBeCloseTo(z, 2);
       expect(plate.hi[1]).toBeCloseTo(seat, 2);
-      const envelope = new Box3(
-        new Vector3(x - width / 2, start, z - height / 2),
-        new Vector3(x + width / 2, start + length, z + height / 2),
-      );
-      const triangle = new Triangle();
-      const blocked = parts.filter(({ mesh }) =>
-        mesh.some(([a, b, c]) => {
-          triangle.a.set(...a);
-          triangle.b.set(...b);
-          triangle.c.set(...c);
-          return envelope.intersectsTriangle(triangle);
-        }),
-      );
-      expect(blocked.map((p) => p.name)).toEqual([]);
+      expect(
+        obstructingParts(parts, [x, start, z], [width, height, length]),
+      ).toEqual([]);
     },
   );
 });

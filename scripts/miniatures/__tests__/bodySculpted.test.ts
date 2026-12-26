@@ -10,15 +10,17 @@ import {
 
 import type { Mesh, Vec3 } from '../bodies/mesh';
 
+import { simplifyBoardParts, splitBoardParts } from '../boardParts';
 import { partFinishes, sculptedBody, splitParts } from '../bodies/sculpted';
 import { SCULPTED } from '../bodies/sculptedBodies';
-import { place } from '../bodies/solids';
+import { lathe, place } from '../bodies/solids';
 import { encodeStl, readTriangles } from '../bodies/stlFile';
 import { prepareSculpture } from '../convert';
+import { tallyEdges } from '../gallery/edgeTally';
 import { modelTreatment, type IRecipe } from '../recipes';
 import { readStl } from '../stl';
 import { bodyFile } from './bodyFiles.test-support';
-import { cube } from './bodyShapes.test-support';
+import { cube, gridBox } from './bodyShapes.test-support';
 
 const block = (at: Vec3, scale = 1): Mesh => place(cube(), { at, scale });
 const shapes: [string, Mesh][] = [
@@ -169,6 +171,140 @@ describe('attachment faces', () => {
   });
 });
 
+describe('board simplification by part', () => {
+  const { list, bytes } = body();
+  const counts = shapes.map(([, mesh]) => mesh.length);
+  const profile = {
+    forward: '+y' as const,
+    waist: 50,
+    height: 100,
+    paint: [],
+    boardParts: counts,
+  };
+
+  it('only opts in a pinned sculpture that requests separate budgets', () => {
+    expect(sculptedBody(list, lower).boardParts).toBeUndefined();
+    expect(sculptedBody(list, lower, [], 'parts').boardParts).toEqual(counts);
+  });
+
+  it('keeps the complete fitting, reduces its neighbors and retains their paint', async () => {
+    const grid = (z: number) => gridBox([-1, -1, z], [1, 1, z + 2], () => 3);
+    const fixture = body([
+      ['ll-foot', grid(0)],
+      ['ct-frame-waist', grid(3)],
+      ['hd-glass', grid(6)],
+    ]);
+    const { boardParts, keepFaces } = sculptedBody(
+      fixture.list,
+      lower,
+      ['ct-frame-waist'],
+      'parts',
+    );
+    const surfaces = await prepareSculpture(
+      readStl(fixture.bytes),
+      {
+        ...profile,
+        boardParts,
+        keepFaces,
+        vertexFinishes: (...args) => partFinishes(fixture.sculpted, ...args),
+      },
+      160,
+    );
+    const faces = (m: M) =>
+      surfaces
+        .filter((s) => s.material === m)
+        .reduce((n, s) => n + s.indices.length / 3, 0);
+    expect(faces(M.Frame)).toBe(grid(3).length);
+    expect(faces(M.Armor)).toBeGreaterThan(0);
+    expect(faces(M.Eye)).toBeGreaterThan(0);
+    expect(faces(M.Frame) + faces(M.Armor) + faces(M.Eye)).toBeLessThanOrEqual(
+      160,
+    );
+  });
+
+  it('validates the same part boundaries even if the whole mesh fits', async () => {
+    await expect(
+      prepareSculpture(readStl(bytes), { ...profile, boardParts: [59] }, 60),
+    ).rejects.toThrow('board part');
+    await expect(
+      prepareSculpture(
+        readStl(bytes),
+        { ...profile, keepFaces: new Set([3]) },
+        42000,
+      ),
+    ).rejects.toThrow('partial attachment');
+  });
+
+  it.each([[], [60, 0], [61, -1], [12.5, 47.5], [59], [12, 60]])(
+    'refuses invalid part sizes (%#)',
+    async (...boardParts) => {
+      await expect(
+        prepareSculpture(readStl(bytes), { ...profile, boardParts }, 48),
+      ).rejects.toThrow('board part');
+    },
+  );
+
+  it('refuses a partial attachment or a separate base in a part list', async () => {
+    await expect(
+      prepareSculpture(
+        readStl(bytes),
+        { ...profile, keepFaces: new Set([3]) },
+        48,
+      ),
+    ).rejects.toThrow('partial attachment');
+    await expect(
+      prepareSculpture(readStl(bytes), { ...profile, baseTriangles: 12 }, 48),
+    ).rejects.toThrow('base treatment');
+  });
+
+  it('rejects a budget too small to leave all parts in the scene', async () => {
+    await expect(prepareSculpture(readStl(bytes), profile, 20)).rejects.toThrow(
+      'board part',
+    );
+  });
+
+  const rim = lathe(
+    [
+      [4, 0],
+      [4.7, 0],
+      [4.7, 0.8],
+      [4, 0.8],
+      [4, 0],
+    ],
+    24,
+  );
+  it('spends spare panel faces on a hollow rim without pinching it shut', () => {
+    const panel = gridBox([-10, -4, -10], [10, -1, 10], () => 4);
+    const { positions, indices } = readStl(encodeStl([...rim, ...panel]).bytes);
+    const pieces = splitBoardParts(
+      indices,
+      [rim.length, panel.length],
+      undefined,
+    );
+    const reduced = simplifyBoardParts(positions, pieces, 60);
+    expect(reduced.length).toBeLessThanOrEqual(3 * 60);
+    const ringIds = new Set(pieces[0].corners);
+    const tube = reduced.filter((i) => ringIds.has(i));
+    const edges = tallyEdges(
+      tube,
+      Array.from({ length: tube.length / 3 }, (_, i) => i),
+      positions.length / 3,
+    );
+    expect(
+      edges.filter((e) => e.balance !== 0 || e.faces.length !== 2),
+    ).toEqual([]);
+    // A closed ring has Euler characteristic zero. A filled cap changes it.
+    expect(tube.length).toBeGreaterThan(0);
+    expect(new Set(tube).size - edges.length + tube.length / 3).toBe(0);
+  });
+
+  it('refuses to trade a hole for a collapsed sheet when the budget is exhausted', () => {
+    const { positions, indices } = readStl(encodeStl(rim).bytes);
+    const parts = splitBoardParts(indices, [rim.length], undefined);
+    expect(() => simplifyBoardParts(positions, parts, 16)).toThrow(/budget/);
+  });
+});
+
 describe('partFinishes', () => {
   it('paints every corner by the name of its part', () => {
     const { bytes, sculpted } = body();
@@ -248,7 +384,9 @@ it('paints a model by part name only when it is a pinned body file', () => {
   };
   expect(treatment('0'.repeat(64)).vertexFinishes).toBeUndefined();
   expect(treatment('0'.repeat(64)).keepFaces).toBeUndefined();
-  for (const { sha256, keepFaces } of Object.values(SCULPTED)) {
+  expect(treatment('0'.repeat(64)).boardParts).toBeUndefined();
+  for (const { sha256, keepFaces, boardParts } of Object.values(SCULPTED)) {
+    expect(treatment(sha256).boardParts).toBe(boardParts);
     expect(treatment(sha256).vertexFinishes).toBeDefined();
     expect(treatment(sha256).keepFaces).toBe(keepFaces);
   }

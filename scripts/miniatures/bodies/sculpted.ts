@@ -34,6 +34,8 @@ const partList = z.object({
 export interface ISculptedBody extends IPinnedInput {
   /** Source triangle indices of parts whose contact surfaces must survive simplification. */
   readonly keepFaces: ReadonlySet<number>;
+  /** Per-part source face counts for a dense sculpture simplified piece by piece. */
+  readonly boardParts?: readonly number[];
   /** Name and triangle count of every part, in the order of the STL. */
   readonly parts: readonly (readonly [name: string, triangles: number])[];
   readonly finish: (part: string) => IVertexFinish;
@@ -47,6 +49,7 @@ export function sculptedBody(
   list: unknown,
   lower: RegExp,
   attachments: readonly string[] = [],
+  board: 'whole' | 'parts' = 'whole',
 ): ISculptedBody {
   const parsed = partList.parse(list);
   const requested = new Set(attachments);
@@ -69,6 +72,8 @@ export function sculptedBody(
   return {
     ...parsed,
     keepFaces,
+    boardParts:
+      board === 'parts' ? parsed.parts.map(([, count]) => count) : undefined,
     finish: (name) => ({
       group: /^[lr]l-/.test(name) || lower.test(name) ? G.Lower : G.Upper,
       material: material(name),
