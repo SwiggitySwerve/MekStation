@@ -41,6 +41,7 @@ import { getFacingName } from '@/utils/gameplay/unitPosition';
 import { useBattleMiniatures } from '../battleMiniatures/BattleMiniatureContext';
 import { useBattleSides } from '../battleSidesContext';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { NewlyFound } from '../FoundNotice';
 import { spokenSide } from '../sideLook';
 import {
   movementChipKeepouts,
@@ -183,6 +184,7 @@ function TabletopTag({
   );
   const surface = useBattleSurface();
   const focused = surface?.focusedId === token.unitId;
+  const found = React.useContext(NewlyFound).has(token.unitId);
   const interactive =
     text !== null && plate !== null && surface?.canFocus(token.unitId);
   const action = focused ? 'Show battlefield' : 'Focus on';
@@ -196,6 +198,7 @@ function TabletopTag({
       data-slot={placement.slot}
       data-well-size={wellSize}
       data-chosen-target={chosenTarget ? 'true' : undefined}
+      data-newly-found={found || undefined}
       role={interactive ? 'group' : 'img'}
       aria-label={interactive ? undefined : label}
       pointerEvents="none"
@@ -222,7 +225,7 @@ function TabletopTag({
               rx={plate.radius}
               fill={PLATE_FILL}
               stroke={tabletopSideColor(token.side)}
-              strokeWidth={1.25}
+              strokeWidth={found ? 3 : 1.25}
               opacity={token.isDestroyed ? 0.75 : 1}
             />
             <SideGlyph side={token.side} plate={plate} />
@@ -232,7 +235,7 @@ function TabletopTag({
               dominantBaseline="central"
               fontSize={plate.fontPx}
               fontWeight={700}
-              fill={TEXT_FILL}
+              fill={found ? tabletopSideColor(token.side) : TEXT_FILL}
               opacity={token.isDestroyed ? 0.7 : 1}
               aria-hidden="true"
             >

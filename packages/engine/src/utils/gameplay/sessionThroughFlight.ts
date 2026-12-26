@@ -38,10 +38,14 @@ export function sessionThroughFlight(
     : appendThroughView(session, { ...currentState, units }, act);
 }
 
-/** The session as a unit sees it to choose its fire, and whom it may choose. */
+/**
+ * The session as a unit sees it to choose its fire, and whom it may choose of
+ * the units `inSight`, which is judged before any is shown where it passes.
+ */
 export function sessionFireChoice(
   session: IGameSession,
   shooterId: string,
+  inSight?: (id: string) => boolean,
 ): {
   readonly session: IGameSession;
   readonly mayTarget: (id: string) => boolean;
@@ -51,6 +55,7 @@ export function sessionFireChoice(
   const { state, mayTarget } = fireChoice(
     units === currentState.units ? currentState : { ...currentState, units },
     shooterId,
+    inSight,
   );
   return {
     session: state === currentState ? session : viewSession(session, state),

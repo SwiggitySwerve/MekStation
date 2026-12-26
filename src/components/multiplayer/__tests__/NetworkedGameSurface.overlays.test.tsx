@@ -83,4 +83,57 @@ describe('IntentErrorToast notice kinds', () => {
       /^The battle has moved on\. Look again, then give the order\.$/,
     );
   });
+
+  it('keeps the queue position with the accepted order', () => {
+    render(
+      <IntentErrorToast
+        kind={IntentNoticeKind.LastOrderAccepted}
+        order="Reveal Unit (1 of 2)"
+        onDismiss={jest.fn()}
+      />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Order accepted. Reveal Unit (1 of 2)',
+    );
+  });
+
+  it('points a game master back to the available tools after a miss', () => {
+    render(
+      <IntentErrorToast
+        kind={IntentNoticeKind.LastOrderMissed}
+        order="Reveal Unit"
+        gmTools
+        onDismiss={jest.fn()}
+      />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Reveal Unit failed. Retry in GM Tools if needed.',
+    );
+  });
+
+  it.each([
+    [
+      { kind: IntentNoticeKind.LastOrderAccepted },
+      'status',
+      'Order accepted. Move',
+    ],
+    [
+      { kind: IntentNoticeKind.LastOrderMissed },
+      'status',
+      'Move failed. Retry if still needed.',
+    ],
+    [
+      { kind: IntentNoticeKind.LastOrderUndone },
+      'status',
+      'Your order no longer counts: Move. The battle went back to an earlier point.',
+    ],
+    [
+      { code: 'INVALID_INTENT', reason: 'It is not your turn.' },
+      'alert',
+      'Your order was refused: Move. It is not your turn.',
+    ],
+  ])('says what became of the last order: %j', (notice, role, text) => {
+    render(<IntentErrorToast {...notice} order="Move" onDismiss={jest.fn()} />);
+    expect(screen.getByRole(role).textContent).toBe(text);
+  });
 });

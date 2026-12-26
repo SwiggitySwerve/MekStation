@@ -23,7 +23,7 @@ export function ToldContactsLayer({
           hex={hex}
           icon="eye"
           paint={MAP_TOLD_PAINT}
-          rise={0.8}
+          rise={1.15}
           label={`Shown by the game master in turn ${turn}: hex ${hex.q}, ${hex.r}`}
           mapKey="told"
           testId={`told-contact-${unitId}`}
