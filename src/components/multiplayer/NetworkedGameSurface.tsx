@@ -171,6 +171,8 @@ export interface INetworkedGameSurfaceProps {
   readonly fitViewport?: boolean;
   /** Hub navigation and room identity stay available before and during play. */
   readonly roomHeader?: React.ReactNode;
+  /** The lobby retains this for the tab, even when the page marker expires. */
+  readonly homeGuest?: boolean;
   /** Host controls beside the paused board's waiting message. */
   readonly rejoin?: React.ReactNode;
   readonly compactAvailability?: boolean;
@@ -334,6 +336,7 @@ function NetworkedBattle({
   mirrorSession: receivedSession,
   fitViewport = false,
   roomHeader,
+  homeGuest,
   rejoin,
   compactAvailability,
   mirrorEvents,
@@ -644,6 +647,7 @@ function NetworkedBattle({
           result={
             mirrorSession?.currentState.result && (
               <MatchResult
+                homeGuest={homeGuest}
                 session={mirrorSession}
                 side={localSide}
                 sideNames={sideNames}
@@ -1076,6 +1080,7 @@ function NetworkedBattle({
                 {/* A campaign mission shows its own result. */}
                 {completed && !unitOwners && (
                   <MatchResult
+                    homeGuest={homeGuest}
                     overBoard
                     session={mirrorSession}
                     side={spectator ? null : localSide}

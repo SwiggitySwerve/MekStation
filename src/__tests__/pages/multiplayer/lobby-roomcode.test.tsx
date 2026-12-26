@@ -39,11 +39,7 @@ import {
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { protectIdentity } from '@/stores/__tests__/identity.test-helpers';
 import { useIdentityStore } from '@/stores/useIdentityStore';
-import {
-  GamePhase,
-  GameSide,
-  GameStatus,
-} from '@/types/gameplay/GameSessionInterfaces';
+import { GameSide, GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 import {
   decodeTokenFromWire,
   encodeTokenForWire,
@@ -1287,46 +1283,64 @@ describe('a friend returning at the home door', () => {
     },
   );
 
-  it('shows the guest exit once, by the battle result even with the menu closed', async () => {
-    const active = baseSession('active');
-    const game = buildMirror(true);
-    const events = [
-      ...game.events,
-      createGameEndedEvent(
-        game.mirror!.id,
-        game.events.at(-1)!.sequence + 1,
-        1,
-        GamePhase.Initiative,
-        GameSide.Player,
-        'concede',
-      ),
-    ];
-    mockSession = {
-      ...active,
-      mirrorSession: buildMirrorSession(events),
-      mirrorEvents: events,
-    };
-    const { rerender } = render(<LobbyPage />);
-    const result = await screen.findByTestId('match-result');
-    expect(within(result).getByText('You can close this tab.')).toBeVisible();
-    expect(within(result).queryByRole('link')).toBeNull();
-    fireEvent.click(screen.getByTestId('compact-menu'));
-    fireEvent.click(screen.getByRole('button', { name: 'Match Details' }));
-    const menu = screen.getByTestId('networked-surface-side');
-    expect(within(menu).queryByText('You can close this tab.')).toBeNull();
-    expect(
-      within(menu).queryByRole('link', { name: 'Back to Multiplayer' }),
-    ).toBeNull();
-    mockSession = {
-      ...mockSession,
-      status: 'closed',
-      closedInfo: { reason: 'Match closed' },
-    };
-    rerender(<LobbyPage />);
-    expect(screen.getByTestId('match-result')).toContainElement(
-      screen.getByText('You can close this tab.'),
-    );
-  });
+  it.each([false, true])(
+    'keeps one guest exit by the result through closure (page marker expired: %s)',
+    async (expired) => {
+      const active = baseSession('active');
+      const game = buildMirror(true);
+      mockSession = {
+        ...active,
+        mirrorSession: game.mirror,
+        mirrorEvents: game.events,
+      };
+      const { rerender } = render(<LobbyPage />);
+      await screen.findByTestId('networked-game-surface');
+      if (expired) document.cookie = 'mekstation_door=; Max-Age=0; Path=/';
+      const events = [
+        ...game.events,
+        createGameEndedEvent(
+          game.mirror!.id,
+          game.events.at(-1)!.sequence + 1,
+          1,
+          game.mirror!.currentState.phase,
+          GameSide.Player,
+          'concede',
+        ),
+      ];
+      mockSession = {
+        ...active,
+        lobbyState: { ...active.lobbyState!, status: 'completed' },
+        mirrorSession: buildMirrorSession(events),
+        mirrorEvents: events,
+      };
+      const expectExit = () => {
+        const result = screen.getByTestId('match-result');
+        const exit = screen.getByText('You can close this tab.');
+        expect(result).toContainElement(exit);
+        expect(exit).toBeVisible();
+        expect(screen.queryByRole('link', { name: 'Watch Replay' })).toBeNull();
+        expect(
+          screen.queryByRole('link', { name: 'Back to Multiplayer' }),
+        ).toBeNull();
+      };
+      rerender(<LobbyPage />);
+      expectExit();
+      fireEvent.click(screen.getByTestId('compact-menu'));
+      fireEvent.click(screen.getByRole('button', { name: 'Match Details' }));
+      const menu = screen.getByTestId('networked-surface-side');
+      expect(within(menu).queryByText('You can close this tab.')).toBeNull();
+      expect(
+        within(menu).queryByRole('link', { name: 'Back to Multiplayer' }),
+      ).toBeNull();
+      mockSession = {
+        ...mockSession,
+        status: 'closed',
+        closedInfo: { reason: 'Match closed' },
+      };
+      rerender(<LobbyPage />);
+      expectExit();
+    },
+  );
 
   it('lets a guest close the finished game without a link back to the same board', async () => {
     const active = baseSession('active');

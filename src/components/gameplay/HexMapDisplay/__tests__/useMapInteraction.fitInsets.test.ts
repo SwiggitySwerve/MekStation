@@ -181,6 +181,13 @@ it('fits the upper unit below the measured result on a phone shortened by Close 
   expect(measureFitInsets(root, viewport)[2].height).toBe(68);
   const landscape = { ...viewport, width: 400, height: 320 };
   expect(measureFitInsets(root, landscape)).toEqual(controls.slice(0, 2));
+  battle.dataset.panel = 'details';
+  expect(measureFitInsets(root, { ...viewport, height: 555 })[2]).toEqual({
+    x: 106,
+    y: 58,
+    width: 178,
+    height: 68,
+  });
   battle.dataset.panel = 'roster';
   expect(measureFitInsets(root, viewport)).toEqual(controls.slice(0, 2));
 });

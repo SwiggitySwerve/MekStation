@@ -630,6 +630,7 @@ export default function LobbyPage(): React.ReactElement {
       <LobbyMatchFrame notice={sessionNotice}>
         {placement === 'board' && homeDoor}
         <NetworkedGameSurface
+          homeGuest={atDoor}
           rejoin={placement === 'pause' && homeDoor}
           roomHeader={
             <>

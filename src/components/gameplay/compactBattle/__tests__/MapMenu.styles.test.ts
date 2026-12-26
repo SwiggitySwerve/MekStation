@@ -54,5 +54,10 @@ it('hints only at content that can still scroll below an open host invitation', 
   expect(battle).toContain(
     '@container invitation scroll-state(scrollable: bottom)',
   );
+  // Keep the cue in the panel header, clear of the scrolled GM controls.
+  const cue = battle.match(/\.body::after\s*\{([^}]+)\}/)?.[1];
+  expect(cue).toContain('position: absolute;');
+  expect(cue).toContain('top: 0;');
+  expect(cue).toContain('right: 52px;');
   expect(battle).toMatch(/\.body::after\s*\{[^}]*pointer-events: none;/);
 });
