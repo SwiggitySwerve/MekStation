@@ -252,7 +252,7 @@ export function HomeDoorPanel({
         </span>
       </span>
       <span>
-        {inBattle ? 'Invitation Code' : 'Code'}{' '}
+        Invitation Code{' '}
         <span
           className={`text-text-theme-primary font-mono text-base select-all ${inBattle ? 'font-semibold' : ''}`}
         >
@@ -287,7 +287,11 @@ export function HomeDoorPanel({
                 className="peer [&>summary]:text-text-theme-primary min-w-0 open:col-span-full [&>div]:px-0 [&>div]:pb-1 [&>summary]:px-0 [&>summary]:py-0 [&>summary]:leading-tight [&>summary]:font-semibold"
               >
                 {!friendAway && advice}
-                <p>Share the address and code only if asked.</p>
+                <p>
+                  {pending
+                    ? 'A code opens a lobby. Only the host can move a seat.'
+                    : 'Share the address and code only if asked.'}
+                </p>
                 <div className="mt-1 grid">{invitation}</div>
               </Disclosure>
               <span
@@ -304,7 +308,7 @@ export function HomeDoorPanel({
               aria-label="Lobby Invitation"
               className="flex w-full items-start gap-2"
             >
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 md:[&>button]:ml-3">
                 {invitation}
                 {stop}
                 {!seatsFull && status.guests.length === 0 && (
@@ -401,7 +405,7 @@ export function HomeDoorPanel({
   );
 
   return (
-    <MenuOutlet host={waiting && rejoining ? recovery : undefined}>
+    <MenuOutlet host={waiting && (rejoining || pending) ? recovery : undefined}>
       <section
         ref={panel}
         data-testid="home-door-control"

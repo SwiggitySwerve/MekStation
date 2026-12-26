@@ -87,7 +87,7 @@ function DeviceRequest({
       aria-label={`Request from ${request.displayName}`}
       className="flex min-w-0 flex-wrap items-center gap-2 py-2 [overflow-wrap:anywhere]"
     >
-      <div className="max-w-md min-w-0 flex-1 basis-80 space-y-1">
+      <div className="max-w-sm min-w-0 flex-1 basis-80 space-y-1">
         <div id={check} className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <div className="min-w-0">
             <h3 className="text-text-theme-primary font-semibold">
@@ -124,8 +124,8 @@ function DeviceRequest({
             <>
               <p>
                 {inBattle
-                  ? 'Allow remembers this device for future lobbies without a code.'
-                  : 'Allow lets this device join this game and future lobbies without a code.'}
+                  ? 'This device can join future lobbies without a code.'
+                  : 'This device can join this game and future lobbies without a code.'}
               </p>
               {inBattle && (
                 <p className="text-text-theme-primary">
@@ -135,9 +135,7 @@ function DeviceRequest({
                       {destination}. The old device disconnects.
                     </>
                   ) : (
-                    <>
-                      Choose an away player to move their seat to {destination}.
-                    </>
+                    <>Choose an away player for {destination}.</>
                   )}
                 </p>
               )}
@@ -169,7 +167,7 @@ function DeviceRequest({
             });
           }}
         >
-          Allow
+          {inBattle ? 'Allow Seat Move' : 'Allow'}
         </Button>
       </div>
     </div>

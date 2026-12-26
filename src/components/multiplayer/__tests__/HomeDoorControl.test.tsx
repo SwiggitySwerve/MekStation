@@ -669,7 +669,35 @@ describe('allowing a device at home', () => {
     });
     return JSON.parse(String(init?.body));
   }
-  const allow = () => screen.getByRole('button', { name: 'Allow' });
+  const allow = () =>
+    screen.getByRole('button', { name: /^Allow( Seat Move)?$/ });
+
+  it('puts a pending seat move before Concede, then restores the normal pause order', async () => {
+    door();
+    render(
+      <MatchPauseOverlay
+        info={{
+          pendingSlots: ['Bravo'],
+          reason: 'peer-pending',
+          graceRemainingMs: 0,
+          pendingExpiresAtMs: null,
+        }}
+        matchOptions={<button>Concede</button>}
+        rejoin={control({ status: 'active', waiting: true, friendAway: true })}
+      />,
+    );
+    const concede = screen.getByRole('button', { name: 'Concede' });
+    const request = await screen.findByTestId('home-door-request');
+    expect(request).toAppearBefore(concede);
+    expect(
+      within(request).getByRole('button', { name: 'Allow Seat Move' }),
+    ).toBeDisabled();
+    fireEvent.click(within(request).getByRole('button', { name: 'Decline' }));
+    await waitFor(() => expect(request).not.toBeInTheDocument());
+    expect(concede).toAppearBefore(
+      screen.getByText('Invitation for Other Devices'),
+    );
+  });
 
   it('keeps the lobby invitation and Turn Off together ahead of optional firewall advice', async () => {
     door({ guests: [], port: 3816 });
@@ -679,7 +707,7 @@ describe('allowing a device at home', () => {
     expect(request).toAppearBefore(invitation);
     const panel = within(invitation);
     expect(panel.getByText(openState.status.url)).toBeVisible();
-    expect(panel.getByText('ABCD EFGH')).toBeVisible();
+    expect(panel.getByText('Invitation Code')).toHaveTextContent('ABCD EFGH');
     expect(panel.getByRole('img', { name: /Picture code/ })).toBeVisible();
     expect(panel.getByRole('button', { name: 'Turn Off' })).toBeVisible();
     const advice = screen.getByText(/firewall/);
@@ -767,10 +795,12 @@ describe('allowing a device at home', () => {
       fireEvent.change(within(first!).getByRole('combobox'), {
         target: { value: away.playerId },
       });
-      const yes = within(first!).getByRole('button', { name: 'Allow' });
+      const yes = within(first!).getByRole('button', {
+        name: 'Allow Seat Move',
+      });
       expect(yes).toBeEnabled();
       expect(
-        within(second!).getByRole('button', { name: 'Allow' }),
+        within(second!).getByRole('button', { name: 'Allow Seat Move' }),
       ).toBeDisabled();
       door({ requests, awayPlayers: [] });
       await act(async () => {

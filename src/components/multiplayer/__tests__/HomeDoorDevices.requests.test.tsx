@@ -77,7 +77,7 @@ it('keeps the seat label and ties the transfer warning to the selected player an
       onDecide={decide}
     />,
   );
-  const allow = screen.getByRole('button', { name: 'Allow' });
+  const allow = screen.getByRole('button', { name: 'Allow Seat Move' });
   const picker = screen.getByLabelText('Away Player', { selector: 'select' });
   expect(allow).toBeDisabled();
   expect(allow).toHaveAccessibleDescription(
@@ -97,7 +97,7 @@ it('keeps the seat label and ties the transfer warning to the selected player an
 it('explains a blocked transfer without suggesting approval', () => {
   render(<HomeDoorDevices status={status} inBattle onDecide={decide} />);
   expect(
-    screen.getByRole('button', { name: 'Allow' }),
+    screen.getByRole('button', { name: 'Allow Seat Move' }),
   ).toHaveAccessibleDescription(/No guest is away.*Decline/);
   expect(screen.getByRole('button', { name: 'Decline' })).toBeEnabled();
   expect(screen.queryByText(/both screens|future lobbies/)).toBeNull();
@@ -161,7 +161,7 @@ it('keeps the selected seat visible while the host opens and closes the invitati
       expect(picker).toBeVisible();
       expect(picker).toHaveDisplayValue('Robin');
       expect(
-        row.getByRole('button', { name: 'Allow' }),
+        row.getByRole('button', { name: 'Allow Seat Move' }),
       ).toHaveAccessibleDescription(/Robin’s seat to Sky’s browser/);
     }
   } finally {
@@ -209,7 +209,7 @@ it('keeps the transfer prerequisite and consequence next to Allow, separate from
     />,
   );
   expect(screen.getByRole('heading', { name: 'Move Seat' })).toBeVisible();
-  const allow = screen.getByRole('button', { name: 'Allow' });
+  const allow = screen.getByRole('button', { name: 'Allow Seat Move' });
   expect(allow).toHaveAccessibleDescription(
     /future lobbies.*Choose an away player.*Sky’s browser/,
   );

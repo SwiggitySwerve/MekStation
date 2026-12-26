@@ -87,7 +87,7 @@ it('keeps the selected public seat through a refresh and sends its original play
   fireEvent.change(select, { target: { value: choice.getAttribute('value') } });
   rerender(panel([...players].reverse()));
   expect(select).toHaveDisplayValue('Bravo 1 · Bea');
-  fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Allow Seat Move' }));
   await waitFor(() =>
     expect(decide).toHaveBeenCalledWith({
       action: 'allow',
