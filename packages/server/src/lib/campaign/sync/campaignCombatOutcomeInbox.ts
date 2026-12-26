@@ -70,6 +70,22 @@ export function readCombatOutcomeReceipt(
   return row ? receiptOf(row) : null;
 }
 
+/** Receipts outlive the rolling set of saves kept for corrections. */
+export function combatOutcomesAfter(
+  db: Database.Database,
+  campaignId: string,
+  journalRevision: number,
+): readonly string[] {
+  return db
+    .prepare(
+      `SELECT outcome_id FROM campaign_combat_outcome_inbox
+        WHERE campaign_id = ? AND last_stream_revision > ?
+        ORDER BY last_stream_revision, rowid`,
+    )
+    .pluck()
+    .all(campaignId, journalRevision) as string[];
+}
+
 /** Records that `appended` holds this battle's consequences. */
 export function writeCombatOutcomeReceipt(
   db: Database.Database,

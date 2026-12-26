@@ -1753,6 +1753,80 @@ it.each([
   },
 );
 
+it.each([
+  { earlier: false, waiting: false },
+  { earlier: true, waiting: false },
+  { earlier: true, waiting: true },
+])(
+  'closes co-op results beyond the save retention window (earlier $earlier, waiting $waiting)',
+  async ({ earlier, waiting }) => {
+    await put({
+      ...first().body,
+      coopSession: { mode: 'host', matchId: 'session' },
+    });
+    if (earlier) await count(wounded('before-backup'));
+    const battles = Array.from({ length: 11 }, (_, i) =>
+      wounded('battle-' + (i + 1)),
+    );
+    const firstResult = battles[0]!;
+    if (waiting)
+      await put({ ...record().body, pendingBattleOutcomes: [firstResult] });
+    writeCampaignBackup(db(), {
+      ...campaignSaveNow(db(), ID)!,
+      madeAt: '2026-12-25T10:00:00.000Z',
+    });
+    for (const battle of battles) await count(battle);
+    cutOff();
+    const receipts = () =>
+      db()
+        .prepare(
+          'SELECT * FROM campaign_combat_outcome_inbox WHERE campaign_id=? ORDER BY last_stream_revision',
+        )
+        .all(ID);
+    expect(receipts()).toHaveLength(battles.length + Number(earlier));
+    expect(
+      db()
+        .prepare(
+          "UPDATE campaign_battle_saves SET save=X'00' WHERE campaign_id=?",
+        )
+        .run(ID).changes,
+    ).toBe(10);
+    const evidence = () => [stored(), xpRows(), history(), receipts()];
+    const original = evidence();
+    const preview = (await look())!.save!;
+    expect(preview.source).toBe('backup');
+    const copy = await repair();
+    expect(evidence()).toEqual(original);
+    const late = planSavedBattle(
+      copy,
+      firstResult,
+      [vaultPilot()],
+      copy.savedAt,
+    );
+    const before = vaultPilot().career!.xp;
+    await count(firstResult, copy.campaignId);
+    await count(firstResult, copy.campaignId);
+    expect({
+      lost: preview.lost.battleIds,
+      recounted: preview.lost.recountedBattleIds,
+      closed: copy.body.processedBattleIds?.includes(firstResult.matchId),
+      skipped: late.plan.summary.skippedDuplicate,
+      xpAtRepair: before,
+      xpAfterRetry: vaultPilot().career!.xp,
+    }).toEqual({
+      lost: ids(battles.slice(Number(waiting))),
+      recounted: waiting ? [firstResult.matchId] : [],
+      closed: !waiting,
+      skipped: !waiting,
+      xpAtRepair: Number(earlier),
+      xpAfterRetry: Number(earlier) + Number(waiting),
+    });
+    expect(evidence()).toEqual(original);
+    await count(wounded('fresh'), copy.campaignId);
+    expect(vaultPilot().career!.xp).toBe(Number(earlier) + Number(waiting) + 1);
+  },
+);
+
 it('keeps a paid roster receipt sent before a backup’s waiting battle was saved', async () => {
   const pending = wounded('roster-first');
   const { cost } = getPilotService().canImproveGunnery(vaultPilot());

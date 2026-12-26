@@ -51,7 +51,10 @@ import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { salvageChange, savedBody } from '../battle/campaignBattleCorrection';
 import { readBattlePilots } from '../battle/creditBattlePilots';
 import { validateBattleRecount } from '../battle/validateBattleRecount';
-import { readCombatOutcomeReceipt } from '../sync/campaignCombatOutcomeInbox';
+import {
+  combatOutcomesAfter,
+  readCombatOutcomeReceipt,
+} from '../sync/campaignCombatOutcomeInbox';
 import { type ICampaignJournalEnvelope } from '../sync/JournalCampaignEventStore';
 import { readNewestCampaignBackup } from './campaignBackupFiles';
 import { checkCampaign } from './campaignHealth';
@@ -197,6 +200,9 @@ function lastGoodSave(
       processedBattleIds: [
         ...new Set([
           ...(saved.processedBattleIds ?? []),
+          // The log covers co-op results even after their saves expire.
+          // Unshared battles still need the local save index.
+          ...combatOutcomesAfter(db, campaignId, save.journalRevision),
           ...battlesCountedSince(db, campaignId, save.record.version),
           ...countedWhileWaiting(db, saved),
         ]),
