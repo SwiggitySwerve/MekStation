@@ -91,11 +91,28 @@ export function rejectMissingQueryString(
   return undefined;
 }
 
+/**
+ * A refused request, thrown so the transaction it is in stores nothing.
+ * `sendCaughtApiError` answers with it.
+ */
+export class RequestRefusal extends Error {
+  constructor(
+    readonly status: 400 | 403,
+    readonly body: ApiErrorResponse,
+  ) {
+    super(body.error);
+  }
+}
+
 export function sendCaughtApiError(
   res: NextApiResponse,
   error: unknown,
   fallback: string,
 ): void {
+  if (error instanceof RequestRefusal) {
+    res.status(error.status).json(error.body);
+    return;
+  }
   res.status(500).json({ error: apiErrorMessage(error, fallback) });
 }
 
@@ -124,14 +141,30 @@ export function sendLoggedSuccessApiError(
   });
 }
 
+interface IOperationResult {
+  readonly success: boolean;
+  readonly error?: string;
+  readonly errorCode?: string;
+}
+
+const operationFailure = (
+  { error, errorCode }: Pick<IOperationResult, 'error' | 'errorCode'>,
+  fallback: string,
+) => ({ success: false, error: error || fallback, errorCode });
+
 export function sendOperationFailure(
   res: NextApiResponse,
-  result: { readonly error?: string; readonly errorCode?: string },
+  result: Pick<IOperationResult, 'error' | 'errorCode'>,
   fallback: string,
 ): void {
-  res.status(400).json({
-    success: false,
-    error: result.error || fallback,
-    errorCode: result.errorCode,
-  });
+  res.status(400).json(operationFailure(result, fallback));
+}
+
+/** Throws the answer `sendOperationFailure` gives when the operation failed. */
+export function refuseFailure(
+  result: IOperationResult,
+  fallback: string,
+): void {
+  if (!result.success)
+    throw new RequestRefusal(400, operationFailure(result, fallback));
 }

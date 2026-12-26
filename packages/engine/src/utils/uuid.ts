@@ -30,3 +30,15 @@ export function generateUUID(): string {
 export function isValidUUID(id: string): boolean {
   return typeof id === 'string' && UUID_PATTERN.test(id);
 }
+
+/** The kinds of record a page may name itself, to ask for it if the answer is lost. */
+type NamedRecord = 'pilot' | 'force';
+
+export const newRecordId = (kind: NamedRecord): string =>
+  `${kind}-${generateUUID()}`;
+
+/** Whether `id` is one `newRecordId` gives, which no other record can have. */
+export const isNewRecordId = (kind: NamedRecord, id: unknown): id is string =>
+  typeof id === 'string' &&
+  id.startsWith(`${kind}-`) &&
+  isValidUUID(id.slice(kind.length + 1));
