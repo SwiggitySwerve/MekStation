@@ -32,11 +32,7 @@ import {
 } from '@/services/units/assignedUnitLookup';
 import { resolveDesignFamily } from '@/services/units/designFamily';
 import { hydrateHeatSinksFromFullUnit } from '@/simulation/runner/UnitHydrationMovement';
-import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
-import {
-  hasUnsettledCampaignPersistence,
-  useCampaignPersistenceStore,
-} from '@/stores/campaign/useCampaignPersistenceStore';
+import { openCampaignForBattle } from '@/stores/campaign/openCampaignForBattle';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { GameSide } from '@/types/gameplay';
@@ -287,53 +283,11 @@ async function resolvePreBattleCampaignContext(
   const readCampaignDesign: CampaignDesignReader = (unit) =>
     fetchAssignedDesign(effectiveCampaignId, unit);
 
-  const roster = useCampaignRosterStore.getState();
-  const live = getCampaignStore().getState().campaign;
-  if (
-    (roster.campaignId && roster.campaignId !== effectiveCampaignId) ||
-    (live && live.id !== effectiveCampaignId)
-  ) {
-    return {
-      campaignId: effectiveCampaignId,
-      campaignRoster: null,
-      readCampaignDesign,
-    };
-  }
-  if (roster.campaignId === effectiveCampaignId && live) {
-    return {
-      campaignId: effectiveCampaignId,
-      campaignRoster: roster.units,
-      readCampaignDesign,
-    };
-  }
-  if (hasUnsettledCampaignPersistence()) {
-    return {
-      campaignId: effectiveCampaignId,
-      campaignRoster: null,
-      readCampaignDesign,
-    };
-  }
-  installCampaignPersistenceWiring();
-  if (
-    !(await useCampaignPersistenceStore
-      .getState()
-      .loadCampaign(effectiveCampaignId))
-  ) {
-    return {
-      campaignId: effectiveCampaignId,
-      campaignRoster: null,
-      readCampaignDesign,
-    };
-  }
-  const loaded = useCampaignRosterStore.getState();
-  const campaignRoster =
-    loaded.campaignId === effectiveCampaignId &&
-    getCampaignStore().getState().campaign?.id === effectiveCampaignId
-      ? loaded.units
-      : null;
   return {
     campaignId: effectiveCampaignId,
-    campaignRoster,
+    campaignRoster: (await openCampaignForBattle(effectiveCampaignId))
+      ? useCampaignRosterStore.getState().units
+      : null,
     readCampaignDesign,
   };
 }

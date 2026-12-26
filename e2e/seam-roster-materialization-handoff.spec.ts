@@ -100,6 +100,19 @@ test.afterAll(async ({}, testInfo) => {
   await deleteSeamMaterializedRows(tracker, baseURL);
 });
 
+/**
+ * Remembers the forces of an encounter for the cleanup. The encounter itself
+ * stays: its battle is not over, and it keeps the link to it until then.
+ */
+async function trackForces(page: Page, encounterId: string): Promise<void> {
+  const response = await page.request.get(
+    `/api/encounters/${encodeURIComponent(encounterId)}`,
+  );
+  const { encounter } = (await response.json()) as EncounterGetResponse;
+  for (const force of [encounter.playerForce, encounter.opponentForce])
+    if (force) tracker.forceIds.add(force.forceId);
+}
+
 /** Reads the rendered `player-force-bv` text and parses its leading number. */
 async function readPlayerForceBv(page: Page): Promise<number> {
   const text = (await page.getByTestId('player-force-bv').textContent()) ?? '';
@@ -267,5 +280,28 @@ test.describe('Roster Materialization Handoff Trust Anchor', () => {
         `expected assignment for unit ${unitId} to preserve the roster's assigned pilot ${rosterPilotId}, not swap or drop it`,
       ).toBe(rosterPilotId);
     }
+  });
+
+  test("a battle's own address opens its campaign after another one", async ({
+    page,
+  }) => {
+    const first = await createUniqueSeamCampaign(page);
+    tracker.campaignIds.add(first.campaignId);
+    await openSeamMissionLaunchBriefing(page, first.campaignId);
+    await selectAllRosterUnits(page);
+    const launch = await launchSelectedRosterToPreBattle(page);
+    await trackForces(page, launch.encounterId);
+
+    const second = await createUniqueSeamCampaign(page);
+    tracker.campaignIds.add(second.campaignId);
+    expect(second.campaignId).not.toBe(first.campaignId);
+
+    await page.goto(launch.preBattleUrl);
+    await expect(page.getByTestId('pre-battle-page')).toBeVisible({
+      timeout: 20_000,
+    });
+    await page.getByTestId('play-manually-btn').click();
+    await expect(page).toHaveURL(/\/gameplay\/games\//, { timeout: 30_000 });
+    await expect(page.getByText(/roster is not loaded/)).toHaveCount(0);
   });
 });

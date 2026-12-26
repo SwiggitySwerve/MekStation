@@ -4830,6 +4830,7 @@
   "src/stores/campaign/__tests__/factionStanding.test.ts",
   "src/stores/campaign/__tests__/financialYearExport.test.ts",
   "src/stores/campaign/__tests__/guestCampaignReadOrder.test.ts",
+  "src/stores/campaign/__tests__/openCampaignForBattle.test.ts",
   "src/stores/campaign/__tests__/owedDayStarMap.test.ts",
   "src/stores/campaign/__tests__/priceGroupActions.test.ts",
   "src/stores/campaign/__tests__/prisoners.test.ts",

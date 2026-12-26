@@ -480,6 +480,8 @@ describe('usePreBattleLaunch campaign revision binding', () => {
       ['custom', DESIGN, 'neither'],
       ['custom', DESIGN, 'campaign'],
       ['custom', DESIGN, 'roster'],
+      ['custom', DESIGN, 'another campaign'],
+      ['custom', DESIGN, 'another roster'],
     ] as const)(
       'loads the missing %s roster before launch (ref %s, cached %s)',
       async (unitSource, unitRef, cached) => {
@@ -503,6 +505,11 @@ describe('usePreBattleLaunch campaign revision binding', () => {
               revision: saved.version,
             },
           });
+        if (cached === 'another campaign')
+          useCampaignStore().setState({
+            campaign: { ...buildPopulatedCampaign(), id: 'other' },
+          });
+        if (cached.startsWith('another')) loadRoster('other');
         const fetch = jest.spyOn(global, 'fetch').mockResolvedValue({
           ok: true,
           status: 200,
