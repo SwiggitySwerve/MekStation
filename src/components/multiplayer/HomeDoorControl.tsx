@@ -30,7 +30,7 @@ export interface IHomeDoorControlProps {
     readonly wireToken: string;
     readonly token: { readonly playerId: string };
   };
-  /** Once the battle runs, all of this is low: a row above the board. */
+  /** Only a running battle can reopen its home network. */
   readonly session: {
     readonly lobbyState: {
       readonly hostPlayerId: string;
@@ -41,6 +41,8 @@ export interface IHomeDoorControlProps {
   };
   /** A player of the running battle is not connected. */
   readonly friendAway?: boolean;
+  /** The board is paused for a player, rather than running with a substitute. */
+  readonly waiting?: boolean;
 }
 
 /** Somebody can use the code and still get no seat; nobody waits for them. */
@@ -60,6 +62,7 @@ export function HomeDoorPanel({
   inBattle = false,
   seatsFull = false,
   friendAway = false,
+  waiting = false,
   playerIds,
 }: {
   readonly matchId: string;
@@ -68,6 +71,7 @@ export function HomeDoorPanel({
   readonly inBattle?: boolean;
   readonly seatsFull?: boolean;
   readonly friendAway?: boolean;
+  readonly waiting?: boolean;
   /** Who has a seat in the running battle. */
   readonly playerIds?: readonly string[];
 }): React.ReactElement | null {
@@ -75,6 +79,7 @@ export function HomeDoorPanel({
   const reasonId = useId();
   const panel = useRef<HTMLElement>(null);
   const [picked, setPicked] = useState('');
+  const [showHelp, setShowHelp] = useState(true);
   if (!state) return null;
   const { addresses, status } = state;
   // Open for designs only is shut as far as a game goes, and the address and
@@ -98,6 +103,13 @@ export function HomeDoorPanel({
     ? friendAway && !isOpen
     : seatsFull && !status.open && !status.closedBecause && !error;
   const title = folded && inBattle ? 'Help Friends Rejoin' : 'Home Network';
+  const layout = waiting
+    ? `mt-4 w-full max-w-md rounded-lg text-left [overflow-wrap:anywhere] ${folded ? '' : 'p-3'}`
+    : inBattle
+      ? 'px-2 py-1'
+      : folded
+        ? 'max-w-full rounded-lg'
+        : 'w-full rounded-lg p-3';
   const content = (
     <>
       {!inBattle && (
@@ -142,12 +154,23 @@ export function HomeDoorPanel({
           <Button onClick={turnOff}>Turn Off</Button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          className={
+            waiting
+              ? 'grid grid-cols-1 gap-2 [&>div]:w-full'
+              : 'flex flex-wrap items-center gap-2'
+          }
+        >
           {elsewhere && (
             <span className="basis-full">
               Your home network connection is still open for another game.
               Letting a friend join here closes it there.
             </span>
+          )}
+          {waiting && (
+            <p className="text-text-theme-primary font-medium">
+              Home Network{addresses.length === 1 && ` · ${address}`}
+            </p>
           )}
           <HomeNetworkSelect
             addresses={addresses}
@@ -156,12 +179,25 @@ export function HomeDoorPanel({
             inRow
             unavailableId={reasonId}
           />
-          {addresses.length > 1 && !address && (
-            <span id={reasonId}>Choose a home network to get a new code.</span>
+          {waiting && addresses.length > 0 ? (
+            <p id={reasonId}>
+              {address
+                ? 'Check that your friends use this network.'
+                : 'Choose the network your friends use.'}{' '}
+              You’ll get a new code to share.
+            </p>
+          ) : (
+            addresses.length > 1 &&
+            !address && (
+              <span id={reasonId}>
+                Choose a home network to get a new code.
+              </span>
+            )
           )}
           <Button
+            variant={waiting ? 'primary' : 'secondary'}
             disabled={address === ''}
-            aria-describedby={address ? undefined : reasonId}
+            aria-describedby={waiting || !address ? reasonId : undefined}
             onClick={() =>
               void ask({
                 method: 'POST',
@@ -185,19 +221,23 @@ export function HomeDoorPanel({
       ref={panel}
       data-testid="home-door-control"
       aria-label={title}
-      className={`border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${inBattle ? 'px-2 py-1' : folded ? 'max-w-full rounded-lg' : 'w-full rounded-lg p-3'} ${pictured ? 'sm:flex sm:items-start sm:justify-between sm:gap-4' : ''}`}
+      className={`border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${layout} ${pictured ? 'sm:flex sm:items-start sm:justify-between sm:gap-4' : ''}`}
     >
       <div className={inBattle && folded ? 'mx-auto max-w-3xl' : 'min-w-0'}>
-        {/* While a friend is away the row stands above the board, else in the
-          battle's menu. */}
-        {!folded && !(inBattle && friendAway) && (
+        {!folded && (waiting || !(inBattle && friendAway)) && (
           <h2 className="text-text-theme-primary font-semibold">{title}</h2>
         )}
         {folded ? (
           <Disclosure
             title={title}
-            className="rounded-lg"
+            open={waiting ? showHelp : undefined}
+            className={
+              waiting
+                ? '[&>summary]:text-text-theme-primary rounded-lg [&>summary]:font-semibold'
+                : 'rounded-lg'
+            }
             onOpenChange={(open) => {
+              if (waiting) setShowHelp(open);
               // Keep the invitation above the lobby's sticky launch bar.
               if (open && !inBattle)
                 panel.current?.scrollIntoView?.({ block: 'center' });
@@ -233,6 +273,7 @@ export function HomeDoorControl({
   auth,
   session,
   friendAway,
+  waiting,
 }: IHomeDoorControlProps): React.ReactElement | null {
   const lobby = session.lobbyState;
   if (!lobby) return null;
@@ -253,6 +294,7 @@ export function HomeDoorControl({
         !lobby.seats.some((seat) => seat.kind === 'human' && !seat.occupant)
       }
       friendAway={friendAway && lobby.status === 'active'}
+      waiting={waiting && friendAway && lobby.status === 'active'}
       playerIds={
         inBattle
           ? lobby.seats.flatMap(({ occupant }) => occupant?.playerId ?? [])
